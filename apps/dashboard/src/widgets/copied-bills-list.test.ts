@@ -367,3 +367,28 @@ it("draws no table while the page's panel stands for its failed read, and brings
   await el.updateComplete;
   expect(rowOf(el, "asking")).not.toBeNull();
 });
+
+it("shows its loading state through the page's retry when it has no rows", async () => {
+  setLocale("en-GB");
+  let answer!: (value: unknown) => void;
+  const listCopiedBills = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
+    api: stubApi({ listCopiedBills }),
+    connectionShown: true,
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull());
+  const read = el.retryConnectionRead();
+  await el.updateComplete;
+  await table(el).updateComplete;
+  expect(table(el).loading).toBe(true);
+  await vi.waitFor(() =>
+    expect(table(el).shadowRoot!.querySelector(".read-list-shapes")).not.toBeNull(),
+  );
+  answer({ rows: [ROWS[0]], timeZone: "Europe/Madrid" });
+  await read;
+  await el.updateComplete;
+  expect(rowOf(el, "asking")).not.toBeNull();
+});

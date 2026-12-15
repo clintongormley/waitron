@@ -673,6 +673,7 @@ it("shows one panel when every read on the page cannot reach the box, and its Tr
   await vi.waitFor(() => expect(pending).toHaveLength(3));
   await drawn(el);
   expect(panelsOn(el)).toEqual([0, 0, 0]);
+  expect(el.shadowRoot!.querySelector('[data-test="load-error"]')).toBeNull();
   for (const resolve of pending) resolve();
   await vi.waitFor(() => expect(intervals!.rows).toEqual([row]));
   await vi.waitFor(() => expect(pageTables(el)[1]?.rows).toEqual([invoice]));
@@ -719,6 +720,38 @@ it("puts the page's one panel in the returned invoices when they and the bills c
   expect(listHandoverIntervals).toHaveBeenCalledTimes(1);
   await drawn(el);
   expect(panelsOn(el)).toEqual([0, 0, 0]);
+});
+
+it("draws no panel over the returned invoices' first rows while their Try again still reads the bills", async () => {
+  setLocale("en-GB");
+  const unreachable = { code: "connection.failed" };
+  let answerBills!: (value: unknown) => void;
+  const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
+    api: {
+      listHandoverIntervals: async () => ({ intervals: [row], timeZone: "Europe/Madrid" }),
+      listReturnedInvoices: vi
+        .fn()
+        .mockRejectedValueOnce(unreachable)
+        .mockResolvedValue(invoicePage),
+      listCopiedBills: vi
+        .fn()
+        .mockRejectedValueOnce(unreachable)
+        .mockImplementation(() => new Promise((resolve) => (answerBills = resolve))),
+    } as unknown as DashboardApi,
+  });
+  await vi.waitFor(async () => {
+    await drawn(el);
+    expect(panelsOn(el)).toEqual([0, 1, 0]);
+  });
+  const invoices = pageTables(el)[1]!;
+  await userEvent.click(
+    invoices.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!,
+  );
+  await vi.waitFor(() => expect(invoices.rows).toEqual([invoice]));
+  await drawn(el);
+  expect(panelsOn(el)).toEqual([0, 0, 0]);
+  answerBills({ rows: [bill], timeZone: "Europe/Madrid" });
+  await vi.waitFor(() => expect(pageTables(el)[2]?.rows).toEqual([bill]));
 });
 
 it("keeps each list's own panel for its own failure", async () => {
@@ -867,9 +900,9 @@ it("keeps loaded rows, and the returned invoices' paging, under the page's one p
     await drawn(el);
     await bills.updateComplete;
     expect(listCopiedBills).toHaveBeenCalledTimes(2);
-    expect(el.shadowRoot!.querySelectorAll('.load-error [data-stage="unreachable"]')).toHaveLength(
-      1,
-    );
+    expect(
+      el.shadowRoot!.querySelectorAll('[data-test="load-error"] [data-stage="unreachable"]'),
+    ).toHaveLength(1);
     expect(panelsOn(el)).toEqual([0, 0, 0]);
     expect(pageTables(el).map((table) => table !== null)).toEqual([true, true, true]);
   });
@@ -985,4 +1018,278 @@ it("draws the page's one panel above the intervals it keeps, leaving every row a
     expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull(),
   );
   expect(listHandoverIntervals).toHaveBeenCalledTimes(3);
+});
+
+/** The page with rows in all three lists after a refresh of each failed to reach the box (with the
+ * panel in Returned invoices, of each but the intervals), and its Try again was pressed by
+ * keyboard: every later read waits for `answers`. */
+async function retryingOverKeptRows(panelIn: "page" | "invoices" = "page") {
+  setLocale("en-GB");
+  const unreachable = { code: "connection.failed" };
+  const answers = {} as Record<
+    "intervals" | "invoices" | "bills",
+    { resolve: (value: unknown) => void; reject: (error: unknown) => void }
+  >;
+  const onPage = panelIn === "page";
+  const kept = (list: keyof typeof answers, value: unknown) => {
+    const read = vi.fn().mockResolvedValueOnce(value);
+    if (onPage || list !== "intervals") read.mockRejectedValueOnce(unreachable);
+    return read.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answers[list] = { resolve, reject };
+        }),
+    );
+  };
+  const intervalsPage = { intervals: [row], timeZone: "Europe/Madrid" };
+  const billsPage = { rows: [bill], timeZone: "Europe/Madrid" };
+  const listCopiedBills = kept("bills", billsPage);
+  const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
+    api: {
+      listHandoverIntervals: kept("intervals", intervalsPage),
+      listReturnedInvoices: kept("invoices", invoicePage),
+      listCopiedBills,
+    } as unknown as DashboardApi,
+  });
+  const bills = el.shadowRoot!.querySelector("dashboard-copied-bills-list")!;
+  const settled = async () => {
+    await drawn(el);
+    await bills.updateComplete;
+    await drawn(el);
+  };
+  const rowsDrawn = () =>
+    pageTables(el).map((table) => table?.shadowRoot!.querySelectorAll("tbody tr").length ?? 0);
+  const pagePanels = () => [
+    ...el.shadowRoot!.querySelectorAll<HTMLElement>(
+      '[data-test="load-error"] [data-first-read-failed]',
+    ),
+  ];
+  await vi.waitFor(async () => {
+    await settled();
+    expect(rowsDrawn()).toEqual([1, 1, 1]);
+  });
+  const panels = () => [pagePanels().length, ...panelsOn(el)];
+  const held = onPage ? [1, 0, 0, 0] : [0, 0, 1, 0];
+  const refreshIntervals = () => userEvent.click(el.shadowRoot!.querySelector("wt-button")!);
+  if (onPage) await refreshIntervals();
+  await userEvent.click(el.shadowRoot!.querySelector("[data-invoices=refresh]")!);
+  await userEvent.click(bills.shadowRoot!.querySelector("wt-button")!);
+  await vi.waitFor(async () => {
+    await settled();
+    expect(listCopiedBills).toHaveBeenCalledTimes(2);
+    expect(panels()).toEqual(held);
+    expect(rowsDrawn()).toEqual([1, 1, 1]);
+  });
+  const panelRoot = onPage ? el.shadowRoot! : pageTables(el)[1]!.shadowRoot!;
+  const tryAgain = () =>
+    panelRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
+  const again = tryAgain();
+  again.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(Object.keys(answers).sort()).toEqual([
+      "bills",
+      ...(onPage ? ["intervals"] : []),
+      "invoices",
+    ]),
+  );
+  await settled();
+  const expectBusy = () => {
+    expect.soft(again.isConnected && again.loading).toBe(true);
+    expect.soft(panelRoot.activeElement).toBe(again);
+  };
+  const expectHeld = () => {
+    expect.soft(rowsDrawn()).toEqual([1, 1, 1]);
+    const greyed = pageTables(el).map(
+      (table) => getComputedStyle(table!.shadowRoot!.querySelector("tbody") ?? el).opacity !== "1",
+    );
+    expect.soft(greyed).toEqual([false, !onPage, false]);
+    expect.soft(panels()).toEqual(held);
+    expectBusy();
+  };
+  return {
+    el,
+    answers,
+    settled,
+    rowsDrawn,
+    pagePanels,
+    panels,
+    refreshIntervals,
+    listCopiedBills,
+    tryAgain,
+    again,
+    expectBusy,
+    expectHeld,
+    unreachable,
+    intervalsPage,
+    billsPage,
+  };
+}
+
+it("keeps every row, and its one busy panel with the focus, until all the reads of its Try again have settled", async () => {
+  const page = await retryingOverKeptRows();
+  page.expectHeld();
+
+  const recovered = { ...row, reason: "Planned move" };
+  page.answers.intervals.resolve({ intervals: [recovered], timeZone: "Europe/Madrid" });
+  await vi.waitFor(() => expect(pageTables(page.el)[0]!.rows).toEqual([recovered]));
+  await page.settled();
+  page.expectHeld();
+
+  page.answers.invoices.resolve(invoicePage);
+  page.answers.bills.resolve(page.billsPage);
+  const heading = page.el.shadowRoot!.querySelector("h1");
+  await vi.waitFor(() => expect(page.el.shadowRoot!.activeElement).toBe(heading));
+  await page.settled();
+  expect(page.pagePanels()).toHaveLength(0);
+  expect(panelsOn(page.el)).toEqual([0, 0, 0]);
+  expect(page.rowsDrawn()).toEqual([1, 1, 1]);
+});
+
+it("keeps the page's panel and the focus on its Try again when the box still cannot be reached", async () => {
+  const page = await retryingOverKeptRows();
+  for (const read of Object.values(page.answers)) read.reject(page.unreachable);
+  await vi.waitFor(() => expect(page.again.loading).toBe(false));
+  await page.settled();
+  expect(page.again.isConnected).toBe(true);
+  expect(page.el.shadowRoot!.activeElement).toBe(page.again);
+  expect([page.pagePanels().length, ...panelsOn(page.el)]).toEqual([1, 0, 0, 0]);
+  expect(page.rowsDrawn()).toEqual([1, 1, 1]);
+});
+
+const ownFailures = {
+  intervals: [0, "handover_intervals.load_failed"],
+  invoices: [1, "returned_invoices.load_failed"],
+  bills: [2, "copied_bills.load_failed"],
+} as const;
+
+/** Answers every other read, then expects the one panel left to be `list`'s own. */
+async function expectOnlyOwnPanel(
+  page: Awaited<ReturnType<typeof retryingOverKeptRows>>,
+  list: keyof typeof ownFailures,
+) {
+  const [index, message] = ownFailures[list];
+  const replies = { intervals: page.intervalsPage, invoices: invoicePage, bills: page.billsPage };
+  for (const other of ["intervals", "invoices", "bills"] as const)
+    if (other !== list) page.answers[other]?.resolve(replies[other]);
+  await vi.waitFor(async () => {
+    await page.settled();
+    expect(page.panels()).toEqual([0, ...[0, 1, 2].map((at) => (at === index ? 1 : 0))]);
+    expect(pageTables(page.el)[index]!.readError?.message).toContain(en[message]);
+  });
+  expect(page.rowsDrawn()).toEqual([1, 1, 1]);
+}
+
+it.each([
+  ["intervals", "page"],
+  ["invoices", "invoices"],
+] as const)(
+  "holds back a different failure of the %s, the list its busy panel describes, until that Try again has settled",
+  async (list, panelIn) => {
+    const page = await retryingOverKeptRows(panelIn);
+    page.answers[list].reject({ code: "server.internal" });
+    await new Promise((resolve) => setTimeout(resolve));
+    await page.settled();
+    page.expectHeld();
+    await expectOnlyOwnPanel(page, list);
+  },
+);
+
+it.each(["invoices", "bills"] as const)(
+  "shows a different failure of the %s in its own panel at once, beside the busy page panel",
+  async (list) => {
+    const page = await retryingOverKeptRows();
+    const [index, message] = ownFailures[list];
+    page.answers[list].reject({ code: "server.internal" });
+    await vi.waitFor(async () => {
+      await page.settled();
+      expect(page.panels()).toEqual([1, ...[0, 1, 2].map((at) => (at === index ? 1 : 0))]);
+    });
+    expect(pageTables(page.el)[index]!.readError?.message).toContain(en[message]);
+    expect(page.rowsDrawn()).toEqual([1, 1, 1]);
+    page.expectBusy();
+    await expectOnlyOwnPanel(page, list);
+  },
+);
+
+it("keeps the returned invoices' panel busy with the focus, over their greyed rows, until all the reads of its Try again have settled", async () => {
+  const page = await retryingOverKeptRows("invoices");
+  page.expectHeld();
+
+  const recovered = { ...invoice, invoiceNumber: "A/43" };
+  page.answers.invoices.resolve({ ...invoicePage, rows: [recovered] });
+  await vi.waitFor(() => expect(pageTables(page.el)[1]!.rows).toEqual([recovered]));
+  await page.settled();
+  page.expectHeld();
+
+  page.answers.bills.resolve(page.billsPage);
+  const heading = page.el.shadowRoot!.querySelector("h1");
+  await vi.waitFor(() => expect(page.el.shadowRoot!.activeElement).toBe(heading));
+  await page.settled();
+  expect(page.panels()).toEqual([0, 0, 0, 0]);
+  expect(page.rowsDrawn()).toEqual([1, 1, 1]);
+});
+
+it("keeps the returned invoices' panel and the focus on its Try again when the box still cannot be reached", async () => {
+  const page = await retryingOverKeptRows("invoices");
+  for (const read of Object.values(page.answers)) read.reject(page.unreachable);
+  await vi.waitFor(() => expect(page.again.loading).toBe(false));
+  await page.settled();
+  expect(page.tryAgain()).toBe(page.again);
+  expect(pageTables(page.el)[1]!.shadowRoot!.activeElement).toBe(page.again);
+  expect(page.panels()).toEqual([0, 0, 1, 0]);
+});
+
+it("moves its one panel above the intervals when their own Refresh cannot reach the box during the returned invoices' Try again, and back once they are read again", async () => {
+  const page = await retryingOverKeptRows("invoices");
+  await page.refreshIntervals();
+  await vi.waitFor(() => expect(page.answers.intervals).toBeDefined());
+  page.answers.intervals.reject(page.unreachable);
+  await vi.waitFor(async () => {
+    await page.settled();
+    expect(page.panels()).toEqual([1, 0, 0, 0]);
+  });
+  const recovered = { ...invoice, invoiceNumber: "A/43" };
+  page.answers.invoices.resolve({ ...invoicePage, rows: [recovered] });
+  await vi.waitFor(() => expect(pageTables(page.el)[1]!.rows).toEqual([recovered]));
+  await page.settled();
+  expect(page.panels()).toEqual([1, 0, 0, 0]);
+
+  await page.refreshIntervals();
+  page.answers.intervals.resolve(page.intervalsPage);
+  await vi.waitFor(async () => {
+    await page.settled();
+    expect(page.panels()).toEqual([0, 0, 1, 0]);
+  });
+  expect(page.listCopiedBills).toHaveBeenCalledTimes(3);
+  const again = page.tryAgain();
+  await userEvent.click(again);
+  expect(page.listCopiedBills).toHaveBeenCalledTimes(4);
+  await page.settled();
+  expect(page.panels()).toEqual([0, 0, 1, 0]);
+  expect(again.isConnected && again.loading).toBe(true);
+});
+
+it("keeps the page's panel until its own Try again has settled, whenever an earlier one in the returned invoices does", async () => {
+  const page = await retryingOverKeptRows("invoices");
+  const earlierBills = page.answers.bills;
+  await page.refreshIntervals();
+  await vi.waitFor(() => expect(page.answers.intervals).toBeDefined());
+  page.answers.intervals.reject(page.unreachable);
+  await vi.waitFor(() => expect(page.pagePanels()).toHaveLength(1));
+  const again = page
+    .pagePanels()[0]!
+    .querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
+  await userEvent.click(again);
+  await vi.waitFor(() => expect(page.answers.bills).not.toBe(earlierBills));
+  page.answers.intervals.resolve(page.intervalsPage);
+  page.answers.invoices.resolve(invoicePage);
+  earlierBills.resolve(page.billsPage);
+  await new Promise((resolve) => setTimeout(resolve));
+  await page.settled();
+  expect(page.panels()).toEqual([1, 0, 0, 0]);
+  expect(again.isConnected && again.loading).toBe(true);
+
+  page.answers.bills.resolve(page.billsPage);
+  await vi.waitFor(() => expect(page.panels()).toEqual([0, 0, 0, 0]));
 });

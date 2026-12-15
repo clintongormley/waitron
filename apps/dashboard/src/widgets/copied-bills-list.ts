@@ -66,13 +66,14 @@ export class CopiedBillsList extends LitElement {
     super.connectedCallback();
     void this.#load();
   }
-  async #load(): Promise<void> {
+  async #load(keepFailure = false): Promise<void> {
     this.loading = true;
-    this.error = null;
+    if (!keepFailure) this.error = null;
     try {
       const result = await this.api.listCopiedBills();
       this.rows = result.rows;
       this.timeZone = result.timeZone;
+      this.error = null;
     } catch (error) {
       this.error = { error };
     } finally {
@@ -80,7 +81,7 @@ export class CopiedBillsList extends LitElement {
     }
   }
   retryConnectionRead(): Promise<void> | undefined {
-    if (isUnreachableReadError(this.error?.error)) return this.#load();
+    if (isUnreachableReadError(this.error?.error)) return this.#load(this.rows.length > 0);
   }
   async #download(): Promise<void> {
     this.downloading = true;
@@ -235,7 +236,7 @@ export class CopiedBillsList extends LitElement {
               .rows=${this.rows}
               .columns=${this.#columns()}
               .rowKey=${(row: CopiedBillRow) => row.billId}
-              .loading=${this.loading}
+              .loading=${this.loading && !held}
               .loadingMessage=${t("copied_bills.loading")}
               .emptyMessage=${t("copied_bills.empty")}
               .readError=${

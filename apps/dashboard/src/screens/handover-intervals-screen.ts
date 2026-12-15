@@ -45,6 +45,8 @@ function kindKey(row: ReturnedInvoiceRecord): StringKey {
     : "returned_invoices.kind_correction";
 }
 
+const unreachable = { error: { code: "connection.failed" } };
+
 @customElement("dashboard-handover-intervals-screen")
 export class HandoverIntervalsScreen extends LitElement {
   constructor() {
@@ -109,6 +111,10 @@ export class HandoverIntervalsScreen extends LitElement {
   #shownInvoiceQuery?: Omit<ReturnedInvoicesQuery, "page">;
   @state() private invoiceZone = "";
   @state() private connectionRetry = false;
+  /** The panel that stays until every read its Try again repeats has settled, whatever its own list
+   * answers first: the page's, above the intervals, or the one in Returned invoices. The second
+   * gives way while the intervals cannot reach the box, so the page never shows two. */
+  @state() private heldPanel: "page" | "invoices" | null = null;
   #retryRun = 0;
 
   readonly #queries = new DashboardQueries(
@@ -279,12 +285,14 @@ export class HandoverIntervalsScreen extends LitElement {
   #invoicesUnreachable(): boolean {
     return isUnreachableReadError(this.invoiceError?.error);
   }
-  /** Until every read it repeats has settled, Returned invoices and Copied bills draw no panel of
-   * their own for a box that cannot be reached. */
+  /** While it runs, Returned invoices and Copied bills add no second panel for a box that cannot be
+   * reached. */
   readonly #retryConnection = async () => {
     const run = ++this.#retryRun;
     this.connectionRetry = true;
     const invoices = this.#invoicesUnreachable();
+    if (this.#intervalsUnreachable()) this.heldPanel = this.rows.length > 0 ? "page" : null;
+    else this.heldPanel = this.invoiceRows.length > 0 ? "invoices" : null;
     if (invoices && this.invoiceRows.length === 0) this.invoiceLoading = true;
     try {
       await Promise.all([
@@ -293,14 +301,21 @@ export class HandoverIntervalsScreen extends LitElement {
         this.renderRoot.querySelector("dashboard-copied-bills-list")?.retryConnectionRead(),
       ]);
     } finally {
-      if (run === this.#retryRun) this.connectionRetry = false;
+      if (run === this.#retryRun) {
+        this.connectionRetry = false;
+        this.heldPanel = null;
+      }
     }
   };
   override render() {
     const intervalsUnreachable = this.#intervalsUnreachable();
     const invoicesUnreachable = this.#invoicesUnreachable();
-    const invoicesHeld = invoicesUnreachable && (intervalsUnreachable || this.connectionRetry);
-    const panelAboveRows = intervalsUnreachable && this.rows.length > 0;
+    const invoicesPanelHeld = this.heldPanel === "invoices" && !intervalsUnreachable;
+    const invoiceError = invoicesPanelHeld ? unreachable : this.invoiceError;
+    const invoicesHeld =
+      invoicesUnreachable && !invoicesPanelHeld && (intervalsUnreachable || this.connectionRetry);
+    const panelAboveRows =
+      this.heldPanel === "page" || (intervalsUnreachable && this.rows.length > 0);
     return html` <h1>${t("handover_intervals.title")}</h1>
       <p>${t("handover_intervals.unconfirmed")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
@@ -314,12 +329,8 @@ export class HandoverIntervalsScreen extends LitElement {
       </div>
       ${
         panelAboveRows
-          ? html`<div class="load-error">
-              ${dashboardReadNotice(
-                this.error!.error,
-                this.#retryConnection,
-                t("handover_intervals.load_failed"),
-              )}
+          ? html`<div class="load-error" data-test="load-error">
+              ${dashboardReadNotice(unreachable.error, this.#retryConnection)}
             </div>`
           : nothing
       }
@@ -339,7 +350,7 @@ export class HandoverIntervalsScreen extends LitElement {
         .rows=${this.rows}
         .columns=${this.#columns()}
         .rowKey=${(row: HandoverInterval) => row.operationId}
-        .loading=${this.loading}
+        .loading=${this.loading && !panelAboveRows}
         .loadingMessage=${t("handover_intervals.loading")}
         .emptyMessage=${t("handover_intervals.empty")}
         .readError=${
@@ -410,13 +421,13 @@ export class HandoverIntervalsScreen extends LitElement {
                 .loadingMessage=${t("returned_invoices.loading")}
                 .emptyMessage=${t("returned_invoices.empty")}
                 .readError=${
-                  this.invoiceError && !invoicesHeld
+                  invoiceError && !invoicesHeld
                     ? {
                         ...dashboardReadError(
-                          this.invoiceError.error,
+                          invoiceError.error,
                           t("returned_invoices.load_failed"),
                         ),
-                        retry: invoicesUnreachable
+                        retry: isUnreachableReadError(invoiceError.error)
                           ? this.#retryConnection
                           : () => this.#pages.reload(),
                       }
