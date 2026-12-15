@@ -126,6 +126,36 @@ describe("till-profile-dialog", () => {
     expect(codeMessage("device.payment_in_progress")).not.toBe(codeMessage("nope.unknown"));
   });
 
+  it("a failed switch is no longer said once another profile is chosen", async () => {
+    const el = await mountDialog();
+    await chooseOption(picker(el), "pr-bar");
+    el.notice = { code: "server.internal" };
+    await el.updateComplete;
+    expect(await bottom(el)).toBe(codeMessage("server.internal"));
+    await chooseOption(picker(el), "pr-counter");
+    await el.updateComplete;
+    expect(await bottom(el)).toBe("");
+  });
+
+  it.each([
+    [{ code: "device.payment_in_progress" }, t("profile.payment_recovery")],
+    ["order_open", t("profile.order_open")],
+    ["draft_unsaved", t("profile.draft_unsaved")],
+    ["draft_replaced", t("profile.draft_replaced")],
+  ] as const)(
+    "what still holds whichever profile is chosen stays said: %j",
+    async (notice, words) => {
+      const el = await mountDialog();
+      await chooseOption(picker(el), "pr-bar");
+      el.notice = notice;
+      await el.updateComplete;
+      expect(await bottom(el)).toBe(words);
+      await chooseOption(picker(el), "pr-counter");
+      await el.updateComplete;
+      expect(await bottom(el)).toBe(words);
+    },
+  );
+
   it("an unsaved order change is said at the bottom", async () => {
     const el = await mountDialog({ notice: "draft_unsaved" });
     expect(await bottom(el)).toBe(t("profile.draft_unsaved"));
