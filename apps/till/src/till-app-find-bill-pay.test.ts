@@ -1,3 +1,4 @@
+import { expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -1306,7 +1307,7 @@ it("Cash on a phone for a Counter bill another till has settled since Pay opened
 
   emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
 
-  await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+  await expectRefusal(el, t("tender.owed_changed"));
   expect([pay(el), windowOf(el)]).toEqual([null, null]);
   expect(posts).toEqual([]);
 });

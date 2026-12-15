@@ -1,5 +1,5 @@
 import { pressBack, openDialogs, pageEntry, settledAt } from "../test/window-back.js";
-import { appRefusal, appText } from "../test/order-refusal.js";
+import { appRefusal, appText, expectRefusal } from "../test/order-refusal.js";
 import { moneyPlus } from "./state/bill-payment.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -2973,7 +2973,7 @@ describe("a presented bill on a handheld", () => {
 
       await takeOnReader(el);
 
-      await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+      await expectRefusal(el, t("tender.owed_changed"));
       expect(presented(el)).toBeNull();
     },
   );

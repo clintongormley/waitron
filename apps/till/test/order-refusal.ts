@@ -52,6 +52,15 @@ export function appRefusals(app: Element): HTMLElement[] {
 /** The refusal a person reads first, or `null` when the app shows none. */
 export const appRefusal = (app: Element): HTMLElement | null => appRefusals(app)[0] ?? null;
 
+/** Waits until a person can see a refusal that says `words`, and reads it before any other. */
+export async function expectRefusal(app: Element, words: string): Promise<void> {
+  const read = () => {
+    const refusal = appRefusal(app);
+    return refusal !== null && seen(refusal) ? refusal.textContent : null;
+  };
+  await expect.poll(read, { timeout: 2_000 }).toContain(words);
+}
+
 /** A press on a spot of an order screen that does nothing itself (its top bar, or the screen when it
  * has none): `within` is the screen, or the app holding it. The next press on the order screen,
  * outside a window it opened over itself, ends the lines it shows. */
