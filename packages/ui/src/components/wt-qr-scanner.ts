@@ -163,6 +163,12 @@ export class WtQrScanner extends LitElement {
     this.stop();
   }
 
+  /** Stops the camera as `stop()` does, leaving its last picture on the video rather than black. */
+  freeze(): void {
+    this.video?.pause();
+    this.stop();
+  }
+
   /** Stops the camera and reads no more frames. */
   stop(): void {
     this.#session++;

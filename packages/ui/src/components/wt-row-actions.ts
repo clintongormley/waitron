@@ -1,10 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, queryAssignedElements, state } from "lit/decorators.js";
+import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.js";
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
-import { windowToggled } from "../modal-layer.js";
+import { endLeaving, holdLayer, layerLeaving, onWindowOpening } from "../leaving-layer.js";
+import { drawnInside, surfaceOutside, windowToggled } from "../modal-layer.js";
 import { tabbables } from "../tabbable.js";
 import {
   menuSheetHeadingStyles,
@@ -274,6 +276,12 @@ export class WtRowActions extends LitElement {
     return this.openers[0] ?? this.nativeTrigger;
   }
 
+  /** A sheet sliding away has closed, though its layer is still an open popover. */
+  get #isOpen(): boolean {
+    const popup = this.popup as HTMLElement | null;
+    return popup !== null && popup.matches(":popover-open") && !layerLeaving(popup);
+  }
+
   readonly #resize = new ResizeObserver(() => {
     if (this.#resizeFrame !== undefined) return;
     // Applying a size cap can resize the observed popup again.
@@ -295,24 +303,68 @@ export class WtRowActions extends LitElement {
     if (this.expanded === open) return;
     this.expanded = open;
     windowToggled(this, open);
+    this.#watchBrowserCloses(open);
     this.dispatchEvent(
       new CustomEvent("wt-row-actions-toggle", { bubbles: true, composed: true, detail: { open } }),
     );
   }
 
+  #stopWatchingWindows?: () => void;
+  #pressedOutside = false;
+
+  /** While a sheet is open, takes over the closes the browser would make at once (a tap outside
+   * it, Escape from outside it, a window opening), so the sheet slides away from those too. */
+  #watchBrowserCloses(open: boolean): void {
+    const watch = open ? document.addEventListener : document.removeEventListener;
+    for (const type of ["pointerdown", "pointerup"] as const)
+      watch.call(document, type, this.#onPagePress as EventListener, true);
+    watch.call(document, "keydown", this.#onPageEscape as EventListener);
+    this.#stopWatchingWindows?.();
+    this.#stopWatchingWindows = open ? onWindowOpening(this.#leaveUnder) : undefined;
+  }
+
+  /** The browser leaves open a menu that the window is drawn in. */
+  readonly #leaveUnder = (window: Element): void => {
+    if (!drawnInside(window, this.popup)) this.#leave();
+  };
+
+  readonly #leave = (): void => {
+    if (!this.#isOpen || !this.stepSheet) return;
+    holdLayer(this.popup);
+    this.hide();
+  };
+
+  /** The browser closes the menu as a press that began outside it ends outside it. */
+  readonly #onPagePress = (event: PointerEvent): void => {
+    const path = event.composedPath();
+    const outside = ![this.popup, this.trigger].some((node) => path.includes(node));
+    if (event.type === "pointerdown") this.#pressedOutside = outside;
+    else if (outside && this.#pressedOutside) this.#leave();
+  };
+
+  readonly #onPageEscape = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.defaultPrevented || belongsToComposition(event)) return;
+    if (!this.stepSheet || !this.#isOpen || surfaceOutside(this.popup)) return;
+    event.preventDefault();
+    this.#leave();
+  };
+
   private onToggle(event: Event): void {
     event.stopPropagation();
-    this.#setExpanded(this.popup.matches(":popover-open"));
     this.toggleAttribute(
       "data-fallback-popover-open",
       this.popup.classList.contains(":popover-open"),
     );
-    if (!this.expanded) {
-      this.#openedOn = null;
-      this.#resize.unobserve(this.popup);
-      this.stepSheet?.hideInMenu();
-      this.#stopTracking();
-    }
+    if (this.#isOpen) this.#setExpanded(true);
+    else this.#closed();
+  }
+
+  #closed(): void {
+    this.#setExpanded(false);
+    this.#openedOn = null;
+    this.#resize.unobserve(this.popup);
+    this.stepSheet?.hideInMenu();
+    this.#stopTracking();
   }
 
   private onTriggerClick(event: MouseEvent): void {
@@ -324,7 +376,7 @@ export class WtRowActions extends LitElement {
       (action.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? action).click();
       return;
     }
-    if (this.popup.matches(":popover-open")) this.hide();
+    if (this.#isOpen) this.hide();
     else {
       this.#fromKeys = event.detail === 0;
       this.show();
@@ -342,9 +394,10 @@ export class WtRowActions extends LitElement {
       popup === null ||
       sheet?.hasUpdated === false ||
       !this.isConnected ||
-      popup.matches(":popover-open")
+      this.#isOpen
     )
       return;
+    endLeaving(popup);
     const opener = this.openers[0];
     popup.showPopover(opener ? { source: opener } : undefined);
     // A sibling can render before the browser's queued toggle event reaches this menu.
@@ -388,10 +441,15 @@ export class WtRowActions extends LitElement {
   }
 
   hide({ restoreFocus = false } = {}): void {
-    const popup = this.popup as HTMLElement | null;
-    if (popup?.matches(":popover-open")) popup.hidePopover();
-    this.stepSheet?.hideInMenu();
-    this.#stopTracking();
+    if (this.#isOpen && this.stepSheet) {
+      const focusInside = this.popup.matches(":focus-within");
+      this.#closed();
+      // The browser gives focus back only as the popover closes, which waits for the slide.
+      if (focusInside && !restoreFocus) this.trigger.focus({ preventScroll: true });
+    } else {
+      if (this.#isOpen) this.popup.hidePopover();
+      this.#stopTracking();
+    }
     if (restoreFocus) this.trigger?.focus();
   }
 
@@ -453,13 +511,12 @@ export class WtRowActions extends LitElement {
 
   override updated(changed: PropertyValues<this>): void {
     if (changed.has("disabled") && this.disabled) this.hide();
-    if (!this.popup.matches(":popover-open")) return;
+    if (!this.#isOpen) return;
     if (!changed.has("bottomSheet")) return;
     const sheet = this.stepSheet;
     if (sheet) {
       void sheet.updateComplete.then(() => {
-        if (this.stepSheet === sheet && this.popup.matches(":popover-open"))
-          this.#showSheet(sheet, "menu");
+        if (this.stepSheet === sheet && this.#isOpen) this.#showSheet(sheet, "menu");
       });
     } else {
       this.removeAttribute("data-sheet-panel");
@@ -468,7 +525,7 @@ export class WtRowActions extends LitElement {
   }
 
   private positionPopup(keepFocusedRowVisible = true): void {
-    if (!this.popup.matches(":popover-open")) return;
+    if (!this.#isOpen) return;
     if (this.stepSheet) {
       this.stepSheet.reposition();
       return;
@@ -623,8 +680,7 @@ export class WtRowActions extends LitElement {
   }
 
   private onAction(event: MouseEvent): void {
-    if (this.closingClicks.has(event) && this.popup.matches(":popover-open"))
-      this.popup.hidePopover();
+    if (this.closingClicks.has(event) && this.#isOpen) this.hide();
   }
 
   private menuContent(): Element | undefined {
@@ -666,7 +722,7 @@ export class WtRowActions extends LitElement {
   }
 
   private onKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || !this.popup.matches(":popover-open")) return;
+    if (event.defaultPrevented || !this.#isOpen) return;
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

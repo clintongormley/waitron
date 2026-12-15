@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { leavingSheet } from "../widgets/leaving-sheet.js";
 import {
   MONEY_SCALE,
   cancelRefundShare,
@@ -865,7 +866,7 @@ export class FinishTable {
   render(): TemplateResult | typeof nothing {
     const open = this.host.finishingTable;
     const handoff = this.host.finishRefunds;
-    return html`${this.#renderOverpaid()}${
+    return html`${leavingSheet(this.#renderOverpaid())}${
       open === null
         ? nothing
         : html`<till-finish-table-dialog

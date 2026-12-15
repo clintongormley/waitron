@@ -2,7 +2,14 @@ import { expect, test, afterEach, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { html, render } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { cleanup, formMessageOf, host, mount, mountInShadowRoot } from "../test-helpers.js";
+import {
+  cleanup,
+  closeReportsDelivered,
+  formMessageOf,
+  host,
+  mount,
+  mountInShadowRoot,
+} from "../test-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import { WtDialog } from "./wt-dialog.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -15,23 +22,6 @@ import "./wt-input.js";
 import "./wt-modal.js";
 import "./wt-row-actions.js";
 import "./wt-top-bar.js";
-
-/**
- * Resolves once every `<dialog>` close already queued has been delivered. The browser reports a
- * close in a later task, which a zero-delay timer can run ahead of, so this closes a throwaway
- * dialog and waits for ITS report, queued behind the rest.
- */
-async function closeReportsDelivered(): Promise<void> {
-  const probe = document.createElement("dialog");
-  document.body.append(probe);
-  probe.show();
-  const reported = new Promise((resolve) =>
-    probe.addEventListener("close", resolve, { once: true }),
-  );
-  probe.close();
-  await reported;
-  probe.remove();
-}
 
 afterEach(cleanup);
 
@@ -946,6 +936,22 @@ test("emits wt-close once when the dialog is closed, not twice", async () => {
 
   expect(closes).toHaveBeenCalledTimes(1);
   expect(el.open).toBe(false);
+});
+
+test("emits wt-close once when Escape closes a window that asks its page first", async () => {
+  const el = (await mount("<wt-dialog><input aria-label='Name' /></wt-dialog>")) as WtDialog;
+  el.beforeClose = async () => true;
+  el.open = true;
+  await el.updateComplete;
+  const closes = vi.fn();
+  el.addEventListener("wt-close", closes);
+  el.querySelector("input")!.focus();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(closes).toHaveBeenCalled());
+  await closeReportsDelivered();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(closes).toHaveBeenCalledTimes(1);
+  expect(nativeOf(el).open).toBe(false);
 });
 
 test("stays open, and reports no close, when shut and reopened within one task", async () => {
@@ -2336,6 +2342,25 @@ test("an Escape inside a plain native dialog opened over a guarded one is not it
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(above.open).toBe(false));
   expect(decide).not.toHaveBeenCalled();
+});
+
+test("an Escape inside a window nested in a guarded one closes the nested window without asking the outer guard", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Outer"><wt-dialog heading="Nested"><button>Inside</button></wt-dialog></wt-dialog>',
+  )) as WtDialog;
+  const decide = vi.fn(async () => false);
+  el.beforeClose = decide;
+  el.open = true;
+  await el.updateComplete;
+  const nested = el.querySelector<Openable>("wt-dialog")!;
+  nested.open = true;
+  await nested.updateComplete;
+  nested.querySelector("button")!.focus();
+
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(nested.open).toBe(false));
+  expect(decide).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector("dialog")!.open).toBe(true);
 });
 
 test.each(["wt-dialog", "wt-modal"] as const)(

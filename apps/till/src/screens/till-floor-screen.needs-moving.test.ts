@@ -208,7 +208,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await action.click();
     await settle(el);
     expect(api.markMovedToday).toHaveBeenCalledExactlyOnceWith("t3", 6);
-    expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-table-details-sheet:not([inert])")).toBeNull();
   });
 
   it("Cancel closes the question and sends nothing", async () => {

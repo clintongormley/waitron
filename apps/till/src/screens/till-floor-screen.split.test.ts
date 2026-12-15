@@ -4,7 +4,9 @@ import {
   chooseSplitParts,
 } from "../widgets/split-joined-dialog.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { userEvent } from "vitest/browser";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, expectSlidesAway, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -157,6 +159,20 @@ afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
 
 describe("till-floor-screen: splitting a saved ordinary group", () => {
+  it("Split tables… closes at once on Escape and slides away", async () => {
+    const el = await mount(floor(), stubApi());
+    el.style.setProperty("--wt-duration-move", "9s");
+    const opened = await openSplit(el);
+    await opened.updateComplete;
+    const sheet = opened.shadowRoot!.querySelector("wt-step-sheet")!;
+    await sheet.updateComplete;
+    await sheet.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+    await endSlideOf(opened);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(opened.inert || !opened.isConnected).toBe(true));
+    await expectSlidesAway(opened);
+  });
+
   it("Split tables… opens the window, and Split sends the parts and seats, closes it and re-reads the floor", async () => {
     const api = stubApi();
     const el = await mount(floor(), api);

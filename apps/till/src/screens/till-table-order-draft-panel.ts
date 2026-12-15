@@ -14,6 +14,7 @@ import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
 import { draftNewCourse } from "./draft-lift.js";
 import { draftTitle } from "./draft-title.js";
+import { heldAsItLeaves } from "../widgets/leaving-sheet.js";
 import type { tableDraftPortionRows } from "./table-draft-portions.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -249,20 +250,24 @@ export function draftLine({
   onSplit,
   controls,
   warning,
-}: DraftLine): TemplateResult | typeof nothing {
+}: DraftLine): TemplateResult {
   const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
-  if (editsLocked) return marked;
-  return html`${payFirst || selecting ? nothing : draftGrip(index)} ${tick()} ${marked}
-  ${selecting ? nothing : draftSplitArrow(line, index, current, onSplit)} ${controls()}
-  ${
-    tools.length === 0
-      ? nothing
-      : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
-          ${tools}
-        </div>`
-  }
-  ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
-  ${warning()}`;
+  // One template whether or not edits are locked, so that locking keeps the hold on the controls.
+  return html`${
+    editsLocked
+      ? marked
+      : html`${payFirst || selecting ? nothing : draftGrip(index)} ${tick()} ${marked}
+        ${selecting ? nothing : draftSplitArrow(line, index, current, onSplit)}
+        ${
+          tools.length === 0
+            ? nothing
+            : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
+                ${tools}
+              </div>`
+        }
+        ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
+        ${warning()}`
+  }${heldAsItLeaves(editsLocked ? nothing : controls(), true)}`;
 }
 
 export function draftRoutingWarning(

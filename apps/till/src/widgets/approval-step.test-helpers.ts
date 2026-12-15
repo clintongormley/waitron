@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 
-const SHEETS = "till-cancel-sheet, till-discount-sheet, till-extra-cancel-sheet";
+const SHEETS = ":is(till-cancel-sheet, till-discount-sheet, till-extra-cancel-sheet):not([inert])";
 const ELEMENT = "till-supervisor-override-dialog";
 
 /** The approver's PIN step inside one of `host`'s Cancel, Discount or extra sheets. */

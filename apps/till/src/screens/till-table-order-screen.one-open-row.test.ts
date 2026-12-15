@@ -1,3 +1,4 @@
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { openSentRow, sentDetailsButton, sentRowButton } from "../../test/open-sent-row.js";
@@ -42,7 +43,10 @@ async function framed(el: TillTableOrderScreen): Promise<string[]> {
         "wt-row-actions[data-sent-dish-sheet], wt-row-actions[data-draft-dish-sheet]",
       ),
     ]
-      .filter((sheet) => sheet.shadowRoot?.querySelector("[popover]")?.matches(":popover-open"))
+      .filter((sheet) => {
+        const popup = sheet.shadowRoot?.querySelector("[popover]");
+        return !!popup?.matches(":popover-open") && !layerLeaving(popup);
+      })
       .map((sheet) => sheet.querySelector(".row-name")!.textContent!.trim()),
   );
 }

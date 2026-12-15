@@ -177,7 +177,6 @@ export const orderLayoutStyles = css`
   }
 
   .order-dock[hidden],
-  .browsing[hidden],
   .draft-pane[hidden] {
     display: none;
   }

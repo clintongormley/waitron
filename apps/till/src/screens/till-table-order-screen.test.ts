@@ -29,6 +29,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   extraCount,
+  menuOpen,
   extraStepButton,
   mountWidget,
   pageAt,
@@ -3742,7 +3743,7 @@ describe("till-table-order-screen", () => {
       }
       menu.shadowRoot!.querySelector<HTMLElement>("button")!.click();
       await el.updateComplete;
-      expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+      expect(menuOpen(menu)).toBe(false);
     });
 
     /** Ana at Table 4 (and Table 5 with `atTwo`), and the floor around her. */

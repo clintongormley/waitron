@@ -612,13 +612,6 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   rights sees only Find a bill and Transfers. Transfers is not about bills or cash. Find a bill
   already finds paid receipts and card payments (its Kind filter and its search by card digits or
   amount), and nothing in the menu says so. Regroup and rename for every combination of rights.
-- **Every pop-up menu slides back out to where it came from when closed** (no slide with reduced
-  motion), and the frost behind it fades with it. Sheets already are solid white over a frosted
-  screen (owner, 9 December 21:50, "White over frosted (Recommended)", in place of the see-through
-  menu) and slide or fade in; closing has no motion yet. The plan's PR 1b builds it, and its
-  pictures take the plan's open question 1 to the owner: which sheets go at once. A wide panel
-  beside its button moves 16 px from the button and fades in (owner, 12 December 12:36, "Keep it
-  (Recommended)").
 - **No table-shortcut band.** The "✎ 4" shortcut leaves Find a bill's bottom bar ("it doesn't really
   fit") and the floor. A table with any unsent order carries the unsent mark on the table
   itself, in its own zone, so the plan keeps its full height (owner chose this over a labelled band

@@ -66,9 +66,9 @@ describe("till-table-order-screen: browsing and the order by the window's width"
 
     expect(shownView(el)).toBe("order");
     expect(shown(draftPane(el))).toBe(true);
-    expect(shown(browsing(el))).toBe(false);
     expect(viewToggles()).toEqual([]);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#draft-title"));
+    await expect.poll(() => shown(browsing(el))).toBe(false);
     expect(footMenu(el)!.checkVisibility()).toBe(true);
     await expect
       .element(page.getByRole("button", { name: t("table.view_menu"), exact: true }))

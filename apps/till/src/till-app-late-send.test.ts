@@ -3,7 +3,13 @@ import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, draftServer, mountWidget } from "./widgets/test-helpers.js";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
+import {
+  cleanupWidgets,
+  draftServer,
+  expectSlidesAway,
+  mountWidget,
+} from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { clockTime, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -2869,6 +2875,24 @@ describe("counter place and park", () => {
         "wt-choice-tile[data-late-agreed]",
       )?.label,
     ).toBe("Send anyway");
+    expect(api.parkOrder).not.toHaveBeenCalled();
+    expect(api.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it("closes the sheet at once on Escape, parking nothing, and the sheet then slides away", async () => {
+    const el = await lateCounter(parking(), PLACE);
+    await place(el);
+    const window = windowOf(el)!;
+    const sheet = window.shadowRoot!.querySelector("wt-step-sheet")!;
+    await endSlideOf(sheet);
+    el.style.setProperty("--wt-duration-move", "9s");
+
+    await userEvent.keyboard("{Escape}");
+    await flush(el);
+
+    expect(sheet.open).toBe(false);
+    await expectSlidesAway(window);
+    expect(windowOf(el)).toBeNull();
     expect(api.parkOrder).not.toHaveBeenCalled();
     expect(api.placeOrder).not.toHaveBeenCalled();
   });

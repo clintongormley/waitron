@@ -140,8 +140,8 @@ export class TableViewScroll {
       clearOrderTopOfDock(this.screen, root);
       revealLastNewRow(this.screen, root);
     }
-    // The control that changed the view can be hidden with the view it left.
-    if (focused !== null && !focused.checkVisibility())
+    // The control that changed the view can go with the view it left, which may still be sliding away.
+    if (focused !== null && (focused.closest("[inert]") !== null || !focused.checkVisibility()))
       root.querySelector<HTMLElement>("#draft-title")?.focus({ preventScroll: true });
   }
 

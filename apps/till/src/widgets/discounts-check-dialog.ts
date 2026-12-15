@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { leavingSheet } from "./leaving-sheet.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles } from "@waitron/ui";
@@ -45,10 +46,12 @@ export interface DiscountCheckDetail {
 }
 
 /** The sheet while `view` asks something; nothing once it is closed. */
-export function discountsCheck(view: DiscountCheckView | null) {
-  return view === null
-    ? nothing
-    : html`<till-discounts-check-dialog .view=${view}></till-discounts-check-dialog>`;
+export function discountsCheck(view: DiscountCheckView | null): unknown {
+  return leavingSheet(
+    view === null
+      ? nothing
+      : html`<till-discounts-check-dialog .view=${view}></till-discounts-check-dialog>`,
+  );
 }
 
 /** An approver's PIN step over a discount question, its events kept from the sheet under it;

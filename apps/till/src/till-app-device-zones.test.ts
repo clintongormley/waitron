@@ -10,6 +10,7 @@ import {
   distance,
   draftServer,
   expectLoneActionAtLeft,
+  menuOpen,
   mountWidget,
   counterTicketMenu,
   openTillMore,
@@ -791,7 +792,7 @@ it("choosing a Counter zone from wide Floor opens Counter once and closes its ch
     await userEvent.click(menu.querySelector<HTMLElement>('[data-floor-counter-zone="shop"]')!);
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("shop");
-    expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+    expect(menuOpen(menu)).toBe(false);
   } finally {
     await resetPage();
   }
@@ -842,7 +843,7 @@ it("opens the chosen narrow-floor counter after retrying a scoped offer read", a
       ),
     );
     expect(counter(el)).toBeNull();
-    expect(chooser.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+    expect(menuOpen(chooser)).toBe(false);
     await openZoneChooser(el);
     await shop.click();
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
@@ -1280,8 +1281,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     emit(shell(el), "counter-zone-selected", { zoneId, counterFloor: true });
     await el.updateComplete;
   }
-  const popoverOpen = (el: TillApp) =>
-    zoneChooser(el)!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+  const popoverOpen = (el: TillApp) => menuOpen(zoneChooser(el)!);
   async function retrieveFromParked(el: TillApp) {
     const store = counter(el)!.store!;
     emit(counter(el)!, "retrieve-order", { id: "wo-1" });
@@ -1543,6 +1543,7 @@ it("a wide till can open Choose zones from the bar after its opening read fails"
   );
   expect(chooser).not.toBeNull();
   await userEvent.click(chooser!.shadowRoot!.querySelector("button")!);
+  await slidIn(actionSheetPart(chooser!.shadowRoot!));
   await userEvent.click(chooser!.querySelector<HTMLElement>("[data-open-device-zones]")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
@@ -1678,12 +1679,13 @@ it("opens Equipment from Counter More and device zones from its chooser", async 
   )!;
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await slidIn(actionSheetPart(menu.shadowRoot!));
   await userEvent.click(menu.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
   await page.getByRole("button", { name: t("equipment.open"), exact: true }).click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-equipment-dialog")).not.toBeNull(),
   );
-  expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(menuOpen(menu)).toBe(false);
   await userEvent.keyboard("{Escape}");
   await openZoneChooser(el);
   await page.getByRole("menuitem", { name: "Choose zones for this device", exact: true }).click();
@@ -1739,7 +1741,7 @@ it("opens Equipment from More without replacing the basket when its read fails",
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-equipment-dialog")?.open).toBe(true),
   );
-  expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(menuOpen(menu)).toBe(false);
   expect(store.id).toBe(id);
   expect(
     store.lines.map((line) => [line.product.productId, line.quantity, line.product.unitPrice]),
@@ -2884,9 +2886,8 @@ describe("a handheld's zones", () => {
       const more = root.querySelector<HTMLElement>('footer wt-row-actions[data-test="more-menu"]')!;
       expect(more.hasAttribute("bottom-sheet")).toBe(true);
       await userEvent.click(more.shadowRoot!.querySelector("button")!);
-      await vi.waitFor(() =>
-        expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-      );
+      await vi.waitFor(() => expect(menuOpen(more)).toBe(true));
+      await slidIn(actionSheetPart(more.shadowRoot!));
       expect(more.querySelector("wt-help-switch")).not.toBeNull();
       await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
       expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull();
@@ -4035,6 +4036,7 @@ describe("a handheld's zones", () => {
         });
         await vi.waitFor(() => expect(sent).toHaveBeenCalled());
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        await slidIn(actionSheetPart(menu.shadowRoot!));
         const bills = page.getByRole("button", { name: /^Bills and cash/ }).query();
         if (bills) await userEvent.click(bills);
         const entry = page.getByRole("button", { name: "Transfers", exact: true });
@@ -4062,6 +4064,7 @@ describe("a handheld's zones", () => {
               .poll(() => shell(el).floorTransferActionable, { timeout: 1_000 })
               .toBe(false);
             await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+            await slidIn(actionSheetPart(menu.shadowRoot!));
             const bills = page.getByRole("button", { name: /^Bills and cash/ });
             if (bills.query()) await bills.click();
             await expect
@@ -4948,6 +4951,7 @@ describe("a handheld's zones", () => {
         )!;
         await more.updateComplete;
         await userEvent.click(more.shadowRoot!.querySelector("button")!);
+        await slidIn(actionSheetPart(more.shadowRoot!));
         await page.getByRole("button", { name: t("find_bill.open"), exact: true }).click();
         const drill = shell(el).shadowRoot!.querySelector<HTMLElement>(".drill")!;
         await vi.waitFor(() => {

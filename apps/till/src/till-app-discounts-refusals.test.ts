@@ -266,7 +266,7 @@ const offBill = () => ({
   note: "Wrong dish",
 });
 const cancelWindow = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+  el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
 async function openCancel(el: TillApp): Promise<void> {
   emit(tableOrder(el), "cancel-item", { lineId: "line-1" });
   await flush(el);
@@ -506,7 +506,7 @@ it("a blocked comp names the existing discount and closes the Discount sheet", a
     target: { lineId: "line-1", name: "Paella", quantity: "1", total: "40.00", unitTotal: "40.00" },
   });
   await flush(el);
-  const comp = () => el.shadowRoot!.querySelector("till-discount-sheet");
+  const comp = () => el.shadowRoot!.querySelector("till-discount-sheet:not([inert])");
   expect(comp()).not.toBeNull();
 
   emit(comp()!, "adjust-preview", { action: "comp", reasonId: "r-1", note: null });

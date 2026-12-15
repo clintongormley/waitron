@@ -482,8 +482,9 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
   expect(sheet.querySelector("[data-menu-foot-new]")?.textContent).toContain("42,00");
   await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
-  expect(sheet).not.toBeVisible();
+  expect(sheet.closest("[inert]"), "closed at once").not.toBeNull();
   expect(root.querySelector("till-basket")).toBeVisible();
+  await expect.element(sheet).not.toBeVisible();
   expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
     ["Café solo", "2"],
     ["Croquetas", "5"],

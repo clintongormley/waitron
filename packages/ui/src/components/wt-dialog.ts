@@ -5,6 +5,7 @@ import { baseStyles } from "../base-styles.js";
 import { focusAsHeading } from "../heading-focus.js";
 import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
+import { windowOpening } from "../leaving-layer.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
 import type { WtTopBar } from "./wt-top-bar.js";
@@ -20,6 +21,8 @@ import {
   takesFocus,
 } from "../tabbable.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
+import { answerCancel, answerKeydown, EscapeMark } from "./escape-mark.js";
+import { endDialogSlide, slideDialogAway, slideStyles } from "./dialog-slide-away.js";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
@@ -47,6 +50,7 @@ export class WtDialog extends LitElement {
     formMessageStyles,
     formMessageLinkStyles,
     footMessageStyles,
+    slideStyles,
     css`
       :host {
         --wt-table-max: none;
@@ -108,7 +112,7 @@ export class WtDialog extends LitElement {
 
       /* The dialog's max-height bounds this column, so a long body scrolls
          inside it and the footer stays in view. */
-      dialog[open] {
+      dialog:is([open], [data-leaving]) {
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -351,6 +355,7 @@ export class WtDialog extends LitElement {
   private lastBodyScrollTop = 0;
 
   private opened = false;
+  private readonly escaped = new EscapeMark();
   private openingGeneration = 0;
   private reportedCloseGeneration?: number;
   @property({ type: Boolean, reflect: true })
@@ -361,6 +366,7 @@ export class WtDialog extends LitElement {
     if (this.opened === value) return;
     this.opened = value;
     this.openingGeneration++;
+    if (value) this.escaped.set(false);
     this.pendingClose = undefined;
     this.backdropPress = false;
   }
@@ -397,6 +403,7 @@ export class WtDialog extends LitElement {
 
   async requestClose(reason: LeaveReason): Promise<boolean> {
     if (!this.open || !this.dismissible || this.pendingClose || !this.isConnected) return false;
+    this.escaped.set(reason === "escape");
     const pending = {};
     this.pendingClose = pending;
     const generation = this.openingGeneration;
@@ -419,6 +426,21 @@ export class WtDialog extends LitElement {
     }
   }
 
+  /** If Escape asked for this close, closes the window now, no longer modal, and keeps it drawn,
+   * inert, while its sheet slides away; answers what settles once it has gone, as it does while
+   * that slide runs. A page that takes this window out of the page itself on Escape asks this
+   * first. */
+  slideAway(): Promise<void> | undefined {
+    const takeOut = () => {
+      if (!this.open) return;
+      // Taken out by its page, which has already heard of the close and places focus itself.
+      this.returnTarget = null;
+      this.open = false;
+      this.reportedCloseGeneration = this.openingGeneration;
+    };
+    return slideDialogAway(this, this.dialog, this.escaped, takeOut, () => this.onClose());
+  }
+
   closeAfter(reason: "saved" | "security"): void {
     if (reason === "saved" || reason === "security") this.open = false;
   }
@@ -435,12 +457,15 @@ export class WtDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.escaped.set(false);
     WtDialog.untrack(this);
     this.bodyResize.disconnect();
     this.messageResize.disconnect();
     this.observedMessage = null;
     this.unwatchContent();
-    this.openingGeneration++;
+    // A close already reported, or taken by its page, stays so for a native `close` off the page.
+    if (this.reportedCloseGeneration === this.openingGeneration++)
+      this.reportedCloseGeneration = this.openingGeneration;
     this.pendingClose = undefined;
     this.backdropPress = false;
     super.disconnectedCallback();
@@ -530,11 +555,13 @@ export class WtDialog extends LitElement {
   override updated(changed: Map<string, unknown>): void {
     if (changed.has("open")) {
       if (this.open && this.isConnected && !this.dialog.open) {
+        endDialogSlide(this.dialog);
         this.refocusedOnProgrammaticClose = false;
         const focused = deepActiveElement();
         this.returnTarget = focused === document.body ? null : focused;
         this.returnFocusVisible = this.returnTarget?.matches(":focus-visible");
         this.openedAt = ++WtDialog.openings;
+        windowOpening(this.dialog);
         this.showModalWithOpeningFocus();
         this.lastBodyScrollTop = this.bodyEl.scrollTop;
         WtDialog.track(this);
@@ -548,7 +575,7 @@ export class WtDialog extends LitElement {
         this.openedAt = 0;
       }
       if (!this.open && this.dialog.open) {
-        this.dialog.close();
+        if (!this.slideAway()) this.dialog.close();
         // Return focus during the update. A dialog above can delay its return to the opener.
         this.refocus();
         this.refocusedOnProgrammaticClose =
@@ -816,26 +843,6 @@ export class WtDialog extends LitElement {
     if (startedOutside && this.isBackdropPoint(event)) void this.requestClose("backdrop");
   }
 
-  private onCancel(event: Event): void {
-    if (!this.dismissible || this.beforeClose) event.preventDefault();
-    if (this.dismissible && this.beforeClose) void this.requestClose("escape");
-  }
-
-  private onKeydown(event: KeyboardEvent): void {
-    if (
-      !this.beforeClose ||
-      event.key !== "Escape" ||
-      event.defaultPrevented ||
-      belongsToComposition(event)
-    )
-      return;
-    if (event.composedPath().find((node) => node instanceof HTMLDialogElement) !== this.dialog)
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-    void this.requestClose("escape");
-  }
-
   private updateHasFooter(): void {
     const assigned = this.footerSlot.assignedNodes({ flatten: true });
     // Toggled imperatively rather than through a reactive property, so a `slotchange` does not
@@ -930,8 +937,8 @@ export class WtDialog extends LitElement {
             this.panelInset === undefined ? undefined : `${this.panelInset}px`,
         })}
         @close=${this.onClose}
-        @cancel=${this.onCancel}
-        @keydown=${this.onKeydown}
+        @cancel=${(event: Event) => answerCancel(this, this.dialog, event)}
+        @keydown=${(event: KeyboardEvent) => answerKeydown(this, () => this.dialog, event)}
         @pointerdown=${this.dismissOnBackdrop ? this.onBackdropPress : nothing}
         @pointercancel=${this.dismissOnBackdrop ? () => (this.backdropPress = false) : nothing}
         @click=${this.dismissOnBackdrop ? this.onBackdropClick : nothing}

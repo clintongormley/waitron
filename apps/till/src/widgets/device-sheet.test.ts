@@ -1,11 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
-import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
+import {
+  actionSheetPart,
+  chooseOption,
+  endSlideOf,
+  frames,
+  slidIn,
+  SLOW_SHEET,
+} from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import {
   cleanupWidgets,
   loadPhoneFont,
+  menuOpen,
   mountWidget,
   PHONE_FONT,
   shownOptions,
@@ -84,7 +92,7 @@ const sheet = (el: TillDeviceSheet) =>
   el.shadowRoot!.querySelector<WtRowActions>("wt-row-actions")!;
 const popup = (el: TillDeviceSheet) =>
   sheet(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-const isOpen = (el: TillDeviceSheet) => popup(el).matches(":popover-open");
+const isOpen = (el: TillDeviceSheet) => menuOpen(sheet(el));
 const scanner = (el: TillDeviceSheet) => el.shadowRoot!.querySelector("till-equipment-scanner");
 const rows = (el: TillDeviceSheet) =>
   [...el.shadowRoot!.querySelectorAll<WtCombobox>("wt-combobox")].map((box) => box.name);
@@ -160,6 +168,54 @@ describe("till-device-sheet", () => {
       expect(isOpen(el)).toBe(false);
       vi.restoreAllMocks();
     }
+  });
+
+  it("keeps the camera's last picture, its camera stopped, until the sheet has slid away", async () => {
+    const stream = film();
+    const { el } = await mountSheet();
+    await open(el);
+    el.style.cssText = SLOW_SHEET;
+    await expect.poll(() => stream.getTracks()[0]!.readyState).toBe("live");
+    const camera = scanner(el)!;
+    const fields = el.shadowRoot!.querySelector(".fields")!;
+    // Measured from the camera's top, which moves down with the sheet.
+    const place = () => {
+      const { top, height } = camera.getBoundingClientRect();
+      return [height, fields.getBoundingClientRect().top - top].map(Math.round);
+    };
+    const before = place();
+    expect(before[0]).toBeGreaterThan(0);
+
+    el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-done]")!.click();
+    await el.updateComplete;
+    await frames(2);
+
+    expect(isOpen(el)).toBe(false);
+    expect(stream.getTracks().every((track) => track.readyState === "ended")).toBe(true);
+    expect(scanner(el)).toBe(camera);
+    expect(camera.shadowRoot!.querySelector("video")!.paused).toBe(true);
+    expect(place()).toEqual(before);
+    await endSlideOf(el);
+    expect(scanner(el)).toBeNull();
+  });
+
+  it("films again when closed and opened again before it redraws", async () => {
+    const first = film();
+    const { el } = await mountSheet();
+    await open(el);
+    await expect.poll(() => first.getTracks()[0]!.readyState).toBe("live");
+    const second = film();
+
+    el.hide();
+    el.show();
+    await el.updateComplete;
+
+    expect(isOpen(el)).toBe(true);
+    expect(first.getTracks().every((track) => track.readyState === "ended")).toBe(true);
+    const video = () => scanner(el)?.shadowRoot!.querySelector("video");
+    await expect.poll(() => video()?.srcObject).toBe(second);
+    expect(second.getTracks()[0]!.readyState).toBe("live");
+    expect(video()!.paused).toBe(false);
   });
 
   it("lists a printer role's default first, then the others by name", async () => {

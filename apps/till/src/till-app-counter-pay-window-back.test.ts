@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { endSlide } from "@waitron/ui/src/test-helpers.js";
 import { offer, unit } from "../test/allergy-app-fixture.js";
 import {
   balanceOf,
@@ -277,6 +278,8 @@ describe("till-app: Back with a window of the Counter's own payment open", () =>
     expect(basketNames(el)).toEqual(["Lunch"]);
     await pressBack(el);
     await settledAt(page.index, page.pathname);
+    const sheet = counter(el).shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
+    await endSlide(sheet.closest<HTMLElement>(".menu-sheet-room")!, sheet);
     expect(inCounter(el, "till-menu-browser")[0]!.checkVisibility()).toBe(false);
     await pressForward(el);
     await settledAt(menu.index, menu.pathname);

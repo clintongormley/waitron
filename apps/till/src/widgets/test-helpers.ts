@@ -4,7 +4,15 @@ import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, onTestFinished, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
-import { actionButtons, actionSheetPart, slidIn, textRects } from "@waitron/ui/src/test-helpers.js";
+import {
+  actionButtons,
+  actionSheetPart,
+  endSlideOf,
+  framesRun,
+  slideOf,
+  slidIn,
+  textRects,
+} from "@waitron/ui/src/test-helpers.js";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { SESSION_PERSON_REFUSAL, TillApi } from "../api/client.js";
 import { WINDOW_BUTTON_FONT_SIZE, WINDOW_BUTTON_HEIGHT } from "../window-button-size.js";
@@ -69,15 +77,19 @@ export function signedInAccount(): SignedInAccount {
   };
 }
 
+/** Whether a `wt-row-actions` menu is open, as its button says. One sliding away is closed, though
+ * its layer still matches `:popover-open`. */
+export const menuOpen = (menu: Element): boolean =>
+  menu.shadowRoot!.querySelector('button[part="trigger"]')?.getAttribute("aria-expanded") ===
+  "true";
+
 export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "you") {
   const menu = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     'wt-row-actions[data-test="more-menu"]',
   )!;
-  if (!menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  if (!menuOpen(menu)) await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await menu.updateComplete;
-  // Fake timers hold the frames the sheet waits for before it is placed.
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(menu.shadowRoot!));
   if (layer !== undefined) {
     const link = menu.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`);
     if (link) await userEvent.click(link);
@@ -85,14 +97,30 @@ export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone"
   return menu;
 }
 
+/** Checks that the sheet or window `host` is, or draws (as `slideOf` finds it), has closed and is
+ * sliding away, ends its slide, and checks that `host` has then left the page. A window must also
+ * have stopped being modal, and `host` be inert. Its slide needs a `--wt-duration-move` long enough
+ * to still be running. */
+export async function expectSlidesAway(host: HTMLElement): Promise<void> {
+  const { layer, window } = slideOf(host);
+  expect([host.isConnected, layer.matches(":popover-open"), layer.inert]).toEqual([
+    true,
+    true,
+    true,
+  ]);
+  if (window) expect([host.inert, layer.matches(":modal")]).toEqual([true, false]);
+  await endSlideOf(host);
+  expect(host.isConnected).toBe(false);
+}
+
 /** Opens the ⋮ of the opened saved row inside `row`, whose sheet holds its Discount…. */
 export async function openUnsentMore(row: ParentNode) {
   const more = row.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-unsent-more]")!;
   await more.updateComplete;
-  if (!more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+  if (!menuOpen(more))
     more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
   await more.updateComplete;
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(more.shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(more.shadowRoot!));
   return more;
 }
 
@@ -119,7 +147,7 @@ export async function chooseCounterInvoice(screen: HTMLElement): Promise<void> {
   const menu = counterTicketMenu(screen);
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
-  if (!vi.isFakeTimers()) await slidIn(actionSheetPart(menu.shadowRoot!));
+  if (framesRun()) await slidIn(actionSheetPart(menu.shadowRoot!));
   await userEvent.click(counterInvoiceAction(screen)!);
 }
 
@@ -659,7 +687,9 @@ export function segmentedButton(
   return segmentedButtons(root, selector).find((button) => button.value === value) ?? null;
 }
 
-export const discountSheet = (app: TillApp) => app.shadowRoot!.querySelector("till-discount-sheet");
+/** The open Discount sheet: one sliding away is inert. */
+export const discountSheet = (app: TillApp) =>
+  app.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet:not([inert])");
 
 export const discountKindRadio = (sheet: TillDiscountSheet, kind: DiscountKind) =>
   segmentedButton(sheet.shadowRoot!, "[data-how-much]", kind)!;
@@ -1197,7 +1227,7 @@ export async function cancelThroughSheet(
 ): Promise<void> {
   emitFrom(screen, "cancel-item", { lineId });
   await settle();
-  const dialog = app.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+  const dialog = app.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
   expect(dialog).not.toBeNull();
   emitFrom(dialog!, "cancel-item-choice", {
     lineId,

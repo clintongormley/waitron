@@ -15,6 +15,7 @@ import {
   kitchenStationSettingsStyles,
 } from "../widgets/kitchen-station-settings.js";
 import { kitchenHelpStyles } from "../widgets/help-badge.js";
+import { leavingSheet } from "../widgets/leaving-sheet.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { TickingClock, UrlStateController, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -827,7 +828,7 @@ export class TillStationScreen extends LitElement {
   override render() {
     return html`${this.deviceMode ? this.#renderDevice() : this.#renderOperator()}${
       this.moving === null ? nothing : this.#renderMoveDialog(this.moving)
-    }${this.columnsWindow === null ? nothing : this.#renderColumnsWindow(this.columnsWindow)}${
+    }${this.columnsWindow === null ? nothing : this.#renderColumnsWindow(this.columnsWindow)}${leavingSheet(
       this.settingsOpener && this.choices
         ? kitchenStationSettings({
             anchor: this.settingsOpener,
@@ -841,8 +842,8 @@ export class TillStationScreen extends LitElement {
               if (this.#resolveStationChoices()) void this.#refresh();
             },
           })
-        : nothing
-    }`;
+        : nothing,
+    )}`;
   }
 
   #renderOperator(): TemplateResult {

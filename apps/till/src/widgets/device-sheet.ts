@@ -1,5 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
@@ -14,6 +15,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "./equipment-scanner.js";
+import { heldAsItLeaves } from "./leaving-sheet.js";
 import { equipmentTakeover, listedRole } from "./equipment-dialog.js";
 import { equipmentOption, savedChoiceOption } from "./equipment-labels.js";
 import { type PayNotice, payNotice, payNoticeStyles, printerWarning } from "./pay-equipment.js";
@@ -269,6 +271,9 @@ export class TillDeviceSheet extends LitElement {
   @state() private highlighted: ReadonlySet<EquipmentRole> = new Set();
   /** The camera failed this opening: its own line offers the list, so the hint does not. */
   @state() private cameraRefused = false;
+  /** Each opening draws its own scanner: closing freezes the last one for good, and the sheet can
+   * open again before any redraw has seen it closed. */
+  #openings = 0;
   @query("wt-row-actions") private sheet!: WtRowActions;
 
   show(): void {
@@ -298,7 +303,11 @@ export class TillDeviceSheet extends LitElement {
     event.stopPropagation();
     this.open = event.detail.open;
     this.#emit("device-sheet-toggle", { open: this.open });
-    if (this.open) return;
+    if (this.open) {
+      this.#openings++;
+      return;
+    }
+    this.shadowRoot!.querySelector("till-equipment-scanner")?.freeze();
     this.asking = null;
     this.highlighted = new Set();
     this.cameraRefused = false;
@@ -541,19 +550,22 @@ export class TillDeviceSheet extends LitElement {
       ${this.badge ? html`<span slot="badge" class="badge" data-device-sheet-badge></span>` : nothing}
       <div class="content" data-keep-open>
         <div class="scroll">
-          ${
+          ${heldAsItLeaves(
             filming
-              ? html`<till-equipment-scanner
-                  kind="any"
-                  framed
-                  keep-going
-                  .caption=${t("device_sheet.caption")}
-                  ?data-refused=${this.cameraRefused}
-                  @equipment-scanned=${this.#scanned}
-                  @wt-qr-unavailable=${() => (this.cameraRefused = true)}
-                ></till-equipment-scanner>`
-              : nothing
-          }
+              ? keyed(
+                  this.#openings,
+                  html`<till-equipment-scanner
+                    kind="any"
+                    framed
+                    keep-going
+                    .caption=${t("device_sheet.caption")}
+                    ?data-refused=${this.cameraRefused}
+                    @equipment-scanned=${this.#scanned}
+                    @wt-qr-unavailable=${() => (this.cameraRefused = true)}
+                  ></till-equipment-scanner>`,
+                )
+              : nothing,
+          )}
           ${this.#hint()} ${this.#reason()}
           <div class="fields">${this.#fields()}</div>
           ${this.#asking()}

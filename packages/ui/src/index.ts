@@ -194,6 +194,7 @@ export {
   surfaceOutside,
   underModal,
 } from "./modal-layer.js";
+export { layerLeaving } from "./leaving-layer.js";
 export { inInertTree, renderedParent } from "./tabbable.js";
 export { belongsToComposition, submitOnEnter } from "./submit-on-enter.js";
 export { autofillUsername, autofillUsernameStyles } from "./autofill-username.js";

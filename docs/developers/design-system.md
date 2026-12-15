@@ -353,7 +353,8 @@ focus-zoom or OS-text-size run has been made.
 | [Chrome's text-scale guidance](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/respect-os-text-scale.md) | “Unsupported in: Firefox and Safari.” | The opt-in is a progressive enhancement; Safari/iPad system Text Size is outside this change. |
 
 `--wt-duration-move` is read by `ReorderController` (`packages/ui/src/reorder-table.ts`) and by a
-till sheet and the veil behind it as they come in (`menu-sheet-styles.ts`). The floor rings' pulse
+till sheet and the veil behind it as they come and go (`menu-sheet-styles.ts`), the phone's Menu
+included (`apps/till/src/screens/table-menu-sheet.ts`). The floor rings' pulse
 keyframes are in `packages/ui/src/floor-ring.ts`; a forgotten station card (`station-queue-styles.ts`) keeps its own keyframe and reads
 `--wt-duration-pulse-fast`.
 
@@ -868,7 +869,8 @@ What each element sends, and what its code does not show at a glance:
   `wt-qr-read` and `wt-qr-unavailable` at the scanner, and every inner event. `wt-change` —
   `{ masterKey? }`, only while the field holds a whole key.
 - `wt-qr-scanner`: every word comes from the caller. It keeps reading after every code until
-  `stop()`, so a caller that refuses a code sets `message` and lets it go on. `canFilm()` says
+  `stop()`, so a caller that refuses a code sets `message` and lets it go on. `freeze()` stops it
+  as `stop()` does and leaves the last picture on the video. `canFilm()` says
   whether the browser has `getUserMedia`. A subclass overrides the protected `onFrame(text)`, as the
   till's `till-equipment-scanner` does. `wt-qr-read` — `{ text }`, again on later frames;
   `wt-qr-unavailable` — `{ reason: "unsupported" | "refused" | "failed" }`.
@@ -918,7 +920,10 @@ What each element sends, and what its code does not show at a glance:
   `aria-hidden="true"`. For a Dashboard pairing confirmation, add `pairedHeadingStyles` and use
   `pairedHeadingTick` from `packages/ui/src/paired-heading.ts` in the dialog. An
   open dialog taken off the page and put back is modal again and sends no
-  `wt-close`. Set `form-width` and wrap a short form in one block in the body slot. The block uses
+  `wt-close`. When Escape asked for the close and nothing has been pressed since, `slideAway()`
+  closes it now and keeps it drawn, inert and no longer modal while its sheet goes, answering a
+  promise that settles once the sheet has gone; it answers `undefined` when nothing moves, and does
+  nothing when Escape did not ask. Set `form-width` and wrap a short form in one block in the body slot. The block uses
   `--wt-form-max-width` or the space left inside the dialog, whichever is smaller. `form-width` sets
   that block's width and the dialog wraps it, so the dialog's width is the block's plus its padding,
   not `--wt-modal-standard-width`; for the standard dialog width use `wt-modal`'s `size="standard"`.
@@ -1032,7 +1037,9 @@ What each element sends, and what its code does not show at a glance:
   lockup's width from the height it wants.
 - `wt-sheet`: `heading` names the toggle, so it must be set; the app registers `chevron-down`.
   `wt-sheet-toggle` — `{ expanded }`.
-- `wt-step-sheet`: the sheet never changes `open` itself. `requestClose(reason)` on an open sheet
+- `wt-step-sheet`: the sheet sets `open` itself only in `hide()`, which closes it now and which
+  `leavingSheet` calls, and in `showInMenu()`/`hideInMenu()`, which its row menu calls. Otherwise the
+  page sets it. `requestClose(reason)` on an open sheet
   sends `wt-step-sheet-dismiss` with that reason, as Escape does, and answers whether the page had
   closed it by the time that was drawn. A line marked `data-sheet-message` takes
   the message look; give it `role="alert"` yourself. Opening focus goes to a row marked
@@ -1105,7 +1112,36 @@ menu when it takes its place back; a veil still fading in goes on with its fade.
 the other sheet stays open under it, not drawn, and its veil is the only one. Do not open a step
 from that inner menu: the other sheet is drawn again beneath the step, with a second veil. With
 `prefers-reduced-motion: reduce` nothing moves or fades.
-Closing has no motion: the sheet and the veil go at once.
+
+A closed sheet goes back the way it came, over the same time (a sliding one on past the reach of its
+shadow), and the veil fades out with it. It is closed from the start: the events, the button's
+`aria-expanded` and focus change at once, and the sheet takes no taps as it goes. Its layer still matches `:popover-open` until it has gone, so ask
+`aria-expanded`, `openWindows()` or `layerLeaving(layer)` (`packages/ui/src/leaving-layer.ts`)
+whether a menu or sheet is open. Opened again meanwhile, it comes back from where it is; one kept by
+`leavingSheet` is drawn afresh and comes in from the start.
+A menu open over another one's sheet gives that sheet back at once, with nothing moving; when both
+close together, the one on top slides away and the veil they share fades out.
+
+A menu the browser would close itself slides away too: after a tap outside it (the tap still lands,
+on the bar kept clear below it as anywhere), Escape pressed with focus outside it, or a window
+opening over it. `wt-row-actions` keeps its layer for the slide with `holdLayer` and
+`onWindowOpening` (`packages/ui/src/leaving-layer.ts`). A tap on the page or a window opened while a
+menu slides away ends its slide, and so does Escape, unless something else on the screen, such as
+a keypad, takes it first.
+
+A dialog (a `modal` step sheet, or a `rising` panel in a `wt-dialog`) closed by Escape slides or
+fades away too. Its `wt-dialog` stops being modal at once and stays drawn, inert, while its sheet goes. A page
+that takes such a window out of the page itself calls `slideAway()` on it first, as `leavingSheet`
+does.
+
+A sheet goes at once when:
+
+- it is a dialog closed by its own buttons or by its page, or by Escape once the person has pressed
+  something else after it (an answer to the page's own question, say);
+- it is a `wt-dialog` with no sliding sheet in it, by any close;
+- it is closed before its slide in has started;
+- its owner takes it out of the page without `leavingSheet`
+  (`apps/till/src/widgets/leaving-sheet.ts`), or a step takes its place.
 
 A `wt-step-sheet`'s `floor` and
 `clear` elements are placed again when they change size or are replaced, not when they only move.

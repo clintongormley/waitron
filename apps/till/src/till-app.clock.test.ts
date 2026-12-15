@@ -3,7 +3,13 @@ import { deviceZonesFixture } from "../test/device-zones.js";
 import { attendanceEntry, attendanceInbox, attendancePrompt } from "../test/attendance-fixtures.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, expectNoA11yViolations, openTillMore } from "./widgets/test-helpers.js";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  expectSlidesAway,
+  openTillMore,
+} from "./widgets/test-helpers.js";
 import { SessionActivity } from "./session-activity.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -1017,6 +1023,25 @@ describe("till clocking integration", () => {
     expect(clockOutSheet(f.el)).toBeNull();
     expect(f.api.clockOut).not.toHaveBeenCalled();
     expect(f.api.logout).not.toHaveBeenCalled();
+  });
+
+  it("closes Clock out at once on Escape, without writing, and it slides away", async () => {
+    const f = await clockApp({ state: clockState("working", "in") });
+    f.el.style.setProperty("--wt-duration-move", "9s");
+    await signIn(f.el);
+    await working(f.el);
+    await shellAction(f.el, '[data-clock-action="out"]');
+    const stay = await clockOutButton(f.el, "[data-stay-clocked-in]");
+    await vi.waitFor(() =>
+      expect(stay.shadowRoot!.activeElement).toBe(stay.shadowRoot!.querySelector("button")),
+    );
+    const sheet = clockOutSheet(f.el)!;
+    await endSlideOf(sheet);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(sheet.inert || !sheet.isConnected).toBe(true));
+    await expectSlidesAway(sheet);
+    expect(clockOutSheet(f.el)).toBeNull();
+    expect(f.api.clockOut).not.toHaveBeenCalled();
   });
 
   it.each(["light", "dark"] as const)(

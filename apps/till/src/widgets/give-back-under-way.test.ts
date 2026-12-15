@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "lit";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import { deferred } from "../../test/clock-app.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, expectSlidesAway, mountWidget } from "./test-helpers.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
@@ -924,6 +925,24 @@ describe("cash", () => {
     await el.updateComplete;
     expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
     expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes the approver's PIN at once on Escape, and it slides away", async () => {
+    const api = fakeApi();
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
+    const { el } = await mount(OPEN, api);
+    el.style.setProperty("--wt-duration-move", "9s");
+    press(el, "cash");
+    const pin = await pinDialog(el);
+    const dialog = pin.shadowRoot!.querySelector("wt-dialog")!;
+    await dialog.updateComplete;
+    expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+    await endSlideOf(pin);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(pin.inert || !pin.isConnected).toBe(true));
+    await expectSlidesAway(pin);
   });
 });
 

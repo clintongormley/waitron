@@ -1,7 +1,7 @@
 import { LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
-import { MediaQueryController } from "@waitron/ui";
+import { layerLeaving, MediaQueryController } from "@waitron/ui";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
 import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
@@ -47,8 +47,10 @@ export class ShortWindow implements ReactiveController {
   }
 }
 
-const menuOpen = (menu: Element): boolean =>
-  menu.shadowRoot?.querySelector("[popover]")?.matches(":popover-open") ?? false;
+function menuOpen(menu: Element): boolean {
+  const layer = menu.shadowRoot?.querySelector("[popover]");
+  return layer?.matches(":popover-open") === true && !layerLeaving(layer);
+}
 
 type ColumnsHost = ReactiveControllerHost & HTMLElement & { renderRoot: ParentNode; wide: boolean };
 

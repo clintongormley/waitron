@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   loadPhoneFont,
+  menuOpen,
   mountWidget,
   pageAt,
   PHONE_FONT,
@@ -90,9 +91,7 @@ async function choose(el: Screen, preset: string) {
   const menu = daysMenu(el);
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-  await vi.waitFor(() =>
-    expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-  );
+  await vi.waitFor(() => expect(menuOpen(menu)).toBe(true));
   await userEvent.click(menu.querySelector<HTMLElement>(`[data-choice="${preset}"]`)!);
 }
 type Sheet = HTMLElement & { updateComplete: Promise<unknown> };
@@ -100,8 +99,6 @@ const sheetOf = (el: Screen, name: string) =>
   name === "days"
     ? daysMenu(el)
     : el.shadowRoot!.querySelector<Sheet>(`wt-row-actions[data-sheet="${name}"]`);
-const isOpen = (menu: Sheet) =>
-  menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
 async function openSheet(el: Screen, name: string) {
   const menu = await vi.waitFor(() => {
     const found = sheetOf(el, name);
@@ -110,7 +107,7 @@ async function openSheet(el: Screen, name: string) {
   });
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-  await vi.waitFor(() => expect(isOpen(menu)).toBe(true));
+  await vi.waitFor(() => expect(menuOpen(menu)).toBe(true));
   await slidIn(actionSheetPart(menu.shadowRoot!));
   return menu;
 }
@@ -397,7 +394,7 @@ it.each([
   expect(requests(fetcher)[1]!.searchParams.get("preset")).toBe(preset);
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(chip);
   expect(topBar(el).subtitle).toBe(subtitle);
-  expect(daysMenu(el).shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(menuOpen(daysMenu(el))).toBe(false);
   const rows = [...daysMenu(el).querySelectorAll<HTMLElement>("[data-choice]")];
   expect(rows.map((r) => r.dataset.choice)).toEqual([
     "today",
@@ -2308,7 +2305,7 @@ it("lists the refunds under way in a lifted strip whose sheet opens the one chos
   el.addEventListener("find-refund-open", opened);
   await userEvent.click(button);
   expect(opened.mock.calls[0]![0].detail).toEqual({ saleId: "sale-1" });
-  expect(isOpen(strip)).toBe(false);
+  expect(menuOpen(strip)).toBe(false);
 });
 
 const waitingRefund = (patch: Record<string, unknown> = {}) => ({
@@ -2754,7 +2751,7 @@ it.each([
     await userEvent.click(button);
     expect(opened).toHaveBeenCalledOnce();
     expect(opened.mock.calls[0]![0].detail).toEqual({ row });
-    expect(isOpen(strip)).toBe(false);
+    expect(menuOpen(strip)).toBe(false);
   },
 );
 
@@ -3163,7 +3160,7 @@ it("reads the next page of unpaid bills and counter orders when more exist than 
   expect(bills()).toHaveLength(51);
   expect(el.shadowRoot!.querySelector("[data-owed-more]")).toBeNull();
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-  expect(isOpen(strip)).toBe(true);
+  expect(menuOpen(strip)).toBe(true);
   expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
     "0",
     "1",
@@ -3210,7 +3207,7 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(focused()?.hasAttribute("data-owed-retry")).toBe(true));
   expect(words(focused()!)).toBe("Retry");
-  expect(isOpen(strip)).toBe(true);
+  expect(menuOpen(strip)).toBe(true);
   expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
     "The list could not be loaded.",
   );
@@ -3221,7 +3218,7 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   failMore = false;
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
-  expect(isOpen(strip)).toBe(true);
+  expect(menuOpen(strip)).toBe(true);
   expect(el.shadowRoot!.querySelector("[data-owed-more], [data-owed-retry]")).toBeNull();
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
   expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
@@ -3263,7 +3260,7 @@ async function pressPageRow(el: Screen, fetcher: ReturnType<typeof findBillApi>[
   );
   await el.updateComplete;
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  expect(isOpen(strip)).toBe(true);
+  expect(menuOpen(strip)).toBe(true);
   return focused();
 }
 it.each([
@@ -3451,7 +3448,7 @@ it("readAgain bringing in the page Show more asked for from the keyboard focuses
 
   await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
   expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
-  expect(isOpen(strip)).toBe(true);
+  expect(menuOpen(strip)).toBe(true);
 });
 it("readAgain reading only the bills shown leaves focus on Show more", async () => {
   const { api, control } = heldBills(101);
@@ -3631,7 +3628,7 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
     const sheet = await openSheet(el, name);
     expect(rowLabel(sheet.querySelector("[data-choice]")!)).toBe(first);
     await userEvent.keyboard("{Escape}");
-    await vi.waitFor(() => expect(isOpen(sheet)).toBe(false));
+    await vi.waitFor(() => expect(menuOpen(sheet)).toBe(false));
   }
   await pick(el, "kind", "sale");
   await vi.waitFor(() => expect(chipText("kind")).toBe("Venta"));

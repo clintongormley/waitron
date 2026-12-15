@@ -7,6 +7,7 @@ import {
   cleanup,
   clickRowBlank,
   focusByKeyboard,
+  framesRun,
   mount,
   mountInShadowRoot,
   rowBlankSpot,
@@ -186,4 +187,27 @@ test("focusByKeyboard refuses a target the keyboard cannot tab back to", async (
   cell.tabIndex = -1;
 
   await expect(focusByKeyboard(cell)).rejects.toThrow("focused as by keyboard");
+});
+
+test("framesRun says frames are held only while timers are faked and requestAnimationFrame is not the browser's own", () => {
+  const seen: Record<string, boolean> = { real: framesRun() };
+  vi.useFakeTimers();
+  try {
+    seen.allFaked = framesRun();
+  } finally {
+    vi.useRealTimers();
+  }
+  vi.useFakeTimers({ toFake: ["setInterval"] });
+  try {
+    seen.intervalsFaked = framesRun();
+  } finally {
+    vi.useRealTimers();
+  }
+  const spy = vi.spyOn(window, "requestAnimationFrame");
+  try {
+    seen.framesSpiedOn = framesRun();
+  } finally {
+    spy.mockRestore();
+  }
+  expect(seen).toEqual({ real: true, allFaked: false, intervalsFaked: true, framesSpiedOn: true });
 });

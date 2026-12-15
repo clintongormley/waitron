@@ -162,6 +162,7 @@ import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-di
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
+import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
@@ -5922,7 +5923,7 @@ export class TillApp extends LitElement {
     }
   }
 
-  #renderBillPaying(): TemplateResult | typeof nothing {
+  #renderBillPaying(): unknown {
     const open = this.billPaying;
     if (open === null || open.openingRefund) return this.#renderBillRefunding();
     const quiet = quietPayOf(open);
@@ -6363,30 +6364,32 @@ export class TillApp extends LitElement {
 
   #renderBillRefunding() {
     const open = this.billRefunding;
-    if (open === null || open.live?.current() === false) return nothing;
-    return renderBillRefunding({
-      open,
-      balance: refundBalance(open, this.billPaying),
-      billLabel:
-        open.surface === "counter"
-          ? this.#counterBillEdit?.name || this.#store.label
-          : this.#shownBill(open.billId, open.surface).label,
-      panelInset: this.#payOrderPanePlacement(open).start,
-      takesCash: this.#takesCash(),
-      permissions: this.permissions,
-      approvers: this.refundApprovers,
-      approverError: this.refundApproverError,
-      choose: (payment) => {
-        this.billRefunding =
-          chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.billRefunding;
-      },
-      retryReasons: () => void this.#loadBillRefundReasons(open.id),
-      ask: (event) => void this.#onRefundContinue(event),
-      close: () =>
-        void this.#navigation.backFromPayChild("refund", () => this.#closeBillRefunding()),
-      approve: (event) => void this.#onRefundApproverConfirm(event),
-      cancelApproval: () => this.#navigation.dismissRefundApproval(),
-    });
+    if (open === null || open.live?.current() === false) return leavingSheet(nothing);
+    return leavingSheet(
+      renderBillRefunding({
+        open,
+        balance: refundBalance(open, this.billPaying),
+        billLabel:
+          open.surface === "counter"
+            ? this.#counterBillEdit?.name || this.#store.label
+            : this.#shownBill(open.billId, open.surface).label,
+        panelInset: this.#payOrderPanePlacement(open).start,
+        takesCash: this.#takesCash(),
+        permissions: this.permissions,
+        approvers: this.refundApprovers,
+        approverError: this.refundApproverError,
+        choose: (payment) => {
+          this.billRefunding =
+            chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.billRefunding;
+        },
+        retryReasons: () => void this.#loadBillRefundReasons(open.id),
+        ask: (event) => void this.#onRefundContinue(event),
+        close: () =>
+          void this.#navigation.backFromPayChild("refund", () => this.#closeBillRefunding()),
+        approve: (event) => void this.#onRefundApproverConfirm(event),
+        cancelApproval: () => this.#navigation.dismissRefundApproval(),
+      }),
+    );
   }
 
   #onNewSale(returnToCounter?: () => void, collected = false): void {
@@ -11995,18 +11998,19 @@ export class TillApp extends LitElement {
               ></till-cloud-emergency-dialog>`
             : nothing
         }
-        ${this.#manualDrawer.renderOverride()} ${this.#renderCancelItem()}
-        ${this.#finishTable.render()} ${this.#tillAdjustments.render()}
+        ${this.#manualDrawer.renderOverride()} ${leavingSheet(this.#renderCancelItem())}
+        ${this.#finishTable.render()} ${leavingSheet(this.#tillAdjustments.render())}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#renderBillPaying()} ${this.#deferredClose.render()} ${this.#renderPresentedPaying()}
         ${this.#unpaidDeparture.render()} ${this.#renderGiveBack()} ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
-        ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
-        ${this.#renderEditDeadEnds()} ${this.#differentPeople.render(this.#phone.matches)}
-        ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#invoiceRecipient.render()} ${this.#fullInvoice.render()}
-        ${this.#customerChange.render()} ${this.#payItems.render()} ${this.#payOwn.render()}
+        ${leavingSheet(this.#stationChoices.renderMoveStation())}
+        ${this.#stationChoices.renderMakeAt()} ${this.#renderEditDeadEnds()}
+        ${this.#differentPeople.render(this.#phone.matches)} ${this.#rates.render()}
+        ${this.#renderMergeInvoiceQuestion()} ${this.#invoiceRecipient.render()}
+        ${this.#fullInvoice.render()} ${this.#customerChange.render()} ${this.#payItems.render()}
+        ${this.#payOwn.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing

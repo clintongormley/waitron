@@ -4,11 +4,13 @@ import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import {
   panelBackButton,
   cancelReason,
   expectNoA11yViolations,
+  expectSlidesAway,
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
@@ -3098,6 +3100,38 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(sheet()!.querySelector("wt-form-actions")!.error).toBe("");
     },
   );
+
+  it("closes Finish's overpaid question at once on Escape, and it slides away", async () => {
+    const balance = balanceOf({
+      total: "14.00",
+      received: "19.00",
+      outstanding: "-5.00",
+      overpaid: "5.00",
+      payments: [paymentOf({ id: "cash", applied: "19.00", tendered: "19.00" })],
+    });
+    const { el } = await mountFinish({
+      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+      getPartyBills: vi.fn().mockResolvedValue([
+        {
+          ...tabBill,
+          outstanding: balance.outstanding,
+          overpaid: balance.overpaid,
+          hasPayments: true,
+        },
+      ]),
+      getBillBalance: vi.fn().mockResolvedValue(balance),
+    });
+    el.style.setProperty("--wt-duration-move", "9s");
+    await openFinish(el);
+    const sheet = () => el.shadowRoot!.querySelector<HTMLElement>("[data-finish-overpaid]");
+    await expect.poll(() => sheet()?.querySelector("[data-give-back]")).toBeTruthy();
+    const shown = sheet()!;
+    await endSlideOf(shown);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(shown.inert || !shown.isConnected).toBe(true));
+    await expectSlidesAway(shown);
+    expect(sheet()).toBeNull();
+  });
 
   it("offers only the card portion as a tip in Finish while offering the whole excess for refund", async () => {
     const balance = balanceOf({

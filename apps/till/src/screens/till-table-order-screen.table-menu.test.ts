@@ -1,9 +1,11 @@
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { inInertTree } from "@waitron/ui";
+import { actionSheetPart, endSlide, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  menuOpen,
   mountWidget,
   pageAt,
   panelBackButton,
@@ -169,7 +171,8 @@ function capture(el: TillTableOrderScreen, type: string): unknown[] {
 /** Focus is on the menu’s own trigger button. */
 function focusOnMenu(el: TillTableOrderScreen, host = menu(el)): boolean {
   const opener = host.querySelector(":scope > [data-open-table-menu]");
-  if (opener?.checkVisibility()) return el.shadowRoot!.activeElement === opener;
+  if (opener?.checkVisibility() && !inInertTree(opener))
+    return el.shadowRoot!.activeElement === opener;
   if (opener !== null) return focusOnMenu(el);
   return (
     el.shadowRoot!.activeElement === host &&
@@ -303,6 +306,42 @@ it.each([false, true])(
 
     await userEvent.click(partyMenu(el).querySelector<HTMLElement>("[data-back-to-bill-menu]")!);
     expect(veils()).toEqual(alone);
+  },
+);
+
+it.each([390, 1280])(
+  "at %i wide, Finish table slides the table menu away under the bill menu's one veil",
+  async (width) => {
+    const before = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
+    await page.viewport(width, 844);
+    const el = await mountScreen({
+      party: { ...switcherParty, tableIds: ["t4"], billCount: 1 },
+      bills: [bills[0]!],
+      orderId: "wo-1",
+      inShell: true,
+    });
+    await openPartyMenu(el);
+    const menus = [
+      el.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!,
+      partyMenu(el),
+    ] as const;
+    const [bill, table] = menus.map((menu) =>
+      menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!,
+    ) as [HTMLElement, HTMLElement];
+    el.style.setProperty("--wt-duration-move", "9s");
+    const finished = capture(el, "finish-table");
+    await userEvent.click(partyMenu(el).querySelector<HTMLElement>("[data-finish-table]")!);
+    expect(finished).toEqual([{}]);
+    expect(menus.map(menuOpen)).toEqual([false, false]);
+    expect(transitionsOf(actionSheetPart(table)).map(({ property }) => property)).toContain(
+      "translate",
+    );
+    expect(getComputedStyle(actionSheetPart(bill)).opacity).toBe("0");
+    expect(transitionsOf(bill, "::before")).toMatchObject([{ path: ["1", "0"] }]);
+    expect(getComputedStyle(table, "::before").visibility).toBe("hidden");
+    for (const layer of [table, bill]) await endSlide(layer, actionSheetPart(layer));
+    for (const layer of [table, bill]) expect(layer.matches(":popover-open")).toBe(false);
   },
 );
 
@@ -1008,16 +1047,16 @@ describe("Table and bill actions", () => {
     const events = capture(el, "request-bill");
     const sheet = await openTableActions(el);
     const trigger = sheet.querySelector<HTMLElement>("[data-open-table-menu]")!;
-    const popup = sheet.shadowRoot!.querySelector("[popover]")!;
     const control = sheet.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!;
 
     expect(control.checked).toBe(true);
     await userEvent.click(control);
     expect(focusOnMenu(el, sheet)).toBe(true);
     expect(events).toEqual([{ requested: false }]);
-    expect(popup.matches(":popover-open")).toBe(false);
+    expect(menuOpen(sheet)).toBe(false);
 
     await userEvent.click(trigger);
+    expect(menuOpen(sheet)).toBe(true);
     expect(control.checked).toBe(true);
   });
 
@@ -1079,7 +1118,7 @@ describe("Table and bill actions", () => {
       expect(getComputedStyle(label).cursor).toBe("pointer");
       await userEvent.click(label);
       expect(events).toEqual([{ requested: !requested }]);
-      expect(sheet.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+      expect(menuOpen(sheet)).toBe(false);
       expect(focusOnMenu(el, sheet)).toBe(true);
     },
   );

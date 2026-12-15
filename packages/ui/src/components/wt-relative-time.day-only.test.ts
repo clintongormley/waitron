@@ -258,9 +258,10 @@ describe("day-only", () => {
     await vi.advanceTimersByTimeAsync(MINUTE);
     await el.updateComplete;
     expect(words(el)).toBe("31 min ago");
-    // A search for midnight reads the date about thirty times; one re-read needs only a few.
+    // A search for midnight reads instants later than now; here, in UTC with AT in the past, a re-read reads none.
+    const now = Date.now();
     expect(reads.mock.calls.length).toBeGreaterThan(0);
-    expect(reads.mock.calls.length).toBeLessThan(10);
+    expect(reads.mock.calls.filter(([date]) => Number(date) > now)).toEqual([]);
     reads.mockRestore();
   });
 });

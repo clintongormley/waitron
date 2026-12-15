@@ -1,16 +1,18 @@
 import { page, userEvent } from "vitest/browser";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   chooseTheme,
   currentHelpMode,
   currentThemeChoice,
   setHelpMode,
   THEME_STORAGE_KEY,
+  type WtStepSheet,
 } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { kitchenDeviceStorageKey, PASS_COLUMNS } from "./state/kitchen-columns.js";
 import {
   cleanupWidgets,
+  expectSlidesAway,
   mountWidget,
   panelBackButton,
   segmentedButton,
@@ -750,6 +752,46 @@ describe("A773 pass screen: app", () => {
     expect(station.querySelector("till-pass-screen")).toBeNull();
     expect(station.querySelector("till-station-queue")).not.toBeNull();
   });
+
+  it.each(["Escape", "Back"] as const)(
+    "closes the Stations sheet at once on %s, and the sheet then slides away",
+    async (how) => {
+      const { el } = await mountDisplay("station", ["prepare-orders"], {
+        getDeviceStationScreen: vi.fn().mockResolvedValue({
+          stations: [
+            {
+              id: "grill",
+              name: "Grill",
+              available: true,
+              queue: [],
+              notices: [],
+              printersDown: [],
+              today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
+            },
+          ],
+          canControl: true,
+        }),
+      });
+      const station = el.shadowRoot!.querySelector("till-station-screen")!.shadowRoot!;
+      const header = station
+        .querySelector("till-station-queue")!
+        .shadowRoot!.querySelector("till-kitchen-device-header")!.shadowRoot!;
+      await userEvent.click(
+        header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("[part=trigger]")!,
+      );
+      await userEvent.click(header.querySelector("[data-kitchen-stations]")!);
+      await flush(el);
+      const sheet = station.querySelector<WtStepSheet>("wt-step-sheet")!;
+      await endSlideOf(sheet);
+      el.style.setProperty("--wt-duration-move", "9s");
+      if (how === "Escape") await userEvent.keyboard("{Escape}");
+      else await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>("[part=back]")!);
+      await flush(el);
+      expect(sheet.open).toBe(false);
+      await expectSlidesAway(sheet);
+      expect(station.querySelector("wt-step-sheet")).toBeNull();
+    },
+  );
 
   it.each([
     [390, true],

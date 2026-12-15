@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { slidIn } from "@waitron/ui/src/test-helpers.js";
+import { layerLeaving } from "@waitron/ui";
+import { endSlideOf, slidIn, SLOW_SHEET } from "@waitron/ui/src/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -651,10 +652,16 @@ describe("till-floor-screen: the map's Key", () => {
       const el = await mountFull();
       const key = keys(el)[0]!;
       const sheet = key.shadowRoot!.querySelector("wt-step-sheet")!;
+      sheet.style.cssText = SLOW_SHEET;
       await userEvent.click(page.elementLocator(keyButton(key)));
       await expect.poll(() => dialogOpenUnder(el)).toBe(true);
+      await expect.poll(() => sheet.hasAttribute("data-placing")).toBe(false);
+      await endSlideOf(sheet);
       await change(el, shown);
       expect(dialogOpenUnder(el)).toBe(false);
+      const layer = sheet.shadowRoot!.querySelector("[part=layer]")!;
+      expect([layerLeaving(layer), (layer as HTMLElement).inert]).toEqual([true, true]);
+      await endSlideOf(sheet);
       expect(sheet.shadowRoot!.querySelector(":popover-open")).toBeNull();
       await change(el, gone);
       expect(keyShown(el)).toBe(true);

@@ -1,6 +1,7 @@
 import { RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { receiptStatus, serviceStatus } from "../widgets/service-period.js";
+import { leavingSheet } from "../widgets/leaving-sheet.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -503,23 +504,25 @@ export class TillCounterScreen extends LitElement {
     this.customItemApproverError = null;
   }
 
-  #customItemPinDialog(): TemplateResult | typeof nothing {
-    if (this.customItemApprovers === undefined) return nothing;
-    return html`<till-supervisor-override-dialog
-      data-order-panel
-      .authorizers=${this.customItemApprovers}
-      .error=${this.customItemApproverError}
-      .sheet=${{
-        heading: t("override.title"),
-        prompt: t(this.#basketAsk?.prompt ?? "custom_item.approval_prompt"),
-      }}
-      @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>
-        void this.#onCustomItemPin(event)}
-      @override-cancel=${(event: Event) => {
-        event.stopPropagation();
-        this.#closeCustomItemPin();
-      }}
-    ></till-supervisor-override-dialog>`;
+  #customItemPinDialog() {
+    if (this.customItemApprovers === undefined) return leavingSheet(nothing);
+    return leavingSheet(
+      html`<till-supervisor-override-dialog
+        data-order-panel
+        .authorizers=${this.customItemApprovers}
+        .error=${this.customItemApproverError}
+        .sheet=${{
+          heading: t("override.title"),
+          prompt: t(this.#basketAsk?.prompt ?? "custom_item.approval_prompt"),
+        }}
+        @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>
+          void this.#onCustomItemPin(event)}
+        @override-cancel=${(event: Event) => {
+          event.stopPropagation();
+          this.#closeCustomItemPin();
+        }}
+      ></till-supervisor-override-dialog>`,
+    );
   }
 
   #diningShown() {

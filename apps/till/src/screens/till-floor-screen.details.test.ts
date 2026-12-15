@@ -1,15 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  expectSlidesAway,
   loadPhoneFont,
   mountWidget,
   pageAt,
   PHONE_FONT,
   resetPage,
 } from "../widgets/test-helpers.js";
+import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillTableDetailsSheet } from "../widgets/table-details-sheet.js";
@@ -96,7 +98,7 @@ const mount = (tables: TableState[]) =>
   );
 
 const sheetOf = (el: TillFloorScreen) =>
-  el.shadowRoot!.querySelector<TillTableDetailsSheet>("till-table-details-sheet");
+  el.shadowRoot!.querySelector<TillTableDetailsSheet>("till-table-details-sheet:not([inert])");
 
 async function askDetails(el: TillFloorScreen, tableId: string): Promise<TillTableDetailsSheet> {
   el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
@@ -227,7 +229,12 @@ describe("till-floor-screen's details sheet", () => {
       .click({ timeout: 2000 });
     await expect.element(tables, { timeout: 2000 }).toBeVisible();
     expect(page.getByText("That table needs clearing", { exact: true }).all()).toHaveLength(0);
+    const moving = el.shadowRoot!.querySelector<HTMLElement>("[data-delivery-move]")!;
+    await endSlideOf(moving);
+    el.style.setProperty("--wt-duration-move", "9s");
     await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(moving.inert || !moving.isConnected).toBe(true));
+    await expectSlidesAway(moving);
     await expect.element(tables, { timeout: 2000 }).not.toBeInTheDocument();
   });
 
@@ -585,6 +592,23 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetText(sheet, "[data-kitchen]")).toBe("2 ready");
   });
 
+  it("opens the order at once from the sheet, which then slides away", async () => {
+    const el = await mount([table("t4", { ...seated, party: party() })]);
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const sheet = await askDetails(el, "t4");
+    const open = page.getByRole("button", { name: "Open the order" });
+    await expect.element(open).toBeVisible();
+    expect(dialogOpenUnder(el)).toBe(true);
+    await slidIn(actionSheetPart(sheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
+    el.style.setProperty("--wt-duration-move", "9s");
+    await userEvent.click(open);
+    await el.updateComplete;
+    expect(opened).toHaveBeenCalledOnce();
+    expect(dialogOpenUnder(el)).toBe(false);
+    await expectSlidesAway(sheet);
+  });
+
   it("a re-read without the table closes the sheet", async () => {
     const el = await mount([table("t4", { ...seated, party: party() }), table("t5")]);
     await askDetails(el, "t4");
@@ -660,6 +684,28 @@ describe("till-floor-screen's details sheet", () => {
       expect(outside).not.toHaveBeenCalled();
     } finally {
       document.removeEventListener("details-close", outside);
+    }
+  });
+
+  it("leaves the tables where they are while the sheet is open and after it has slid away", async () => {
+    await pageAt(390, 700);
+    try {
+      const el = await mount([table("t4", { ...seated, party: party() })]);
+      el.style.blockSize = "700px";
+      const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+      const drawnTable = () =>
+        map.shadowRoot!.querySelector('[data-table-id="t4"]')!.getBoundingClientRect().toJSON();
+      await expect.poll(() => map.shadowRoot!.querySelector('[data-table-id="t4"]')).toBeTruthy();
+      const resting = drawnTable();
+      const sheet = await askDetails(el, "t4");
+      await slidIn(actionSheetPart(sheet.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
+      expect(drawnTable(), "while the sheet is open").toEqual(resting);
+      await userEvent.keyboard("{Escape}");
+      await el.updateComplete;
+      await expectSlidesAway(sheet);
+      expect(drawnTable(), "once the sheet has gone").toEqual(resting);
+    } finally {
+      await resetPage();
     }
   });
 

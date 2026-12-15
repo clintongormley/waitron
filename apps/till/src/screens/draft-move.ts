@@ -47,6 +47,11 @@ interface Opening {
 export class DraftMove {
   #store: WorkingOrderStore | null = null;
   #opening?: Opening;
+  /** The sheet as last open, which is what slides away once it closes. */
+  #drawn: { insets: OrderSheetInsets; rows: unknown } = {
+    insets: { start: 0, end: 0 },
+    rows: nothing,
+  };
 
   constructor(
     private readonly host: ReactiveControllerHost,
@@ -132,6 +137,26 @@ export class DraftMove {
   }
 
   dialog(store: WorkingOrderStore): TemplateResult {
+    const open = this.#store === store && !store.editsLocked && !store.sending;
+    // Measuring the order column lays the page out, so only an open sheet does it.
+    if (open) this.#drawn = { insets: this.screen.sheetInsets(), rows: this.#rows(store) };
+    return html`<wt-step-sheet
+      ${trackDialog()}
+      data-draft-move-sheet
+      heading=${t("table.move_to")}
+      ?open=${open}
+      .anchor=${open ? this.screen.moveButton() : null}
+      style=${styleMap(orderSheetPlacement(this.#drawn.insets))}
+      @wt-step-sheet-dismiss=${(event: Event) => {
+        event.stopPropagation();
+        this.close();
+      }}
+    >
+      ${this.#drawn.rows}
+    </wt-step-sheet>`;
+  }
+
+  #rows(store: WorkingOrderStore): TemplateResult {
     const opening = this.#opening;
     const layout = this.screen.layout(store);
     const names = this.screen.names(store, layout);
@@ -158,33 +183,17 @@ export class DraftMove {
         <wt-menu-row label=${name?.name ?? fallback} value=${name?.markLabel ?? ""}></wt-menu-row>
       </button>`;
     };
-    const open = this.#store === store && !store.editsLocked && !store.sending;
-    // Measuring the order column lays the page out, so only an open sheet does it.
-    const insets = open ? this.screen.sheetInsets() : { start: 0, end: 0 };
-    return html`<wt-step-sheet
-      ${trackDialog()}
-      data-draft-move-sheet
-      heading=${t("table.move_to")}
-      ?open=${open}
-      .anchor=${open ? this.screen.moveButton() : null}
-      style=${styleMap(orderSheetPlacement(insets))}
-      @wt-step-sheet-dismiss=${(event: Event) => {
-        event.stopPropagation();
-        this.close();
-      }}
-    >
-      ${option("fire", t("table.destination_fire_now"), { kind: "fire" })}
-      ${layout
-        .filter((group) => group.kind === "new")
-        .map((group) => {
-          const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
-          return option(group.key, "", place);
-        })}
-      ${this.screen
-        .heldInOrder()
-        .map((group) => option(`join:${group.id}`, "", { kind: "join", groupId: group.id }))}
-      ${option("new", t("table.new_course"), "new")}
-    </wt-step-sheet>`;
+    return html`${option("fire", t("table.destination_fire_now"), { kind: "fire" })}
+    ${layout
+      .filter((group) => group.kind === "new")
+      .map((group) => {
+        const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
+        return option(group.key, "", place);
+      })}
+    ${this.screen
+      .heldInOrder()
+      .map((group) => option(`join:${group.id}`, "", { kind: "join", groupId: group.id }))}
+    ${option("new", t("table.new_course"), "new")}`;
   }
 }
 

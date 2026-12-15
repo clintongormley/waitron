@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, menuOpen, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillShell } from "./till-shell.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
@@ -162,8 +162,7 @@ for (const locale of ["en-GB", "es-ES"]) {
         await page
           .getByRole("button", { name: actions.getAttribute("label")!, exact: true })
           .click();
-        const popupOpen = () =>
-          actions.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+        const popupOpen = () => menuOpen(actions);
         expect(popupOpen()).toBe(true);
         await userEvent.keyboard("{Escape}");
         expect(popupOpen()).toBe(false);

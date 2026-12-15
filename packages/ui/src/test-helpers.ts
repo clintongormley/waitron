@@ -531,10 +531,60 @@ export function expectShownOnlyAt(recorded: readonly DrawnFrame[], final: DOMRec
   }
 }
 
+/** Whether the browser's frames run: fake timers that take over `requestAnimationFrame` hold them,
+ * and with them a sheet waiting to be placed. Fake intervals alone, or a spy on it under real timers, do not. */
+export function framesRun(): boolean {
+  return !vi.isFakeTimers() || String(requestAnimationFrame).includes("[native code]");
+}
+
 /** Resolves once `sheet`, opened by now, has its place and has stopped moving in. */
 export async function slidIn(sheet: Element): Promise<void> {
   await frames(2);
   await Promise.all(sheet.getAnimations().map((run) => run.finished));
+}
+
+/** Ends what moves as `sheet` comes in or goes, and the veil of the `layer` around it. */
+export async function endSlide(layer: Element, sheet: Element): Promise<void> {
+  for (const run of [...layer.getAnimations({ subtree: true }), ...sheet.getAnimations()])
+    run.finish();
+  await frames(2);
+}
+
+/** What slides when the sheet `host` is or draws goes: `host` is a `wt-step-sheet`, a
+ * `wt-row-actions` that shows its rows as a sheet, a `wt-dialog`, or an element whose shadow root
+ * holds one of those. A window, a modal step sheet's or a `wt-dialog`, slides as its native dialog
+ * and the rising panel in it, if any. */
+export function slideOf(host: Element): { layer: HTMLElement; sheet: Element; window: boolean } {
+  const own = "wt-step-sheet, wt-row-actions";
+  const drawn = host.matches(`${own}, wt-dialog`)
+    ? host
+    : (host.shadowRoot!.querySelector(own) ?? host.shadowRoot!.querySelector("wt-dialog")!);
+  const window = drawn.matches("wt-dialog")
+    ? drawn
+    : drawn.shadowRoot!.querySelector<WtDialog>("wt-dialog");
+  if (window) {
+    const layer = window.shadowRoot!.querySelector("dialog")!;
+    const sheet = window.querySelector("wt-full-screen-panel[rising]") ?? layer;
+    return { layer, sheet, window: true };
+  }
+  const root = drawn.shadowRoot!;
+  const layer = root.querySelector<HTMLElement>("[popover]")!;
+  return { layer, sheet: layer.querySelector(".sheet") ?? actionSheetPart(root), window: false };
+}
+
+/** Ends the slide of the sheet `host` is or draws, as `slideOf` finds it. */
+export async function endSlideOf(host: Element): Promise<void> {
+  const { layer, sheet } = slideOf(host);
+  await endSlide(layer, sheet);
+}
+
+/** Style declarations that make a sheet's moves last 9 s, long enough to read while they run, and a
+ * wide panel's step `--wt-space-4` 23 px. */
+export const SLOW_SHEET = "--wt-duration-move: 9s; --wt-space-4: 23px";
+
+/** How `transitionsOf` reports a sheet under `SLOW_SHEET` going: `property` along `path`. */
+export function leavingMove(property: string, path: string[]) {
+  return { property, path, easing: "ease-in", duration: 9000 };
 }
 
 /** Every transition running on `element`, or on its `pseudo`, and the values it runs between. */
@@ -634,4 +684,24 @@ export function fakeCaptionMetrics(overrides: Partial<CaptionMetrics> = {}): Cap
     cueIconSpace: 14,
     ...overrides,
   };
+}
+
+/** Settles once the browser has delivered `native`'s own `close` event, which it sends in a later
+ * task than the close. */
+export const nativeCloseOf = (native: HTMLDialogElement) =>
+  new Promise((resolve) => native.addEventListener("close", resolve, { once: true }));
+
+/**
+ * Resolves once every `<dialog>` close already queued has been delivered. The browser reports a
+ * close in a later task, which a zero-delay timer can run ahead of, so this closes a throwaway
+ * dialog and waits for ITS report, queued behind the rest.
+ */
+export async function closeReportsDelivered(): Promise<void> {
+  const probe = document.createElement("dialog");
+  document.body.append(probe);
+  probe.show();
+  const reported = nativeCloseOf(probe);
+  probe.close();
+  await reported;
+  probe.remove();
 }

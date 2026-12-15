@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
+import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -11,6 +12,7 @@ import { menuOfferToTillProduct, type TillMenuOffer, type ZoneOffers } from "./a
 import type { Station } from "./api/kitchen-api.js";
 import {
   cleanupWidgets,
+  expectSlidesAway,
   mountWidget,
   servedMenus,
   startCounterBasket,
@@ -950,6 +952,42 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     expect(approval(counter())).toBeNull();
     expect(windowOf(counter())).toBeNull();
   });
+
+  it.each([
+    ["slides away", false],
+    ["goes at once", true],
+  ] as const)(
+    "Escape on the Custom item PIN window closes it at once, and the window %s",
+    async (_, reduced) => {
+      await commands.emulateReducedMotion(reduced);
+      onTestFinished(() => commands.emulateReducedMotion(false));
+      const { el, counter } = await pinApp();
+      el.style.setProperty("--wt-duration-move", "9s");
+      const pin = (await askPin(el, counter()))!;
+      const dialog = pin.shadowRoot!.querySelector("wt-dialog")!;
+      const native = dialog.shadowRoot!.querySelector("dialog")!;
+      expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+      await endSlideOf(pin);
+      const heard: string[] = [];
+      for (const type of ["override-cancel", "wt-close"])
+        pin.addEventListener(type, () => heard.push(type));
+      await userEvent.keyboard("{Escape}");
+      await flush(el);
+      expect(dialog.open).toBe(false);
+      expect(heard).toEqual(["override-cancel"]);
+      expect(native.matches(":modal")).toBe(false);
+      if (reduced) {
+        expect(approval(counter())).toBeNull();
+        return;
+      }
+      // Long after its page has heard the window closed and stopped drawing it.
+      await frames(3);
+      await flush(el);
+      expect(approval(counter())).toBe(pin);
+      await expectSlidesAway(pin);
+      expect(approval(counter())).toBeNull();
+    },
+  );
 
   it("does not open Custom item when a cancelled PIN check later accepts", async () => {
     const check = deferred<void>();

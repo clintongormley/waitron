@@ -185,7 +185,7 @@ column is frosted; the menu beside it stays clear.
 | The frost | the till's menu box veil: `--wt-color-veil`, `--wt-blur-veil`, `--wt-color-veil-solid` (`packages/ui-core/src/tokens/structure.css:177-181`), as `apps/till/src/widgets/menu-cover.ts` uses them |
 | The frost behind a sheet that is a dialog | `wt-dialog`'s `::backdrop`, given a blur and side insets by the sheet |
 | The slide | `--wt-duration-move` (150 ms), already the sheet's duration |
-| Closing a sheet only once it has slid away | **New**, one function in `packages/ui/src/leaving-layer.ts` that both `wt-row-actions` and `wt-step-sheet` call. Search: `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`: nothing there waits for an animation before closing a pop-up. Two pieces already finish only after their own movement: `wt-notice.ts:105` fades, then goes on `animationend` or `animationcancel`, and `wt-disclosure.ts:336-347` waits for its own height `transitionend`, ignoring events from anything inside it. `leaving-layer.ts` takes their rule (only the sheet's own movement counts, and one cut short still finishes) and differs because two components need it on a layer they do not draw alone, and because a sheet with nothing moving (reduced motion) sends no event and must close at once. PR 1b's Task 4 tries their event first |
+| Closing a sheet only once it has slid away | **New**, one function in `packages/ui/src/leaving-layer.ts` that `wt-step-sheet` calls, and `wt-row-actions` through its sheet. Search: `rg -n "getAnimations\(" apps packages --glob '!*.test.ts'`: nothing there waits for an animation before closing a pop-up. Two pieces already finish only after their own movement: `wt-notice.ts:105` fades, then goes on `animationend` or `animationcancel`, and `wt-disclosure.ts:336-347` waits for its own height `transitionend`, ignoring events from anything inside it. `leaving-layer.ts` takes their rule (only the sheet's own movement counts, and one cut short still finishes) and differs because two components need it on a layer they do not draw alone, and because a sheet with nothing moving (reduced motion) sends no event and must close at once. PR 1b's Task 4 tries their event first |
 | Keeping a sheet its owner takes out until it has slid away | **New**, a small Lit directive, `leavingSheet`, at four places. Search: `rg -n "extends AsyncDirective" apps packages`; `track-dialog.ts` records open dialogs and keeps nothing in the page |
 
 **How it is built.** Probed on a test page, not the till, in Playwright's Chromium 159 and WebKit 27.2 (12 Dec):
@@ -209,6 +209,7 @@ content at `z-index: 999`; halfway, focus was already back on its button and a t
   - `packages/ui/src/modal-layer.ts:93`: without it the keypad ignores keys while a sheet leaves
     (`apps/till/src/state/pad-keys.ts:98`);
   - `apps/till/src/screens/order-columns.ts:51`, or a menu on its way out opens again when the screen turns.
+    (No longer: since #5794 the bill menu stays in the fixed title, so nothing there opens it again.)
 
   `apps/till/src/state/keyboard-inset.ts:71` needs no change: it looks around the field being typed in, and a
   leaving sheet holds no focus.
@@ -216,12 +217,14 @@ content at `z-index: 999`; halfway, focus was already back on its button and a t
   plain box, and there is no Apple device (`docs/backlog/till.md:2348-2349`). The sheet is solid white, so its text
   reads the same whether or not the screen behind is blurred. The PR says this.
 
-**Closes that do not slide: the sheet goes at once, as today**
+**Closes that do not slide: the sheet goes at once, as today** (13 Dec: Escape and the closes the browser starts now slide; see open question 1)
 
 - Closes the browser does itself, in both browsers probed: a tap on the bar below an open menu, and a window opening
   over it. Android's Back is the same kind of close, not probed. A menu whose own row or screen leaves the page
   goes with it.
-- In Chromium, a tap on the page while a menu is sliding away cuts the slide short. The tap still lands.
+- In both browsers, a tap on the page, Escape or a window opening while a menu is sliding away cuts the slide short.
+  On the till, a number pad in front takes Escape first (`pad-keys.ts` `routeKey`) and the slide goes on.
+  The tap still lands. A plain step sheet is not cut short: it finishes sliding, under a window opened meanwhile.
 - The sheets and rising windows that are dialogs (task 5 in the table above, the phone's Menu excepted). Probed: a
   dialog held open for its slide swallows a tap on the page, so these close at once and the page answers.
 
@@ -285,7 +288,7 @@ tests first there and in the two components' files, motion on:
 6. A step opened while its menu is leaving takes the menu's place, as from an open one. `carryVeilOn`
    (`menu-sheet-veil.ts`) copies the running fade whichever way it goes; from a leaving menu the step's veil must
    fade in from that strength.
-7. `surfaceOutside` and `openSurfaces` leave out a leaving sheet; `order-columns` does not reopen a leaving menu.
+7. `surfaceOutside` and `openSurfaces` leave out a leaving sheet.
 8. ☰'s layer ends at the bar's top edge while the sheet is halfway.
 
 Pitfalls. Wait for the sheet's own slide, never for every animation inside it. For the second case, close the
@@ -671,7 +674,10 @@ PR 1a's, and the owner answered on 12 Dec 12:36: "Keep it (Recommended)".
    booking or a delivery, the two for an overpaid bill, clocking out, a manager's PIN, a dish's options beside the
    order), and a menu closed by a tap on the bar below it, by Android's Back or by a window opening over it. Every menu and every step of a menu
    slides out otherwise. Recommend: leave these. Sliding the first group out would make the page ignore taps for the
-   sixth of a second it takes.
+   sixth of a second it takes. **Owner, 13 Dec: those windows' own buttons still close them at once (15:15,
+   "agreed"); a menu closed by a tap on the bar slides (15:15, "i think that should slide too"); and
+   Escape should fade too (22:31, "i think ESC should make it fade as well"). PR 1b builds both; windows
+   that never slid in still go at once, as built.**
 2. **For the owner, with PR 1's pictures: wide panels beside their button have no drawing for motion** (the Key and
    Table details at 1024). Recommend: a 16 px move from the button's side with a fade, not a full slide.
 3. **Does every till sheet get the frost, or only menus?** The frames draw two menus; the approved rule says "a

@@ -77,6 +77,10 @@ export const sheetLayerStyles = css`
   &[data-over-menu]::before {
     visibility: hidden;
   }
+  &[data-leaving]::before {
+    opacity: 0;
+    transition-timing-function: ease-in;
+  }
 `;
 
 export const sheetLayerOpenStyles = css`
@@ -207,10 +211,15 @@ export const sheetSlideStyles = css`
   }
 `;
 
+/** Where a bottom sheet, or a wide panel joined to a bar, slides away to: down its own height and the reach of
+ * `--wt-menu-sheet-shadow` above it, so none of the shadow is left at the edge. */
+export const sheetGone = css`0 calc(100% + var(--wt-space-6))`;
+
 /** Whole rules for `wt-step-sheet`. A bottom sheet slides up as soon as it is drawn; a wide panel
  * waits hidden (`data-placing`) until it has its place, then moves from `--sheet-from`; a sheet that
  * takes an open one's place (`data-in-place`) does not move, nor does a menu's sheet that stays open
- * under one of its rows' own (`data-covered`). */
+ * under one of its rows' own (`data-covered`). Closed, each goes back the way it came, a sliding one
+ * on past its shadow (`data-leaving`, set by `leaveLayer`); a modal one only when Escape closed it. */
 export const stepSheetRules = css`
   /* Not visibility, which the sheet over it, in one of its rows, would inherit. */
   :host([data-covered]) .sheet {
@@ -240,16 +249,32 @@ export const stepSheetRules = css`
     :host(:is([data-centered], [data-form-wide])) wt-dialog[open]::part(dialog) {
       ${fadeInStyles}
     }
+    wt-dialog::part(dialog) {
+      --wt-dialog-leave-translate: ${sheetGone};
+    }
+    :host(:is([data-centered], [data-form-wide])) wt-dialog::part(dialog) {
+      --wt-dialog-leave-translate: none;
+      --wt-dialog-leave-opacity: 0;
+    }
     :host(:not([modal])) .sheet {
-      transition:
-        translate var(--wt-duration-move) ease-out,
-        opacity var(--wt-duration-move) ease-out;
+      transition: translate var(--wt-duration-move) ease-out;
       @starting-style {
         translate: 0 100%;
       }
+      &[data-leaving] {
+        translate: ${sheetGone};
+        transition-timing-function: ease-in;
+      }
+    }
+    :host([data-sheet-panel]) .sheet {
+      transition-property: translate, opacity;
     }
     :host([dock-to-bar]) .sheet {
       transition-property: translate;
+    }
+    :host([data-sheet-panel]:not([dock-to-bar], [modal])) .sheet[data-leaving] {
+      translate: var(--sheet-from, 0 var(--wt-space-4));
+      opacity: 0;
     }
     :host([data-in-place]) .sheet {
       transition: none;

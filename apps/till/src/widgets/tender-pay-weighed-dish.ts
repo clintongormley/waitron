@@ -6,6 +6,7 @@ import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { amountEntry } from "./till-amount-entry.js";
+import { leavingSheet } from "./leaving-sheet.js";
 import { lineProductName, productUnit, soldByTheUnit, unitName } from "./product-name.js";
 import { sayEditRefused } from "./order-edit-refused.js";
 import "./modifier-picker.js";
@@ -172,29 +173,31 @@ export function renderWeighing(options: WeighedDishOptions) {
   `;
 }
 
-export function renderWeighedDishOptions(options: WeighedDishOptions) {
+export function renderWeighedDishOptions(options: WeighedDishOptions): unknown {
   const { host } = options;
   const draft = options.getModifierDraft();
-  return draft
-    ? html`<till-modifier-picker
-        .product=${draft.product}
-        .filters=${host.filters}
-        .quantity=${draft.quantity}
-        .orderSheetInsets=${host.readOrderSheetInsets?.()}
-        @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
-          event.stopPropagation();
-          const currentDraft = options.getModifierDraft();
-          if (!currentDraft) return;
-          const quantity = currentDraft.quantity;
-          options.setModifierDraft(undefined);
-          // The detail IS the selection: it extends `LineSelection`, note included.
-          host.store.addProduct(event.detail.product, quantity, event.detail);
-          sayEditRefused(host, host.store);
-        }}
-        @wt-modifier-cancel=${(event: Event) => {
-          event.stopPropagation();
-          options.setModifierDraft(undefined);
-        }}
-      ></till-modifier-picker>`
-    : nothing;
+  return leavingSheet(
+    draft
+      ? html`<till-modifier-picker
+          .product=${draft.product}
+          .filters=${host.filters}
+          .quantity=${draft.quantity}
+          .orderSheetInsets=${host.readOrderSheetInsets?.()}
+          @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
+            event.stopPropagation();
+            const currentDraft = options.getModifierDraft();
+            if (!currentDraft) return;
+            const quantity = currentDraft.quantity;
+            options.setModifierDraft(undefined);
+            // The detail IS the selection: it extends `LineSelection`, note included.
+            host.store.addProduct(event.detail.product, quantity, event.detail);
+            sayEditRefused(host, host.store);
+          }}
+          @wt-modifier-cancel=${(event: Event) => {
+            event.stopPropagation();
+            options.setModifierDraft(undefined);
+          }}
+        ></till-modifier-picker>`
+      : nothing,
+  );
 }

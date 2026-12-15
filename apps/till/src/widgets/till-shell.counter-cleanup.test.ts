@@ -1,7 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { actionSheetPart, endSlideOf, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, openTillMore, signedInAccount } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  menuOpen,
+  mountWidget,
+  openTillMore,
+  signedInAccount,
+} from "./test-helpers.js";
 import { TillShell } from "./till-shell.js";
 import type { WtRowActions } from "@waitron/ui";
 
@@ -101,6 +108,44 @@ it("A738 Language choices remain reachable inside More and emit one selection", 
   await expect.poll(() => row.query()?.matches(":focus")).toBe(true);
 });
 
+/** What has focus inside `el`, across shadow roots. */
+function focusedIn(el: Element): Element | null {
+  let active = el.shadowRoot!.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+it.each(["bills", "you"])(
+  "More keeps its %s page while it slides away, and opens at its first page again",
+  async (layer) => {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      transferAvailable: true,
+      affordances: ["find-bill"],
+      operatorName: "Ana",
+      ownAccount: signedInAccount(),
+    });
+    const more = await openTillMore(el);
+    const first = focusedIn(el);
+    expect(first).not.toBeNull();
+    more.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`)!.click();
+    await vi.waitFor(() => expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull());
+    await frames(2);
+    const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    const sheet = actionSheetPart(popup);
+    const { height } = sheet.getBoundingClientRect();
+    more.style.setProperty("--wt-duration-move", "9s");
+    more.hide();
+    await frames(2);
+    expect(sheet.getBoundingClientRect().height).toBe(height);
+    await endSlideOf(more);
+    expect(popup.matches(":popover-open")).toBe(false);
+    more.show();
+    expect(more.querySelector("[data-floor-layer-back]")).toBeNull();
+    expect(more.querySelector(`[data-floor-layer-link="${layer}"]`)).not.toBeNull();
+    expect(focusedIn(el)).toBe(first);
+  },
+);
+
 it("opens Transfers from More with the keyboard", async () => {
   const { el } = await mountWidget<TillShell>("till-shell", {
     transferAvailable: true,
@@ -173,7 +218,97 @@ it("A738 More choices keep their navigation and session events", async () => {
     await userEvent.click(
       more.querySelector<HTMLElement>("." + cls)!.shadowRoot!.querySelector("button")!,
     );
-    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+    expect(menuOpen(more)).toBe(false);
   }
   expect(fired).toEqual(["find-bill", "show-schedule", "open-profile", "open-equipment", "logout"]);
 });
+
+it.each([
+  ["More", '[data-test="more-menu"]'],
+  ["the zone menu", "[data-floor-zone-chooser]"],
+])(
+  "%s closed by its own button stays drawn, inert, until it has slid away",
+  async (_, selector) => {
+    const before = { width: innerWidth, height: innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        affordances: ["find-bill"],
+        operatorName: "Ana",
+        ownAccount: signedInAccount(),
+        counterZones: [
+          { id: "dining", name: "Dining room" },
+          { id: "terrace", name: "Terrace" },
+        ],
+        selectedCounterZoneId: "dining",
+      });
+      const menu = el.shadowRoot!.querySelector<WtRowActions>(selector)!;
+      await menu.updateComplete;
+      const trigger = menu.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!;
+      await userEvent.click(trigger);
+      await slidIn(actionSheetPart(menu.shadowRoot!));
+      expect(menuOpen(menu)).toBe(true);
+      menu.style.setProperty("--wt-duration-move", "9s");
+      await userEvent.click(trigger);
+      await frames(2);
+      const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      expect([menuOpen(menu), popup.matches(":popover-open"), popup.inert]).toEqual([
+        false,
+        true,
+        true,
+      ]);
+      await endSlideOf(menu);
+      expect(popup.matches(":popover-open")).toBe(false);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);
+
+it.each([
+  ["More, 390 wide,", '[data-test="more-menu"]', "[data-floor-zone-chooser]", 390],
+  ["the zone menu, 390 wide,", "[data-floor-zone-chooser]", '[data-test="more-menu"]', 390],
+  ["More, 1024 wide,", '[data-test="more-menu"]', "[data-floor-zone-chooser]", 1024],
+])(
+  "%s closed by a tap on the bar below it slides away, and the tap opens the other menu",
+  async (_, selector, otherSelector, width) => {
+    const before = { width: innerWidth, height: innerHeight };
+    await page.viewport(width, 800);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        formFactor: width < 600 ? "phone-portrait" : "till",
+        activeScreen: "counter",
+        showCounter: true,
+        operatorName: "Ana",
+        ownAccount: signedInAccount(),
+        counterZones: [
+          { id: "dining", name: "Dining room" },
+          { id: "terrace", name: "Terrace" },
+        ],
+        selectedCounterZoneId: "dining",
+      });
+      const menu = el.shadowRoot!.querySelector<WtRowActions>(selector)!;
+      const other = el.shadowRoot!.querySelector<WtRowActions>(otherSelector)!;
+      await menu.updateComplete;
+      await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!);
+      await slidIn(actionSheetPart(menu.shadowRoot!));
+      menu.style.setProperty("--wt-duration-move", "9s");
+      await userEvent.click(
+        other.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
+      );
+      const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      expect([menuOpen(menu), menuOpen(other)]).toEqual([false, true]);
+      expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
+      expect(
+        actionSheetPart(popup)
+          .getAnimations()
+          .map((run) => (run as CSSTransition).transitionProperty),
+      ).toContain("translate");
+      await endSlideOf(menu);
+      expect(popup.matches(":popover-open")).toBe(false);
+      expect(menuOpen(other)).toBe(true);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);

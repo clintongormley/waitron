@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import type { LitElement } from "lit";
 import type { WtCountRow } from "@waitron/ui";
 
@@ -82,9 +83,10 @@ async function showDishSheet(button: HTMLButtonElement) {
   const sheet = button.closest("wt-row-actions")!;
   await sheet.updateComplete;
   const popup = sheet.shadowRoot!.querySelector("[popover]")!;
-  if (!popup.matches(":popover-open")) await userEvent.click(button);
+  const open = () => popup.matches(":popover-open") && !layerLeaving(popup);
+  if (!open()) await userEvent.click(button);
   await ((button.getRootNode() as ShadowRoot).host as LitElement).updateComplete;
-  expect(popup.matches(":popover-open"), "the dish sheet opened").toBe(true);
+  expect(open(), "the dish sheet opened").toBe(true);
   return sheet;
 }
 

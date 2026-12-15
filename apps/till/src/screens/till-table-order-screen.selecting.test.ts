@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtSelectingHeader, WtStepSheet } from "@waitron/ui";
+import type { WtRowActions, WtSelectingHeader, WtStepSheet } from "@waitron/ui";
+import { endSlide, frames } from "@waitron/ui/src/test-helpers.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
+import { cleanupWidgets, menuOpen, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   baskets,
@@ -64,7 +65,14 @@ const rowButton = (el: TillTableOrderScreen, index: number) =>
   basketOf(el, index).shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!;
 const entry = (el: TillTableOrderScreen, index: number) =>
   rowButton(el, index).closest<HTMLElement>(".entry")!;
-const opened = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[data-draft-open]");
+/** What the opened row's sheet shows; none once that sheet has closed, though it is still sliding away. */
+const opened = (el: TillTableOrderScreen) => {
+  const shown = el.shadowRoot!.querySelector("[data-draft-open]");
+  const sheet =
+    shown?.closest<WtRowActions>("wt-row-actions") ??
+    shown?.assignedSlot?.closest<WtRowActions>("wt-row-actions");
+  return sheet && !menuOpen(sheet) ? null : shown;
+};
 const pickers = (el: TillTableOrderScreen) =>
   [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].filter(
     (basket) => basket.shadowRoot!.querySelector("till-modifier-picker") !== null,
@@ -692,6 +700,38 @@ it("the bin removes the ticked dishes with no dialog, offers Undo and ends selec
   expect(header(el).open).toBe(false);
   expect(el.shadowRoot!.activeElement).toBe(q(el, "#draft-title"));
 });
+
+it.each([390, 1280])(
+  "at %i wide the Move to sheet slides away from where it stood, as it stood, once New course is chosen",
+  async (width) => {
+    await page.viewport(width, 900);
+    const { el } = await open(width === 390 ? "390px" : undefined);
+    await selectTwo(el);
+    el.style.setProperty("--wt-duration-move", "9s");
+    const step = q(el, "[data-draft-move-sheet]") as WtStepSheet;
+    await userEvent.click(move(el));
+    await el.updateComplete;
+    const layer = moveSheetPanel(el.shadowRoot!);
+    await expect.poll(() => layer.matches(":popover-open")).toBe(true);
+    await frames(3);
+    const panel = layer.querySelector<HTMLElement>(".sheet")!;
+    await endSlide(layer, panel);
+    const drawn = () => {
+      const { left, width, height } = panel.getBoundingClientRect();
+      // A moving panel is measured with a little rounding: 383.00003 for 383.
+      return [left, width, height].map((px) => px.toFixed(2));
+    };
+    const before = drawn();
+    q(el, '[data-draft-move-to="new"]').click();
+    await el.updateComplete;
+    await frames(2);
+    expect(step.open).toBe(false);
+    expect(layer.matches(":popover-open")).toBe(true);
+    expect(drawn()).toEqual(before);
+    await endSlide(layer, panel);
+    expect(layer.matches(":popover-open")).toBe(false);
+  },
+);
 
 it("Move moves every ticked dish, keeping the same line objects, and ends selecting; closing it keeps selecting", async () => {
   const { el, draft } = await open();

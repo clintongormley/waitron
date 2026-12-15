@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { daily } from "../../test/set-menu-widgets.js";
-import { transitionsOf } from "@waitron/ui/src/test-helpers.js";
+import { endSlide, frames, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -129,6 +129,10 @@ async function risen(el: TillTableOrderScreen): Promise<void> {
   );
 }
 
+/** Ends what moves as the sheet comes in or goes. */
+const ended = (el: TillTableOrderScreen) =>
+  endSlide(sheet(el)!.closest<HTMLElement>(".menu-sheet-room")!, sheet(el)!);
+
 /** The element drawn around `element`, across shadow roots and slots. */
 const boxAround = (element: Element): Element | null =>
   element.assignedSlot ??
@@ -161,16 +165,29 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(box.bottom).toBeCloseTo(area.bottom, 0);
   });
 
-  it("slides up its full height over a veil that fades in, each time it opens, without growing or scrolling the page, and closes at once", async () => {
+  it("slides up its full height over a veil that fades in, each time it opens, without growing or scrolling the page, and back down as it closes, the order usable meanwhile", async () => {
     const { el } = await inShell();
     el.style.setProperty("--wt-duration-move", "9s");
     const veil = () => el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-veil]")!;
+    const heading = el.shadowRoot!.querySelector<HTMLElement>("#draft-title")!;
+    const foot = el.shadowRoot!.querySelector("[data-menu-foot]")!.shadowRoot!;
     for (let time = 0; time < 2; time++) {
+      foot.querySelector("button")!.focus();
       await showView(el, "order");
-      expect([sheet(el)!, veil()].map((each) => getComputedStyle(each).display)).toEqual([
-        "none",
-        "none",
+      expect(transitionsOf(sheet(el)!)).toMatchObject([
+        { property: "translate", path: ["none", "0px calc(100% + 32px)"], easing: "ease-in" },
       ]);
+      expect(transitionsOf(veil())).toMatchObject([
+        { property: "opacity", path: ["1", "0"], easing: "ease-in" },
+      ]);
+      expect(sheet(el)!.checkVisibility()).toBe(true);
+      expect(el.shadowRoot!.activeElement).toBe(heading);
+      const menuButton = el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')!;
+      const { left, top, width, height } = menuButton.getBoundingClientRect();
+      expect(covers(menuButton, hitAtPoint(left + width / 2, top + height / 2))).toBe(true);
+      await ended(el);
+      expect(sheet(el)!.checkVisibility()).toBe(false);
+      expect(veil().checkVisibility()).toBe(false);
       await showView(el, "menu");
       expect(transitionsOf(sheet(el)!)).toMatchObject([
         { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
@@ -180,6 +197,31 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
         if (getComputedStyle(at).overflowY === "clip") continue;
         expect([at.scrollTop, at.scrollHeight - at.clientHeight], at.tagName).toEqual([0, 0]);
       }
+      await ended(el);
+    }
+  });
+
+  it("opened again halfway down, ends fully up", async () => {
+    const { el } = await inShell();
+    const { top } = sheet(el)!.getBoundingClientRect();
+    el.style.setProperty("--wt-duration-move", "9s");
+    await showView(el, "order");
+    await frames(2);
+    await showView(el, "menu");
+    await ended(el);
+    expect(sheet(el)!.checkVisibility()).toBe(true);
+    expect(sheet(el)!.getBoundingClientRect().top).toBe(top);
+    expect(el.shadowRoot!.activeElement).toBe(sheet(el));
+  });
+
+  it("goes at once under reduced motion", async () => {
+    await commands.emulateReducedMotion(true);
+    try {
+      const { el } = await inShell();
+      await showView(el, "order");
+      expect(sheet(el)!.checkVisibility()).toBe(false);
+    } finally {
+      await commands.emulateReducedMotion(false);
     }
   });
 
@@ -784,7 +826,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
 
     expect(shownView(el)).toBe("order");
     expect(shown(el.shadowRoot!.querySelector("[data-draft-pane]"))).toBe(true);
-    expect(shown(foot(el))).toBe(false);
+    await expect.poll(() => shown(foot(el))).toBe(false);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#draft-title"));
   });
 
@@ -1222,6 +1264,17 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     await resized(el);
     firstAt(el, 0, rowHeight(el));
   });
+
+  it("the column goes at once, not as a sheet, when the screen narrows to Order", async () => {
+    const { el, host } = await longMenu();
+    await showView(el, "order", { scripted: true });
+    await ended(el);
+    await widthTo(el, host, 1280);
+    el.style.setProperty("--wt-duration-move", "9s");
+    await widthTo(el, host, 390);
+    expect(shownView(el)).toBe("order");
+    expect(sheet(el)!.checkVisibility()).toBe(false);
+  });
 });
 
 describe("till-table-order-screen: notices that arrive while the sheet is up", () => {
@@ -1257,6 +1310,7 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     expect(asked).toEqual([{ workingOrderIds: ["wo-4"] }]);
 
     await showView(el, "order");
+    await ended(el);
     const back = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-print-problem]");
     expect(back).toHaveLength(1);
     expect(sheet(el)!.contains(back[0]!)).toBe(false);
@@ -1311,10 +1365,37 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     expect(covers(notices[0]!, hitAt(notices[0]!))).toBe(true);
 
     await showView(el, "order");
+    await ended(el);
     const back = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-bill-gone]");
     expect(back).toHaveLength(1);
     expect(sheet(el)!.contains(back[0]!)).toBe(false);
     expect(shown(back[0]!)).toBe(true);
+  });
+
+  it("closing over a bill gone notice, the sheet slides away as it was, the notice already on the order", async () => {
+    const { el } = await inShell();
+    el.billGone = "Bill 3 was paid on another device";
+    await el.updateComplete;
+    el.style.setProperty("--wt-duration-move", "9s");
+    const panel = sheet(el)!;
+    const body = panel.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const bodyOffset = () => body.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    const before = bodyOffset();
+
+    await showView(el, "order");
+    await frames(1);
+    expect(panel.checkVisibility()).toBe(true);
+    expect(bodyOffset()).toBeCloseTo(before, 0);
+    const onOrder = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-bill-gone]")].filter(
+      (notice) => !panel.contains(notice),
+    );
+    expect(onOrder).toHaveLength(1);
+    expect(shown(onOrder[0]!)).toBe(true);
+    expect(onOrder[0]!.closest("[inert]")).toBeNull();
+
+    await ended(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll("[data-bill-gone]")).toHaveLength(1);
   });
 
   it("a kitchen printing problem moves to the order column when the screen widens", async () => {

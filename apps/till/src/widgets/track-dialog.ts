@@ -41,8 +41,10 @@ function within(node: Node, root: Node): boolean {
   return false;
 }
 
-/** Whether a dialog drawn with {@link trackDialog} under `root`, through any shadow roots, is open. */
+/** Whether a dialog drawn with {@link trackDialog} under `root`, through any shadow roots, is open.
+ * One sliding away (`leavingSheet`) is inert, and closed. */
 export function dialogOpenUnder(root: Node): boolean {
-  for (const dialog of drawn) if (dialog.open && within(dialog, root)) return true;
+  for (const dialog of drawn)
+    if (dialog.open && !dialog.matches("[inert]") && within(dialog, root)) return true;
   return false;
 }

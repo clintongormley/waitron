@@ -6,7 +6,8 @@ import type { TillProduct } from "../api/menu-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { sentCurrent, sentDish } from "../../test/sent-row-fixtures.js";
-import { cleanupWidgets, mountWidget, openUnsentMore } from "./test-helpers.js";
+import { actionSheetPart, endSlide, frames } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, menuOpen, mountWidget, openUnsentMore } from "./test-helpers.js";
 import { sentDishSheet } from "./sent-dish-sheet.js";
 import type { TillSentOrders } from "./sent-orders.js";
 import type { StoredLines, TillBasket } from "./basket.js";
@@ -200,6 +201,21 @@ const chips = (node: Element) =>
     ),
   );
 
+it("keeps a parked dish's ⋮ sheet as it was while it slides away", async () => {
+  const { more } = await openedSheet({ gluten: { kinds: ["wheat"] } });
+  const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const text = said(more);
+  more.style.setProperty("--wt-duration-move", "9s");
+  more.hide();
+  await more.updateComplete;
+  await frames(2);
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(popup.hasAttribute("data-leaving")).toBe(true);
+  expect(said(more)).toBe(text);
+  await endSlide(popup, actionSheetPart(popup));
+  expect(popup.matches(":popover-open")).toBe(false);
+});
+
 it("names a parked dish's allergens in its ⋮ sheet, as its opened row does", async () => {
   const { more } = await openedSheet({ gluten: { kinds: ["wheat"] } });
   expect(chips(more)).toEqual(["Cereals containing gluten (Wheat)"]);
@@ -283,7 +299,7 @@ async function sentMore(): Promise<More> {
 
 /** Opens `more`'s sheet with a tap on ⋮. */
 async function tapOpen(more: More): Promise<void> {
-  if (!more.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
+  if (!menuOpen(more))
     await userEvent.click(more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!);
   await more.updateComplete;
 }

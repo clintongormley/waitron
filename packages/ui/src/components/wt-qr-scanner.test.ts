@@ -130,6 +130,18 @@ describe("wt-qr-scanner", () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
+  test("freeze() ends every track and keeps the last picture on the video", async () => {
+    const stream = film("hello");
+    const el = (await mount(SCANNER)) as WtQrScanner;
+    const video = el.shadowRoot!.querySelector("video")!;
+    await expect.poll(() => video.readyState >= 2 && !video.paused).toBe(true);
+
+    el.freeze();
+
+    expect(ended(stream)).toBe(true);
+    expect([video.paused, video.srcObject]).toEqual([true, stream]);
+  });
+
   test("after stop() no frame is read, even from a video still playing", async () => {
     film("hello");
     const drawn = vi.spyOn(CanvasRenderingContext2D.prototype, "drawImage");

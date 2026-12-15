@@ -1,5 +1,5 @@
 import { bill as setMenuBill, daily, special, splitSquid } from "../../test/set-menu-widgets.js";
-import { mediaTestReference } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, mediaTestReference } from "@waitron/ui/src/test-helpers.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -17,6 +17,7 @@ import {
   blurAll,
   clearOf,
   cleanupWidgets,
+  expectSlidesAway,
   extraStepButton,
   loadPhoneFont,
   measured,
@@ -694,6 +695,48 @@ describe("set-menu folders", () => {
       expect(topBar.shadowRoot!.querySelector(".subtitle")!.textContent!.trim()).toBe(
         `+${formatMoney("3.00", currentLocale())}`,
       );
+    });
+
+    it("Escape on a dish's options beside the order column closes them at once, and they slide away", async () => {
+      const base = special.offers[1]!;
+      const size = (id: string, price: string) => ({
+        ...base,
+        id,
+        name: id,
+        unitPrice: price,
+        menuPrice: null,
+        pricingUnit: "each" as const,
+      });
+      const cava = {
+        ...base,
+        id: "cava",
+        name: "Cava",
+        countsAsCourseId: null,
+        variants: [size("cava-glass", "2.00"), size("cava-bottle", "3.00")],
+        variantCountsAs: { "cava-glass": "main", "cava-bottle": "main" },
+      };
+      const { el } = await mount({
+        menu: lunch({ structure: { members: [specialMember] } }),
+        products: [coffee],
+        setMenuCopies: [{ copy: { ...special, offers: [cava] }, versionId: "lunch" }],
+        readOrderSheetInsets: () => ({ start: 200, end: 0 }),
+      });
+      el.style.setProperty("--wt-duration-move", "9s");
+      await tap(el, entry(el, "structure", special.name));
+      const folder = root(el).querySelector("till-set-menu-folder")!;
+      await folder.updateComplete;
+      await userEvent.click(page.elementLocator(folder).getByRole("button", { name: /Cava/ }));
+      await el.updateComplete;
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      await picker.updateComplete;
+      const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
+      await dialog.updateComplete;
+      expect(dialog.querySelector("wt-full-screen-panel[rising]")).not.toBeNull();
+      await endSlideOf(picker);
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(dialog.open).toBe(false));
+      await el.updateComplete;
+      await expectSlidesAway(picker);
     });
 
     it("adds nothing for a set-menu dish the filter rules out", async () => {

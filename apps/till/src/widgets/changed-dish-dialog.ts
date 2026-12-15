@@ -1,4 +1,5 @@
 import { css, html, nothing, type LitElement } from "lit";
+import { leavingSheet } from "./leaving-sheet.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -14,10 +15,12 @@ import { approverPinStep, DiscountSheet } from "./discounts-check-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** The sheet while `view` asks something; nothing once it is closed. */
-export function changedDishQuestion(view: ChangedDishView | null) {
-  return view === null
-    ? nothing
-    : html`<till-changed-dish-dialog .view=${view}></till-changed-dish-dialog>`;
+export function changedDishQuestion(view: ChangedDishView | null): unknown {
+  return leavingSheet(
+    view === null
+      ? nothing
+      : html`<till-changed-dish-dialog .view=${view}></till-changed-dish-dialog>`,
+  );
 }
 
 const CHOICES: readonly ChangedDishChoice[] = ["keep", "edit", "remove"];

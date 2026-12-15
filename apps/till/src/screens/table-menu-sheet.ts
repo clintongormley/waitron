@@ -1,6 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { type ChildPart, Directive, directive } from "lit/async-directive.js";
 import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
-import { sheetVeilStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
+import { sheetGone, sheetVeilStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import {
   MENU_WIDE_SCREEN,
   menuTileHeight,
@@ -9,6 +10,7 @@ import {
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { countText, t } from "../i18n/t.js";
+import { HeldAsItGoes } from "../widgets/leaving-sheet.js";
 import { menuClearLayer, menuCover, menuCoverStyles } from "../widgets/menu-cover.js";
 import { undoBarStyles } from "./draft-undo.js";
 
@@ -32,6 +34,8 @@ export const tableMenuSheetStyles = [
 
     .menu-sheet-room.wide {
       display: contents;
+      /* Without it Chromium keeps the box of a sheet still sliding away as the screen widens. */
+      transition: none;
     }
 
     .menu-sheet,
@@ -67,8 +71,27 @@ export const tableMenuSheetStyles = [
       inset-block-end: calc(var(--menu-sheet-bottom) - var(--wt-page-padding, 0px));
     }
 
-    :is(.menu-sheet-room, .menu-sheet, .menu-sheet-veil)[hidden] {
+    .menu-sheet-room[hidden] {
       display: none;
+    }
+
+    /* Closed, it is drawn, though inert, until the sheet has slid back down. */
+    @media (prefers-reduced-motion: no-preference) {
+      .menu-sheet-room.risen {
+        transition: display var(--wt-duration-move) allow-discrete;
+      }
+
+      .menu-sheet-room[hidden] > :is(.menu-sheet, .menu-sheet-veil) {
+        transition-timing-function: ease-in;
+      }
+
+      .menu-sheet-room[hidden] > .menu-sheet {
+        translate: ${sheetGone};
+      }
+
+      .menu-sheet-room[hidden] > .menu-sheet-veil {
+        opacity: 0;
+      }
     }
 
     .browsing {
@@ -188,6 +211,38 @@ export function menuSheetFoot(
   </wt-foot-button-bar>`;
 }
 
+class HeldAsMenuSlides extends HeldAsItGoes {
+  protected override leave(part: ChildPart) {
+    const at = part.parentNode;
+    const room = at instanceof Element ? at.closest(".menu-sheet-room") : null;
+    const slide = room
+      ?.getAnimations()
+      .find((run) => run instanceof CSSTransition && run.transitionProperty === "display");
+    return slide?.finished.then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+}
+
+/** What the sheet draws above the menu, for an owner that gives it `nothing` as soon as
+ * the sheet closes: kept until the sheet has slid down, so the menu does not move as it goes. */
+export const heldAsMenuSlides = directive(HeldAsMenuSlides);
+
+/** `risen` while the menu last shown was a sheet: only that slides away. A column whose screen
+ * narrows to Order goes at once. */
+const roomClass = directive(
+  class extends Directive {
+    #risen = false;
+
+    render(parts: { wide: boolean; hidden: boolean; embedded: boolean }): string {
+      if (!parts.hidden) this.#risen = !parts.wide;
+      const edge = parts.embedded ? " embedded" : "";
+      return `menu-sheet-room${parts.wide ? " wide" : edge}${this.#risen ? " risen" : ""}`;
+    }
+  },
+);
+
 /** The narrow screen's menu, risen over the order; side by side, the same element laid out as a
  * plain column, so the browser inside keeps its state when the width crosses. The browser stays a
  * child of the screen's shadow root so the screen's queries and styles reach it. */
@@ -202,18 +257,12 @@ export function tableMenuSheet(parts: {
   footerHidden: boolean;
 }): TemplateResult {
   const { wide } = parts;
-  const edge = parts.embedded ? " embedded" : "";
   return html`${wide ? menuClearLayer : nothing}
-    <div class="menu-sheet-room${wide ? " wide" : edge}" ?hidden=${parts.hidden}>
+    <div class=${roomClass(parts)} ?hidden=${parts.hidden} ?inert=${parts.hidden}>
       ${
         wide
           ? nothing
-          : html`<div
-              class="menu-sheet-veil"
-              data-menu-sheet-veil
-              aria-hidden="true"
-              ?hidden=${parts.hidden}
-            ></div>`
+          : html`<div class="menu-sheet-veil" data-menu-sheet-veil aria-hidden="true"></div>`
       }${menuCover}<wt-full-screen-panel
         ?rising=${!wide}
         class=${wide ? "browsing" : "menu-sheet browsing"}

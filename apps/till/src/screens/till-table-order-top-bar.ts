@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import type { PartyAllergyRead } from "@waitron/module";
+import { inInertTree } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import { overpaidOf } from "../state/bill-state.js";
@@ -67,7 +68,7 @@ export class TableOrderTopBar {
       this.options.host.renderRoot.querySelector<HTMLElement>("[data-party-menu]");
     const tableRow = trigger?.querySelector<HTMLElement>(":scope > [data-open-table-menu]");
     const control =
-      tableRow && !tableRow.checkVisibility()
+      tableRow && (!tableRow.checkVisibility() || inInertTree(tableRow))
         ? this.options.host.renderRoot.querySelector<HTMLElement>("[data-table-menu]")
         : (tableRow ?? trigger);
     if (control instanceof LitElement && !control.hasUpdated) {

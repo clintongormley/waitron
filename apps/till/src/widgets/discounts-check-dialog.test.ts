@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { slidIn } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { setLocale } from "../i18n/t.js";
 import { checkWords, checkWording, type NoLongerApplies } from "../state/discount-check-words.js";
@@ -9,11 +9,12 @@ import type { StaffMember } from "../api/device-session-api.js";
 import "./discounts-check-dialog.js";
 import {
   discountApproval,
+  discountsCheck,
   type DiscountCheckView,
   type TillDiscountsCheckDialog,
 } from "./discounts-check-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, expectSlidesAway, mountWidget } from "./test-helpers.js";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -70,6 +71,22 @@ const sheetPart = (el: TillDiscountsCheckDialog, part: string) =>
   one(el, "wt-step-sheet").shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
 
 describe("till-discounts-check-dialog", () => {
+  it("drawn by discountsCheck, closes at once on Escape and slides away", async () => {
+    const { el: owner } = await mountWidget<HTMLDivElement>("div", {});
+    owner.style.setProperty("--wt-duration-move", "9s");
+    owner.addEventListener("discount-check-close", () => render(discountsCheck(null), owner));
+    render(discountsCheck(viewOf()), owner);
+    const el = owner.querySelector<TillDiscountsCheckDialog>("till-discounts-check-dialog")!;
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
+    await sheet.updateComplete;
+    await sheet.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+    await endSlideOf(el);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(el.inert || !el.isConnected).toBe(true));
+    await expectSlidesAway(el);
+  });
+
   it.each([
     ["ca-ES", "Treu-lo"],
     ["ca-ES-valencia", "Trau-lo"],

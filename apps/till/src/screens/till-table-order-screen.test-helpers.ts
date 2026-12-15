@@ -2,6 +2,7 @@
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import { t } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
@@ -234,7 +235,7 @@ export async function openRowControls(
   const sheet = row.closest("wt-row-actions")!;
   await sheet.updateComplete;
   const popup = sheet.shadowRoot!.querySelector("[popover]")!;
-  if (!popup.matches(":popover-open")) await userEvent.click(row);
+  if (!popup.matches(":popover-open") || layerLeaving(popup)) await userEvent.click(row);
   await el.updateComplete;
   await basket.updateComplete;
   await slidIn(actionSheetPart(sheet.shadowRoot!));
@@ -300,7 +301,7 @@ export async function showView(
  * side by side. */
 export function shownView(el: TillTableOrderScreen): "menu" | "order" | undefined {
   const root = el.shadowRoot!;
-  if (root.querySelector("[data-menu-sheet]")?.checkVisibility()) return "menu";
+  if (root.querySelector("[data-menu-sheet]:not([hidden])")?.checkVisibility()) return "menu";
   if (!el.wide && root.querySelector("[data-selection-foot]")?.checkVisibility()) return "order";
   const menu = root.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]');
   return menu?.checkVisibility() === true ? "order" : undefined;

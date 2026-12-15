@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { countButton, countShown } from "../widgets/count-row.test-helpers.js";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
@@ -514,6 +515,23 @@ it("A803 portion grouping: a part-served row shows the remaining quantity and it
   expect(servedFacts.querySelector("wt-stepper")!.value).toBe(3);
 });
 
+it("a dish's sheet still says what it said while it slides away, then empties", async () => {
+  const el = await openPartServed();
+  const more = s(el, "li[data-open] [data-sent-more]") as WtRowActions;
+  const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const said = facts(el);
+  const text = more.textContent;
+  more.style.setProperty("--wt-duration-move", "9s");
+  more.hide();
+  await el.updateComplete;
+  await frames(2);
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(facts(el)).toBe(said);
+  expect(more.textContent).toBe(text);
+  await endSlide(popup, actionSheetPart(popup));
+  expect(s(el, "[data-sent-facts]")).toBeNull();
+});
+
 it("A803 portion grouping: a part-served row takes back only its served portion and serves only what is left", async () => {
   const el = await openPartServed();
   const undos = capture(el, "unserve-lines");
@@ -536,6 +554,10 @@ it("A803 portion grouping: a part-served row's Not served sends nothing once its
   unserve.click();
   await el.updateComplete;
   expect(undos).toEqual([]);
+  await frames(2);
+  (s(el, "li[data-open] [data-sent-more]") as WtRowActions).show();
+  await el.updateComplete;
+  await openMore(el);
   expect(s(el, "[data-sent-line-unserve]")).toBeNull();
   expect(s(el, "li[data-open] [data-sent-facts]")).not.toBeNull();
 });
@@ -661,7 +683,7 @@ it("A803 portion grouping: a grouped sheet sends nothing once its members stop m
   serve.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
+  await expect.poll(() => s(el, "li[data-open] [data-sent-facts]")).toBeNull();
 });
 
 it("A803 portion grouping: a grouped sheet sends nothing once one of its members is gone", async () => {
@@ -676,7 +698,7 @@ it("A803 portion grouping: a grouped sheet sends nothing once one of its members
   serve.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
+  await expect.poll(() => s(el, "li[data-open] [data-sent-facts]")).toBeNull();
 });
 
 /** Opens the grouped served row's Undo served how-many dialog for three portions, changes the
@@ -739,12 +761,13 @@ const inSheet = (el: TillTableOrderScreen, selector: string) =>
   el
     .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
     .shadowRoot!.querySelector<HTMLElement>(`li[data-open] [data-sent-more] ${selector}`);
-const sheetOpen = (el: TillTableOrderScreen) =>
-  el
+const sheetOpen = (el: TillTableOrderScreen) => {
+  const popup = el
     .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
     .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!
-    .shadowRoot!.querySelector("[popover]")!
-    .matches(":popover-open");
+    .shadowRoot!.querySelector("[popover]")!;
+  return popup.matches(":popover-open") && !layerLeaving(popup);
+};
 const parts = (el: TillTableOrderScreen) =>
   [
     ...el
