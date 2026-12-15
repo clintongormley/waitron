@@ -313,7 +313,8 @@ export class SetupRestoreCheck extends LitElement {
 
   #checkRefused(cause: unknown): void {
     const live = oldBoxLiveAnswer(cause);
-    if (live === undefined) this.checkRefusal = restoreRefusalWords(cause);
+    if (live === undefined)
+      this.checkRefusal = restoreRefusalWords(cause) ?? (() => t("shell.provision.failed"));
     else {
       this.liveSince = live.liveSince;
       this.liveUnknown = live.liveUnknown;

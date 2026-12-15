@@ -77,9 +77,9 @@ export function oldBoxLiveAnswer(
 
 /**
  * A refused restore in words. `fieldCheck` is the line for the request field the refusal names,
- * when the caller found one.
+ * when the caller found one. Undefined for a refusal with no known cause.
  */
-export function restoreRefusalWords(error: unknown, fieldCheck?: StringKey): Message {
+export function restoreRefusalWords(error: unknown, fieldCheck?: StringKey): Message | undefined {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
   const finishKey =
     manifestRefusalKey(code, params) ?? finishRefusalKey(error, "shell.clock_step_unsaved");
@@ -101,8 +101,6 @@ export function restoreRefusalWords(error: unknown, fieldCheck?: StringKey): Mes
                   ? say("shell.restore.other_version")
                   : fieldCheck !== undefined
                     ? say(fieldCheck)
-                    : typeof code === "string"
-                      ? sayWith("shell.restore.staging_failed_code", { code })
-                      : say("shell.restore.staging_failed"))
+                    : undefined)
   );
 }

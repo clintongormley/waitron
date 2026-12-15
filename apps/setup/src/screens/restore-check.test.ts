@@ -3,7 +3,7 @@ import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type { LeaveController } from "@waitron/ui";
 import type { RecoveryBackupPreview } from "../api/client.js";
-import { format, localTime, setLocale, t } from "../i18n/t.js";
+import { localTime, setLocale, t } from "../i18n/t.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import { cleanupWidgets, mountWithLeave, typeMasterKey } from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -419,7 +419,7 @@ it("a check the box could not make asks the old-box question too", async () => {
   expect(prepare).not.toHaveBeenCalled();
 });
 
-it("a refused check the shell has no sentence for names its code and starts nothing", async () => {
+it("any other refused check says the request failed and starts nothing", async () => {
   const checkSource = vi.fn(async () => {
     throw { code: "restore.unheard_of" };
   });
@@ -427,9 +427,7 @@ it("a refused check the shell has no sentence for names its code and starts noth
   await tickAll(el);
   await press(el, "restore");
   await vi.waitFor(async () =>
-    expect(await bottomOf(el)).toBe(
-      format("shell.restore.staging_failed_code", { code: "restore.unheard_of" }),
-    ),
+    expect(await bottomOf(el)).toBe("Request unsuccessful, please try again."),
   );
   expect(entryOf(el)).toBeNull();
   expect(q(el, "[data-test=old-box-heading]")).toBeNull();

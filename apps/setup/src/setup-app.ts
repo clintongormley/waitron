@@ -2463,12 +2463,16 @@ export class SetupApp extends LitElement {
         this.restoreLiveUnknown = live.liveUnknown;
       } else {
         this.restoreInvalidField = restoreRefusedField(code, params, request);
-        this.restoreError = restoreRefusalWords(
-          error,
-          this.restoreInvalidField === undefined
-            ? undefined
-            : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
-        );
+        this.restoreError =
+          restoreRefusalWords(
+            error,
+            this.restoreInvalidField === undefined
+              ? undefined
+              : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
+          ) ??
+          (typeof code === "string"
+            ? sayWith("shell.restore.staging_failed_code", { code })
+            : say("shell.restore.staging_failed"));
       }
       this.screen = "restore";
     }
