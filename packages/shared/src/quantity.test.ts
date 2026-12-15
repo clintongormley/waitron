@@ -18,7 +18,7 @@ describe("perDishOptionQuantity", () => {
     expect(perDishOptionQuantity("2", "1")).toBe(2);
   });
 
-  it("returns 1 (the no-badge value) for degenerate inputs rather than NaN/Infinity", () => {
+  it("returns 1 for degenerate inputs rather than NaN/Infinity", () => {
     expect(perDishOptionQuantity("2", "0")).toBe(1);
     expect(perDishOptionQuantity("x", "3")).toBe(1);
   });
@@ -44,4 +44,14 @@ it("joins a formatted quantity and its name through the public formatter", () =>
   expect(shared.formatQuantityName("2", "Croquette")).toBe("2 × Croquette");
   expect(shared.formatQuantityName("1 000", "Croquettes")).toBe("1 000 × Croquettes");
   expect(shared.formatQuantityName("0,35", "Fish", "kg")).toBe("0,35 kg Fish");
+});
+
+it("leads a name with its amount, in the unit where there is one, through the public formatter", () => {
+  expect(shared).toHaveProperty("quantityLead", expect.any(Function));
+  expect(shared.quantityLead("2")).toBe("2 × ");
+  expect(shared.quantityLead("-1", null)).toBe("-1 × ");
+  expect(shared.quantityLead("0,35", "kg")).toBe("0,35 kg ");
+  expect(shared.quantityLead("-0,35", "kg")).toBe("-0,35 kg ");
+  expect(shared.quantityLead("")).toBe("");
+  expect(shared.quantityLead("", "kg")).toBe("");
 });

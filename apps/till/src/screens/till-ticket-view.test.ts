@@ -62,6 +62,20 @@ const mount = (over: Partial<TillSaleResult> = {}) =>
 
 const text = (el: TillTicketView): string => el.shadowRoot!.textContent ?? "";
 
+/** Where the browser drew `value` inside `caption`: one box for each line it takes. */
+const textRects = (caption: Element, value: string): DOMRect[] => {
+  const textNodes = document.createTreeWalker(caption, NodeFilter.SHOW_TEXT);
+  for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
+    const start = node.textContent!.indexOf(value);
+    if (start === -1) continue;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + value.length);
+    return [...range.getClientRects()];
+  }
+  throw new Error(`Missing receipt text: ${value}`);
+};
+
 // setLocale mutates module-level state; put the shipped default (en-GB) back for the other suites.
 afterEach(() => {
   cleanupWidgets();
@@ -74,7 +88,12 @@ describe("till-ticket-view", () => {
       receiptPreview: [
         { kind: "text", text: "DOCUMENTO DE PRUEBA", indent: 0 },
         { kind: "rule" },
-        { kind: "amount", caption: "2  Plato del día", amount: "9,40 A", indent: { after: "2  " } },
+        {
+          kind: "amount",
+          caption: "2 × Plato del día",
+          amount: "9,40 A",
+          indent: { after: "2 × " },
+        },
         { kind: "rule" },
         { kind: "text", text: "DOCUMENTO DE PRUEBA", indent: 0 },
       ],
@@ -94,26 +113,14 @@ describe("till-ticket-view", () => {
     const extra = "Roasted peppers with lemon, herbs, garlic and caramelised onions";
     const { el, host } = await mount({
       receiptPreview: [
-        { kind: "amount", caption: "2  Chicken", amount: "19.00", indent: { after: "2  " } },
+        { kind: "amount", caption: "2 × Chicken", amount: "19.00", indent: { after: "2 × " } },
         { kind: "text", text: "  Well done", indent: 2 },
-        { kind: "amount", caption: `  2  ${extra}`, amount: "4.00", indent: { after: "  2  " } },
+        { kind: "amount", caption: `  2 × ${extra}`, amount: "4.00", indent: { after: "  2 × " } },
       ],
     });
     host.style.inlineSize = "320px";
     const [dish, option] = el.shadowRoot!.querySelectorAll(".receipt-amount > span:first-child");
     const answer = el.shadowRoot!.querySelector(".receipt-line:not(.receipt-amount) > span")!;
-    const textRects = (caption: Element, value: string) => {
-      const textNodes = document.createTreeWalker(caption, NodeFilter.SHOW_TEXT);
-      for (let node = textNodes.nextNode(); node; node = textNodes.nextNode()) {
-        const start = node.textContent!.indexOf(value);
-        if (start === -1) continue;
-        const range = document.createRange();
-        range.setStart(node, start);
-        range.setEnd(node, start + value.length);
-        return [...range.getClientRects()];
-      }
-      throw new Error(`Missing receipt text: ${value}`);
-    };
     const countInset = textRects(option!, "2")[0]!.left;
     expect(countInset).toBeGreaterThan(textRects(dish!, "2")[0]!.left);
     expect(countInset).toBeCloseTo(textRects(answer, "Well done")[0]!.left);
@@ -121,6 +128,30 @@ describe("till-ticket-view", () => {
     const continuation = rest.find((box) => box.top > firstLine!.top);
     expect(continuation).toBeDefined();
     expect(continuation!.left).toBeCloseTo(firstLine!.left);
+  });
+
+  it("keeps an extra's long unit and its name clear of the price, and a short count on one line", async () => {
+    const unit = "botella retornable para llevar de la casa";
+    const extra = "Roasted peppers with lemon, herbs, garlic and caramelised onions";
+    const row = (lead: string, name: string, amount: string) => ({
+      kind: "amount" as const,
+      caption: `  ${lead}${name}`,
+      amount,
+      indent: { after: `  ${lead}` },
+    });
+    const { el, host } = await mount({
+      receiptPreview: [row(`0,35 ${unit} `, "Salsa", "1,80"), row("2 × ", extra, "4,00")],
+    });
+    host.style.inlineSize = "320px";
+    const [measured, counted] = el.shadowRoot!.querySelectorAll(".receipt-amount");
+    const price = textRects(measured!, "1,80")[0]!;
+    const unitBoxes = textRects(measured!, `0,35 ${unit}`);
+    const nameBoxes = textRects(measured!, "Salsa");
+    const rightEdge = (boxes: DOMRect[]) => Math.max(...boxes.map((box) => box.right));
+    expect(rightEdge(unitBoxes)).toBeLessThanOrEqual(nameBoxes[0]!.left);
+    expect(rightEdge(nameBoxes)).toBeLessThanOrEqual(price.left);
+    expect(nameBoxes).toHaveLength(1);
+    expect(textRects(counted!, "2 ×")).toHaveLength(1);
   });
 
   it("associates supplied headings with the item, continuation and tax columns", async () => {

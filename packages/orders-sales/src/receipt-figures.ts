@@ -11,8 +11,25 @@ import {
   sumDecimals,
   type Decimal,
 } from "@waitron/shared";
-import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
-import { soldGross, type ReceiptAdjustment, type TillSaleLine } from "./receipt-lines.js";
+import {
+  quantityForDisplay,
+  soldGross,
+  type ReceiptAdjustment,
+  type TillSaleLine,
+} from "./receipt-lines.js";
+
+/** An amount as printed, with the unit it is in; no unit for a count. */
+export interface QuantityText {
+  amount: string;
+  unit: string | null;
+}
+
+export const NO_QUANTITY: QuantityText = { amount: "", unit: null };
+
+/** A quantity in a column of its own: `2`, `0,35 kg`, or nothing for an empty amount. */
+export function columnText({ amount, unit }: QuantityText): string {
+  return unit === null ? amount : `${amount} ${unit}`;
+}
 
 export type FiledLine = TillSaleLine & { net: NonNullable<TillSaleLine["net"]> };
 
@@ -260,27 +277,29 @@ function clamp(value: Decimal, ceiling: Decimal): Decimal {
   return compareDecimal(value, ceiling) > 0 ? ceiling : value;
 }
 
-/** "4" for a count in the Each unit or a line with no unit; "2" for two portions of an extra
- *  priced per portion; "0,35 kg" in Spanish for any other unit. */
+/** A count for the Each unit, a line with no unit, or an extra priced per portion (its portions);
+ *  an amount and its unit for any other. A venue's own unit can be named like Each and still hold
+ *  fractions, so a unit judged by its name is a count only when the quantity is whole. */
 export function quantityText(
   line: Pick<TillSaleLine, "quantity" | "unitName" | "soldInEach" | "net">,
   namesLocale: string,
   locale: string,
-): string {
+): QuantityText {
   if (line.net !== undefined) {
     const priceQuantity = decimal(line.net.priceQuantity);
     if (compareDecimal(priceQuantity, ONE) !== 0) {
       const quantity = decimal(line.quantity);
       const portions = divideDecimal(quantity, priceQuantity, 0);
-      if (compareDecimal(multiplyDecimal(portions, priceQuantity), quantity) === 0) return portions;
+      if (compareDecimal(multiplyDecimal(portions, priceQuantity), quantity) === 0)
+        return { amount: portions, unit: null };
     }
   }
   const unitName = line.unitName;
-  const quantity = formatDecimalInput(line.quantity, locale);
-  if (unitName == null || line.soldInEach === true) return quantity;
+  const amount = quantityForDisplay(line.quantity, locale);
+  if (unitName == null || line.soldInEach === true) return { amount, unit: null };
   // `soldInEach` marks a line whose recorded context says Each; any other line is judged by its names.
-  if (isEachUnitSnapshot(unitName)) return quantity;
-  return `${quantity} ${resolveSnapshotText(unitName, namesLocale, namesLocale)}`;
+  const counted = isEachUnitSnapshot(unitName) && Number.isInteger(Number(line.quantity));
+  return { amount, unit: counted ? null : resolveSnapshotText(unitName, namesLocale, namesLocale) };
 }
 
 export function isEachUnitSnapshot(unitName: Readonly<Record<string, string>>): boolean {

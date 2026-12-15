@@ -327,7 +327,7 @@ describe("a free item on a takeaway ticket mixing VAT rates", () => {
               ? [`${element.caption} | ${element.amount}`]
               : [],
         );
-      expect(printed(paid)).toContain(`   €${freeDish === "Water" ? "2.00" : "1.50"} each`);
+      expect(printed(paid)).toContain(`    €${freeDish === "Water" ? "2.00" : "1.50"} each`);
       expect(printed(reprint)).toEqual(printed(paid));
     },
   );

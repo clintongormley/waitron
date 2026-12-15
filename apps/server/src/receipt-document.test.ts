@@ -14,6 +14,7 @@ import {
   FULL_INVOICE_DOCUMENT_FIXTURE,
 } from "./testing/full-invoice-fixture.js";
 import { printedCommands, printedLines } from "./testing/decode-ticket.js";
+import { pageRows } from "./testing/invoice-page-rows.js";
 import {
   burgerAndBread,
   billDiscountOverTwoRatesWithAnUnfiledLine,
@@ -560,9 +561,9 @@ describe("the simplified receipt's own layout (A663)", () => {
       ["Mesa 6", "Pedido 41", undefined],
       ["FF/1", expect.stringMatching(/^1[78] ago 2026, \d{2}:34$/u), undefined],
       "rule",
-      ["1  Menú del día con un nombre especialmente largo", "12,10", undefined],
+      ["1 × Menú del día con un nombre especialmente largo", "12,10", undefined],
       ["  Descuento 10\u00a0%", "-1,21", undefined],
-      ["2  Agua mineral", "8,80", undefined],
+      ["2 × Agua mineral", "8,80", undefined],
       "rule",
       ["TOTAL", "19,69 €", { double: true }],
       "rule",
@@ -618,7 +619,7 @@ describe("the simplified receipt's own layout (A663)", () => {
         net: { unitPrice: "2.73", priceQuantity: "0.100", base: "8.18", tax: "0.82", rate: "10" },
       },
     ];
-    expect(rows(input)).toContainEqual(["0,300 kg  Jamón ibérico", "9,00", undefined]);
+    expect(rows(input)).toContainEqual(["0,3 kg Jamón ibérico", "9,00", undefined]);
   });
 
   it("names a line missing the receipt's language by the non-blank text whose language code sorts first", () => {
@@ -629,11 +630,15 @@ describe("the simplified receipt's own layout (A663)", () => {
       return rows(input);
     };
     expect(named({ "fr-FR": "Pain", "es-ES": "Pan" })).toContainEqual([
-      "1  Pan",
+      "1 × Pan",
       "1,50",
       undefined,
     ]);
-    expect(named({ "es-ES": " ", "fr-FR": "Pain" })).toContainEqual(["1  Pain", "1,50", undefined]);
+    expect(named({ "es-ES": " ", "fr-FR": "Pain" })).toContainEqual([
+      "1 × Pain",
+      "1,50",
+      undefined,
+    ]);
   });
 
   it("never draws two rules in a row, or a rule first or last, on a simplified receipt", () => {
@@ -826,7 +831,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     expect(tableOf(document).rows[1]).toMatchObject({ amount: "-0,91" });
   });
 
-  it("prints a count in «ud» bare and keeps any other unit's name", () => {
+  it("prints a count in «ud» with no unit name and keeps any other unit's name", () => {
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines[0]!.unitName = { es: "ud" };
     input.result.lines[1] = {
@@ -1055,7 +1060,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const document = buildReceiptDocument(input);
     expect(amountRows(document)).toEqual(
       expect.arrayContaining([
-        ["1  Menú del día con un nombre especialmente largo (IVA incluido)", "12,10 €"],
+        ["1 × Menú del día con un nombre especialmente largo (IVA incluido)", "12,10 €"],
         ["Descuento 10\u00a0% (IVA incluido)", "-1,21 €"],
       ]),
     );
@@ -1092,12 +1097,12 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
       },
     ];
     expect(amountRows(buildReceiptDocument(input))).toContainEqual([
-      "0,300 kg  Jamón ibérico (IVA incluido)",
+      "0,3 kg Jamón ibérico (IVA incluido)",
       "9,00 €",
     ]);
   });
 
-  it("prints a with-VAT group's extra as the dish prints its quantity: a count in Each is bare", () => {
+  it("prints a with-VAT group's extra as the dish prints its quantity: a count in Each names no unit", () => {
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines = [
       {
@@ -1123,8 +1128,8 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     ];
     expect(amountRows(buildReceiptDocument(input))).toEqual(
       expect.arrayContaining([
-        ["Pan 2", "1,00 €"],
-        ["Jamón 0,050 kg", "2,00 €"],
+        ["2 × Pan", "1,00 €"],
+        ["0,05 kg Jamón", "2,00 €"],
       ]),
     );
   });
@@ -1508,8 +1513,8 @@ describe("identical dishes on the receipt (A803)", () => {
   it("A803 portion grouping: two filed rows of Caña at 1.50 print Caña 2 3,00", () => {
     const rows = simplified([draftBeer, spicyPotatoes, draftBeer]);
     expect(rows.slice(2, 4)).toEqual([
-      ["2  Caña", "3,00"],
-      ["1  Bravas", "6,00"],
+      ["2 × Caña", "3,00"],
+      ["1 × Bravas", "6,00"],
     ]);
   });
 
@@ -1526,10 +1531,10 @@ describe("identical dishes on the receipt (A803)", () => {
       },
     ]);
     expect(rows.slice(2, 7)).toEqual([
-      ["1  Caña", "1,50"],
-      ["1  Caña", "1,60"],
-      ["1  Caña", "2,00"],
-      ["1  Caña", "1,50"],
+      ["1 × Caña", "1,50"],
+      ["1 × Caña", "1,60"],
+      ["1 × Caña", "2,00"],
+      ["1 × Caña", "1,50"],
       ["  Descuento 100\u00a0%", "-1,50"],
     ]);
     const twoRates = [
@@ -1537,8 +1542,8 @@ describe("identical dishes on the receipt (A803)", () => {
       { rate: "21.00", base: "1.24", tax: "0.26" },
     ];
     expect(simplified([draftBeer, draftBeer], twoRates).slice(2, 4)).toEqual([
-      ["1  Caña", "1,50"],
-      ["1  Caña", "1,50"],
+      ["1 × Caña", "1,50"],
+      ["1 × Caña", "1,50"],
     ]);
   });
 
@@ -1551,8 +1556,8 @@ describe("identical dishes on the receipt (A803)", () => {
       parentLineNo,
     });
     expect(simplified([burger, cheese(1), burger, cheese(3)]).slice(2, 4)).toEqual([
-      ["2  Burger", "20,00"],
-      ["  4  Queso", "4,00"],
+      ["2 × Burger", "20,00"],
+      ["  4 × Queso", "4,00"],
     ]);
   });
 
@@ -1565,8 +1570,8 @@ describe("identical dishes on the receipt (A803)", () => {
       gross: "4.50",
     };
     expect(simplified([ham, ham]).slice(2, 4)).toEqual([
-      ["0,150 kg  Jamón", "4,50"],
-      ["0,150 kg  Jamón", "4,50"],
+      ["0,15 kg Jamón", "4,50"],
+      ["0,15 kg Jamón", "4,50"],
     ]);
   });
 
@@ -1601,6 +1606,251 @@ describe("identical dishes on the receipt (A803)", () => {
       ["1", "Caña", "1,36"],
     ]);
   });
+});
+
+describe("a quantity joined to its name (A1913)", () => {
+  type Line = ReceiptDocumentInput["result"]["lines"][number];
+  const line = (names: [string, string], quantity: string, extra: Partial<Line> = {}): Line => ({
+    descriptions: { "es-ES": names[0], "en-GB": names[1] },
+    quantity,
+    gross: "2.00",
+    ...extra,
+  });
+  const underDish = { parentLineNo: 1 };
+  const weighed = { unitName: { es: "kg", en: "kg" }, unitPrecision: 3 };
+  const portioned = { unitName: { es: "rac", en: "srv" }, unitPrecision: 2 };
+  const inputOf = (lines: Line[], invoiceLocale: string, invoiceType: "F1" | "F2" | "R5") => {
+    const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
+    input.invoiceLocale = invoiceLocale;
+    input.result.invoiceType = invoiceType;
+    input.result.lines = lines;
+    if (invoiceType === "F2") delete input.result.recipient;
+    if (invoiceType === "R5") {
+      input.result.corrects = { invoiceNumber: "FF/1", issuedAt: "2026-08-17T22:34:00.000Z" };
+    }
+    return input;
+  };
+  const goods = (lines: Line[], invoiceLocale: string, invoiceType: "F2" | "R5" = "F2") => {
+    const { elements } = buildReceiptDocument(inputOf(lines, invoiceLocale, invoiceType));
+    return elements
+      .flatMap((element) =>
+        element.kind === "amount" ? [{ caption: element.caption, indent: element.indent }] : [],
+      )
+      .filter(({ caption }) => lines.some((l) => caption.includes(nameOf(l, invoiceLocale))));
+  };
+  const nameOf = ({ descriptions }: Line, locale: string) =>
+    descriptions[locale] ?? descriptions["es-ES"]!;
+  const net = {
+    unitPrice: "6.67",
+    priceQuantity: "1.000",
+    base: "1.00",
+    tax: "0.10",
+    rate: "10",
+  };
+  const tableUnits = (input: ReceiptDocumentInput) =>
+    buildReceiptDocument(input).elements.flatMap((element) =>
+      element.kind === "table" ? element.table.rows.map(({ units, item }) => [units, item]) : [],
+    );
+
+  it.each([
+    ["es-ES", "2 × Gravy", "0,35 kg Jamón", "1 rac Ensalada"],
+    ["en-GB", "2 × Gravy", "0.35 kg Ham", "1 srv Salad"],
+  ])("leads a dish's extras with their amounts in %s", (locale, gravy, ham, salad) => {
+    const lines = [
+      line(["Tostada", "Toast"], "1"),
+      line(["Gravy", "Gravy"], "2", underDish),
+      line(["Salsa", "Sauce"], "1", underDish),
+      line(["Jamón", "Ham"], "0.350", { ...weighed, ...underDish }),
+      line(["Ensalada", "Salad"], "1.000", { ...portioned, ...underDish }),
+    ];
+    const lead = (text: string) => ({ after: text.slice(0, text.lastIndexOf(" ") + 1) });
+    const dish = `1 × ${nameOf(lines[0]!, locale)}`;
+    expect(goods(lines, locale)).toEqual([
+      { caption: dish, indent: lead(dish) },
+      { caption: `  ${gravy}`, indent: lead(`  ${gravy}`) },
+      { caption: `  ${nameOf(lines[2]!, locale)}`, indent: 2 },
+      { caption: `  ${ham}`, indent: lead(`  ${ham}`) },
+      { caption: `  ${salad}`, indent: lead(`  ${salad}`) },
+    ]);
+  });
+
+  it.each([
+    ["es-ES", "0,35 kg Jamón"],
+    ["en-GB", "0.35 kg Ham"],
+    ["ca-ES", "0,35 kg Jamón"],
+    ["gl-ES", "0,35 kg Jamón"],
+  ])("leads a weighed dish with its weight and no count sign in %s", (locale, caption) => {
+    const descriptions = { [locale]: caption.slice("0,35 kg ".length) };
+    expect(goods([{ ...line(["", ""], "0.350", weighed), descriptions }], locale)).toEqual([
+      { caption, indent: { after: caption.slice(0, "0,35 kg ".length) } },
+    ]);
+  });
+
+  it.each([
+    ["es-ES", "-1 × Solomillo", "-0,35 kg Jamón"],
+    ["en-GB", "-1 × Sirloin", "-0.35 kg Ham"],
+  ])("keeps the minus sign of a corrective's amounts in %s", (locale, counted, measured) => {
+    const negative = { gross: "-2.00" };
+    const lines = [
+      line(["Solomillo", "Sirloin"], "-1", negative),
+      line(["Jamón", "Ham"], "-0.350", { ...weighed, ...negative }),
+    ];
+    expect(goods(lines, locale, "R5").map(({ caption }) => caption)).toEqual([counted, measured]);
+  });
+
+  it.each([
+    ["es-ES", "0,15 kg", "1 rac"],
+    ["en-GB", "0.15 kg", "1 srv"],
+  ])("trims a full invoice's table quantities and keeps their column in %s", (locale, kg, srv) => {
+    const lines = [
+      line(["Tostada", "Toast"], "1", { net }),
+      line(["Jamón", "Ham"], "0.150", { ...weighed, ...underDish, net }),
+      line(["Ensalada", "Salad"], "1.000", { ...portioned, ...underDish, net }),
+    ];
+    const input = inputOf(lines, locale, "F1");
+    const names = lines.map((l) => nameOf(l, locale));
+    expect(tableUnits(input)).toEqual([
+      ["1", names[0]],
+      [kg, names[1]],
+      [srv, names[2]],
+    ]);
+    expect(pageRows(input).map(([item, units]) => [item, units])).toEqual([
+      [names[0], "1"],
+      [names[1], kg],
+      [names[2], srv],
+    ]);
+  });
+
+  it.each([
+    ["es-ES", "0,35 kg"],
+    ["en-GB", "0.35 kg"],
+  ])(
+    "gives an extra's total in a simplified A4 page's column, with no sign, in %s",
+    (locale, kg) => {
+      const lines = [
+        line(["Hamburguesa", "Burger"], "2"),
+        line(["Queso", "Cheese"], "4", underDish),
+        line(["Salsa", "Sauce"], "2", underDish),
+        line(["Jamón", "Ham"], "0.350", { ...weighed, ...underDish }),
+      ];
+      const [burger, cheese, sauce, ham] = lines.map((l) => nameOf(l, locale));
+      expect(goods(lines, locale).map(({ caption }) => caption)).toEqual([
+        `2 × ${burger}`,
+        `  4 × ${cheese}`,
+        `  2 × ${sauce}`,
+        `  ${kg} ${ham}`,
+      ]);
+      expect(pageRows(inputOf(lines, locale, "F2")).map(([item, units]) => [item, units])).toEqual([
+        [burger, "2"],
+        [cheese, "4"],
+        [sauce, "2"],
+        [ham, kg],
+      ]);
+    },
+  );
+
+  it.each([
+    ["es-ES", "two dishes, two extras each", "-2", "-4", "-2 × Tarta", "-4 × Queso", "-4"],
+    ["en-GB", "two dishes, two extras each", "-2", "-4", "-2 × Pie", "-4 × Cheese", "-4"],
+    ["es-ES", "two dishes, one extra each", "-2", "-2", "-2 × Tarta", "-2 × Queso", "-2"],
+    ["en-GB", "two dishes, one extra each", "-2", "-2", "-2 × Pie", "-2 × Cheese", "-2"],
+    ["es-ES", "one dish, two extras", "-1", "-2", "-1 × Tarta", "-2 × Queso", "-2"],
+    ["en-GB", "one dish, two extras", "-1", "-2", "-1 × Pie", "-2 × Cheese", "-2"],
+    ["es-ES", "one dish, one extra", "-1", "-1", "-1 × Tarta", "Queso", ""],
+    ["en-GB", "one dish, one extra", "-1", "-1", "-1 × Pie", "Cheese", ""],
+    ["es-ES", "a part of a dish", "-1.5", "-3", "-1,5 × Tarta", "-3 × Queso", "-3"],
+    ["en-GB", "a part of a dish", "-1.5", "-3", "-1.5 × Pie", "-3 × Cheese", "-3"],
+  ])(
+    "credits an extra's total on the roll and on A4 in %s: %s",
+    (locale, _case, dishCount, extraCount, pie, cheese, onA4) => {
+      const lines = [
+        line(["Tarta", "Pie"], dishCount, { gross: "-8.00" }),
+        line(["Queso", "Cheese"], extraCount, { gross: "-4.00", ...underDish }),
+      ];
+      expect(goods(lines, locale, "R5").map(({ caption }) => caption)).toEqual([
+        pie,
+        `  ${cheese}`,
+      ]);
+      expect(pageRows(inputOf(lines, locale, "R5")).map(([item, units]) => [item, units])).toEqual([
+        [nameOf(lines[0]!, locale), pie.slice(0, pie.indexOf(" "))],
+        [nameOf(lines[1]!, locale), onA4],
+      ]);
+    },
+  );
+
+  const namedLikeEach = { unitName: { es: "ud", en: "ea" }, unitPrecision: 1 };
+
+  it.each([
+    ["es-ES", "F2", "1", "1.000", "1 × ", "1", "", ""],
+    ["en-GB", "F2", "1", "1.000", "1 × ", "1", "", ""],
+    ["es-ES", "F2", "1", "2.000", "1 × ", "1", "2 × ", "2"],
+    ["en-GB", "F2", "1", "2.000", "1 × ", "1", "2 × ", "2"],
+    ["es-ES", "F2", "1", "0.500", "1 × ", "1", "0,5 ud ", "0,5 ud"],
+    ["en-GB", "F2", "1", "0.500", "1 × ", "1", "0.5 ea ", "0.5 ea"],
+    ["es-ES", "F2", "0.500", "1.500", "0,5 ud ", "0,5 ud", "1,5 ud ", "1,5 ud"],
+    ["en-GB", "F2", "0.500", "1.500", "0.5 ea ", "0.5 ea", "1.5 ea ", "1.5 ea"],
+    ["es-ES", "R5", "-1", "-1.000", "-1 × ", "-1", "", ""],
+    ["es-ES", "R5", "-1", "-2.000", "-1 × ", "-1", "-2 × ", "-2"],
+    ["es-ES", "R5", "-1.500", "-0.500", "-1,5 ud ", "-1,5 ud", "-0,5 ud ", "-0,5 ud"],
+    ["en-GB", "R5", "-1.500", "-0.500", "-1.5 ea ", "-1.5 ea", "-0.5 ea ", "-0.5 ea"],
+  ] as const)(
+    "counts whole amounts and keeps a fraction's unit, in a unit only named like Each, in %s: %s, %s with %s",
+    (locale, type, dishCount, extraCount, dishLead, dishColumn, extraLead, extraColumn) => {
+      const lines = [
+        line(["Hamburguesa", "Burger"], dishCount, namedLikeEach),
+        line(["Huevos", "Eggs"], extraCount, { ...namedLikeEach, ...underDish }),
+      ];
+      const [burger, eggs] = lines.map((l) => nameOf(l, locale));
+      expect(goods(lines, locale, type)).toEqual([
+        { caption: `${dishLead}${burger}`, indent: { after: dishLead } },
+        {
+          caption: `  ${extraLead}${eggs}`,
+          indent: extraLead === "" ? 2 : { after: `  ${extraLead}` },
+        },
+      ]);
+      expect(pageRows(inputOf(lines, locale, type)).map((row) => row.slice(0, 2))).toEqual([
+        [burger, dishColumn],
+        [eggs, extraColumn],
+      ]);
+    },
+  );
+
+  it("keeps a fraction's unit in a full invoice's table, in a unit only named like Each", () => {
+    const lines = [
+      line(["Hamburguesa", "Burger"], "0.500", { ...namedLikeEach, net }),
+      line(["Huevos", "Eggs"], "2.000", { ...namedLikeEach, ...underDish, net }),
+      line(["Queso", "Cheese"], "1.500", { ...namedLikeEach, ...underDish, net }),
+    ];
+    const input = inputOf(lines, "es-ES", "F1");
+    expect(tableUnits(input)).toEqual([
+      ["0,5 ud", "Hamburguesa"],
+      ["2", "Huevos"],
+      ["1,5 ud", "Queso"],
+    ]);
+    expect(pageRows(input).map((row) => row.slice(0, 2))).toEqual([
+      ["Hamburguesa", "0,5 ud"],
+      ["Huevos", "2"],
+      ["Queso", "1,5 ud"],
+    ]);
+  });
+
+  it.each([
+    ["1.500", "6.00", "4,00 € / ud", "4,00 €/ud"],
+    ["2.000", "8.00", "4,00 € por unidad", "4,00 €"],
+  ])(
+    "prices %s of a dish in a unit only named like Each by the unit it prints",
+    (count, gross, onRoll, onA4) => {
+      const lines = [
+        line(["Hamburguesa", "Burger"], count, { ...namedLikeEach, gross, unitPriceGross: "4.00" }),
+      ];
+      const input = inputOf(lines, "es-ES", "F2");
+      const texts = buildReceiptDocument(input).elements.flatMap((element) =>
+        element.kind === "text" ? [element.text.trim()] : [],
+      );
+      expect(texts).toContain(onRoll);
+      expect(pageRows(input)[0]![2]).toBe(onA4);
+    },
+  );
 });
 
 describe("recorded issue offsets on plain F2 receipts", () => {
@@ -1699,7 +1949,7 @@ describe("the corrective invoice (R5)", () => {
         correctsLabel,
         `A/41 ${date(CORRECTIVE.corrects!.issuedAt, locale, 60)}`,
       ]);
-      expect(lines).toContain(`-1 ${dish} ${formatAmount("-6.00", locale)}`);
+      expect(lines).toContain(`-1 × ${dish} ${formatAmount("-6.00", locale)}`);
       expect(lines).toContain(
         `${label.taxRateColumn} ${label.taxBaseColumn} ${label.taxAmountColumn} ${label.taxTotalColumn}`,
       );
@@ -1763,7 +2013,7 @@ describe("the corrective invoice (R5)", () => {
       expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
       expect(lines).not.toContain(label.correctsInvoice);
       const dish = CORRECTIVE.lines[0]!.descriptions[locale]!;
-      expect(lines).toContain(`1 ${dish} ${formatAmount("6.00", locale)}`);
+      expect(lines).toContain(`1 × ${dish} ${formatAmount("6.00", locale)}`);
       expect(lines).toContain(
         `${label.taxRateColumn} ${label.taxBaseColumn} ${label.taxAmountColumn} ${label.taxTotalColumn}`,
       );
@@ -1925,14 +2175,16 @@ describe("the corrective invoice (R5)", () => {
       expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
       const [croquetas, cana] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
       if (paperWidth === "58mm" && locale === "es-ES") {
-        const croquetasAt = lines.indexOf(`1 ${croquetas}`);
+        const croquetasAt = lines.indexOf(`1 × ${croquetas}`);
         expect(lines.slice(croquetasAt, croquetasAt + 2)).toEqual([
-          `1 ${croquetas}`,
+          `1 × ${croquetas}`,
           formatAmount("6.00", locale),
         ]);
-      } else expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)}`);
+      } else expect(lines).toContain(`1 × ${croquetas} ${formatAmount("6.00", locale)}`);
       // Nothing is left at 21%, so the caña and its comp name their rate.
-      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
+      expect(lines).toContain(
+        `1 × ${cana} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`,
+      );
       const comp = adjustmentLabel({ kind: "comp" }, locale, label).replace("\u00a0", " ");
       expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
       const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", locale)}`);
@@ -2101,14 +2353,16 @@ describe("the corrective invoice (R5)", () => {
         (line) => line.descriptions[locale]!,
       );
       if (paperWidth === "58mm" && locale === "es-ES") {
-        const croquetasAt = lines.indexOf(`1 ${croquetas}`);
+        const croquetasAt = lines.indexOf(`1 × ${croquetas}`);
         expect(lines.slice(croquetasAt, croquetasAt + 2)).toEqual([
-          `1 ${croquetas}`,
+          `1 × ${croquetas}`,
           `${formatAmount("6.00", locale)} A`,
         ]);
-      } else expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)} A`);
-      expect(lines).toContain(`1 ${bread} ${formatAmount("1.04", locale)} B`);
-      expect(lines).toContain(`1 ${beer} ${formatAmount("3.63", locale)} ${rateIn(locale, "21")}`);
+      } else expect(lines).toContain(`1 × ${croquetas} ${formatAmount("6.00", locale)} A`);
+      expect(lines).toContain(`1 × ${bread} ${formatAmount("1.04", locale)} B`);
+      expect(lines).toContain(
+        `1 × ${beer} ${formatAmount("3.63", locale)} ${rateIn(locale, "21")}`,
+      );
       const vatRows = lines.slice(lines.indexOf(`${label.total} ${formatMoney("6.04", locale)}`));
       expect(vatRows).toContain(
         `B ${rateIn(locale, "4")} ${formatAmount("1.00", locale)} ${formatAmount("0.04", locale)} ${formatAmount("1.04", locale)}`,
@@ -2144,8 +2398,10 @@ describe("the corrective invoice (R5)", () => {
         locale,
       );
       const name = water("10.00").descriptions[locale];
-      expect(lines, lines.join("\n")).toContain(`1 ${name} ${formatAmount("2.00", locale)}`);
-      expect(lines).toContain(`1 ${name} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
+      expect(lines, lines.join("\n")).toContain(`1 × ${name} ${formatAmount("2.00", locale)}`);
+      expect(lines).toContain(
+        `1 × ${name} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`,
+      );
       expect(lines).toContain(
         `${label.reduction} -${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`,
       );
@@ -2441,7 +2697,7 @@ describe("restated receipt amounts on narrow paper", () => {
         }),
       );
       const lettered = lines.filter((line) => / A *$/u.test(line));
-      expect(lettered).toContainEqual(expect.stringMatching(/^1 {2}Soup +A *$/u));
+      expect(lettered).toContainEqual(expect.stringMatching(/^1 × Soup +A *$/u));
       expect(lettered).toContainEqual(expect.stringMatching(/^Reduction +-1\.00 A *$/u));
       expect(new Set(lettered.map((line) => line.lastIndexOf("A"))).size).toBe(1);
     },
@@ -2467,9 +2723,9 @@ describe("restated receipt amounts on narrow paper", () => {
         },
       ]),
     );
-    const dish = lines.indexOf("1  Grilled sea bass, lemony");
+    const dish = lines.indexOf("1 × Grilled sea bass, lemony");
     expect(dish).toBeGreaterThan(0);
-    expect(lines[dish + 1]).toMatch(/^1 {2}Drink/u);
+    expect(lines[dish + 1]).toMatch(/^1 × Drink/u);
   });
 
   // "rate-given-back" without its drink or the 21% reduction: marked with letters only.
@@ -2502,7 +2758,7 @@ describe("restated receipt amounts on narrow paper", () => {
         ])(lettersOnly(sample)),
       );
       const amounts = itemAmounts(lines);
-      expect(amounts).toContainEqual(expect.stringMatching(/^1 {2}Meal +10\.00 A *$/u));
+      expect(amounts).toContainEqual(expect.stringMatching(/^1 × Meal +10\.00 A *$/u));
       expect(amounts).toContainEqual(expect.stringMatching(/^ {2}Cava +3\.63 21% *$/u));
       expect(amounts).toContainEqual(expect.stringMatching(/^ {2}\S.* -3\.63 21% *$/u));
       expect(new Set(amounts.map(lastDigit)).size).toBe(1);
@@ -2549,8 +2805,8 @@ describe("restated receipt amounts on narrow paper", () => {
         "Amount of the correction",
         "                        -€3.21",
         "------------------------------",
-        "1  Meal                10.00 A",
-        "1  Takeaway drink       3.63 B",
+        "1 × Meal               10.00 A",
+        "1 × Takeaway drink      3.63 B",
         "Reduction              -2.00 A",
         "Reduction              -1.21 B",
         "------------------------------",
@@ -2574,8 +2830,8 @@ describe("restated receipt amounts on narrow paper", () => {
         "A/3                     17 Aug 2026, 23:10",
         "Amount of the correction            -€3.21",
         "------------------------------------------",
-        "1  Meal                            10.00 A",
-        "1  Takeaway drink                   3.63 B",
+        "1 × Meal                           10.00 A",
+        "1 × Takeaway drink                  3.63 B",
         "Reduction                          -2.00 A",
         "Reduction                          -1.21 B",
         "------------------------------------------",

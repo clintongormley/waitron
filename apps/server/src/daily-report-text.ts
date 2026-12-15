@@ -2,10 +2,10 @@ import { persons, readVenue, waiterFloats, type Transaction } from "@waitron/db"
 import { and, asc, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { businessDayBounds, formatMoney, type NodeId } from "@waitron/shared";
 import { type DailyCloseInput } from "@waitron/reporting";
-import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import { readDailySalesFigures } from "./daily-sales-figures.js";
 import { listDrawerCloses } from "./drawer-close-report.js";
 import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
+import { quantityForDisplay } from "./receipt-lines.js";
 
 export async function renderDailyReportText(
   tx: Transaction,
@@ -48,8 +48,7 @@ export async function renderDailyReportText(
     outsidePayments,
   } = figures;
   const money = (amount: string) => formatMoney(amount, language);
-  const number = (value: string) =>
-    formatDecimalInput(value.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""), language);
+  const number = (value: string) => quantityForDisplay(value, language);
   const tender = ({ method, amount, tip }: (typeof cash.byOrigin)[number]["byMethod"][number]) =>
     `${copy.methods[method]}  ${money(amount)}  (${copy.tips} ${money(tip)})`;
   const subject = `${copy.title} · ${businessDay}`;

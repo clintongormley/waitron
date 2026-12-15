@@ -243,8 +243,8 @@ it("prints a 10% Daily moved whole as one Discount 10% under the Daily on its ne
     .slice(rules[2]! + 1, rules[3])
     .flatMap((element) => (element.kind === "amount" ? [[element.caption, element.amount]] : []));
   expect(printed).toEqual([
-    ["1  Sirloin", "+5.00"],
-    ["1  Daily menu", "14.00"],
+    ["1 × Sirloin", "+5.00"],
+    ["1 × Daily menu", "14.00"],
     ["  Discount 10%", "-1.90"],
   ]);
   expect(ticket.total).toBe("17.10");

@@ -626,7 +626,7 @@ describe("GET /api/sales/:id (filed ticket recovery)", () => {
         "A/1",
         "Terrace Bar",
         "PROVA",
-        "1  Agua mineral",
+        "1 × Agua mineral",
         "2 comensals · per persona",
       ])
         expect(preview).toContain(words);

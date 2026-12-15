@@ -41,7 +41,9 @@ import {
   writeProductModifiers,
 } from "@waitron/menu";
 import type { AvailableProduct } from "@waitron/menu";
-import { VerifactuBackend, verifactuRecords } from "@waitron/fiscal-verifactu";
+import { fromRegistroRow, VerifactuBackend, verifactuRecords } from "@waitron/fiscal-verifactu";
+import { decodeRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
+import { buildCadena } from "@waitron/verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { hashPassword, hashPin, loginWithPin, readPersonAuthority } from "@waitron/identity";
 import { permissionsForRole } from "@waitron/identity/src/permissions.js";
@@ -56,7 +58,7 @@ import {
   cardReaders,
 } from "@waitron/payments";
 import { routingCells, departments } from "@waitron/venue-service";
-import { createPrinter } from "@waitron/printing";
+import { createPrinter, type EscSetting } from "@waitron/printing";
 import { CARD_PROVIDERS } from "@waitron/composition";
 import { StripeTerminalProvider } from "@waitron/payments-stripe";
 import type { StripeTerminalProviderOptions } from "@waitron/payments-stripe";
@@ -76,7 +78,9 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
-import { DRAWER_KICK } from "./receipt-print.js";
+import { DRAWER_KICK, layOutSaleReceipt } from "./receipt-print.js";
+import { readReceiptEmailDocument } from "./invoice-document.js";
+import { pageRows } from "./testing/invoice-page-rows.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { createStation } from "./kitchen.js";
@@ -141,7 +145,7 @@ function tillConfigFromVenue(venue: VenueResult): TradingContext {
  * person with a known PIN, and read back the sellable products — one unit product
  * (1.50 gross) and one kg product (24.90 €/kg).
  */
-async function setupVenue(): Promise<{
+async function setupVenue(taxId: string = nextNif()): Promise<{
   cfg: TradingContext;
   menuId: string;
   available: (AvailableProduct & { menuItemId: string })[];
@@ -151,7 +155,7 @@ async function setupVenue(): Promise<{
     planVenue(
       {
         country: "ES",
-        taxId: nextNif(),
+        taxId,
         legalName: "Deli Test SL",
         name: "Sala principal",
         fiscalTerritory: "ES-common",
@@ -3826,4 +3830,330 @@ describe("a sale cannot hand over settled extras or options", () => {
       expect(await recorded()).toEqual(before);
     },
   );
+});
+
+describe("a weighed line's filed rows and hash input stay as they are while its paper is printed", () => {
+  // The instant and NIF are fixed so the hash input below is the same on every run.
+  const PINNED_NIF = "29999997Q";
+  const PINNED_INSTANT = new Date("2026-06-15T10:00:00.000Z");
+  const PRINTER_80: EscSetting = { paperWidth: "80mm", resolution: "180dpi" };
+
+  function fixedClock(): TrustedClock {
+    return {
+      now: () => ({
+        instant: new Date(PINNED_INSTANT),
+        offsetMinutes: 120,
+        confident: true,
+        confidence: "anchored",
+        anchorAgeSeconds: 0,
+      }),
+      anchor: () => {
+        throw new Error("till-api.fiscal-sale-paths.test: anchor() is not used by recordSale");
+      },
+      currentAnchor: () => null,
+    };
+  }
+
+  async function filedRows(saleId: string) {
+    const rowsOf = async (query: ReturnType<typeof sql>) =>
+      (await suite.db.execute<Record<string, unknown>>(query)).rows;
+    return {
+      sales: await rowsOf(sql`select * from sales where id = ${saleId}`),
+      saleLines: await rowsOf(
+        sql`select * from sale_lines where sale_id = ${saleId} order by line_no`,
+      ),
+      records: await rowsOf(sql`select * from verifactu_records where sale_id = ${saleId}`),
+    };
+  }
+
+  const hashInput = (record: Record<string, unknown>) =>
+    buildCadena(fromRegistroRow(decodeRegistroRow(record)));
+
+  /** Pays one dish in cash through the sale route, at the fixed instant. `print` gives the lines
+   *  holding `name` on the roll, in two languages, and on the A4 page. */
+  async function sellPinned(
+    cfg: TradingContext,
+    operatorId: string,
+    dish: Record<string, unknown>,
+  ) {
+    const pinnedClock = fixedClock();
+    const pinnedBackend = new VerifactuBackend({
+      clock: pinnedClock,
+      db: suite.db,
+      environment: deploymentEnvironment(process.env),
+      deploymentEnvironment: deploymentEnvironment(process.env),
+    });
+    const app = new Hono();
+    mountTillApi(app, { ...apiDeps(cfg), backend: pinnedBackend, clock: pinnedClock }, noopLog);
+    const cookie = await loginSession(app, cfg, operatorId);
+    const sold = await payFreshBasket(app, cookie, randomUUID(), [dish], {
+      method: "cash",
+      tendered: "10.00",
+    });
+    expect(sold.status, await sold.clone().text()).toBe(200);
+    const [sale] = await suite.db.select({ id: sales.id }).from(sales);
+    const saleId = sale!.id;
+    const print = (name: string) =>
+      withTransaction(suite.db, async (tx) => {
+        const roll = async (language: string) =>
+          decodeTicket(
+            await layOutSaleReceipt(pinnedBackend, tx, cfg, saleId, false, PRINTER_80, language),
+          )
+            .split("\n")
+            .filter((line) => line.includes(name));
+        return {
+          es: await roll("es-ES"),
+          en: await roll("en-GB"),
+          a4: pageRows(await readReceiptEmailDocument(pinnedBackend, tx, cfg, saleId)).filter(
+            ([item]) => item!.includes(name),
+          ),
+        };
+      });
+    return { saleId, print };
+  }
+
+  // Generated ids, references to them and the creation time differ between two runs of the same code.
+  const varies = (...columns: string[]) =>
+    Object.fromEntries(columns.map((column) => [column, expect.any(String)]));
+  const VARYING = {
+    sales: varies(
+      "id",
+      "device_id",
+      "series_id",
+      "node_id",
+      "operator_id",
+      "receipt_department_id",
+      "working_order_id",
+    ),
+    saleLines: {
+      ...varies("id", "sale_id", "product_id", "menu_id", "menu_version_id"),
+      // Only the category's id varies.
+      classification: expect.stringMatching(
+        /^\{"reporting":\[\{"id":"[0-9a-f-]{36}","name":"Comida"\}\]\}$/,
+      ),
+    },
+    records: varies("id", "device_id", "node_id", "sif_id", "sale_id", "creado_en"),
+  };
+
+  it("sells 0.350 kg of ham, prints the roll and the A4 page, and leaves the filed rows unchanged", async () => {
+    const { cfg, available, operatorId } = await setupVenue(PINNED_NIF);
+    const ham = available.find((product) => product.pricingUnit !== "each")!;
+    const { saleId, print } = await sellPinned(cfg, operatorId, {
+      menuItemId: ham.menuItemId,
+      quantity: "0.350",
+    });
+
+    const before = await filedRows(saleId);
+    expect(before.sales).toEqual([
+      {
+        ...VARYING.sales,
+        source: "device",
+        invoice_number: 1,
+        issued_at: "2026-06-15T10:00:00.000Z",
+        issued_offset_minutes: 120,
+        total: 872,
+        vat_breakdown: '[{"rate":"10.00","base":"7.93","tax":"0.79"}]',
+        locale: "es-ES",
+        invoice_locales: '["es-ES"]',
+        fiscal_backend: "verifactu",
+        fiscal_state: "recorded",
+        corrects_sale_id: null,
+        replaces_original: 0,
+        correction_reason: null,
+        restates_sale_id: null,
+        restated_total: null,
+        restated_vat_breakdown: null,
+        credits_sale_id: null,
+        supply_day: null,
+        counterparty_tax_id: null,
+        counterparty_legal_name: null,
+        counterparty_country_code: null,
+        counterparty_identifier_type: null,
+        counterparty_identifier_country_code: null,
+        counterparty_address: null,
+        taxpayer_domicile: null,
+        authorized_by: null,
+        receipt_guest_count: null,
+        receipt_trading_name: "Sala principal",
+        receipt_prints_trading_name: 1,
+      },
+    ]);
+    expect(before.saleLines).toEqual([
+      {
+        ...VARYING.saleLines,
+        line_no: 1,
+        name: "Jamón cortado",
+        descriptions: '{"es-ES":"Jamón cortado"}',
+        variant_name: null,
+        variant_descriptions: null,
+        variant_kitchen_name: null,
+        kitchen_name: null,
+        option_snapshots: "[]",
+        unit_name: '{"es":"kg"}',
+        unit_precision: 3,
+        quantity: 350,
+        price_quantity: 1000,
+        unit_price: 2264,
+        vat_rate: 1000,
+        line_total: 793,
+        category: "Comida",
+        parent_line_id: null,
+        parent_product_id: null,
+        line_gross: 872,
+        list_gross: null,
+        list_unit_price_gross: null,
+        corrects_line_id: null,
+        advance_role: null,
+        deducts_sale_id: null,
+        set_menu_role: null,
+        set_menu_part: null,
+      },
+    ]);
+    expect(before.records).toEqual([
+      {
+        ...VARYING.records,
+        corrects_registro_id: null,
+        source: "device",
+        secuencia: 1,
+        tipo_registro: "alta",
+        id_emisor_factura: "29999997Q",
+        num_serie_factura: "A/1",
+        fecha_expedicion_factura: "2026-06-15",
+        nombre_razon_emisor: "Deli Test SL",
+        tipo_factura: "F2",
+        subsanacion: null,
+        rechazo_previo: null,
+        sin_registro_previo: null,
+        tipo_rectificativa: null,
+        facturas_rectificadas: null,
+        facturas_sustituidas: null,
+        importe_rectificacion: null,
+        fecha_operacion: null,
+        destinatarios: null,
+        descripcion_operacion: "Venta en establecimiento",
+        desglose:
+          '[{"ClaveRegimen":"01","TipoImpositivo":"10.00","BaseImponibleOimporteNoSujeto":"7.93","CuotaRepercutida":"0.79","CalificacionOperacion":"S1"}]',
+        cuota_total: "0.79",
+        importe_total: "8.72",
+        primer_registro: 1,
+        anterior_id_emisor_factura: null,
+        anterior_num_serie_factura: null,
+        anterior_fecha_expedicion_factura: null,
+        anterior_huella: null,
+        sistema_informatico:
+          '{"NombreRazon":"Deli Test SL","NIF":"29999997Q","NombreSistemaInformatico":"Waitron","IdSistemaInformatico":"W1","Version":"0.0.0-dev","NumeroInstalacion":"1","TipoUsoPosibleSoloVerifactu":"S","TipoUsoPosibleMultiOT":"N","IndicadorMultiplesOT":"N"}',
+        fecha_hora_huso_gen_registro: "2026-06-15T10:00:00.000Z",
+        offset_minutos: 120,
+        tipo_huella: "01",
+        huella: "814577E7337408D12909E7029E02C6324FD7B57B7185041C539453042EF3F715",
+        entorno: "preproduction",
+      },
+    ]);
+    expect(hashInput(before.records[0]!)).toBe(
+      "IDEmisorFactura=29999997Q&NumSerieFactura=A/1&FechaExpedicionFactura=15-06-2026" +
+        "&TipoFactura=F2&CuotaTotal=0.79&ImporteTotal=8.72&Huella=" +
+        "&FechaHoraHusoGenRegistro=2026-06-15T12:00:00+02:00",
+    );
+
+    const paper = await print("Jamón");
+    expect(await filedRows(saleId)).toEqual(before);
+    expect(paper).toEqual({
+      es: ["0,35 kg Jamón cortado                 8,72"],
+      en: ["0.35 kg Jamón cortado                 8.72"],
+      a4: [["Jamón cortado", "0,35 kg", "", "8,72 €"]],
+    });
+  });
+
+  it("sells water with a 0.350 kg extra of ham, prints the roll and the A4 page, and leaves the filed rows unchanged", async () => {
+    const { cfg, menuId, available, operatorId } = await setupVenue(PINNED_NIF);
+    const water = available.find((product) => product.pricingUnit === "each")!;
+    const { listId, hamId } = await withTransaction(suite.db, async (tx) => {
+      const [kg] = (
+        await tx.execute<{ id: string }>(sql`select id from units where seed_key = 'kg'`)
+      ).rows;
+      const ham = await createProduct(tx, {
+        categoryId: null,
+        name: "Jamón ibérico",
+        unitId: kg!.id,
+        unitPrice: "90.00",
+      });
+      const list = await createExtraList(
+        tx,
+        {
+          name: "Extras",
+          customerName: null,
+          kitchenName: null,
+          minPicks: 0,
+          maxPicks: 1,
+          active: true,
+          items: [
+            {
+              productId: ham.id,
+              portion: "0.350",
+              maxQuantity: 1,
+              preselected: false,
+              price: "3.50",
+            },
+          ],
+        },
+        LOCALE,
+      );
+      await writeProductModifiers(tx, water.id, [{ kind: "extras", id: list.id }]);
+      await publishWorkingMenu(tx, menuId);
+      return { listId: list.id, hamId: ham.id };
+    });
+    const { saleId, print } = await sellPinned(cfg, operatorId, {
+      menuItemId: water.menuItemId,
+      quantity: "1",
+      extras: [{ listId, picks: [{ productId: hamId, quantity: 1 }] }],
+    });
+
+    const before = await filedRows(saleId);
+    expect(before.sales).toMatchObject([
+      { total: 500, vat_breakdown: '[{"rate":"10.00","base":"4.54","tax":"0.46"}]' },
+    ]);
+    expect(before.saleLines).toMatchObject([
+      {
+        line_no: 1,
+        descriptions: '{"es-ES":"Agua mineral"}',
+        unit_name: '{"es":"ud"}',
+        quantity: 1000,
+        line_total: 136,
+        line_gross: 150,
+      },
+      {
+        line_no: 2,
+        descriptions: '{"es-ES":"Jamón ibérico"}',
+        unit_name: '{"es":"kg"}',
+        unit_precision: 3,
+        quantity: 350,
+        price_quantity: 350,
+        line_total: 318,
+        line_gross: 350,
+      },
+    ]);
+    expect(before.records).toMatchObject([
+      {
+        descripcion_operacion: "Venta en establecimiento",
+        desglose:
+          '[{"ClaveRegimen":"01","TipoImpositivo":"10.00","BaseImponibleOimporteNoSujeto":"4.54","CuotaRepercutida":"0.46","CalificacionOperacion":"S1"}]',
+        cuota_total: "0.46",
+        importe_total: "5.00",
+        huella: "D32B97511892BBA4F38EE6CEEF5B97857F80EFD0FE68F65DF8F7ED985FF3B446",
+      },
+    ]);
+    expect(hashInput(before.records[0]!)).toBe(
+      "IDEmisorFactura=29999997Q&NumSerieFactura=A/1&FechaExpedicionFactura=15-06-2026" +
+        "&TipoFactura=F2&CuotaTotal=0.46&ImporteTotal=5.00&Huella=" +
+        "&FechaHoraHusoGenRegistro=2026-06-15T12:00:00+02:00",
+    );
+
+    const paper = await print("Jamón");
+    expect(await filedRows(saleId)).toEqual(before);
+    expect(paper).toEqual({
+      es: ["  0,35 kg Jamón ibérico               3,50"],
+      en: ["  0.35 kg Jamón ibérico               3.50"],
+      a4: [["Jamón ibérico", "0,35 kg", "", "3,50 €"]],
+    });
+  });
 });

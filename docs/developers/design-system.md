@@ -2063,6 +2063,16 @@ item name. Use `formatQuantityName("2", "Croquette")` for `2 × Croquette` and
 `formatQuantityName("0,35", "Fish", "kg")` for `0,35 kg Fish`. Pass the quantity with the screen’s
 decimal mark and trailing zeros removed. Dashboard Order details uses the formatter for its item list.
 
+On kitchen paper, receipts, the printed bill and invoices, `quantityForDisplay` from
+`@waitron/orders-sales/receipt-lines.js` removes trailing zeros and uses the paper language’s decimal
+mark. On kitchen paper, and on receipts and the printed bill on the roll, `quantityLead` from
+`@waitron/shared` then writes what goes before the name: `quantityLead("2")` gives `2 × `,
+`quantityLead("0,35", "kg")` gives `0,35 kg `, and an empty amount gives nothing. Use its length to
+indent a long name’s next lines.
+A full invoice’s table and an A4 page keep the amount in a column of their own, without `quantityLead`.
+On the roll, a full invoice’s dish with no filed net figures prints outside that table, with
+`quantityLead`.
+
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
 `0.5 kg Pulpo`, with the unit in the screen language. Pass `dishLineParts` to `kitchenDishName` on
 Station, Pass and Pass display. It puts the quantity in its own column and starts the wrapping name

@@ -551,7 +551,7 @@ describe("an own-receipt payment naming its own invoice", () => {
     const rest = await restId(billId);
     expect(await saleWithSeries(rest)).toMatchObject({ purpose: "standard", customer: null });
     expect(await filedKind(rest)).toBe("F2");
-    expect(printed(invoice)).toContain(`1 ${await caption(advanceId)} -300,00`);
+    expect(printed(invoice)).toContain(`1 × ${await caption(advanceId)} -300,00`);
     expect(await caption(advanceId)).toContain((await advanceFacts(advanceId)).invoiceNumber);
     expect(recordBreakdown(rest)).toEqual([["10.00", "54.54", "5.46"]]);
   });

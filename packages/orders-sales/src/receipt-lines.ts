@@ -12,6 +12,7 @@ import {
   type Decimal,
   type OptionSnapshot,
 } from "@waitron/shared";
+import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 
 /**
  * One line of the FILED composition, for the receipt's goods-identification list (RD 1619/2012
@@ -28,7 +29,7 @@ export interface TillSaleLine {
   unitPrecision?: number | null;
   /** Presentation marker derived from the working line's stored unit identity. */
   soldInEach?: true;
-  /** The filed quantity; weighted extra children retain the saved fractional scale for display. */
+  /** The filed quantity; weighted extra children keep the saved trailing zeros. */
   quantity: string;
   /** The filed line's VAT rate, as a percentage. */
   vatRate?: string;
@@ -110,6 +111,10 @@ export interface ReceiptAdjustment {
 /** Display only: "2.000" reads "2" and "0.320" reads "0.32"; the filed figures are untouched. */
 export function trimQuantityForDisplay(quantity: string): string {
   return quantity.includes(".") ? quantity.replace(/0+$/, "").replace(/\.$/, "") : quantity;
+}
+
+export function quantityForDisplay(qty: number | string, locale: string): string {
+  return formatDecimalInput(trimQuantityForDisplay(String(qty)), locale);
 }
 
 /** What a receipt line prints; a filed line and a stored gross line both carry it. */

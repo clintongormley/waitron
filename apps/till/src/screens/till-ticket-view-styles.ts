@@ -66,7 +66,9 @@ export const tillTicketViewStyles = css`
   }
 
   .receipt-counted-extra > span:first-child {
-    white-space: pre;
+    flex: none;
+    max-inline-size: 60%;
+    white-space: break-spaces;
   }
 
   .receipt-counted-extra > span:last-child {

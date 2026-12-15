@@ -402,7 +402,7 @@ describe("Keep the difference on a booking's payment", () => {
         const at = lines.findIndex((line) => line.includes(words));
         return [lines[at], lines[at + 1]];
       };
-      const expected = [`1 ${words} ${taken}`, own];
+      const expected = [`1 × ${words} ${taken}`, own];
 
       const emailed = await inTx(venue, (tx) =>
         readReceiptEmailDocument(venue.backend, tx, venue.cfg, rest.id),
@@ -445,7 +445,7 @@ describe("Keep the difference on a booking's payment", () => {
     const words = await caption(advanceSaleId);
     const shown = lines.findIndex((line) => line.includes(words));
     expect([lines[shown], lines[shown + 1]]).toEqual([
-      `-1 ${words} 800,00`,
+      `-1 × ${words} 800,00`,
       ownFigures("727,27", "10 %", "72,73"),
     ]);
   });
@@ -473,7 +473,7 @@ describe("Keep the difference on a booking's payment", () => {
     for (const lines of [printed(await readTicket(rest.id)), entries(job!.payload!)]) {
       const at = lines.findIndex((line) => line.includes(words));
       expect([lines[at], lines[at + 1]]).toEqual([
-        `1 ${words} -1000,00`,
+        `1 × ${words} -1000,00`,
         ownFigures("909,09", "10 %", "90,91"),
       ]);
     }

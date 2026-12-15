@@ -68,7 +68,15 @@ function backOut(
 
 const ticketRow = (item: string, amount: string, rateLetter = "") => ({
   kind: "withVat" as const,
-  group: { quantity: "", item, amount, rateLetter, answers: [], options: [], adjustments: [] },
+  group: {
+    quantity: { amount: "", unit: null },
+    item,
+    amount,
+    rateLetter,
+    answers: [],
+    options: [],
+    adjustments: [],
+  },
 });
 
 describe("a document that takes its invoice to zero", () => {

@@ -22,6 +22,7 @@ import {
   MONEY_SCALE,
   QUANTITY_SCALE,
   divideDecimal,
+  formatQuantityName,
   perDishOptionQuantity,
 } from "@waitron/shared";
 import { inArray, and, eq, ne, asc, isNull, sql, or, type SQL, notInArray } from "drizzle-orm";
@@ -179,9 +180,8 @@ export async function readGroups(
         ...new Set(own.flatMap((line) => (line.courseId === null ? [] : [line.courseId]))),
       ],
       summary: [...counts]
-        .map(
-          ([label, quantity]) =>
-            `${trimQuantityForDisplay(thousandthsToDecimal(quantity))} × ${label}`,
+        .map(([label, quantity]) =>
+          formatQuantityName(trimQuantityForDisplay(thousandthsToDecimal(quantity)), label),
         )
         .join(", "),
     };
