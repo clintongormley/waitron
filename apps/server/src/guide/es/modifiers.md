@@ -172,11 +172,11 @@ actualizan el importe. Los platos al peso y los platos de un menú omiten el con
 La flecha Atrás pide confirmación antes de descartar los cambios.
 
 Para cambiar un plato aún no enviado en una mesa o en el mostrador, toca su fila y elige
-**Opciones**. Elige **Nota** para empezar por su nota. Usa − y + junto al nombre del plato para
-cambiar la cantidad de porciones y toca **Listo** para volver al pedido con tus cambios.
+**Opciones**. Elige **Nota** para empezar por su nota. Si hay un contador junto al nombre del
+plato, usa − y + para cambiar la cantidad. Toca **Listo** para volver al pedido con tus cambios.
 **Quitar** saca el plato del pedido. Toca **Deshacer** en el pedido para recuperarlo. **Contiene**
-reúne los alérgenos del plato y los de los extras que elijas. Puedes editar del mismo modo un plato
-enviado que has devuelto a **Nuevo pedido**. **Cambiar plato** muestra las opciones de un plato
+reúne los alérgenos del plato y los de los extras que elijas. Si **Opciones** devuelve un plato
+enviado a **Nuevo pedido**, edítalo allí del mismo modo. **Cambiar plato** muestra las opciones de un plato
 que la cocina ya ha empezado.
 
 El operador lee siempre el nombre del personal. La caja es una pantalla para el personal: el texto del

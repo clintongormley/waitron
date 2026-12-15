@@ -161,10 +161,11 @@ dishes and dishes in a set menu skip the portion count. The Back arrow asks befo
 your changes.
 
 To change an unsent dish at a table or at the Counter, tap its row and choose **Options**. Choose
-**Note** to start at its note. Use − and + beside the dish name to change the portion count, then
-choose **Done** to return to the order with your changes. **Remove** takes the dish out of the
+**Note** to start at its note. When there’s a count beside the dish name, use − and + to change it.
+Choose **Done** to return to the order with your changes. **Remove** takes the dish out of the
 order. Use **Undo** on the order to put it back. **Contains** lists the dish’s allergens together
-with those of the extras you choose. A sent dish taken back to **New order** is edited the same way.
+with those of the extras you choose. If **Options** takes a sent dish back to **New order**, edit
+it there the same way.
 **Change dish** shows the choices for a dish the kitchen has started.
 
 The operator reads the staff name throughout. The till is a staff screen: the diner's wording is

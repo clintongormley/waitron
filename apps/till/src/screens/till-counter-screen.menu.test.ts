@@ -454,9 +454,13 @@ it("removes a draft from Counter Options with the existing Undo", async () => {
   await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
   const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
   await picker.updateComplete;
-  const remove = picker.shadowRoot!.querySelector<HTMLElement>("[data-remove-draft]");
-  expect(remove).not.toBeNull();
-  await userEvent.click(remove!);
+  const remove =
+    picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-remove-draft]")!;
+  el.busy = true;
+  await expect.poll(() => remove.disabled).toBe(true);
+  el.busy = false;
+  await expect.poll(() => remove.disabled).toBe(false);
+  await userEvent.click(remove);
   expect(el.store.lines.map((line) => line.product.name)).toEqual(["Wine"]);
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
   expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
