@@ -399,7 +399,7 @@ export const kitchenBoardStyles = css`
 
   .column-count {
     flex-shrink: 0;
-    --wt-font-size-sm: var(--wt-font-size-lg);
+    --wt-font-size-sm: calc(var(--wt-font-size-md) * 17 / 14);
     font-variant-numeric: tabular-nums;
   }
 

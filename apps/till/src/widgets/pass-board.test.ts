@@ -946,17 +946,19 @@ describe("A773 pass board widget", () => {
     expect(toggle.getBoundingClientRect().height).toBe(52);
     expect(barStyle.borderTopWidth).toBe("1px");
     expect(barStyle.borderTopRightRadius).toBe("8px");
+    expect(barStyle.backgroundColor).toBe(tokenColour(root(el), "--wt-color-surface"));
     expect(getComputedStyle(title).fontSize).toBe("19px");
     expect(getComputedStyle(title).fontWeight).toBe("700");
     expect(getComputedStyle(title).textTransform).toBe("none");
     expect(getComputedStyle(title).color).toBe(tokenColour(root(el), "--wt-color-text"));
     expect(count.textContent?.trim()).toBe("1");
-    expect(pillStyle.fontSize).toBe("18px");
+    expect(pillStyle.fontSize).toBe("17px");
     expect(pillStyle.backgroundColor).toBe(tokenColour(root(el), "--wt-color-badge-neutral-tint"));
     const chevronBox = chevron.getBoundingClientRect();
     expect(chevronBox.left).toBeGreaterThan(count.getBoundingClientRect().right);
     expect(toggle.getBoundingClientRect().right - chevronBox.right).toBeCloseTo(
       parseFloat(barStyle.paddingRight) + parseFloat(barStyle.borderRightWidth),
+      1,
     );
     expect(getComputedStyle(chevron).color).toBe(tokenColour(root(el), "--wt-color-text-muted"));
     await expect

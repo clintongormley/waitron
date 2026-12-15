@@ -4243,7 +4243,7 @@ describe("the board's columns", () => {
     expect(keys).toEqual([{ key: "ready" }, { key: "ready" }]);
   });
 
-  it("a collapsed column is a narrow strip with its heading top to bottom", async () => {
+  it("draws a horizontal bar for an open column beside a vertical strip for a folded column", async () => {
     const previous = { width: innerWidth, height: innerHeight };
     await page.viewport(1280, 800);
     try {
