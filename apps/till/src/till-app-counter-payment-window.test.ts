@@ -2275,7 +2275,7 @@ it.each(counterItemsPaidScenarios)(
     }
     await choosePayWay(el, "items");
     if (method === "set menu")
-      expect(text(inDialog(el, '[data-pay-line="2"] [slot="details"]'))).toBe("Daily menu");
+      expect(inDialog(el, '[data-pay-line="2"] [slot="details"]')).toBeNull();
     await pressPayDish(el, 1);
     if (late) {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -2326,7 +2326,7 @@ it.each(counterItemsPaidScenarios)(
     }
     const remaining = [...paidScreen()!.querySelectorAll("wt-dish-pick-row")];
     expect(remaining.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
-      [method === "set menu" ? "Daily menu" : "Beer", "1", money("5.00")],
+      method === "set menu" ? ["Daily menu", "", money("5.00")] : ["Beer", "1", money("5.00")],
     ]);
     if (method === "another till sends") {
       roundSent = true;

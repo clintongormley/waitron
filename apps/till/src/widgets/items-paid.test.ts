@@ -1,4 +1,5 @@
 import { html, nothing, render } from "lit";
+import { applyTokens } from "@waitron/ui";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { billOf, line, money } from "../../test/bill-pay-app.js";
 import { paidDishes } from "../state/items-paid.js";
@@ -121,3 +122,104 @@ it.each(["available", "handed over", "refused"] as const)(
     }
   },
 );
+
+it("A1913: draws a set menu still owed with no count of one, its name in the other dishes' column", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => {
+    render(nothing, host);
+    host.remove();
+  });
+  const setMenus = {
+    copies: [],
+    recorded: {},
+    setMenus: [
+      { lineId: "menu-1", copyId: "daily", lineNo: 1 },
+      { lineId: "menu-2", copyId: "daily", lineNo: 2 },
+    ],
+    dishes: [],
+    exact: true,
+  };
+  const result = itemsPaid(
+    {
+      amount: "5.00",
+      dishes: [{ name: "Water", quantity: "1", lineNo: 9 }],
+      tip: "0.00",
+      source: billOf({ setMenus }),
+      remaining: {
+        due: "76.00",
+        lines: [
+          line({ lineNo: 1, id: "menu-1", name: "Daily menu", unitPriceGross: "20.00" }),
+          line({
+            lineNo: 2,
+            id: "menu-2",
+            name: "Lunch menu",
+            quantity: "2.000",
+            unitPriceGross: "10.00",
+          }),
+          line({
+            lineNo: 3,
+            id: "beer",
+            name: "Beer",
+            quantity: "12.000",
+            unitPriceGross: "3.00",
+          }),
+        ],
+      },
+    },
+    "Bill 2",
+  );
+  applyTokens(host);
+  host.style.inlineSize = "390px";
+  render(html`${result.content}`, host);
+  const rows = [...host.querySelectorAll("wt-dish-pick-row")];
+  expect(rows.map(({ label, quantity }) => [label, quantity])).toEqual([
+    ["Daily menu", ""],
+    ["Lunch menu", "2"],
+    ["Beer", "12"],
+  ]);
+  await Promise.all(rows.map((row) => row.updateComplete));
+  const [daily, , beer] = rows;
+  expect(daily!.keepQuantityColumn).toBe(true);
+  const left = (row: Element) =>
+    row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
+  expect(left(daily!)).toBeCloseTo(left(beer!), 1);
+});
+
+it("A1913: hides the count column when a set menu of one is all that is still owed", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => {
+    render(nothing, host);
+    host.remove();
+  });
+  const setMenus = {
+    copies: [],
+    recorded: {},
+    setMenus: [{ lineId: "menu-1", copyId: "daily", lineNo: 1 }],
+    dishes: [],
+    exact: true,
+  };
+  const result = itemsPaid(
+    {
+      amount: "5.00",
+      dishes: [{ name: "Water", quantity: "1", lineNo: 9 }],
+      tip: "0.00",
+      source: billOf({ setMenus }),
+      remaining: {
+        due: "20.00",
+        lines: [line({ lineNo: 1, id: "menu-1", name: "Daily menu", unitPriceGross: "20.00" })],
+      },
+    },
+    "Bill 2",
+  );
+  render(html`${result.content}`, host);
+  const daily = host.querySelector(".items-paid-remaining")!.querySelector("wt-dish-pick-row")!;
+  await daily.updateComplete;
+  expect([daily.label, daily.quantity, daily.keepQuantityColumn]).toEqual([
+    "Daily menu",
+    "",
+    false,
+  ]);
+  expect(daily.shadowRoot!.querySelector("#dish-quantity")!.hasAttribute("hidden")).toBe(true);
+});

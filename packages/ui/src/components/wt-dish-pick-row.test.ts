@@ -90,6 +90,25 @@ test("a row shows its quantity only when it has one", async () => {
   expect(quantity.hidden).toBe(true);
 });
 
+test("a blank quantity keeps its column when asked, so the label lines up with a row counting 1", async () => {
+  await mount(
+    '<div style="inline-size: 360px">' +
+      '<wt-dish-pick-row label="Paella" quantity="1" amount="€12.00"></wt-dish-pick-row>' +
+      '<wt-dish-pick-row keep-quantity-column label="Daily menu" amount="€15.00"></wt-dish-pick-row>' +
+      '<wt-dish-pick-row label="Tarta" amount="€4.00"></wt-dish-pick-row>' +
+      "</div>",
+  );
+  const rows = [...host.querySelectorAll("wt-dish-pick-row")];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  const [counted, kept, blank] = rows.map((row) => row.shadowRoot!);
+  const left = (root: ShadowRoot) =>
+    root.querySelector("#dish-label")!.getBoundingClientRect().left;
+  expect(kept!.querySelector<HTMLElement>("#dish-quantity")!.hidden).toBe(false);
+  expect(left(kept!)).toBe(left(counted!));
+  expect(blank!.querySelector<HTMLElement>("#dish-quantity")!.hidden).toBe(true);
+  expect(left(blank!)).toBeLessThan(left(counted!));
+});
+
 test("a portion strip with no amount shows only its label", async () => {
   const row = await mount('<wt-dish-pick-row portion-label="Half"></wt-dish-pick-row>');
   const portion = row.shadowRoot!.querySelector('[part="portion"]')!;
@@ -123,6 +142,25 @@ test("a display-only row shows the dish with nothing to choose", async () => {
   row.style.setProperty("--wt-color-surface", "rgb(95, 105, 115)");
   row.style.setProperty("--wt-color-surface-lifted", "rgb(15, 25, 35)");
   expect(getComputedStyle(shown).backgroundColor).toBe("rgb(95, 105, 115)");
+  row.style.setProperty("--wt-dish-pick-row-surface", "rgb(5, 6, 7)");
+  expect(getComputedStyle(shown).backgroundColor).toBe("rgb(5, 6, 7)");
   row.setAttribute("highlighted", "");
   expect(getComputedStyle(shown).backgroundColor).toBe("rgb(15, 25, 35)");
+});
+
+test("--wt-dish-pick-row-surface paints an unticked and a partly ticked row and leaves a fully ticked row lifted", async () => {
+  const row = (await mount(rowHtml)) as HTMLElementTagNameMap["wt-dish-pick-row"];
+  row.style.setProperty("--wt-color-surface", "rgb(95, 105, 115)");
+  row.style.setProperty("--wt-color-surface-lifted", "rgb(15, 25, 35)");
+  row.style.setProperty("--wt-dish-pick-row-surface", "rgb(5, 6, 7)");
+  await row.updateComplete;
+  const label = row.shadowRoot!.querySelector("label")!;
+  expect(getComputedStyle(label).backgroundColor).toBe("rgb(5, 6, 7)");
+  row.indeterminate = true;
+  row.checked = true;
+  await row.updateComplete;
+  expect(getComputedStyle(label).backgroundColor).toBe("rgb(5, 6, 7)");
+  row.indeterminate = false;
+  await row.updateComplete;
+  expect(getComputedStyle(label).backgroundColor).toBe("rgb(15, 25, 35)");
 });

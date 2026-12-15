@@ -1338,9 +1338,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     });
     await chooseItems(el, []);
     const cake = payDishRow(dialog(el)!, 4);
-    expect(cake?.querySelector('[slot="details"]')?.textContent).toBe("Daily menu");
+    expect(cake?.querySelector('[slot="details"]')).toBeNull();
     expect(cake?.amount).toBe("");
-    expect(payDishRow(dialog(el)!, 5)?.amount).toBe(money("1.50"));
+    expect(payDishRow(dialog(el)!, 5)?.amount).toBe("+" + money("1.50"));
     const rows = [...inDialog(el, "[data-pay-lines]")!.querySelectorAll("wt-dish-pick-row")];
     expect(rows.map(({ label }) => label)).toEqual(["Daily menu", "Tarta", "Vino", "Paella"]);
     const menus = rows.filter((row) => row.hasAttribute("data-items-menu"));
@@ -1351,7 +1351,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
         amount,
         displayOnly,
       ]),
-    ).toEqual([["Daily menu", "1", money("28.50"), true]]);
+    ).toEqual([["Daily menu", "", money("28.50"), true]]);
     expect(payDishRow(dialog(el)!, 6)).toBeNull();
     await pressPayDish(el, 4);
     await expect.poll(() => text(inDialog(el, "[data-items-continue]"))).toContain(money("6.00"));
@@ -1371,7 +1371,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const menu = view?.querySelector("[data-bill-menu]");
     if (wholeMenu) {
       expect(menu?.localName).toBe("section");
-      expect(text(menu?.querySelector(".quantity"))).toBe("1");
+      expect(text(menu?.querySelector(".quantity"))).toBe("");
       expect(text(menu?.querySelector(".amount"))).toBe(money("28.50"));
       const freePlaces = [...menu!.querySelectorAll(".free")].map((row) => text(row));
       expect(freePlaces).toContain(`Starter${t("set_menu.still_to_order")}`);

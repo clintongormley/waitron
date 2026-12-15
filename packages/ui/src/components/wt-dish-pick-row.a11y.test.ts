@@ -25,6 +25,17 @@ describe.each(["light", "dark"] as const)("wt-dish-pick-row a11y (%s theme)", (t
     },
   );
 
+  test("a kept empty quantity column leaves the checkbox named by the dish alone", async () => {
+    await mountThemed(
+      '<wt-dish-pick-row keep-quantity-column label="Croquetas" amount="€12.00"></wt-dish-pick-row>',
+      theme,
+    );
+    await expect
+      .element(page.getByRole("checkbox", { name: "Croquetas", exact: true }))
+      .toBeEnabled();
+    await expectNoA11yViolations(host, { enable: ["target-size"] });
+  });
+
   test("the part strip keeps the stepper separate from the checkbox", async () => {
     await mountThemed(
       '<wt-dish-pick-row label="Croquetas" quantity="3" amount="€12.00" indeterminate ' +

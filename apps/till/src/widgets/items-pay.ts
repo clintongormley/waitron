@@ -20,8 +20,9 @@ import { billDiscountsViews } from "./bill-discount-row.js";
 import { dishSummaryLabel, quantityText, storedExtraLabel } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { rowQuantitiesText } from "./row-quantities.js";
-import { dishPickQuantityStyles } from "./row-text.js";
+import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import "./set-menu-bill-view.js";
+import { coursePriceText } from "./set-menu-presentation.js";
 
 export interface PayLine {
   lineNo: number;
@@ -71,6 +72,18 @@ export const itemsPayStyles = css`
     padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + 1px);
     overflow-wrap: anywhere;
     text-wrap: balance;
+  }
+
+  wt-dish-pick-row[data-items-menu]::part(row) {
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  wt-dish-pick-row[data-items-menu-dish] {
+    --wt-dish-pick-row-surface: var(--wt-color-bg);
+  }
+
+  wt-dish-pick-row[data-items-menu-dish]::part(mark) {
+    margin-inline-end: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
   }
 
   [data-items-review] wt-dish-pick-row::part(row) {
@@ -222,26 +235,28 @@ export function itemsField(field: ItemsField): TemplateResult {
       menuDishes.set(menu.lineId, dishes);
     }
   }
+  const counts = groups.flatMap((group) => {
+    const line = group[0]!;
+    if (!review) {
+      const quantity = shownGroupQuantity(
+        group,
+        group.length > 1 ? group.length : pickableUnits(line),
+      );
+      const menu = line.setMenu;
+      return menu === undefined
+        ? [quantity]
+        : [setMenuCount(quantity), setMenuCount(quantityText(menu.quantity))];
+    }
+    const units =
+      group.length > 1
+        ? group.filter(({ lineNo }) => rows.picks.has(lineNo)).length
+        : (rows.picks.get(line.lineNo) ?? 0);
+    return units === 0 ? [] : [shownGroupQuantity(group, units)];
+  });
   const quantities = lines.some(({ unitName }) => unitName !== undefined)
-    ? rowQuantitiesText(
-        groups.flatMap((group) => {
-          const line = group[0]!;
-          if (!review) {
-            const quantity = shownGroupQuantity(
-              group,
-              group.length > 1 ? group.length : pickableUnits(line),
-            );
-            const menu = line.setMenu;
-            return menu === undefined ? [quantity] : [quantity, quantityText(menu.quantity)];
-          }
-          const units =
-            group.length > 1
-              ? group.filter(({ lineNo }) => rows.picks.has(lineNo)).length
-              : (rows.picks.get(line.lineNo) ?? 0);
-          return units === 0 ? [] : [shownGroupQuantity(group, units)];
-        }),
-      )
+    ? rowQuantitiesText(counts)
     : undefined;
+  const keepCounts = counts.some((count) => count !== "");
   const choices = html`<fieldset
     class="choice"
     data-pay-lines
@@ -268,11 +283,12 @@ export function itemsField(field: ItemsField): TemplateResult {
             return html`<wt-dish-pick-row
                 data-items-menu
                 .displayOnly=${true}
+                .keepQuantityColumn=${keepCounts}
                 .label=${menu.name}
-                .quantity=${quantityText(menu.quantity)}
+                .quantity=${setMenuCount(quantityText(menu.quantity))}
                 .amount=${money(menu.total)}
               ></wt-dish-pick-row>
-              ${dishes.map((dish) => lineRow(dish, field))}`;
+              ${dishes.map((dish) => lineRow(dish, field, keepCounts))}`;
           })
         : html`<till-set-menu-bill-view
             .courseNames=${field.courseNames ?? {}}
@@ -303,7 +319,11 @@ function shownGroupQuantity(group: PayLine[], units: number): string {
   return group.length > 1 ? String(units) : shownPickQuantity(group[0]!, units);
 }
 
-function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof nothing {
+function lineRow(
+  group: PayLine[],
+  field: ItemsField,
+  keepCount = false,
+): TemplateResult | typeof nothing {
   const { picks, busy, review } = field;
   const line = group[0]!;
   const grouped = group.length > 1;
@@ -338,10 +358,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
               ? pickAmount(line, units)
               : decimal(line.owed),
         );
-  const details = [
-    ...(review || line.setMenu === undefined ? [] : [line.setMenu.name]),
-    ...(line.description ?? []),
-  ];
+  const details = line.description ?? [];
   const setCount = (count: number) => {
     const next = new Map(picks);
     if (grouped) {
@@ -358,10 +375,20 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
   return html`<wt-dish-pick-row
     name="line"
     data-pay-line=${line.lineNo}
+    ?data-items-menu-dish=${!review && line.setMenu !== undefined}
     .displayOnly=${(review ?? false) || free}
+    .keepQuantityColumn=${keepCount}
     .label=${line.name}
-    .quantity=${quantity}
-    .amount=${(review && field.unpriced) || covered ? "" : free ? t("comp.free") : money(total)}
+    .quantity=${review || line.setMenu === undefined ? quantity : setMenuCount(quantity)}
+    .amount=${
+      (review && field.unpriced) || covered
+        ? ""
+        : free
+          ? t("comp.free")
+          : !review && line.setMenu !== undefined
+            ? coursePriceText({ amount: total, covered: true })
+            : money(total)
+    }
     .checked=${units > 0}
     .indeterminate=${units > 0 && units < remaining}
     .disabled=${busy}

@@ -30,7 +30,7 @@ const money = (amount: BillDish["amount"] | string) => formatMoney(amount, curre
 const savedIds = (dishes: readonly BillDish[]) =>
   dishes.flatMap(({ lineIds = [], extraIds = [] }) => [...lineIds, ...extraIds]);
 const menuDishes = (menu: BillMenu) => menu.places.flatMap(({ dishes }) => dishes);
-// The hidden measure keeps the menu's included and unfilled rows indented under its name.
+// The hidden measure keeps a menu's name, and its included and unfilled rows, in the names' column.
 const emptyQuantity = html`<span class="quantity" aria-hidden="true"
   >${rowQuantity("", false)}</span
 >`;
@@ -83,6 +83,10 @@ export class TillSetMenuBillView extends LitElement {
       }
       .row:not(.free) .name {
         font-weight: var(--wt-font-weight-medium);
+      }
+      .row.heading .name,
+      .row.heading .amount {
+        font-weight: var(--wt-font-weight-bold);
       }
       .more,
       .free,
@@ -179,7 +183,7 @@ export class TillSetMenuBillView extends LitElement {
       )}`;
     });
     return html`<section data-bill-menu>
-      <div class="row"><span class="quantity">${rowQuantity("1", false)}</span>${heading}</div>
+      <div class="row heading">${emptyQuantity}${heading}</div>
       ${places}
     </section>`;
   }

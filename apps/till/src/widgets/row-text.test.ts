@@ -1,6 +1,8 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { html, render } from "lit";
-import { revealAddedRow, rowMore, rowTextStyles } from "./row-text.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { quantityText } from "./dish-format.js";
+import { revealAddedRow, rowMore, rowTextStyles, setMenuCount } from "./row-text.js";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -139,4 +141,18 @@ it("joins a row's second line into parts that each end in their dot, an icon par
     Array(3).fill("inline-block"),
   );
   expect(parts[1]!.querySelector('wt-icon[name="check"]')).not.toBeNull();
+});
+
+it("leaves a set menu's count of one blank and keeps any other count", () => {
+  const original = currentLocale();
+  setLocale("en");
+  onTestFinished(() => setLocale(original));
+  expect(
+    [
+      quantityText("1.000"),
+      quantityText("2.000"),
+      quantityText("1.000", { en: "kg" }),
+      quantityText("0.500", { en: "kg" }),
+    ].map(setMenuCount),
+  ).toEqual(["", "2", "1 kg", "0.5 kg"]);
 });

@@ -431,3 +431,43 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
+
+it("A1913: draws a set menu's heading with no count of one and its name and price bold, in the dishes' name column", async () => {
+  const { el } = await mountBill(2);
+  el.bill = {
+    ...display(2),
+    other: [
+      {
+        name: "Burger",
+        quantity: decimal("12"),
+        amount: decimal("14.50"),
+        options: [],
+        place: null,
+        unsent: false,
+        cancelled: false,
+      },
+    ],
+  };
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const headings = [...root.querySelectorAll("[data-bill-menu] > .row:first-child")];
+  expect(headings).toHaveLength(2);
+  for (const heading of headings) {
+    expect(heading.querySelector(".quantity")!.textContent!.trim()).toBe("");
+    expect(heading.querySelector(".quantity")!.getAttribute("aria-hidden")).toBe("true");
+    const name = heading.querySelector(".name")!;
+    expect(getComputedStyle(name).fontWeight).toBe(
+      getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim(),
+    );
+    expect(getComputedStyle(heading.querySelector(".amount")!).fontWeight).toBe(
+      getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim(),
+    );
+    expect(name.getBoundingClientRect().left).toBe(
+      root.querySelector("[data-bill-dish]:not(.plate) .name")!.getBoundingClientRect().left,
+    );
+  }
+  expect(root.querySelector("[data-bill-dish]:not(.plate) .quantity")!.textContent).toBe("12");
+  expect(
+    getComputedStyle(root.querySelector("[data-bill-dish]:not(.plate) .amount")!).fontWeight,
+  ).toBe("400");
+});
