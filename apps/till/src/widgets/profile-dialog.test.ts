@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -29,11 +30,39 @@ const button = (el: TillProfileDialog, test: string) =>
   el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
     `[data-test=${test}]`,
   )!;
-async function bottom(el: TillProfileDialog): Promise<string> {
-  const row = el.shadowRoot!.querySelector(
-    "wt-form-actions",
-  ) as HTMLElementTagNameMap["wt-form-actions"];
-  return (await formMessageOf(row))?.textContent?.trim() ?? "";
+const refusal = (el: TillProfileDialog) =>
+  formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
+const bottom = async (el: TillProfileDialog) => (await refusal(el))?.textContent?.trim() ?? "";
+
+async function viewport(width: number, height: number) {
+  await page.viewport(width, height);
+  onTestFinished(() => page.viewport(414, 896));
+}
+
+function expectInsideWindow(el: TillProfileDialog, node: Element) {
+  const panel = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+  const windowBox = panel.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
+  expect(box.top).toBeGreaterThanOrEqual(windowBox.top);
+  expect(box.bottom).toBeLessThanOrEqual(windowBox.bottom);
+  expect(box.left).toBeGreaterThanOrEqual(windowBox.left);
+  expect(box.right).toBeLessThanOrEqual(windowBox.right);
+}
+
+async function expectRefusalBetweenPickerAndActions(el: TillProfileDialog, text: string) {
+  const line = (await refusal(el))!;
+  expect(line.textContent?.trim()).toBe(text);
+  expect(line.checkVisibility()).toBe(true);
+  const box = line.getBoundingClientRect();
+  expect(box.top, "refusal starts below the picker").toBeGreaterThanOrEqual(
+    picker(el).getBoundingClientRect().bottom,
+  );
+  expect(box.bottom).toBeLessThanOrEqual(button(el, "profile-cancel").getBoundingClientRect().top);
+  expect(box.bottom).toBeLessThanOrEqual(button(el, "profile-switch").getBoundingClientRect().top);
+  expectInsideWindow(el, line);
+  expect(
+    page.getByRole("button", { name: t("refusal.close_message"), exact: true }).query(),
+  ).toBeNull();
 }
 
 function switches(el: TillProfileDialog): string[] {
@@ -97,11 +126,6 @@ describe("till-profile-dialog", () => {
     expect(codeMessage("device.payment_in_progress")).not.toBe(codeMessage("nope.unknown"));
   });
 
-  it("an order in progress is said at the bottom", async () => {
-    const el = await mountDialog({ notice: "order_open" });
-    expect(await bottom(el)).toBe(t("profile.order_open"));
-  });
-
   it("an unsaved order change is said at the bottom", async () => {
     const el = await mountDialog({ notice: "draft_unsaved" });
     expect(await bottom(el)).toBe(t("profile.draft_unsaved"));
@@ -123,6 +147,38 @@ describe("till-profile-dialog", () => {
     const el = await mountDialog({ open: false });
     expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
   });
+});
+
+describe.each(["en", "es"])("profile refusals in %s", (locale) => {
+  it.each([
+    [390, 844],
+    [1024, 768],
+    [1440, 900],
+  ])("at %i×%i keeps the open-order refusal below the usable picker", async (width, height) => {
+    await viewport(width, height);
+    setLocale(locale);
+    onTestFinished(() => setLocale("en"));
+    const el = await mountDialog({ notice: "order_open" });
+    await expectRefusalBetweenPickerAndActions(el, t("profile.order_open"));
+
+    await page.getByRole("combobox", { name: t("profile.label") }).click();
+    await expect.element(page.getByRole("option", { name: BAR.name })).toBeVisible();
+  });
+});
+
+it.each([
+  [390, 844],
+  [844, 390],
+  [740, 360],
+  [1024, 768],
+])("at %i×%i keeps the in-progress card refusal clear of Cancel", async (width, height) => {
+  await viewport(width, height);
+  const el = await mountDialog({ notice: { code: "device.payment_in_progress" } });
+  await expectRefusalBetweenPickerAndActions(el, t("profile.payment_recovery"));
+  const closed = vi.fn();
+  el.addEventListener("close", closed);
+  await page.getByRole("button", { name: t("action.cancel") }).click();
+  expect(closed).toHaveBeenCalledOnce();
 });
 
 it.each(["en", "es"])(

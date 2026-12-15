@@ -12,7 +12,6 @@ import { setLocale, t } from "../i18n/t.js";
 import "./foot-refusal.js";
 import "./bill-pay-dialog.js";
 import "./supervisor-override-dialog.js";
-import "./profile-dialog.js";
 import "./device-zones-dialog.js";
 import "./custom-item-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -997,55 +996,6 @@ describe("in a window with one line of body", () => {
       expect(shown.right).toBeLessThanOrEqual(window.right);
       expect(pressable(host.querySelector("[data-main]")!)).toBe(true);
       expect(pressable(host.querySelector('[slot="cancel"]')!)).toBe(true);
-    },
-  );
-
-  it.each([
-    [390, 844],
-    [844, 390],
-    [740, 360],
-  ] as const)(
-    "at %i×%i keeps Switch profile's refusal whole inside the window, with no link",
-    async (width, height) => {
-      await viewport(width, height);
-      const { el } = await mountWidget<HTMLElementTagNameMap["till-profile-dialog"]>(
-        "till-profile-dialog",
-        {
-          open: true,
-          profiles: [{ id: "pr-counter", name: "Counter till" }],
-          activeProfileId: "pr-counter",
-          notice: { code: "device.payment_in_progress" },
-        },
-      );
-      const box = await shownBox(el);
-      const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
-      expect(box.textContent).toContain(t("profile.payment_recovery"));
-      expect(el.shadowRoot!.querySelector("a")).toBeNull();
-      expect(within(box.shadowRoot!.querySelector("wt-banner")!, panel(dialog))).toBe(true);
-    },
-  );
-});
-
-describe("under the window's heading", () => {
-  it.each(sizes)(
-    "at %i×%i keeps Switch profile's title whole above the box",
-    async (width, height) => {
-      await viewport(width, height);
-      const { el } = await mountWidget<HTMLElementTagNameMap["till-profile-dialog"]>(
-        "till-profile-dialog",
-        {
-          open: true,
-          profiles: [{ id: "pr-counter", name: "Counter till" }],
-          activeProfileId: "pr-counter",
-          notice: { code: "device.payment_in_progress" },
-        },
-      );
-      const box = await shownBox(el);
-      const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
-      const title = dialog.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
-      const shown = box.shadowRoot!.querySelector("wt-banner")!.getBoundingClientRect();
-      const clip = box.parentElement!.getBoundingClientRect();
-      expect(Math.max(shown.top, clip.top)).toBeGreaterThanOrEqual(title.bottom);
     },
   );
 });

@@ -97,14 +97,13 @@ export class TillProfileDialog extends LitElement {
     if (!this.open) return nothing;
     const fieldError = this.#fieldError();
     const switchState = this.#switchState();
-    // The box floats and gives the window no width of its own, so the window keeps a form's width
-    // whether or not it shows one.
     return html`<wt-dialog
       ${trackDialog()}
       .open=${true}
       .heading=${t("profile.title")}
       form-width
       .dismissible=${!this.busy}
+      footer-message-as-line
       @wt-close=${() => this.#emit("close")}
     >
       <div class="fields">
