@@ -226,6 +226,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
             kind: printJobs.kind,
             createdAt: printJobs.createdAt,
             claimedAt: printJobs.claimedAt,
+            printoutKind: printJobs.printoutKind,
             nextAttemptAt: printJobs.nextAttemptAt,
             printerId: printJobs.printerId,
           })
@@ -260,7 +261,14 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
           pending.filter((job) => job.status === "failed").map((job) => job.printerId),
         );
         for (const job of pending) {
-          if (job.status === "failed") {
+          if (
+            job.status === "failed" ||
+            (job.status === "queued" &&
+              job.printoutKind === "collection_ticket" &&
+              job.nextAttemptAt !== null &&
+              job.nextAttemptAt > lastClaim &&
+              job.nextAttemptAt <= retryAhead)
+          ) {
             remaining = Math.min(remaining, Date.parse(job.nextAttemptAt!) - Date.now());
             continue;
           }

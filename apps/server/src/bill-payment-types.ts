@@ -56,6 +56,7 @@ export type CounterPayment = CounterPaymentBasket & {
 };
 /** A payment request as taken: the ask, the allocation the operator saw, and its retry key. */
 export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
+  noReceiptRequest?: boolean;
   submissionId: string;
   /** A card only: `manual` is a card charged on a terminal the POS does not drive, `reader` one
    * the provider drives. */

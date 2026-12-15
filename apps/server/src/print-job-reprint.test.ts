@@ -1,3 +1,4 @@
+import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -312,6 +313,30 @@ describe("reprintJobOn", () => {
     expect(expired.reprintDocument).toBeNull();
     expect(await links()).toEqual(before);
     expect((await refusal(id, target)).code).toBe("print_job.payload_expired");
+  });
+
+  it("keeps the number on a moved original and its retry, leaving it off a copy", async () => {
+    const { saleId, original } = await paidSale(at58);
+    const input = { orderNumber: 54, language: "en" };
+    await setJob(original.id, {
+      ...exhausted,
+      reprintDocument: { version: 1, builder: "collection_ticket", input },
+    });
+    const target = await printerAt(at80fine);
+    const moved = await reprint(original.id, target);
+    const ordinary = await inTx(venue, (tx) => layOut(tx, saleId, false, at80fine, null));
+    const prefix = formatOrderNumberSlip(input, at80fine);
+    prefix[prefix.length - 1] = 1;
+    const expected = Buffer.concat([prefix, ordinary]);
+    expect(expected.equals((await jobRow(moved.jobId)).payload!)).toBe(true);
+    await setJob(moved.jobId, exhausted);
+    const retried = await reprint(moved.jobId, target);
+    expect(expected.equals((await jobRow(retried.jobId)).payload!)).toBe(true);
+    await setJob(retried.jobId, { status: "done" });
+    const copy = await reprint(retried.jobId, target);
+    expect((await jobRow(copy.jobId)).payload).toEqual(
+      await inTx(venue, (tx) => layOut(tx, saleId, true, at80fine, null)),
+    );
   });
 
   it("lays a receipt out again for a printer of the same setting as the bytes it first printed", async () => {

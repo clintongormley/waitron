@@ -6923,6 +6923,41 @@ describe("TillApi: a bill's payments", () => {
     expect(fetchStub.mock.calls[0]![1]).toMatchObject({ signal });
   });
 
+  it("tells the box when this till cannot ask for a receipt, including the last part payment", async () => {
+    const fetchStub = vi
+      .fn()
+      .mockImplementation(() => jsonResponse({ outcome: "settled", invoice: {} }));
+    const api = new TillApi("", fetchStub);
+    api.mayRequestReceipt = () => false;
+    await api.recordSale(
+      [{ menuItemId: "mi-p", quantity: "2" }],
+      { method: "cash", amount: "5.00" },
+      "wo1",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      null,
+      "eat_in",
+      null,
+    );
+    await api.takeBillPayment("wo2", {
+      kind: "contribution",
+      amount: "2.00",
+      method: "cash",
+      tendered: "2.00",
+      applied: "2.00",
+      tip: "0.00",
+      expectedEdit: null,
+      shownInvoice: null,
+      submissionId: "sub-1",
+    });
+    expect(postedBodies(fetchStub)).toMatchObject([
+      { noReceiptRequest: true },
+      { noReceiptRequest: true },
+    ]);
+  });
+
   it("takeBillPayment POSTs the request under the caller's signal and answers the outcome, balance and invoice", async () => {
     const request: BillPaymentRequest = {
       expectedEdit: null,

@@ -694,8 +694,6 @@ The owner, 9 December 2026, after using the Counter on a till: "it needs to be u
 match the handheld design". Six boards approved the same evening; every decision and the owner's words
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
-- The [implementation plan](../superpowers/plans/2026-12-09-f-a1988-1-counter-list.md) covers
-  the joined receipt (§8).
 - Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§4) with its
   own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.

@@ -7017,6 +7017,25 @@ describe("held print pulls", () => {
     }
   });
 
+  it("wakes a held pull at the collection slip deadline without a receipt request", async () => {
+    const r = await rig();
+    const printer = await createNetworkPrinter(r.app, "192.0.2.15", 9100);
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    const dueAt = Date.now() + 1_500;
+    const { jobId } = await withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, printer, new Uint8Array([1]), "collection_ticket", {
+        nextAttemptAt: new Date(dueAt).toISOString(),
+      }),
+    );
+    const pending = r.request();
+    await held(r.bus);
+    await vi.advanceTimersByTimeAsync(dueAt - Date.now() - 1);
+    expect(r.bus.subscriberCount).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(r.bus.subscriberCount).toBe(0);
+    expect((await (await pending).json()).jobs).toMatchObject([{ id: jobId }]);
+  });
+
   it("wakes a held pull when a reachable document is due to retry", async () => {
     const r = await rig();
     const printer = await createNetworkPrinter(r.app, "192.0.2.15", 9100);

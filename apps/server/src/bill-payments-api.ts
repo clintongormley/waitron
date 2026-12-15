@@ -169,6 +169,10 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   if (counter && (request.kind !== "share" || request.shareOf !== 1)) throw invalid("kind");
   if (body.receiptLanguage !== undefined)
     request.receiptLanguage = requireString(body.receiptLanguage, "receiptLanguage");
+  if (body.noReceiptRequest !== undefined) {
+    if (typeof body.noReceiptRequest !== "boolean") throw invalid("noReceiptRequest");
+    request.noReceiptRequest = body.noReceiptRequest;
+  }
   if (body.ownReceipt !== undefined) {
     if (typeof body.ownReceipt !== "boolean") throw invalid("ownReceipt");
     request.ownReceipt = body.ownReceipt;
@@ -382,13 +386,14 @@ export function mountBillPaymentsApi(
           activeStop = stop;
           readerStops.set(stopKey, { sessionId, deviceId: device.deviceId, stop });
         },
-        settleCapturedReplay: async (tx, paymentId, now, guestCount) => {
+        settleCapturedReplay: async (tx, paymentId, now, guestCount, waitForReceipt) => {
           const settled = await settleFromProviderRow(
             tx,
             { ...fiscal, cfg: saleCfg },
             paymentId,
             now,
             guestCount,
+            waitForReceipt,
           );
           return settled.settled === "received" ? settled.invoice : null;
         },

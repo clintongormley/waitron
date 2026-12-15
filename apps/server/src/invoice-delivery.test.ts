@@ -155,6 +155,25 @@ async function rows() {
 }
 
 describe("invoice delivery reservation", () => {
+  it("releases a waiting number when the customer chooses email", async () => {
+    const { saleId } = await issue(false);
+    await withTransaction(suite.db, async (tx) => {
+      const printer = await createPrinter(tx, {
+        name: "Receipt",
+        transport: "network_tcp",
+        host: "printer.test",
+      });
+      await enqueuePrintJob(tx, printer.id, new Uint8Array([27, 64]), "collection_ticket", {
+        id: saleId,
+        nextAttemptAt: new Date(Date.now() + 60_000).toISOString(),
+      });
+      await reserveInvoiceDelivery(tx, saleId, email());
+    });
+    expect(await suite.db.select().from(printJobs)).toMatchObject([
+      { id: saleId, saleId: null, status: "queued", nextAttemptAt: null },
+    ]);
+  });
+
   it("reserves and replays an explicit simplified-receipt email", async () => {
     const sale = await issue(false);
     const request = email();

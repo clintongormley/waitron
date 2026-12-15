@@ -68,7 +68,9 @@ function dueNow({ waitForRetry }: { waitForRetry: boolean }) {
     claimedAt,
     retryAhead,
     due: sql`(
-        j.status = 'queued'
+        (j.status = 'queued' and (j.printout_kind is not 'collection_ticket'
+          or j.next_attempt_at is null or j.next_attempt_at <= ${claimedAt}
+          or j.next_attempt_at > ${retryAhead}))
         or (j.kind = 'document' and j.status = 'failed' and j.attempts < ${MAX_DELIVERY_ATTEMPTS}
             ${
               waitForRetry

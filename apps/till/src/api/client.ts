@@ -747,7 +747,7 @@ export class TillApi extends FindBillApi {
       const result = await this.#request<WholeBillResult>(
         `/api/working-orders/${id}/payments`,
         "POST",
-        request,
+        this.paymentBody(request),
       );
       if (result.outcome === "pending" || result.outcome === "timeout")
         this.#unansweredWholeBills.set(id, sent);

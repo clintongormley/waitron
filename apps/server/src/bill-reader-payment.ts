@@ -49,6 +49,7 @@ export type ReaderBillPaymentDeps = BillPaymentDeps & {
     paymentId: string,
     now: Date,
     guestCount: GuestCountChoice,
+    waitForReceipt: boolean,
   ) => Promise<TillSaleResult | null>;
   /** The chosen reader's vendor reference, passed to `collect`; absent for the simulator. */
   readerRef?: string;
@@ -199,7 +200,13 @@ export async function beginReaderBillPayment(
       hold.capturedReplay = true;
       const reading = deps.clock.now();
       await deps.backend.refuseUntilRecordable(tx, reading);
-      invoice = await deps.settleCapturedReplay(tx, payment.id, reading.instant, req.guestCount);
+      invoice = await deps.settleCapturedReplay(
+        tx,
+        payment.id,
+        reading.instant,
+        req.guestCount,
+        !req.noReceiptRequest,
+      );
       now = reading.instant;
       const [recorded] = await tx
         .select()
@@ -278,6 +285,7 @@ export async function collectBegunReaderPayment(
         deps.db,
         async (tx) => {
           const done = await completeBillPayment(tx, deps, cfg, payment.id, settledAt, {
+            waitForReceipt: !req.noReceiptRequest,
             guestCount: req.guestCount,
           });
           return await resultOf(

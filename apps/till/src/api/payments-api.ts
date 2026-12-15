@@ -551,6 +551,12 @@ export type PayOutcome = (
 ) & { captureWarning?: CaptureWarning };
 
 export class PaymentsApi extends KitchenApi {
+  mayRequestReceipt?: () => boolean;
+
+  protected paymentBody<T extends object>(request: T) {
+    return this.mayRequestReceipt?.() === false ? { ...request, noReceiptRequest: true } : request;
+  }
+
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
     super(request);
@@ -674,7 +680,12 @@ export class PaymentsApi extends KitchenApi {
     request: BillPaymentRequest,
     options: ReadOptions = {},
   ): Promise<BillPaymentResult> {
-    return this.#request(`/api/working-orders/${billId}/payments`, "POST", request, options.signal);
+    return this.#request(
+      `/api/working-orders/${billId}/payments`,
+      "POST",
+      this.paymentBody(request),
+      options.signal,
+    );
   }
   /** What paying for the chosen items would take, leaving nothing behind →
    * `POST /api/working-orders/:id/item-payments/preview`. Refuses as the payment would. */

@@ -219,7 +219,7 @@ export function previewPrintJob(
     }
     if (byte === 0x1d && command === 0x56) {
       if (!available(3)) break;
-      if (payload[offset + 2] !== 0) {
+      if (payload[offset + 2] !== 0 && payload[offset + 2] !== 1) {
         result.unsupported = true;
         break;
       }
