@@ -501,10 +501,10 @@ it("Back from a pay-later basket parks it without sending the dishes", async () 
   await pressBack(el);
   await expect.poll(() => el.api.parkOrder).toHaveBeenCalledOnce();
   expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  expect(el.api.placeOrder).not.toHaveBeenCalled();
   await settledAt(page.index - 1, page.pathname.replace(/\/pane\/basket$/, ""));
   await expect.poll(() => inCounter(el, "till-counter-floor")).toHaveLength(1);
   expect(basketNames(el)).toEqual([]);
+  expect(el.api.placeOrder).not.toHaveBeenCalled();
 });
 
 it("widening the Counter removes the phone Menu step and keeps the basket", async () => {

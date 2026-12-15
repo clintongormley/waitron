@@ -683,8 +683,13 @@ it.each(["house", "Back"])(
   async (exit) => {
     const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
     const placeOrder = vi.fn();
-    const takeBillPayment = vi.fn();
-    const { el } = await onPhone("counter", 390, 844, { parkOrder, placeOrder, takeBillPayment });
+    const payment = vi.fn();
+    const { el } = await onPhone("counter", 390, 844, {
+      parkOrder,
+      placeOrder,
+      takeBillPayment: payment,
+      pay: payment,
+    });
     const here = await settled();
     await startCounterBasket(el);
     const screen = counter(el)!;
@@ -710,7 +715,7 @@ it.each(["house", "Back"])(
     );
     expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
     expect(placeOrder).not.toHaveBeenCalled();
-    expect(takeBillPayment).not.toHaveBeenCalled();
+    expect(payment).not.toHaveBeenCalled();
   },
 );
 
