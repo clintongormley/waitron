@@ -57,7 +57,12 @@ export function composeAccountEmail(
       );
     const lines =
       message.purpose === "pin_recovery"
-        ? [subject, copy.pinRecoveryCode(message.code), copy.codeExpiry(codeExpiry)]
+        ? [
+            subject,
+            copy.pinRecoveryCode(message.code),
+            copy.codeExpiry(codeExpiry),
+            copy.pinRecoveryEntry,
+          ]
         : [
             subject,
             copy.temporaryPassword(message.code),
@@ -94,6 +99,7 @@ export function composeAccountEmail(
       copy.temporaryPassword(message.code),
       copy.codeExpiry(codeExpiry),
       copy.temporaryPasswordEntry(message.actionUrl),
+      copy.tillInvitationEntry,
       copy.ignore,
     ];
     return {

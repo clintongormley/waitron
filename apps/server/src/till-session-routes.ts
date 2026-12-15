@@ -219,20 +219,21 @@ export function mountTillSessionRoutes(
     }),
   );
 
-  // Deliberately unauthenticated: the lock screen's roster. No PIN material, role or status. A
-  // request that identifies a device lists only the people its profile admits, and a kitchen screen
-  // nobody, unless it asks for `everyone`, as a roster of colleagues does: that is the list a request
-  // with no device gets.
+  // The ordinary roster is public. Only a proved till can opt into invitation rows for its profile.
   app.get("/api/staff", (c) =>
     run(c, log, async () => {
       // Resolve the device before this turn: a due sighting takes a turn of its own.
-      const device = c.req.query("everyone") === "true" ? null : await tryReadDevice(deps, c);
+      const everyone = c.req.query("everyone") === "true";
+      const includeInvitations = !everyone && c.req.query("includeInvitations") === "true";
+      const proof = includeInvitations ? await requireDeviceProof(deps, c) : null;
+      const device = everyone ? null : (proof?.device ?? (await tryReadDevice(deps, c)));
       if (device !== null && isSharedDisplay(device.formFactor)) return c.json([]);
       const staff = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
-        return device === null
-          ? listActiveStaff(tx)
-          : listStaffAdmittedTo(tx, device.deviceProfileId);
+        const current = proof === null ? device : await assertDeviceStillProven(tx, proof);
+        if (current === null) return listActiveStaff(tx);
+        if (isSharedDisplay(current.formFactor)) return [];
+        return listStaffAdmittedTo(tx, current.deviceProfileId, includeInvitations);
       });
       return c.json(staff);
     }),

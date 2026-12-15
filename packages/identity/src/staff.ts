@@ -242,10 +242,8 @@ export async function setManagerPin(
     .where(and(eq(persons.id, personId), managerPinEligibleStatus()));
   if (person === undefined) throw new AppError("person.not_found", { personId });
   await assertLoginChangeAuthority(tx, actor, personId);
-  await replacePersonPin(tx, personId, pinHash);
-  if (person.status === "pending") {
-    await tx.update(persons).set({ status: "active" }).where(eq(persons.id, personId));
-  }
+  if (person.status === "pending") await activateWithFirstPin(tx, personId, pinHash);
+  else await replacePersonPin(tx, personId, pinHash);
   if (person.hasPin) {
     const [editor] = await tx
       .select({ name: persons.displayName })
@@ -257,6 +255,15 @@ export async function setManagerPin(
       editorName: editor!.name,
     });
   }
+}
+
+export async function activateWithFirstPin(
+  tx: Transaction,
+  personId: string,
+  pinHash: string,
+): Promise<void> {
+  await replacePersonPin(tx, personId, pinHash);
+  await tx.update(persons).set({ status: "active" }).where(eq(persons.id, personId));
 }
 
 async function invalidatePersonAccountActions(tx: Transaction, personId: string): Promise<void> {

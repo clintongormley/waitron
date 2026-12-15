@@ -3,6 +3,7 @@ import { withTransaction } from "@waitron/db";
 import {
   assertPinLength,
   assertRecoveryAttemptAvailable,
+  canRedeemTillInvitation,
   checkPinRecoveryCode,
   completePinRecoveryByCode,
   hashPinAsync,
@@ -62,19 +63,22 @@ export function mountTillPinRecoveryRoutes(
         if (isSharedDisplay(device.formFactor))
           throw new AppError("device.forbidden_action", { action: "sign_in" });
         const [person] = await tx
-          .select({ email: persons.email })
+          .select({ email: persons.email, status: persons.status })
           .from(persons)
           .where(eq(persons.id, personId));
         const address = person?.email ?? "";
-        // Keep the vacant account on the same recovery path. The id also scopes the mail and code lookup.
+        const invitation =
+          person?.status === "pending" &&
+          (await canRedeemTillInvitation(tx, device.deviceProfileId, personId));
+        const purpose = invitation ? "invitation" : "pin_recovery";
         const email = isValidEmail(address) ? address : `${personId}@pin-recovery.invalid`;
         if (step === "request") {
-          await assertRecoveryAttemptAvailable(tx, email, "pin_recovery");
+          await assertRecoveryAttemptAvailable(tx, email, purpose);
           if (acceptRequest(personId)) {
             const queued = await queueAccountRecovery(tx, {
               personId,
               email,
-              purpose: "pin_recovery",
+              purpose,
             });
             if (!queued)
               log("debug", "till.pin_recovery_not_queued", {
@@ -85,9 +89,9 @@ export function mountTillPinRecoveryRoutes(
         }
         if (code === null) return false;
         const input = { personId, email, code, keyRing: pinRecovery.keyRing };
-        if (step === "check") return checkPinRecoveryCode(tx, input);
+        if (step === "check") return checkPinRecoveryCode(tx, input, purpose);
         if (pinHash === undefined) return false;
-        return completePinRecoveryByCode(tx, { ...input, pinHash });
+        return completePinRecoveryByCode(tx, { ...input, pinHash }, purpose);
       });
       if (step === "request" || !result) await replyReady;
       if (!result) throw new AppError("account_action.invalid", {});

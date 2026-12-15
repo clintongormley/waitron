@@ -5,8 +5,8 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Set up your Waitron account",
-      text: 'Hello Ann O\'Brien <&> "Lewis",\nTemporary password: 123456\nExpires: 9 Sep 2026 12:00 UTC\nEnter it in Password at https://dashboard.example.test.\nIf you did not expect this email, you can ignore it.\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
-      html: '<p>Hello Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p>Temporary password: 123456</p>\n<p>Expires: 9 Sep 2026 12:00 UTC</p>\n<p>Enter it in Password at https://dashboard.example.test.</p>\n<p>If you did not expect this email, you can ignore it.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
+      text: 'Hello Ann O\'Brien <&> "Lewis",\nTemporary password: 123456\nExpires: 9 Sep 2026 12:00 UTC\nEnter it in Password at https://dashboard.example.test.\nEnter these six digits on your till.\nIf you did not expect this email, you can ignore it.\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      html: '<p>Hello Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p>Temporary password: 123456</p>\n<p>Expires: 9 Sep 2026 12:00 UTC</p>\n<p>Enter it in Password at https://dashboard.example.test.</p>\n<p>Enter these six digits on your till.</p>\n<p>If you did not expect this email, you can ignore it.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Privacy notice</a></p>',
       from: "Waitron <hello@example.test>",
     },
   },
@@ -38,8 +38,8 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Configura tu cuenta de Waitron",
-      text: 'Hola Ann O\'Brien <&> "Lewis",\nContraseña temporal: 123456\nCaduca: 9 sep 2026 12:00 UTC\nIntrodúcela en el campo Contraseña en https://dashboard.example.test.\nSi no esperabas este correo, puedes ignorarlo.\nAviso de privacidad\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
-      html: '<p>Hola Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p>Contraseña temporal: 123456</p>\n<p>Caduca: 9 sep 2026 12:00 UTC</p>\n<p>Introdúcela en el campo Contraseña en https://dashboard.example.test.</p>\n<p>Si no esperabas este correo, puedes ignorarlo.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Aviso de privacidad</a></p>',
+      text: 'Hola Ann O\'Brien <&> "Lewis",\nContraseña temporal: 123456\nCaduca: 9 sep 2026 12:00 UTC\nIntrodúcela en el campo Contraseña en https://dashboard.example.test.\nIntroduce estos seis dígitos en tu caja.\nSi no esperabas este correo, puedes ignorarlo.\nAviso de privacidad\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      html: '<p>Hola Ann O&#39;Brien &lt;&amp;&gt; &quot;Lewis&quot;,</p>\n<p>Contraseña temporal: 123456</p>\n<p>Caduca: 9 sep 2026 12:00 UTC</p>\n<p>Introdúcela en el campo Contraseña en https://dashboard.example.test.</p>\n<p>Introduce estos seis dígitos en tu caja.</p>\n<p>Si no esperabas este correo, puedes ignorarlo.</p>\n<p><a href="https://restaurant.example/privacy?lang=&#39;en&#39;&amp;quote=&quot;x&quot;">Aviso de privacidad</a></p>',
       from: "Waitron <hello@example.test>",
     },
   },

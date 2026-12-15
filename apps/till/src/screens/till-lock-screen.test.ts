@@ -152,6 +152,141 @@ describe("till-lock-screen", () => {
     },
   );
 
+  it("asks for the invitation digits and names a failed resend as email", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    const api = Object.assign(
+      stubApi({ listStaff: vi.fn().mockResolvedValue([{ ...ana, invitation: true }]) }),
+      {
+        recoverPin: vi.fn().mockRejectedValue({ code: "account_action.delivery_unavailable" }),
+      },
+    );
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await page.getByRole("button", { name: ana.displayName, exact: true }).click();
+    expect
+      .soft(query(el, '.pin-line [role="status"]')?.textContent)
+      .toBe("Type the six digits from your invitation");
+    await page.getByRole("button", { name: "Send a new code", exact: true }).click();
+    await flush(el);
+    expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe("The email could not be sent.");
+  });
+
+  it.each(["immediately", "after a failed sign-in", "after Forgot PIN"] as const)(
+    "signs an invited colleague in %s after they set a PIN",
+    async (outcome) => {
+      const requests: string[] = [];
+      let signIns = 0;
+      const api = new TillApi("", async (url, init) => {
+        if (url === "/api/staff?includeInvitations=true")
+          return Response.json([{ ...ana, invitation: true }]);
+        const body = JSON.parse(String(init?.body)) as {
+          personId: string;
+          code?: string;
+          pin?: string;
+        };
+        if (url === "/api/session/pin-recovery/request") {
+          requests.push("resend");
+          return new Response(null, { status: 202 });
+        }
+        if (url === "/api/session/pin-recovery/check" && body.code === "021346") {
+          requests.push("check");
+          return new Response(null, { status: 204 });
+        }
+        if (url === "/api/session/pin-recovery/check" && body.code === "024680") {
+          requests.push("check recovery");
+          return new Response(null, { status: 204 });
+        }
+        if (
+          url === "/api/session/pin-recovery/complete" &&
+          body.code === "021346" &&
+          body.pin === "1357"
+        ) {
+          requests.push("save");
+          return new Response(null, { status: 204 });
+        }
+        if (
+          url === "/api/session/pin-recovery/complete" &&
+          body.code === "024680" &&
+          body.pin === "2468"
+        ) {
+          requests.push("save recovery");
+          return new Response(null, { status: 204 });
+        }
+        if (
+          url === "/api/session" &&
+          body.personId === ana.personId &&
+          body.pin === (requests.includes("save recovery") ? "2468" : "1357")
+        ) {
+          requests.push("sign-in");
+          if (++signIns === 1 && outcome !== "immediately") {
+            return Response.json(
+              { error: { code: "server.internal", params: {} } },
+              { status: 500 },
+            );
+          }
+          return Response.json({ personId: ana.personId, permissions: [], locale: null });
+        }
+        throw new Error(`Unexpected request: ${String(url)}`);
+      });
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+        api,
+        deviceId: "till",
+      });
+      const loggedIn = vi.fn();
+      el.addEventListener("logged-in", (event) => loggedIn((event as CustomEvent).detail));
+      await flush(el);
+      click(el, '[data-person="p1"]');
+      await flush(el);
+      expect(query(el, ".recovery-back")).not.toBeNull();
+      expect(requests).toEqual([]);
+      query(el, ".recovery-back")!.dispatchEvent(new Event("wt-back"));
+      await flush(el);
+      expect(query(el, '[data-person="p1"]')).not.toBeNull();
+      click(el, '[data-person="p1"]');
+      await flush(el);
+      await userEvent.keyboard("021346");
+      for (const action of ["visit.next", "visit.save"] as const) {
+        await userEvent.keyboard("1357");
+        await page.getByRole("button", { name: t(action), exact: true }).click();
+      }
+      if (outcome !== "immediately") {
+        await vi.waitFor(() =>
+          expect(query(el, ".pin-refusal")?.textContent).toContain(t("login.error")),
+        );
+        expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("manager_pin.saved"));
+        if (outcome === "after Forgot PIN") {
+          click(el, ".recovery-link");
+          await flush(el);
+          await userEvent.keyboard("024680");
+          for (const action of ["visit.next", "visit.save"] as const) {
+            await userEvent.keyboard("2468");
+            await page.getByRole("button", { name: t(action), exact: true }).click();
+          }
+          expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("visit.pin_changed"));
+          await type(el, "2468");
+        } else {
+          click(el, ".cancel");
+          await flush(el);
+          click(el, '[data-person="p1"]');
+          await flush(el);
+          expect(query(el, ".recovery-back")).toBeNull();
+          expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("login.enter_pin"));
+          await type(el, "1357");
+        }
+        click(el, ".submit");
+      }
+      await vi.waitFor(() => expect(loggedIn).toHaveBeenCalledWith(expect.objectContaining(ana)));
+      expect(requests).toEqual([
+        "check",
+        "save",
+        "sign-in",
+        ...(outcome === "after Forgot PIN" ? ["resend", "check recovery", "save recovery"] : []),
+        ...(outcome === "immediately" ? [] : ["sign-in"]),
+      ]);
+    },
+  );
+
   it("shows the wait when saving the recovered PIN is rate limited", async () => {
     const api = Object.assign(stubApi(), {
       recoverPin: vi
@@ -191,7 +326,7 @@ describe("till-lock-screen", () => {
     const failedSave = new Promise<Response>((resolve) => (failSave = resolve));
     let saves = 0;
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
       if (url === "/api/session")
         return Response.json(
@@ -287,7 +422,7 @@ describe("till-lock-screen", () => {
     let resolveRoster!: (response: Response) => void;
     const roster = new Promise<Response>((resolve) => (resolveRoster = resolve));
     const api = new TillApi("", async (url) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return roster;
       throw new Error(`Unexpected request: ${String(url)}`);
     });
@@ -330,7 +465,7 @@ describe("till-lock-screen", () => {
     let endedVisitor: string | null = null;
     const activeVisitors: (string | null)[] = [];
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
       if (url === "/api/session/visit" && init?.method === "POST") {
         expect(JSON.parse(String(init.body))).toEqual({ personId: "p2", pin: "0123" });
@@ -389,7 +524,7 @@ describe("till-lock-screen", () => {
     onTestFinished(() => setLocale(locale));
     let saved: unknown;
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
@@ -498,7 +633,7 @@ describe("till-lock-screen", () => {
       breakStart: null,
     };
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
       if (url === "/api/staff?everyone=true") return Response.json([ana, ben]);
@@ -596,7 +731,7 @@ describe("till-lock-screen", () => {
     let releaseClockIn!: () => void;
     const clockInHeld = new Promise<void>((resolve) => (releaseClockIn = resolve));
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
       if (url === "/api/staff?everyone=true") return Response.json([ana, ben]);
@@ -941,7 +1076,7 @@ describe("till-lock-screen", () => {
   it("moves keyboard focus to Find yourself's heading once its retried list loads", async () => {
     let visitStaff = 0;
     const api = new TillApi("", async (url) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff")
         return ++visitStaff === 1
           ? Response.json({ error: { code: "server.internal" } }, { status: 500 })

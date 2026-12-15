@@ -2009,13 +2009,13 @@ describe("till-app", () => {
     expect(currentApi.setServiceZone).toHaveBeenLastCalledWith("deli");
   });
 
-  it("asks for every colleague for the roster loaded after sign-in, and only the profile's people for the sign-in list", async () => {
+  it("asks for the profile's people without invitations before pairing and every colleague after sign-in", async () => {
     const { el } = await mountApp();
     await toCounter(el);
     await flush(el);
 
     const calls = vi.mocked(currentApi.listStaff).mock.calls;
-    expect(calls[0]).toEqual([]);
+    expect(calls[0]).toEqual([{ includeInvitations: false }]);
     expect(calls.at(-1)).toEqual([{ everyone: true }]);
   });
 

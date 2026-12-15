@@ -173,10 +173,23 @@ send a temporary password then force the user to change it when they log in?” 
   the sign-in form. The person enters the emailed digits in **Password**, then sets their new
   password (`d4`). The old password works until Save. After Save, they sign in with the new one and
   the authenticator code if they use one. Wrong or expired digits get the ordinary sign-in refusal.
-- **Paired till, planned:** the emailed digits go in the sign-in step (`s4`). **Forgot PIN?**
-  (“¿Has olvidado el PIN?”, `s5`) sends the digits, then asks for the new PIN twice. The owner's
-  decision on the first-time credential fields is still open. Keep **Set someone's PIN**
-  (decision 2) for setup when email cannot get through.
+- **Paired till:** if your name appears on the sign-in list, choose it and enter the six digits
+  from your invitation (`s4`). The step says “Type the six digits from your invitation”
+  (“Escribe los seis dígitos de tu invitación”). Enter a new PIN twice. **Save** signs you in. If that
+  first sign-in fails after Save, ordinary PIN sign-in shows **PIN saved** under your name and the
+  refusal above **Log in**. If you later need a Dashboard password, choose **I’ve forgotten my
+  password** on the Dashboard and keep your PIN.
+  The owner chose “PIN only (Recommended)” on 15 December at 11:03 in
+  `desk/done/20261215-0448-d-a2010-till-first-signin.md`.
+- **Forgot PIN?** (“¿Has olvidado el PIN?”, `s5`) emails the six digits, then asks you to enter
+  your new PIN twice. **Set someone's PIN** (decision 2) is available when email cannot get through.
+
+The box and Cloud use these directions for the till:
+
+| Email | English | Spanish |
+| --- | --- | --- |
+| Invitation, alongside the Dashboard Password directions | Enter these six digits on your till. | Introduce estos seis dígitos en tu caja. |
+| Forgot PIN | Use these six digits in 'Forgot PIN?' on your till. | Usa estos seis dígitos en «¿Has olvidado el PIN?» en tu caja. |
 
 ### 7. PIN pads
 

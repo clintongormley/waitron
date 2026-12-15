@@ -6,6 +6,7 @@ export const catalanSignInAndShell = {
   "manager_pin.choose": "{name}, tria el teu PIN",
   "manager_pin.editor": "Configurat per {name}",
   "manager_pin.cancel": "Cancel·la",
+  "manager_pin.saved": "PIN desat",
   "visit.new_pin": "Introdueix el PIN nou",
   "visit.repeat_pin": "Repeteix el PIN nou",
   "visit.save": "Desa",
@@ -122,6 +123,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "manager_pin.saved": "PIN guardat",
   "shell.dashboard_new_tab": NEW_TAB_LINK_LABELS.valencia,
   "visit.pin_changed": "PIN canviat",
   "action.back": "Arrere",

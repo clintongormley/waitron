@@ -779,7 +779,9 @@ refuses the save. The host owns the keypad, the refusal message and the write.
 
 For an emailed code on the till, adopt `emailCodeDotsStyles` and pass the digits typed to
 `emailCodeDots(code)`. The display holds six boxes from the first render. Give the entry prompt
-and any refusal on the line above it.
+and any refusal on the line above it. `TillPinRecoveryScreen` supplies that line for Forgot PIN and
+for setting a first PIN from an invitation. It chooses the prompt from the selected person’s
+invitation status and uses the same email refusal in both flows.
 
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`PanelKeysFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad, unless it is centred; pass

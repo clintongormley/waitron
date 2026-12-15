@@ -69,6 +69,8 @@ export interface LoggedInDetail extends Omit<SessionResult, "tillUseDeferred"> {
   tillUseDeferred?: boolean;
 }
 
+type SelectedStaffMember = StaffMember & { pinSaved?: true };
+
 /** Account-specific causes stay private at sign-in. */
 function loginErrorKey(code: string): StringKey | "storage.disk_full" {
   if (code === "storage.disk_full") return code;
@@ -149,7 +151,7 @@ export class TillLockScreen extends LitElement {
   /** `undefined` while the fetch is in flight. */
   @state() private staff?: StaffMember[];
   /** Its presence is what puts the screen in PIN mode. */
-  @state() private selected?: StaffMember;
+  @state() private selected?: SelectedStaffMember;
   @property({ attribute: false }) reducedMotion?: boolean;
   readonly #shake = new PinShake(this);
   #sent = 0;
@@ -272,7 +274,9 @@ export class TillLockScreen extends LitElement {
         if (connection === this.#connection) this.staffRead = stage;
       });
     try {
-      const staff = await this.api.listStaff().finally(stop || undefined);
+      const staff = await this.api
+        .listStaff({ includeInvitations: this.deviceId !== undefined })
+        .finally(stop || undefined);
       if (!this.isConnected || connection !== this.#connection) return;
       this.staff = staff;
     } catch {
@@ -296,7 +300,7 @@ export class TillLockScreen extends LitElement {
       return; // no storage → no default
     }
     if (remembered === null) return;
-    const person = this.staff.find((s) => s.personId === remembered);
+    const person = this.staff.find((s) => s.personId === remembered && !s.invitation);
     if (person !== undefined) this.#select(person);
   }
 
@@ -305,6 +309,7 @@ export class TillLockScreen extends LitElement {
     this.selected = person;
     this.pin = "";
     this.errorKey = undefined;
+    if (person.invitation) this.#recoverPin(person);
   }
 
   #cancel(): void {
@@ -489,10 +494,24 @@ export class TillLockScreen extends LitElement {
       resendDeadlines: this.#resendDeadlines,
       redraw: () => this.requestUpdate(),
       shake: () => this.#shake.shake(),
-      done: (saved) => {
+      done: (saved, pin) => {
         this.recovery?.dispose();
         this.recovery = undefined;
-        if (saved) {
+        if (person.invitation) {
+          if (pin === undefined) {
+            this.#cancel();
+          } else {
+            const active = { personId: person.personId, displayName: person.displayName };
+            this.staff = this.staff?.map((row) =>
+              row.personId === active.personId ? active : row,
+            );
+            this.selected = { ...active, pinSaved: true };
+            this.#throttle.stop();
+            this.pin = pin;
+            void this.#submit();
+          }
+        } else if (saved) {
+          if (this.selected?.pinSaved) this.selected = { ...this.selected, pinSaved: undefined };
           this.#throttle.stop();
           this.changedOwnPinFor = person.personId;
         }
@@ -739,16 +758,18 @@ export class TillLockScreen extends LitElement {
     return this.renderRoot.querySelector<HTMLElement>(selector);
   }
 
-  #renderPin(person: StaffMember) {
+  #renderPin(person: SelectedStaffMember) {
     const throttled = this.#throttle.remaining > 0;
     const error = this.errorKey;
-    const changedOwnPin = this.changedOwnPinFor === person.personId;
+    const idlePrompt = person.pinSaved
+      ? "manager_pin.saved"
+      : this.changedOwnPinFor === person.personId
+        ? "visit.pin_changed"
+        : "login.enter_pin";
     const hasNotices =
       this.notices.length > 0 || this.loggedOutByOther || this.clockNotice !== undefined;
     const line = throttled ? t("pin.throttled") : error === "pin.invalid" ? t(error) : "";
-    const prompt = this.signingIn
-      ? t("login.signing_in")
-      : t(changedOwnPin ? "visit.pin_changed" : "login.enter_pin");
+    const prompt = t(this.signingIn ? "login.signing_in" : idlePrompt);
     const refusal =
       error === "storage.disk_full" ? codeMessage(error) : error && !line ? t(error) : "";
     return html`

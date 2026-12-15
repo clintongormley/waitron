@@ -115,6 +115,7 @@ export interface TillActiveReader {
 export interface StaffMember {
   personId: string;
   displayName: string;
+  invitation?: true;
 }
 export interface ManagerPinStaff extends StaffMember {
   firstNames: string | null;
@@ -324,11 +325,15 @@ export class DeviceSessionApi extends MenuApi {
     return this.#request<TillInfo>("/api/till", "GET", undefined, options.signal);
   }
   /** The people who may sign in on this device; with `everyone`, every active colleague. */
-  listStaff(options: { everyone?: boolean } = {}): Promise<StaffMember[]> {
-    return this.#request<StaffMember[]>(
-      options.everyone === true ? "/api/staff?everyone=true" : "/api/staff",
-      "GET",
-    );
+  listStaff(
+    options: { everyone?: boolean; includeInvitations?: boolean } = {},
+  ): Promise<StaffMember[]> {
+    const query = options.everyone
+      ? "?everyone=true"
+      : options.includeInvitations
+        ? "?includeInvitations=true"
+        : "";
+    return this.#request<StaffMember[]>(`/api/staff${query}`, "GET");
   }
   listVisitStaff(signal?: AbortSignal): Promise<StaffMember[]> {
     return this.#request("/api/session/visit/staff", "GET", undefined, signal, {
