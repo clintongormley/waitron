@@ -3,14 +3,9 @@ import { navigationGuardFor } from "@waitron/ui";
 import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import type { TillApp } from "../src/till-app.js";
 import { flush } from "./allergy-app-fixture.js";
+import { drawn } from "./drawn.js";
 
-/** Every element matching `selector` in `root` and in every shadow root inside it. */
-export function drawn(root: Document | ShadowRoot, selector: string): HTMLElement[] {
-  const found = [...root.querySelectorAll<HTMLElement>(selector)];
-  for (const each of root.querySelectorAll("*"))
-    if (each.shadowRoot) found.push(...drawn(each.shadowRoot, selector));
-  return found;
-}
+export { drawn };
 export const openDialogs = (root: Document | ShadowRoot = document) => drawn(root, "dialog[open]");
 /** The open popovers: one sliding away is closed, though its layer still is one. */
 export const openPopovers = () =>

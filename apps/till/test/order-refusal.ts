@@ -1,13 +1,13 @@
 import { expect } from "vitest";
+import { drawn } from "./drawn.js";
 
 /** The app's refusals as a person sees them: the red lines in an order's foot, then what the app
  * draws in red in its own page (a band, the Counter list's box, a screen's own error). */
 
 /** Every order screen, the table's or the Counter's, in `root`, through the shadow roots of what it
  * holds. */
-export const orderScreens = (root: ParentNode): HTMLElement[] => [
-  ...deep(root, "till-table-order-screen, till-counter-screen"),
-];
+export const orderScreens = (root: ParentNode): HTMLElement[] =>
+  drawn(root, "till-table-order-screen, till-counter-screen");
 
 const FOOT_LINES =
   "wt-foot-button-bar:is([data-order-foot-bar], [data-selection-foot]) > p.form-message, .menu-sheet-footer wt-foot-button-bar > p.form-message";
@@ -27,7 +27,7 @@ function seen(line: HTMLElement): boolean {
  * shows no foot bar. */
 export function orderFootLines(root: ParentNode): HTMLElement[] {
   const lines = orderScreens(root).flatMap((order) => [
-    ...deep(order.shadowRoot!, FOOT_LINES),
+    ...drawn(order.shadowRoot!, FOOT_LINES),
     ...[...(order.shadowRoot!.querySelector("till-tender-pay")?.shadowRoot?.children ?? [])].filter(
       (line): line is HTMLElement => line.matches('p.form-message[slot="message"]'),
     ),
@@ -50,13 +50,6 @@ export function appRefusals(app: Element): HTMLElement[] {
 
 /** The refusal a person reads first, or `null` when the app shows none. */
 export const appRefusal = (app: Element): HTMLElement | null => appRefusals(app)[0] ?? null;
-
-function* deep(root: ParentNode, selector: string): Generator<HTMLElement> {
-  for (const node of root.querySelectorAll<HTMLElement>("*")) {
-    if (node.matches(selector)) yield node;
-    if (node.shadowRoot !== null) yield* deep(node.shadowRoot, selector);
-  }
-}
 
 /** A press on a spot of an order screen that does nothing itself (its top bar, or the screen when it
  * has none): `within` is the screen, or the app holding it. The next press on the order screen,

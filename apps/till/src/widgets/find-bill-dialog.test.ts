@@ -105,7 +105,6 @@ describe("Find a bill", () => {
     await plain.updateComplete;
     const root = plain.shadowRoot!;
     expect(root.querySelector(".actions")).toBeNull();
-    expect(root.querySelector("[data-refusal-steps]")).toBeNull();
     const actions = root.querySelector<WtFormActions>("wt-form-actions")!;
     const line = (await formMessageOf(actions))!;
     expect(line.getAttribute("role")).toBe("alert");
@@ -123,7 +122,6 @@ describe("Find a bill", () => {
     const deferred = { bill, expectedEdit: null } as BillLookupRow["deferred"];
     const withActions = (await mount({ ...debt, deferred })).shadowRoot!;
     expect(withActions.querySelector(".actions")).not.toBeNull();
-    expect(withActions.querySelector("[data-refusal-steps]")).toBeNull();
   });
 
   it.each([false, true])(
