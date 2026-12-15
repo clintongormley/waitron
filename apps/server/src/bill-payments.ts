@@ -360,6 +360,22 @@ export async function closeZeroBill(
   );
 }
 
+/** The answer for a bill that was reopened when its settle close just closed it: that close files
+ * and prints what changed, so there is no invoice to issue. Undefined while it is still reopened. */
+async function closedBySettling(
+  tx: Transaction,
+  deps: BillPaymentDeps,
+  cfg: DeviceRequestConfig,
+  workingOrderId: string,
+  now: Date,
+): Promise<SettledBill | undefined> {
+  if (await isReopenedIn(tx, null, workingOrderId)) return undefined;
+  return settledBill(
+    await readBillBalance(tx, workingOrderId, { now }),
+    await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
+  );
+}
+
 async function closeZeroBillIn(
   tx: Transaction,
   deps: BillPaymentDeps,
@@ -392,12 +408,10 @@ async function closeZeroBillIn(
     { closeZero: true, pricedMeal: ZERO, guestCount: req.guestCount },
   );
   if (invoice === null) {
-    // Its settle close closed it, filing and printing what changed; there is no invoice to issue.
-    if (reopened && !(await isReopenedIn(tx, null, workingOrderId)))
-      return settledBill(
-        await readBillBalance(tx, workingOrderId, { now: reading.instant }),
-        await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
-      );
+    const closed = reopened
+      ? await closedBySettling(tx, deps, cfg, workingOrderId, reading.instant)
+      : undefined;
+    if (closed !== undefined) return closed;
     throw new AppError("bill.nothing_outstanding", { workingOrderId });
   }
   await captureWholePayment(
@@ -651,6 +665,7 @@ export async function beginBillPayment(
       basket.revision !== undefined &&
       compareDecimal(fundsOf(workingOrderId, total, held).received, total) === 0
     ) {
+      const reopened = await isReopenedIn(tx, null, workingOrderId);
       const { invoice } = await issueWhenFullyPaid(
         tx,
         { ...deps, clock: pinnedAt(deps.clock, reading) },
@@ -667,6 +682,10 @@ export async function beginBillPayment(
           ),
         };
       }
+      const closed = reopened
+        ? await closedBySettling(tx, deps, cfg, workingOrderId, reading.instant)
+        : undefined;
+      if (closed !== undefined) return { settled: closed };
     }
     throw new AppError("bill.payments_received", { workingOrderId });
   }

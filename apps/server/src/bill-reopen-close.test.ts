@@ -36,6 +36,7 @@ import {
   seatedWith,
   send,
   statusOf,
+  tendersOfBill,
   type Answer,
 } from "./testing/bill-venue.js";
 import {
@@ -688,6 +689,49 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
           expect.objectContaining({ closedAt: expect.any(String), correctiveSaleId: null }),
         ]);
       });
+
+  it("closes a reopened Counter bill already paid in full when its basket is sent to be paid, taking no more money", async () => {
+    const id = await placedIssuedBill(venue, "Tarta");
+    ok(await collect(venue, id, "18.00"));
+    await reopen(id);
+    const { json: held } = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
+    const [dish] = held.lines as { workingOrderLineId: string; menuItemId: string }[];
+    const was = filed();
+
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "20.00",
+        dining: "eat_in",
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
+        basket: {
+          revision: held.revision,
+          lines: [
+            {
+              workingOrderLineId: dish!.workingOrderLineId,
+              menuItemId: dish!.menuItemId,
+              quantity: "1",
+            },
+          ],
+        },
+      },
+    );
+
+    expect(answer).toMatchObject({ status: 200, json: { outcome: "settled" } });
+    expect(await statusOf(venue, id)).toBe("settled");
+    expect((await reopeningsOf(id)).map((row) => row.closedHow)).toEqual(["unchanged"]);
+    expect(await tendersOfBill(venue, id)).toEqual([
+      expect.objectContaining({ method: "cash", amount: 1800 }),
+    ]);
+    expect(filed()).toEqual(was);
+  });
 
   it("files a dish given away on a reopened Counter bill as one correction and prints it", async () => {
     const id = await placedIssuedBill(venue, "Tarta", "Croquettes");
