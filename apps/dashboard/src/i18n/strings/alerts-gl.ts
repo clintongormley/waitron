@@ -12,7 +12,7 @@ export const galicianAlerts = {
   "alerts.tab_handled": "Atendidos",
   "alerts.col_alert": "Aviso",
   "alerts.single_filing_case":
-    "Este {case} precisa unha decisión. Podes ver a resposta da AEAT en Envío á AEAT.",
+    "Este {case} precisa unha decisión. A resposta da AEAT, se a hai, está en «Envío á AEAT».",
   "alerts.incident_filing_case": "Este rexistro ten un {case}.",
   "alerts.filing_case": "caso de envío",
   "alerts.col_area": "Área",
@@ -36,7 +36,7 @@ export const galicianAlerts = {
   "alerts.load_error": "Non se puideron cargar os avisos.",
   "alerts.severity.error": "Problema",
   "alerts.severity.warning": "Advertencia",
-  "alerts.severity.notice": "Aviso",
+  "alerts.severity.notice": "Información",
   "alerts.area.fiscal": "Envío á AEAT",
   "alerts.area.payments": "Pagamentos con tarxeta",
   "alerts.area.bills": "Contas",
@@ -47,7 +47,7 @@ export const galicianAlerts = {
   "alerts.area.devices": galicianSignInAndShell["nav.devices"],
   "alerts.area.card_reader": galicianSignInAndShell["nav.payments"],
   "alerts.area.kitchen": "Estacións",
-  "alerts.area.invoice_delivery": "Envío de facturas",
+  "alerts.area.invoice_delivery": "Entrega de facturas",
   "alerts.area.content": galicianSignInAndShell["nav.translations"],
   "alerts.area.box": "Servidor",
 } satisfies Partial<Record<StringKey, string>>;

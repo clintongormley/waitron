@@ -13,7 +13,7 @@ export const galicianDiagnostics = {
   "diagnostics.no_matches": "Ningunha liña do rexistro coincide coa busca.",
   "diagnostics.load_error": "Non se puido cargar o rexistro.",
   "diagnostics.searched_since":
-    "Ata {limit} liñas coincidentes. Revisouse o rexistro ata as {time}.",
+    "Ata {limit} liñas coincidentes. Rexistro consultado desde: {time}.",
   "diagnostics.request_id": "Solicitude",
   "diagnostics.filter.level": "Nivel",
   "diagnostics.filter.error": "Erros",

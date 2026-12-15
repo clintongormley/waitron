@@ -55,19 +55,35 @@ const HOST_SILENT_AFTER_START: Words = {
 };
 
 /** Each receipt document by the variant that marks it, named as Find a bill and Orders name it. */
-const RECEIPT_DOCUMENTS: Readonly<Record<string, readonly [string, string, string]>> = {
-  receipt: ["Receipt", "El ticket", "El tiquet"],
-  receiptCorrection: ["Receipt correction", "La corrección de ticket", "La correcció de tiquet"],
-  receiptCancellation: ["Cancellation receipt", "El ticket de anulación", "El tiquet d’anul·lació"],
+const RECEIPT_DOCUMENTS: Readonly<Record<string, readonly [string, string, string, string]>> = {
+  receipt: ["Receipt", "El ticket", "El tiquet", "O tícket"],
+  receiptCorrection: [
+    "Receipt correction",
+    "La corrección de ticket",
+    "La correcció de tiquet",
+    "A corrección de tícket",
+  ],
+  receiptCancellation: [
+    "Cancellation receipt",
+    "El ticket de anulación",
+    "El tiquet d’anul·lació",
+    "O tícket de anulación",
+  ],
   receiptReplacement: [
     "Replacement receipt correction",
     "La corrección de ticket por sustitución",
     "La correcció de tiquet per substitució",
+    "A corrección de tícket por substitución",
   ],
-  receiptCredit: ["Credit of a receipt", "El abono de un ticket", "L’abonament d’un tiquet"],
+  receiptCredit: [
+    "Credit of a receipt",
+    "El abono de un ticket",
+    "L’abonament d’un tiquet",
+    "O abono dun tícket",
+  ],
 };
 
-const receiptVariants = (words: (en: string, es: string, ca: string) => Words) =>
+const receiptVariants = (words: (en: string, es: string, ca: string, gl: string) => Words) =>
   Object.fromEntries(
     Object.entries(RECEIPT_DOCUMENTS).map(([variant, names]) => [
       variant,
@@ -104,7 +120,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The box keeps failing at {job:job_name}. It keeps trying by itself.",
     es: "El servidor sigue fallando en {job:job_name}. Lo sigue intentando por sí solo.",
     "gl-ES":
-      "No servidor segue fallando {job:job_name}. O servidor téntao de novo automaticamente.",
+      "Segue fallando unha tarefa do servidor: {job:job_name}. O servidor téntao de novo automaticamente.",
   },
   "alert.source_unavailable": {
     en: "One of Waitron's checks could not run. It will try again in a minute.",
@@ -131,7 +147,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "{printer}, the printer of the default station {station}, has printed nothing since something sent to it got stuck. The default station cannot be closed: fix the printer, and until then read {station}'s tickets on its station screen or on the till's station view.",
     es: "La impresora {printer} de la estación predeterminada {station} no ha impreso nada desde que se atascó algo que se le envió. La estación predeterminada no se puede cerrar: arregla la impresora y, mientras tanto, consulta las comandas de {station} en su pantalla de estación o en la vista de estación del TPV.",
     "gl-ES":
-      "A impresora {printer} da estación predeterminada {station} non volveu imprimir desde que quedou un traballo atrancado. A estación predeterminada non se pode pechar. Repara a impresora. Mentres tanto, consulta os tíckets de {station} na pantalla da estación ou na vista da estación da caixa.",
+      "A impresora {printer} da estación predeterminada {station} non volveu imprimir desde que quedou un traballo atrancado. A estación predeterminada non se pode pechar. Repara a impresora. Mentres tanto, consulta os tíckets de {station} na pantalla da estación ou na vista da estación do punto de venda.",
     "ca-ES":
       "La impressora {printer} de l’estació predeterminada {station} no ha tornat a imprimir des que s’hi va encallar una feina. L’estació predeterminada no es pot tancar. Repara la impressora i, mentrestant, consulta les comandes de {station} a la pantalla de l’estació o a la vista d’estació de la caixa.",
     "ca-ES-valencia":
@@ -158,7 +174,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "Pass {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",
     es: "El pase {device} tiene platos pendientes y lleva más de tres minutos sin conectarse. Revísalo; mientras tanto, usa la vista de pase del TPV.",
     "gl-ES":
-      "O pase {device} ten pratos pendentes e leva máis de tres minutos sen se conectar. Revísao. Mentres tanto, usa a vista do pase da caixa.",
+      "O pase {device} ten pratos pendentes e leva máis de tres minutos sen se conectar. Revísao. Mentres tanto, usa a vista do pase do punto de venda.",
     "ca-ES":
       "El passe {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa’l. Mentrestant, fes servir la vista del passe de la caixa.",
     "ca-ES-valencia":
@@ -168,7 +184,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "Pass display (view only) {device} has dishes waiting and has not checked in for over three minutes. Check it; until then, use the till's Pass view.",
     es: "La pantalla de pase (solo lectura) {device} tiene platos pendientes y lleva más de tres minutos sin conectarse. Revísala; mientras tanto, usa la vista de pase del TPV.",
     "gl-ES":
-      "A pantalla do pase (só lectura) {device} ten pratos pendentes e leva máis de tres minutos sen se conectar. Revísaa. Mentres tanto, usa a vista do pase da caixa.",
+      "A pantalla do pase (só lectura) {device} ten pratos pendentes e leva máis de tres minutos sen se conectar. Revísaa. Mentres tanto, usa a vista do pase do punto de venda.",
     "ca-ES":
       "La pantalla del passe (només consulta) {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa-la. Mentrestant, fes servir la vista del passe de la caixa.",
     "ca-ES-valencia":
@@ -395,7 +411,7 @@ export const ALERT_MESSAGES: Readonly<
         en: "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
         es: "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
         "gl-ES":
-          "A copia no servidor de reserva non iniciou porque non se puido usar con seguridade a configuración deste servidor. As vendas continúan. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+          "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor. As vendas continúan. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
         "ca-ES":
           "La còpia al servidor en espera no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
         "ca-ES-valencia":
@@ -468,7 +484,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
     es: "Al servidor le quedan {freeBytes:bytes} de espacio en disco. Todo sigue funcionando, pero si se llena no se podrá guardar nada. Mira qué ocupa espacio en Estado del servidor.",
     "gl-ES":
-      "Ao servidor quédanlle {freeBytes:bytes} libres no disco. Todo segue funcionando. Se o disco enche, non se poderá gardar nada. «Estado do servidor» amosa que ocupa o espazo.",
+      "Ao servidor quédanlle {freeBytes:bytes} libres no disco. Todo segue funcionando. Se o disco se enche, non se poderá gardar nada. «Estado do servidor» amosa que ocupa o espazo.",
     "ca-ES":
       "Al servidor li queden {freeBytes:bytes} d’espai al disc. Tot continua funcionant, però si el disc s’omple no es podrà desar res. Pots veure què ocupa espai a Estat del servidor.",
     "ca-ES-valencia":
@@ -556,7 +572,7 @@ export const ALERT_MESSAGES: Readonly<
         en: "The box's clock was set from till {device}, confirmed by {person}: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
         es: "El reloj del servidor se puso con la hora de la caja {device}, confirmada por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
         "gl-ES":
-          "O reloxo do servidor púxose en hora coa da caixa {device}, confirmada por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
+          "O reloxo do servidor púxose en hora coa do punto de venda {device}, confirmada por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, despois: {after:minute}).",
         "ca-ES":
           "S’ha ajustat el rellotge del servidor amb l’hora de la caixa {device}, confirmada per {person}: {direction:clock_step_direction} {stepMs:duration} (abans: {before:minute}, després: {after:minute}).",
       },
@@ -678,13 +694,13 @@ export const ALERT_MESSAGES: Readonly<
     en: "The tax agency (AEAT) answered for an invoice record without a status Waitron recognises, said it already holds a record for this invoice and Waitron could not confirm it is this one, or gave no answer Waitron could be sure belongs to this record, so it is not known whether AEAT kept it. Waitron will send it again unless an earlier record on its chain is on hold. AEAT's message, if any: {mensaje} (code {codigo}).",
     es: "La AEAT ha respondido sobre un registro de facturación sin un estado que Waitron reconozca, ha dicho que ya tiene un registro para esta factura y Waitron no ha podido confirmar que sea este, o no ha dado ninguna respuesta que Waitron pueda asegurar que corresponde a este registro, así que no se sabe si la AEAT lo ha guardado. Waitron lo volverá a enviar salvo que esté en espera un registro anterior de su cadena. Mensaje de la AEAT, si lo hay: {mensaje} (código {codigo}).",
     "gl-ES":
-      "Non se sabe se a Axencia Tributaria (AEAT) gardou o rexistro de facturación. Pode que respondese cun estado que Waitron non recoñece, que indicase que xa ten un rexistro para esta factura que Waitron non puido confirmar como este mesmo, ou que non dese unha resposta que Waitron poida asociar con certeza a este rexistro. Waitron volverá envialo, agás se hai un rexistro anterior da cadea en espera. Mensaxe da AEAT, se a hai: {mensaje} (código {codigo}).",
+      "Non se sabe se a Axencia Tributaria (AEAT) gardou o rexistro de facturación. Pode que respondese cun estado que Waitron non recoñece, que indicase que xa ten un rexistro para esta factura que Waitron non puido confirmar como este mesmo, ou que non dese unha resposta que Waitron poida asociar con certeza a este rexistro. Waitron volverá envialo, agás se hai un rexistro anterior da cadea retido. Mensaxe da AEAT, se a hai: {mensaje} (código {codigo}).",
   },
   "fiscal.respuesta_descuadrada": {
     en: "The tax agency (AEAT) answered a submission with a different number of lines than the invoice records Waitron sent, so Waitron applied none of them and put each record back to be sent again, except any already on hold, which stayed on hold. The records sent and AEAT's lines are on Fiscal filing.",
     es: "La AEAT ha respondido a un envío con un número de líneas distinto del de registros de facturación que Waitron envió, así que Waitron no ha aplicado ninguna y ha vuelto a dejar cada registro pendiente de enviar, salvo los que ya estaban detenidos, que siguen detenidos. Los registros enviados y las líneas de la AEAT están en Remisión a la AEAT.",
     "gl-ES":
-      "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban en espera. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
+      "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
   },
   "fiscal.duplicado_anulado": {
     en: "The tax agency (AEAT) already holds this invoice record as cancelled. The record and AEAT's answer are on Fiscal filing.",
@@ -794,7 +810,7 @@ export const ALERT_MESSAGES: Readonly<
     en: "AEAT rejected {count} fiscal records in a row with code {codigo}. Waitron retries the first eligible stopped record hourly. An accept or a different refusal can restart sending. The records and AEAT's answers are on Fiscal filing.",
     es: "La AEAT ha rechazado {count} registros fiscales seguidos con el código {codigo}. Waitron reintenta cada hora el primer registro detenido que puede enviar. Una aceptación o un rechazo distinto puede reanudar el envío. Los registros y las respuestas de la AEAT están en Remisión a la AEAT.",
     "gl-ES":
-      "A AEAT rexeitou {count} rexistros fiscais seguidos co código {codigo}. Waitron tenta enviar cada hora o primeiro rexistro detido que se pode enviar. Unha aceptación ou un rexeitamento distinto pode retomar o envío. Os rexistros e as respostas están en «Envío á AEAT».",
+      "A AEAT rexeitou {count} rexistros fiscais seguidos co código {codigo}. Waitron tenta enviar cada hora o primeiro rexistro retido que se pode enviar. Unha aceptación ou un rexeitamento distinto pode retomar o envío. Os rexistros e as respostas están en «Envío á AEAT».",
   },
   "fiscal.awaiting_certificate": {
     en: "Fiscal records are waiting because no AEAT certificate is installed. Install it in Venue settings.",
@@ -941,12 +957,12 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_correction.unfinished": {
     en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
     es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
-    "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nunha caixa, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
+    "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "invoice_correction.filing_refused": {
     en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
     es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
-    "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nunha caixa, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
+    "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "route.dish_not_sent": {
     en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
@@ -1001,34 +1017,35 @@ export const ALERT_MESSAGES: Readonly<
     en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}. Its receipt was issued when the day closed.",
     es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}. Su ticket se emitió al cerrar el día.",
     "gl-ES":
-      "Cobráronse {amount:money} de máis na mesa {table} ({billLabel:bill_label}). O tícket emitiuse no peche da xornada.",
+      "Cobráronse {amount:money} de máis na {billLabel:bill_label} de {table}. O tícket emitiuse no peche da xornada.",
   },
   "bill.refund_due_open": {
     en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}.",
     es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}.",
-    "gl-ES": "Cobráronse {amount:money} de máis na mesa {table} ({billLabel:bill_label}).",
+    "gl-ES": "Cobráronse {amount:money} de máis na {billLabel:bill_label} de {table}.",
   },
   "drawer.close_overdue": {
     en: "The drawer “{drawer}” needs a close. Choose Close drawer on its till.",
     es: "Falta cerrar el cajón «{drawer}». Elige Cerrar cajón en su TPV.",
-    "gl-ES": "O caixón «{drawer}» precisa un peche. Escolle «Pecha o caixón» na súa caixa.",
+    "gl-ES":
+      "O caixón «{drawer}» precisa un peche. Escolle «Pecha o caixón» no seu punto de venda.",
   },
   "drawer.close_overdue_unassigned": {
     en: "The drawer “{drawer}” needs a close. In Devices, assign it to a till so staff can close it.",
     es: "Falta cerrar el cajón «{drawer}». En Dispositivos, asígnalo a un TPV para que el personal pueda cerrarlo.",
     "gl-ES":
-      "O caixón «{drawer}» precisa un peche. Asígnao a unha caixa en «Dispositivos» para que o persoal poida pechalo.",
+      "O caixón «{drawer}» precisa un peche. Asígnao a un punto de venda en «Dispositivos» para que o persoal poida pechalo.",
   },
   "printer.jobs_waiting": {
     en: "{count:count} print jobs are stuck at “{printer}”.",
     es: "{count:count} trabajos de impresión atascados en «{printer}».",
-    "gl-ES": "{count:count} traballos de impresión atascados en «{printer}».",
+    "gl-ES": "{count:count} traballos de impresión atrancados en «{printer}».",
     "ca-ES": "Treballs d’impressió encallats a «{printer}»: {count:count}.",
     one: {
       param: "count",
       en: "1 print job is stuck at “{printer}”.",
       es: "1 trabajo de impresión atascado en «{printer}».",
-      "gl-ES": "1 traballo de impresión atascado en «{printer}».",
+      "gl-ES": "1 traballo de impresión atrancado en «{printer}».",
       "ca-ES": "1 treball d’impressió encallat a «{printer}».",
     },
   },
@@ -1036,9 +1053,10 @@ export const ALERT_MESSAGES: Readonly<
     en: "Full invoice {invoice} has not reached its customer: it has not been emailed or printed.",
     es: "La factura completa {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
     "gl-ES":
-      "A factura completa {invoice} non chegou ao cliente. Fallou o último intento de enviala ou imprimila.",
+      "A factura completa {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
     variants: {
-      ...receiptVariants((en, es, ca) => ({
+      ...receiptVariants((en, es, ca, gl) => ({
+        "gl-ES": `${gl} {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.`,
         en: `${en} {invoice} has not reached its customer: it has not been emailed or printed.`,
         es: `${es} {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.`,
         "ca-ES": `${ca} {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.`,
@@ -1049,21 +1067,21 @@ export const ALERT_MESSAGES: Readonly<
         en: "Invoice correction {invoice} has not reached its customer: it has not been emailed or printed.",
         es: "La corrección de factura {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
         "gl-ES":
-          "A factura rectificativa {invoice} non chegou ao cliente. Fallou o último intento de enviala ou imprimila.",
+          "A factura rectificativa {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
       replacement: {
         mode: "replace",
         en: "Replacement invoice correction {invoice} has not reached its customer: it has not been emailed or printed.",
         es: "La corrección de factura por sustitución {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
         "gl-ES":
-          "A factura rectificativa por substitución {invoice} non chegou ao cliente. Fallou o último intento de enviala ou imprimila.",
+          "A factura rectificativa por substitución {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
       cancellation: {
         mode: "replace",
         en: "Cancellation invoice {invoice} has not reached its customer: it has not been emailed or printed.",
         es: "La factura de anulación {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
         "gl-ES":
-          "A factura de anulación {invoice} non chegou ao cliente. Fallou o último intento de enviala ou imprimila.",
+          "A factura de anulación {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
     },
   },
@@ -1073,7 +1091,8 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "Pode que a factura completa {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
     variants: {
-      ...receiptVariants((en, es, ca) => ({
+      ...receiptVariants((en, es, ca, gl) => ({
+        "gl-ES": `Pode que ${lowerFirst(gl)} {invoice} non chegase ao cliente.`,
         en: `${en} {invoice} may not have reached its customer.`,
         es: `Puede que ${lowerFirst(es)} {invoice} no haya llegado a su cliente.`,
         "ca-ES": `Pot ser que ${lowerFirst(ca)} {invoice} no hagi arribat al client.`,
@@ -1193,28 +1212,28 @@ export const ALERT_MESSAGES: Readonly<
     en: "Full invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open the order on the till.",
     es: "La factura completa {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, abre el pedido en el TPV.",
     "gl-ES":
-      "A factura completa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, abre o pedido na caixa.",
+      "A factura completa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, abre o pedido no punto de venda.",
     variants: {
       corrective: {
         mode: "replace",
         en: "Invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
         es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
         "gl-ES":
-          "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nunha caixa.",
+          "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
       replacement: {
         mode: "replace",
         en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
         es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
         "gl-ES":
-          "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nunha caixa.",
+          "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
       cancellation: {
         mode: "replace",
         en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
         es: "La factura de anulación {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
         "gl-ES":
-          "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nunha caixa.",
+          "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
     },
   },
@@ -1232,7 +1251,7 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per a evitar interrupcions en la caixa.",
     "gl-ES":
-      "Ao lector de tarxetas «{reader}» quédalle pouca batería ({percent:percent}). Cárgao para evitar interrupcións na caixa.",
+      "Ao lector de tarxetas «{reader}» quédalle pouca batería ({percent:percent}). Cárgao para evitar interrupcións no punto de venda.",
   },
   "reader.status_unavailable": {
     en: "Waitron could not check card reader “{reader}”.",
@@ -1317,7 +1336,7 @@ export const ALERT_WORDS: Readonly<
         en: "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
         es: "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
         "gl-ES":
-          "A copia continua non iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
+          "A copia continua non se iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
         "ca-ES":
           "La còpia contínua no s’ha iniciat perquè aquesta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
         "ca-ES-valencia":
@@ -1328,7 +1347,7 @@ export const ALERT_WORDS: Readonly<
       en: "The continuous copy has not started because its settings could not be used safely.",
       es: "La copia continua no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
       "gl-ES":
-        "A copia continua non iniciou porque non se puideron usar con seguridade os seus axustes.",
+        "A copia continua non se iniciou porque non se puideron usar con seguridade os seus axustes.",
       "ca-ES":
         "La còpia contínua no s’ha iniciat perquè no s’han pogut fer servir els seus ajustos amb seguretat.",
     },
@@ -1706,7 +1725,7 @@ export const ALERT_WORDS: Readonly<
         en: "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
         es: "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
         "gl-ES":
-          "O reloxo do servidor cambiou de golpe e non se pode comprobar a hora por internet. Os cobramentos están en pausa. O servidor agarda a que se conecten caixas ou terminais que coincidan coa súa hora ({agreed} de 2 polo de agora). Confirmará a hora por si só en canto coincidan dous ou en canto o seu servizo de hora contacte cun servidor de hora por internet.",
+          "O reloxo do servidor cambiou de golpe e non se pode comprobar a hora por internet. Os cobramentos están en pausa. O servidor agarda a que se conecten dispositivos que coincidan coa súa hora ({agreed} de 2 polo de agora). Confirmará a hora por si só en canto coincidan dous ou en canto o seu servizo de hora contacte cun servidor de hora por internet.",
         "ca-ES":
           "El rellotge del servidor ha canviat de cop i el servidor no pot comprovar l’hora per internet. Per això, no accepta cobraments. El servidor espera que es connectin caixes o dispositius de mà i que coincideixin amb la seva hora ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincideixin dos dispositius o quan el servei d’hora contacti amb un servidor d’hora per internet.",
         "ca-ES-valencia":
@@ -1726,7 +1745,7 @@ export const ALERT_WORDS: Readonly<
         en: "This version of Waitron has a new software producer, so the box opens a new fiscal installation, with new invoice numbers, as soon as its time is confirmed. Until then it is not taking payments. It confirms by itself once its time service reaches a time server over the internet; tills and handhelds agreeing with its time are not enough for this.",
         es: "Esta versión de Waitron tiene un productor del software nuevo, así que el servidor abre una nueva instalación fiscal, con una numeración de facturas nueva, en cuanto se confirme su hora. Hasta entonces no acepta cobros. La confirma por sí solo en cuanto su servicio de hora contacta con un servidor de hora por internet; para esto no basta con que las cajas o terminales coincidan con su hora.",
         "gl-ES":
-          "Cambiou o produtor do programa nesta versión de Waitron. O servidor abrirá unha nova instalación fiscal cunha numeración de facturas nova en canto se confirme a súa hora. Os cobramentos están en pausa mentres tanto. O servidor confirmará a hora por si só en canto o seu servizo de hora contacte cun servidor de hora por internet. Que coincidan as horas das caixas ou dos terminais non abonda.",
+          "Cambiou o produtor do programa nesta versión de Waitron. O servidor abrirá unha nova instalación fiscal cunha numeración de facturas nova en canto se confirme a súa hora. Os cobramentos están en pausa mentres tanto. O servidor confirmará a hora por si só en canto o seu servizo de hora contacte cun servidor de hora por internet. Que coincidan as horas dos dispositivos non abonda.",
         "ca-ES":
           "El productor del programari d’aquesta versió de Waitron ha canviat. Quan es confirmi l’hora, el servidor obrirà una instal·lació fiscal nova amb una numeració nova per a les factures. Fins aleshores no accepta cobraments. Confirmarà l’hora tot sol quan el servei d’hora contacti amb un servidor d’hora per internet. Que l’hora coincideixi amb la de les caixes i els dispositius de mà no és suficient.",
         "ca-ES-valencia":
@@ -1737,7 +1756,7 @@ export const ALERT_WORDS: Readonly<
       en: "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
       es: "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
       "gl-ES":
-        "O servidor aínda non confirmou a súa hora desde que arrancou. Os cobramentos están en pausa. O servidor agarda a que se conecten caixas ou terminais que coincidan coa súa hora ({agreed} de 2 polo de agora). Confirmará a hora por si só en canto coincidan dous ou en canto o seu servizo de hora contacte cun servidor de hora por internet.",
+        "O servidor aínda non confirmou a súa hora desde que arrancou. Os cobramentos están en pausa. O servidor agarda a que se conecten dispositivos que coincidan coa súa hora ({agreed} de 2 polo de agora). Confirmará a hora por si só en canto coincidan dous ou en canto o seu servizo de hora contacte cun servidor de hora por internet.",
       "ca-ES":
         "El servidor encara no ha confirmat l’hora des que s’ha engegat. Per això, no accepta cobraments. El servidor espera que es connectin caixes o dispositius de mà i que coincideixin amb la seva hora ({agreed} de 2 fins ara). La confirmarà tot sol quan hi coincideixin dos dispositius o quan el servei d’hora contacti amb un servidor d’hora per internet.",
       "ca-ES-valencia":

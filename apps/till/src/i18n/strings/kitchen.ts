@@ -385,7 +385,7 @@ export const galicianKitchen = {
   "station.pick": "Estación",
   "station.print_problem": "Problema de impresión",
   "station.printer_down":
-    "A impresora {name} non imprimiu nada desde que se atascou un traballo enviado ás {time}. Os pedidos seguen aparecendo aquí.",
+    "A impresora {name} non imprimiu nada desde que se atrancou un traballo enviado ás {time}. Os pedidos seguen aparecendo aquí.",
   "station.reprint": "Volve imprimir",
   "station.stale": "Sen actualizacións desde as {time}, {ago}",
   "station.state.preparing": "En preparación",

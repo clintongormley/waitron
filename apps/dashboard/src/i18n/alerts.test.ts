@@ -82,8 +82,8 @@ it.each([
   ],
   [
     "gl-ES",
-    "1 traballo de impresión atascado en «Epson».",
-    "2 traballos de impresión atascados en «Epson».",
+    "1 traballo de impresión atrancado en «Epson».",
+    "2 traballos de impresión atrancados en «Epson».",
   ],
 ])("agrees with one and several waiting print jobs in %s", (locale, one, several) => {
   expect(alertMessage("printer.jobs_waiting", { count: 1, printer: "Epson" }, locale)).toBe(one);
@@ -557,6 +557,8 @@ it.each([
     "invoice_delivery.failed",
     "receiptCredit",
     {
+      "gl-ES":
+        "O abono dun tícket T1/4 non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       en: "Credit of a receipt T1/4 has not reached its customer: it has not been emailed or printed.",
       es: "El abono de un ticket T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
       "ca-ES":
@@ -610,6 +612,7 @@ it.each([
     "invoice_delivery.uncertain",
     "receiptCredit",
     {
+      "gl-ES": "Pode que o abono dun tícket T1/4 non chegase ao cliente.",
       en: "Credit of a receipt T1/4 may not have reached its customer.",
       es: "Puede que el abono de un ticket T1/4 no haya llegado a su cliente.",
       "ca-ES": "Pot ser que l’abonament d’un tiquet T1/4 no hagi arribat al client.",

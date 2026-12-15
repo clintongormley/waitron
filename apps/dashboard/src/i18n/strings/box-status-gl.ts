@@ -1,9 +1,10 @@
 import type { StringKey } from "../strings.js";
+import { galicianBackups } from "./backups-gl.js";
 import { galicianServers } from "./servers-gl.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 import { galicianUsersAndAccessRoles } from "./users-and-access-roles-gl.js";
 
-const checkThisDevice = "Comproba coa hora deste dispositivo";
+const checkThisDevice = "Compara coa hora deste dispositivo";
 const retryNow = "Téntao de novo agora";
 
 export const galicianBoxStatus = {
@@ -129,7 +130,7 @@ export const galicianBoxStatus = {
   "box_status.retry": retryNow,
   "box_status.retry_help_label": `Que fai «${retryNow}»`,
   "box_status.retry_help":
-    "Volve tentar enviar os rexistros pendentes tras un envío errado. É posible que aínda deban agardar antes de enviarse. Os rexistros que están retidos seguen retidos.",
+    "Volve tentar enviar os rexistros pendentes despois dun envío que fallou. É posible que aínda deban agardar antes de enviarse. Os rexistros que están retidos seguen retidos.",
   "box_status.retry_help_guide": "Máis información sobre como volver tentar o envío",
   "box_status.retried":
     "Volverase tentar o envío de {count} rexistros en canto a Axencia Tributaria permita o seguinte envío.",
@@ -139,7 +140,7 @@ export const galicianBoxStatus = {
   "box_status.retry_awaiting_certificate":
     "Non se pode enviar nada ata que se instale o certificado da Axencia Tributaria.",
   "box_status.bucket.off": "Sen configurar",
-  "box_status.bucket.starting": "Iniciándose",
+  "box_status.bucket.starting": galicianBackups["stream.state.opening"],
   "box_status.bucket.ok": "Ao día",
   "box_status.bucket.behind": "{minutes}\u00a0min de atraso",
   "box_status.bucket.not_copying": "Non se está a facer a copia",
@@ -166,12 +167,12 @@ export const galicianBoxStatus = {
   "box_status.clock.waiting_identity_change":
     "O novo produtor do programa precisa unha nova instalación fiscal, que se abrirá cando se confirme a hora do servidor. Ata entón, os cobramentos están en pausa. O reloxo do servidor marca {boxAt}.",
   "box_status.clock.waiting_host_silent":
-    "O servidor non pode consultar a hora por internet porque o servizo de hora non responde. Por iso queda á espera cada vez que arranca.",
+    "O servidor non pode consultar a hora por internet porque o compoñente que a le non responde. Por iso queda á espera cada vez que arranca.",
   "box_status.clock.waiting_host_silent_jumped":
-    "O servidor non pode consultar a hora por internet porque o servizo de hora non responde. Waitron non pode corrixir o reloxo ata que o servizo responda.",
+    "O servidor non pode consultar a hora por internet porque o compoñente que a le non responde. Waitron non pode corrixir o reloxo ata que ese compoñente responda.",
   "box_status.clock.confirm": "A data e a hora son correctas",
   "box_status.clock.confirm_help": `Confirma a data e a hora só se coinciden coas dun reloxo de confianza. Se non coinciden, escolle «${checkThisDevice}».`,
-  "box_status.clock.confirm_help_host_silent": `Confirma a data e a hora só se coinciden coas dun reloxo de confianza. Para comparalas, escolle «${checkThisDevice}». Se non coinciden, o servidor non pode corrixir o reloxo mentres o servizo de hora non responda e os cobramentos seguen en pausa.`,
+  "box_status.clock.confirm_help_host_silent": `Confirma a data e a hora só se coinciden coas dun reloxo de confianza. Para comparalas, escolle «${checkThisDevice}». Se non coinciden, o servidor non pode corrixir o reloxo mentres o compoñente que le a hora non responda e os cobramentos seguen en pausa.`,
   "box_status.clock.confirm_refused_stale":
     "O reloxo do servidor cambiou mentres se enviaba a confirmación.",
   "box_status.clock.confirm_refused_moved": "A hora do servidor cambiou desde que se amosou aquí.",
@@ -184,7 +185,7 @@ export const galicianBoxStatus = {
   "box_status.clock.admin.differ":
     "O servidor non puido comprobar que a diferenza entre o seu reloxo e o deste dispositivo sexa como máximo dun minuto.",
   "box_status.clock.admin.differ_host_silent":
-    "O servidor non puido comprobar que a diferenza entre o seu reloxo e o deste dispositivo sexa como máximo dun minuto. Non se pode corrixir a hora ata que responda o servizo de hora. Os cobramentos seguen en pausa.",
+    "O servidor non puido comprobar que a diferenza entre o seu reloxo e o deste dispositivo sexa como máximo dun minuto. Non se pode corrixir a hora ata que responda o compoñente que le a hora. Os cobramentos seguen en pausa.",
   "box_status.clock.admin.set.question":
     "O reloxo do servidor marca {box}. O teu dispositivo marca {device}. Queres usar a hora do teu dispositivo?",
   "box_status.clock.admin.set.confirm": "Usa esta hora",
@@ -286,7 +287,7 @@ export const galicianBoxStatus = {
   "box_status.restart.title": "Reinicia o servidor",
   "box_status.restart.question": "Queres reiniciar o servidor?",
   "box_status.restart.what":
-    "Waitron reiníciase no servidor. Os terminais de venda deixan de vender ata que o servidor volva estar listo.",
+    "Waitron reiníciase no servidor. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart.stop": galicianServers["servers.handover_stop"],
   "box_status.restart.confirm": "Reinicia",
   "box_status.restart.done":
@@ -295,7 +296,7 @@ export const galicianBoxStatus = {
     "Este servidor só garda unha copia de só lectura doutro servidor e non se pode reiniciar desde aquí.",
   "box_status.restart_help_label": "Cando reiniciar o servidor",
   "box_status.restart_help":
-    "Reiníciao cando o indique un aviso. Os terminais de venda deixan de vender ata que o servidor volva estar listo.",
+    "Reiníciao cando o indique un aviso. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart_help_guide": "Máis información sobre como reiniciar o servidor",
   "box_status.fillers": `Escolle cantas copias queres conservar en «${galicianSignInAndShell["nav.backup"]}». As antigas só se eliminan despois de gardar unha nova ou antes dunha copia se falta espazo. Isto non libera espazo de inmediato se o disco está cheo. Sae sen cambios para deter a operación. Conserva a base de datos, a chave de cifrado e as copias gardadas.`,
   "box_status.checks_unavailable":
