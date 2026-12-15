@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, mount as mountHost } from "../test-helpers.js";
 import { englishRecipientLabels as labels } from "../../test/invoice-recipient-labels.js";
+import type { WtCombobox } from "./wt-combobox.js";
 import "./wt-invoice-recipient-fields.js";
 import type { WtInvoiceRecipientFields } from "./wt-invoice-recipient-fields.js";
 
@@ -163,11 +164,10 @@ it("keeps the chosen send when given an equal but new printer list", async () =>
   expect(el.check()?.send).toEqual({ by: "email", address: "ana@example.com" });
 });
 
+const printerField = (el: WtInvoiceRecipientFields) =>
+  el.querySelector<WtCombobox>("[name=printer]")!;
+
 it("shows each printer's grey paper, and redraws when only the paper changes", async () => {
-  const printerField = (el: WtInvoiceRecipientFields) =>
-    el.querySelector<HTMLElement & { options: { value: string; trailing?: string }[] }>(
-      "[name=printer]",
-    )!;
   const el = await mount({
     send: { by: "print", printer: "office" },
     printers: [{ value: "office", label: "Office HP", trailing: "A4" }],
@@ -179,6 +179,69 @@ it("shows each printer's grey paper, and redraws when only the paper changes", a
     label: "Office HP",
     trailing: "receipt paper",
   });
+});
+
+it("keeps the opener's printer order even when it differs from alphabetical order", async () => {
+  const el = await mount({
+    send: { by: "print", printer: "a4" },
+    printers: [
+      { value: "a4", label: "Office", group: "A4 printers", trailing: "A4" },
+      { value: "annex", label: "Annex", group: "A4 printers", trailing: "A4" },
+    ],
+  });
+  const field = printerField(el);
+  await field.updateComplete;
+  field.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.click();
+  await field.updateComplete;
+  const rows = field.shadowRoot!.querySelectorAll('[role="option"] .option-label');
+  expect([...rows].map((row) => row.textContent!.trim())).toEqual(["Office", "Annex"]);
+});
+
+it("refreshes a renamed printer without changing the selected printer", async () => {
+  const el = await mount({ send: { by: "print", printer: "office" } });
+  expect(printerField(el).options.map((row) => row.label)).toEqual([
+    "Office HP (A4)",
+    "Receipt printer",
+  ]);
+
+  el.printers = [
+    { value: "office", label: "Upstairs HP (A4)" },
+    { value: "receipt", label: "Receipt printer" },
+  ];
+  await el.updateComplete;
+  expect(printerField(el).options.map((row) => row.label)).toEqual([
+    "Upstairs HP (A4)",
+    "Receipt printer",
+  ]);
+  expect(printerField(el).value).toBe("office");
+});
+
+it("refreshes the device caption when it is the only change to a receipt printer", async () => {
+  const bar = {
+    value: "bar",
+    label: "Bar",
+    group: "Receipt printers",
+    trailing: "receipt paper",
+  };
+  const el = await mount({
+    send: { by: "print", printer: "bar" },
+    printers: [{ ...bar, description: "This device's receipt printer" }],
+  });
+  expect(printerField(el).options[0]?.description).toBe("This device's receipt printer");
+
+  el.printers = [{ ...bar, description: "This device's invoice printer" }];
+  await el.updateComplete;
+  expect(printerField(el).options[0]?.description).toBe("This device's invoice printer");
+  expect(printerField(el).value).toBe("bar");
+});
+
+it("shows a refusal on Printer only when the box names that field", async () => {
+  const el = await mount({ refusalField: "legalName", refusal: "The customer name is missing." });
+  expect(printerField(el).error).toBe("");
+  el.refusalField = "printer";
+  el.refusal = "The printer is unavailable.";
+  await el.updateComplete;
+  expect(printerField(el).error).toBe("The printer is unavailable.");
 });
 
 it("stays quiet when given a new empty printer list with nothing offered", async () => {
