@@ -6321,7 +6321,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     dialog(el)!.takesManualCard = false;
 
     await expect.poll(() => location.pathname).toBe(sharePath);
-    expect(deviceSheet(el)?.shadowRoot!.querySelector("till-equipment-scanner")).toBeNull();
+    await expect
+      .poll(() => deviceSheet(el)?.shadowRoot!.querySelector("till-equipment-scanner"))
+      .toBeNull();
     expect(inDialog(el, "[data-pay-card-ask]")).toBeNull();
   });
 
