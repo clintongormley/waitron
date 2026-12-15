@@ -2560,19 +2560,18 @@ export class TillApp extends LitElement {
     string,
     { dialogId: number; shown: PendingBillPayment["shown"]; readerStop?: BillReaderStop }
   >();
-  readonly #payResults = this.#makePaymentResults();
-  #makePaymentResults() {
-    const app = this;
+  readonly #payResults = this.#createPaymentResults(this);
+  #createPaymentResults(app: TillApp) {
     return new BillPaymentResults({
-      api: () => this.api,
-      live: () => this.#live,
-      shadowRoot: () => this.shadowRoot,
-      handheldMode: () => this.handheldMode,
-      activeTabId: () => this.activeTabId,
-      partyBills: () => this.partyBills,
-      paymentsOut: this.#paymentsOut,
-      unansweredPayments: this.#unansweredPayments,
-      unknownCardOutcome: this.#unknownCardOutcome,
+      api: () => app.api,
+      live: () => app.#live,
+      shadowRoot: () => app.shadowRoot,
+      handheldMode: () => app.handheldMode,
+      activeTabId: () => app.activeTabId,
+      partyBills: () => app.partyBills,
+      paymentsOut: app.#paymentsOut,
+      unansweredPayments: app.#unansweredPayments,
+      unknownCardOutcome: app.#unknownCardOutcome,
       get billPaying() {
         return app.billPaying;
       },
@@ -2585,19 +2584,19 @@ export class TillApp extends LitElement {
       set billGone(value) {
         app.billGone = value;
       },
-      setBillBalance: (value) => (this.billBalance = value),
-      setCaptureWarning: (value) => (this.captureWarning = value),
-      setNfcNotice: (value) => (this.nfcNotice = value),
-      billPayingNow: (...args) => this.#billPayingNow(...args),
-      hasLeftOrder: (...args) => this.#hasLeftOrder(...args),
-      rereadPayingOrder: (...args) => this.#rereadPayingOrder(...args),
-      rereadWaitingFor: (...args) => this.#rereadWaitingFor(...args),
-      showCounterPaid: (...args) => this.#showCounterPaid(...args),
-      showPaidTicket: (...args) => this.#showPaidTicket(...args),
-      showSettledTicket: (...args) => this.#showSettledTicket(...args),
-      seen: (...args) => this.#tableTip.seen(...args),
-      printOwedReceipt: (...args) => this.#documentDelivery.printOwedReceipt(...args),
-      switchToBill: (...args) => this.#billNavigation.switchToBill(...args),
+      setBillBalance: (value) => (app.billBalance = value),
+      setCaptureWarning: (value) => (app.captureWarning = value),
+      setNfcNotice: (value) => (app.nfcNotice = value),
+      billPayingNow: (...args) => app.#billPayingNow(...args),
+      hasLeftOrder: (...args) => app.#hasLeftOrder(...args),
+      rereadPayingOrder: (...args) => app.#rereadPayingOrder(...args),
+      rereadWaitingFor: (...args) => app.#rereadWaitingFor(...args),
+      showCounterPaid: (...args) => app.#showCounterPaid(...args),
+      showPaidTicket: (...args) => app.#showPaidTicket(...args),
+      showSettledTicket: (...args) => app.#showSettledTicket(...args),
+      seen: (...args) => app.#tableTip.seen(...args),
+      printOwedReceipt: (...args) => app.#documentDelivery.printOwedReceipt(...args),
+      switchToBill: (...args) => app.#billNavigation.switchToBill(...args),
     });
   }
 
