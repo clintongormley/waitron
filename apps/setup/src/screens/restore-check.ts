@@ -63,8 +63,11 @@ interface Draft {
   oldBoxGone: boolean;
   otherKey: string;
 }
+/** What unsaved changes compare; the replacement's answer itself is the prompt's. */
+type Answers = Draft & { successorGone: boolean };
 const empty = (): Draft => ({ ticks: new Set(), oldBoxGone: false, otherKey: "" });
-const sameDraft = (a: Draft, b: Draft) =>
+const sameAnswers = (a: Answers, b: Answers) =>
+  a.successorGone === b.successorGone &&
   a.oldBoxGone === b.oldBoxGone &&
   a.otherKey === b.otherKey &&
   a.ticks.size === b.ticks.size &&
@@ -135,7 +138,7 @@ export class SetupRestoreCheck extends LitElement {
 
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
-  #scope?: DraftScope<Draft>;
+  #scope?: DraftScope<Answers>;
   /** Read once per backup: it reads every invoice this browser kept, and keeps its own state. */
   #evidence: HTMLElement | null = null;
   #baseline = empty();
@@ -167,27 +170,35 @@ export class SetupRestoreCheck extends LitElement {
     if (!this.isConnected || this.#scope) return;
     this.#scope = draftScopeFor(this, {
       id: this,
-      current: () => this.draft,
+      current: () => ({ ...this.draft, successorGone: this.#oldBoxPrompt.successorGone }),
       snapshot: (draft) => ({ ...draft, ticks: new Set(draft.ticks) }),
-      equal: sameDraft,
-      restore: (draft) => {
-        this.draft = { ...draft, ticks: new Set(draft.ticks) };
+      equal: sameAnswers,
+      restore: ({ ticks, oldBoxGone, otherKey }) => {
+        this.draft = { ticks: new Set(ticks), oldBoxGone, otherKey };
+        this.#oldBoxPrompt.forgetSuccessor();
         this.shadowRoot?.querySelector("wt-master-key-input")?.clear();
         this.feedback.reset();
       },
     }).scope;
-    this.#scope.commit(this.#baseline);
+    this.#commitBaseline();
+  }
+
+  /** No starting point holds the replacement's answer: every review asks for it again. */
+  #commitBaseline(): void {
+    this.#scope?.commit({ ...this.#baseline, successorGone: false });
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
-    if (changed.has("preview"))
+    if (changed.has("preview")) {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
+      this.#oldBoxPrompt.review(this.preview, { focusQuestion: false });
+    }
     // The person ticked these before the refused send, so coming back changes nothing of theirs.
     if (changed.has("kept") && this.kept) {
       this.draft = { ...this.draft, ticks: new Set(TICKS) };
       this.#baseline = this.draft;
-      this.#scope?.commit(this.#baseline);
+      this.#commitBaseline();
     }
     if (this.#evidence && "locale" in this.#evidence)
       Object.assign(this.#evidence, { locale: currentLocale() });
@@ -249,7 +260,12 @@ export class SetupRestoreCheck extends LitElement {
 
   #invalidCount(): number {
     if (!this.feedback.attempted) return 0;
-    return this.#missingTicks.length + Number(this.#oldBoxMarked) + Number(this.#keyMissing);
+    return (
+      this.#missingTicks.length +
+      Number(this.#oldBoxMarked) +
+      Number(this.#oldBoxPrompt.successorInvalid) +
+      Number(this.#keyMissing)
+    );
   }
 
   #pressRestore(preview: RestorablePreview): void {
@@ -306,7 +322,7 @@ export class SetupRestoreCheck extends LitElement {
       confirmed = true;
       this.dispatchEvent(
         new CustomEvent<RestoreCheckConfirmedDetail>("restore-check-confirmed", {
-          detail: { credentials, oldBoxGone },
+          detail: { credentials: this.#oldBoxPrompt.credentials(credentials), oldBoxGone },
           bubbles: true,
           composed: true,
         }),
@@ -452,6 +468,10 @@ export class SetupRestoreCheck extends LitElement {
         invalid: this.#oldBoxMarked,
         onChange: (checked) => this.#edit({ oldBoxGone: checked }),
       })}
+      ${this.#oldBoxPrompt.successorQuestion(() =>
+        // A new set stops a press whose old-box check is pending, as changing any other tick does.
+        this.#edit({ ticks: new Set(this.draft.ticks) }),
+      )}
       <wt-form-actions .error=${bottom}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore.back")}</wt-button

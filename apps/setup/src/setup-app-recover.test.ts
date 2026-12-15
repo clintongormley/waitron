@@ -649,6 +649,63 @@ it("a send refused because the old box wrote meanwhile returns to the check page
   await expect.poll(() => app.shadowRoot!.querySelector("[data-test=screen-restore]")).toBeNull();
 });
 
+it.each([
+  ["that it names", "b1111111-0000-4000-8000-000000000002"],
+  ["that it cannot name", null],
+])(
+  "a send refused because a replacement %s was not confirmed off returns to the check page with the question, unanswered at every review",
+  async (_, successorNodeId) => {
+    const { app, form, api } = await mountFileRestore();
+    const refusal = { code: "restore.successor_unconfirmed", params: { successorNodeId } };
+    api.restore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    api.previewRestore.mockImplementation(async () =>
+      structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId }),
+    );
+    const tickOf = () =>
+      checkPage(app)?.shadowRoot!.querySelector<HTMLInputElement>("[data-test=successor-gone]") ??
+      null;
+    const press = () =>
+      checkPage(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+    await expect.poll(tickOf).not.toBeNull();
+    const first = checkPage(app)!;
+    expect(checkTicks(first)).toEqual([true, true, true]);
+    expect(tickOf()!.checked).toBe(false);
+    expect(first.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
+    expect(await checkBottom(first)).toBe("Request unsuccessful, please try again.");
+    press();
+    await first.updateComplete;
+    expect(await checkBottom(first)).toBe("1 field is not valid.");
+    expect(api.restore).toHaveBeenCalledOnce();
+
+    tickOf()!.click();
+    await first.updateComplete;
+    press();
+    await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+    await expect.poll(() => checkPage(app) !== null && checkPage(app) !== first).toBe(true);
+    await expect.poll(tickOf).not.toBeNull();
+    const second = checkPage(app)!;
+    expect(checkTicks(second)).toEqual([true, true, true]);
+    expect(tickOf()!.checked).toBe(false);
+
+    tickOf()!.click();
+    await second.updateComplete;
+    press();
+    await expect.poll(() => api.restore.mock.calls.length).toBe(3);
+    const context = {
+      selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+      oldBoxGone: true,
+      soleRecovery: true,
+    };
+    expect(
+      api.restore.mock.calls.map(
+        (call) => (call[4] as { recoveryContext: unknown }).recoveryContext,
+      ),
+    ).toEqual([context, { ...context, successorGone: true }, { ...context, successorGone: true }]);
+  },
+);
+
 it("a send refused at the minute returns to the check page with its words", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore.mockRejectedValueOnce({

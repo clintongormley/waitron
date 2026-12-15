@@ -188,38 +188,6 @@ describe("SetupRestoreScreen", () => {
     },
   );
 
-  it("asks separately about the replacement and forgets the answer on another review", async () => {
-    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-    await fill(el, { file: true, masterKey: true, acknowledge: true });
-    const preview = {
-      ...REVIEWED_PREVIEW,
-      successorNodeId: "b1111111-0000-4000-8000-000000000002",
-    };
-    await reviewBackup(el, preview);
-    const sent: RestoreRequestDetail[] = [];
-    host.addEventListener("restore-requested", (event) => {
-      sent.push((event as CustomEvent<{ request: RestoreRequestDetail }>).detail.request);
-    });
-    const tick = () => q<HTMLInputElement>(el, "[data-test=successor-gone]")!;
-    expect(q(el, "#successor-reason")?.textContent).toContain("loses all later work");
-    expect(tick().labels![0]!.textContent).toContain("B111 1111");
-    expect(tick().required).toBe(true);
-    q(el, "[data-test=restore]")!.click();
-    await el.updateComplete;
-    expect(sent).toHaveLength(0);
-    expect(tick().getAttribute("aria-invalid")).toBe("true");
-    tick().click();
-    await el.updateComplete;
-    q(el, "[data-test=restore]")!.click();
-    expect(sent[0]?.recoveryContext).toMatchObject({ successorGone: true });
-    const unnamed = { ...preview, successorNodeId: null };
-    await reviewBackup(el, unnamed);
-    expect(tick().checked).toBe(false);
-    expect(tick().labels![0]!.textContent).toContain(
-      "The replacement box is switched off for good.",
-    );
-  });
-
   it("has no environment field and sends none", async () => {
     const previews: Record<string, unknown>[] = [];
     const api = new SetupApi("", async (_input, init) => {
@@ -1033,6 +1001,48 @@ describe("the backup file's check page", () => {
       sourceId: RESTORABLE_PREVIEW.sourceId,
       targetNodeId: RESTORABLE_PREVIEW.nodeId,
     });
+  });
+
+  it("asks separately about the replacement and forgets the answer on another review", async () => {
+    const { el, requests, previewRestore } = await mountFile();
+    previewRestore.mockResolvedValueOnce({
+      ...RESTORABLE_PREVIEW,
+      successorNodeId: "b1111111-0000-4000-8000-000000000002",
+    });
+    await review(el);
+    const tick = () => inCheck<HTMLInputElement>(el, "[data-test=successor-gone]")!;
+    const h1 = inCheck(el, "h1")!;
+    await vi.waitFor(() => expect(checkOf(el)!.shadowRoot!.activeElement).toBe(h1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(checkOf(el)!.shadowRoot!.activeElement).toBe(h1);
+    expect(q(el, "[data-test=successor-gone]")).toBeNull();
+    expect(inCheck(el, "#successor-reason")?.textContent).toContain("loses all later work");
+    expect(tick().labels![0]!.textContent).toContain("B111 1111");
+    expect(tick().required).toBe(true);
+    await tickAll(el);
+    inCheck(el, "[data-test=restore]")!.click();
+    await checkOf(el)!.updateComplete;
+    expect(requests).toHaveLength(0);
+    expect(tick().getAttribute("aria-invalid")).toBe("true");
+    tick().click();
+    await checkOf(el)!.updateComplete;
+    inCheck(el, "[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0]!.recoveryContext).toEqual({
+      selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+      oldBoxGone: true,
+      soleRecovery: true,
+      successorGone: true,
+    });
+
+    previewRestore.mockResolvedValueOnce({ ...RESTORABLE_PREVIEW, successorNodeId: null });
+    copyOf(el).back();
+    await vi.waitFor(() => expect(checkOf(el)).toBeNull());
+    await el.updateComplete;
+    expect(q(el, "[data-test=successor-gone]")).toBeNull();
+    await review(el);
+    expect(tick().checked).toBe(false);
+    expect(words(tick().labels![0])).toBe("The replacement box is switched off for good.*");
   });
 
   it("one press stages the file once", async () => {

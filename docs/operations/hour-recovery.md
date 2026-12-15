@@ -128,6 +128,10 @@ restoring a box for this business.", each only once it is true, then choose **Re
 a tick missing the page marks it and sends nothing (`apps/setup/src/screens/restore-check.test.ts`,
 "pressing Restore with nothing ticked marks each tick and counts them").
 
+When the box recorded a handover, the page also says "Another box may have taken over" and asks for
+its own tick that the replacement box is switched off for good (the same file's "Restore waits for
+the replacement's own tick when it is named, then sends the answer").
+
 The box first checks whether the old box still writes to its backup location (the same file's
 "checks the old box when Restore is pressed, before the countdown"). If it does, or the box cannot
 tell, the page says "The old box may still be working": tick "The old box is switched off for good."
@@ -149,10 +153,12 @@ backup?" with the ticks kept and nothing restored (`restore-check.test.ts`, "Can
 ticks kept and nothing sent").
 
 If the box refuses the restore at the end for a reason other than the file or its master key, the
-page reviews the file again by itself and shows the refusal. The ticks stay only when it is still the
-same backup (`apps/setup/src/setup-app-recover.test.ts`, "a send refused at the minute returns to the
-check page with its words" and "a send refused because the file changed opens the swapped backup's
-check page with no ticks").
+page reviews the file again by itself and shows the refusal. The three ticks stay only when it is
+still the same backup (`apps/setup/src/setup-app-recover.test.ts`, "a send refused at the minute
+returns to the check page with its words" and "a send refused because the file changed opens the
+swapped backup's check page with no ticks"). The replacement box's tick is asked for again at every
+review (the same file's "a send refused because a replacement that it names was not confirmed off
+returns to the check page with the question, unanswered at every review").
 
 ### From your backup location or Waitron Cloud
 

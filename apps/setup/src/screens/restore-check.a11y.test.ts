@@ -6,6 +6,7 @@ import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
 const SOURCE_ID = "a1b2c3d4".repeat(8);
+const SUCCESSOR = "b1111111-0000-4000-8000-000000000002";
 
 const preview = (overrides: Partial<RecoveryBackupPreview> = {}): RecoveryBackupPreview => ({
   fiscalSelection: {
@@ -35,6 +36,8 @@ const states: [string, Partial<SetupRestoreCheck>, boolean][] = [
   ["not ticked", {}, true],
   ["other key", { otherKey: { keyName: "2026-12-01 · QF7M" }, kept: true }, true],
   ["old box live", { liveSince: new Date(2026, 11, 12, 20, 14).toISOString(), kept: true }, true],
+  ["named replacement", { preview: preview({ successorNodeId: SUCCESSOR }) }, true],
+  ["unnamed replacement", { preview: preview({ successorNodeId: null }), kept: true }, false],
   ["cannot restore", { preview: preview({ fiscalSelection: undefined }) }, false],
 ];
 
@@ -51,6 +54,9 @@ for (const theme of ["light", "dark"] as const)
       theme,
     );
     expect(host.getAttribute("data-theme")).toBe(theme);
+    expect(el.shadowRoot!.querySelector("[data-test=successor-gone]") !== null).toBe(
+      props.preview?.successorNodeId !== undefined,
+    );
     if (pressed) {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
       await el.updateComplete;

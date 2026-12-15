@@ -169,11 +169,22 @@ export class OldBoxPrompt {
   #attempted = false;
   #focusSuccessor = false;
 
-  review(preview?: RecoveryBackupPreview): void {
+  /** A page that opens with the reviewed backup passes `focusQuestion: false` and focuses its heading. */
+  review(preview?: RecoveryBackupPreview, { focusQuestion = true } = {}): void {
     if (this.#preview === preview) return;
     this.#preview = preview;
+    this.forgetSuccessor();
+    this.#focusSuccessor = focusQuestion && this.#unconfirmed;
+  }
+
+  /** Whether the person confirmed the replacement is off, for a page's unsaved changes. */
+  get successorGone(): boolean {
+    return this.#confirmed;
+  }
+
+  /** Clears the answer and the mark a press left, as a new review or a discarded draft does. */
+  forgetSuccessor(): void {
     this.#confirmed = this.#attempted = false;
-    this.#focusSuccessor = this.#unconfirmed;
   }
 
   get #unconfirmed(): boolean {
