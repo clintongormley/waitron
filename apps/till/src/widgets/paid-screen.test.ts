@@ -637,12 +637,12 @@ describe("till-paid-screen", () => {
       setLocale(locale);
       const words = t("deferred_close.unanswered");
       const el = await mount({
-        refusal: html`${words} <a href="/check-card-payments">Check card payments</a>`,
+        refusal: html`${words} <a href="/recovery/fiscal-conflict">Open recovery</a>`,
         slip: { print: () => {}, state: "failed" },
       });
       const alerts = footAlerts(el);
       expect(alerts.map(text)).toEqual([
-        `${words} Check card payments ${t("payment_slip.print_failed")}`,
+        `${words} Open recovery ${t("payment_slip.print_failed")}`,
       ]);
       expect(alerts[0]!.classList.contains("form-message")).toBe(true);
       expect(alerts[0]!.parentElement!.localName).toBe("wt-foot-button-bar");

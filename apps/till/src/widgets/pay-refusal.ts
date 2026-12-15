@@ -1,10 +1,12 @@
 import { formatMoney } from "@waitron/shared";
+import type { TemplateResult } from "lit";
 import type { BillUnsent } from "../api/payments-api.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { clockReadingOf, clockUnusableText, currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { isTakePaymentRefusal } from "../state/bill-payment.js";
-import { recoveryRefusalText } from "./recovery-refusal.js";
+import { recoveryRefusalOf, recoveryRefusalText } from "./recovery-refusal.js";
+import type { CounterError } from "../state/counter-error.js";
 import type { ListedDiscount } from "../state/discount-check-words.js";
 
 export interface PayRefusal {
@@ -41,19 +43,55 @@ export interface PayRefusal {
   dishName?: string;
   /** The payment refused was a card already charged on a terminal the box does not talk to. */
   manualCard?: true;
+  /** The amount Pay showed when it sent the refused card, the box having answered that the bill
+   * owes another: once Pay shows another amount, the refusal says the bill changed. */
+  owedWas?: string;
+  /** The box answered Check again without settling this payment. */
+  checkedAgain?: true;
   /** Only the card reader's payment was refused: Cash takes the same payment. */
   cashTakes?: true;
   /** An `adjustment.no_longer_applies`'s discounts, which the Check the discount sheet asks about. */
   discounts?: ListedDiscount[];
 }
 
+/** A till refusal as Pay shows it: `text` is its banner's words, and a recovery page it names is
+ * kept for Pay's own words and link. */
+export function payRefusalOf(error: CounterError, text: string | TemplateResult): PayRefusal {
+  const { code, manualCard } =
+    typeof error === "string" ? { code: error } : "code" in error ? error : { code: "sale.error" };
+  return {
+    code,
+    text: typeof text === "string" ? text : t("sale.error"),
+    ...recoveryRefusalOf(error),
+    ...(manualCard === undefined ? {} : { manualCard }),
+  };
+}
+
 function chargeableText(amount: string): string {
   return t("bill_pay.chargeable").replace("{amount}", () => formatMoney(amount, currentLocale()));
 }
 
-export function refusalText(
+interface RefusalWording {
+  checkTime?: boolean;
+  billPayment?: boolean;
+  /** The amount Pay shows. */
+  owed?: string;
+}
+
+/** The refused card was for another amount than Pay shows as `owed`. */
+export const owedChanged = (refusal: PayRefusal | null, owed: string): boolean =>
+  refusal?.owedWas !== undefined && refusal.owedWas !== owed;
+
+export function refusalText(refusal: PayRefusal, wording: RefusalWording = {}): string {
+  const said = causeText(refusal, wording);
+  return wording.owed !== undefined && owedChanged(refusal, wording.owed)
+    ? `${said} ${codeMessage("bill.allocation_changed")}`
+    : said;
+}
+
+function causeText(
   refusal: PayRefusal,
-  { checkTime = false, billPayment = false }: { checkTime?: boolean; billPayment?: boolean } = {},
+  { checkTime = false, billPayment = false }: RefusalWording,
 ): string {
   const recovery = recoveryRefusalText(refusal);
   if (recovery !== null) return recovery;
@@ -104,6 +142,8 @@ export function refusalText(
     return t("sale.charged_disk_full");
   if (refusal.code === "sale.charged_not_recorded" && refusal.reason === "clock_unusable")
     return t(billPayment ? "bill_pay.charged_clock_unusable" : "sale.charged_clock_unusable");
+  if (refusal.code === "sale.charged_not_recorded" && billPayment)
+    return t("bill_pay.charged_not_recorded");
   if (refusal.code === "device.forbidden_action" && refusal.action === "pay")
     return t("card_reader.not_set_up");
   if (refusal.code === "bill.tip_not_allowed" && refusal.chargeable !== undefined)

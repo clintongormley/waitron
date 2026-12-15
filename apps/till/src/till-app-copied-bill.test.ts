@@ -9,7 +9,6 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { TillCopiedBillDialog } from "./widgets/copied-bill-dialog.js";
-import type { TillFindBillDialog } from "./widgets/find-bill-dialog.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { StaffNotice } from "./api/device-session-api.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -18,22 +17,18 @@ import {
   dialog,
   emit,
   flush,
-  heldTable,
   line,
   balanceOf,
   lock,
-  offers,
   openDialog,
   openTable,
   resetBillPayDrafts,
-  shell,
   stubApi,
   tableOrder,
   text,
   till,
   type,
 } from "../test/bill-pay-app.js";
-import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 
 beforeEach(() => {
@@ -243,72 +238,6 @@ it.each([
   await pressPay(el);
   await inSheet(el, "[data-copied-normal]");
   expect(text(sheet(el)!.shadowRoot!.querySelector('[role="alert"]'))).toBe(refusal);
-});
-
-it("asks when Find bill's Pay is refused for an unanswered copied bill, reading the bill first", async () => {
-  const selected = {
-    ...billRow({
-      workingOrderId: "wo-4",
-      partyId: "v1",
-      total: "120.00",
-      stillOwed: "120.00",
-      collectionStatus: "waiting_for_payment",
-      invoiceNumber: "T1-000415",
-    }),
-    edit: {
-      billId: "wo-4",
-      editorVersion: 7,
-      editorId: null,
-      editorName: null,
-      draftId: null,
-      draftRevision: null,
-    },
-  };
-  const collectOrder = vi
-    .fn()
-    .mockRejectedValue({ code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" });
-  const expectedEdit = { billId: "wo-4", editorVersion: 7, draftId: null, draftRevision: null };
-  const retrieveWorkingOrder = vi.fn().mockResolvedValue({
-    id: "wo-4",
-    label: null,
-    orderNumber: 12,
-    revision: 9,
-    expectedEdit,
-    fromCopy: true,
-  });
-  const { el } = await openMarked({
-    getPartyBills: vi
-      .fn()
-      .mockResolvedValue([billOf({ status: "placed", receiptAvailable: true })]),
-    collectOrder,
-    retrieveWorkingOrder,
-    findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
-    listBills: vi.fn().mockResolvedValue(listPage([selected])),
-    getFindBill: vi.fn().mockResolvedValue(selected),
-    getTill: vi.fn().mockResolvedValue({ ...till }),
-    listZoneOffers: vi.fn().mockResolvedValue({ ...offers, context: { ...offers.context } }),
-    getTablesState: vi.fn().mockResolvedValue([{ ...heldTable(), zonePolicy: {} }]),
-  });
-  emit(shell(el), "find-bill");
-  await flush(el);
-  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
-    row: selected,
-  });
-  await flush(el);
-  const recovery = el.shadowRoot!.querySelector<TillFindBillDialog>("till-find-bill-dialog")!;
-  emit(recovery, "find-bill-pay", {
-    workingOrderId: "wo-4",
-    tender: { method: "cash", amount: "120.00" },
-    invoiced: true,
-  });
-  await flush(el, 5);
-  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
-  expect(sheet(el)!.bill).toEqual({ label: "Bill 1", invoiceNumber: "T1-000415" });
-  await inSheet(el, "[data-copied-normal]");
-  expect(answers()).toEqual([["wo-4", { expectedRevision: 9, expectedEdit, answer: "normal" }]]);
-  expect(collectOrder).toHaveBeenCalledOnce();
-  expect(recovery.error).toBeUndefined();
 });
 
 it("asks when Pay's preview is refused for a bill read before it was copied, and closes Pay", async () => {

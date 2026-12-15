@@ -132,8 +132,7 @@ of Waitron on the box.
 If an action says **Not saved: the box is out of disk space. Tell a manager.**, tell a manager
 and wait for space to be freed before trying again. A refused receipt print, payment-slip print or
 drawer opening does not undo a payment; do not take it again. If the message says a card was charged, do
-not charge it again. When **Check card payments / sign in** is shown, it opens the dashboard’s
-card payment checks.
+not charge it again.
 
 ## When invoices stop after an identity conflict {#invoice-conflict}
 

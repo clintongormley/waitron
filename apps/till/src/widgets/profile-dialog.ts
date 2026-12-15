@@ -6,7 +6,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { recoveryLink } from "./recovery-refusal.js";
 import { trackDialog } from "./track-dialog.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -98,10 +97,13 @@ export class TillProfileDialog extends LitElement {
     if (!this.open) return nothing;
     const fieldError = this.#fieldError();
     const switchState = this.#switchState();
+    // The box floats and gives the window no width of its own, so the window keeps a form's width
+    // whether or not it shows one.
     return html`<wt-dialog
       ${trackDialog()}
       .open=${true}
       .heading=${t("profile.title")}
+      form-width
       .dismissible=${!this.busy}
       @wt-close=${() => this.#emit("close")}
     >
@@ -125,7 +127,6 @@ export class TillProfileDialog extends LitElement {
         ></wt-combobox>
       </div>
       <wt-form-actions slot="footer" .error=${this.#bottomMessage()}>
-        ${recoveryLink(typeof this.notice === "object" && this.notice?.code === "device.payment_in_progress" ? { code: this.notice.code, recoveryUrl: "/check-card-payments" } : null)}
         <wt-button
           slot="cancel"
           data-test="profile-cancel"

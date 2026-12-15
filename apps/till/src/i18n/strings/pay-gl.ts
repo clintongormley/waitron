@@ -238,6 +238,7 @@ export const galicianPay = {
   "card.mobile_authentication": "Tarxeta rexeitada: cómpre autenticación no móbil",
   "card.no_answer": "O lector de tarxetas non respondeu",
   "card.not_permitted": "Tarxeta rexeitada: este pagamento non está permitido",
+  "card.payment_unconfirmed": "Este pagamento non se puido confirmar e pode que se completase.",
   "card.pending_check":
     "Waitron está a comprobar o pagamento. Ata que se saiba o resultado, non se pode cambiar o que se cobra neste pedido.",
   "card.pin_limit": "Tarxeta rexeitada: demasiados intentos de PIN",

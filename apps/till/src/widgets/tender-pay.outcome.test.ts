@@ -119,6 +119,22 @@ describe.each(["en-GB", "es-ES"])("card failure messages in %s", (locale) => {
   });
 });
 
+describe.each([
+  ["en-GB", "This payment could not be confirmed and may have gone through."],
+  ["es-ES", "Este pago no se ha podido confirmar y puede que se haya cobrado."],
+])("a card the box answers is still pending, in %s", (locale, said) => {
+  it("says the payment could not be confirmed, not that the reader did not answer", async () => {
+    setLocale(locale);
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
+      store: new WorkingOrderStore(),
+      cardOutcome: { outcome: "timeout", pending: true },
+    });
+    expect(el.shadowRoot!.querySelector(".prompt")!.textContent).toBe(said);
+    expect(el.shadowRoot!.querySelector(".pending-check")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".retry")).not.toBeNull();
+  });
+});
+
 it("cannot retry through a retained button after a keep-card refusal arrives", async () => {
   const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
     store: new WorkingOrderStore(),

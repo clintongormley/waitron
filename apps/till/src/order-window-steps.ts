@@ -34,7 +34,8 @@ export const OWN_MOVE_WAIT_MS = 500;
 /** Keeps one history step above a page that takes them for each window open over it: a window that
  * opens adds its step, and one that closes, by Back or any other way, removes it. Back pressed
  * while a window, sheet or action menu is open over that page, drawn by the page, by Pay or by the
- * app, asks the latest one to close and goes nowhere else; Forward asks none. */
+ * app, asks the latest one to close, unless that is Pay holding a payment the box did not answer,
+ * which the till's Pay lock keeps ({@link latestWindow}), and goes nowhere else; Forward asks none. */
 export class OrderWindowSteps implements ReactiveController {
   #stop?: () => void;
   #timer?: ReturnType<typeof setTimeout>;

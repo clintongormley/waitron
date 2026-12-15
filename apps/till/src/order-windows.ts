@@ -8,6 +8,7 @@ import {
   WtStepSheet,
 } from "@waitron/ui";
 import { windowStep } from "./till-history-steps.js";
+import type { TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
 
 export type OrderWindow = WtDialog | WtRowActions | WtStepSheet;
 
@@ -40,6 +41,7 @@ function openOutsidePay(): Element[] {
   return openWindows().filter((each) => !insidePay(each));
 }
 
+/** Pay's own step already accounts for the phase window, except where {@link openOverPay} says. */
 const payPhaseHosts = new Set([
   payHost,
   "till-find-bill-dialog",
@@ -58,7 +60,8 @@ function phaseHostOf(each: Element): Element | undefined {
 }
 
 /** The last host to open its first window sets the boundary for all hosts. A screen that
- * replaces the parent dialog's content takes the first window step itself. */
+ * replaces the parent dialog's content, and the Pay Find a bill's window opens over itself, each
+ * take the first window step themselves. */
 function openOverPay(): Element[] {
   const open = openWindows();
   const hosts = new Set<Element>();
@@ -66,9 +69,12 @@ function openOverPay(): Element[] {
   open.forEach((each, at) => {
     const host = phaseHostOf(each);
     if (host && !hosts.has(host)) {
+      const overFoundBill =
+        host.localName === "till-presented-pay-dialog" &&
+        [...hosts].some((earlier) => earlier.localName === "till-find-bill-dialog");
       hosts.add(host);
       cut =
-        (host.localName === "till-find-bill-dialog" && each.hasAttribute("full-screen")) ||
+        overFoundBill ||
         each.hasAttribute("data-presented-pay-step") ||
         each.hasAttribute("data-paid-delivery-screen")
           ? at
@@ -85,10 +91,17 @@ export function orderWindows(overPay = false): OrderWindow[] {
 }
 
 /** The latest open window, sheet or action menu that {@link orderWindows} counts and the latest
- * modal window does not cover. */
+ * modal window does not cover; none where that is Pay holding a payment the box did not answer,
+ * which the till's own Pay lock keeps (`payDialogsLocked`). */
 export function latestWindow(overPay = false): OrderWindow | undefined {
   const open = overPay ? openOverPay() : openOutsidePay();
   const latest = open.filter((each) => !underModal(each)).at(-1);
+  const host = latest && hostOf(latest);
+  if (
+    host?.localName === "till-presented-pay-dialog" &&
+    (host as TillPresentedPayDialog).confirmation
+  )
+    return undefined;
   const closer = latest && closerOf(latest);
   return closer && isOrderWindow(closer) ? closer : undefined;
 }

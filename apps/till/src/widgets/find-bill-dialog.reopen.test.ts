@@ -100,15 +100,17 @@ describe("Find a bill's Reopen bill", () => {
   });
 
   it.each([
-    [390, 844],
-    [740, 360],
+    [390, 844, false],
+    [740, 360, false],
+    [390, 844, true],
+    [740, 360, true],
   ] as const)(
-    "at %i×%i stays clear of the refusal's box on a device that takes no payment",
-    async (width, height) => {
+    "at %i×%i stays clear of the refusal's box (takes cash: %s)",
+    async (width, height, takesCash) => {
       await page.viewport(width, height);
       onTestFinished(() => page.viewport(414, 896));
       const el = await mount({
-        takesCash: false,
+        takesCash,
         reopen: { tables: floor, zones: [], refusal: "party.out_of_date" },
       });
       const box = await shownFootRefusal(dialog(el));
@@ -133,14 +135,14 @@ describe("Find a bill's Reopen bill", () => {
     expect(
       [...root(el).querySelectorAll<WtChoiceTile>("[data-target]")].map((row) => row.label),
     ).toEqual(["Table 1", "Table 2"]);
-    expect(root(el).querySelector("[data-collect]")).toBeNull();
+    expect(root(el).querySelector("[data-pay]")).toBeNull();
     expect(root(el).textContent).not.toContain("S/101");
 
     await press(el, "[data-reopen-back]");
 
     expect(dialog(el).heading).toBe(t("find_bill.title"));
     expect(root(el).querySelector("[data-target]")).toBeNull();
-    expect(root(el).querySelector("[data-collect]")).not.toBeNull();
+    expect(root(el).querySelector("[data-pay]")).not.toBeNull();
   });
 
   it("sends the table tapped, and says so centred when there is no table", async () => {
@@ -208,6 +210,22 @@ describe("Find a bill's Reopen bill", () => {
     expect(root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(
       "",
     );
+  });
+
+  it("drops a refused reopen's red line once Pay is pressed, so the payment's own line shows", async () => {
+    const el = await mount();
+    const line = () =>
+      root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+    el.reopen = { tables: floor, zones: [], refusal: "party.out_of_date" };
+    await el.updateComplete;
+    expect(line()).toBe(codeMessage("party.out_of_date"));
+
+    await press(el, "[data-pay]");
+    el.error = "find_bill.reader_unanswered";
+    el.cardUnanswered = true;
+    await el.updateComplete;
+
+    expect(line()).toBe(t("find_bill.reader_unanswered"));
   });
 
   const hintUnder = async (el: TillFindBillDialog) => {

@@ -1,16 +1,19 @@
 import { css, unsafeCSS } from "lit";
 import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
+/** The order column's width in px. */
+export const ORDER_COLUMN_WIDTH = { upright: 400, sideways: 420 };
+
 /** `--order-column-width`, 420 px (400 upright), for the boxes `column` names. */
 export function orderColumnWidth(column: string) {
   return css`
     ${unsafeCSS(column)} {
-      --order-column-width: 420px;
+      --order-column-width: ${ORDER_COLUMN_WIDTH.sideways}px;
     }
 
     @media (orientation: portrait) {
       ${unsafeCSS(column)} {
-        --order-column-width: 400px;
+        --order-column-width: ${ORDER_COLUMN_WIDTH.upright}px;
       }
     }
   `;

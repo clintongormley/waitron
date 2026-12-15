@@ -476,6 +476,20 @@ it("shows a reader's pick-up notice on Other card machine", async () => {
   expect(text(root(el).querySelector("[data-pay-notice]"))).toBe(picked);
 });
 
+it("links a refusal on Other card machine to the recovery page it names", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await click(el, "[data-quiet-pay-manual]");
+  expect(root(el).querySelector("[data-recovery]")).toBeNull();
+
+  el.refusal = { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" };
+  await el.updateComplete;
+
+  expect(root(el).querySelector(".other-card-fields")).not.toBeNull();
+  expect(root(el).querySelector("[data-recovery]")?.getAttribute("href")).toBe(
+    "/recovery/fiscal-conflict",
+  );
+});
+
 it("shows the only card machine with its label above the name and destination", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   el.otherCardMachines = [{ id: "bar", name: "Bar terminal", paysInto: "other" }];
@@ -3124,6 +3138,26 @@ describe("till-bill-pay-dialog: the locked confirmation (A796 default 7)", () =>
     expect(title(el)).toBe(t("bill_pay.unanswered_title"));
     expect(actions(el).error).toBe(t("bill_pay.unconfirmed"));
     expect(text(box(el))).not.toContain(t("bill_pay.unconfirmed"));
+  });
+
+  it("keeps the cash words on a locked cash payment checked again", async () => {
+    const el = await locked();
+    el.refusal = { code: "network", checkedAgain: true };
+    await el.updateComplete;
+
+    await expect
+      .poll(() =>
+        text(root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("[data-error]")),
+      )
+      .toBe(`${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`);
+    expect(actions(el).error).toBe(
+      `${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
+    );
+    const drawn = root(el)
+      .querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("till-foot-refusal")!;
+    await drawn.updateComplete;
+    expect(drawn.shadowRoot!.querySelector("wt-banner")!.getAttribute("holds")).toBe("sentence");
   });
 
   for (const locale of ["es", "en"] as const) {

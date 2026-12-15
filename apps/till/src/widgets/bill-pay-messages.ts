@@ -3,11 +3,14 @@ import { t } from "../i18n/t.js";
 import type { PayWay } from "./bill-pay-dialog.js";
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
+import { orManagerFinalises } from "./recovery-refusal.js";
 
 export interface PayMessageFacts {
   /** The refusal the window shows, null when none is shown. */
   refusal: PayRefusal | null;
   method: Method;
+  /** The payment on the confirmation is a card. */
+  cardSent: boolean;
   way: PayWay;
   amountStep: boolean;
   splitsOnScreen: boolean;
@@ -52,6 +55,13 @@ export class PayMessages {
     );
   }
 
+  /** The confirmation's foot line, with the owner's words for a manager once Check again has left
+   * the card payment unsettled. */
+  confirmation(): string {
+    const pressed = this.#facts().refusal?.checkedAgain === true;
+    return orManagerFinalises(this.bottom(this.fieldErrors(new Map())), pressed ? "pressed" : null);
+  }
+
   /** Cash shows only its own field, so any other refusal stays above the foot, in Cash's words for
    * a changed bill. */
   cash(): string {
@@ -67,6 +77,8 @@ export class PayMessages {
   }
 
   #text(refusal: PayRefusal): string {
+    if (refusal.code === "network" && refusal.checkedAgain && this.#facts().cardSent)
+      return t("card.payment_unconfirmed");
     return refusalText(refusal, { checkTime: this.#facts().checkTime, billPayment: true });
   }
 }

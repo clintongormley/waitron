@@ -1005,7 +1005,7 @@ describe("in a window with one line of body", () => {
     [844, 390],
     [740, 360],
   ] as const)(
-    "at %i×%i keeps Switch profile's refusal and its recovery link inside the window",
+    "at %i×%i keeps Switch profile's refusal whole inside the window, with no link",
     async (width, height) => {
       await viewport(width, height);
       const { el } = await mountWidget<HTMLElementTagNameMap["till-profile-dialog"]>(
@@ -1020,6 +1020,7 @@ describe("in a window with one line of body", () => {
       const box = await shownBox(el);
       const dialog = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
       expect(box.textContent).toContain(t("profile.payment_recovery"));
+      expect(el.shadowRoot!.querySelector("a")).toBeNull();
       expect(within(box.shadowRoot!.querySelector("wt-banner")!, panel(dialog))).toBe(true);
     },
   );

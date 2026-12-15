@@ -1,4 +1,4 @@
-import { pressCashKeys, cashField } from "../test/cash-pay.js";
+import { cashField, openFoundCash, openFoundPay, pressCashKeys } from "../test/cash-pay.js";
 import { openDialogs, pressBack, pageEntry, settledAt } from "../test/window-back.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -74,6 +74,7 @@ const free = (id: string, label: string): TableState => ({
 const root = (el: TillApp) => el.shadowRoot!;
 const collection = (el: TillApp) =>
   root(el).querySelector("till-find-bill-dialog")?.shadowRoot ?? null;
+const presentedPay = (el: TillApp) => root(el).querySelector("till-presented-pay-dialog");
 const question = (el: TillApp) => root(el).querySelector("till-cancel-credit-dialog");
 const questionRoot = (el: TillApp) => question(el)!.shadowRoot!;
 
@@ -132,7 +133,7 @@ describe("Reopen bill from Find a bill", () => {
   it("is not offered on a till that takes payments but not orders, which the server refuses", async () => {
     const { el } = await openLeftBill(
       { getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }) },
-      "[data-collect]",
+      "[data-pay]",
     );
 
     expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeNull();
@@ -325,37 +326,35 @@ describe("Reopen bill from Find a bill", () => {
     await expect.poll(() => tableOrder(el)).toBeTruthy();
   });
 
-  it("Back asks before discarding typed cash in Find a bill", async () => {
+  it("Back from cash typed on Find a bill's Pay returns to Pay's choices without asking; the next Back closes Pay and keeps the bill's window, and the third shows Find a bill", async () => {
     const { el } = await openLeftBill();
     const parent = await pageEntry(/\/payment\/pay$/);
-    collection(el)!.querySelector<HTMLElement>("[data-collect]")!.click();
+    const pay = await openFoundCash(root(el).querySelector("till-find-bill-dialog")!);
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
-    const dialog = root(el).querySelector("till-find-bill-dialog")!;
-    await pressCashKeys(dialog, ["4"]);
-    const value = cashField(dialog)!.value;
-    expect(value).not.toBe("");
+    await pressCashKeys(pay, ["4"]);
+    expect(cashField(pay)!.value).not.toBe("");
     await pressBack(el);
-    const warning = root(el).querySelector("wt-unsaved-changes")!;
-    await expect.poll(() => warning.open).toBe(true);
-    await settledAt(parent.index + 2, parent.pathname + "/window/2");
-    emit(warning, "wt-unsaved-choice", { decision: "keep" });
+    await expect.poll(() => cashField(pay)).toBeNull();
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
-    expect(cashField(dialog)!.value).toBe(value);
+    expect(root(el).querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(presentedPay(el)?.shadowRoot!.querySelector("[data-quiet-pay-cash]")).toBeTruthy();
     await pressBack(el);
-    await expect.poll(() => warning.open).toBe(true);
-    emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await settledAt(parent.index, parent.pathname);
+    await expect.poll(() => presentedPay(el)).toBeNull();
     expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy();
+    await pressBack(el);
+    await settledAt(parent.index - 1, parent.pathname.split("/payment/")[0]!);
+    expect(collection(el)).toBeFalsy();
   });
 
-  it("Back closes cash before collection and then shows Find a bill", async () => {
+  it("Back closes Find a bill's Pay and keeps the bill's window, and the next Back shows Find a bill", async () => {
     const { el } = await openLeftBill();
     const parent = await pageEntry(/\/payment\/pay$/);
-    collection(el)!.querySelector<HTMLElement>("[data-collect]")!.click();
-    await expect.poll(() => collection(el)?.querySelector("[data-cash-pay]")).toBeTruthy();
+    await openFoundPay(root(el).querySelector("till-find-bill-dialog")!);
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
     await pressBack(el);
     await settledAt(parent.index, parent.pathname);
+    await expect.poll(() => presentedPay(el)).toBeNull();
     expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy();
     await pressBack(el);
     await settledAt(parent.index - 1, parent.pathname.split("/payment/")[0]!);
@@ -487,7 +486,7 @@ describe("Reopen bill from Find a bill, on a bill holding money", () => {
     });
 
     expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeTruthy();
-    expect(collection(el)!.querySelector("[data-collect]")!.textContent).toContain("52.00");
+    expect(collection(el)!.querySelector("[data-pay]")!.textContent).toContain("52.00");
     expect(Boolean(collection(el)!.querySelector("[data-close-deferred]"))).toBe(defers);
   });
 });

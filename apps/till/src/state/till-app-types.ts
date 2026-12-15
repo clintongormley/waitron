@@ -64,6 +64,8 @@ export type SettlementDocument = {
   items?: PaidItems;
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
+  /** Set when the document follows a payment from Find a bill's window. */
+  found?: true;
 };
 
 export type SettlementNext = string | { way: "items" | "whole" } | null;
@@ -189,6 +191,8 @@ export interface PresentedPaying {
   visit: number;
   session: number;
   refusal: PayRefusal | null;
+  /** Opened over Find a bill's window for its bill, rather than for the open table's. */
+  found?: true;
 }
 
 export interface WholePayment {

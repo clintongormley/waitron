@@ -3,6 +3,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { fakeGiveBackApi, SCOPE } from "./give-back-dialog.test-helpers.js";
 import { recoveryRefusalOf } from "./recovery-refusal.js";
+import { payRefusalOf, refusalText } from "./pay-refusal.js";
 import { GiveBackSession } from "../state/give-back.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { TillPresentedPayDialog } from "./presented-pay-dialog.js";
@@ -23,45 +24,26 @@ afterEach(() => {
 });
 
 for (const locale of ["en", "es"] as const) {
-  it(`does not claim a charge for an ordinary payment-check refusal in ${locale}`, async () => {
-    setLocale(locale);
-    const { el } = await mountWidget<TillPresentedPayDialog>("till-presented-pay-dialog", {
-      open: true,
-      amount: "35.00",
-      takesCash: true,
-      refusal: { code: "storage.disk_full", recoveryUrl: "/check-card-payments" },
-    });
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-    ).toBe(t("sale.disk_full"));
-  });
-
   it.each([
-    ["disk_full", "sale.charged_disk_full"],
-    ["clock_unusable", "bill_pay.charged_clock_unusable"],
-    ["other", "recovery.charged"],
-  ] as const)(`offers signed-in card-payment recovery in ${locale} for %s`, async (reason, key) => {
-    setLocale(locale);
-    const { el } = await mountWidget<TillPresentedPayDialog>("till-presented-pay-dialog", {
-      open: true,
-      amount: "35.00",
-      takesCash: true,
-      refusal: {
-        code: "sale.charged_not_recorded",
-        reason,
-        recoveryUrl: "/check-card-payments",
-      },
-    });
-    const actions = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      "wt-form-actions",
-    )!;
-    expect(actions.error).toBe(t(key));
-    const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-recovery]")!;
-    expect(link.getAttribute("href")).toBe("/check-card-payments");
-    expect(link.textContent).toBe(t("bill_pay.card_recovery_open"));
-    expect(link.target).toBe("_blank");
-    expect(link.rel).toBe("noopener");
-  });
+    ["storage.disk_full", undefined, "sale.disk_full"],
+    ["sale.charged_not_recorded", "disk_full", "sale.charged_disk_full"],
+    ["sale.charged_not_recorded", "clock_unusable", "sale.charged_clock_unusable"],
+  ] as const)(
+    `words a payment refusal that names no recovery page in ${locale}, with no link: %s %s`,
+    async (code, reason, key) => {
+      setLocale(locale);
+      const { el } = await mountWidget<TillPresentedPayDialog>("till-presented-pay-dialog", {
+        open: true,
+        amount: "35.00",
+        takesCash: true,
+        refusal: { code, reason },
+      });
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
+      ).toBe(t(key));
+      expect(el.shadowRoot!.querySelector("a")).toBeNull();
+    },
+  );
 
   it.each([false, true])(
     `offers module recovery in ${locale} while preserving charged=%s`,
@@ -206,4 +188,32 @@ it.each([
   { code: "refused", recoveryUrl: "/api/secret" },
 ])("ignores a malformed recovery refusal: %j", (value) => {
   expect(recoveryRefusalOf(value)).toBeUndefined();
+});
+
+it("a till refusal shown on Pay keeps its recovery page and the other machine's card", () => {
+  setLocale("en");
+  const refusal = payRefusalOf(
+    {
+      code: "sale.charged_not_recorded",
+      recoveryUrl: "/recovery/fiscal-conflict",
+      manualCard: true,
+    },
+    "The banner's words",
+  );
+  expect(refusal).toEqual({
+    code: "sale.charged_not_recorded",
+    text: "The banner's words",
+    recoveryUrl: "/recovery/fiscal-conflict",
+    manualCard: true,
+  });
+  expect(refusalText(refusal)).toBe(
+    `${t("recovery.manual_card")} ${t("recovery.issuance_stopped")}`,
+  );
+});
+
+it("a till refusal shown on Pay drops a recovery page outside the dashboard and keeps its words", () => {
+  expect(payRefusalOf({ code: "refused", recoveryUrl: "/api/secret" }, "Its words")).toEqual({
+    code: "refused",
+    text: "Its words",
+  });
 });

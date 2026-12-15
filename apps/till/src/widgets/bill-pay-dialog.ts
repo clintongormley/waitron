@@ -293,6 +293,7 @@ export class TillBillPayDialog extends LitElement {
   readonly #messages = new PayMessages(this.#feedback, () => ({
     refusal: this.#shownRefusal,
     method: this.method,
+    cardSent: this.asked?.pay.method === "card",
     way: this.chosenWay,
     amountStep: this.amountStep !== null,
     splitsOnScreen: this.#splitsOnScreen,
@@ -2339,6 +2340,7 @@ export class TillBillPayDialog extends LitElement {
         ? ""
         : this.#messages.bottom(new Map()) ||
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
+      recovery: recoveryLink(this.#shownRefusal),
       notice: this.notice,
       busy: this.busy,
       ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
@@ -2468,8 +2470,6 @@ export class TillBillPayDialog extends LitElement {
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {
     const cash = asked.pay.method === "cash" ? asked.pay : null;
     const ownReceiptAsked = this.#ownReceiptAsked(preview);
-    const errors = this.#messages.fieldErrors(new Map());
-    const bottom = this.#messages.bottom(errors);
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
     const waitsForCard = onReader && this.cardReader !== "simulator";
@@ -2479,7 +2479,7 @@ export class TillBillPayDialog extends LitElement {
       equipment: this.#equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.#ownReceiptChoice(preview.applied, null) : nothing,
       recovery: recoveryLink(this.#shownRefusal),
-      bottom,
+      bottom: this.#messages.confirmation(),
       readerName: reader?.name,
       collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),
       showTip: this.tipsEnabled && cash === null,
