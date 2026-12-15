@@ -9,6 +9,7 @@ import {
   tickListStyles,
   type DraftScope,
 } from "@waitron/ui";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -253,12 +254,9 @@ export class SectionAddProducts extends LitElement {
           this.search = value;
         },
       },
-      empty:
-        this.products.length === 0
-          ? html`<p class="notice" data-test="empty">${t("add_products.empty")}</p>`
-          : html`<p class="notice" data-test="all-in-section">
-              ${t("add_products.all_in_section")}
-            </p>`,
+      empty: emptyReadMessage(
+        t(this.products.length === 0 ? "add_products.empty" : "add_products.all_in_section"),
+      ),
       noMatches: t("add_products.no_matches"),
       selectListed: {
         label: t("add_products.select_listed"),

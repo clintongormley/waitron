@@ -63,7 +63,7 @@ export const catalanProductDialogs = {
     "{count} línies de menús tancats perden aquest ordre de plat.",
   "kitchen.delete_course_set_menu_lines_one": "1 línia d’un menú tancat perd aquest ordre de plat.",
   "kitchen.new_course": "Ordre de plat nou",
-  "kitchen.no_courses": "No s’ha trobat cap ordre de plat",
+  "kitchen.no_courses": "Encara no hi ha cap ordre de plat.",
   "kitchen.rename_course": "Canvia el nom",
   "kitchen.reorder_course": "Arrossega per reordenar",
   "options.active": "Activa",

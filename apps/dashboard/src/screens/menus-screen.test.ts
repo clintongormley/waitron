@@ -8839,7 +8839,11 @@ describe("publishing", () => {
     await vi.waitFor(() => expect(inPanel(el, "preview-loading")).not.toBeNull());
     history.pushState(null, "", "/menus/menu/menu-dinner/view/preview");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    await vi.waitFor(() => expect(inPanel(el, "no-changes")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(panel(el).shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim()).toBe(
+        t("menu_preview.no_changes"),
+      ),
+    );
     lunchPreviewRead.resolve(lunchPreview());
     await new Promise((resolve) => setTimeout(resolve, 50));
     await el.updateComplete;

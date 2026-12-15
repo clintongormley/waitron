@@ -166,7 +166,6 @@ export const tickListStyles = css`
   .tick-list-full-size .tick-list-rows small ~ small {
     grid-row: 3;
   }
-  .tick-list .notice,
   .tick-list-count {
     margin: var(--wt-space-2) 0;
     color: var(--wt-color-text-muted);

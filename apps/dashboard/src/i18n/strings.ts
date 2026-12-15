@@ -698,9 +698,7 @@ export const en = {
   "folders.no_active_station": "No active station assigned",
   "folders.routing_unavailable":
     "Station routing unavailable: categories with no station are not marked.",
-  "folders.preview_loading": "Checking which products change station…",
   "folders.preview_error": "The routing preview could not be loaded.",
-  "folders.preview_retry": "Retry preview",
   "folders.summary_loading": "Checking what this affects…",
   "folders.summary_error":
     "What these categories hold could not be read, so they cannot be deleted yet.",
@@ -2160,6 +2158,7 @@ export const en = {
   "products.view_list": "List",
   "products.view_tree": "Tree",
   "products.loading": "Loading products…",
+  "products.load_error": "Products could not be loaded.",
   "units.title": "Units",
   "units.link_unavailable": "This unit is no longer available.",
   "units.description":
@@ -2307,6 +2306,7 @@ export const en = {
   "kitchen.courses_title": "Courses",
   "courses.address_unavailable": "This course is no longer available.",
   "courses.address_forbidden": "You don’t have permission to edit courses.",
+  "courses.load_error": "Courses could not be loaded.",
   "courses.name_hint": "e.g. Starters",
   "courses.help_label": "Set up courses",
   "courses.help_guide": "Courses guide",
@@ -2328,7 +2328,7 @@ export const en = {
   "kitchen.course_name": "Name",
   "kitchen.new_course": "New course",
   "kitchen.add_course": "Add course",
-  "kitchen.no_courses": "No courses found",
+  "kitchen.no_courses": "No courses yet.",
   "kitchen.rename_course": "Rename",
   "kitchen.course_name_required": "Enter a name for the course.",
   "kitchen.course_actions": "Course actions",
@@ -4473,7 +4473,6 @@ export const en = {
   "customer_menu.photos_small": "Small",
   "customer_menu.photos_large": "Large",
   "customer_menu.settings_load_error": "The Online settings could not be loaded.",
-  "customer_menu.settings_loading": "Loading Online settings…",
   "customer_menu.not_public": "Customers cannot open this page yet.",
   "customer_menu.status_failed": "Could not check whether customers can open this menu.",
   "customer_menu.sharing_disconnected":
@@ -6093,9 +6092,7 @@ export const es: Record<StringKey, string> = {
   "folders.no_active_station": "Ninguna estación activa asignada",
   "folders.routing_unavailable":
     "Envío a la estación no disponible: las categorías sin estación no se marcan.",
-  "folders.preview_loading": "Comprobando qué productos cambian de estación…",
   "folders.preview_error": "No se ha podido cargar la vista previa de los destinos.",
-  "folders.preview_retry": "Reintentar vista previa",
   "folders.summary_loading": "Comprobando a qué afecta…",
   "folders.summary_error":
     "No se pudo leer lo que contienen estas categorías, así que aún no se pueden eliminar.",
@@ -7590,6 +7587,7 @@ export const es: Record<StringKey, string> = {
   "products.view_list": "Lista",
   "products.view_tree": "Árbol",
   "products.loading": "Cargando productos…",
+  "products.load_error": "No se pudieron cargar los productos.",
   "units.title": "Unidades",
   "units.link_unavailable": "Esta unidad ya no está disponible.",
   "units.description":
@@ -7737,6 +7735,7 @@ export const es: Record<StringKey, string> = {
   "kitchen.courses_title": "Orden de platos",
   "courses.address_unavailable": "Este orden de plato ya no está disponible.",
   "courses.address_forbidden": "No tienes permiso para editar el orden de platos.",
+  "courses.load_error": "No se pudieron cargar los órdenes de plato.",
   "courses.name_hint": "p. ej. Entradas",
   "courses.help_label": "Configurar el orden de platos",
   "courses.help_guide": "Guía del orden de platos",
@@ -7758,7 +7757,7 @@ export const es: Record<StringKey, string> = {
   "kitchen.course_name": "Nombre",
   "kitchen.new_course": "Nuevo orden de plato",
   "kitchen.add_course": "Añadir orden de plato",
-  "kitchen.no_courses": "No se encontraron órdenes de plato",
+  "kitchen.no_courses": "Todavía no hay órdenes de plato.",
   "kitchen.rename_course": "Cambiar nombre",
   "kitchen.course_name_required": "Introduce un nombre para el orden de plato.",
   "kitchen.course_actions": "Acciones del orden de plato",
@@ -9956,7 +9955,6 @@ export const es: Record<StringKey, string> = {
   "customer_menu.photos_small": "Pequeñas",
   "customer_menu.photos_large": "Grandes",
   "customer_menu.settings_load_error": "No se han podido cargar los ajustes de En línea.",
-  "customer_menu.settings_loading": "Cargando los ajustes de En línea…",
   "customer_menu.not_public": "Los clientes aún no pueden abrir esta página.",
   "customer_menu.status_failed":
     "No se ha podido comprobar si los clientes pueden abrir esta carta.",

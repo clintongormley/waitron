@@ -29,6 +29,7 @@ export const catalanProducts = {
   "products.view_list": "Llista",
   "products.view_tree": "Arbre",
   "products.loading": "S’estan carregant els productes…",
+  "products.load_error": "No s’han pogut carregar els productes.",
   "products.add_product": "Afegeix un producte",
   "products.add_needs_unit": "Cal una unitat per afegir productes.",
   "products.add_needs_language": "Cal un idioma principal per afegir productes.",
@@ -91,9 +92,7 @@ export const catalanProducts = {
   "folders.no_active_station": "No hi ha cap estació activa assignada",
   "folders.routing_unavailable":
     "No s’ha pogut comprovar l’assignació a les estacions de preparació. Les categories sense estació es mostren sense marca.",
-  "folders.preview_loading": "S’està comprovant quins productes canvien d’estació…",
   "folders.preview_error": "No s’ha pogut carregar la vista prèvia de l’assignació.",
-  "folders.preview_retry": "Torna a carregar la vista prèvia",
   "folders.summary_loading": "S’està comprovant quins elements es veuen afectats…",
   "folders.summary_error":
     "No es poden eliminar les categories perquè no s’ha pogut comprovar què contenen.",

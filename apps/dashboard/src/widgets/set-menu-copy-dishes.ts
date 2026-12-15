@@ -1,5 +1,6 @@
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -22,7 +23,12 @@ import "@waitron/ui/src/components/wt-modal.js";
 
 @customElement("dashboard-set-menu-copy-dishes")
 export class SetMenuCopyDishes extends LitElement {
-  static override styles = [baseStyles, FirstListRead.styles, dashboardReadNoticeStyles];
+  static override styles = [
+    baseStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
+  ];
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
   @state() private sources: MenuSummary[] | null = null;
@@ -103,7 +109,7 @@ export class SetMenuCopyDishes extends LitElement {
         t("menus.set_menu_sources_load_error"),
       );
     if (this.sources === null) return this.#firstRead.render();
-    if (!this.sources.length) return html`<p>${t("menus.set_menu_no_copy_source")}</p>`;
+    if (!this.sources.length) return emptyReadMessage(t("menus.set_menu_no_copy_source"));
     return html`<wt-combobox
       name="sourceMenu"
       label=${t("menus.set_menu_kind")}

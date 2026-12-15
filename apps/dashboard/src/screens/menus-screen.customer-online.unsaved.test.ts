@@ -1118,7 +1118,17 @@ function gate<T>() {
 /** Reads after the listed ones never settle: the screen reads again as the test page is torn down. */
 const readsFrom = (reads: Promise<CustomerMenuOnlineSettings>[]) => () =>
   reads.shift() ?? new Promise<CustomerMenuOnlineSettings>(() => {});
-const loadingSettings = () => page.getByText("Loading Online settings…");
+/** The Online settings panel shows the shared grey shapes, and no "Loading…" line. */
+async function expectSettingsLoading() {
+  await vi.waitFor(() => {
+    const status = document
+      .querySelector("dashboard-menus-screen")
+      ?.shadowRoot?.querySelector(".online-settings-status");
+    const shape = status?.querySelector('[data-test="loading"] wt-placeholder');
+    expect(shape?.checkVisibility()).toBe(true);
+    expect(status!.querySelector("p[role=status]")).toBeNull();
+  });
+}
 const tab = (name: string) => page.getByRole("tab", { name, exact: true });
 
 async function leaveAndReturn() {
@@ -1133,11 +1143,11 @@ it("ignores Online settings that arrive after the manager left and came back", a
   const second = gate<CustomerMenuOnlineSettings>();
   const reads = [first.promise, second.promise];
   await openScreen(undefined, readsFrom(reads));
-  await expect.element(loadingSettings()).toBeVisible();
+  await expectSettingsLoading();
   await leaveAndReturn();
   first.resolve({ ...initial, address: "stale" });
   await new Promise(requestAnimationFrame);
-  await expect.element(loadingSettings()).toBeVisible();
+  await expectSettingsLoading();
   second.resolve(initial);
   await expect.element(address()).toHaveValue("lunch");
 });
@@ -1153,7 +1163,7 @@ it("ignores a failed settings read that ends after the manager left and came bac
   await expect
     .element(page.getByText("Could not load the Online settings."))
     .not.toBeInTheDocument();
-  await expect.element(loadingSettings()).toBeVisible();
+  await expectSettingsLoading();
   second.resolve(initial);
   await expect.element(address()).toHaveValue("lunch");
 });
@@ -1170,7 +1180,7 @@ it("does not apply a save that finishes after the manager left and came back", a
   await leaveAndReturn();
   written.resolve({ ...initial, address: "dinner" });
   await new Promise(requestAnimationFrame);
-  await expect.element(loadingSettings()).toBeVisible();
+  await expectSettingsLoading();
   reread.resolve(initial);
   await expect.element(address()).toHaveValue("lunch");
   await expect.element(saveButton()).toBeDisabled();
@@ -1189,7 +1199,7 @@ it("does not show a refusal for a save that ends after the manager left and came
   await leaveAndReturn();
   written.reject({ code: "connection.failed" });
   await new Promise(requestAnimationFrame);
-  await expect.element(loadingSettings()).toBeVisible();
+  await expectSettingsLoading();
   await expect
     .element(page.getByText("This browser could not connect to Waitron.", { exact: false }))
     .not.toBeInTheDocument();

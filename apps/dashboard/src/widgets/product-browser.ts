@@ -1,9 +1,5 @@
 import { categoryColor, type CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
-import {
-  routingPreviewTable,
-  routingPreviewStyles,
-} from "@waitron/venue-service/dashboard/routing-preview";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -15,7 +11,7 @@ import {
   formMessageStyles,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import type { ProductItemsRoutingPreview, RoutingModel } from "@waitron/venue-service/routing";
+import type { RoutingModel } from "@waitron/venue-service/routing";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
@@ -52,6 +48,7 @@ import { categoryTree } from "./classification-fields.js";
 import "./category-color-form.js";
 import { menuColourUsers } from "./menu-colour-choices.js";
 import { refusalText } from "./delete-refusal.js";
+import { ProductMovePreview } from "./product-move-preview.js";
 import {
   clearProductSearch,
   hiddenProductSave,
@@ -101,7 +98,7 @@ export class ProductBrowser extends LitElement {
     ListRefusalActions.styles,
     baseStyles,
     deleteExtraListWarningStyles,
-    routingPreviewStyles,
+    ProductMovePreview.styles,
     formMessageStyles,
     productListActionFeedbackStyles,
     pageToastStyles,
@@ -174,11 +171,11 @@ export class ProductBrowser extends LitElement {
   #productsToDelete: string[] = [];
   @state() private operationBusy = false;
   @state() private operationError = "";
-  @state() private routingPreview: ProductItemsRoutingPreview | null = null;
-  @state() private previewBusy = false;
-  @state() private previewError = "";
-  @state() private previewRetry = false;
-  #previewRead = 0;
+  readonly #preview = new ProductMovePreview(
+    this,
+    () => this.api,
+    () => this.#routingChange(),
+  );
   readonly #operationFeedback = new FormFeedback(this);
 
   @property({ attribute: false }) availabilitySaved?: (
@@ -302,7 +299,7 @@ export class ProductBrowser extends LitElement {
       ].some((key) => changed.has(key)) &&
       !this.operationBusy
     )
-      void this.#readRoutingPreview();
+      void this.#preview.read();
     if (
       ["operation", "operationSelection", "contents", "summaries", "categories", "products"].some(
         (key) => changed.has(key),
@@ -487,41 +484,6 @@ export class ProductBrowser extends LitElement {
         }
       : null;
   }
-  get #routingReady(): boolean {
-    return (
-      this.#routingChange() === null ||
-      (this.routingPreview !== null && !this.previewBusy && !this.previewError)
-    );
-  }
-  async #readRoutingPreview(): Promise<void> {
-    const read = ++this.#previewRead;
-    const change = this.#routingChange();
-    if (change === null) this.routingPreview = null;
-    this.previewError = "";
-    this.previewRetry = false;
-    this.previewBusy = change !== null;
-    if (change === null) return;
-    try {
-      const preview = await this.api.previewProductItemsRouting(change);
-      if (read === this.#previewRead) this.routingPreview = preview;
-    } catch (error) {
-      if (read !== this.#previewRead) return;
-      this.routingPreview = null;
-      const code = codeOf(error, "");
-      this.previewRetry = ![
-        "category.name_taken",
-        "category.parent_cycle",
-        "category.not_found",
-        "product.not_found",
-        "management.request_invalid",
-      ].includes(code);
-      this.previewError = this.previewRetry
-        ? t("folders.preview_error")
-        : refusalText(code, (error as { params?: unknown }).params);
-    } finally {
-      if (read === this.#previewRead) this.previewBusy = false;
-    }
-  }
 
   #openMove(keys = this.selected, droppedDestination?: string): void {
     if (this.operationBusy || this.summaryLoading) return;
@@ -610,7 +572,7 @@ export class ProductBrowser extends LitElement {
   async #confirm(): Promise<void> {
     const operation = this.operation;
     this.#operationFeedback.press();
-    if (!this.#routingReady) return;
+    if (!this.#preview.ready) return;
     if (
       this.operationBusy ||
       this.summaryLoading ||
@@ -764,10 +726,10 @@ export class ProductBrowser extends LitElement {
       { value: "top", label: t("categories.none") },
       ...categoryTree(this.categories).filter(({ value }) => !excluded.has(value)),
     ];
-    const hasMoves = Boolean(this.routingPreview?.moves.length);
-    const blocked = !this.#routingReady || !this.destination;
+    const hasMoves = Boolean(this.#preview.preview?.moves.length);
+    const blocked = !this.#preview.ready || !this.destination;
     const bottom = this.#operationFeedback.message(
-      { action: this.operationError, preview: this.previewError },
+      { action: this.operationError, preview: this.#preview.refusal },
       new Set(),
       "",
     );
@@ -808,11 +770,7 @@ export class ProductBrowser extends LitElement {
             this.#operationScope?.changed();
           }}
         ></wt-combobox>
-        <div data-test="folder-routing-preview">
-          ${this.previewBusy ? html`<p role="status">${t("folders.preview_loading")}</p>` : nothing}
-          ${this.routingPreview ? routingPreviewTable(this.routingPreview) : nothing}
-          ${this.previewRetry ? html`<wt-button data-test="retry-routing-preview" variant="secondary" @click=${() => void this.#readRoutingPreview()}>${t("folders.preview_retry")}</wt-button>` : nothing}
-        </div>
+        ${this.#preview.render()}
       </form>
       <div slot="footer" class="operation-footer">
         ${formMessage(bottom)}

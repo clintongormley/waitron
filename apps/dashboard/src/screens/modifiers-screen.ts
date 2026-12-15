@@ -28,7 +28,6 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import "../widgets/option-list-form.js";
@@ -704,11 +703,10 @@ export class ModifiersScreen extends LitElement {
           t("modifiers.usage_error"),
         )}
       </div>`;
-    const usage = this.usage;
-    if (!usage) return html`<wt-spinner></wt-spinner>`;
-    const rows: UsageDependant[] = [
-      ...usage.products.map((entry) => ({ ...entry, type: "product" as const })),
-    ];
+    const rows: UsageDependant[] = (this.usage?.products ?? []).map((entry) => ({
+      ...entry,
+      type: "product" as const,
+    }));
     return html`<wt-data-table
       noMatchesMessage=${tableNoMatches()}
       data-test="list-usage"
@@ -718,6 +716,8 @@ export class ModifiersScreen extends LitElement {
       viewKey=${`waitron.modifiers.${viewing.kind}.usage.table`}
       sortKey="name"
       sortDirection="ascending"
+      .loading=${this.usage === null}
+      loadingMessage=${t("products.loading")}
       .rows=${rows}
       .columns=${[this.#nameColumn<UsageDependant>()]}
       .rowKey=${(entry: UsageDependant) => `${entry.type}:${entry.id}`}

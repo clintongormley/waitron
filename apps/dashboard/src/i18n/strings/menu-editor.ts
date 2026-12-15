@@ -174,7 +174,6 @@ export const catalanMenuEditor = {
   "customer_menu.photos_small": "Petites",
   "customer_menu.photos_large": "Grans",
   "customer_menu.settings_load_error": "No s’ha pogut carregar la configuració d’En línia.",
-  "customer_menu.settings_loading": "S’està carregant la configuració d’En línia…",
   "customer_menu.not_public": "Els clients encara no poden obrir aquesta pàgina.",
   "customer_menu.status_failed":
     "No s’ha pogut comprovar si els clients poden obrir aquesta carta.",
