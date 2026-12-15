@@ -14,11 +14,11 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Galician for Dashboard and Setup (A2064).** The [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md)
-  stages Sales & takings, Users, access roles, Hours and Staffing in Galician. Till help names the
-  Dashboard export in Galician. Galician Setup comes in the final batch before release checks.
-  Dashboard sign-in, navigation, Account settings, Overview, Orders and Adjustments have staged
-  Galician wording. Continue with Sales & takings, Users, access roles, Hours and Staffing.
+- **Galician for Dashboard and Setup (A2064).** Dashboard sign-in, navigation, Account settings,
+  Overview, Orders, Adjustments, Sales & takings, Users, access roles, Hours and Staffing have
+  staged Galician wording. Till help names the Dashboard export in Galician. Next are Devices,
+  profiles, printers and the print queue. Galician Setup comes in the final batch before release
+  checks in the [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
 
 - **Galician for Point of Sale (A1998 release checks):** compare the till’s pairing instructions
   with Dashboard Devices once Dashboard has Galician device labels.
@@ -28,6 +28,7 @@ their full text.
 
 - **C125 release checks for staff languages.** Check that Users sorts its server-paged rows by the
   displayed role names (`packages/identity/src/staff.ts`). Check role names in mail and exports.
+  Check the built-in role notice in Access roles and both administrator-role refusals.
   Settle whether the Spain pack should offer Galician as the venue default
   (`packages/country-es/src/spain.ts`). Offer Galician to staff after Catalan and Valencian ship
   together and Galician reaches parity across the staff screens, public pages, guides, mail and exports.

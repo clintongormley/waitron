@@ -45,6 +45,7 @@ import {
 import {
   catalogues as dashboardCatalogues,
   en as dashboardEnglish,
+  es as dashboardSpanish,
   regionalDashboardCatalogues,
 } from "../apps/dashboard/src/i18n/strings.js";
 import { t as dashboardText } from "../apps/dashboard/src/i18n/t.js";
@@ -113,7 +114,12 @@ import {
   STAFFING_STRINGS,
 } from "../packages/staffing/src/dashboard/strings.js";
 import { WORKFORCE_STRINGS } from "../packages/workforce/src/dashboard/strings.js";
-import { hoursText } from "../packages/workforce/src/hours-ui/strings.js";
+import {
+  hoursText,
+  hoursViewEnglish,
+  hoursViewGalician,
+  hoursViewSpanish,
+} from "../packages/workforce/src/hours-ui/strings.js";
 
 type Strings = Readonly<Record<string, string>>;
 
@@ -2776,6 +2782,17 @@ it.each(topics)(
     if (overrides) checkWords(english, overrides, slots);
   },
 );
+
+it("uses the same Galician Hours wording in Dashboard and Workforce for shared labels", () => {
+  const keys = Object.keys(hoursViewEnglish) as (keyof typeof hoursViewEnglish)[];
+  const english: Strings = dashboardEnglish;
+  const spanish: Strings = dashboardSpanish;
+  for (const key of keys) {
+    if (english[key] === hoursViewEnglish[key] && spanish[key] === hoursViewSpanish[key]) {
+      expect(dashboardGalician[key], key).toBe(hoursViewGalician[key]);
+    }
+  }
+});
 
 it("covers every till help entry in Galician without fallback", () => {
   const keys = Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[];

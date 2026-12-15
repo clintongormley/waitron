@@ -1,3 +1,4 @@
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianHours = {
@@ -77,7 +78,7 @@ export const galicianHours = {
   "attendance.retry_response": "Volve enviar a resposta",
   "attendance.retry_response_message": "Non se rexistrou ningunha resposta.",
   "attendance.check_reason": "Consulta o motivo do cambio.",
-  "attendance.no_times": "Nesta data non hai horas rexistradas.",
+  "attendance.no_times": hoursText("gl-ES", "attendance.no_times"),
   "attendance.approve": "Aproba",
   "attendance.decline": "Rexeita",
   "attendance.approved": "Aprobado",
@@ -90,19 +91,19 @@ export const galicianHours = {
   "attendance.original": "Hora orixinal",
   "attendance.proposed": "Hora proposta",
   "attendance.response": "Resposta rexistrada",
-  "attendance.author_automatic": "Automático",
+  "attendance.author_automatic": hoursText("gl-ES", "attendance.author_automatic"),
   "attendance.recorded": "Rexistrado",
   "attendance.sequence_blocked": "Estas horas non se poden aplicar ao rexistro actual.",
   "attendance.automatic_counted":
     "Esta saída automática xa conta nas horas da persoa traballadora.",
   "attendance.confirmed_by_worker": "Confirmouno a persoa que fixo a quenda",
-  "attendance.waiting_manager": "Á espera dunha persoa responsable",
-  "attendance.waiting_worker": "Á espera da persoa traballadora",
+  "attendance.waiting_manager": hoursText("gl-ES", "attendance.waiting_manager"),
+  "attendance.waiting_worker": hoursText("gl-ES", "attendance.waiting_worker"),
   "attendance.self_approved": "Aprobouno a propia persoa con permisos de administración",
-  "attendance.disputed": "En desacordo. Ambas as versións quedan no rexistro",
+  "attendance.disputed": hoursText("gl-ES", "attendance.disputed"),
   "attendance.settled": "Desacordo resolto",
-  "attendance.overtaken": "Un cambio posterior substituíu esta solicitude.",
-  "attendance.uncertain": "Non se puido confirmar se a túa resposta quedou rexistrada.",
+  "attendance.overtaken": hoursText("gl-ES", "attendance.overtaken"),
+  "attendance.uncertain": hoursText("gl-ES", "attendance.uncertain"),
   "attendance.stale": "O rexistro da xornada cambiou.",
   "attendance.request_stale": "As túas horas cambiaron.",
   "attendance.retry_read": "Volve cargar",
