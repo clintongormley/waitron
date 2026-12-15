@@ -1,0 +1,22 @@
+# A1984 · Move one saved portion to another bill
+
+## Reuse search
+
+- `rg -n 'exactPicks|moveDishesStep|writeDishMove' apps/till/src` found the dish sheet's existing action, bill picker and request. Extend that path with the selected portion. Reuse the sent row's quantity, state and price from `state/sent-portions.ts` and `widgets/sent-row-prices.ts`.
+- `rg -n 'splitLinesWithinOrder|splitLineServiceState|moveDishes\(' apps/server/src` found the split used by Pay for items and the existing Move dishes transaction. Reuse the split and move together, in that transaction. The new choice is which served or unserved unit the split takes. `splitDraft` handles the separate unsent case in PR 6b.
+
+Staff can unfold a saved line of three beers, open one beer's sheet and confirm moving that one beer. The destination gets one beer with its extras and serving state. The original bill keeps the other two. Whole-dish moves, recorded payments and kitchen notices use the same path as today. Draft moves and the general bill menu's whole-line picker are outside this cut.
+
+## Current design and pieces used
+
+- [Order spec §4 and §10](../specs/2026-12-09-phone-order-screen-quieter-design.md#4-tapping-a-dish-one-sheet-new-or-sent), b4 frames 8–9 and b6 frame 14, approved 9 December. [DESIGN.md](../../../DESIGN.md#current-drawings) names `till/h` 3, approved 26 November, for the Move dishes picker. It records that the portion row was held for this cut.
+- Extend the existing menu row in `widgets/sent-dish-sheet.ts` and the picker in `screens/till-table-order-move-panel.ts`. Reuse `widgets/portion-picker.ts` for the one selected dish, `screens/table-action-panel.ts` for Back and the sheet, `wt-choice-tile` for destinations and `wt-foot-button-bar` for the existing Move button. The sheet and chooser are shared at both widths. Use the existing Move wording and bill labels.
+
+## Build and verification
+
+- [ ] In `till-table-order-screen.sent-actions.test.ts`, keep the keyboard unfold and opening checks. Replace the missing-action assertion with a move to an existing bill. Assert that the picker shows one selected portion and the event carries its saved line id and served state. Run the file red. In `till-app-move-dishes.test.ts`, pin the partial request and keep the existing whole-line request body check.
+- [ ] Extend `till-table-order-screen.ts`, `till-table-order-action-window.ts` and `till-table-order-move-panel.ts` with the single portion selection, so the existing chooser carries one portion through destination choice and retry. A reread clears it if its source line or selected state no longer matches. The existing balance rule checks the portion's price. Thread the optional `portion` through `table-bill-actions.ts`, `move-dishes-request.ts` and `floor-api.ts`. The wire body uses `lineIds` with one saved id and `portion` equal to `"served"` or `"unserved"`. Exclude partial moves from the check for moving every dish.
+- [ ] In `till-api.move-dishes.test.ts`, post the choice for each state on a partly served saved line and assert the two bills' exact quantities, serving state and attached extras. Add a refusal where the requested state is gone and check both bills retain their rows. Run red. Parse the optional choice in `till-bill-move-routes.ts` and pass it to `moveDishes` in `bill-actions.ts`. Check the part belongs to this bill and still has an active whole unit in that state, under the existing bill, editor and zone checks. Extend `working-order-transfer.ts` and `line-service-state.ts` to split one unit with that state. The partial transfer takes an active unit, so any cancellations stay with the source. Keep the existing split defaults for every other caller. Feed the new id to the existing move, preserving its balance checks and the route's receipt and kitchen steps. A refusal rolls back the split with the move.
+- [ ] Run the three focused files and `move-dishes.test.ts`. Under H2, run the golden huella and immutability tests unchanged. In `docs/backlog/till.md`, take out the saved portion point and keep PR 6b. Capture the selected portion, Move picker and both orders for Lane P in English and Spanish, in both themes at 390 and 1180 px. Name the row rule in the PR for Lane P to update the design reference.
+
+Budget about 300 product lines and 150 test lines, and three hours to open the PR. The changed Till request and Server transaction warrant two Claude run-it reads.
