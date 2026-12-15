@@ -164,7 +164,8 @@ it("focuses the required Restore readings and brings Yes and No back after a fai
     "<wt-box-time-dialog required seconds></wt-box-time-dialog>",
   )) as WtBoxTimeDialog;
   const root = dialog.shadowRoot!;
-  dialog.view = { ...agreeing, boxAt, deviceAt: boxAt + 2_000 };
+  const restoreView = { ...agreeing, boxAt, deviceAt: boxAt + 2_000 };
+  dialog.view = restoreView;
   dialog.open = true;
   await dialog.updateComplete;
   await root.querySelector("wt-dialog")!.updateComplete;
@@ -173,12 +174,11 @@ it("focuses the required Restore readings and brings Yes and No back after a fai
     "3 Jan 2026\u00a010:04:17",
     "3 Jan 2026\u00a010:04:19",
   ]);
-
-  dialog.view = { ...agreeing, sending: "yes" };
+  dialog.view = { ...restoreView, sending: "yes" };
   await dialog.updateComplete;
   expect((await nativeButtons(dialog)).map((button) => button.disabled)).toEqual([true, true]);
   const error = "The box could not confirm its time.";
-  dialog.view = { ...agreeing, error };
+  dialog.view = { ...restoreView, error };
   await dialog.updateComplete;
   expect((await formMessageOf(root.querySelector("wt-form-actions")!))?.textContent?.trim()).toBe(
     error,
