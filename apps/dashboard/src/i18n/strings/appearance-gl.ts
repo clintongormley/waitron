@@ -26,7 +26,7 @@ export const galicianAppearance = {
   "appearance.logo_dark_own": "Pantallas escuras: versión propia",
   "appearance.logo_dark_plate": "Pantallas escuras: sobre fondo claro",
   "appearance.logo_print":
-    "Así queda impreso nos tíckets de {width} mm dos departamentos sen logotipo propio nos tíckets.",
+    "Así queda impreso nos tíckets de {width} mm dos departamentos sen logotipo de tícket propio.",
   "appearance.logo_print_blank": "Este logotipo sae en branco nos tíckets de {width} mm.",
   "appearance.logo_print_failed": "Non se puido amosar como queda o logotipo impreso.",
   "appearance.logo_print_retry": "Téntao de novo",
@@ -90,7 +90,7 @@ export const galicianAppearance = {
   "appearance.screen_choice": "Cada pantalla escolle entre Claro, Escuro ou Segundo o dispositivo.",
   "appearance.customer_menus": "As cartas para a clientela teñen o seu propio estilo.",
   "appearance.customer_menu_steps":
-    "Abre unha carta en {menus}, vai a Carta para a clientela e escolle Estilo.",
+    "Abre unha carta en {menus}, vai a «Carta para a clientela» e escolle «Estilo».",
   "appearance.editing_in_use":
     "Tema en uso: {name}. Ao gardar, cambian todas as pantallas e actualízase o logotipo no seguinte tícket, agás se o departamento usa un propio.",
   "appearance.editing_not_in_use":
@@ -100,7 +100,7 @@ export const galicianAppearance = {
     "Cada pantalla amosa unha destas vistas segundo o seu axuste claro ou escuro.",
   "appearance.preview_light": "Pantallas claras",
   "appearance.preview_dark": "Pantallas escuras",
-  "appearance.use_waitron": "Usa o aspecto de Waitron",
+  "appearance.use_waitron": "Usa o deseño de Waitron",
   "appearance.brand_warning_light": "Os botóns desta cor vense mal nas pantallas claras.",
   "appearance.brand_warning_dark": "Os botóns desta cor vense mal nas pantallas escuras.",
   "appearance.brand_fix_light": "Usa {colour} nas pantallas claras",
@@ -138,7 +138,7 @@ export const galicianAppearance = {
   "appearance.colour.surface-raised": "Menús e caixas de diálogo",
   "appearance.colour.surface-lifted": "Elemento seleccionado",
   "appearance.colour.surface-sunken": "Zonas afundidas",
-  "appearance.colour.track": "Pistas das barras",
+  "appearance.colour.track": "Fondo das barras",
   "appearance.colour.border": "Liñas e bordos",
   "appearance.colour.text": "Texto",
   "appearance.colour.text-muted": "Texto secundario",
@@ -200,9 +200,9 @@ export const galicianAppearance = {
   "appearance.hand_fixed": "{screens}: corrixido a partir de {colour}",
   "appearance.dialog_on": "{name} ({mode}): lese mal sobre {names}.",
   "appearance.dialog_under": "{name} ({mode}): {names} lese mal sobre esta cor.",
-  "appearance.kept_one": "Consérvase a cor que axustaches á man: {name}. Podes vela en Avanzado.",
+  "appearance.kept_one": "Consérvase a cor que axustaches á man: {name}. Podes vela en «Avanzado».",
   "appearance.kept_many":
-    "Consérvanse as {n} cores que axustaches á man: {names}. Podes velas en Avanzado.",
+    "Consérvanse as {n} cores que axustaches á man: {names}. Podes velas en «Avanzado».",
   "appearance.pick_dark": "Escolle outra cor para as pantallas escuras",
   "appearance.dark_own": "Botóns nas pantallas escuras: {colour}, axustada á man",
   "appearance.use_brand": "Usa a cor da marca",
@@ -227,7 +227,6 @@ export const galicianAppearance = {
   "appearance.themes": "Temas",
   "appearance.themes_table": "Lista de temas",
   "appearance.add_theme": "Engade un tema",
-  "appearance.built_in": "Incorporado",
   "appearance.in_use": "En uso",
   "appearance.hard_to_read_count": "{count} de lectura difícil",
   "appearance.hard_to_read_count_one": "1 de lectura difícil",

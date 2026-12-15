@@ -47,6 +47,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import type { VenueLanguages } from "../api/venue-api.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
+import { conjunctionList } from "../i18n/list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath, leftToBrowser } from "../navigation.js";
 import { receiptLanguageName, receiptLanguageWarning } from "../widgets/receipt-language.js";
@@ -100,9 +101,7 @@ type LanguageDraft = ContentLanguages & { receiptLanguage: string };
 
 function receiptCopies(copies: string[]) {
   if (copies.length === 0) return nothing;
-  const languages = new Intl.ListFormat(currentLocale()).format(
-    copies.map((code) => receiptLanguageName(code, false)),
-  );
+  const languages = conjunctionList(copies.map((code) => receiptLanguageName(code, false)));
   return html`<p class="hint" data-test="receipt-copies">
     ${fill("venue_languages.receipt_copies", { languages })}
   </p>`;
@@ -493,7 +492,7 @@ export class VenueLanguagesPanel extends LitElement {
                 versions.length
                   ? html`<p class="hint">
                       ${fill("content_languages.remove_versions", {
-                        languages: new Intl.ListFormat(currentLocale()).format(
+                        languages: conjunctionList(
                           versions.map((code) => contentName(code, false)),
                         ),
                       })}

@@ -1,6 +1,6 @@
 export const galicianVenueSettings = {
   "venue.time_zone_wait": "O servizo está a iniciarse.",
-  "venue.time_zone_confirm": "As vendas están detidas ata que se confirme o fuso horario do local.",
+  "venue.time_zone_confirm": "O servizo está parado ata que se confirme o fuso horario do local.",
   "venue.time_zone_restart":
     "Gardouse o fuso horario. Agarda a que se reinicie e volve cargar a páxina.",
   "venue_settings.required": "Introduce a descrición da operación para as facturas.",
@@ -9,7 +9,7 @@ export const galicianVenueSettings = {
   "venue_settings.fix_on_details":
     "Falta a descrición da operación para as facturas ou é incorrecta.",
   "menu_settings.default_takeaway_vat": "IVE para levar",
-  "menu_settings.takeaway_invalid": "Escolle o IVE dos produtos novos para levar.",
+  "menu_settings.takeaway_invalid": "Escolle o IVE para levar dos produtos novos.",
   "business_day.title": "Inicio da xornada comercial",
   "business_day.starts_at": "Comeza ás",
   "business_day.starts_at_help":
@@ -19,7 +19,7 @@ export const galicianVenueSettings = {
   "business_day.day_length": "A xornada comercial do {day} dura {duration}.",
   "business_day.changed":
     "Cambiou a hora de inicio da xornada comercial. Pecha e volve abrir para revisala.",
-  "business_day.takes_effect": "Cambia no seguinte cambio de xornada: {when}.",
+  "business_day.takes_effect": "Aplícase no seguinte cambio de xornada: {when}.",
   "business_day.today_runs":
     "A xornada comercial de hoxe ({day}) vai de {start} a {end}: {duration}.",
   "business_day.day_runs": "A xornada comercial do {day} vai de {start} a {end}: {duration}.",
@@ -52,16 +52,16 @@ export const galicianVenueSettings = {
   "venue_details.timeZone": "Fuso horario",
   "venue_details.dayCutover": "Inicio da xornada comercial",
   "venue_details.address": "Enderezo",
-  "venue_details.legal_name": "Nome legal",
+  "venue_details.legal_name": "Nome ou razón social",
   "venue_details.tax_id": "NIF",
   "venue_details.country": "País",
-  "venue_details.change_legal_name": "Cambia o nome legal",
+  "venue_details.change_legal_name": "Cambia o nome ou razón social",
   "venue_details.legal_name_note":
     "Rexistra primeiro o novo nome na Axencia Tributaria. Os rexistros fiscais xa emitidos conservan o nome anterior.",
-  "venue_details.legal_name_unchanged": "Este xa é o nome legal.",
+  "venue_details.legal_name_unchanged": "Este xa é o nome ou razón social.",
   "venue_details.legal_name_format": "Usa como máximo 120 caracteres, sen caracteres de control.",
-  "venue_details.legal_name_not_saved": "Non se confirmou o cambio de nome legal.",
-  "venue_details.legal_name_changed": "O nome legal cambiou noutra sesión.",
+  "venue_details.legal_name_not_saved": "Non se confirmou o cambio de nome ou razón social.",
+  "venue_details.legal_name_changed": "O nome ou razón social cambiou noutra sesión.",
   "venue_details.taxpayer_domicile": "Domicilio fiscal",
   "venue_details.change_taxpayer_domicile": "Cambia o domicilio fiscal",
   "venue_details.registered_province": "Provincia (opcional)",
@@ -121,7 +121,7 @@ export const galicianVenueSettings = {
   "venue_details.archive_deadline": "Copia de seguridade de arquivo programada",
   "venue_details.cloud_deadline": "Copia na nube programada",
   "venue_details.no_deadline": "Ningunha programada",
-  "venue_details.retry_preview": "Volve probar a vista previa do reloxo",
+  "venue_details.retry_preview": "Volve tentar a vista previa do reloxo",
   "venue_details.clock_warning":
     "Os horarios de apertura, as datas especiais, as reservas e as excepcións de horario conservan as súas datas e horas. Os informes anteriores e as horas traballadas rexistradas non cambian. A seguinte copia de seguridade conserva a súa hora. As copias posteriores e os correos de conta seguen o novo reloxo.",
   "venue_details.geography_context": "Aquí non se poden cambiar estes datos xeográficos.",
@@ -140,7 +140,7 @@ export const galicianVenueSettings = {
   "venue_settings.takeaway_vat_note": "Cada produto novo comeza con este tipo de IVE.",
   "venue_details.business_intro": "As facturas e os rexistros fiscais levan estes datos.",
   "venue_details.business_help":
-    "Cambia o nome legal só despois de rexistralo na Axencia Tributaria. As facturas xa emitidas conservan os seus datos.",
+    "Cambia o nome ou razón social só despois de rexistrar o cambio na Axencia Tributaria. As facturas xa emitidas conservan os seus datos.",
   "venue_details.business_guide": "Datos do negocio nas facturas",
   "venue_settings.card.privacy": "Privacidade",
   "venue_settings.card.payments": "Pagamentos",
@@ -151,7 +151,7 @@ export const galicianVenueSettings = {
   "venue_settings.tip_rate_invalid":
     "A propina suxerida debe ser un número con dous decimais como máximo.",
   "venue_settings.tip_rates_hint":
-    "Ata tres. Deixa algún campo baleiro para ofrecer menos. A clientela sempre pode escoller Outro importe.",
+    "Ata tres. Deixa algún campo baleiro para ofrecer menos. A clientela sempre pode escoller «Outro importe».",
   "venue_settings.payments_refreshed": "Os axustes de pagamento cambiaron mentres os editabas.",
   "venue_privacy.notice_url": "Páxina web do aviso de privacidade",
   "venue_privacy.notice_url_placeholder": "p. ex., https://example.com/privacy",

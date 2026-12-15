@@ -3073,6 +3073,20 @@ it("keeps the Galician wording used across Venue settings, Receipts and Appearan
   );
 });
 
+it("uses the same Galician terms in Venue settings and the till", () => {
+  expect(dashboardGalician["content_gaps.kind_course"]).toBe(
+    tillText("table.course_label", "gl-ES"),
+  );
+  expect(dashboardGalician["venue.time_zone_confirm"]).toBe(
+    tillText("venue.time_zone_confirm", "gl-ES"),
+  );
+  expect(dashboardGalician["venue_languages.kitchen"]).toBe("Tíckets de cociña");
+  expect(dashboardGalician["action.remove"]).toBe("Retira");
+  expect(dashboardGalician["venue_details.legal_name"]).toBe("Nome ou razón social");
+  expect(dashboardGalician["translations.language_title"]).toBe("Traducións ao {language}");
+  expect(dashboardGalician["appearance.use_waitron"]).toContain("deseño");
+});
+
 it("keeps the Galician source labels shared by Alerts and Sales", () => {
   for (const key of ["source.operator_script", "source.business_day_close"] as const) {
     expect(dashboardText(key, "gl-ES"), key).toBe(galicianSales[key]);

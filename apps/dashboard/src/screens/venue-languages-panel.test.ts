@@ -132,6 +132,19 @@ it("names the point of sale in Galician when a receipt copy is available", async
   );
 });
 
+it("joins two receipt copy languages in Galician", async () => {
+  setLocale("gl-ES");
+  const copies = ["ca-ES", "gl-ES"];
+  const { el } = await mount(false, true, undefined, {
+    ...saved,
+    content: { defaultLanguage: "es", languages: ["es", "ca", "gl"] },
+    receiptLanguage: { ...saved.receiptLanguage, copies },
+  });
+  expect(find(el, "[data-test=receipt-copies]").textContent).toContain(
+    copies.map((code) => receiptLanguageName(code, false)).join(" e "),
+  );
+});
+
 it("previews kitchen fallback and saves the staged new main language once", async () => {
   const { el, api } = await mount();
   find(el, "[data-test=edit]").click();
