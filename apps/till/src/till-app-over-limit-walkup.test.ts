@@ -598,7 +598,7 @@ describe("an over-limit walk-up at the Counter", () => {
     expect(box.api.parkOrder).not.toHaveBeenCalled();
   });
 
-  it("Hold shows the same refusal and parks nothing", async () => {
+  it("Leaving shows the same refusal and parks nothing", async () => {
     const box = fakeBox();
     const el = await mount(box);
     await tap(el);

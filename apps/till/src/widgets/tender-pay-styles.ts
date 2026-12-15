@@ -112,14 +112,8 @@ export const tenderPayStyles = css`
     width: 100%;
   }
 
-  .label-input,
   .ref-input {
     margin-bottom: var(--wt-space-3);
-  }
-
-  .label-input {
-    width: var(--wt-form-max-width);
-    max-width: 100%;
   }
 
   .card-extras {

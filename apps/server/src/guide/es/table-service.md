@@ -64,8 +64,8 @@ seleccionada. Puedes indicar una cantidad, dividir a partes iguales o elegir art
 lector conectado o **Efectivo** para indicar cuánto te han entregado. Consulta **Pagado** y
 **Queda por pagar** debajo del pedido antes de volver a cobrar. El total incluye lo que añadas.
 Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero por pagar.
-Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina, usa
-**Atrás** para guardar los cambios y vuelve a abrir el pedido.
+Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
+toca la casa o pulsa **Atrás** para guardar los cambios y vuelve a abrir el pedido.
 
 Para cerrar un menú del mostrador de 0,00 €, pulsa **Cobrar** y luego **Confirmar cobro**.
 

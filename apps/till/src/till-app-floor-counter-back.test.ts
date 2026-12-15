@@ -696,8 +696,7 @@ it.each(["house", "Back"])(
     screen.store.addProduct(screen.products[0]!, "2");
     const id = screen.store.id;
     await flush(el);
-    const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
-    expect(tender.shadowRoot!.querySelector(".hold")).toBeNull();
+    expect(page.getByRole("button", { name: t("action.hold"), exact: true }).query()).toBeNull();
     if (exit === "Back") await pressBack(el);
     else
       await page
@@ -718,6 +717,22 @@ it.each(["house", "Back"])(
     expect(payment).not.toHaveBeenCalled();
   },
 );
+
+it("leaves an unchanged parked dish without asking about its ended menu", async () => {
+  const updateWorkingOrder = vi.fn();
+  const { el } = await onPhone("counter", 390, 844, { updateWorkingOrder });
+  const here = await settled();
+  const screen = counter(el)!;
+  screen.store.loadFrom("saved", [{ product: screen.products[0]!, quantity: "1" }], undefined, 5);
+  await settledAt(here.index + 1, here.pathname + "/pane/basket");
+  screen.store.setEndedPeriods([{ menuId: "breakfast", periodName: "Breakfast" }], false);
+  screen.backToCounter();
+  await flush(el);
+  expect(openDialogs()).toEqual([]);
+  await settledAt(here.index, here.pathname);
+  expect(screen.store.lineCount).toBe(0);
+  expect(updateWorkingOrder).not.toHaveBeenCalled();
+});
 
 it("Back from a reopened basket saves edits with its collection name and stays put on refusal", async () => {
   const updateWorkingOrder = vi
