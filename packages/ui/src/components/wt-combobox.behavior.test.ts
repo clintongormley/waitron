@@ -26,7 +26,7 @@ function printers(count: number): ComboboxOption[] {
   });
 }
 
-test("starting a search from the trigger scrolls to the first match", async () => {
+test("starting a search from the trigger shows and highlights the first match", async () => {
   const { trigger, popup, list } = await picker(
     '<wt-combobox label="Printer" search="always" value="30"></wt-combobox>',
     printers(30),
