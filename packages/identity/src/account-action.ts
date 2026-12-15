@@ -28,7 +28,7 @@ import {
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { AppError, isAppError } from "@waitron/shared";
-import { authorizePersonLoginChange, replacePersonPin } from "./staff.js";
+import { activateWithFirstPin, authorizePersonLoginChange, replacePersonPin } from "./staff.js";
 import { normalizeEmail, isValidEmail } from "./email.js";
 import { assertPasswordLength, hashPasswordAsync } from "./verify-password.js";
 import { assertPinLength, hashPinAsync } from "./verify-pin.js";
@@ -342,6 +342,7 @@ async function finishClaimedAction(
 }
 
 type RecoveryPurpose = "invitation" | "password_reset" | "pin_recovery";
+type TillPinAction = Exclude<RecoveryPurpose, "password_reset">;
 
 function recoveryEmailDigest(email: string, purpose: RecoveryPurpose): string {
   const folded = foldForUniqueness(email);
@@ -354,7 +355,7 @@ async function readAvailableResetAttempts(
   tx: Transaction,
   emailDigest: string,
   nowIso: string,
-  purpose: RecoveryPurpose,
+  includeRetryAfter: boolean,
 ) {
   const [attempts] = await tx
     .select({ count: passwordResetAttempts.count, expiresAt: passwordResetAttempts.expiresAt })
@@ -369,7 +370,7 @@ async function readAvailableResetAttempts(
   if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
     throw new AppError(
       "account_action.rate_limited",
-      purpose === "pin_recovery"
+      includeRetryAfter
         ? {
             retryAfterSeconds: Math.ceil(
               (Date.parse(attempts.expiresAt) - Date.parse(nowIso)) / 1000,
@@ -391,7 +392,7 @@ export async function assertRecoveryAttemptAvailable(
       db,
       recoveryEmailDigest(email, purpose),
       now.toISOString(),
-      purpose,
+      purpose !== "password_reset",
     );
 }
 
@@ -408,13 +409,18 @@ type RecoveryCode = {
   personId?: string;
 };
 
-async function findRecoveryCode(tx: Transaction, input: RecoveryCode, purpose?: RecoveryPurpose) {
+async function findRecoveryCode(
+  tx: Transaction,
+  input: RecoveryCode,
+  purpose?: RecoveryPurpose,
+  includeRetryAfter = false,
+) {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email) || !/^[0-9]{6}$/.test(input.code)) return null;
   const nowIso = (input.now ?? new Date()).toISOString();
   const attemptPurpose = purpose ?? "password_reset";
   const emailDigest = recoveryEmailDigest(email, attemptPurpose);
-  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, attemptPurpose);
+  const attempts = await readAvailableResetAttempts(tx, emailDigest, nowIso, includeRetryAfter);
   const expiresAt = latestLiveExpiry(nowIso, "password_reset");
   await tx
     .delete(passwordResetAttempts)
@@ -537,19 +543,30 @@ export async function checkTemporaryPassword(
   }
 }
 
-export async function checkPinRecoveryCode(tx: Transaction, input: RecoveryCode): Promise<boolean> {
-  return (await findRecoveryCode(tx, input, "pin_recovery")) !== null;
+export async function checkPinRecoveryCode(
+  tx: Transaction,
+  input: RecoveryCode,
+  purpose: TillPinAction = "pin_recovery",
+): Promise<boolean> {
+  return (await findRecoveryCode(tx, input, purpose, true)) !== null;
 }
 
 export async function completePinRecoveryByCode(
   tx: Transaction,
   input: RecoveryCode & { pinHash: string },
+  purpose: TillPinAction = "pin_recovery",
 ): Promise<string | null> {
-  const proof = await findRecoveryCode(tx, input, "pin_recovery");
+  const proof = await findRecoveryCode(tx, input, purpose, true);
   if (proof === null) return null;
   await consumeRecoveryCode(tx, proof);
-  await replacePersonPin(tx, proof.action.personId, input.pinHash);
-  return proof.action.personId;
+  const { personId } = proof.action;
+  if (purpose === "invitation") {
+    await activateWithFirstPin(tx, personId, input.pinHash);
+    await tx.update(persons).set({ emailVerifiedAt: proof.nowIso }).where(eq(persons.id, personId));
+  } else {
+    await replacePersonPin(tx, personId, input.pinHash);
+  }
+  return personId;
 }
 
 export type AccountMailParams = { purpose: AccountActionPurpose; origin?: string };
@@ -583,7 +600,7 @@ export async function queueAccountRecovery(
     email: string;
     personId?: string;
     origin?: string;
-    purpose?: Exclude<RecoveryPurpose, "invitation">;
+    purpose?: RecoveryPurpose;
     now?: Date;
   },
 ): Promise<boolean> {
@@ -599,7 +616,9 @@ export async function queueAccountRecovery(
         input.personId === undefined ? undefined : eq(persons.id, input.personId),
         purpose === "pin_recovery"
           ? and(eq(persons.status, "active"), isNotNull(persons.pinHash))
-          : inArray(persons.status, ["active", "pending"]),
+          : purpose === "invitation"
+            ? eq(persons.status, "pending")
+            : inArray(persons.status, ["active", "pending"]),
       ),
     );
   if (person === undefined) {

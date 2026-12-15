@@ -339,6 +339,36 @@ describe("management account actions", () => {
     const now = new Date("2026-03-10T12:00:00.000Z");
     const keyRing = TOTP_KEY_RING;
 
+    it("shares the invitation attempt count between Dashboard and till", async () => {
+      const email = "till-invitation-attempts@x.com";
+      const personId = await seedManager(suite.db, { email });
+      await makePending(personId);
+      const issued = await run((tx) =>
+        issueAccountAction(tx, { personId, purpose: "invitation", keyRing, now }),
+      );
+      const wrong = issued.code === "000000" ? "111111" : "000000";
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await expect(
+          run((tx) => checkPinRecoveryCode(tx, { email, code: wrong, keyRing, now }, "invitation")),
+        ).resolves.toBe(false);
+      }
+      await expect(
+        checkTemporaryPassword(suite.db, { email, code: wrong, keyRing, now }),
+      ).resolves.toBeNull();
+      await expect(
+        run((tx) =>
+          checkPinRecoveryCode(tx, { email, code: issued.code!, keyRing, now }, "invitation"),
+        ),
+      ).rejects.toMatchObject({
+        code: "account_action.rate_limited",
+        params: { retryAfterSeconds: 1800 },
+      });
+      const later = new Date(now.getTime() + 30 * 60_000);
+      await expect(
+        checkTemporaryPassword(suite.db, { email, code: issued.code!, keyRing, now: later }),
+      ).resolves.toBeNull();
+    });
+
     it("checks a code without using it, then uses it once to replace the PIN", async () => {
       const email = "pin-save@x.com";
       const personId = await seedManager(suite.db, { email });

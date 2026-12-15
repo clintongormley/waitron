@@ -272,7 +272,9 @@ export class TillLockScreen extends LitElement {
         if (connection === this.#connection) this.staffRead = stage;
       });
     try {
-      const staff = await this.api.listStaff().finally(stop || undefined);
+      const staff = await this.api
+        .listStaff({ includeInvitations: this.deviceId !== undefined })
+        .finally(stop || undefined);
       if (!this.isConnected || connection !== this.#connection) return;
       this.staff = staff;
     } catch {
@@ -296,7 +298,7 @@ export class TillLockScreen extends LitElement {
       return; // no storage → no default
     }
     if (remembered === null) return;
-    const person = this.staff.find((s) => s.personId === remembered);
+    const person = this.staff.find((s) => s.personId === remembered && !s.invitation);
     if (person !== undefined) this.#select(person);
   }
 
@@ -305,6 +307,7 @@ export class TillLockScreen extends LitElement {
     this.selected = person;
     this.pin = "";
     this.errorKey = undefined;
+    if (person.invitation) this.#recoverPin(person);
   }
 
   #cancel(): void {
@@ -489,10 +492,19 @@ export class TillLockScreen extends LitElement {
       resendDeadlines: this.#resendDeadlines,
       redraw: () => this.requestUpdate(),
       shake: () => this.#shake.shake(),
-      done: (saved) => {
+      done: (saved, pin) => {
         this.recovery?.dispose();
         this.recovery = undefined;
-        if (saved) {
+        if (person.invitation) {
+          if (pin === undefined) {
+            this.#cancel();
+          } else {
+            this.selected = { personId: person.personId, displayName: person.displayName };
+            this.#throttle.stop();
+            this.pin = pin;
+            void this.#submit();
+          }
+        } else if (saved) {
           this.#throttle.stop();
           this.changedOwnPinFor = person.personId;
         }

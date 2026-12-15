@@ -57,7 +57,12 @@ cuando cambias los roles. Guarda los nombres y datos de contacto por separado.
 
 Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona la contraseña temporal más reciente. Waitron limita los reenvíos de invitaciones a uno por minuto.
 
-Para configurar tu cuenta, abre el panel desde una red que pueda acceder a tu servidor.
+Para configurar tu cuenta en una caja vinculada, elige tu nombre e introduce los seis dígitos de tu
+invitación. Escribe dos veces un PIN nuevo y pulsa **Guardar** para iniciar sesión. Si más adelante
+necesitas una contraseña para el panel, pulsa **¿Has olvidado tu contraseña?** en el panel. Conservas
+el PIN de la caja.
+
+Para configurar tu cuenta en el panel, ábrelo desde una red que pueda acceder a tu servidor.
 Introduce tu correo y escribe los seis dígitos de la invitación en **Contraseña**. Elige una
 contraseña para el panel y un PIN para el punto de venta. Tienes 24 horas para guardarlos con
 esa contraseña temporal.

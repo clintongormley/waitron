@@ -1402,6 +1402,42 @@ describe("a device's profile decides who may sign in on it", () => {
     ]);
   });
 
+  it("offers invitees only on a paired sign-in roster that admits their role", async () => {
+    const app = new Hono();
+    mountTillApi(app, deps(suite.db), collect([]));
+    const { cookie, profileId } = await managersAndAnnaDevice();
+    const [admission] = await suite.db
+      .select({ staffRoleId: deviceProfileAdmissionRoles.staffRoleId })
+      .from(deviceProfileAdmissionRoles)
+      .where(eq(deviceProfileAdmissionRoles.deviceProfileId, profileId));
+    const [invited, other] = await seedPersons(suite.db, [
+      {
+        displayName: `Invitee ${randomUUID()}`,
+        email: `${randomUUID()}@example.test`,
+        status: "pending",
+        jobRoles: [admission!.staffRoleId],
+      },
+      {
+        displayName: `Other invitee ${randomUUID()}`,
+        email: `${randomUUID()}@example.test`,
+        status: "pending",
+      },
+    ]);
+    const url = "/api/staff?includeInvitations=true";
+    const roster = await app.request(url, { headers: { cookie } });
+    expect(await roster.json()).toEqual([
+      { personId: anna.id, displayName: "Anna" },
+      { personId: invited!.id, displayName: invited!.displayName, invitation: true },
+    ]);
+    expect((await app.request(url)).status).toBe(401);
+    for (const unchangedRoster of ["/api/staff", "/api/session/visit/staff"]) {
+      const response = await app.request(unchangedRoster, { headers: { cookie } });
+      const ids = (await response.json()).map((person: { personId: string }) => person.personId);
+      expect(ids).not.toContain(invited!.id);
+      expect(ids).not.toContain(other!.id);
+    }
+  });
+
   it("GET /api/staff from a kitchen screen lists nobody, whatever its profile admits", async () => {
     const app = new Hono();
     mountTillApi(app, deps(suite.db), collect([]));

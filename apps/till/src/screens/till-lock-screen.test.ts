@@ -152,6 +152,56 @@ describe("till-lock-screen", () => {
     },
   );
 
+  it("signs an invited colleague in after two PIN entries", async () => {
+    const requests: string[] = [];
+    const api = new TillApi("", async (url, init) => {
+      if (url === "/api/staff?includeInvitations=true")
+        return Response.json([{ ...ana, invitation: true }]);
+      const body = JSON.parse(String(init?.body)) as {
+        personId: string;
+        code?: string;
+        pin?: string;
+      };
+      if (url === "/api/session/pin-recovery/check" && body.code === "021346") {
+        requests.push("check");
+        return new Response(null, { status: 204 });
+      }
+      if (
+        url === "/api/session/pin-recovery/complete" &&
+        body.code === "021346" &&
+        body.pin === "1357"
+      ) {
+        requests.push("save");
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/api/session" && body.personId === ana.personId && body.pin === "1357") {
+        requests.push("sign-in");
+        return Response.json({ personId: ana.personId, permissions: [], locale: null });
+      }
+      throw new Error(`Unexpected request: ${String(url)}`);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const loggedIn = vi.fn();
+    el.addEventListener("logged-in", (event) => loggedIn((event as CustomEvent).detail));
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await flush(el);
+    expect(query(el, ".recovery-back")).not.toBeNull();
+    expect(requests).toEqual([]);
+    query(el, ".recovery-back")!.dispatchEvent(new Event("wt-back"));
+    await flush(el);
+    expect(query(el, '[data-person="p1"]')).not.toBeNull();
+    click(el, '[data-person="p1"]');
+    await flush(el);
+    await userEvent.keyboard("021346");
+    for (const action of ["visit.next", "visit.save"] as const) {
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: t(action), exact: true }).click();
+    }
+    await vi.waitFor(() => expect(loggedIn).toHaveBeenCalledWith(expect.objectContaining(ana)));
+    expect(requests).toEqual(["check", "save", "sign-in"]);
+  });
+
   it("shows the wait when saving the recovered PIN is rate limited", async () => {
     const api = Object.assign(stubApi(), {
       recoverPin: vi
@@ -191,7 +241,7 @@ describe("till-lock-screen", () => {
     const failedSave = new Promise<Response>((resolve) => (failSave = resolve));
     let saves = 0;
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
       if (url === "/api/session")
         return Response.json(
@@ -287,7 +337,7 @@ describe("till-lock-screen", () => {
     let resolveRoster!: (response: Response) => void;
     const roster = new Promise<Response>((resolve) => (resolveRoster = resolve));
     const api = new TillApi("", async (url) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return roster;
       throw new Error(`Unexpected request: ${String(url)}`);
     });
@@ -330,7 +380,7 @@ describe("till-lock-screen", () => {
     let endedVisitor: string | null = null;
     const activeVisitors: (string | null)[] = [];
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
       if (url === "/api/session/visit" && init?.method === "POST") {
         expect(JSON.parse(String(init.body))).toEqual({ personId: "p2", pin: "0123" });
@@ -389,7 +439,7 @@ describe("till-lock-screen", () => {
     onTestFinished(() => setLocale(locale));
     let saved: unknown;
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff") return Response.json([ben]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
@@ -498,7 +548,7 @@ describe("till-lock-screen", () => {
       breakStart: null,
     };
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
       if (url === "/api/staff?everyone=true") return Response.json([ana, ben]);
@@ -596,7 +646,7 @@ describe("till-lock-screen", () => {
     let releaseClockIn!: () => void;
     const clockInHeld = new Promise<void>((resolve) => (releaseClockIn = resolve));
     const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (new Headers(init?.headers).get(PERSON_HEADER) !== "p2")
         return new Response(null, { status: 401 });
       if (url === "/api/staff?everyone=true") return Response.json([ana, ben]);
@@ -941,7 +991,7 @@ describe("till-lock-screen", () => {
   it("moves keyboard focus to Find yourself's heading once its retried list loads", async () => {
     let visitStaff = 0;
     const api = new TillApi("", async (url) => {
-      if (url === "/api/staff") return Response.json([ana]);
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session/visit/staff")
         return ++visitStaff === 1
           ? Response.json({ error: { code: "server.internal" } }, { status: 500 })

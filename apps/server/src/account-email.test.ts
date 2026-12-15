@@ -135,9 +135,17 @@ describe("account email", () => {
   });
 
   it.each([
-    ["en-GB", "Enter it in Password at https://dashboard.example.test/."],
-    ["es-ES", "Introdúcela en el campo Contraseña en https://dashboard.example.test/."],
-  ])("tells a %s invitee where to enter their code", async (locale, control) => {
+    [
+      "en-GB",
+      "Enter it in Password at https://dashboard.example.test/.",
+      "Enter these six digits on your till.",
+    ],
+    [
+      "es-ES",
+      "Introdúcela en el campo Contraseña en https://dashboard.example.test/.",
+      "Introduce estos seis dígitos en tu caja.",
+    ],
+  ])("tells a %s invitee where to enter their code", async (locale, control, till) => {
     const sendMail = vi.fn().mockResolvedValue({ messageId: "m1" });
     const sender = messageSender(
       { url: "smtp://mail.example.test:587", from: "hello@example.test", timeZone: "UTC" },
@@ -159,8 +167,30 @@ describe("account email", () => {
     expect(message.text).toContain("https://dashboard.example.test/");
     expect(message.html).toContain("123456");
     expect(message.html).toContain(control);
+    expect(message.text).toContain(till);
+    expect(message.html).toContain(till);
     expect(message.html).not.toContain("<a href=");
     expect(message.text).toContain("UTC");
+  });
+
+  it.each([
+    ["en-GB", "Use these six digits in 'Forgot PIN?' on your till."],
+    ["es-ES", "Usa estos seis dígitos en «¿Has olvidado el PIN?» en tu caja."],
+  ])("points %s PIN recovery mail to the till’s keypad", (locale, instructions) => {
+    const message = composeAccountEmail(
+      {
+        purpose: "pin_recovery",
+        email: "bea@example.test",
+        displayName: "Bea",
+        actionUrl: "https://dashboard.example.test/",
+        code: "123456",
+        expiresAt: "2026-09-08T12:10:00.000Z",
+        locale,
+      },
+      { timeZone: "UTC" },
+    );
+    expect(message.text).toContain(instructions);
+    expect(message.html).toContain(instructions.replaceAll("'", "&#39;"));
   });
 
   it("explains how to confirm a replacement email", async () => {

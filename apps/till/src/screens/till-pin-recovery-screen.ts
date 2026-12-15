@@ -22,7 +22,7 @@ interface RecoveryView {
   resendDeadlines: Map<string, number>;
   redraw: () => void;
   shake: () => void;
-  done: (saved: boolean) => void;
+  done: (saved: boolean, pin?: string) => void;
 }
 
 export class TillPinRecoveryScreen {
@@ -41,7 +41,7 @@ export class TillPinRecoveryScreen {
     this.#newPin = new NewPinStep(view.redraw);
     const remaining = (view.resendDeadlines.get(view.person.personId) ?? 0) - performance.now();
     if (remaining > 0) view.resend.start(remaining / 1000);
-    else void this.#run("request");
+    else if (!view.person.invitation) void this.#run("request");
   }
 
   dispose(): void {
@@ -67,7 +67,7 @@ export class TillPinRecoveryScreen {
         resend.start(RESEND_SECONDS);
       }
       if (step === "check") this.#code = code;
-      if (step === "complete") done(true);
+      if (step === "complete") done(true, pin);
     } catch (error) {
       if (this.#abort.signal.aborted) return;
       const { code: reason, retryAfterSeconds } = error as {

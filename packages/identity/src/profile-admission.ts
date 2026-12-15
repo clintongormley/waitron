@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import {
   deviceProfileAdmissionRoles,
   deviceProfiles,
@@ -17,6 +17,7 @@ function admittedPeople(tx: Database | Transaction) {
       profileId: deviceProfileAdmissionRoles.deviceProfileId,
       personId: persons.id,
       displayName: persons.displayName,
+      status: persons.status,
     })
     .from(deviceProfileAdmissionRoles)
     .innerJoin(staffRoles, eq(staffRoles.id, deviceProfileAdmissionRoles.staffRoleId))
@@ -35,6 +36,28 @@ export async function canUseDeviceProfile(
         eq(deviceProfileAdmissionRoles.deviceProfileId, profileId),
         eq(persons.id, personId),
         eq(persons.status, "active"),
+        isNull(staffRoles.hiddenAt),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+function pendingInvitation() {
+  return and(eq(persons.status, "pending"), isNotNull(persons.email));
+}
+
+export async function canRedeemTillInvitation(
+  tx: Transaction,
+  profileId: string,
+  personId: string,
+): Promise<boolean> {
+  const rows = await admittedPeople(tx)
+    .where(
+      and(
+        eq(deviceProfileAdmissionRoles.deviceProfileId, profileId),
+        eq(persons.id, personId),
+        pendingInvitation(),
         isNull(staffRoles.hiddenAt),
       ),
     )
@@ -63,17 +86,23 @@ export async function profilesAdmitting(
 export async function listStaffAdmittedTo(
   tx: Transaction,
   profileId: string,
-): Promise<StaffListEntry[]> {
+  includeInvitations = false,
+): Promise<(StaffListEntry & { invitation?: true })[]> {
+  const active = eq(persons.status, "active");
   const rows = await admittedPeople(tx)
     .where(
       and(
         eq(deviceProfileAdmissionRoles.deviceProfileId, profileId),
-        eq(persons.status, "active"),
+        includeInvitations ? or(active, pendingInvitation()) : active,
         isNull(staffRoles.hiddenAt),
       ),
     )
     .orderBy(asc(persons.displayName));
-  return rows.map(({ personId, displayName }) => ({ personId, displayName }));
+  return rows.map(({ personId, displayName, status }) => ({
+    personId,
+    displayName,
+    ...(status === "pending" ? { invitation: true as const } : {}),
+  }));
 }
 
 export interface ProfileAdmission {

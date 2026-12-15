@@ -7,7 +7,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { outgoingMail, personRoles, roles, withTransaction } from "@waitron/db";
+import {
+  outgoingMail,
+  personRoles,
+  persons,
+  personStaffRoles,
+  roles,
+  withTransaction,
+} from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { PERSON_HEADER } from "@waitron/shared";
 import {
@@ -177,6 +184,41 @@ it("clears the PIN lockout during recovery without signing the person in", async
   expect(completed.headers.getSetCookie()).toEqual([]);
   expect((await app.request("/api/session", { headers: { cookie } })).status).toBe(401);
   expect((await signIn(app, cookie, { personId: staff!.id, pin: "2468" })).status).toBe(200);
+});
+
+it("saves an invited colleague’s first PIN only while the till admits them", async () => {
+  const app = mountApp(undefined, pinRecovery);
+  const cookie = await tillCookie();
+  const [colleague] = await seedPersons(suite.db, {
+    displayName: `Invitee ${randomUUID()}`,
+    email: `${randomUUID()}@example.test`,
+    status: "pending",
+  });
+  const personId = colleague!.id;
+  const { code } = await withTransaction(suite.db, (tx) =>
+    issueAccountAction(tx, { personId, purpose: "invitation", keyRing }),
+  );
+  const checked = await recover(app, "check", cookie, { personId, code });
+  expect(checked.status).toBe(204);
+  expect(checked.headers.getSetCookie()).toEqual([]);
+
+  const assignments = await suite.db
+    .delete(personStaffRoles)
+    .where(eq(personStaffRoles.personId, personId))
+    .returning();
+  const save = () => recover(app, "complete", cookie, { personId, code, pin: "2468" });
+  const refused = await save();
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({ error: { code: "account_action.invalid" } });
+  await suite.db.insert(personStaffRoles).values(assignments);
+  const saved = await save();
+  expect(saved.status).toBe(204);
+  expect(saved.headers.getSetCookie()).toEqual([]);
+  const [activated] = await suite.db.select().from(persons).where(eq(persons.id, personId));
+  expect(activated).toMatchObject({ status: "active", passwordHash: null });
+  expect(activated?.emailVerifiedAt).toEqual(expect.any(String));
+  expect(await (await save()).json()).toMatchObject({ error: { code: "account_action.invalid" } });
+  expect((await signIn(app, cookie, { personId, pin: "2468" })).status).toBe(200);
 });
 
 it("refuses a malformed recovery code before deriving the new PIN", async () => {
