@@ -169,7 +169,7 @@ export class SetupRestoreCheck extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("refusal") || changed.has("errorMessage")) this.feedback.newRefusal("refusal");
+    if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("preview"))
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
     // The person ticked these before the refused send, so coming back changes nothing of theirs.

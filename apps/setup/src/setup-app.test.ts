@@ -37,10 +37,12 @@ import {
   fakeDriveList,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
-  enterRecoveryDetails,
   reviewBackup,
   reviewRefusalOf,
   typeMasterKey,
+  confirmCheckPage,
+  fakeFileRestoreApi,
+  RESTORABLE_PREVIEW,
 } from "./widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import {
@@ -3839,24 +3841,34 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       }
     };
 
-    it("on the backup file restore screen", async () => {
+    it("on the backup file restore screen's check page", async () => {
       setLocale("en-GB");
       const restore = vi
         .fn()
         .mockRejectedValue({ code: "restore.mystery", params: {}, status: 400 });
-      const el = await mountSetupApp(stubApi({ restore }));
-      restoreRequest(el, {
-        file: driveChoice(DRIVE_BACKUP),
-        masterKey: "recovery key",
-      });
-      await flush(el);
-      await pressedAway(
-        el,
-        "restore",
-        "restore",
-        "The backup could not be staged. (restore.mystery)",
-        "No se ha podido preparar la copia de seguridad. (restore.mystery)",
-      );
+      const { el, form } = await fileRestoreApp(restore);
+      await confirmCheckPage(form);
+      const check = await returnedCheckPage(el, form);
+      const english = "The backup could not be staged. (restore.mystery)";
+      const spanish = "No se ha podido preparar la copia de seguridad. (restore.mystery)";
+      const before = currentLocale();
+      try {
+        await vi.waitFor(async () => expect(await bottomOf(check)).toContain(english));
+        // One tick unticked, so the press leaves a field incomplete and sends nothing.
+        check.shadowRoot!.querySelector<HTMLElement>("#restore-before-newer")!.click();
+        await check.updateComplete;
+        check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+        await flush(el);
+        expect(await bottomOf(check)).not.toContain(english);
+        setLocale("es-ES");
+        await flush(el);
+        await check.updateComplete;
+        expect(await bottomOf(check)).not.toContain(spanish);
+        expect(await bottomOf(check)).not.toBe("");
+        expect(restore).toHaveBeenCalledOnce();
+      } finally {
+        setLocale(before);
+      }
     });
 
     it("on the bucket restore screen", async () => {
@@ -4980,6 +4992,53 @@ describe("restore from my bucket", () => {
   });
 });
 
+/**
+ * The shell on the backup file's page with a file and master key entered; its recovery requests
+ * answer as `fakeFileRestoreApi`'s box does, and `restore` answers the send.
+ */
+async function fileRestoreApp(restore: ReturnType<typeof vi.fn>, masterKey = MASTER_KEY) {
+  const box = fakeFileRestoreApi();
+  const el = await mountSetupApp(
+    stubApi({
+      restore,
+      previewRestore: box.previewRestore,
+      stageRecovery: box.stageRecovery,
+      checkRecoverySource: box.checkRecoverySource,
+      prepareRecovery: box.prepareRecovery,
+      discardStagedRecovery: box.discardStagedRecovery,
+      listRestoreDrives: fakeDriveList(DRIVE_BACKUP),
+    }),
+  );
+  goto(el, "restore");
+  await flush(el);
+  const form = (await screenHost(el, "restore")) as SetupRestoreScreen;
+  chooseDriveFile(form, driveChoice(DRIVE_BACKUP));
+  await typeMasterKey(form, masterKey);
+  await form.updateComplete;
+  return { el, form, ...box };
+}
+
+/** The check page of the backup file's page the shell shows now, once drawn. */
+function fileCheckPage(el: SetupApp): LitElement | null {
+  return (
+    el
+      .shadowRoot!.querySelector("[data-test=screen-restore]")
+      ?.shadowRoot!.querySelector("setup-recovery-copy")
+      ?.shadowRoot!.querySelector<LitElement>("setup-restore-check") ?? null
+  );
+}
+
+/** Waits for the check page a refused send returns to: a new restore screen's, once drawn. */
+async function returnedCheckPage(el: SetupApp, before: HTMLElement): Promise<LitElement> {
+  await vi.waitFor(() => {
+    expect(el.shadowRoot!.querySelector("[data-test=screen-restore]")).not.toBe(before);
+    expect(fileCheckPage(el)).not.toBeNull();
+  });
+  const check = fileCheckPage(el)!;
+  await check.updateComplete;
+  return check;
+}
+
 describe("restoring a backup file whose old server may still be running", () => {
   const backup = {
     file: driveChoice(DRIVE_BACKUP),
@@ -4995,20 +5054,15 @@ describe("restoring a backup file whose old server may still be running", () => 
         params: { lastChangeAt: new Date(2026, 11, 12, 20, 14).toISOString() },
         status: 409,
       });
-      const el = await mountSetupApp(
-        stubApi({ restore, listRestoreDrives: fakeDriveList(DRIVE_BACKUP) }),
-      );
-      restoreRequest(el, backup);
-      await flush(el);
-      await flush(el);
-      const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
-      await vi.waitFor(() =>
-        expect(screen.shadowRoot!.querySelector("setup-drive-backups")!.file).toBeDefined(),
-      );
-      await screen.updateComplete;
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
+      const { el, form } = await fileRestoreApp(restore);
+      await confirmCheckPage(form);
+      const screen = await returnedCheckPage(el, form);
       const root = screen.shadowRoot!;
+      await vi.waitFor(() =>
+        expect(root.activeElement).toBe(root.querySelector("[data-test=old-box-heading]")),
+      );
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
       const heading = root.querySelector<HTMLElement>("[data-test=old-box-heading]")!;
       expect(root.activeElement).toBe(heading);
       const actions = root.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
@@ -5106,7 +5160,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       "Wrong master key. The expected key is dated 2026-11-02 · QZJV.",
     ],
   ])(
-    "returns the archive refusal %s %o under the %s field, leaving Restore working",
+    "returns the archive refusal %s %o under the %s field, leaving Review backup working",
     async (code, params, field, message) => {
       const el = await mountSetupApp(
         stubApi({ restore: vi.fn().mockRejectedValue({ code, params, status: 400 }) }),
@@ -5118,7 +5172,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       const id = field === "masterKey" ? "master-key" : field;
       expect(messageUnder(screen, id)).toBe(message);
       expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
-      const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
+      const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
         disabled: boolean;
       };
       expect(button.disabled).toBe(false);
@@ -5175,71 +5229,56 @@ describe("restoring a backup file whose old server may still be running", () => 
     expect(messageUnder(screen, "master-key")).toBe("");
   });
 
-  it("a backup file whose copy needs another master key asks for it in a second field after Review, and Restore sends it as nodeRecoverySecret beside the file's key", async () => {
+  it("a backup file whose send is refused naming the copy's current master key returns to the check page with those words, and the next Restore asks for that key and sends it as nodeRecoverySecret beside the file's key", async () => {
     const fileKey = MASTER_KEY;
     const copyKey = REVIEWED_CREDENTIALS.nodeRecoverySecret;
     const named = "Wrong master key. The expected key is dated 2026-11-02 · QZJV.";
+    const namedRefusal = {
+      code: "promotion.break_glass_invalid",
+      params: { keyName: "2026-11-02 · QZJV" },
+      status: 400,
+    };
     const restore = vi
       .fn()
-      .mockRejectedValueOnce({
-        code: "promotion.break_glass_invalid",
-        params: { keyName: "2026-11-02 · QZJV" },
-        status: 400,
-      })
+      .mockRejectedValueOnce(namedRefusal)
       .mockResolvedValueOnce({ restoreStaged: true, restarting: true });
-    const el = await mountSetupApp(
-      stubApi({
-        restore,
-        previewRestore: vi.fn(async () => structuredClone(REVIEWED_PREVIEW)),
-        listRestoreDrives: fakeDriveList(DRIVE_BACKUP),
-      }),
-    );
-    goto(el, "restore");
-    await flush(el);
-    const first = (await screenHost(el, "restore")) as SetupRestoreScreen;
-    chooseDriveFile(first, backup.file);
-    await typeMasterKey(first, fileKey);
-    const ack = first.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-    ack.checked = true;
-    ack.dispatchEvent(new Event("change"));
-    await reviewBackup(first);
-    first.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    const { el, form, prepareRecovery } = await fileRestoreApp(restore, fileKey);
+    await confirmCheckPage(form);
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
-    expect(restore.mock.calls[0]![4]).toEqual({
-      ...REVIEWED_CREDENTIALS,
-      nodeRecoverySecret: fileKey,
-    });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=screen-restore]")).not.toBe(first),
-    );
-    await flush(el);
-    const second = (await screenHost(el, "restore")) as SetupRestoreScreen;
-    const copy = second.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
-    await copy.updateComplete;
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() =>
-      expect(copy.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull(),
-    );
-    const allocation = copy.shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")!;
-    await allocation.updateComplete;
-    const secondKey = allocation.shadowRoot!.querySelector<LitElement>("wt-master-key-input");
-    expect(secondKey).not.toBeNull();
-    await secondKey!.updateComplete;
-    const secondField = secondKey!.shadowRoot!.querySelector<LitElement & { error: string }>(
+    expect(restore.mock.calls[0]![4].nodeRecoverySecret).toBe(fileKey);
+    const check = await returnedCheckPage(el, form);
+    const root = check.shadowRoot!;
+    expect(await bottomOf(check)).toBe(named);
+    expect(root.querySelector("[data-test=other-key]")).toBeNull();
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-test=screen-restore]")!
+        .shadowRoot!.querySelector("[data-test=master-key]"),
+    ).toBeNull();
+    prepareRecovery.mockRejectedValueOnce(namedRefusal);
+    root.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(root.querySelector("[data-test=other-key]")).not.toBeNull());
+    const secondKey = root.querySelector<LitElement>("[data-test=other-key]")!;
+    await secondKey.updateComplete;
+    const secondField = secondKey.shadowRoot!.querySelector<LitElement & { error: string }>(
       '[name="master-key"]',
     )!;
     await secondField.updateComplete;
     expect(secondField.error).toBe(named);
-    expect(messageUnder(second, "master-key")).toBe("");
-    await enterRecoveryDetails(allocation, REVIEWED_CREDENTIALS.recoveryOperation, copyKey);
-    // Typing the second key leaves its field on the screen.
-    expect(allocation.shadowRoot!.querySelector("wt-master-key-input")).toBe(secondKey);
-    await second.updateComplete;
-    second.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    await typeMasterKey(check, copyKey);
+    await check.updateComplete;
+    root.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
     const [, masterKey, , , credentials] = restore.mock.calls[1]!;
     expect(masterKey).toBe(fileKey);
-    expect(credentials).toEqual(REVIEWED_CREDENTIALS);
+    expect(credentials).toMatchObject({
+      nodeRecoverySecret: copyKey,
+      recoveryContext: {
+        selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+        oldBoxGone: true,
+        soleRecovery: true,
+      },
+    });
     expect(credentials.nodeRecoverySecret).not.toBe(masterKey);
   });
 
@@ -6913,6 +6952,7 @@ describe("a recovery request refused because another setup holds the server", ()
           ? conflict()
           : Response.json({ stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" });
       if (path.endsWith("/recovery/stage/discard")) return conflict();
+      if (path.endsWith("/recovery/source-check")) return Response.json({ status: "clear" });
       if (path.endsWith("/recovery/preparation")) return conflict();
       throw new Error("unexpected URL " + path);
     });
@@ -6925,6 +6965,7 @@ describe("a recovery request refused because another setup holds the server", ()
         previewBucketRestore: real("previewBucketRestore"),
         previewCloudRestore: real("previewCloudRestore"),
         stageRecovery: real("stageRecovery"),
+        checkRecoverySource: real("checkRecoverySource"),
         prepareRecovery: real("prepareRecovery"),
         discardStagedRecovery: real("discardStagedRecovery"),
         cloudRecoveryStatus: vi.fn().mockResolvedValue(cloudPoint),
@@ -6980,8 +7021,39 @@ describe("a recovery request refused because another setup holds the server", ()
     proceed().click();
   }
 
+  /** The backup file's check page, drawn once Review backup answers. */
+  const checkOf = (copy: LitElement) =>
+    copy.shadowRoot!.querySelector<LitElement>("setup-restore-check");
+
+  /**
+   * Starts a recovery until the `refused` request: a backup file presses Review backup, then
+   * Restore backup on its check page; the other pages press Review backup, then fill the fiscal
+   * form and press Proceed.
+   */
+  async function pressUntil(source: Source, host: HTMLElement, copy: LitElement, refused: Refused) {
+    if (source === "archive") {
+      if (refused === "preview")
+        host.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+      else await confirmCheckPage(host);
+      return;
+    }
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    if (refused !== "preview") await fillRecoveryHour(copy);
+  }
+
+  /** Confirms a backup file's check page and returns the fiscal module's entry it waits on. */
+  async function fileEntry(host: HTMLElement, copy: LitElement) {
+    await confirmCheckPage(host);
+    await vi.waitFor(() =>
+      expect(checkOf(copy)?.shadowRoot!.querySelector("vf-recovery-hour")).toBeTruthy(),
+    );
+    return checkOf(copy)!.shadowRoot!.querySelector<
+      LitElement & { context: { boxAddress?: string } }
+    >("vf-recovery-hour")!;
+  }
+
   it("keeps the existing fiscal restore step when changing from Catalan to Valencian", async () => {
-    const { copy } = await recoveryApp("archive", "preparation");
+    const { copy } = await recoveryApp("bucket", "preparation");
     const previous = currentLocale();
     try {
       setLocale("ca-ES");
@@ -7004,7 +7076,7 @@ describe("a recovery request refused because another setup holds the server", ()
     }
   });
 
-  it.each(["archive", "bucket", "cloud"] as const)(
+  it.each(["bucket", "cloud"] as const)(
     "reports only marked fiscal recovery fields in the %s Restore footer",
     async (source) => {
       const { host, copy } = await recoveryApp(source, "preparation");
@@ -7037,7 +7109,15 @@ describe("a recovery request refused because another setup holds the server", ()
         hostnameUrl: "https://waitron.local",
         ipUrls,
       });
-      const { copy } = await recoveryApp(source, "preparation", undefined, { getDiscovery });
+      // The file's entry starts preparing at once; an answer that never comes keeps it on screen.
+      const { host, copy } = await recoveryApp(source, "preparation", undefined, {
+        getDiscovery,
+        ...(source === "archive" ? { prepareRecovery: vi.fn(() => new Promise(() => {})) } : {}),
+      });
+      if (source === "archive") {
+        expect((await fileEntry(host, copy)).context.boxAddress).toBe(address);
+        return;
+      }
       copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
       await vi.waitFor(() =>
         expect(
@@ -7067,10 +7147,9 @@ describe("a recovery request refused because another setup holds the server", ()
     async (source, refused) => {
       for (const locale of ["en-GB", "es-ES"]) {
         try {
-          const { el, copy, calls } = await recoveryApp(source, refused);
+          const { el, host, copy, calls } = await recoveryApp(source, refused);
           setLocale(locale);
-          copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-          if (refused !== "preview") await fillRecoveryHour(copy);
+          await pressUntil(source, host, copy, refused);
           const route =
             refused === "preview"
               ? "/preview"
@@ -7108,7 +7187,25 @@ describe("a recovery request refused because another setup holds the server", ()
     copy
       .shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")!
       .shadowRoot!.querySelector<LitElement>("vf-recovery-hour")!;
-  it.each(["archive", "bucket", "cloud"] as const)(
+  it("a filing backup's archive restore asks for the master key once, on the page before, and the check page sends that key as nodeRecoverySecret", async () => {
+    const prepareRecovery = vi.fn().mockRejectedValue({ code: "server.internal" });
+    const { host, copy } = await recoveryApp("archive", "preparation", "server.internal", {
+      prepareRecovery,
+    });
+    await typeMasterKey(host, MASTER_KEY.replaceAll(" ", "").toLowerCase());
+    await (host as unknown as LitElement).updateComplete;
+    await copy.updateComplete;
+    expect(keyFields(host.shadowRoot!)).toEqual([
+      host.shadowRoot!.querySelector("[data-test=master-key]"),
+    ]);
+    const entry = await fileEntry(host, copy);
+    await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
+    expect(entry.shadowRoot!.querySelectorAll("wt-master-key-input")).toHaveLength(0);
+    expect(keyFields(host.shadowRoot!)).toEqual([]);
+    for (const [, request] of prepareRecovery.mock.calls)
+      expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
+  });
+  it.each(["bucket", "cloud"] as const)(
     "a filing backup's %s restore asks for the master key once, and the fiscal form sends that key as nodeRecoverySecret",
     async (source) => {
       const prepareRecovery = vi.fn().mockRejectedValue({ code: "server.internal" });
@@ -7159,7 +7256,7 @@ describe("a recovery request refused because another setup holds the server", ()
       { code: "setup.request_invalid", params: { field: "nodeRecoverySecret" }, status: 400 },
     ],
   ] as const)(
-    "a wrong master key on a filing backup's restore shows under the restore screen's one field (%s, %s, %j)",
+    "a wrong master key on a filing backup's restore shows under the check page's one key field (%s, %s, %j)",
     async (locale, words, refusal) => {
       try {
         const prepareRecovery = vi.fn().mockRejectedValue(refusal);
@@ -7170,24 +7267,20 @@ describe("a recovery request refused because another setup holds the server", ()
         await typeMasterKey(host, MASTER_KEY.replaceAll(" ", "").toLowerCase());
         await (host as unknown as LitElement).updateComplete;
         await copy.updateComplete;
-        copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-        await fillRecoveryHour(copy);
+        await confirmCheckPage(host);
         await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalledTimes(1));
-        const field = host.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-          "[data-test=master-key]",
-        )!;
+        const field = () =>
+          checkOf(copy)?.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+            "[data-test=other-key]",
+          );
         const expected =
           refusal.code === "promotion.break_glass_invalid"
             ? MASTER_KEY_FIELD_WORDS[words].wrongKey("2026-11-02 · QZJV")
             : t("restore.check.master_key");
-        await vi.waitFor(() => expect(field.error).toBe(expected));
-        expect(keyFields(host.shadowRoot!)).toEqual([field]);
-        const entry = fiscalEntry(copy);
-        await entry.updateComplete;
-        expect(
-          entry.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-            .error,
-        ).toBe("");
+        await vi.waitFor(() => expect(field()?.error).toBe(expected));
+        expect(keyFields(host.shadowRoot!)).toEqual([field()]);
+        // The waiting page and its fiscal form are gone, so no second line shows the refusal.
+        expect(checkOf(copy)!.shadowRoot!.querySelector("vf-recovery-hour")).toBeNull();
       } finally {
         setLocale("en-GB");
       }
@@ -7254,26 +7347,6 @@ describe("a recovery request refused because another setup holds the server", ()
     await entryField.updateComplete;
     return entryField;
   }
-  /** Ticks the restore screen's acknowledgement and presses Restore, returning what it sent. */
-  async function pressRestore(host: HTMLElement) {
-    const screen = host as unknown as SetupRestoreScreen;
-    const ack = host.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-    ack.checked = true;
-    ack.dispatchEvent(new Event("change"));
-    await screen.updateComplete;
-    host.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-  }
-  async function reviewed(copy: LitElement) {
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() =>
-      expect(
-        copy
-          .shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")
-          ?.shadowRoot?.querySelector("vf-recovery-hour"),
-      ).toBeTruthy(),
-    );
-    return fiscalEntry(copy);
-  }
   /**
    * A filing backup's restore whose first preparation, sent with the file's master key, the server
    * refuses because the copy's current master key is another one; the fiscal form then draws its
@@ -7287,28 +7360,32 @@ describe("a recovery request refused because another setup holds the server", ()
       restore,
     });
     await typeMasterKey(host, PAGE_KEY.replaceAll(" ", "").toLowerCase());
+    await (host as unknown as LitElement).updateComplete;
     await copy.updateComplete;
-    const entry = await reviewed(copy);
-    expect(entry.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-    await fillRecoveryHour(copy);
+    await confirmCheckPage(host);
     await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalledTimes(1));
     expect(prepareRecovery.mock.calls[0]![1].nodeRecoverySecret).toBe(PAGE_KEY);
     await vi.waitFor(() =>
-      expect(entry.shadowRoot!.querySelector("wt-master-key-input")).not.toBeNull(),
+      expect(checkOf(copy)!.shadowRoot!.querySelector("[data-test=other-key]")).not.toBeNull(),
     );
-    const entryField = await entryKeyField(entry);
-    return { host, copy, entry, entryField, restore, prepareRecovery };
+    const check = checkOf(copy)!;
+    const entryField = await entryKeyField(check);
+    return { host, copy, check, entryField, restore, prepareRecovery };
   }
-  it("a filing backup whose preparation is refused naming the copy's current master key asks for that key in the fiscal form, and Restore sends it as nodeRecoverySecret beside the file's master key", async () => {
-    const { host, copy, entry, entryField, restore, prepareRecovery } = await askedForAnotherKey();
+  /** Types the copy's current master key into the check page's other-key field and presses Restore. */
+  async function restoreWithOtherKey(check: LitElement) {
+    await typeMasterKey(check, MASTER_KEY.replaceAll(" ", "").toLowerCase());
+    await check.updateComplete;
+    check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  }
+  it("a filing backup whose preparation is refused naming the copy's current master key asks for that key on the check page, and Restore sends it as nodeRecoverySecret beside the file's master key", async () => {
+    const { host, check, entryField, restore, prepareRecovery } = await askedForAnotherKey();
     expect(entryField.error).toBe(NAMED);
-    expect(messageUnder(host, "master-key")).toBe("");
-    expect(keyFields(host.shadowRoot!)).toHaveLength(2);
-    await fillRecoveryHour(copy);
-    await vi.waitFor(() =>
-      expect((entry as unknown as { readCredentials(): unknown }).readCredentials()).not.toBeNull(),
-    );
-    await pressRestore(host);
+    expect(host.shadowRoot!.querySelector("[data-test=master-key]")).toBeNull();
+    expect(keyFields(host.shadowRoot!)).toEqual([
+      check.shadowRoot!.querySelector("[data-test=other-key]"),
+    ]);
+    await restoreWithOtherKey(check);
     await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
     const [, masterKey, , , credentials] = restore.mock.calls[0]!;
     expect(masterKey).toBe(PAGE_KEY);
@@ -7316,19 +7393,26 @@ describe("a recovery request refused because another setup holds the server", ()
     for (const [, request] of prepareRecovery.mock.calls.slice(1))
       expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
   });
-  it("a refusal of the key the fiscal form asked for itself shows under that form's field, not the restore screen's", async () => {
-    const { host, copy, entryField, prepareRecovery } = await askedForAnotherKey();
+  it("a refusal of the key the check page asked for itself shows under that page's field, not the restore screen's", async () => {
+    const { host, copy, check, prepareRecovery } = await askedForAnotherKey();
     const calls = prepareRecovery.mock.calls.length;
     prepareRecovery.mockRejectedValueOnce({
       code: "promotion.break_glass_invalid",
       params: { keyName: "2026-11-09 · ABCD" },
       status: 400,
     });
-    await fillRecoveryHour(copy);
+    await restoreWithOtherKey(check);
     await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalledTimes(calls + 1));
-    await vi.waitFor(() =>
-      expect(entryField.error).toBe(MASTER_KEY_FIELD_WORDS.en.wrongKey("2026-11-09 · ABCD")),
+    await vi.waitFor(async () =>
+      expect((await entryKeyField(checkOf(copy)!)).error).toBe(
+        MASTER_KEY_FIELD_WORDS.en.wrongKey("2026-11-09 · ABCD"),
+      ),
     );
+    checkOf(copy)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await vi.waitFor(() =>
+      expect(host.shadowRoot!.querySelector("[data-test=master-key]")).not.toBeNull(),
+    );
+    await (host as unknown as LitElement).updateComplete;
     const screenField = host.shadowRoot!.querySelector<HTMLElement & { error: string }>(
       "[data-test=master-key]",
     )!;
@@ -7337,21 +7421,22 @@ describe("a recovery request refused because another setup holds the server", ()
   it.each([
     ["archive", "preview", "Couldn't review this backup."],
     ["cloud", "preview", "Couldn't review this backup."],
-    ["archive", "stage", "Could not complete this step."],
+    ["archive", "stage", "Request unsuccessful, please try again."],
     ["bucket", "preparation", "Could not complete this step."],
   ] as const)(
     "a %s recovery whose %s request is refused for another reason keeps the screen and its words",
     async (source, refused, words) => {
       const { el, host, copy, calls } = await recoveryApp(source, refused, "server.internal");
-      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-      if (refused !== "preview") await fillRecoveryHour(copy);
+      await pressUntil(source, host, copy, refused);
       const errors = (root: ParentNode): string[] =>
         [...root.querySelectorAll("*")].flatMap((node) => [
           ...(node.shadowRoot ? errors(node.shadowRoot) : []),
           ...(node.localName === "wt-form-actions"
             ? [(node as HTMLElement & { error: string }).error]
             : []),
-          ...(node.localName === "setup-recovery-copy"
+          // A backup file's page draws Review's refusal above its own Review backup.
+          ...(node.localName === "setup-recovery-copy" &&
+          node.shadowRoot!.querySelector("[data-test=preview]")
             ? [reviewRefusalOf(node as HTMLElement)]
             : []),
         ]);
@@ -7373,7 +7458,7 @@ describe("a recovery request refused because another setup holds the server", ()
   );
 });
 
-it.each(["setup-restore-screen", "setup-restore-bucket-screen", "setup-cloud-restore-screen"])(
+it.each(["setup-restore-bucket-screen", "setup-cloud-restore-screen"])(
   "%s warns that restoring replaces the server's existing database",
   async (tag) => {
     setLocale("en-GB");

@@ -159,8 +159,15 @@ export class SetupRecoveryCopy extends LitElement {
       }
     }
   }
-  /** Reviewing or preparing again meets the same refusal while another setup holds the server. */
   async #checkSource(eventId: string): Promise<void> {
+    try {
+      await this.#checkCopy(eventId);
+    } catch (cause) {
+      if (this.#previewCurrent?.()) this.#endIfSetupConflict(cause);
+      throw cause;
+    }
+  }
+  async #checkCopy(eventId: string): Promise<void> {
     if (this.bucket !== undefined) return;
     if (this.cloudPointId !== undefined) {
       await this.api.checkRecoverySource({
@@ -185,6 +192,7 @@ export class SetupRecoveryCopy extends LitElement {
     }
     await this.api.checkRecoverySource({ kind: "staged", stagedId });
   }
+  /** Reviewing or preparing again meets the same refusal while another setup holds the server. */
   #endIfSetupConflict(cause: unknown): boolean {
     if ((cause as ApiError | undefined)?.code !== "setup.attempt_conflict") return false;
     this.dispatchEvent(new CustomEvent("setup-conflict", { bubbles: true, composed: true }));
