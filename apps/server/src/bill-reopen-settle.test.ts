@@ -101,6 +101,14 @@ async function billDiscount(billId: string, amount: string) {
 const payThrough = (app: Hono, billId: string, amount: string) =>
   takeContribution({ app, cookie: venue().cookie }, billId, amount);
 
+/** When the party's bill was asked for, and when it was marked paid, which ends its quiet-table
+ * warning. */
+const partyMarks = (partyId: string) =>
+  venue().db.all<{ requested: string | null; paidAt: string | null }>(
+    sql`select bill_requested_at as requested, quiet_settled_at as paidAt from parties
+      where id = ${partyId}`,
+  )[0];
+
 const printJobCount = () =>
   venue().db.all<{ n: number }>(
     sql`select count(*) as n from print_jobs where kind = 'document'`,
@@ -355,19 +363,43 @@ describe("a reopened bill closes by itself once it is settled", () => {
     expect(await statusOf(venue(), tabId)).toBe("settled");
   });
 
-  it("clears a guest's bill request when the settle close settles the bill", async () => {
+  it("clears a guest's bill request and marks the party paid when the settle close settles the bill", async () => {
     const { tabId, partyId } = await reopenedCardBill();
     await sendDish(partyId, tabId);
     venue().db.run(
-      sql`update parties set bill_requested_at = ${new Date().toISOString()} where id = ${partyId}`,
+      sql`update parties set bill_requested_at = ${new Date().toISOString()}, quiet_settled_at = null
+        where id = ${partyId}`,
     );
 
     await pay(tabId, "cash", "6.50");
 
     expect(await statusOf(venue(), tabId)).toBe("settled");
-    expect(
-      venue().db.all(sql`select bill_requested_at as at from parties where id = ${partyId}`),
-    ).toEqual([{ at: null }]);
+    expect(partyMarks(partyId)).toEqual({ requested: null, paidAt: expect.any(String) });
+  });
+
+  it("does not mark a party paid when its printed, unpaid bill is reopened and emptied", async () => {
+    const party = await printed(venue(), await seatedWith(venue(), "Octopus", "Croquettes"));
+    ok(await reopenInPlace(venue(), party.tabId));
+
+    for (const lineNo of [1, 2])
+      ok(
+        await cancelItemHttp(
+          venue().db,
+          venue().app,
+          venue().cookie,
+          party.tabId,
+          lineNo,
+          undefined,
+          {
+            reasonId: await inTx(venue(), cancelReasonId),
+            approver: { personId: venue().adminId, pin: "1234" },
+            closeConfirmed: true,
+          },
+        ),
+      );
+
+    expect(await statusOf(venue(), party.tabId)).toBe("settled");
+    expect(partyMarks(party.partyId)).toEqual({ requested: null, paidAt: null });
   });
 
   it("closes when removing a bill-level discount settles it", async () => {

@@ -17,6 +17,7 @@ import {
   statusOf,
   type Answer,
 } from "./testing/bill-venue.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -295,6 +296,29 @@ describe("the money on a reopened bill", () => {
       status: 409,
       json: { code: "advance.taken_off_final_invoice", params: { saleId: advanceId } },
     });
+  });
+
+  it("marks the party paid when it closes paid by its advance alone", async () => {
+    const billId = await seated("Salad bowl", "Small plate");
+    await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "5.00");
+    ok(await reopenInPlace(venue(), billId));
+    const ofParty = sql`(select party_id from working_orders where id = ${billId})`;
+    venue().db.run(sql`update parties set quiet_settled_at = null where id = ${ofParty}`);
+    ok(
+      await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, 2, undefined, {
+        reasonId: await inTx(venue(), cancelReasonId),
+        approver: { personId: venue().adminId, pin: "1234" },
+      }),
+    );
+
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect(await moneyOf(billId)).toEqual({ due: 0, kept: 0, owed: 0 });
+    expect(
+      venue().db.all(sql`select quiet_settled_at as paidAt from parties where id = ${ofParty}`),
+    ).toEqual([{ paidAt: expect.any(String) }]);
   });
 
   it("answers nothing for a bill with no sale", async () => {

@@ -1,14 +1,15 @@
 import { IssuanceRefusal, recordIncidentOnce } from "@waitron/core";
 import { withRecoverableWrite, type Transaction } from "@waitron/db";
-import { AppError, diskFullIn, isAppError } from "@waitron/shared";
+import { AppError, compareDecimal, diskFullIn, isAppError } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
-import { type BillFigures, readBillFigures } from "./bill-payment-rows.js";
+import { ZERO } from "./bill-allocation.js";
+import { advancesTakenOff, type BillFigures, readBillFigures } from "./bill-payment-rows.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-change.js";
 import { closeSettledReopenedBill, warnOfClose } from "./bill-reopen-close.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { clockUnusableAt } from "./clock-unusable.js";
-import { reopenedBillMoney } from "./reopened-bill-money.js";
+import { type ReopenedBillMoney, reopenedBillMoney } from "./reopened-bill-money.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
@@ -20,19 +21,23 @@ const UNDER_WAY: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether the reopened bill `billId` is settled (spec §2.3): no payment or refund on it under way,
- * as {@link refusePaymentInFlight} reads it, no dish waiting to be sent, and
- * {@link reopenedBillMoney} reads it owing nothing.
+ * The money of the reopened bill `billId` when it is settled (spec §2.3): no payment or refund on
+ * it under way, as {@link refusePaymentInFlight} reads it, no dish waiting to be sent, and
+ * {@link reopenedBillMoney} reads it owing nothing. Undefined when it is not.
  */
-async function isSettled(tx: Transaction, billId: string): Promise<boolean> {
+async function settledMoney(
+  tx: Transaction,
+  billId: string,
+): Promise<ReopenedBillMoney | undefined> {
   try {
     await refusePaymentInFlight(tx, [billId]);
   } catch (error) {
-    if (isAppError(error) && UNDER_WAY.has(error.code)) return false;
+    if (isAppError(error) && UNDER_WAY.has(error.code)) return undefined;
     throw error;
   }
-  if ((await readBillUnsent(tx, billId)).length > 0) return false;
-  return (await reopenedBillMoney(tx, [billId])).get(billId)?.owed === 0;
+  if ((await readBillUnsent(tx, billId)).length > 0) return undefined;
+  const money = (await reopenedBillMoney(tx, [billId])).get(billId);
+  return money?.owed === 0 ? money : undefined;
 }
 
 /**
@@ -61,7 +66,8 @@ export async function settleReopenedBill(
   const moneyMoved =
     options.received !== undefined || options.moneyMoved === true || options.unattended === true;
   if (!moneyMoved) await refuseGoodwillGivenAway(tx, deps, cfg, billId);
-  if (!(await isSettled(tx, billId))) return notYet;
+  const money = await settledMoney(tx, billId);
+  if (money === undefined) return notYet;
   // The start's wait is in the seat's wrapper, not in its own check, so it is asked here first.
   if (cfg.clockUnconfirmed?.() === true || clockUnusableAt(deps.backend, deps.clock.now()))
     return notYet;
@@ -81,14 +87,13 @@ export async function settleReopenedBill(
     await reportRefusedClose(tx, deps, billId, refused);
     return notYet;
   }
+  const advances = await readBillAdvances(tx, [billId]);
   await clearBillRequestIfPaid(tx, billId, deps.log, {
     at: options.received ?? deps.clock.now().instant.toISOString(),
-    paid: true,
+    // What the sale kept leaves out an advance's money, which sits on the advance's own sale.
+    paid: money.kept > 0 || compareDecimal(advancesTakenOff(advances, billId), ZERO) > 0,
   });
-  return {
-    invoice: null,
-    figures: await readBillFigures(tx, billId, await readBillAdvances(tx, [billId])),
-  };
+  return { invoice: null, figures: await readBillFigures(tx, billId, advances) };
 }
 
 /** Records an absorbed issuance refusal's incident, which only an escaping refusal would have
