@@ -1,0 +1,227 @@
+import { css } from "lit";
+import { popupSurfaceStyles } from "@waitron/ui";
+
+export const dashboardAppStyles = css`
+  :host {
+    display: block;
+    height: 100%;
+    --dashboard-sidebar-width: 34ch;
+    --dashboard-strip-panel-width: 24ch;
+  }
+
+  /* The banner owns the first full-width row; navigation and content share the row below it.
+     A firm height (not min-height) bounds the shell to the page, never more than one screen, so
+     overflow below the banner has to happen INSIDE .sidebar/.main (each scrolls independently)
+     rather than by growing the whole page — see .sidebar and .main below. */
+  .shell {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: 100vh;
+  }
+
+  /* Two-column app chrome below the banner: a fixed-width sidebar beside the main column. */
+  .layout {
+    display: flex;
+    position: relative;
+    flex: 1 1 auto;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .sidebar {
+    flex: 0 0 var(--dashboard-sidebar-width);
+    box-sizing: border-box;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: var(--wt-space-3);
+    border-right: 1px solid var(--wt-color-border);
+    box-shadow: var(--wt-shadow-1);
+  }
+
+  .sidebar.folded {
+    flex-basis: calc(var(--wt-tap-min) + 2 * var(--wt-space-2) + 1px);
+    /* The tooltips lie outside the strip, beside its buttons. */
+    overflow: visible;
+    padding: var(--wt-space-2);
+  }
+
+  /* A phone held sideways is wider than the drawer's breakpoint and too short for every icon,
+     so there the strip scrolls, and clips its tooltips; each button keeps its name. */
+  @media (max-height: 40rem) {
+    .sidebar.folded {
+      overflow-y: auto;
+    }
+  }
+
+  .strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--wt-space-1);
+  }
+
+  .icon-button.strip-button,
+  .icon-button.strip-button:is([aria-pressed="true"], [aria-expanded="true"]) {
+    border: none;
+    border-inline-start: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--wt-color-text-muted);
+  }
+
+  .strip-button > wt-icon {
+    inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+    block-size: calc(var(--wt-space-4) + var(--wt-space-1));
+  }
+
+  .icon-button.strip-button:is(:hover, [aria-expanded="true"]) {
+    background: var(--wt-color-surface);
+  }
+
+  .icon-button.strip-button:is(:hover, [aria-current]) {
+    color: var(--wt-color-text);
+  }
+
+  .icon-button.strip-button[aria-current] {
+    border-inline-start-color: var(--wt-color-primary);
+    background: var(--wt-color-surface-lifted);
+  }
+
+  .strip-button > .icon-tooltip {
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + var(--wt-space-1));
+    transform: translateY(-50%);
+  }
+
+  /* As specific as the shared hover rule, which would otherwise show it under the open panel. */
+  .icon-button.strip-button[aria-expanded="true"] > .icon-tooltip {
+    display: none;
+  }
+
+  /* Over the content column, under the phone drawer's layers, which never show with the strip. */
+  .strip-panel {
+    position: absolute;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-height: 100%;
+    overflow-y: auto;
+    min-width: var(--dashboard-strip-panel-width);
+    padding: var(--wt-space-2) 0;
+    ${popupSurfaceStyles}
+  }
+
+  .strip-panel-label {
+    padding: var(--wt-space-1) var(--wt-space-3);
+  }
+
+  .strip-panel .nav-item:hover {
+    background: var(--wt-color-bg);
+  }
+
+  .strip-panel .nav-item[aria-current="page"] {
+    background: var(--wt-color-surface-lifted);
+  }
+
+  .strip-button > .icon-tooltip::before {
+    inset-block: 0;
+    inset-inline: auto 100%;
+    block-size: auto;
+    inline-size: var(--wt-space-1);
+  }
+
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .nav-pinned {
+    padding-block-end: var(--wt-space-3);
+    border-block-end: 1px solid var(--wt-color-border);
+  }
+
+  .nav-pinned .nav-item {
+    display: flex;
+    align-items: center;
+  }
+
+  .group-icon,
+  .pinned-icon {
+    flex: none;
+    margin-inline-end: var(--wt-space-3);
+    color: var(--wt-color-text-muted);
+  }
+
+  button.nav-group:hover .group-icon,
+  .nav-group[data-current] .group-icon,
+  .nav-pinned .nav-item:is(:hover, [aria-current="page"]) .pinned-icon {
+    color: var(--wt-color-text);
+  }
+
+  .nav > wt-input {
+    margin-block-end: var(--wt-space-2);
+  }
+
+  /* Rendered even while empty, so the live region exists before its message does; with no
+     block padding it takes no height then. */
+  .nav-search-empty {
+    margin: 0;
+    padding-inline: var(--wt-space-3);
+    color: var(--wt-color-text-muted);
+  }
+
+  .nav-item,
+  .nav-destination {
+    display: block;
+    width: 100%;
+    min-height: var(--wt-tap-min);
+    padding: var(--wt-space-2) var(--wt-space-3);
+    border: none;
+    border-inline-start: 3px solid transparent;
+    background: transparent;
+    color: var(--wt-color-text-muted);
+    font: inherit;
+    font-weight: var(--wt-font-weight-normal);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  @media (pointer: fine) {
+    .nav-item,
+    .nav-destination {
+      min-height: var(--wt-space-6);
+      padding-block: var(--wt-space-1);
+    }
+  }
+
+  .nav-item:hover,
+  .nav-destination:hover {
+    background: var(--wt-color-surface);
+    color: var(--wt-color-text);
+  }
+
+  .nav-item[aria-current="page"] {
+    border-inline-start-color: var(--wt-color-primary);
+    background: var(--wt-color-surface-raised);
+    color: var(--wt-color-primary-text);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .nav-pinned > .nav-item:not([aria-current="page"]) {
+    color: var(--wt-color-text);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  @media (forced-colors: active) {
+    .nav-pinned > .nav-item:not([aria-current="page"]) {
+      font-weight: var(--wt-font-weight-normal);
+    }
+  }
+
+  .nav-group-pages > .nav-item {
+    padding-inline-start: calc(2 * var(--wt-space-3) + var(--wt-font-size-lg));
+  }
+`;
