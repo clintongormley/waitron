@@ -352,7 +352,7 @@ export class RefusalFoot implements ReactiveController {
   constructor(
     host: ReactiveElement,
     feet: string,
-    { steps, drawsLine = false }: { steps?: string; drawsLine?: boolean } = {},
+    { steps, drawsLine = false }: { steps?: string | undefined; drawsLine?: boolean } = {},
   ) {
     this.#host = host;
     this.#feet = feet;
@@ -481,6 +481,11 @@ export class RefusalFoot implements ReactiveController {
     this.#box?.report(this, this.#foot);
   }
 }
+
+/** An order screen's refusals, the table's or the Counter's, drawn as lines in its dock or its raised
+ * menu's foot. */
+export const orderRefusals = (host: ReactiveElement, steps?: string): RefusalFoot =>
+  new RefusalFoot(host, ".order-dock, .menu-sheet-footer", { steps, drawsLine: true });
 
 const isTemplate = (value: unknown): value is TemplateResult =>
   typeof value === "object" && value !== null && "strings" in value && "values" in value;

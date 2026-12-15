@@ -1,4 +1,4 @@
-import { RefusalFoot } from "../widgets/refusal-box.js";
+import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
@@ -102,7 +102,7 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
-    this.#refusals = new RefusalFoot(this, ".order-dock, .menu-sheet-footer", { drawsLine: true });
+    this.#refusals = orderRefusals(this);
     this.#band = new KeyboardBand(this, () => this.store, {
       grid: ".sale-grid",
       menu: ".menu-cell",
@@ -798,13 +798,7 @@ export class TillCounterScreen extends LitElement {
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}
-            ${menuSheetFoot(
-              draftItems,
-              menuAmount,
-              () => void this.#showMenu(false),
-              undefined,
-              this.#refusals.lines,
-            )}`
+            ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false), undefined, this.#refusals.lines)}`
           : nothing,
         footerHidden: this.weigher !== null,
       })}

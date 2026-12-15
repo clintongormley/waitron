@@ -76,7 +76,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import { MenuCover } from "../widgets/menu-cover.js";
-import { RefusalFoot } from "../widgets/refusal-box.js";
+import { orderRefusals } from "../widgets/refusal-box.js";
 import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
@@ -920,10 +920,7 @@ export class TillTableOrderScreen extends LitElement {
 
   /** Why the app refused a take-over the panel asked for, read when {@link takeOversAnswered} moves. */
   @property({ attribute: false }) splitTakeOverRefusal: string | TemplateResult | null = null;
-  readonly #refusals = new RefusalFoot(this, ".order-dock, .menu-sheet-footer", {
-    steps: "[data-bill-actions]",
-    drawsLine: true,
-  });
+  readonly #refusals = orderRefusals(this, "[data-bill-actions]");
   get footRefusals() {
     return this.#refusals.lines;
   }
