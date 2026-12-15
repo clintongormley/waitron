@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -24,6 +23,7 @@ const PROFILE: OwnProfile = {
   email: "alex@example.com",
   pendingEmail: "next@example.com",
   locale: "es-ES",
+  hasPin: true,
   hasPassword: true,
   hasTotp: false,
   hasGoogle: false,
@@ -228,15 +228,6 @@ it.each([
     expect(await state(el)).toEqual(quiet);
   },
 );
-
-it("choosing another language wakes Save, and choosing the stored one again quiets it", async () => {
-  const { el } = await openMode("details");
-  const locale = q(el, "wt-combobox[name=locale]")!;
-  await chooseOption(locale, "en-GB");
-  expect(await state(el)).toEqual(ready);
-  await chooseOption(locale, "es-ES");
-  expect(await state(el)).toEqual(quiet);
-});
 
 it("an edited detail is ready and sends the stored fields beside it", async () => {
   const { el, api } = await openMode("details");

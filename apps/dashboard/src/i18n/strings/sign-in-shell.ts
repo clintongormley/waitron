@@ -202,7 +202,7 @@ export const catalanSignInAndShell = {
   "person.email": "Correu electrònic",
   "profile.data_copy_download": "Descarrega una còpia de les teves dades",
   "profile.language": "Idioma",
-  "profile.title": "El teu perfil",
+  "profile.title": "Configuració del compte",
   "tax_office.download_month": "Descarrega {month}",
   "tax_office.download_no_month": "Descarrega el mes",
   "tax_office.notice_failed": "No s’han pogut preparar les factures corresponents a {month}.",

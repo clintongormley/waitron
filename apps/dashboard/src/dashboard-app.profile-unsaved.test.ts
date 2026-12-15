@@ -4,7 +4,7 @@ import { leaveCoordinatorFor, type WtInput } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import type { OwnProfile } from "./api/account-api.js";
 import { DashboardApp } from "./dashboard-app.js";
-import { setLocale } from "./i18n/t.js";
+import { setLocale, t } from "./i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 
 const profile: OwnProfile = {
@@ -15,6 +15,7 @@ const profile: OwnProfile = {
   email: "ada@example.com",
   pendingEmail: null,
   locale: "en-GB",
+  hasPin: true,
   hasPassword: true,
   hasTotp: false,
   hasGoogle: false,
@@ -120,6 +121,11 @@ function close(mounted: Mounted, route: "footer" | "escape") {
       .shadowRoot!.querySelector("dialog")!
       .dispatchEvent(new Event("cancel", { cancelable: true }));
 }
+
+it("uses the account menu name for the window behind Edit", async () => {
+  const { outer } = await mount();
+  expect(outer.heading).toBe(t("action.account_settings"));
+});
 
 it("validates the profile telephone in the session's venue country", async () => {
   const saveProfile = vi.fn();

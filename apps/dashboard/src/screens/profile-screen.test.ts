@@ -3,7 +3,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -66,6 +66,7 @@ function apiStub(overrides: Record<string, unknown> = {}) {
       email: "alex@example.com",
       pendingEmail: null,
       locale: "en-GB",
+      hasPin: true,
       hasPassword: true,
       hasTotp: false,
       hasGoogle: false,
@@ -168,14 +169,18 @@ describe("your profile", () => {
     },
   );
 
-  it("opens incomplete details quietly, marks missing fields on the first edited save, then saves them", async () => {
+  it("shows missing names before Edit, marks missing fields on the first edited save, then saves them", async () => {
     const profile = await apiStub().getProfile();
     const { el, api } = await mount({
       getProfile: vi.fn().mockResolvedValue({ ...profile, firstNames: null, lastNames: " " }),
     });
-    // The details card stays visible behind the modal, so the open modal is what shows the edit form
-    // opened.
-    expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+    expect(el.shadowRoot!.querySelector("wt-modal")?.open).toBeFalsy();
+    const names = [...el.shadowRoot!.querySelectorAll(".row .field-value")].slice(0, 2);
+    expect(names.map((name) => name.textContent?.trim())).toEqual([
+      t("profile.missing"),
+      t("profile.missing"),
+    ]);
+    await editDetails(el);
     for (const name of ["firstNames", "lastNames"]) {
       const field = el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>(
         `wt-input[name=${name}]`,
@@ -508,6 +513,30 @@ describe("your profile", () => {
     });
   });
 
+  it.each([true, false])(
+    "omits unconfigured Google and shows authenticator status (enabled %s)",
+    async (enabled) => {
+      const { el } = await mount({
+        getProfile: vi
+          .fn()
+          .mockResolvedValue({
+            ...(await apiStub().getProfile()),
+            hasGoogle: enabled,
+            hasTotp: enabled,
+          }),
+        getGoogleConfig: vi.fn().mockResolvedValue({ configured: false }),
+      });
+      const signIn = el.shadowRoot!.querySelector('[slot="security"]')!;
+      expect(signIn.textContent).not.toContain(t("profile.google_login"));
+      const action = signIn.querySelector(
+        enabled ? "[data-test=recovery-codes]" : "[data-test=setup-authenticator]",
+      )!;
+      expect(
+        action.closest(".action-row")!.querySelector(".field-value")!.textContent?.trim(),
+      ).toBe(t(enabled ? "profile.authenticator_enabled" : "profile.authenticator_hint"));
+    },
+  );
+
   it("starts Google linking when the installation is configured", async () => {
     const { el, api } = await mount();
     await click(el, "setup-google");
@@ -533,7 +562,6 @@ describe("your profile", () => {
     expect(el.shadowRoot!.textContent).toContain("alex@example.com");
     await editDetails(el);
     input(el, "displayName", "Alex Updated");
-    await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=locale]")!, "es-ES");
     await click(el, "save");
     expect(api.saveProfile).toHaveBeenCalledWith({
       displayName: "Alex Updated",
@@ -541,27 +569,10 @@ describe("your profile", () => {
       lastNames: "Rivera",
       telephone: "+34 600 000 000",
       email: "alex@example.com",
-      locale: "es-ES",
+      locale: "en-GB",
     });
   });
-  it("picks the interface language from a required dropdown showing the saved one", async () => {
-    const { el, api } = await mount();
-    await editDetails(el);
-    const language = el.shadowRoot!.querySelector("wt-combobox[name=locale]") as HTMLElement & {
-      options: { value: string; label: string }[];
-      value: string;
-      label: string;
-      required: boolean;
-    };
-    expect(language.label).toBe(t("profile.language"));
-    expect(language.required).toBe(true);
-    expect(language.options.map((o) => o.value)).toEqual(["en-GB", "es-ES"]);
-    expect(language.value).toBe("en-GB");
-    await chooseOption(language, "es-ES");
-    await click(el, "save");
-    expect(api.saveProfile).toHaveBeenCalledWith(expect.objectContaining({ locale: "es-ES" }));
-  });
-  it("holds the language field to the same width as the inputs above it in the edit modal on a wide window", async () => {
+  it("holds the phone field to the same width as the inputs above it in the edit modal on a wide window", async () => {
     const width = window.innerWidth,
       height = window.innerHeight;
     await page.viewport(1280, 800);
@@ -574,7 +585,7 @@ describe("your profile", () => {
       const form = probe.getBoundingClientRect().width;
       const body = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector(".body")!;
       expect(body.clientWidth).toBeGreaterThan(form);
-      for (const selector of ["wt-input[name=firstNames]", "wt-combobox[name=locale]"]) {
+      for (const selector of ["wt-input[name=firstNames]", "wt-input[name=telephone]"]) {
         const width = el.shadowRoot!.querySelector(selector)!.getBoundingClientRect().width;
         expect(width, selector).toBeCloseTo(form, 0);
       }
@@ -663,6 +674,24 @@ describe("your profile", () => {
     await click(el, "save");
     expect(api.changePin).toHaveBeenCalledWith({ pin: "4321" });
   });
+  it.each([true, false])(
+    "shows PIN status in details and password status in Sign-in (PIN set %s)",
+    async (hasPin) => {
+      const { el } = await mount({
+        getProfile: vi.fn().mockResolvedValue({ ...(await apiStub().getProfile()), hasPin }),
+      });
+      const details = el.shadowRoot!.querySelector('[slot="details"]')!;
+      const pin = details.querySelector("[data-test=change-pin]");
+      expect(pin).not.toBeNull();
+      expect(pin!.parentElement!.querySelector(".field-value")!.textContent).toBe(
+        t(hasPin ? "profile.pin_set" : "profile.pin_unset"),
+      );
+      const signIn = el.shadowRoot!.querySelector('[slot="security"]')!;
+      expect(signIn.querySelector("[data-test=change-pin]")).toBeNull();
+      expect(signIn.querySelector(".field-value")!.textContent).toBe(t("profile.password_set"));
+    },
+  );
+
   it("offers no PIN change where tillPin is off, keeping the password and passkeys", async () => {
     const { el } = await mount();
     expect(el.shadowRoot!.querySelector("[data-test=change-pin]")).not.toBeNull();
@@ -926,7 +955,7 @@ describe("your profile", () => {
 
   it("labels the field 'Display name' and requires it under its own message", async () => {
     const { el } = await mount();
-    const label = el.shadowRoot!.querySelector(".field-label")!;
+    const label = el.shadowRoot!.querySelectorAll(".row .field-label")[2]!;
     expect(label.textContent).toBe(t("person.display_name"));
     await editDetails(el);
     const displayName = el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>(
@@ -1109,7 +1138,7 @@ it("clears a failed refresh's message from the open form once the server answers
   expect(await bottomOf(el)).toBe("");
 });
 
-it("fills in the language list of a screen opened while the server could not be reached, once it answers again", async () => {
+it("fills in the details of a screen opened while the server could not be reached, once it answers again", async () => {
   const liveData = new LiveData();
   const down = { code: "connection.failed" };
   const stub = apiStub();
@@ -1129,12 +1158,7 @@ it("fills in the language list of a screen opened while the server could not be 
     ),
   );
   liveData.refresh();
-  const language = () =>
-    [...el.shadowRoot!.querySelectorAll(".row")]
-      .find((row) => row.querySelector(".field-label")!.textContent === t("profile.language"))
-      ?.querySelector(".field-value")!
-      .textContent!.trim();
-  await vi.waitFor(() => expect(language()).toBe("English"));
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("alex@example.com"));
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 });
 
@@ -1188,7 +1212,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
   });
 
-  it("does not take the language list when it arrives after the screen was removed", async () => {
+  it("does not take the venue language when it arrives after the screen was removed", async () => {
     let answer!: (value: unknown) => void;
     const { el } = await mount({
       getLocales: vi.fn().mockReturnValue(
@@ -1200,10 +1224,10 @@ describe("your profile — validation, refusals and the remaining actions", () =
     el.remove();
     answer({ locales: [{ code: "en-GB", label: "English" }], venueDefault: "en-GB" });
     await flush(el);
-    expect((el as unknown as { locales: unknown[] }).locales).toEqual([]);
+    expect((el as unknown as { venueLocale: string }).venueLocale).toBe("");
   });
 
-  it("shows placeholders for a missing surname and email, the venue's language, and opens them for completion", async () => {
+  it("keeps language out of details and Edit even without a saved language", async () => {
     const profile = await baseProfile({ lastNames: null, email: null, locale: null });
     const { el } = await mount({
       getProfile: vi.fn().mockResolvedValue(profile),
@@ -1219,18 +1243,21 @@ describe("your profile — validation, refusals and the remaining actions", () =
       row.querySelector(".field-label")!.textContent,
       row.querySelector(".field-value")!.textContent!.trim(),
     ]);
-    expect(values).toContainEqual([t("person.last_names"), "—"]);
+    expect(values).toContainEqual([t("person.last_names"), t("profile.missing")]);
     expect(values).toContainEqual([t("login.email"), "—"]);
-    expect(values).toContainEqual([t("profile.language"), "Español"]);
-    expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+    expect(values.map(([label]) => label)).toEqual([
+      t("person.first_names"),
+      t("person.last_names"),
+      t("person.display_name"),
+      t("login.email"),
+      t("staff.field_telephone"),
+    ]);
+    await editDetails(el);
     expect(field(el, "lastNames").value).toBe("");
     expect(field(el, "lastNames").error).toBe("");
     expect(field(el, "email").value).toBe("");
     expect(field(el, "email").error).toBe("");
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { value: string }>("wt-combobox[name=locale]")!
-        .value,
-    ).toBe("es-ES");
+    expect(el.shadowRoot!.querySelector("[name=locale]")).toBeNull();
   });
 
   it("keeps the old telephone when editing the display name", async () => {
@@ -1707,31 +1734,16 @@ describe("your profile — field errors and request refusals", () => {
     expect(await bottomOf(el)).toBe("");
   });
 
-  it("puts a refused language under the language dropdown until that dropdown changes, leaving Save working", async () => {
+  it("reports a refused saved language on the form, leaving Save working", async () => {
     const { el, host } = await mount({
       saveProfile: vi.fn().mockRejectedValue({ code: "locale.unsupported" }),
     });
     await editDetails(el);
     input(el, "telephone", "+34 600 000 001");
     await click(el, "save");
-    const language = el.shadowRoot!.querySelector<HTMLElement>("wt-combobox[name=locale]")!;
-    const control = language.shadowRoot!.querySelector(".trigger")!;
-    expect(control.getAttribute("aria-invalid")).toBe("true");
-    const described = language.shadowRoot!.getElementById(
-      control.getAttribute("aria-describedby")!,
-    )!;
-    expect(described.textContent!.trim()).toBe("Ese idioma no está disponible.");
-    expect(await bottomOf(el)).toBe("");
+    expect(await bottomOf(el)).toBe(codeMessage("locale.unsupported"));
     expect(await nativeSaveDisabled(el)).toBe(false);
-    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(language));
     await expectNoA11yViolations(host);
-
-    await chooseOption(language, "es-ES");
-    await flush(el);
-    expect(control.getAttribute("aria-invalid")).toBe("false");
-    expect(control.hasAttribute("aria-describedby")).toBe(false);
-    expect(described.isConnected).toBe(false);
-    expect(await bottomOf(el)).toBe("");
   });
 
   it("keeps an unchanged incomplete profile quiet and disabled", async () => {
@@ -1739,6 +1751,7 @@ describe("your profile — field errors and request refusals", () => {
     const { el } = await mount({
       getProfile: vi.fn().mockResolvedValue({ ...profile, firstNames: null }),
     });
+    await editDetails(el);
     expect(field(el, "firstNames").error).toBe("");
     expect(await bottomOf(el)).toBe("");
     expect(await nativeSaveDisabled(el)).toBe(true);

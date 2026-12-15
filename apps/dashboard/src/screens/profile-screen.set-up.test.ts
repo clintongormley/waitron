@@ -22,6 +22,7 @@ const PROFILE: OwnProfile = {
   email: "alex@example.com",
   pendingEmail: null,
   locale: "en-GB",
+  hasPin: true,
   hasPassword: true,
   hasTotp: false,
   hasGoogle: false,
@@ -270,6 +271,10 @@ it.each([
   "%s has the focus again once its window has saved and closed",
   async (action, request, fields) => {
     const { el } = await mount({ [request]: vi.fn().mockResolvedValue({}) });
+    if (action === "change-pin") {
+      $(el, "wt-tabs")!.shadowRoot!.querySelector<HTMLElement>("[data-key=details]")!.click();
+      await settle(el);
+    }
     await press(el, action);
     for (const [name, value] of Object.entries(fields))
       $(el, `wt-input[name=${name}]`)!.dispatchEvent(

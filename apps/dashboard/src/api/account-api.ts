@@ -23,6 +23,7 @@ export interface OwnProfile {
   email: string | null;
   pendingEmail: string | null;
   locale: string | null;
+  hasPin: boolean;
   hasPassword: boolean;
   hasTotp: boolean;
   hasGoogle: boolean;

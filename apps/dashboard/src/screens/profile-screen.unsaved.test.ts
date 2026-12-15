@@ -15,6 +15,7 @@ const profile: OwnProfile = {
   email: "ada@example.com",
   pendingEmail: "new@example.com",
   locale: "en-GB",
+  hasPin: true,
   hasPassword: true,
   hasTotp: true,
   hasGoogle: true,

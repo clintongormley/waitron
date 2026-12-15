@@ -36,6 +36,10 @@ export const profileScreenStyles = css`
   .action-row {
     padding-block: var(--wt-space-3);
   }
+  .missing {
+    color: var(--wt-color-warning);
+  }
+  .row + .row,
   .action-row:not(:first-child) {
     border-top: 1px solid var(--wt-color-border);
   }
