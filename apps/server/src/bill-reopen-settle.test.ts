@@ -9,6 +9,7 @@ import type { FiscalBackend } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
 import { settleFromProviderRow, type BillPaymentsLoopDeps } from "./bill-payments-loop.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillEditState } from "./bill-editing.js";
 import { startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
@@ -27,6 +28,7 @@ import {
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
 import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
 import {
   provisionReopenedSettleVenue,
@@ -287,6 +289,24 @@ describe("a reopened bill closes by itself once it is settled", () => {
     expect(await statusOf(venue(), tabId)).toBe("settled");
   });
 
+  it("closes nothing while a card refund that leaves its money right until it completes is pending", async () => {
+    const { tabId, cardId } = await reopenedCardBill();
+    venue().card.scriptNextRefund({
+      made: false,
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    expect(await refund(tabId, cardId, "10.00")).toMatchObject({
+      status: 200,
+      json: { refund: { state: "pending" } },
+    });
+
+    await inTx(venue(), (tx) =>
+      issueIfFullyPaid(tx, loopDeps(), venue().cfg, tabId, venue().operatorId),
+    );
+
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  });
+
   it("stays reopened while a dish waits to be sent", async () => {
     const { tabId, partyId, cardId } = await settledCardBill();
     await reopenedWithDiscount(tabId);
@@ -428,6 +448,14 @@ describe("Pay on a reopened bill emptied while the start waited for its time", (
 describe("where a settle close sends the corrected receipt", () => {
   const emailing = () => venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
 
+  /** Emails `saleId` to `recipient`, an email that then `ended` so. */
+  async function emailed(saleId: string, recipient: string, ended: "sent" | "failed") {
+    await email(saleId, recipient);
+    const code = ended === "failed" ? "transport_failed" : null;
+    venue().db.run(sql`update invoice_deliveries set status = ${ended}, failure_code = ${code}
+      where sale_id = ${saleId} and recipient = ${recipient}`);
+  }
+
   it("emails it to the address the latest receipt was emailed to, not printed", async () => {
     const { tabId, partyId, saleId } = await reopenedCardBill();
     await email(saleId, "guest@example.test");
@@ -441,6 +469,30 @@ describe("where a settle close sends the corrected receipt", () => {
     ]);
     expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
     expect(printersOf(corrective!.id)).toEqual([]);
+  });
+
+  it("emails it to the latest address the receipt was emailed to", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await emailed(saleId, "first@example.test", "sent");
+    await emailed(saleId, "second@example.test", "sent");
+    await sendDish(partyId, tabId);
+
+    await payThrough(emailing(), tabId, "6.50");
+
+    const [corrective] = correctivesOf(saleId);
+    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "second@example.test" }]);
+  });
+
+  it("passes over an address the receipt's email failed to reach", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await emailed(saleId, "reached@example.test", "sent");
+    await emailed(saleId, "failed@example.test", "failed");
+    await sendDish(partyId, tabId);
+
+    await payThrough(emailing(), tabId, "6.50");
+
+    const [corrective] = correctivesOf(saleId);
+    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "reached@example.test" }]);
   });
 
   it("prints it when the latest receipt was emailed but this box cannot email now", async () => {
@@ -506,6 +558,7 @@ describe("a card payment completing on a reopened bill", () => {
       () => false,
     );
     const filed = fiscalRecordCount(venue());
+    const logged: string[] = [];
 
     expect(
       await completeCard(
@@ -514,9 +567,11 @@ describe("a card payment completing on a reopened bill", () => {
           backend: gateSeatOnStartClock(venue().backend, holds),
           cfg: { ...venue().cfg, clockUnconfirmed: holds },
           clockUnconfirmed: holds,
+          log: (_level, event) => logged.push(event),
         }),
       ),
     ).toMatchObject({ settled: "received" });
+    expect(logged).not.toContain("bill.reopened_close_refused");
 
     expect(paymentState(id)).toBe("received");
     expect(fiscalRecordCount(venue())).toBe(filed);
@@ -529,6 +584,51 @@ describe("a card payment completing on a reopened bill", () => {
     expect(correctivesOf(saleId)).toEqual([expect.objectContaining({ restated: 4300 })]);
     expect(await statusOf(venue(), tabId)).toBe("settled");
   });
+
+  it("is kept received while the box's clock is too early to record, without trying the close", async () => {
+    const { tabId, partyId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    const id = await capturedPendingPayment(venue(), tabId, 650);
+    const logged: string[] = [];
+
+    await completeCard(
+      id,
+      loopDeps({
+        clock: clockAt(Date.parse("2024-10-01T12:00:00Z")),
+        log: (_level, event) => logged.push(event),
+      }),
+    );
+
+    expect(paymentState(id)).toBe("received");
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(logged).not.toContain("bill.reopened_close_refused");
+  });
+
+  it.each([
+    ["the disk is full", new AppError("storage.disk_full", {}), { code: "storage.disk_full" }],
+    [
+      "a refusal was caused by a full disk",
+      Object.assign(new AppError("sale.correction_breakdown_invalid", {}), {
+        cause: { errcode: 13 },
+      }),
+      { code: "storage.disk_full" },
+    ],
+    ["it fails for no known reason", new Error("unexpected"), { message: "unexpected" }],
+  ])(
+    "stays pending, for a later pass, when the close fails because %s",
+    async (_why, failure, thrown) => {
+      const { tabId, partyId } = await reopenedCardBill();
+      await sendDish(partyId, tabId);
+      const id = await capturedPendingPayment(venue(), tabId, 650);
+
+      await expect(
+        completeCard(id, loopDeps({ backend: refusingCorrections(() => failure) })),
+      ).rejects.toMatchObject(thrown);
+
+      expect(paymentState(id)).toBe("pending");
+      expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    },
+  );
 
   it("keeps the payment received and the bill reopened when the seat refuses the close, recording the incident", async () => {
     const { tabId, partyId } = await reopenedCardBill();

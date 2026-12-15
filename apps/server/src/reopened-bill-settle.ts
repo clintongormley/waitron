@@ -73,7 +73,7 @@ export async function settleReopenedBill(
       return undefined;
     },
     (error: unknown) => {
-      if (!isAppError(error) || error.code.startsWith("storage.") || diskFullIn(error)) throw error;
+      if (!isAppError(error) || diskFullIn(error)) throw error;
       return error;
     },
   );
