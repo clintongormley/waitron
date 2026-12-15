@@ -16,6 +16,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { moveDishesToStation } from "./testing/order-writer-fixture.js";
 import { OPERATOR } from "./testing/party-venue.js";
+import { createCourse } from "./kitchen.js";
 import { readBillSignals, readPartySignals } from "./table-signals.js";
 import type { FamilyBill } from "./parties.js";
 import { listTablesWithState, type TableParty } from "./working-order-table-state.js";
@@ -254,6 +255,75 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
     await withTransaction(db, async (tx) => {
       const signals = await readBillSignals(tx, [venue.party.tabId], minutes(16));
       expect(signals.get(venue.party.tabId)).toEqual([{ kind: "long_wait", band: "overdue" }]);
+    });
+  });
+});
+
+describe("the floor names the course of the late dish", () => {
+  it("names the course of the dish whose extra waits longest", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
+    const venue = await setupSplitExtrasVenue();
+    await withTransaction(db, async (tx) => {
+      for (const [station, limits] of [
+        [venue.stations.grill, [5, 15, 30]],
+        [venue.stations.fryer, [2, 4, 7]],
+      ] as const)
+        await tx
+          .update(kitchenStations)
+          .set({
+            warmAfterMinutes: limits[0],
+            overdueAfterMinutes: limits[1],
+            forgottenAfterMinutes: limits[2],
+          })
+          .where(eq(kitchenStations.id, station));
+      const mains = await createCourse(tx, { name: "Mains" });
+      await placeGroups(tx, venue.cfg, venue.party.partyId, {
+        operatorId: OPERATOR,
+        groups: [
+          {
+            lines: [
+              {
+                menuItemId: venue.tables.offerFor(venue.products.burger),
+                quantity: "1",
+                courseId: mains.id,
+                extras: [
+                  {
+                    listId: venue.lists.burger,
+                    picks: [{ productId: venue.products.chips, quantity: 1 }],
+                  },
+                ],
+              },
+            ],
+            release: "fire",
+          },
+        ],
+      });
+      vi.setSystemTime(new Date(minutes(20)));
+      expect(await floorRow(tx, venue)).toMatchObject({
+        timingBand: "forgotten",
+        waitingStationName: "Fryer",
+        waitingCourseName: "Mains",
+      });
+      await tx
+        .update(workingOrderLines)
+        .set({ servedAt: iso(20) })
+        .where(eq(workingOrderLines.productId, venue.products.chips));
+      expect(await floorRow(tx, venue)).toMatchObject({
+        timingBand: "overdue",
+        waitingStationName: "Grill",
+        waitingCourseName: "Mains",
+      });
+    });
+  });
+
+  it("names no course for a late dish sent without one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
+    const { venue } = await burgerAtGrill(false);
+    await withTransaction(db, async (tx) => {
+      vi.setSystemTime(new Date(minutes(20)));
+      const row = await floorRow(tx, venue);
+      expect(row).toMatchObject({ timingBand: "overdue", waitingStationName: "Grill" });
+      expect(row).not.toHaveProperty("waitingCourseName");
     });
   });
 });

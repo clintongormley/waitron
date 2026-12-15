@@ -245,6 +245,29 @@ it("blocks keyboard activation of stale table jobs until a fresh read", async ()
   expect(opened).toHaveBeenCalledOnce();
 });
 
+it("keeps keyboard focus on a table's row when a refresh changes the table's top job", async () => {
+  const held = (signals: TableState["signals"]) => [
+    { ...table2(0), signals: [{ kind: "held", count: 1 }, ...signals] } as TableState,
+  ];
+  const el = await mount({
+    handheld: true,
+    useFloorFooter: true,
+    allZones: true,
+    tablesAnswered: true,
+    zones: [zone()],
+    tables: held([]),
+  });
+  const row = () => el.shadowRoot!.querySelector<HTMLElement>('[data-job-table="t2"]')!;
+  expect(row().dataset.job).toBe("held");
+  row().querySelector("button")!.focus();
+
+  el.tables = held([{ kind: "bill_requested", requestedAt: new Date().toISOString() }]);
+  await el.updateComplete;
+
+  expect(row().dataset.job).toBe("bill");
+  expect(el.shadowRoot!.activeElement).toBe(row().querySelector("button"));
+});
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 });

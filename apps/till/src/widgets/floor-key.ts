@@ -10,13 +10,20 @@ import {
 } from "@waitron/ui";
 import { menuPanelWide } from "@waitron/ui/src/components/menu-panel-placement.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { t } from "../i18n/t.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { trackDialog } from "./track-dialog.js";
-import { KEY_BORDERS, KEY_COLOURS, type KeyBorder, type KeyRow } from "../state/floor-key.js";
+import {
+  KEY_BORDERS,
+  KEY_COLOURS,
+  KEY_ICONS,
+  type KeyBorder,
+  type KeyRow,
+} from "../state/floor-key.js";
 
-/** The floor map's Key button and the sheet it opens: what each table colour and border means. */
+/** The floor map's Key button and the sheet it opens: what each table colour and border means, and the Held and Not sent list icons. */
 @customElement("till-floor-key")
 export class TillFloorKey extends LitElement {
   static override styles = [
@@ -110,6 +117,30 @@ export class TillFloorKey extends LitElement {
         border-color: var(--wt-color-field-line);
       }
 
+      [data-floor-key-group="icons"] {
+        display: grid;
+        grid-template-columns: 50% 1fr;
+        column-gap: var(--wt-space-3);
+        padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
+      }
+
+      [data-floor-key-icon] {
+        padding-inline: 0;
+      }
+
+      [data-floor-key-group="icons"] wt-icon {
+        flex: none;
+        inline-size: calc(var(--wt-space-6) - var(--wt-space-1));
+        margin-inline: calc(var(--wt-space-1) / 2) calc(1.5 * var(--wt-space-1));
+        justify-content: center;
+        color: var(--wt-color-text-muted);
+      }
+
+      [data-floor-key-icon] + [data-floor-key-icon] {
+        border-block-start: 0;
+        gap: var(--wt-space-1);
+      }
+
       .swatch[data-outline="clearing"] {
         border: var(--wt-space-1) dashed var(--wt-color-warning);
       }
@@ -189,6 +220,15 @@ export class TillFloorKey extends LitElement {
         <span data-sheet-heading>${t("floor.key_borders")}</span>
         <div data-floor-key-group="borders">
           ${KEY_BORDERS.map((row) => this.#row(row, row.outline))}
+        </div>
+        <span data-sheet-heading>${t("floor.key_icons")}</span>
+        <div data-floor-key-group="icons">
+          ${KEY_ICONS.map(
+            ({ icon, label }) =>
+              html`<div class="row" data-floor-key-icon>
+                <wt-icon name=${icon} aria-hidden="true"></wt-icon><span>${t(label)}</span>
+              </div>`,
+          )}
         </div>
       </wt-step-sheet>`;
   }

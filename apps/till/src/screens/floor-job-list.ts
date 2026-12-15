@@ -1,21 +1,26 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { formatMoney } from "@waitron/shared";
-import { formMessage, formMessageStyles, type ZoneTab } from "@waitron/ui";
+import { formMessage, formMessageStyles, visuallyHiddenStyles, type ZoneTab } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
-import { latenessJob, MAP_PRECEDENCE, readyText } from "../state/floor-look.js";
+import { countText, elapsedAgo, fill, t } from "../i18n/t.js";
+import { latenessJob, readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
   floorOrderAction,
   type FloorJobActions,
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
-import type { FloorCollectionJob, floorJobs } from "../state/floor-jobs.js";
+import {
+  compareOtherJobs,
+  showsNotSent,
+  type FloorCollectionJob,
+  type FloorOtherJob,
+  type floorJobs,
+} from "../state/floor-jobs.js";
 import {
   elapsedMinutes,
   readyByStation,
@@ -27,7 +32,6 @@ import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import { orderLabel } from "../widgets/order-label.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
-import { unsentText } from "../widgets/table-details-sheet.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import {
   answeringWarning,
@@ -85,60 +89,76 @@ function jobTitle(
   >`;
 }
 
-function row(
+function readyRow(
   table: TableState,
-  kind: string,
-  title: string | TemplateResult,
-  detail: string | TemplateResult,
+  title: string,
+  detail: string,
   time: string | undefined,
   actions: RowActions,
   button: TemplateResult | typeof nothing,
-  warning = false,
+  warning: boolean,
+  notSent: boolean,
 ): TemplateResult {
   const room = actions.rooms?.find(({ key }) => key === table.zoneId)?.name;
   const roomLabel = room ? html`<span class="floor-job-room"> · ${room}</span>` : nothing;
   return html`<li
     class="floor-job"
-    data-job=${kind}
+    data-job="ready"
     data-job-table=${table.id}
     ?data-job-warning=${warning}
   >
     <button
       class="floor-job-open"
       data-floor-table=${table.id}
-      ?data-floor-draft=${kind === "not-sent"}
+      ?data-floor-draft=${notSent}
       type="button"
       aria-disabled=${actions.offline ? "true" : nothing}
-      @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
+      @click=${() => actions.open(table, notSent ? { draft: true } : undefined)}
     >
-      ${jobTitle(title, time, kind === "ready" ? roomLabel : nothing)}
-      <span class="floor-job-detail">${detail}${kind === "ready" ? nothing : roomLabel}</span>
+      ${jobTitle(title, time, roomLabel)}
+      <span class="floor-job-detail">${detail}</span>
     </button>
     ${button}
   </li>`;
 }
 
-function tableDetails(table: TableState, name: string, kind: string): TemplateResult {
-  const { party } = table;
-  if (kind === "fire") {
-    const count = party?.reminderDishCount;
-    return html`<strong>${name}</strong>${
-        count === undefined
-          ? nothing
-          : ` · ${countText(count, "floor.job_fire_dishes", "floor.job_fire_dish")}`
-      }`;
-  }
-  const guests =
-    party?.guestCount == null
-      ? nothing
-      : ` · ${countText(party.guestCount, "floor.job_guests", "floor.job_guest")}`;
-  return html`<strong>${name}</strong>${guests}${
-      party === null ? nothing : ` · ${formatMoney(party.outstanding, currentLocale())}`
-    }${
-      kind === "not-sent"
-        ? party?.unsentDrafts.map((draft) => html` · <span data-unsent>${unsentText(draft)}</span>`)
-        : nothing
-    }`;
+function jobWords({ kind, course, text, time }: FloorOtherJob): TemplateResult {
+  if (kind === "overdue" || kind === "forgotten")
+    return html`${course === undefined ? nothing : `${course} · `}<span class="floor-job-time"
+        >${time === undefined ? text : `${text} ${time}`}</span
+      >`;
+  const between = kind === "reserved" ? " " : " · ";
+  return html`${text}${time === undefined ? nothing : html`${between}<span class="floor-job-time">${time}</span>`}`;
+}
+
+function tableRow(
+  job: FloorOtherJob,
+  actions: RowActions,
+  button: TemplateResult | typeof nothing,
+): TemplateResult {
+  const { table, kind, name, marks } = job;
+  const notSent = showsNotSent(job);
+  return html`<li class="floor-job" data-job=${kind} data-job-table=${table.id}>
+    <button
+      class="floor-job-open floor-job-table"
+      data-floor-table=${table.id}
+      ?data-floor-draft=${notSent}
+      type="button"
+      aria-disabled=${actions.offline ? "true" : nothing}
+      @click=${() => actions.open(table, notSent ? { draft: true } : undefined)}
+    >
+      <span class="floor-job-name">${name}</span>
+      <span class="floor-job-words">${jobWords(job)}</span
+      ><span class="floor-job-marks"
+        >${marks.map(
+          ({ icon, name: mark }) =>
+            html`<wt-icon name=${icon} aria-hidden="true"></wt-icon
+              ><span class="visually-hidden">, ${mark}</span>`,
+        )}</span
+      >
+    </button>
+    ${button === nothing ? nothing : html`<div class="floor-job-answers">${button}</div>`}
+  </li>`;
 }
 
 function tableCount(
@@ -173,9 +193,8 @@ function collectionRows(
         );
         const detail = dishes?.length ? dishes.join(" · ") : readyText(station.count);
         const minutes = Number.isFinite(since) ? elapsedMinutes(since, now) : undefined;
-        return row(
+        return readyRow(
           table,
-          "ready",
           label,
           detail,
           minutes === undefined ? undefined : elapsedAgo(since, now),
@@ -189,6 +208,7 @@ function collectionRows(
               )
             : nothing,
           minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
+          job.notSent === true,
         );
       },
     )}
@@ -259,17 +279,17 @@ export function floorStationList(
 function otherRows(jobs: Jobs, now: number, actions: ListActions) {
   const other = [...jobs.other, ...jobs.counterJobs];
   if (jobs.counterJobs.length > 0)
-    other.sort((a, b) => {
-      const byKind = MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind);
-      if (byKind !== 0) return byKind;
-      return a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0;
-    });
+    other.sort(
+      (a, b) =>
+        compareOtherJobs(a, b) ||
+        (a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0),
+    );
   return other.length === 0
     ? nothing
-    : html`<ul>
+    : html`<ul class="floor-job-rows">
         ${repeat(
           other,
-          (job) => ("table" in job ? `${job.kind}:${job.table.id}` : `counter:${job.id}`),
+          (job) => ("table" in job ? job.key : `counter:${job.id}`),
           (job) => {
             if (!("table" in job)) {
               const { text, time } = latenessJob(job.kind, job.since, now);
@@ -288,23 +308,10 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                 <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
               </li>`;
             }
-            const { table, kind, name, text, time } = job;
-            const label = name;
+            const { table, kind, name: label } = job;
             if (kind === "reserved" && table.nextReservation?.due) {
-              const [before, after = ""] = t("floor.booking_table_taken").split("{table}");
-              const guest = actions.moveBooking?.warnings.guest(table);
-              const [prefix, suffix = ""] = t("floor.booking_guest_due").split("{name}");
-              return row(
-                table,
-                kind,
-                guest === undefined
-                  ? text
-                  : html`<span class="floor-booking-name">${prefix}${guest.name}</span
-                      ><span
-                        >&nbsp;${fill(suffix.trimStart(), { n: String(guest.partySize) })}</span
-                      >`,
-                html`<span class="booking-table">${before}<strong>${label}</strong>${after}</span>`,
-                time,
+              return tableRow(
+                job,
                 actions,
                 actions.moveBooking === undefined
                   ? nothing
@@ -343,7 +350,7 @@ function otherRows(jobs: Jobs, now: number, actions: ListActions) {
                           table.movableDeliveries?.length
                         ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
                         : nothing;
-            return row(table, kind, text, tableDetails(table, label, kind), time, actions, button);
+            return tableRow(job, actions, button);
           },
         )}
       </ul> `;
@@ -358,7 +365,7 @@ function warningAnswers(
   const buttons = warningReplies(warning).map((reply) =>
     actionFor(warningReplyText(reply), () => answer(table, reply)),
   );
-  return buttons.length === 1 ? buttons[0]! : html`<div class="floor-job-answers">${buttons}</div>`;
+  return html`${buttons}`;
 }
 
 export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {
@@ -598,9 +605,6 @@ export const floorJobListStyles = css`
   .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }
-  .floor-job[data-job="reserved"] > wt-button {
-    --wt-button-padding-inline: var(--wt-space-2);
-  }
   .floor-job:has(> .floor-job-answers) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -625,9 +629,6 @@ export const floorJobListStyles = css`
     outline: var(--pointer-focus-ring, 1px solid var(--wt-color-focus));
     outline-offset: -1px;
   }
-  .floor-job-open:has(.booking-table):has(+ wt-button) {
-    padding-inline-end: 0;
-  }
   [data-transfer-job] > button {
     display: grid;
     grid-column: 1 / -1;
@@ -639,6 +640,56 @@ export const floorJobListStyles = css`
     align-self: start;
     font-size: var(--wt-menu-row-label-size);
     margin-block-start: calc((1lh - var(--wt-font-size-lg)) / 2);
+  }
+  .floor-job-rows {
+    --floor-job-name-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    display: grid;
+    /* The cap keeps a long name from taking the room of every row's words and buttons. */
+    grid-template-columns: fit-content(33%) minmax(0, 1fr) auto;
+    column-gap: calc(2.5 * var(--wt-space-1));
+  }
+  .floor-job-rows > .floor-job {
+    grid-column: 1 / -1;
+  }
+  .floor-job:has(> .floor-job-table) {
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+    padding-inline-end: 0;
+  }
+  .floor-job-table {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+  .floor-job-table + .floor-job-answers {
+    grid-column: 2 / -1;
+    padding-inline-start: 0;
+  }
+  .floor-job-name {
+    min-inline-size: calc(2.5 * var(--floor-job-name-size));
+    font-size: var(--floor-job-name-size);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .floor-job-words {
+    font-size: var(--wt-font-size-md);
+  }
+  .floor-job-words .floor-job-time {
+    margin-inline-start: 0;
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .floor-job[data-job="waiting"] .floor-job-words .floor-job-time {
+    font-weight: var(--wt-font-weight-normal);
+  }
+  .floor-job-marks {
+    display: flex;
+    gap: var(--wt-space-1);
+  }
+  .floor-job-marks wt-icon {
+    color: var(--wt-color-text-muted);
+  }
+  .floor-job-marks .visually-hidden {
+    ${visuallyHiddenStyles}
   }
   .floor-job-title {
     display: block;
@@ -663,17 +714,6 @@ export const floorJobListStyles = css`
     flex: none;
     margin-inline-start: 0;
   }
-  .floor-job-title:has(.floor-booking-name) {
-    --floor-job-time-gap: var(--wt-space-2);
-    display: flex;
-    align-items: baseline;
-    white-space: nowrap;
-  }
-  .floor-booking-name,
-  .booking-table + .floor-job-room {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .floor-job-room {
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
@@ -695,11 +735,6 @@ export const floorJobListStyles = css`
     display: block;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
-  }
-  .floor-job-detail:has(.booking-table) {
-    display: flex;
-    gap: var(--wt-space-1);
-    white-space: nowrap;
   }
   .floor-job-detail strong {
     color: var(--wt-color-text);

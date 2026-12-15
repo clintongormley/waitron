@@ -120,7 +120,6 @@ export interface TableParty {
    * open.
    */
   reminder: ReleaseReminder | null;
-  reminderDishCount?: number;
 }
 /** A full-invoice customer as a merge names one: legal name and address are not compared. */
 export interface InvoiceIdentity {
@@ -345,6 +344,8 @@ export interface TableState {
   /** The oldest dish in `timingBand`, when it is warmer than fresh. */
   waitingSince?: string;
   waitingStationName?: string;
+  /** The course of that dish, as the order screen names it; absent when it has none. */
+  waitingCourseName?: string;
   /** The next booked reservation on this table today. The Floor snapshot carries no guest details. */
   nextReservation: { time: string; due?: true } | null;
   /** `null` when the table has no today's row. */
@@ -402,11 +403,6 @@ export interface FloorBookingMoveRead {
   destinationBookings?: FloorDestinationBooking[];
   authorizers: StaffMember[];
 }
-export interface FloorBookingSlot {
-  tableId: string;
-  time: string;
-}
-export type FloorBookingWarning = FloorBookingSlot & Pick<FloorMoveBooking, "name" | "partySize">;
 
 export class FloorApi extends InvoiceDeliveryApi {
   readonly #request: TillRequest;
@@ -440,12 +436,6 @@ export class FloorApi extends InvoiceDeliveryApi {
       query.set("bookingId", takeOffBookingId);
     }
     return this.#request(`/api/tables/${tableId}/move-booking?${query}`, "GET");
-  }
-  getDueBookingWarnings(rows: readonly FloorBookingSlot[]): Promise<FloorBookingWarning[]> {
-    const query = new URLSearchParams(
-      rows.map(({ tableId, time }) => ["row", `${tableId}:${time}`]),
-    );
-    return this.#request(`/api/tables/booking-warnings?${query}`, "GET");
   }
   moveBooking(
     tableId: string,

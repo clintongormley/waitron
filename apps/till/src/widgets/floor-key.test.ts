@@ -43,7 +43,47 @@ const rowSaying = (el: TillFloorKey, words: string) =>
     (row) => (row.lastElementChild as HTMLElement).innerText.split("\n")[0] === words,
   )!;
 
+const icons = (el: TillFloorKey) =>
+  [...root(el).querySelectorAll('[data-floor-key-group="icons"] [data-floor-key-icon]')].map(
+    (item) => [item.querySelector("wt-icon")!.getAttribute("name"), text(item)],
+  );
+
 describe("till-floor-key", () => {
+  it("ends with one Icons line saying what a list row's small grey icons mean", async () => {
+    const { el, host } = await mountWidget<TillFloorKey>("till-floor-key", {});
+    host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
+    await openKey(el);
+    expect(icons(el)).toEqual([
+      ["floor-held", "Held"],
+      ["floor-unsent", "Not sent"],
+    ]);
+    const line = root(el).querySelector('[data-floor-key-group="icons"]')!;
+    const items = [...line.querySelectorAll("[data-floor-key-icon]")];
+    expect(items[0]!.getBoundingClientRect().top).toBe(items[1]!.getBoundingClientRect().top);
+    for (const item of items)
+      expect(getComputedStyle(item.querySelector("wt-icon")!).color).toBe("rgb(7, 8, 9)");
+  });
+
+  it.each([390, 1024])(
+    "places the Icons line's words where a2d draws them at %i px",
+    async (width) => {
+      await pageAt(width, 844);
+      const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
+      await openKey(el);
+      const line = root(el)
+        .querySelector('[data-floor-key-group="icons"]')!
+        .getBoundingClientRect();
+      const [held, unsent] = [
+        ...root(el).querySelectorAll('[data-floor-key-group="icons"] [data-floor-key-icon] span'),
+      ].map((words) => words.getBoundingClientRect().left - line.left);
+      const free = rowSaying(el, "Free").lastElementChild!.getBoundingClientRect().left - line.left;
+      expect(held).toBeCloseTo(free, 0);
+      expect(held).toBeCloseTo(68, 0);
+      // a2d: the second pair starts half the row's words area in, then 12 px; its words 40 px later.
+      expect(unsent).toBeCloseTo(20 + (line.width - 36) / 2 + 12 + 40, 0);
+    },
+  );
+
   it("shows a Key button and no sheet until it is pressed", async () => {
     const { el } = await mountWidget<TillFloorKey>("till-floor-key", {});
     expect(text(keyButton(el))).toBe("Key");
@@ -116,6 +156,7 @@ describe("till-floor-key", () => {
     expect([...root(el).querySelectorAll("[data-sheet-heading]")].map(text)).toEqual([
       "Colours",
       "Borders",
+      "Icons",
     ]);
     expect(rowsOf(el, "colours").map(text)).toEqual([
       "Free",
@@ -143,6 +184,11 @@ describe("till-floor-key", () => {
     expect([...root(el).querySelectorAll("[data-sheet-heading]")].map(text)).toEqual([
       "Colores",
       "Bordes",
+      "Iconos",
+    ]);
+    expect(icons(el)).toEqual([
+      ["floor-held", "En espera"],
+      ["floor-unsent", "Sin enviar"],
     ]);
     const colours = rowsOf(el, "colours").map(text);
     expect(colours).toContain("Ocupada, sin tareas");

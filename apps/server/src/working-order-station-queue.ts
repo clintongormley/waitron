@@ -52,6 +52,7 @@ import { readStaffUnitNames } from "./staff-unit-names.js";
 interface UnservedLine {
   queuedAt: string;
   stationName: string | null;
+  courseName: string | null;
   warmAfterMinutes: number;
   overdueAfterMinutes: number;
   forgottenAfterMinutes: number;

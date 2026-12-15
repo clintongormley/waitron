@@ -1,4 +1,5 @@
 import { compareStationNames, type ReadyAtStation } from "@waitron/shared";
+import type { FloorCueIcon } from "@waitron/ui";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { t } from "../i18n/t.js";
 import type { TableState } from "../api/floor-api.js";
@@ -7,11 +8,13 @@ import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 import {
   floorJob,
   jobMinuteStart,
+  kindCue,
   kindWords,
   MAP_PRECEDENCE,
   mapKinds,
   type MapKind,
 } from "./floor-look.js";
+import { KEY_ICONS } from "./floor-key.js";
 import { FLOOR_JOIN_SEPARATOR, shownName } from "./floor-today.js";
 import { elapsedMinutes, groupTables, signalOf } from "./table-signals.js";
 
@@ -20,18 +23,35 @@ export interface FloorCollectionJob {
   name: string;
   station: ReadyAtStation;
   since: number;
+  /** Set when the table's own row shows Not sent, so this row opens the table as that row does. */
+  notSent?: true;
 }
 
 export interface FloorOtherJob {
+  /** Stays the same while the table or party keeps its row, whichever job leads it. */
+  key: string;
   table: TableState;
   name: string;
   kind: MapKind;
   since: number;
   text: string;
   time?: string;
+  /** The course a late or forgotten entry is about, when its dish has one. */
+  course?: string;
+  /** The table's other jobs, drawn as small icons at the row's end. */
+  marks: FloorJobMark[];
+  /** A due booking's own row beside its table's row, which goes below every other job. */
+  dueBookingRow?: true;
 }
 
-const perTable = new Set<MapKind>(["clearing", "moving", "reserved", "delivery"]);
+/**
+ * A small icon on a row, named in the Key's words, or by its job's words without the time where the
+ * Key has no line for it.
+ */
+export interface FloorJobMark {
+  icon: FloorCueIcon;
+  name: string;
+}
 
 function timeOf(station: ReadyAtStation): number {
   const time = Date.parse(station.oldestReadyAt ?? "");
@@ -91,44 +111,131 @@ function counterPreparationJobs(counters: readonly CounterZoneSummary[], now: nu
   );
 }
 
+function listedKinds(table: TableState, kinds: readonly MapKind[]): MapKind[] {
+  const collecting = signalOf(table.signals, "ready")?.byStation.length;
+  return kinds.filter(
+    (kind) => kind !== "nothing-needed" && kind !== "free" && !(kind === "ready" && collecting),
+  );
+}
+
+/**
+ * The owner's exception to one row per table (14 Dec 2026): a due booking on a table with another
+ * job keeps a row of its own, the floor's only Move the booking for a seated table.
+ */
+function dueBookingKeepsItsRow(member: TableState, row: FloorOtherJob): boolean {
+  return member.nextReservation?.due === true && (row.kind !== "reserved" || row.table !== member);
+}
+
+function jobMarks(
+  kinds: readonly MapKind[],
+  members: (kind: MapKind) => TableState[],
+  now: number,
+): FloorJobMark[] {
+  const marks = new Map<FloorCueIcon, string>();
+  for (const kind of kinds) {
+    const icon = kindCue(kind, members(kind), now)?.icon;
+    if (!icon || marks.has(icon)) continue;
+    const key = KEY_ICONS.find((row) => row.icon === icon)?.label;
+    const words = floorJob(kind, members(kind), now)?.text ?? kindWords(kind, members(kind), now);
+    marks.set(icon, key === undefined ? words : t(key));
+  }
+  return [...marks].map(([icon, name]) => ({ icon, name }));
+}
+
+export function showsNotSent({ kind, marks }: Pick<FloorOtherJob, "kind" | "marks">): boolean {
+  return kind === "not-sent" || marks.some(({ icon }) => icon === "floor-unsent");
+}
+
+export function compareOtherJobs(
+  a: { kind: MapKind; dueBookingRow?: true },
+  b: { kind: MapKind; dueBookingRow?: true },
+): number {
+  return (
+    Number(a.dueBookingRow === true) - Number(b.dueBookingRow === true) ||
+    MAP_PRECEDENCE.indexOf(a.kind) - MAP_PRECEDENCE.indexOf(b.kind)
+  );
+}
+
+function otherJob(
+  key: string,
+  members: readonly TableState[],
+  kinds: ReadonlyMap<TableState, MapKind[]>,
+  kind: MapKind,
+  name: string,
+  now: number,
+  marks: FloorJobMark[] = [],
+): FloorOtherJob {
+  const withKind = members.filter((member) => kinds.get(member)!.includes(kind));
+  const [table] = withKind
+    .map((member) => ({ member, since: jobMinuteStart(member, now, kind) }))
+    .sort((a, b) =>
+      kind === "reserved"
+        ? a.member.nextReservation!.time.localeCompare(b.member.nextReservation!.time)
+        : a.since - b.since,
+    );
+  // A booking row's time and its Move the booking act on one table's booking.
+  const words = floorJob(kind, kind === "reserved" ? [table!.member] : withKind, now);
+  const late = kind === "overdue" || kind === "forgotten";
+  const course = late ? table!.member.waitingCourseName : undefined;
+  return {
+    key,
+    table: table!.member,
+    name,
+    kind,
+    since: table!.since,
+    text:
+      kind === "reserved" && table!.member.nextReservation?.due === true
+        ? t("floor.booking_due_at")
+        : (words?.text ?? kindWords(kind, withKind, now)),
+    time: words?.time,
+    ...(course === undefined ? {} : { course }),
+    marks,
+  };
+}
+
 export function floorJobs(
   tables: readonly TableState[],
   now: number,
   counters: readonly CounterZoneSummary[] = [],
 ) {
-  const stations = floorCollectionJobs(tables);
   const counterJobs = counterPreparationJobs(counters, now);
   const kinds = new Map(tables.map((table) => [table, mapKinds(table, now)]));
+  const listed = new Map(tables.map((table) => [table, listedKinds(table, kinds.get(table)!)]));
+  const members = new Map<string, TableState[]>();
+  const groups = groupTables(
+    tables,
+    (table) => {
+      if (listed.get(table)!.length === 0) return null;
+      const key = table.party?.id ?? table.id;
+      members.set(key, [...(members.get(key) ?? []), table]);
+      return { key, value: key };
+    },
+    FLOOR_JOIN_SEPARATOR,
+  );
   const other: FloorOtherJob[] = [];
-  for (const kind of MAP_PRECEDENCE) {
-    if (kind === "nothing-needed" || kind === "free") continue;
-    const jobs = groupTables(
-      tables,
-      (table) => {
-        if (!kinds.get(table)!.includes(kind)) return null;
-        if (kind === "ready" && signalOf(table.signals, "ready")?.byStation.length) return null;
-        return {
-          key: perTable.has(kind) || table.party === null ? table.id : table.party.id,
-          value: null,
-        };
-      },
-      FLOOR_JOIN_SEPARATOR,
+  const notSent = new Set<TableState>();
+  for (const { table, name, value } of groups) {
+    const group = members.get(value)!;
+    const [top, ...rest] = MAP_PRECEDENCE.filter((kind) =>
+      group.some((member) => listed.get(member)!.includes(kind)),
     );
-    for (const { table, name } of jobs) {
-      const words = floorJob(kind, [table], now);
-      const dueBooking = kind === "reserved" && table.nextReservation?.due === true;
-      other.push({
-        table,
-        name: perTable.has(kind) ? shownName(table) : (table.party?.name ?? name),
-        kind,
-        since: jobMinuteStart(table, now, kind),
-        text: dueBooking
-          ? t("floor.booking_due_at")
-          : (words?.text ?? kindWords(kind, [table], now)),
-        time: words?.time,
-      });
-    }
+    const has = (kind: MapKind) => group.filter((member) => listed.get(member)!.includes(kind));
+    const marks = jobMarks(rest, has, now);
+    const shown = group.length === 1 && table.today?.joinId == null ? shownName(table) : name;
+    const row = otherJob(`table:${value}`, group, listed, top!, shown, now, marks);
+    other.push(row);
+    if (showsNotSent(row)) for (const member of group) notSent.add(member);
+    for (const member of group)
+      if (dueBookingKeepsItsRow(member, row))
+        other.push({
+          ...otherJob(`booking:${member.id}`, [member], listed, "reserved", shownName(member), now),
+          dueBookingRow: true,
+        });
   }
+  other.sort(compareOtherJobs);
+  const stations = floorCollectionJobs(tables).map((rows) =>
+    rows.map((job) => (notSent.has(job.table) ? { ...job, notSent: true as const } : job)),
+  );
   const calm = tables.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );

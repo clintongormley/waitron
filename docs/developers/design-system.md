@@ -1241,7 +1241,9 @@ its own open state: put one where a floor map shows and it draws the button and 
 keeps its size, so a map that has it as `corner` moves no table. Its
 `tap` part is the 44 px area around the 36 px button; a page that lines the button up with something
 else adjusts that part, as All zones does. A new map fill, outline or state needs a row in
-`apps/till/src/state/floor-key.ts`, which `floor-key.test.ts` beside it checks.
+`apps/till/src/state/floor-key.ts`, which `floor-key.test.ts` beside it checks. A list-row icon the Key
+names goes in that file's `KEY_ICONS`; icons it leaves out are named by their job's words (`jobMarks` in
+`apps/till/src/state/floor-jobs.ts`).
 
 A `wt-data-table` column's `activatesRow: false` is for the Products list's Available cell only. The
 guard `scripts/row-opt-out.test.ts` reads source text for `activatesRow` and allows it only in

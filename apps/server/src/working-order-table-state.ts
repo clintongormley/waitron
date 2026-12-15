@@ -76,8 +76,6 @@ export interface TableParty {
    * its department's reminders off, or once the party is no longer open.
    */
   reminder: ReleaseReminder | null;
-  /** Dishes in the reminder’s group, when there is a reminder. */
-  reminderDishCount?: number;
 }
 /** Whether a party holds the table, it waits to be cleared, or it is free. */
 export type TableCondition = "free" | "held" | "needs_clearing";
@@ -146,6 +144,8 @@ export interface TableState {
   timingBand: TimingBand;
   waitingSince?: string;
   waitingStationName?: string;
+  /** The live name of the course of the dish behind `waitingSince`; for an extra, its dish's. */
+  waitingCourseName?: string;
   today: TableToday;
   /** Merged from the enabled modules' floor annotators; `null` when none annotates the table. */
   nextReservation: { time: string; due?: true } | null;
@@ -230,6 +230,7 @@ export async function listTablesWithState(
                  case when ti.pass_controlled then coalesce(ti.requested_at, ti.queued_at)
                       else ti.queued_at end,
                  'stationName', ks.name,
+                 'courseName', kc.name,
                  'warmAfterMinutes', ks.warm_after_minutes,
                  'overdueAfterMinutes', ks.overdue_after_minutes,
                  'forgottenAfterMinutes', ks.forgotten_after_minutes
@@ -252,6 +253,11 @@ export async function listTablesWithState(
       -- are unaffected by this join — such a row is excluded from unserved_lines by the FILTER instead.
       left join kitchen_stations ks
         on ks.id = ti.station_id
+      -- An extra is named by its dish's course.
+      left join working_order_lines dish
+        on dish.id = wol.parent_line_id
+      left join kitchen_courses kc
+        on kc.id = case when wol.parent_line_id is null then wol.course_id else dish.course_id end
       where pt.left_at is null
       group by pt.table_id
     ) tab on tab.table_id = dt.id
@@ -327,6 +333,7 @@ export async function listTablesWithState(
       timingBand,
       ...(waitingLine === undefined ? {} : { waitingSince: waitingLine.queuedAt }),
       ...(waitingLine?.stationName == null ? {} : { waitingStationName: waitingLine.stationName }),
+      ...(waitingLine?.courseName == null ? {} : { waitingCourseName: waitingLine.courseName }),
       pendingDeliveries,
       ...(r.movable_deliveries == null || r.movable_deliveries === "[]"
         ? {}
@@ -463,10 +470,7 @@ async function readSeatedParties(
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
-  const reminders = await readReleaseReminders(tx, partyIds, {
-    includeNaturalDue: true,
-    includeDishCount: true,
-  });
+  const reminders = await readReleaseReminders(tx, partyIds, { includeNaturalDue: true });
   const notes = await VENUE_SERVICE.readKitchenNotes(
     tx,
     partyIds.map((partyId) => ({ partyId })),
@@ -510,7 +514,6 @@ async function readSeatedParties(
       billCount: own.filter((bill) => bill.status !== "abandoned").length,
       tableIds: [member.tableId],
       unsentDrafts: unsentDrafts.get(member.partyId)!,
-      ...(reminder?.dishCount === undefined ? {} : { reminderDishCount: reminder.dishCount }),
       reminder:
         reminder === null
           ? null

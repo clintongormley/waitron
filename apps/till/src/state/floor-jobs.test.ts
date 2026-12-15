@@ -7,6 +7,8 @@ import { floorJobs } from "./floor-jobs.js";
 const now = Date.parse("2026-11-28T12:00:00Z");
 const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
 
+const ready_ = (...stations: [string, number | null][]) => ready(...stations);
+
 function ready(...stations: [string, number | null][]): TableSignal {
   return {
     kind: "ready",
@@ -52,10 +54,9 @@ it("groups shared jobs once and includes a reserved table in the free count", ()
   const jobs = floorJobs([first, second, booked, calm], now);
 
   expect(jobs.stations[0]?.map(({ name }) => name)).toEqual(["4 and 5"]);
-  expect(jobs.other.map(({ kind, name }) => [kind, name])).toEqual([
-    ["table-warning", "4 and 5"],
-    ["held", "4 and 5"],
-    ["reserved", "6"],
+  expect(jobs.other.map(({ kind, name, marks }) => [kind, name, marks])).toEqual([
+    ["table-warning", "4 and 5", [{ icon: "floor-held", name: "Held" }]],
+    ["reserved", "6", []],
   ]);
   expect(jobs.calm.map(({ id }) => id)).toEqual(["t8"]);
   expect(jobs.free.map(({ id }) => id)).toEqual(["t6"]);
@@ -104,4 +105,158 @@ it("names a physical join with the map's plus in collection and other jobs", () 
   );
   expect.soft(jobs.stations[0]?.map(({ name }) => name)).toEqual(["C4 + T12"]);
   expect(jobs.other.map(({ kind, name }) => [kind, name])).toEqual([["table-warning", "C4 + T12"]]);
+});
+
+const draft = {
+  billId: "b1",
+  billNumber: 1,
+  ownerId: "p1",
+  ownerName: "Marta",
+  lineCount: 2,
+  savedAt: at(3),
+};
+
+it("gives a table one entry: its most urgent job, its course, and its other jobs as marks", () => {
+  const late = seated(
+    {
+      timingBand: "overdue",
+      waitingSince: at(12),
+      waitingStationName: "Kitchen",
+      waitingCourseName: "Mains",
+      signals: [{ kind: "held", count: 1 }, noOrderWarning(at(4))],
+    },
+    { unsentDrafts: [draft] },
+  );
+
+  expect(floorJobs([late], now).other).toEqual([
+    expect.objectContaining({
+      kind: "overdue",
+      name: "4",
+      course: "Mains",
+      text: "Late",
+      time: "12 min",
+      marks: [
+        { icon: "floor-timer", name: "Take the order" },
+        { icon: "floor-unsent", name: "Not sent" },
+        { icon: "floor-held", name: "Held" },
+      ],
+    }),
+  ]);
+});
+
+it("gives a joined party one entry, led by the job of the member that has waited longest", () => {
+  const party = { tableIds: ["t4", "t5"] };
+  const newer = seated(
+    { timingBand: "forgotten", waitingSince: at(16), waitingCourseName: "Drinks" },
+    party,
+  );
+  const older = seated(
+    {
+      id: "t5",
+      label: "5",
+      timingBand: "forgotten",
+      waitingSince: at(23),
+      waitingCourseName: "Mains",
+      condition: "needs_clearing",
+    },
+    party,
+  );
+
+  const [entry, ...rest] = floorJobs([newer, older], now).other;
+  expect(rest).toEqual([]);
+  expect(entry).toMatchObject({
+    kind: "forgotten",
+    name: "4 and 5",
+    course: "Mains",
+    time: "23 min",
+    since: Date.parse(at(23)),
+    marks: [{ icon: "floor-clear", name: "Clear the table" }],
+  });
+  expect(entry?.table.id).toBe("t5");
+});
+
+it("names a party's entry by its tables, as the map does, never by the party's own name", () => {
+  const party = { tableIds: ["t4", "t5"], name: "Grandma Josephine's 90th birthday" };
+  const first = seated({ timingBand: "overdue", waitingSince: at(12) }, party);
+  const second = seated({ id: "t5", label: "5", signals: [noOrderWarning(at(2))] }, party);
+  const alone = seated(
+    { id: "t7", label: "7", timingBand: "overdue", waitingSince: at(5) },
+    {
+      id: "v7",
+      tableIds: ["t7"],
+      name: "Ana",
+    },
+  );
+
+  expect(floorJobs([first, second, alone], now).other.map(({ name }) => name)).toEqual([
+    "4 and 5",
+    "7",
+  ]);
+});
+
+it("leaves the course out of a late entry whose dish has none", () => {
+  const late = seated({ timingBand: "overdue", waitingSince: at(12) });
+
+  expect(floorJobs([late], now).other[0]).not.toHaveProperty("course");
+});
+
+it("shows a table's next job in Other jobs while its dishes wait under To collect", () => {
+  const ready = seated({ signals: [ready_(["Kitchen", 2]), { kind: "held", count: 1 }] });
+
+  const jobs = floorJobs([ready], now);
+  expect(jobs.stations).toHaveLength(1);
+  expect(jobs.other.map(({ kind, marks }) => [kind, marks])).toEqual([["held", []]]);
+});
+
+it("keeps a due booking on a busy table as its own row and folds a later booking in silently", () => {
+  const due = seated({
+    timingBand: "overdue",
+    waitingSince: at(12),
+    nextReservation: { time: "22:00", due: true },
+  });
+  const later = seated(
+    { id: "t7", label: "7", signals: [noOrderWarning(at(2))], nextReservation: { time: "23:00" } },
+    { id: "v7", tableIds: ["t7"] },
+  );
+
+  expect(
+    floorJobs([due, later], now).other.map(({ kind, name, marks }) => [kind, name, marks]),
+  ).toEqual([
+    ["overdue", "4", []],
+    ["table-warning", "7", []],
+    ["reserved", "4", []],
+  ]);
+});
+
+it("names, times and moves a party's booking row by the table whose booking is soonest", () => {
+  const party = { tableIds: ["t4", "t5"] };
+  const later = seated({ nextReservation: { time: "22:00", due: true } }, party);
+  const sooner = seated(
+    { id: "t5", label: "5", nextReservation: { time: "21:59", due: true } },
+    party,
+  );
+
+  const rows = floorJobs([later, sooner], now).other;
+  expect(rows.map(({ table, name, time }) => [table.id, name, time])).toEqual([
+    ["t5", "4 and 5", "21:59"],
+    ["t4", "4", "22:00"],
+  ]);
+  for (const row of rows) expect(row.time).toBe(row.table.nextReservation?.time);
+});
+
+it("puts a due booking's own row below every other job, a free table's booking included", () => {
+  const due = seated({
+    timingBand: "overdue",
+    waitingSince: at(12),
+    nextReservation: { time: "22:00", due: true },
+  });
+  const booked = table({ id: "t6", label: "6", nextReservation: { time: "21:30" } });
+
+  expect(
+    floorJobs([due, booked], now).other.map(({ kind, table: { id }, time }) => [kind, id, time]),
+  ).toEqual([
+    ["overdue", "t4", "12 min"],
+    ["reserved", "t6", "21:30"],
+    ["reserved", "t4", "22:00"],
+  ]);
 });

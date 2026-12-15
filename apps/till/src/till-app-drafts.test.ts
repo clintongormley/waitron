@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { leaveCoordinatorFor, type WtCombobox, type WtInput } from "@waitron/ui";
 import type { TillDeadEndsSection } from "./widgets/dead-ends-section.js";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, chooseOption, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -1099,11 +1099,11 @@ it("keeps direct Send available when the automatic station question fails", asyn
  * A floor read from what the draft server holds when it is asked, and saves that answer late, so a
  * floor read made before a save lands shows no unsent-order mark.
  */
-function lateSaveLiveFloor() {
+function lateSaveLiveFloor(table4Changes: Partial<TableState> = {}) {
   const save = server.saveDraft.getMockImplementation()!;
   return {
     getTablesState: vi.fn(async () =>
-      [table4, table7].map((each) => ({
+      [{ ...table4, ...table4Changes }, table7].map((each) => ({
         ...each,
         party: {
           ...each.party!,
@@ -1163,12 +1163,24 @@ function submitRecordingWho(sentBy: string[], lostFirst?: (lose: () => void) => 
   });
 }
 
-const unsentMark = (el: TillApp, tableId: string) =>
-  floor(el)!
-    .shadowRoot!.querySelector(
-      `:is([data-table="${tableId}"], [data-job-table="${tableId}"][data-job="not-sent"]) [data-unsent]`,
-    )
-    ?.textContent?.trim();
+/** The floor's Not sent job on the table's row, then the unsent orders its details sheet draws. */
+async function unsentMark(el: TillApp, tableId: string): Promise<string | undefined> {
+  const row = floor(el)!.shadowRoot!.querySelector(
+    `[data-job-table="${tableId}"][data-job="not-sent"]`,
+  );
+  if (row === null) return undefined;
+  row
+    .querySelector("button")!
+    .dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+    );
+  const sheet = () => floor(el)!.shadowRoot!.querySelector("till-table-details-sheet")?.shadowRoot;
+  await vi.waitFor(() => expect(sheet()?.querySelector("[data-unsent]")).toBeTruthy());
+  const unsent = [...sheet()!.querySelectorAll("[data-unsent]")].map((line) =>
+    line.textContent!.trim(),
+  );
+  return `${row.querySelector(".floor-job-words")!.textContent!.trim()}: ${unsent.join(", ")}`;
+}
 
 beforeEach(() => {
   setLocale("en");
@@ -1325,8 +1337,8 @@ describe("till-app: a table's draft is kept on the server", () => {
     await back(el);
     await settle(el);
 
-    expect(unsentMark(el, "t4")).toBe("Bill 1 · Ana has an unsent order: 2 items");
-    expect(unsentMark(el, "t7")).toBeUndefined();
+    expect(await unsentMark(el, "t4")).toBe("Not sent: Bill 1 · Your unsent order: 2 items");
+    expect(await unsentMark(el, "t7")).toBeUndefined();
   });
 
   it("shows the mark when the Order tab is left for the floor, once the save has landed", async () => {
@@ -1341,8 +1353,243 @@ describe("till-app: a table's draft is kept on the server", () => {
     emit(shell(el), "screen-select", { screen: "floor" });
     await settle(el);
 
-    expect(unsentMark(el, "t4")).toBe("Bill 1 · Ana has an unsent order: 1 item");
+    expect(await unsentMark(el, "t4")).toBe("Not sent: Bill 1 · Your unsent order: 1 item");
   });
+
+  it("reopens the person's unsent dishes on a second bill from the table's Not sent row", async () => {
+    const { el } = await mountApp({
+      ...lateSaveLiveFloor(),
+      getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+    });
+    const order = await openTable(el);
+    emit(order, "take-payment", { workingOrderId: "wo-check" });
+    await flush(el);
+    await tap(el, "Beer");
+    await back(el);
+    await settle(el);
+    expect(server.drafts.map(({ billId, lines }) => [billId, lines.length])).toEqual([
+      ["wo-check", 1],
+    ]);
+
+    floor(el)!
+      .shadowRoot!.querySelector<HTMLElement>('[data-job-table="t4"][data-job="not-sent"] button')!
+      .click();
+    await flush(el);
+
+    expect(tableOrder(el)!.orderId).toBe("wo-check");
+    expect(rows(el)).toEqual(["Beer ×1"]);
+  });
+
+  it("reopens the person's unsent dishes on a second bill when a late dish leads the table's row", async () => {
+    const { el } = await mountApp({
+      ...lateSaveLiveFloor({ timingBand: "overdue" }),
+      getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+    });
+    const order = await openTable(el);
+    emit(order, "take-payment", { workingOrderId: "wo-check" });
+    await flush(el);
+    await tap(el, "Beer");
+    await back(el);
+    await settle(el);
+    const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-job-table="t4"]')!;
+    expect(row.dataset["job"]).toBe("overdue");
+    expect(row.querySelector('.floor-job-marks wt-icon[name="floor-unsent"]')).not.toBeNull();
+
+    row.querySelector<HTMLElement>("button.floor-job-open")!.click();
+    await flush(el);
+
+    expect(tableOrder(el)!.orderId).toBe("wo-check");
+    expect(rows(el)).toEqual(["Beer ×1"]);
+  });
+
+  /** A 1024 px till whose table 4 holds the signed-in person's Beer, unsent, on a second bill. */
+  async function wideFloorWithUnsentSecondBill(placed: boolean, table4: Partial<TableState> = {}) {
+    await page.viewport(1024, 768);
+    const { el } = await mountApp({
+      ...lateSaveLiveFloor({
+        ...table4,
+        today: {
+          placement: placed
+            ? { x: 1, y: 1, width: 2, height: 2, shape: "round", rotation: 0 }
+            : null,
+          seats: 4,
+          fixed: false,
+          takenOff: false,
+          joinId: null,
+          joinSeats: null,
+          zoneRevision: 0,
+        },
+      }),
+      listZones: vi.fn().mockResolvedValue([
+        {
+          id: "z1",
+          name: "Comedor",
+          displayOrder: 0,
+          active: true,
+          serviceMode: "table_tab",
+          hasPlan: true,
+        },
+      ]),
+      getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+    });
+    const order = await openTable(el);
+    emit(order, "take-payment", { workingOrderId: "wo-check" });
+    await flush(el);
+    await tap(el, "Beer");
+    await back(el);
+    await settle(el);
+    expect(floor(el)!.wideFloor).toBe(true);
+    return el;
+  }
+
+  async function openFromDetailsSheet(el: TillApp): Promise<void> {
+    await flush(el);
+    const sheet = floor(el)!.shadowRoot!.querySelector("till-table-details-sheet")!;
+    await sheet.updateComplete;
+    sheet.shadowRoot!.querySelector<HTMLElement>("wt-button.table-menu-primary")!.click();
+    await flush(el);
+  }
+
+  it("reopens the person's unsent dishes on a second bill from a Map tap on a 1024 px till", async () => {
+    try {
+      const el = await wideFloorWithUnsentSecondBill(true);
+
+      emit(floor(el)!.shadowRoot!.querySelector("wt-floor-map")!, "wt-table-tap", {
+        tableId: "t4",
+      });
+      await flush(el);
+
+      expect(tableOrder(el)!.orderId).toBe("wo-check");
+      expect(rows(el)).toEqual(["Beer ×1"]);
+    } finally {
+      await page.viewport(...DEFAULT_FRAME);
+    }
+  });
+
+  it("reopens the person's unsent dishes on a second bill from a held table's Open the order on a 1024 px till", async () => {
+    try {
+      const el = await wideFloorWithUnsentSecondBill(true);
+
+      emit(floor(el)!.shadowRoot!.querySelector("wt-floor-map")!, "wt-table-details", {
+        tableId: "t4",
+      });
+      await openFromDetailsSheet(el);
+
+      expect(tableOrder(el)!.orderId).toBe("wo-check");
+      expect(rows(el)).toEqual(["Beer ×1"]);
+    } finally {
+      await page.viewport(...DEFAULT_FRAME);
+    }
+  });
+
+  it("reopens the person's unsent dishes on a second bill from a tray table's tap on a 1024 px till", async () => {
+    try {
+      const el = await wideFloorWithUnsentSecondBill(false);
+
+      floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-tray-table="t4"]')!.click();
+      await flush(el);
+
+      expect(tableOrder(el)!.orderId).toBe("wo-check");
+      expect(rows(el)).toEqual(["Beer ×1"]);
+    } finally {
+      await page.viewport(...DEFAULT_FRAME);
+    }
+  });
+
+  it("reopens the person's unsent dishes on a second bill from a held tray table's Open the order on a 1024 px till", async () => {
+    try {
+      const el = await wideFloorWithUnsentSecondBill(false);
+
+      floor(el)!
+        .shadowRoot!.querySelector('[data-tray-table="t4"]')!
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }));
+      await openFromDetailsSheet(el);
+
+      expect(tableOrder(el)!.orderId).toBe("wo-check");
+      expect(rows(el)).toEqual(["Beer ×1"]);
+    } finally {
+      await page.viewport(...DEFAULT_FRAME);
+    }
+  });
+
+  const barItems = [{ lineId: "lager", quantity: "1.000" }];
+  const readyAtBar: Partial<TableState> = {
+    readyToServe: 1,
+    signals: [
+      {
+        kind: "ready",
+        byStation: [
+          {
+            stationId: "bar",
+            stationName: "Bar",
+            count: 1,
+            oldestReadyAt: null,
+            readyWarningAfterMinutes: 3,
+            collection: {
+              dishes: [{ name: "Lager", quantity: "1.000" }],
+              items: barItems,
+              stationItems: barItems,
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  it.each(["tap", "hold"] as const)(
+    "reopens the person's unsent dishes on a second bill from a %s on the table's To collect row on a 1024 px till",
+    async (press) => {
+      try {
+        const el = await wideFloorWithUnsentSecondBill(true, readyAtBar);
+
+        const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>(
+          '[data-job="ready"][data-job-table="t4"] button',
+        )!;
+        if (press === "tap") {
+          row.click();
+          await flush(el);
+        } else {
+          row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }));
+          await openFromDetailsSheet(el);
+        }
+
+        expect(tableOrder(el)!.orderId).toBe("wo-check");
+        expect(rows(el)).toEqual(["Beer ×1"]);
+      } finally {
+        await page.viewport(...DEFAULT_FRAME);
+      }
+    },
+  );
+
+  it.each(["tap", "hold"] as const)(
+    "reopens the person's unsent dishes on a second bill from a %s on the table's row on its station's To collect screen on a 1024 px till",
+    async (press) => {
+      try {
+        const el = await wideFloorWithUnsentSecondBill(true, readyAtBar);
+        const zones = page.getByRole("button", { name: "Comedor", exact: true });
+        await zones.click();
+        await slidIn(actionSheetPart(zones.element().getRootNode() as ShadowRoot));
+        await page.getByRole("menuitemradio", { name: /^Bar Collect/ }).click();
+        await flush(el);
+
+        const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>(
+          '.station-collection [data-job="ready"][data-job-table="t4"] button',
+        )!;
+        if (press === "tap") {
+          row.click();
+          await flush(el);
+        } else {
+          row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }));
+          await openFromDetailsSheet(el);
+        }
+
+        expect(tableOrder(el)!.orderId).toBe("wo-check");
+        expect(rows(el)).toEqual(["Beer ×1"]);
+      } finally {
+        await page.viewport(...DEFAULT_FRAME);
+      }
+    },
+  );
 
   it("restores the draft from the server on coming back to the table", async () => {
     const { el } = await mountApp();

@@ -466,7 +466,7 @@ export class TillFloorScreen extends LitElement {
     this.#tableDialogs.showDetails(
       tableId,
       () => opener?.focus({ preventScroll: true }),
-      this.#compactFloor,
+      this.useFloorFooter,
     );
   }
 
@@ -520,7 +520,7 @@ export class TillFloorScreen extends LitElement {
         found,
         null,
         undefined,
-        this.#compactFloor ? { draft: true } : undefined,
+        this.useFloorFooter ? { draft: true } : undefined,
       );
   }
 
@@ -654,7 +654,7 @@ export class TillFloorScreen extends LitElement {
             clear: (table) => this.#tableDialogs.markCleared(table),
             move: this.canChangeToday ? (table) => this.#tableDialogs.markMoved(table) : undefined,
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
-            moveBooking: this.canChangeToday ? this.#bookingMove.forJobs(jobs.other) : undefined,
+            moveBooking: this.canChangeToday ? this.#bookingMove : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
             answer: this.canAnswerWarnings
               ? (table, reply) => this.#onWarningAnswer(table, reply)
@@ -794,7 +794,7 @@ export class TillFloorScreen extends LitElement {
         : this.floorReadFailed && this.offlineAt === undefined
           ? floorEmptyState(false, false, true, retry)
           : floorStationList(station.name, rows, this.#drawnAt, {
-              open: (table) => this.#tableDialogs.openTable(table),
+              open: (table, job) => this.#tableDialogs.openTable(table, null, undefined, job),
               rooms: this.#zone.tabs,
               offline: this.offlineAt !== undefined,
               collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
@@ -849,7 +849,7 @@ export class TillFloorScreen extends LitElement {
           table,
           this.#drawnAt,
           this.#fireDue(table),
-          this.#compactFloor,
+          this.useFloorFooter,
           this.reducedMotion,
           offline,
           this.tables,
@@ -858,7 +858,7 @@ export class TillFloorScreen extends LitElement {
               table,
               null,
               undefined,
-              this.#compactFloor ? { draft: true } : undefined,
+              this.useFloorFooter ? { draft: true } : undefined,
             ),
         ),
       onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => {

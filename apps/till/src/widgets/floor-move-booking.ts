@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { html, nothing, type ReactiveControllerHost } from "lit";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
@@ -9,8 +9,6 @@ import { codeMessage } from "../i18n/codes.js";
 import { countText, fill, t } from "../i18n/t.js";
 import type { Refused } from "../screens/till-floor-layout-edits.js";
 import { asRefusal } from "../state/draft-sync.js";
-import { FloorBookingWarnings, type FloorBookingHost } from "../state/floor-booking-warning.js";
-import type { FloorOtherJob } from "../state/floor-jobs.js";
 import { needsMovingToday, shownName } from "../state/floor-today.js";
 import { firstReadNotice } from "./first-read-notice.js";
 import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
@@ -21,6 +19,13 @@ import {
 } from "./supervisor-override-dialog.js";
 import { tableChoice } from "./table-targets.js";
 import { trackDialog } from "./track-dialog.js";
+
+export interface FloorBookingHost extends ReactiveControllerHost {
+  api?: TillApi;
+  tables: readonly TableState[];
+  canChangeToday: boolean;
+  operatorSession: number;
+}
 
 export interface BookingRefusal {
   booking: string;
@@ -47,19 +52,10 @@ export class FloorBookingMove {
   #move?: Move;
   #stopRead?: () => void;
   #takeOffContext?: readonly unknown[];
-  readonly warnings: FloorBookingWarnings;
-
   constructor(
     private host: FloorBookingHost & HTMLElement,
     private refresh: (movedFromTakeOff?: boolean) => void,
-  ) {
-    this.warnings = new FloorBookingWarnings(host);
-  }
-
-  forJobs(rows: readonly FloorOtherJob[]): this {
-    this.warnings.observe(rows);
-    return this;
-  }
+  ) {}
 
   readonly open = (source: TableState): void => {
     const { api, canChangeToday, operatorSession } = this.host;

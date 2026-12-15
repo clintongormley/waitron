@@ -4132,7 +4132,7 @@ describe("TillApi", () => {
     ]);
   });
 
-  it("reads a booking's move with or without a target, reads due booking warnings and sends a move with its override", async () => {
+  it("reads a booking's move with or without a target and sends a move with its override", async () => {
     const fetchStub = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) =>
       jsonResponse(init?.method === "GET" ? [] : null),
     );
@@ -4140,10 +4140,6 @@ describe("TillApi", () => {
 
     await api.getMoveBooking("t4", "20:30");
     await api.getMoveBooking("t4", "20:30", "t 5");
-    await api.getDueBookingWarnings([
-      { tableId: "t4", time: "20:30" },
-      { tableId: "t6", time: "21:00" },
-    ]);
     await api.moveBooking("t4", "b1", "20:30", "t5");
     await api.moveBooking("t4", "b1", "20:30", "t5", { personId: "m1", pin: "1234" });
 
@@ -4155,7 +4151,6 @@ describe("TillApi", () => {
     expect(sent).toEqual([
       ["/api/tables/t4/move-booking?time=20%3A30", "GET", undefined],
       ["/api/tables/t4/move-booking?time=20%3A30&targetId=t+5", "GET", undefined],
-      ["/api/tables/booking-warnings?row=t4%3A20%3A30&row=t6%3A21%3A00", "GET", undefined],
       ["/api/tables/t4/move-booking", "POST", { bookingId: "b1", time: "20:30", targetId: "t5" }],
       [
         "/api/tables/t4/move-booking",

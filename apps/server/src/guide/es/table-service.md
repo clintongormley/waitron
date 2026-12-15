@@ -869,8 +869,10 @@ los platos sin enviar antes de cobrar de nuevo.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
-En una pantalla estrecha, toca una mesa en **Mapa** o su fila **Sin enviar** en **Lista** para
-volver a tus platos sin enviar. Busca **✎** en la barra superior de Mesas si la sala no está a la
+Toca una mesa en **Mapa** o, entre las tareas de la sala, su fila con **Sin enviar**,
+para volver a tus platos sin enviar. Si la mesa muestra **Sin enviar**, su fila en **Para recoger**
+también los abre, entre las tareas o al elegir su estación en **Para recoger** en el selector de zonas. En una pantalla estrecha, abre **Lista** para ver las tareas y
+busca **✎** en la barra superior de Mesas si la sala no está a la
 vista, si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
 Para las mesas unidas, el acceso directo junta sus nombres cortos con **+**, como en **✎ T4 + T5**.
 En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde tengas platos sin enviar.
@@ -1042,7 +1044,6 @@ Escape cierra la lista.
 
 Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca el icono de la casa
 arriba del pedido para volver a Mesas o a Mostrador, si abriste el pedido desde allí.
-En Mesas, usa **Sin enviar** o el acceso directo de una mesa para retomar otro pedido.
 
 Pulsa **⋮** y luego el nombre de la mesa en la primera fila para abrir el menú de la mesa. El
 encabezado muestra la mesa y la hora a la que se sentaron los clientes. **Comensales** muestra el
@@ -1456,8 +1457,8 @@ Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reser
 de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
-Si la mesa sigue ocupada a la hora de la reserva, **Tareas** muestra el nombre, el número de
-comensales, la hora y la mesa durante 30 minutos como máximo. Toca **Mover la reserva**. Busca la
+Si la mesa sigue ocupada a la hora de la reserva, **Tareas** muestra la mesa y **Reserva a las**
+con la hora de la reserva durante 30 minutos como máximo. Toca **Mover la reserva**. Busca la
 hora de la reserva junto a las mesas con una reserva pendiente o para más tarde ese día. La fila
 puede mostrar también el nombre y el número de comensales. Elige una mesa y confirma. Una mesa
 con una reserva a la misma hora no admite este cambio. Si hace falta autorización, un responsable
@@ -1474,8 +1475,12 @@ de la mesa para saber cuánto llevan listos sus platos. Las filas se agrupan por
 preparación, con la espera más larga primero. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
-**Deshacer**. En **Tareas**, comprueba el pase y el número de platos en la fila y toca
-**Marchar** para enviarlos. Responde al aviso de alergias si aparece. Toca **Cobrar** para abrir
+**Deshacer**. En **Tareas**, cada mesa tiene una fila: su nombre y su tarea más urgente. Una fila
+con retraso u olvidada nombra el pase, como **Principales · Retraso 12 min**. Los iconos grises
+pequeños al final de la fila son las otras tareas de la mesa, y la **Leyenda** del mapa nombra
+los iconos **En espera** y **Sin enviar**. Una reserva pendiente en una mesa con otra tarea tiene
+su propia fila, al final de **Tareas**. Una mesa con platos en **Para recoger** muestra aquí su siguiente tarea, si tiene otra. Comprueba el
+pase en una fila de **Marchar** y toca **Marchar** para enviarlos. Responde al aviso de alergias si aparece. Toca **Cobrar** para abrir
 el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.

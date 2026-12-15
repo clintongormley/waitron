@@ -130,7 +130,7 @@ export function floorTrayItem(
   table: TableState,
   drawnAt: number,
   fireDue: boolean,
-  compact: boolean,
+  draft: boolean,
   reducedMotion: boolean | undefined,
   offline: boolean,
   tables: readonly TableState[],
@@ -140,7 +140,7 @@ export function floorTrayItem(
     class="tray-item"
     data-tray-table=${table.id}
     data-floor-table=${table.id}
-    ?data-floor-draft=${compact}
+    ?data-floor-draft=${draft}
     aria-disabled=${offline ? "true" : nothing}
     @click=${onOpen}
   >

@@ -821,8 +821,10 @@ Send or remove the unsent dishes before taking the next payment.
 
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
-On a narrow Tables screen, tap a table on **Map** or its **Not sent** row in **List** to reopen your
-unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes
+Tap a table on **Map**, or its row among the room's jobs that shows **Not sent**,
+to reopen your unsent dishes. When the table shows **Not sent**, its row under **To collect** opens them
+too, among the jobs or after you choose its station under **To collect** in the zone picker. On a narrow Tables screen, open **List** to see the jobs, and look for
+**✎** at the top of Tables when the room is off screen, when the dishes
 are saved only on this device, or when Tables could not refresh. For tables pushed together, the
 shortcut joins their short names with **+**, as in **✎ T4 + T5**. On a wide handheld Tables screen,
 use **✎** to return to any table where you have unsent dishes.
@@ -983,7 +985,6 @@ Enter to show it. Home and End reach the first and last choices. Escape closes t
 
 If the menu is open on a handheld, tap **Order** first. Tap the home icon at the top of the order to
 return to Tables, or to Counter if you opened the order there.
-On Tables, use **Not sent** or a table shortcut to pick up another draft.
 
 Tap **⋮**, then the table name in the first row to open the table menu. The heading shows the table
 and seating time. **Guests** shows the guest count and **Name the party** shows the saved name.
@@ -1372,8 +1373,8 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
-If the table is still taken when the booking is due, **Jobs** shows the guest's name, party
-size, time and table for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
+If the table is still taken when the booking is due, **Jobs** shows the table and **Booking due at**
+with the booking time for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
 a table with a booking still waiting or due later that day. The row can also show the guest’s name
 and party size. Choose a table and confirm. A table booked at the same time cannot take this booking.
 A manager can approve the move in the same window if approval is needed. The guests already seated
@@ -1390,7 +1391,11 @@ have been ready. The rows are grouped by prep station, with the longest wait fir
 served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-In **Jobs**, check the course and dish count on the row, then tap **Fire** to send those
+In **Jobs**, each table has one row: its name and its most urgent job. A late or forgotten row
+names the course, such as **Mains · Late 12 min**. Small grey icons at the end of the row are the
+table's other jobs, and the **Key** on the map names the **Held** and **Not sent** icons. A due booking on
+a table with another job keeps its own row, at the bottom of **Jobs**. A table with dishes under
+**To collect** shows its next job here, if it has one. Check the course on a **Fire** row, then tap **Fire** to send those
 dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.

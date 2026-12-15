@@ -381,6 +381,11 @@ tests; `floorJobs` (`apps/till/src/state/floor-jobs.ts`, `floor-jobs.test.ts` fi
 top job and the rest as marks); the row (`floor-job-list.ts`, `till-floor-screen.job-list.test.ts` first,
 including row height with and without an icon); the Key's Icons line (`floor-key.test.ts`); guides.
 
+**Approvals (watcher, 14 Dec 10:14, from `~/waitron-campaign-shared/desk/done/`).** `a2b` and `a2d`'s Icons line:
+`20261212-0150-b-a1974-pr2-drawings.md`, owner 12 Dec 12:07, "Yes, the line goes (Recommended)" (build as drawn),
+and `20261209-2313-b-a1974-redraws.md`, owner 10 Dec 15:57, "the key is fine too". `a1`: the same 10 Dec question
+("Build it as drawn?"), and A1975's redraws, owner 10 Dec 15:59, "1" (Build it as drawn).
+
 **Current design.** `a1`, `a1b` (list), `a2b` at 390 (All zones list) and 1024 (the jobs column), `a2d`'s
 Icons line. Owner 9 Dec 21:50 (question 2, "Bare icon + key line"); 10 Dec 15:57; A1975's `f4` (same file as
 `a1`) 10 Dec 15:59. NOTES rule lines "Floor jobs list: one row per table", "No zone on a row", "To collect
@@ -471,6 +476,9 @@ to deliveries already open when it ships.
    drawn"), so only the owner can make an exception. Recommend: ask the owner, with a picture of a seated
    table whose booking is due drawn both ways (the booking as an icon on the table's row, and as a row of
    its own); PR 3 builds the approved rule unless the owner chooses otherwise.
+   **Answered (owner, 14 Dec 10:44, `~/waitron-campaign-shared/desk/done/20261214-0910-b-a1974-q6-booking-row.md`): "Own
+   row, Move button"** — the owner's exception to one row per table: a due booking on a seated table keeps its own row
+   with Move the booking, below every other job (frame `q6b`). PR 3 builds it (`dueBookingKeepsItsRow`).
 7. **The table floor's notice that a Counter has orders ready.** Removing the other-zone line in PR 2 also
    removes the line naming a Counter and how many of its orders are ready, under a room's map and list
    and at the top of the 1024 jobs column

@@ -582,16 +582,11 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 ## A1974. One alert per table, in its own zone, naming its bill
 
 The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
-same table" and "less is more". What is left is PR 3 of the
-[plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md) and the grid below. Check the floor
-jobs-list rule in `DESIGN.md` first (the owner's rule of 6 December: with one zone chosen, the floor
-lists that zone's jobs only).
+same table" and "less is more". The floor list now gives each table one row (a due booking on a busy table keeps its own), with its other jobs as
+small grey icons; the Key names the Held and Not sent ones ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
+PR 3). What is left:
 
-- **One alert per table, everywhere.** In the floor list one table takes up to four rows (Forgotten,
-  Check the table, Not sent, Held). Show each table once with its most urgent job, and the rest as
-  small marks on that row. The Key gains a line naming those marks.
-- **A list row says only the table and its job**, with no guests, total, bill number or person's
-  name.
+- **The look of a table that needs moving**, next in lane B's queue after PR 3.
 - **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
   cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
   that list. Remove the branch and the cards' Snooze and Checked buttons with it. The cards stay: the
@@ -632,8 +627,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   marks; today the red hides the pencil. The band also carries the way back to a bill left part-way through
   (`apps/till/src/state/bar-tables.ts`): keep that working.
 - **Floor list:** drop the "JOBS" heading when nothing is above it
-  (`apps/till/src/screens/floor-job-list.ts`); shorten "Clinton Roger Gormley has an unsent order:
-  1 item" to a few words. An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
+  (`apps/till/src/screens/floor-job-list.ts`). An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
   21:50, "No, keep how long ago"); Late, Forgotten and Check the table say "21 h 7 min" (A1974).
 - **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).

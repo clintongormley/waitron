@@ -189,62 +189,132 @@ it.each([
   [390, 844, "es-ES"],
   [1024, 768, "es-ES"],
   [1024, 768, "en-GB"],
-] as const)("keeps a due booking on two lines at %ix%i in %s", async (width, height, locale) => {
-  const priorLocale = currentLocale();
-  const phoneFont = await loadPhoneFont();
-  try {
-    await pageAt(width, height);
-    setLocale(locale);
-    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-      zones: [{ ...zone, name: "Dining room", hasPlan: true }],
-      tables: [
-        seated({ nextReservation: { time: "21:30", due: true } }),
-        seated({ id: "t5", label: "5", signals: [noOrderWarning()] }),
-      ],
-      tablesAnswered: true,
-      handheld: width === 390,
-      allZones: true,
-      wideFloor: width === 1024,
-      useFloorFooter: true,
-      canChangeToday: true,
-      canAnswerWarnings: true,
-      now,
-    });
-    host.id = "app";
-    host.style.setProperty("--wt-font-family", PHONE_FONT);
-    const action = page.getByRole("button", { name: new RegExp(t("floor.move_booking")) });
-    await expect.element(action, { timeout: 2000 }).toBeVisible();
-    const root = el.shadowRoot!;
-    const row = root.querySelector('[data-job-table="t4"]')!;
-    const neighbor = root.querySelector('[data-job-table="t5"]')!;
-    expect
-      .soft(row.querySelector(".floor-job-title")!.getBoundingClientRect().left)
-      .toBe(neighbor.querySelector(".floor-job-title")!.getBoundingClientRect().left);
-    expect
-      .soft(row.querySelector("wt-button")!.getBoundingClientRect().right)
-      .toBe(neighbor.querySelector("wt-button")!.getBoundingClientRect().right);
-    for (const selector of [".floor-job-title", ".floor-job-detail"]) {
-      const line = row.querySelector(selector)!;
+] as const)(
+  "keeps a due booking on one line, its Move the booking below it, at %ix%i in %s",
+  async (width, height, locale) => {
+    const priorLocale = currentLocale();
+    const phoneFont = await loadPhoneFont();
+    try {
+      await pageAt(width, height);
+      setLocale(locale);
+      const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        zones: [{ ...zone, name: "Dining room", hasPlan: true }],
+        tables: [
+          seated({ nextReservation: { time: "21:30", due: true } }),
+          seated({ id: "t5", label: "5", signals: [noOrderWarning()] }),
+        ],
+        tablesAnswered: true,
+        handheld: width === 390,
+        allZones: true,
+        wideFloor: width === 1024,
+        useFloorFooter: true,
+        canChangeToday: true,
+        canAnswerWarnings: true,
+        now,
+      });
+      host.id = "app";
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      const action = page.getByRole("button", { name: new RegExp(t("floor.move_booking")) });
+      await expect.element(action, { timeout: 2000 }).toBeVisible();
+      const root = el.shadowRoot!;
+      const row = root.querySelector('[data-job-table="t4"]')!;
+      const neighbor = root.querySelector('[data-job-table="t5"]')!;
+      expect
+        .soft(row.querySelector(".floor-job-words")!.getBoundingClientRect().left)
+        .toBe(neighbor.querySelector(".floor-job-words")!.getBoundingClientRect().left);
+      expect
+        .soft(row.querySelector("wt-button")!.getBoundingClientRect().left)
+        .toBe(neighbor.querySelector("wt-button")!.getBoundingClientRect().left);
+      expect
+        .soft(row.querySelector("wt-button")!.getBoundingClientRect().top)
+        .toBeGreaterThanOrEqual(
+          row.querySelector(".floor-job-open")!.getBoundingClientRect().bottom,
+        );
+      const line = row.querySelector(".floor-job-words")!;
+      expect.soft(line.textContent).toBe(`${t("floor.booking_due_at")} 21:30`);
       const range = document.createRange();
       range.selectNodeContents(line);
-      const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
-      const tops = rects.map(({ top }) => top);
-      expect.soft(Math.max(...tops) - Math.min(...tops), selector).toBeLessThan(5);
+      const tops = [...range.getClientRects()]
+        .filter(({ width }) => width > 0)
+        .map(({ top }) => top);
+      expect.soft(Math.max(...tops) - Math.min(...tops)).toBeLessThan(5);
       expect.soft(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+      expect.soft(row.querySelector(".floor-job-name")?.textContent).toBe("4");
+      const emptySeated = countText(0, "floor.job_seated_count", "floor.job_seated_one");
+      expect.soft(page.getByText(emptySeated, { exact: true }).query()).toBeNull();
+      el.offlineAt = Date.now();
+      await el.updateComplete;
+      await expect.element(action, { timeout: 2000 }).toBeDisabled();
+    } finally {
+      cleanupWidgets();
+      document.fonts.delete(phoneFont);
+      setLocale(priorLocale);
+      await resetPage();
     }
-    expect.soft(row.querySelector(".floor-job-detail strong")?.textContent).toBe("4");
-    const emptySeated = countText(0, "floor.job_seated_count", "floor.job_seated_one");
-    expect.soft(page.getByText(emptySeated, { exact: true }).query()).toBeNull();
-    el.offlineAt = Date.now();
-    await el.updateComplete;
-    await expect.element(action, { timeout: 2000 }).toBeDisabled();
-  } finally {
-    cleanupWidgets();
-    document.fonts.delete(phoneFont);
-    setLocale(priorLocale);
-    await resetPage();
-  }
-});
+  },
+);
+
+it.each([false, true])(
+  "puts a due booking's own row below every other job (Counter jobs: %s)",
+  async (counter) => {
+    try {
+      await pageAt(390, 844);
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        zones: [zone],
+        tables: [
+          seated({
+            timingBand: "overdue",
+            waitingSince: new Date(now - 12 * 60_000).toISOString(),
+            nextReservation: { time: "22:00", due: true },
+          }),
+          table({ id: "t6", label: "6", nextReservation: { time: "21:30" } }),
+        ],
+        counterCards: counter
+          ? [
+              {
+                id: "bar",
+                name: "Downstairs bar",
+                ready: [],
+                preparing: 1,
+                parked: 0,
+                timedPreparing: [
+                  {
+                    id: "waiting-43",
+                    orderNumber: 43,
+                    label: null,
+                    since: now - 20 * 60_000,
+                    preparationTiming: {
+                      overdueAt: now - 5 * 60_000,
+                      forgottenAt: now + 60_000,
+                      forgottenStationName: "Bar",
+                    },
+                  },
+                ],
+              },
+            ]
+          : [],
+        tablesAnswered: true,
+        allZones: true,
+        handheld: true,
+        useFloorFooter: true,
+        now,
+      });
+      const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > li")];
+      await expect.poll(() => rows().length).toBeGreaterThan(0);
+      expect(
+        rows().map(({ dataset }) => `${dataset.job} ${dataset.jobTable ?? "counter"}`),
+      ).toEqual([
+        ...(counter ? ["overdue counter"] : []),
+        "overdue t4",
+        "reserved t6",
+        "reserved t4",
+      ]);
+    } finally {
+      cleanupWidgets();
+      await resetPage();
+    }
+  },
+);
 
 it("ticks a transfer's wait even when there are no table jobs", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
@@ -512,44 +582,69 @@ it("keeps the List order row's outline for keyboard focus only", async () => {
   expect(getComputedStyle(row).outlineStyle).toBe("none");
 });
 
-it.each([true, false])("opens a List order with its row's draft choice (%s)", async (draft) => {
-  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    tables: [
-      seated(
-        draft ? {} : { signals: [ready] },
-        draft
-          ? {
-              unsentDrafts: [
-                {
-                  billId: "wo-4",
-                  billNumber: 1,
-                  ownerId: "p1",
-                  ownerName: "Ana",
-                  lineCount: 2,
-                  savedAt: new Date(now).toISOString(),
-                },
-              ],
-            }
-          : {},
-      ),
-    ],
-    zones: [zone],
-    useFloorFooter: true,
-    now,
-  });
-  const opened = vi.fn();
-  el.addEventListener("open-table", opened);
-  const row = el.shadowRoot!.querySelector(".floor-job-open")!;
-  row.dispatchEvent(
-    new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
-  );
-  const action = page.getByRole("button", { name: "Open the order", exact: true });
-  await expect.element(action, { timeout: 2000 }).toBeVisible();
-  await action.click();
-  expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
-    draft ? { tableId: "t4", seated: true, draft: true } : { tableId: "t4", seated: true },
-  ]);
-});
+const unsentDraft = {
+  billId: "wo-4",
+  billNumber: 1,
+  ownerId: "p1",
+  ownerName: "Ana",
+  lineCount: 2,
+  savedAt: new Date(now).toISOString(),
+};
+
+it.each([
+  {
+    label: "a Not sent row",
+    over: {},
+    venue: { unsentDrafts: [unsentDraft] },
+    job: "not-sent",
+    unsentIcon: false,
+    detail: { tableId: "t4", seated: true, draft: true },
+  },
+  {
+    label: "a ready row with no unsent dishes",
+    over: { signals: [ready] },
+    venue: {},
+    job: "ready",
+    unsentIcon: false,
+    detail: { tableId: "t4", seated: true },
+  },
+  {
+    label: "a late row that also shows Not sent",
+    over: {
+      timingBand: "overdue" as const,
+      waitingSince: new Date(now - 12 * 60_000).toISOString(),
+    },
+    venue: { unsentDrafts: [unsentDraft] },
+    job: "overdue",
+    unsentIcon: true,
+    detail: { tableId: "t4", seated: true, draft: true },
+  },
+])(
+  "opens a List order with its row's draft choice: $label",
+  async ({ over, venue, job, unsentIcon, detail }) => {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [seated(over, venue)],
+      zones: [zone],
+      useFloorFooter: true,
+      now,
+    });
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job")];
+    expect(rows.map((row) => row.dataset.job)).toEqual([job]);
+    expect(rows[0]!.querySelector('.floor-job-marks wt-icon[name="floor-unsent"]') !== null).toBe(
+      unsentIcon,
+    );
+    const row = el.shadowRoot!.querySelector(".floor-job-open")!;
+    row.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+    );
+    const action = page.getByRole("button", { name: "Open the order", exact: true });
+    await expect.element(action, { timeout: 2000 }).toBeVisible();
+    await action.click();
+    expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([detail]);
+  },
+);
 
 it("ticks the minutes of a second job even when collection leads the same table", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
@@ -566,7 +661,7 @@ it("ticks the minutes of a second job even when collection leads the same table"
     });
     const pay = () => page.getByRole("button", { name: /wants to pay/i }).element();
     expect((await pay()).textContent).toContain("1 min");
-    expect((await pay()).querySelector("strong")?.textContent).toBe("4");
+    expect((await pay()).querySelector(".floor-job-name")?.textContent).toBe("4");
     const root = el.shadowRoot!;
     const count = root.querySelector(".floor-job-tables")!.shadowRoot!.querySelector("button")!;
     const station = root.querySelector(".floor-job-station")!;
@@ -587,7 +682,7 @@ it.each([
   [390, 844, "es-ES", "hace 33 min"],
   [1280, 900, "en-GB", "33 min ago"],
 ] as const)(
-  "keeps the elapsed time beside the first line of a long job at %i px",
+  "keeps a long job's elapsed time straight after its words, on their last line, inside the row at %i px",
   async (width, height, locale, elapsed) => {
     const priorLocale = currentLocale();
     await pageAt(width, height);
@@ -599,7 +694,7 @@ it.each([
         dueAt: new Date(now - 33 * 60_000).toISOString(),
       };
       const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-        tables: [seated({}, { reminder, reminderDishCount: 4 })],
+        tables: [seated({}, { reminder })],
         zones: [zone],
         tablesAnswered: true,
         handheld: width === 390,
@@ -608,25 +703,31 @@ it.each([
         canChangeToday: true,
         now,
       });
-      const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-title')!;
+      const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-words')!;
       const age = title.querySelector(".floor-job-time")!;
       expect(age.textContent).toBe(elapsed);
+      expect(title.textContent!.replace(/\s+/g, " ").trim()).toMatch(new RegExp(` · ${elapsed}$`));
       const range = document.createRange();
       const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
       range.selectNodeContents(heading);
-      const lines = range.getClientRects();
-      expect(lines.length).toBeGreaterThan(1);
-      const firstLine = lines[0]!;
+      expect(range.getClientRects().length).toBeGreaterThan(1);
+      range.setStart(title, 0);
+      range.setEndBefore(age);
+      const lastLine = [...range.getClientRects()].at(-1)!;
       const ageBounds = age.getBoundingClientRect();
-      expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
-      expect(ageBounds.left).toBeGreaterThan(firstLine.right);
+      expect(age.getClientRects()).toHaveLength(1);
+      expect(Math.abs(ageBounds.bottom - lastLine.bottom)).toBeLessThan(5);
+      expect(Math.abs(ageBounds.left - lastLine.right)).toBeLessThan(1);
+      expect(ageBounds.right).toBeLessThanOrEqual(
+        title.closest("button")!.getBoundingClientRect().right,
+      );
 
       el.tables = [
         seated({}, { reminder: { ...reminder, courseName: "BirthdayDinnerSpecial".repeat(4) } }),
       ];
       await el.updateComplete;
-      const longTitle = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-title')!;
-      const longHeading = longTitle.querySelector(".floor-job-heading")!;
+      const longHeading = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-words')!;
+      const longTitle = longHeading;
       const longAge = longTitle.querySelector(".floor-job-time")!;
       const rowEnd = longTitle.closest("button")!.getBoundingClientRect().right;
       expect(longHeading.getBoundingClientRect().right).toBeLessThanOrEqual(rowEnd);
@@ -639,7 +740,7 @@ it.each([
   },
 );
 
-it("shows the dishes the Fire job will release instead of the party totals", async () => {
+it("shows the Fire job's course and time with no dish count or party totals", async () => {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     tables: [
       seated(
@@ -650,7 +751,6 @@ it("shows the dishes the Fire job will release instead of the party totals", asy
             courseName: "Mains",
             dueAt: new Date(now - 60_000).toISOString(),
           },
-          reminderDishCount: 4,
         },
       ),
     ],
@@ -659,8 +759,12 @@ it("shows the dishes the Fire job will release instead of the party totals", asy
     canChangeToday: true,
     now,
   });
-  const detail = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-detail')!;
-  expect(detail.textContent?.trim()).toBe("4 · 4 dishes held");
+  const row = el.shadowRoot!.querySelector('[data-job="fire"]')!;
+  expect(row.querySelector(".floor-job-name")!.textContent).toBe("4");
+  expect(row.querySelector(".floor-job-words")!.textContent).toBe(
+    `${t("floor.fire_named").replace("{course}", "mains")} · 1 min ago`,
+  );
+  expect(row.textContent).not.toMatch(/held|44\.00|€/);
 });
 
 it("keeps opening the table and opening Pay on separate keyboard targets", async () => {
@@ -705,16 +809,16 @@ it("draws a late row amber, a forgotten one red and food on its way grey", async
   const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job")].map((row) => {
     const time = row.querySelector(".floor-job-time")!;
     return [
-      row.querySelector(".floor-job-heading")!.textContent,
+      row.querySelector(".floor-job-words")!.textContent,
       time.textContent,
       getComputedStyle(row).borderInlineStartColor,
       getComputedStyle(time).color,
     ];
   });
   expect(rows).toEqual([
-    ["Forgotten", "12 min", "rgb(1, 2, 3)", "rgb(1, 2, 3)"],
-    ["Late", "12 min", "rgb(4, 5, 6)", "rgb(4, 5, 6)"],
-    ["Food on its way", "12 min ago", "rgb(7, 8, 9)", "rgb(7, 8, 9)"],
+    ["Forgotten 12 min", "Forgotten 12 min", "rgb(1, 2, 3)", "rgb(1, 2, 3)"],
+    ["Late 12 min", "Late 12 min", "rgb(4, 5, 6)", "rgb(4, 5, 6)"],
+    ["Food on its way · 12 min ago", "12 min ago", "rgb(7, 8, 9)", "rgb(7, 8, 9)"],
   ]);
 });
 
@@ -750,13 +854,13 @@ it("keeps the collection colour when its minutes warn and shows clearing with a 
   expect(edge()).toBe(fresh);
   expect(collection.textContent).toContain("3 min");
   const clear = root.querySelector('[data-job="clearing"]')!;
-  expect.soft(getComputedStyle(clear.querySelector(".floor-job-title")!).fontSize).toBe("16px");
+  expect.soft(getComputedStyle(clear.querySelector(".floor-job-name")!).fontSize).toBe("16px");
   expect(getComputedStyle(clear).borderInlineStartStyle).toBe("dashed");
   expect(getComputedStyle(minutes).color).toBe(getComputedStyle(clear).borderInlineStartColor);
   expect(getComputedStyle(minutes).color).not.toBe(fresh);
 });
 
-it("keeps the Spanish guest count and bill amount on one line beside Snooze at phone width", async () => {
+it("leaves the guest count and bill amount off a Spanish row with Snooze at phone width", async () => {
   const priorLocale = currentLocale();
   const phoneFont = await loadPhoneFont();
   try {
@@ -774,10 +878,9 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
     const snooze = page.getByRole("button", { name: /Posponer 5 min/ });
     await expect.element(snooze).toBeVisible();
     expect(snooze.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    const detail = el.shadowRoot!.querySelector<HTMLElement>(
-      "[data-job=table-warning] .floor-job-detail",
-    )!;
-    expect(detail.textContent).toContain("32,00");
+    const row = el.shadowRoot!.querySelector<HTMLElement>("[data-job=table-warning]")!;
+    expect(row.textContent).not.toMatch(/32,00|comensal/);
+    const detail = row.querySelector<HTMLElement>(".floor-job-words")!;
     const range = document.createRange();
     range.selectNodeContents(detail);
     const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
@@ -790,7 +893,167 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
   }
 });
 
-it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async () => {
+it.each([
+  [100, 16],
+  [130, 20.5],
+] as const)(
+  "starts a row's words 50 px after its name, the name growing with the text size (%i, %s px)",
+  async (scale, nameSize) => {
+    try {
+      await pageAt(390, 844, scale);
+      const late = new Date(now - 12 * 60_000).toISOString();
+      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        tables: [seated({ timingBand: "overdue", waitingSince: late })],
+        zones: [zone],
+        handheld: true,
+        useFloorFooter: true,
+        now,
+      });
+      const row = el.shadowRoot!.querySelector<HTMLElement>('[data-job="overdue"]')!;
+      const name = row.querySelector<HTMLElement>(".floor-job-name")!;
+      const words = row.querySelector<HTMLElement>(".floor-job-words")!;
+      const edge = row.getBoundingClientRect().left;
+      expect(name.getBoundingClientRect().left - edge).toBeCloseTo(18, 0);
+      expect(words.getBoundingClientRect().left - name.getBoundingClientRect().left).toBeCloseTo(
+        scale === 100 ? 50 : 2.5 * nameSize + 10,
+        0,
+      );
+      expect(getComputedStyle(name).fontSize).toBe(`${nameSize}px`);
+      expect(parseFloat(getComputedStyle(name).fontSize)).toBeGreaterThan(
+        parseFloat(getComputedStyle(words).fontSize),
+      );
+    } finally {
+      cleanupWidgets();
+      await resetPage();
+    }
+  },
+);
+
+it("keeps every row's words at their width and height beside a long party name at 390 px", async () => {
+  const phoneFont = await loadPhoneFont();
+  try {
+    await pageAt(390, 844);
+    const since = new Date(now - 14 * 60_000).toISOString();
+    const late = new Date(now - 12 * 60_000).toISOString();
+    const floor = (name: string | null) => [
+      seated({ timingBand: "overdue", waitingSince: late }, { tableIds: ["t4", "t5"], name }),
+      seated(
+        { id: "t5", label: "5", signals: [{ kind: "held", count: 1 }] },
+        { tableIds: ["t4", "t5"], name },
+      ),
+      seated(
+        { id: "t7", label: "7", signals: [quietWarning(since)] },
+        { id: "v7", tableIds: ["t7"] },
+      ),
+    ];
+    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: floor(null),
+      zones: [zone],
+      handheld: true,
+      useFloorFooter: true,
+      canAnswerWarnings: true,
+      now,
+    });
+    host.id = "app";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    await expect.element(page.getByRole("button", { name: /Snooze 5 min/ })).toBeVisible();
+    const measure = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > .floor-job")].map(
+        (row) => {
+          const words = row.querySelector<HTMLElement>(".floor-job-words")!;
+          const lines = document.createRange();
+          lines.selectNodeContents(words);
+          const tops = new Set([...lines.getClientRects()].map(({ top }) => Math.round(top)));
+          return {
+            name: row.querySelector(".floor-job-name")!.textContent,
+            words: Math.round(words.getBoundingClientRect().width),
+            lines: tops.size,
+            height: Math.round(row.getBoundingClientRect().height),
+          };
+        },
+      );
+    const plain = measure();
+    expect(plain.map(({ name, lines }) => [name, lines])).toEqual([
+      ["4 and 5", 1],
+      ["7", 1],
+    ]);
+
+    el.tables = floor("Grandma Josephine's 90th birthday");
+    await el.updateComplete;
+    expect(measure()).toEqual(plain);
+  } finally {
+    cleanupWidgets();
+    document.fonts.delete(phoneFont);
+    await resetPage();
+  }
+});
+
+it.each([
+  "Window table by the covered courtyard entrance",
+  "Garden terrace by the large olive tree",
+])(
+  "wraps a long table name and keeps every row's words and buttons on a 390 px screen (%s)",
+  async (label) => {
+    const phoneFont = await loadPhoneFont();
+    try {
+      await pageAt(390, 844);
+      const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+        tables: [
+          seated({
+            label,
+            shortName: label,
+            timingBand: "overdue",
+            waitingSince: new Date(now - 12 * 60_000).toISOString(),
+          }),
+          seated(
+            {
+              id: "t7",
+              label: "7",
+              signals: [quietWarning(new Date(now - 14 * 60_000).toISOString())],
+            },
+            { id: "v7", tableIds: ["t7"] },
+          ),
+        ],
+        zones: [zone],
+        handheld: true,
+        useFloorFooter: true,
+        canAnswerWarnings: true,
+        now,
+      });
+      host.id = "app";
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      await expect.element(page.getByRole("button", { name: /Snooze 5 min/ })).toBeVisible();
+      const rows = [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > .floor-job"),
+      ];
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        const bounds = row.getBoundingClientRect();
+        const words = row.querySelector<HTMLElement>(".floor-job-words")!.getBoundingClientRect();
+        expect.soft(words.width).toBeGreaterThanOrEqual(150);
+        expect.soft(words.right).toBeLessThanOrEqual(bounds.right);
+        for (const button of row.querySelectorAll("wt-button"))
+          expect.soft(button.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+      }
+      const name = rows[0]!.querySelector<HTMLElement>(".floor-job-name")!;
+      expect(name.textContent).toBe(label);
+      const lines = document.createRange();
+      lines.selectNodeContents(name);
+      const tops = new Set([...lines.getClientRects()].map(({ top }) => Math.round(top)));
+      expect.soft(tops.size).toBeGreaterThan(1);
+      expect.soft(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+      expect
+        .soft(name.getBoundingClientRect().right)
+        .toBeLessThan(rows[0]!.querySelector(".floor-job-words")!.getBoundingClientRect().left);
+    } finally {
+      cleanupWidgets();
+      document.fonts.delete(phoneFont);
+      await resetPage();
+    }
+  },
+);
+
+it("keeps the job's words whole above Snooze at 320 px in Spanish", async () => {
   const priorLocale = currentLocale();
   const phoneFont = await loadPhoneFont();
   try {
@@ -808,7 +1071,7 @@ it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async
     host.id = "app";
     host.style.setProperty("--wt-font-family", PHONE_FONT);
     await expect.element(page.getByRole("button", { name: /Posponer 5 min/ })).toBeVisible();
-    const title = el.shadowRoot!.querySelector('[data-job="table-warning"] .floor-job-title')!;
+    const title = el.shadowRoot!.querySelector('[data-job="table-warning"] .floor-job-words')!;
     const age = title.querySelector(".floor-job-time")!;
     expect(age.textContent).toBe("hace 2 h 13 min");
     const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
@@ -817,8 +1080,14 @@ it("keeps the job title's words whole beside Snooze at 320 px in Spanish", async
     word.setStart(heading, 0);
     word.setEnd(heading, "Tomar".length);
     expect(word.getClientRects()).toHaveLength(1);
+    expect(age.getClientRects()).toHaveLength(1);
+    const before = document.createRange();
+    before.setStart(title, 0);
+    before.setEndBefore(age);
+    const lastLine = [...before.getClientRects()].at(-1)!;
     const ageBounds = age.getBoundingClientRect();
-    expect(ageBounds.top).toBeGreaterThanOrEqual(word.getBoundingClientRect().bottom);
+    expect(Math.abs(ageBounds.bottom - lastLine.bottom)).toBeLessThan(5);
+    expect(Math.abs(ageBounds.left - lastLine.right)).toBeLessThan(1);
     expect(ageBounds.right).toBeLessThan(title.closest("button")!.getBoundingClientRect().right);
   } finally {
     cleanupWidgets();
@@ -954,8 +1223,8 @@ describe.each([
         t("floor.snooze_warning"),
         t("floor.checked_warning"),
       ]);
-      const detail = row.querySelector(".floor-job-detail")!.getBoundingClientRect();
-      const title = row.querySelector(".floor-job-title")!;
+      const detail = row.querySelector(".floor-job-open")!.getBoundingClientRect();
+      const title = row.querySelector(".floor-job-words")!;
       const words = document.createRange();
       words.selectNodeContents(title);
       const wordsLeft = [...words.getClientRects()].find(({ width }) => width > 0)!.left;
@@ -1012,19 +1281,19 @@ describe.each([
     }
   });
 
-  it("keeps Take the order's Snooze 5 min alone at the row's end", async () => {
+  it("draws Take the order's Snooze 5 min alone below its words, level with them", async () => {
     try {
       const el = await mountWarnings();
       const row = rowOf(el, "t5");
       await expect.element(page.getByRole("button", { name: /Snooze 5 min · 5/ })).toBeVisible();
       const buttons = [...row.querySelectorAll("wt-button")];
       expect(buttons).toHaveLength(1);
-      expect(buttons[0]!.parentElement).toBe(row);
       const open = row.querySelector(".floor-job-open")!.getBoundingClientRect();
       const bounds = buttons[0]!.getBoundingClientRect();
-      expect.soft(bounds.left).toBeGreaterThanOrEqual(open.right);
-      expect.soft(bounds.top).toBeLessThan(open.bottom);
-      expect.soft(row.getBoundingClientRect().right - bounds.right).toBeLessThan(20);
+      const words = row.querySelector(".floor-job-words")!.getBoundingClientRect();
+      expect.soft(bounds.top).toBeGreaterThanOrEqual(open.bottom);
+      expect.soft(bounds.left).toBeCloseTo(words.left, 0);
+      expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
     } finally {
       cleanupWidgets();
       await resetPage();
@@ -1050,4 +1319,132 @@ describe.each([
       }
     },
   );
+});
+
+describe("one row per table", () => {
+  const minutesAgo = (m: number) => new Date(now - m * 60_000).toISOString();
+  const draft = {
+    billId: "wo-4",
+    billNumber: 1,
+    ownerId: "p1",
+    ownerName: "Marta Ruiz",
+    lineCount: 2,
+    savedAt: minutesAgo(3),
+  };
+
+  async function mountRows(tables: Parameters<typeof seated>[0][], props = {}) {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: tables.map((over) => seated(over)),
+      zones: [zone],
+      useFloorFooter: true,
+      now,
+      ...props,
+    });
+    return [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job")];
+  }
+
+  it("shows the table's name, its job with the course, and its other jobs as bare grey icons", async () => {
+    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [
+        seated(
+          {
+            timingBand: "overdue",
+            waitingSince: minutesAgo(12),
+            waitingCourseName: "Mains",
+            signals: [{ kind: "held", count: 1 }],
+          },
+          { unsentDrafts: [draft], guestCount: 4 },
+        ),
+        seated(
+          { id: "t5", label: "5", timingBand: "warm", waitingSince: minutesAgo(9) },
+          { id: "v5", tableIds: ["t5"], guestCount: 2 },
+        ),
+      ],
+      zones: [zone],
+      useFloorFooter: true,
+      now,
+    });
+    host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job")];
+    expect(
+      rows.map((row) => [
+        row.dataset.job,
+        row.querySelector(".floor-job-name")!.textContent!.trim(),
+        row.querySelector(".floor-job-words")!.textContent!.replace(/\s+/g, " ").trim(),
+        [...row.querySelectorAll(".floor-job-marks wt-icon")].map((icon) => [
+          icon.getAttribute("name"),
+          getComputedStyle(icon).color,
+        ]),
+      ]),
+    ).toEqual([
+      [
+        "overdue",
+        "4",
+        "Mains · Late 12 min",
+        [
+          ["floor-unsent", "rgb(7, 8, 9)"],
+          ["floor-held", "rgb(7, 8, 9)"],
+        ],
+      ],
+      ["waiting", "5", "Food on its way · 9 min ago", []],
+    ]);
+    for (const row of rows) {
+      expect(row.textContent).not.toMatch(/guest|€|Marta|Dining/i);
+      expect(getComputedStyle(row.querySelector(".floor-job-name")!).fontSize).toBe("16px");
+      expect(getComputedStyle(row.querySelector(".floor-job-words")!).fontSize).toBe("14px");
+    }
+    expect(rows[0]!.getBoundingClientRect().height).toBe(rows[1]!.getBoundingClientRect().height);
+  });
+
+  it("names the row's icons to a screen reader, in the Key's words where the Key has a line", async () => {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [
+        seated(
+          {
+            timingBand: "overdue",
+            waitingSince: minutesAgo(12),
+            waitingCourseName: "Mains",
+            condition: "needs_clearing",
+            signals: [{ kind: "held", count: 1 }],
+          },
+          { unsentDrafts: [draft] },
+        ),
+      ],
+      zones: [zone],
+      useFloorFooter: true,
+      now,
+    });
+    await expect
+      .element(el.shadowRoot!.querySelector<HTMLElement>(".floor-job-open"))
+      .toHaveAccessibleName("4 Mains · Late 12 min , Not sent , Clear the table , Held");
+  });
+
+  it("says only the state and its time when the late dish has no course", async () => {
+    const rows = await mountRows([{ timingBand: "forgotten", waitingSince: minutesAgo(23) }]);
+    expect(rows[0]!.querySelector(".floor-job-words")!.textContent!.trim()).toBe(
+      "Forgotten 23 min",
+    );
+  });
+
+  it("keeps only the button of the row's own job", async () => {
+    const rows = await mountRows(
+      [
+        {
+          condition: "needs_clearing",
+          signals: [{ kind: "bill_requested", requestedAt: minutesAgo(2) }],
+        },
+      ],
+      { canPayFloorJobs: true },
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.dataset.job).toBe("bill");
+    expect(
+      [...rows[0]!.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
+    ).toEqual([t("action.pay")]);
+    expect(
+      [...rows[0]!.querySelectorAll(".floor-job-marks wt-icon")].map((icon) =>
+        icon.getAttribute("name"),
+      ),
+    ).toEqual(["floor-clear"]);
+  });
 });

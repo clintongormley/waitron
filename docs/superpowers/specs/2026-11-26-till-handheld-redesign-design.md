@@ -1245,6 +1245,8 @@ opens for that table**, never in the floor read. (A call made in the write-up.)
 **7 December amendment:** The owner chose “Name it, as drawn (Recommended)” at 21:58, relayed
 in Lane F `questions.md`. The due booking warning on an occupied table reads just the guest's
 name and party size separately. The Floor state and map reads still carry only the booking time.
+_14 Dec 2026:_ superseded by A1974 question 6 (owner, 14 Dec 10:44, frame `q6b`): the row reads
+**Booking due at** and its time, naming no guest.
 
 **8 December amendment:** The owner’s 09:37 answer in Lane F `questions.md` puts destination
 bookings in **Choose a table**. A booked table shows its next booking’s time, name and party size

@@ -1,7 +1,7 @@
 import { buildZoneTabs, resolveActiveTabKey, type FloorMapTable, type ZoneTab } from "@waitron/ui";
 import type { FloorZone, TableState, TodayPlacement } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { floorCollectionJobs } from "../state/floor-jobs.js";
+import { floorCollectionJobs, floorJobs, type FloorCollectionJob } from "../state/floor-jobs.js";
 import { reminderClock } from "../state/floor-look.js";
 import { listedTables, mapTables } from "../state/floor-map.js";
 import { seatsGuests } from "../state/floor-today.js";
@@ -30,7 +30,7 @@ export interface ZoneOnScreen {
   onMap: FloorMapTable[];
   unplaced: TableState[];
   overviewRooms?: OverviewRoom[];
-  collection: ReturnType<typeof floorCollectionJobs>;
+  collection: FloorCollectionJob[][];
 }
 
 interface FloorZoneOptions {
@@ -128,7 +128,10 @@ export class FloorZones {
       onMap,
       unplaced,
       overviewRooms,
-      collection: floorCollectionJobs(listedTables(roomTables)),
+      // Only the station screen reads notSent, which needs the whole of floorJobs.
+      collection: options.collectionStation
+        ? floorJobs(listedTables(roomTables), options.drawnAt).stations
+        : floorCollectionJobs(listedTables(roomTables)),
     };
     return this.#zone;
   }
