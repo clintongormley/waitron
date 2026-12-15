@@ -1797,7 +1797,7 @@ describe("refusals that name a way out the product already has", () => {
           /instal|suport|responsable/i,
           {
             "chain.verification_failed":
-              "El registre nou s’ha escrit igualment. Les vendes i els enviaments a l’AEAT continuen.",
+              "El registre nou s’ha escrit igualment. Les vendes i els enviaments a l’AEAT continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
           },
         ] as const,
     ),
@@ -1839,11 +1839,21 @@ it.each([
   expect(alertMessage("sif.identity_change_blocked", {}, locale)).toBe(words);
 });
 
+it.each([
+  ["ca-ES", "En engegar-se el servidor, faltava una protecció dels registres i s’ha restablert."],
+  [
+    "ca-ES-valencia",
+    "En arrancar el servidor, faltava una protecció dels registres i s’ha restablit.",
+  ],
+] as const)("reports restored record protection in %s", (locale, words) => {
+  expect(alertMessage("append_only.triggers_restored", {}, locale)).toBe(words);
+});
+
 it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "shows seconds and continued sales in the AEAT clock comparison in %s",
+  "shows the measured difference and clock check in the AEAT alert in %s",
   (locale) => {
     expect(alertMessage("fiscal.clock_drift", { seconds: 91 }, locale)).toBe(
-      "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de 91 segons. Les vendes continuen.",
+      "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de 91 segons. Comprova la data i l’hora del servidor.",
     );
   },
 );

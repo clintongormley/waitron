@@ -2123,6 +2123,8 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
           },
         ),
       );
+      el.canRestart = true;
+      await el.updateComplete;
       const clock = q(el, "[data-test=row-clock]")!;
       expect(text(clock.querySelector(".line"))).toBe(
         "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
@@ -2131,6 +2133,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(confirmButton(el)).toBeNull();
       expect(clock.querySelector("[data-test=clock-confirm-help]")).toBeNull();
       expect(text(openButton(el))).toBe(t("box_status.clock.admin.open"));
+      expect(text(q(el, "[data-test=box-restart]"))).toBe(t("box_status.restart.title"));
     });
 
     it("confirms the box's time as shown, and the row goes once the box is read again", async () => {
