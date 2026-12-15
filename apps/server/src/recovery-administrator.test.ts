@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { hashPassword } from "@waitron/identity";
+import { escapeHtml } from "./html-page.js";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { mountAdministratorChoice, renderEnvironmentSection } from "./recovery-administrator.js";
 
 const roots: string[] = [];
@@ -129,14 +131,11 @@ it("shows only the lockout and retains Stop on a short administrator form", () =
   expect(section).toContain('value="keep" formnovalidate');
 });
 
-it.each([
-  ["en-GB", "This choice cannot be made over HTTP."],
-  ["es-ES", "Esta elección no se puede hacer por HTTP."],
-] as const)(
+it.each(["en-GB", "es-ES"] as const)(
   "shows the shared HTTP refusal in %s without drawing an administrator form",
-  (locale, refusal) => {
+  (locale) => {
     const section = renderEnvironmentSection({ locale, secure: false });
-    expect(section).toContain(`<p>${refusal}</p>`);
+    expect(section).toContain(`<p>${escapeHtml(START_AGAIN_PAGE_WORDS[locale].insecureForm)}</p>`);
     expect(section).not.toContain("<form");
     expect(section).not.toContain('type="password"');
   },
