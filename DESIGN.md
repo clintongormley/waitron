@@ -296,8 +296,8 @@ its card, and 12 by 16 padding inside a card's rows.
   Stations, Pass and My schedule, and can make one of those three open first. At 40rem and below
   the till's choosers switch to a phone layout. The till keeps its page and dialogs clear of a
   device's on-screen keyboard.
-- **Till screens with their own top bar run edge to edge at every width:** the table order, Find
-  a bill, a reopened receipt, My hours, My schedule, Hours to approve, and a station or the pass
+- **Till screens with their own top bar run edge to edge at every width:** the table order, the
+  Counter's order, Find a bill, a reopened receipt, My hours, My schedule, Hours to approve, and a station or the pass
   opened from the menu. None sits in a framed card; the top bar, rows, search band and action
   panel reach the window's top and sides, and the words inside them keep the page's padding
   (`--wt-screen-edge`, set by `apps/till/src/widgets/shell-edge.ts`; which screens:
@@ -869,8 +869,8 @@ file alone is in `docs/superpowers/specs/`.
 ### Nothing here
 
 - **Use:** `emptyReadMessage` (`packages/ui/src/empty-read-message.ts`); `wt-data-table`'s `emptyMessage`. One muted sentence, body size, centred in the list's own frame with room above and below. No icon, and no Add button when the page already shows one.
-- **Exception:** a section of the Counter's list with nothing in it has no sentence: on a till its column keeps its heading and stays blank; on a phone it is not shown.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 3; the exception, 9 Dec 2026, A1988 board `c1` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3).
+- **Exception:** a section of the Counter's list with nothing in it has no sentence: on a till its column keeps its heading and stays blank; on a phone it is not shown. A Counter order with no dishes has no sentence either.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 3; the exception, 9 Dec 2026, A1988 board `c1` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1).
 
 ### List rows
 
@@ -1313,7 +1313,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
   `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
-  `mockups/2026-12-01-sent-dish-sheets/` phone 1. Built in #6061.
+  `mockups/2026-12-01-sent-dish-sheets/` phone 1. Built in #6061; on the Counter in #6138.
   - **Header:** the dish's name, then one muted line with its price each and its state (not sent /
     fired hh:mm / served hh:mm), then its allergens and diets on their own row through
     `wt-dish-facts`, chevron at the row's end. The – n + stepper sits at the right (spec §4, owner
@@ -1496,7 +1496,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     sits on the order screen. The bottom bar stays on the list at every width.
   - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11): ⌂ goes back to the list, the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
-    dishes. It is the handheld order screen at every width: no bottom bar on a phone or a till
+    dishes but the table's "New order" heading: no service, printer, dining or empty-basket line.
+    The heading sits directly above the unsent dishes, after any sent ones, and is not drawn when
+    there are none (`c2` frame 3, `c6` frame 11; the watcher, 15 Dec 2026 13:19); a later round
+    keeps its own "Not sent" heading. An unsent dish has the table's grip and opens the table's
+    dish sheet; with no courses, the bin is the only place to drop it. Custom items, set menus and
+    sent dishes keep their own controls for now (the watcher, 15 Dec 2026 01:47). Built in #6138,
+    which the owner cleared on 15 Dec 2026 14:31. It is the handheld order screen at every width: no bottom bar on a phone or a till
     (owner, 13 Dec 2026, A2043, replacing `c2`'s till bar). The bar stays on an order only when
     the till cannot open the list, such as a menu that failed to load at sign-in (the watcher,
     14 Dec 2026, 00:17; not an owner decision). The foot adds Park as a full button (see Button row and pinned footer). ⌂ with an
@@ -1510,11 +1516,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     (`RefusalFoot`) above the foot's buttons, and moves with it under A2037 (owner, 13 Dec 2026,
     A2037).
   - **The one check** (`c3` frames 6–7, `c6` frames 12–13): the order screen entry's Send check,
-    at Pay on a counter paid first and at Send on one paid afterwards, and only when the order
-    sends something to a preparation station; a drink poured on the spot goes straight to
-    payment. Its parts, each only where it applies: Name for collection (a counter without
-    numbered tickets; required), Eat here or take away? (a counter whose dining the till
-    chooses), Allergies?; then Pay €x or Send n, and Cancel. With numbered tickets, Send's sheet
+    at Pay on a counter paid first and at Send on one paid afterwards, and only when it has
+    something to ask. Its parts, each only where it applies: Name for collection (a counter without
+    numbered tickets, for an order that sends something to a preparation station; required), Eat
+    here or take away? (a counter whose dining the till chooses, for every order, drinks included:
+    owner, 15 Dec 2026 11:00, "Always ask before Pay", which overrides `c3`'s drink going straight
+    to payment; on a counter paid afterwards it is asked once, at Send, and not again at Pay: the
+    watcher, 15 Dec 2026 12:35), Allergies? (an order that sends something to a preparation
+    station); then Pay €x or Send n, and Cancel. With numbered tickets, Send's sheet
     says "A number slip prints for the customer." The name is the standard filled field with its *.
     Each question is a small grey capitals group label ending in ?, answered by two side-by-side
     choice tiles. Kitchen closed is `b3` frame 11's amber ⚠ capitals label, with the dishes on one
