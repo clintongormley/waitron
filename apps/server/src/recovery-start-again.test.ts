@@ -310,6 +310,7 @@ describe("renderStartAgainSection", () => {
         );
         expect(fieldOf(html, "start-again-password-error"), message.kind).toBeUndefined();
         expect(fieldOf(html, "start-again-choice-error"), message.kind).toBeUndefined();
+        expect(html, message.kind).not.toContain("aria-invalid");
       }
 
       const missing = render({ locale, message: { kind: "passwordMissing" } });
