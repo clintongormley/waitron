@@ -1,14 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
-import type { WtHelpTooltip } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { helpBadgeLabel, helpEn, helpEs, type HelpKey } from "../i18n/help-strings.js";
-import type { StringKey } from "../i18n/strings.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
 
 const coffee: TillProduct = {
@@ -47,140 +43,7 @@ const mount = (over: Partial<TillCounterScreen> = {}) => {
   });
 };
 
-type Lit = HTMLElement & { updateComplete: Promise<unknown> };
-const tender = (el: TillCounterScreen) => el.shadowRoot!.querySelector<Lit>("till-tender-pay")!;
-interface Part {
-  name: string;
-  key: HelpKey;
-  label: StringKey;
-  over: Partial<TillCounterScreen>;
-  /** The element whose shadow root holds the badge. */
-  owner: (el: TillCounterScreen) => Lit;
-  /** The box the badge hangs over. */
-  box: (owner: Lit) => HTMLElement;
-  /** The part whose size the badge must not change. */
-  room: (owner: Lit) => HTMLElement;
-}
-
-const parts: Part[] = [
-  {
-    name: "Park",
-    key: "help.counter.park",
-    label: "action.hold",
-    over: {},
-    owner: tender,
-    box: (owner) => owner.shadowRoot!.querySelector<HTMLElement>(".hold")!,
-    room: (owner) => owner.shadowRoot!.querySelector<HTMLElement>(".hold")!,
-  },
-];
-
-const badgeIn = (owner: Lit, label: StringKey) =>
-  owner.shadowRoot!.querySelector<WtHelpTooltip>(
-    `wt-help-tooltip[aria-label="${helpBadgeLabel(t(label))}"]`,
-  );
-
-const size = (box: HTMLElement) => {
-  const { width, height } = box.getBoundingClientRect();
-  return { width, height };
-};
-
-const isOpen = (badge: WtHelpTooltip) =>
-  badge.shadowRoot!.querySelector<HTMLElement>("[popover]")!.matches(":popover-open");
-
-async function helpOn(badge: WtHelpTooltip): Promise<void> {
-  setHelpMode(true);
-  await badge.updateComplete;
-}
-
 describe("Counter's help badges", () => {
-  it.each(parts.map((part) => [part.name, part] as const))(
-    "with help on, %s has a badge over its top trailing corner that takes no room",
-    async (_name, part) => {
-      const { el } = await mount(part.over);
-      const owner = part.owner(el);
-      await owner.updateComplete;
-      const box = part.box(owner);
-      const off = size(part.room(owner));
-      const badge = badgeIn(owner, part.label)!;
-      await helpOn(badge);
-      const at = badge.getBoundingClientRect();
-      const corner = box.getBoundingClientRect();
-      expect(at.width).toBeGreaterThan(0);
-      expect(at.left + at.width / 2).toBeCloseTo(corner.right, 0);
-      expect(at.top + at.height / 2).toBeCloseTo(corner.top, 0);
-      expect(size(part.room(owner))).toEqual(off);
-    },
-  );
-
-  it.each(
-    parts.flatMap((part) =>
-      [
-        { lang: "en", text: helpEn },
-        { lang: "es", text: helpEs },
-      ].map(({ lang, text }) => [part.name, lang, part, text] as const),
-    ),
-  )("its box says the help text (%s, %s)", async (_name, lang, part, text) => {
-    setLocale(lang);
-    const { el } = await mount(part.over);
-    const owner = part.owner(el);
-    await owner.updateComplete;
-    const badge = badgeIn(owner, part.label)!;
-    await helpOn(badge);
-    expect(badge.mode).toBe("help-mode");
-    expect(badge.textContent).toBe(text[part.key]);
-    await userEvent.click(badge.shadowRoot!.querySelector("button")!);
-    expect(isOpen(badge)).toBe(true);
-  });
-
-  it.each(parts.map((part) => [part.name, part] as const))(
-    "with help off there is no badge (%s)",
-    async (_name, part) => {
-      const { el } = await mount(part.over);
-      const owner = part.owner(el);
-      await owner.updateComplete;
-      const badge = badgeIn(owner, part.label)!;
-      await badge.updateComplete;
-      expect(badge.getBoundingClientRect().width).toBe(0);
-      expect(getComputedStyle(badge).display).toBe("none");
-    },
-  );
-
-  it("the Park badge opens its box while Park is disabled", async () => {
-    const { el } = await mount({ busy: true });
-    const owner = tender(el);
-    const park = owner.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".hold")!;
-    expect(park.disabled).toBe(true);
-    const badge = badgeIn(owner, "action.hold")!;
-    await helpOn(badge);
-    await userEvent.click(badge.shadowRoot!.querySelector("button")!);
-    expect(isOpen(badge)).toBe(true);
-  });
-
-  it("turning help off closes the Park box", async () => {
-    const { el } = await mount();
-    const badge = badgeIn(tender(el), "action.hold")!;
-    await helpOn(badge);
-    await userEvent.click(badge.shadowRoot!.querySelector("button")!);
-    expect(isOpen(badge)).toBe(true);
-    setHelpMode(false);
-    await badge.updateComplete;
-    expect(isOpen(badge)).toBe(false);
-  });
-
-  it("Park still parks with help on", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "1");
-    const { el } = await mount({ store });
-    const owner = tender(el);
-    const parks: unknown[] = [];
-    el.addEventListener("park-order", (event) => parks.push((event as CustomEvent).detail));
-    await helpOn(badgeIn(owner, "action.hold")!);
-    await userEvent.click(owner.shadowRoot!.querySelector<HTMLElement>(".hold")!);
-    await owner.updateComplete;
-    await userEvent.click(owner.shadowRoot!.querySelector<HTMLElement>(".park")!);
-    expect(parks).toEqual([{ label: undefined }]);
-  });
-
   it("with no waiting orders there is no Waiting heading and so no badge", async () => {
     setHelpMode(true);
     const { el } = await mount({ counterFloor: true, store: new WorkingOrderStore() });

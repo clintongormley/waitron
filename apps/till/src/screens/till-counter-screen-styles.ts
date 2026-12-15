@@ -132,6 +132,9 @@ export const counterScreenStyles = [
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    :host(:not([wide])) .payment-cell:has(> .undo-bar) {
+      background: var(--wt-color-bg);
+    }
     .total-cell,
     .payment-cell {
       background: var(--wt-color-surface);

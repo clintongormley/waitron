@@ -1,3 +1,4 @@
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { LitElement } from "lit";
 import { navigationGuardFor, type NavigationLeave } from "@waitron/ui";
 import type { BuiltInScreen } from "./built-in-screens.js";
@@ -121,6 +122,26 @@ export function writeRoom(
 export function dockedPaid(host: HTMLElement): boolean {
   const receipt = host.shadowRoot?.querySelector("till-settlement-document-dialog");
   return receipt?.counterPaid !== undefined && (receipt.panelInset ?? 0) > 0;
+}
+
+export function parksOnLeave(counter: TillCounterScreen): boolean {
+  return (
+    counter.stage === "order" &&
+    counter.store.lineCount > 0 &&
+    (counter.payRest === null || counter.store.dirty) &&
+    counter.roundNumber === undefined
+  );
+}
+
+export function leaveCounterBasket(counter: TillCounterScreen): void {
+  const name = parksOnLeave(counter) ? "park-order" : "new-sale";
+  counter.dispatchEvent(
+    new CustomEvent(name, {
+      bubbles: true,
+      composed: true,
+      detail: { returnToCounter: () => counter.returnToOverview() },
+    }),
+  );
 }
 
 export function counterPanes(

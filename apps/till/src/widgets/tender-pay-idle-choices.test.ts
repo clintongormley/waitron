@@ -75,7 +75,7 @@ it.each([
   }
 });
 
-it("Hold at the order stage of a pay-later flow opens the label prompt instead of placing", async () => {
+it("a pay-later order offers Place without a Park name prompt", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(coffee, "1");
   const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
@@ -85,9 +85,9 @@ it("Hold at the order stage of a pay-later flow opens the label prompt instead o
   });
   const placed = vi.fn();
   el.addEventListener("place-order", placed);
-  click(el, ".hold");
+  expect(query(el, ".hold")).toBeNull();
   await el.updateComplete;
-  expect(query(el, ".label-input")).not.toBeNull();
-  expect(query(el, ".place")).toBeNull();
+  expect(query(el, ".label-input")).toBeNull();
+  expect(query(el, ".place")).not.toBeNull();
   expect(placed).not.toHaveBeenCalled();
 });

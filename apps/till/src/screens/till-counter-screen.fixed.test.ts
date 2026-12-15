@@ -180,6 +180,12 @@ it("shows one live Counter balance while hiding settlement through the next bala
   expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
   expect(root.querySelector(".bill-order-totals p")).toBeNull();
 
+  const exits: string[] = [];
+  for (const name of ["park-order", "new-sale"]) el.addEventListener(name, () => exits.push(name));
+  el.backToCounter();
+  expect(exits).toEqual(["park-order"]);
+  const saved = [...store.lines];
+
   el.store.addProduct({ ...dish, id: "exact", unitPrice: "3.00" }, "1");
   await el.updateComplete;
   expect(amounts()).toEqual(["18.60", "18.60"].map(localMoney));
@@ -207,6 +213,10 @@ it("shows one live Counter balance while hiding settlement through the next bala
   await el.updateComplete;
   await expect.element(refund).not.toBeInTheDocument();
 
+  const id = store.id;
+  store.clear();
+  store.loadFrom(id, saved, undefined, 6);
+  el.payRest = "-3.00";
   el.overpaidBalance = balanceOf({
     total: "15.60",
     received: "18.60",
@@ -216,6 +226,8 @@ it("shows one live Counter balance while hiding settlement through the next bala
   });
   await expect.element(visible.getByRole("button", { name: /Devolver 3,00/ })).toBeEnabled();
   await expect.element(tip).toBeEnabled();
+  el.backToCounter();
+  expect(exits).toEqual(["park-order", "new-sale"]);
 });
 
 it("offers Retry and keeps Pay hidden when a known overpaid order's balance fails to load", async () => {
@@ -280,7 +292,7 @@ it("opens one Counter Pay window and keeps Park beside it", async () => {
   expect(pay).not.toBeNull();
   expect(tender.shadowRoot!.querySelector(".pay-card")).toBeNull();
   expect(tender.shadowRoot!.querySelector(".pay")).toBeNull();
-  expect(tender.shadowRoot!.querySelector(".hold")).not.toBeNull();
+  expect(tender.shadowRoot!.querySelector(".hold")).toBeNull();
   const seen = vi.fn();
   el.addEventListener("counter-bill-pay", seen);
   await userEvent.click(page.elementLocator(pay!));

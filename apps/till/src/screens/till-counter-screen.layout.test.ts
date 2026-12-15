@@ -182,7 +182,6 @@ function sellingControls(el: HTMLElement): Record<string, [HTMLElement, HTMLElem
   }
   controls.total = [inShadow(tender, ".foot-amount"), tender];
   controls["pay button"] = [inShadow(tender, "[data-counter-pay]"), tender];
-  controls["hold button"] = [inShadow(tender, ".hold"), tender];
   return controls;
 }
 
@@ -208,7 +207,6 @@ const allWhole = Object.fromEntries(
     "Croquetas row",
     "total",
     "pay button",
-    "hold button",
   ].map((name) => [name, "whole"]),
 );
 
@@ -257,21 +255,21 @@ function expectDrawnAt(el: HTMLElement, scale: number, where: "beside" | "sheet"
 }
 
 it.each([100, 130])(
-  "on a 1280 × 800 till at %i%, the basket stays beside the menu, the pay buttons are whole and Park ends above the screen's bottom",
+  "on a 1280 × 800 till at %i%, the basket stays beside the menu, the pay buttons are whole and Pay ends above the screen's bottom",
   async (scale) => {
     const el = await mountCounter(1280, 800, "2", scale);
     await document.fonts.ready;
     expectDrawnAt(el, scale);
     expect(scrollY).toBe(0);
-    const hold = inShadow(el.shadowRoot!.querySelector("till-tender-pay"), ".hold");
-    expect(hold.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    const pay = inShadow(el.shadowRoot!.querySelector("till-tender-pay"), "[data-counter-pay]");
+    expect(pay.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1280);
     const browser = box(el, "till-menu-browser");
     const basket = box(el, "till-basket");
     expect(basket.left).toBeGreaterThanOrEqual(browser.right);
     expect(basket.top).toBeLessThan(browser.bottom);
     const shown = await placement(el);
-    const outsideBasket = ["total", "pay button", "hold button"];
+    const outsideBasket = ["total", "pay button"];
     expect(Object.fromEntries(outsideBasket.map((name) => [name, shown[name]]))).toEqual(
       Object.fromEntries(outsideBasket.map((name) => [name, "whole"])),
     );
@@ -633,7 +631,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   ).toBeLessThanOrEqual(390);
   const tender = screen.shadowRoot!.querySelector("till-tender-pay");
   const foot = inShadow(tender, "[data-counter-order-foot]");
-  expect(foot.querySelector(".hold")).toBeVisible();
+  expect(foot.querySelector(".hold")).toBeNull();
   expect(textRects(foot.querySelector(".pay-label")!)[0]?.top).toBe(
     textRects(foot.querySelector(".foot-amount")!)[0]?.top,
   );
@@ -753,7 +751,7 @@ it("keeps a short dish name in one line in the upright 800 px Counter ticket", a
   expect(options.getBoundingClientRect().left).toBe(note.getBoundingClientRect().left);
 });
 
-it("fits the Spanish Pay amount and Send count on a wide till with Park beside them", async () => {
+it("fits the Spanish Pay amount and Send count on a wide till", async () => {
   const screen = (await mountCounter(1280, 800, "5")) as TillCounterScreen;
   setLocale("es-ES");
   screen.orderFlow = "ticket_then_pay";
@@ -765,7 +763,7 @@ it("fits the Spanish Pay amount and Send count on a wide till with Park beside t
   const label = inShadow(tender, ".pay-label");
   const amount = inShadow(tender, ".foot-amount");
   expect(amount.textContent).toBe("42,55 €");
-  expect(inShadow(tender, ".hold")).toBeVisible();
+  expect(tender.shadowRoot!.querySelector(".hold")).toBeNull();
   expect(textRects(label)[0]?.top).toBe(textRects(amount)[0]?.top);
   expect(textRects(inShadow(tender, '[data-foot="send"]'))).toHaveLength(1);
 });
@@ -779,14 +777,14 @@ it("on a 1280 px till, keeps the basket beside the menu, with the total and the 
   const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
   const foot = inShadow(tender, "[data-counter-order-foot]");
   const pay = inShadow(tender, '[data-foot="pay"]');
-  expect(foot.querySelector(".hold")).toBeVisible();
+  expect(foot.querySelector(".hold")).toBeNull();
   expect(foot.getBoundingClientRect().right - pay.getBoundingClientRect().right).toBeLessThan(20);
   const ticket = inShadow(el, ".basket-cell");
   expect(
     foot.getBoundingClientRect().top - ticket.getBoundingClientRect().bottom,
   ).toBeLessThanOrEqual(1);
   const shown = await placement(el);
-  const outsideBasket = ["total", "pay button", "hold button"];
+  const outsideBasket = ["total", "pay button"];
   expect(Object.fromEntries(outsideBasket.map((name) => [name, shown[name]]))).toEqual(
     Object.fromEntries(outsideBasket.map((name) => [name, "whole"])),
   );
@@ -951,7 +949,7 @@ describe.each(["light", "dark"] as const)("sale rail in %s theme", (theme) => {
           )
           .toBeVisible();
         const controls = sellingControls(grid);
-        for (const name of ["total", "pay button", "hold button"]) {
+        for (const name of ["total", "pay button"]) {
           const [control] = controls[name]!;
           const rect = control.getBoundingClientRect();
           expect(rect.top, name).toBeGreaterThanOrEqual(0);
@@ -1035,8 +1033,10 @@ it("keeps the basket and payment controls usable after opening New order with ma
   );
   expect(basket.parentElement!.clientHeight).toBeGreaterThanOrEqual(44);
   expect(
-    inShadow(grid.shadowRoot!.querySelector("till-tender-pay"), ".hold").getBoundingClientRect()
-      .bottom,
+    inShadow(
+      grid.shadowRoot!.querySelector("till-tender-pay"),
+      "[data-counter-pay]",
+    ).getBoundingClientRect().bottom,
   ).toBeLessThanOrEqual(800);
   expect(grid.shadowRoot!.querySelector("till-counter-floor")).toBeNull();
 });
@@ -1044,7 +1044,7 @@ it("keeps the basket and payment controls usable after opening New order with ma
 describe.each(["light", "dark"] as const)("idle payment layout in %s", (theme) => {
   describe.each(["en-GB", "es-ES"])("idle payment layout in %s", (locale) => {
     it.each(["prepay", "ticket_then_pay"] as const)(
-      "keeps Hold and the tenders usable in %s mode",
+      "keeps the tenders usable in %s mode",
       async (mode) => {
         await page.viewport(1024, 768);
         setLocale(locale);
@@ -1058,24 +1058,16 @@ describe.each(["light", "dark"] as const)("idle payment layout in %s", (theme) =
         host.style.width = "360px";
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         expect(el.shadowRoot!.querySelector("[data-full-invoice]")).toBeNull();
-        for (const selector of [".pay", ".pay-card", ".hold"]) {
+        for (const selector of [".pay", ".pay-card"]) {
           const rect = inShadow(el, selector).getBoundingClientRect();
           expect(rect.height).toBeGreaterThanOrEqual(44);
           expect(rect.width).toBeGreaterThanOrEqual(44);
         }
-        const hold = inShadow(el, ".hold").getBoundingClientRect();
-        const card = host.getBoundingClientRect();
-        expect(hold.left).toBeGreaterThanOrEqual(card.left);
-        expect(hold.right).toBeLessThanOrEqual(card.right);
-        expect(hold.bottom).toBeLessThanOrEqual(window.innerHeight);
         const actions = inShadow(el, ".idle-actions").getBoundingClientRect();
         if (mode !== "prepay") {
           const place = inShadow(el, ".place").getBoundingClientRect();
-          expect(place.bottom).toBeLessThanOrEqual(hold.top);
           expect(place.width).toBe(actions.width);
         }
-        expect(hold.left).toBe(actions.left);
-        expect(hold.right).toBeLessThan(actions.left + actions.width / 2);
         await expectNoA11yViolations(host);
       },
     );

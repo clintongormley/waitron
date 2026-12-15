@@ -11,6 +11,7 @@ import {
   resetPage,
   servedMenus,
   showCounterMenu,
+  tokenColour,
 } from "../widgets/test-helpers.js";
 import { lastAddedStep } from "./till-table-order-screen.test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
@@ -1619,7 +1620,6 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     return { el, store, basket, before, foot: el.shadowRoot!.querySelector(".payment-cell")! };
   }
 
-  /** The bar sits in the order's foot, directly above Park and Pay, and never over the rows. */
   function expectInFoot(el: TillCounterScreen, offer: HTMLElement) {
     expect(offer.closest(".basket-cell")).toBeNull();
     expect(offer.parentElement?.classList.contains("payment-cell")).toBe(true);
@@ -1641,6 +1641,9 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     expect(offer?.getAttribute("message")).toBe("Café removed");
     expect(offer).toBeVisible();
     expectInFoot(el, offer!);
+    expect(getComputedStyle(foot).backgroundColor).toBe(
+      tokenColour(el.shadowRoot!, width === 390 ? "--wt-color-bg" : "--wt-color-surface"),
+    );
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.id).toBe("counter-title"));
     await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
     await el.updateComplete;

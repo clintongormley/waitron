@@ -102,7 +102,6 @@ export const tenderPayStyles = css`
 
   .pay,
   .pay-card,
-  .hold,
   .confirm,
   .add,
   .cancel,

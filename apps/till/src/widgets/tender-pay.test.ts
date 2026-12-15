@@ -7,7 +7,6 @@ import { TillTenderPay, type CardOutcome } from "./tender-pay.js";
 import type { OrderFlow } from "../api/orders-api.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { page, userEvent } from "vitest/browser";
-import { dialogOpenUnder } from "./track-dialog.js";
 import { cashFoot, cashScreen, pressCashFoot, pressCashKeys } from "../../test/cash-pay.js";
 
 const coffee: TillProduct = {
@@ -82,7 +81,6 @@ async function typeInput(el: TillTenderPay, selector: string, text: string): Pro
   await el.updateComplete;
 }
 
-const typeLabel = (el: TillTenderPay, text: string) => typeInput(el, ".label-input", text);
 const typeRef = (el: TillTenderPay, text: string) => typeInput(el, ".ref-input", text);
 const typeTip = (el: TillTenderPay, text: string) => typeInput(el, ".tip-input", text);
 
@@ -100,99 +98,6 @@ const click = (el: TillTenderPay, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 
 afterEach(cleanupWidgets);
-
-describe("A738 Park name dialog", () => {
-  async function open() {
-    const store = new WorkingOrderStore();
-    store.addProduct({ ...coffee, name: "Staff coffee" }, "1");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    click(el, ".hold");
-    await el.updateComplete;
-    const dialog = el.shadowRoot!.querySelector("wt-dialog");
-    expect(dialog, "Park must open a modal name window").not.toBeNull();
-    await dialog!.updateComplete;
-    expect(dialog!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
-    expect(dialogOpenUnder(el)).toBe(true);
-    return { el, store, dialog: dialog! };
-  }
-
-  it.each([
-    { label: "  Guest 07  ", expected: "Guest 07" },
-    { label: "", expected: undefined },
-    { label: "   ", expected: undefined },
-  ])(
-    "keeps the optional-name payload for $label across a minute change and sends Enter once",
-    async ({ label, expected }) => {
-      const { el, dialog } = await open();
-      const parks: unknown[] = [];
-      el.addEventListener("park-order", (event) => parks.push((event as CustomEvent).detail));
-      vi.useFakeTimers({ toFake: ["Date"] });
-      onTestFinished(() => {
-        vi.useRealTimers();
-      });
-      vi.setSystemTime(new Date("2026-10-20T10:59:59Z"));
-      await typeLabel(el, label);
-      vi.setSystemTime(new Date("2026-10-20T11:00:01Z"));
-      const input = el.shadowRoot!.querySelector("wt-input")!;
-      await input.updateComplete;
-      const native = input.shadowRoot!.querySelector("input")!;
-      const closed = new Promise((resolve) =>
-        dialog.addEventListener("wt-close", resolve, { once: true }),
-      );
-      for (let i = 0; i < 2; i++)
-        native.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "Enter",
-            bubbles: true,
-            composed: true,
-            cancelable: true,
-          }),
-        );
-      expect(parks).toEqual([{ label: expected }]);
-      await closed;
-      await el.updateComplete;
-      expect(el.shadowRoot!.activeElement).toBe(query(el, ".hold"));
-      expect(query(el, ".label-input")).toBeNull();
-      expect(dialogOpenUnder(el)).toBe(false);
-    },
-  );
-
-  it.each(["cancel", "escape"] as const)(
-    "%s closes without parking and returns focus",
-    async (way) => {
-      const { el, store, dialog } = await open();
-      const parks: unknown[] = [];
-      el.addEventListener("park-order", (event) => parks.push((event as CustomEvent).detail));
-      const closed = new Promise((resolve) =>
-        dialog.addEventListener("wt-close", resolve, { once: true }),
-      );
-      if (way === "cancel") click(el, ".cancel");
-      else await userEvent.keyboard("{Escape}");
-      await closed;
-      await el.updateComplete;
-      expect(parks).toEqual([]);
-      expect(store.lines.map((line) => line.quantity)).toEqual(["1"]);
-      expect(el.shadowRoot!.activeElement).toBe(query(el, ".hold"));
-    },
-  );
-
-  it.each(["empty", "busy"] as const)(
-    "refuses a stale Park control after the basket becomes %s",
-    async (kind) => {
-      const { el, store, dialog } = await open();
-      const parks: unknown[] = [];
-      el.addEventListener("park-order", (event) => parks.push((event as CustomEvent).detail));
-      const confirm = query(el, ".park") as HTMLElement;
-      if (kind === "busy") el.busy = true;
-      else store.removeLine(0);
-      confirm.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-      await el.updateComplete;
-      expect(parks).toEqual([]);
-      expect(dialog.open).toBe(true);
-      expect(query(el, ".park")!.hasAttribute("disabled")).toBe(true);
-    },
-  );
-});
 
 describe("till-tender-pay", () => {
   it("fences an unanswered confirmation's busy and superseded buttons", async () => {
@@ -673,117 +578,6 @@ describe("till-tender-pay", () => {
     expect(store.lines).toHaveLength(0);
   });
 
-  it("shows a Hold button in the idle view, disabled on an empty basket", async () => {
-    const store = new WorkingOrderStore();
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    expect(query(el, ".hold")!.hasAttribute("disabled")).toBe(true);
-    expect(el.shadowRoot!.textContent).toContain(t("action.hold"));
-  });
-
-  it("enables Hold once a line is rung up, reacting to store changes", async () => {
-    const store = new WorkingOrderStore();
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    store.addProduct(coffee, "2");
-    await el.updateComplete;
-    expect(query(el, ".hold")!.hasAttribute("disabled")).toBe(false);
-  });
-
-  it("disables Hold while busy (a sale is in flight), even with a rung-up basket", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2"); // Hold would otherwise be enabled
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store, busy: true });
-    expect(query(el, ".hold")!.hasAttribute("disabled")).toBe(true);
-  });
-
-  it("opens the label prompt when Hold is tapped", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    click(el, ".hold");
-    await el.updateComplete;
-    expect(query(el, ".label-input")).not.toBeNull();
-    expect(query(el, ".park")).not.toBeNull();
-    expect(query(el, ".pay")).toBeNull(); // the idle Cash button is replaced by the prompt view
-  });
-
-  it("emits park-order with the entered label", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    const spy = vi.fn();
-    el.addEventListener("park-order", (e) => spy((e as CustomEvent).detail));
-    click(el, ".hold");
-    await el.updateComplete;
-    await typeLabel(el, "Table 4");
-    click(el, ".park");
-    expect(spy).toHaveBeenCalledWith({ label: "Table 4" });
-  });
-
-  it("emits park-order with no label when the field is left empty", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    const spy = vi.fn();
-    el.addEventListener("park-order", (e) => spy((e as CustomEvent).detail));
-    click(el, ".hold");
-    await el.updateComplete;
-    click(el, ".park"); // no label typed — the label is optional
-    expect(spy).toHaveBeenCalledWith({ label: undefined });
-  });
-
-  it("shows an inline error for a long Park name and accepts a corrected name", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    const parked = vi.fn();
-    el.addEventListener("park-order", (event) => parked((event as CustomEvent).detail));
-    click(el, ".hold");
-    await el.updateComplete;
-    await typeLabel(el, "A".repeat(41));
-    click(el, ".park");
-    await el.updateComplete;
-    expect(parked).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("wt-input.label-input")?.getAttribute("name")).toBe(
-      "label",
-    );
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(".label-input")?.error,
-    ).toBe(t("table.name_too_long"));
-    await typeLabel(el, "Riley");
-    await el.updateComplete;
-    click(el, ".park");
-    expect(parked).toHaveBeenCalledWith({ label: "Riley" });
-  });
-
-  it("returns to idle after Hold is confirmed", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    click(el, ".hold");
-    await el.updateComplete;
-    click(el, ".park");
-    await el.updateComplete;
-    expect(query(el, ".pay")).not.toBeNull(); // back to the idle view (the app clears the basket)
-    expect(query(el, ".label-input")).toBeNull();
-  });
-
-  it("returns to idle from the label prompt when Cancel is tapped, emitting nothing", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    const spy = vi.fn();
-    el.addEventListener("park-order", () => spy());
-    click(el, ".hold");
-    await el.updateComplete;
-    await typeLabel(el, "Table 4"); // a label is part-entered
-    click(el, ".cancel");
-    await el.updateComplete;
-    expect(query(el, ".pay")).not.toBeNull(); // back to the idle Cash button
-    expect(query(el, ".label-input")).toBeNull();
-    expect(spy).not.toHaveBeenCalled(); // Cancel parks nothing
-    expect(store.lines).toHaveLength(1); // basket untouched
-  });
-
   it("shows a Card button in the idle view, disabled on an empty basket", async () => {
     const store = new WorkingOrderStore();
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
@@ -938,11 +732,11 @@ describe("till-tender-pay", () => {
     store.addProduct(coffee, "2");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store, stage: "collect" });
     expect(query(el, ".pay")).not.toBeNull();
-    expect(query(el, ".hold")).not.toBeNull();
+    expect(query(el, ".hold")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("tender.cash"));
   });
 
-  it("Modes I/T at the order stage show Cash + Card beside Place + Hold", async () => {
+  it("Modes I/T at the order stage show Cash + Card beside Place", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
@@ -951,13 +745,13 @@ describe("till-tender-pay", () => {
       stage: "order",
     });
     expect(query(el, ".place")).not.toBeNull();
-    expect(query(el, ".hold")).not.toBeNull();
+    expect(query(el, ".hold")).toBeNull();
     expect(query(el, ".pay")).not.toBeNull();
     expect(query(el, ".pay-card")).not.toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("action.place"));
   });
 
-  it("Mode T (ticket_then_pay) at the order stage also shows Place + Hold", async () => {
+  it("Mode T (ticket_then_pay) at the order stage also shows Place", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
@@ -966,7 +760,7 @@ describe("till-tender-pay", () => {
       stage: "order",
     });
     expect(query(el, ".place")).not.toBeNull();
-    expect(query(el, ".hold")).not.toBeNull();
+    expect(query(el, ".hold")).toBeNull();
   });
 
   describe.each(["ticket_then_pay", "ticket_then_pay"] as const)(
@@ -978,14 +772,14 @@ describe("till-tender-pay", () => {
         return mountWidget<TillTenderPay>("till-tender-pay", { store, mode, stage: "order" });
       }
 
-      it("makes Cash the main action, with Card beside it and Place order and Hold as secondary", async () => {
+      it("makes Cash the main action, with Card beside it and Place order as secondary", async () => {
         const { el } = await mountOrderStage();
         expect(query(el, ".pay")!.getAttribute("variant")).toBe("primary");
         expect(query(el, ".pay")!.textContent).toContain(t("tender.cash"));
         expect(query(el, ".pay-card")).not.toBeNull();
         expect(query(el, ".place")!.getAttribute("variant")).toBe("secondary");
         expect(query(el, ".place")!.textContent).toContain(t("action.place"));
-        expect(query(el, ".hold")!.getAttribute("variant")).toBe("secondary");
+        expect(query(el, ".hold")).toBeNull();
       });
 
       it("pays the open order by cash with confirm-payment, not collect-order", async () => {
@@ -2181,24 +1975,23 @@ describe("Cash and Card are drawn quiet while they wait for a basket", () => {
     getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
 
   it.each(["light", "dark"] as const)(
-    "paints grey Cash and Card like Hold until a line is rung up, then blue (%s theme)",
+    "paints grey Cash and Card until a line is rung up, then blue (%s theme)",
     async (theme) => {
       const { el, store } = await mountPay(0, {}, theme);
       const button = (selector: string) =>
         query(el, selector) as HTMLElementTagNameMap["wt-button"];
-      const hold = button(".hold");
       const cash = button(".pay");
       const card = button(".pay-card");
       await cash.updateComplete;
-      expect(buttonFill(cash)).toBe(buttonFill(hold));
-      expect(buttonFill(card)).toBe(buttonFill(hold));
+      const grey = buttonFill(cash);
+      expect(cash.variant).toBe("secondary");
+      expect(buttonFill(card)).toBe(grey);
       store.addProduct(coffee, "1");
       await el.updateComplete;
       await cash.updateComplete;
       await card.updateComplete;
-      await hold.updateComplete;
-      expect(buttonFill(cash)).not.toBe(buttonFill(hold));
-      expect(buttonFill(card)).not.toBe(buttonFill(hold));
+      expect(buttonFill(cash)).not.toBe(grey);
+      expect(buttonFill(card)).not.toBe(grey);
     },
   );
 });
@@ -2247,16 +2040,15 @@ describe("a tip checked again after the check before payment", () => {
 });
 
 describe("A803 counter unchanged", () => {
-  it("draws Hold and primary Cash and Card with the default properties", async () => {
+  it("draws primary Cash and Card with the default properties", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "1");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
       store,
     });
 
-    expect(el.parks).toBe(true);
     expect(el.payQuiet).toBe(false);
-    expect(query(el, ".hold")).not.toBeNull();
+    expect(query(el, ".hold")).toBeNull();
     expect(query(el, ".pay")!.getAttribute("variant")).toBe("primary");
     expect(query(el, ".pay-card")!.getAttribute("variant")).toBe("primary");
   });
@@ -2276,7 +2068,7 @@ describe("A803 table pay", () => {
   }
 
   it("draws no Hold when it does not park", async () => {
-    const el = await mountTable({ parks: false });
+    const el = await mountTable();
     expect(query(el, ".hold")).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain(t("action.hold"));
   });

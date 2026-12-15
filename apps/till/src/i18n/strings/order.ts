@@ -113,7 +113,6 @@ export const catalanOrderEntry = {
     "No es pot augmentar la quantitat perquè el plat té un extra que ja no està disponible.",
   "held.extra_not_offered":
     "Un extra d’aquesta comanda ja no està disponible. Continua a la comanda fins que es desi un canvi a la finestra del plat, que el traurà. Mentrestant, no es pot augmentar la quantitat del plat. Si ja no es pot vendre i no s’ha enviat a l’estació, no es pot cobrar mentre continuï a la comanda.",
-  "held.label_prompt": "Nom de la comanda (opcional)",
   "held.move_to_table": "Passa a una taula",
   "held.no_tables": "No hi ha cap taula per moure-hi la comanda",
   "held.open_failed": "No s’ha pogut obrir la comanda.",

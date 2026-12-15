@@ -1,6 +1,6 @@
 import { navigationGuardFor } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   mountWidget,
@@ -9,7 +9,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import * as payApp from "../test/bill-pay-app.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import {
   drawn,
@@ -676,6 +676,109 @@ describe("till-app: Back on a phone's floor under a window that cannot be dismis
     expect(stuck.open).toBe(true);
     expect(floor(el)).not.toBeNull();
   });
+});
+
+it.each(["house", "Back"])(
+  "parks once on %s and returns to the same Counter list",
+  async (exit) => {
+    const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
+    const placeOrder = vi.fn();
+    const takeBillPayment = vi.fn();
+    const { el } = await onPhone("counter", 390, 844, { parkOrder, placeOrder, takeBillPayment });
+    const here = await settled();
+    await startCounterBasket(el);
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "2");
+    const id = screen.store.id;
+    await flush(el);
+    const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
+    expect(tender.shadowRoot!.querySelector(".hold")).toBeNull();
+    if (exit === "Back") await pressBack(el);
+    else
+      await page
+        .getByRole("button", { name: screen.zoneName || t("counter.floor_back"), exact: true })
+        .click();
+    expect(openDialogs()).toEqual([]);
+    await expect.poll(() => parkOrder.mock.calls.length).toBe(1);
+    await settledAt(here.index, here.pathname);
+    await expect.poll(() => screen.shadowRoot?.querySelector("till-counter-floor")).toBeTruthy();
+    expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        id,
+        lines: [expect.objectContaining({ quantity: "2" })],
+      }),
+    );
+    expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
+    expect(placeOrder).not.toHaveBeenCalled();
+    expect(takeBillPayment).not.toHaveBeenCalled();
+  },
+);
+
+it("Back from a reopened basket saves edits with its collection name and stays put on refusal", async () => {
+  const updateWorkingOrder = vi
+    .fn()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValue({ revision: 6 });
+  const retrieveWorkingOrder = vi.fn().mockResolvedValue({
+    id: "saved",
+    zoneId: "zone-counter",
+    orderNumber: 5,
+    label: "Alex",
+    revision: 6,
+    discounts: [],
+    lines: menu("v1")
+      .offers.slice(0, 2)
+      .map((product) => ({
+        menuItemId: product.id,
+        productId: product.productId,
+        quantity: "1",
+      })),
+  });
+  const { el } = await onPhone("counter", 390, 844, { updateWorkingOrder, retrieveWorkingOrder });
+  const here = await settled();
+  const screen = counter(el)!;
+  const store = screen.store;
+  store.loadFrom("saved", [{ product: screen.products[0]!, quantity: "1" }], "Alex", 5);
+  await flush(el);
+  await settledAt(here.index + 1, here.pathname + "/pane/basket");
+  store.addProduct(screen.products[1]!, "1");
+  await flush(el);
+  await pressBack(el);
+  await expect.poll(() => updateWorkingOrder.mock.calls.length).toBe(1);
+  await settledAt(here.index + 1, here.pathname + "/pane/basket");
+  expect(store.lines).toHaveLength(2);
+  expect(store.label).toBe("Alex");
+  expect(store.dirty).toBe(true);
+  await pressBack(el);
+  await settledAt(here.index, here.pathname);
+  expect(retrieveWorkingOrder).toHaveBeenCalledExactlyOnceWith("saved");
+  expect(updateWorkingOrder).toHaveBeenCalledTimes(2);
+  expect(updateWorkingOrder).toHaveBeenLastCalledWith(
+    "saved",
+    expect.objectContaining({ label: "Alex", revision: 5 }),
+  );
+  expect(store.lineCount).toBe(0);
+});
+
+it("Back parks the first order after opening the till directly on the Counter", async () => {
+  const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
+  const { el } = await onPhone("counter", 390, 844, { parkOrder });
+  const { pathname } = await settled();
+  el.remove();
+  history.replaceState(null, "", pathname + "/pane/basket");
+  const { el: fresh } = await mountWidget<TillApp>("till-app", { api: el.api, smallScreen: true });
+  await flush(fresh);
+  await signIn(fresh);
+  await expect.poll(() => counter(fresh)).toBeTruthy();
+  await startCounterBasket(fresh);
+  await settledAt(1, pathname + "/pane/basket");
+  const screen = counter(fresh)!;
+  screen.store.addProduct(screen.products[0]!, "1");
+  await flush(fresh);
+  await pressBack(fresh);
+  await settledAt(0, pathname);
+  expect(parkOrder).toHaveBeenCalledOnce();
+  expect(screen.shadowRoot!.querySelector("till-counter-floor")).toBeTruthy();
 });
 
 it("floor basket Back returns to the same Counter list", async () => {

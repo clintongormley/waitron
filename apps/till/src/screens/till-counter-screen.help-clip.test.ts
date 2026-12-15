@@ -76,12 +76,6 @@ const parts: Part[] = [
     over: {},
     owner: (el) => shadowChild(el, "till-menu-browser"),
   },
-  {
-    name: "Park",
-    label: "action.hold",
-    over: {},
-    owner: (el) => shadowChild(el, "till-tender-pay"),
-  },
 ];
 
 async function mount(over: Partial<TillCounterScreen>) {

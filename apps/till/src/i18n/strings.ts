@@ -963,7 +963,6 @@ export const en = {
   "override.pin_invalid": "Wrong PIN.",
   "override.pin_throttled": "Too many wrong PINs.",
   // Held (parked) orders
-  "held.label_prompt": "Name this order (optional)",
   "held.discard": "Discard",
   "waiting.hand_over": "Handed over",
   "waiting.note": "Note",
@@ -4052,7 +4051,6 @@ export const es: Record<StringKey, string> = {
   "override.error": "No se pudo autorizar.",
   "override.pin_invalid": "PIN incorrecto.",
   "override.pin_throttled": "Demasiados PIN incorrectos.",
-  "held.label_prompt": "Nombra este pedido (opcional)",
   "held.discard": "Descartar",
   "waiting.hand_over": "Entregado",
   "waiting.note": "Nota",

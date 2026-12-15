@@ -55,7 +55,6 @@ import type { OrderSheetInsets } from "./table-action-panel-placement.js";
 import type { LateSendPurpose } from "../widgets/late-send-dialog.js";
 import { askCounterClosedZone, type LateSendPrompt } from "../widgets/late-send-prompts.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
-import type { ParkOrderDetail } from "../widgets/tender-pay.js";
 import type { CounterKitchenNote } from "./counter-kitchen-note.js";
 import type { StationChoices } from "./station-choices.js";
 
@@ -844,9 +843,13 @@ export class TillCounterPlacement {
     options.setParking(true);
     options.noteSend();
     const session = options.operatorSession();
-    const { label } = (event as CustomEvent<ParkOrderDetail>).detail;
-    // Read the id and map the lines BEFORE the await: a successful clear() re-mints the id, so the
-    // values sent must be captured against the basket as it stands now.
+    const { label: requested, returnToCounter } = (
+      event as CustomEvent<{
+        label?: string;
+        returnToCounter?: () => void;
+      }>
+    ).detail;
+    const label = returnToCounter ? options.store.label : requested;
     const id = options.store.id;
     const basketVisit = options.store.loadGeneration;
     const api = options.api();
@@ -869,6 +872,7 @@ export class TillCounterPlacement {
           return;
         const expectedEdit = options.counterExpectedEdit(id);
         const rename =
+          !returnToCounter &&
           label !== undefined &&
           (label === options.store.label
             ? expectedEdit === null && label !== options.counterBillName()
@@ -933,6 +937,7 @@ export class TillCounterPlacement {
       if (session !== options.operatorSession()) return;
       options.stationChoices.dismiss();
       options.clearBasket();
+      returnToCounter?.();
       parked = true;
     } catch (error) {
       if (session !== options.operatorSession()) return;

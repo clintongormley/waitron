@@ -686,20 +686,9 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 
 **The Counter's order screen**
 
-- **Leaving parks it.** Remove Park from the Counter order's footer. The house and the phone's Back,
-  with an unpaid, unsent basket, park the order at once: no question, no name. This replaces A1988-2
-  PR 3's "Leave this order?" sheet with its Park, Discard and Keep; Discard stays in the bill sheet.
-  Owner: "i think maybe we remove the Park button and make it something which happens automatically
-  if you click Counter or the back button when the basket isn't empty".
-- **Parked orders have no name.** Owner: "in fact let's remove names from Parked bills. Parking is
-  temporary, when your basket isn't empty. it's not for things that have been sent to the kitchen or
-  paid." Remove the name from every way an order is parked, including the Counter payment's Hold
-  window if that is the same thing. The name the Pay or Send check asks for, where no numbered ticket
-  prints, is not a park name and stays. In A1988-2 PR 6, show **Name this order** only to correct
-  that collection name on an unsent order (watcher, 13 December 19:23).
-- **Back.** On the owner's phone, Back from a Counter order with a basket opened the browser's "Leave
-  site?" box, and Leave left Waitron (to another box's till in that tab). Back does what the house
-  does, also when the order is the tab's first page.
+- In A1988-2 PR 6, offer **Name this order** only to correct the collection name on an
+  unsent order (watcher, 13 December 19:23).
+
 - **The same screen as a handheld.** The house icon, no "Counter · Mostrador" under the number and no
   bottom bar; the bottom bar (counter name and ☰) only on the Counter's list. Owner: "you could show
   that bar on the counter home screen only, and leave the order the same as for handhelds. i don't
@@ -722,6 +711,14 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   row, three at most (owner, 2026-12-16: "we can fit in 2-3 blocks in each row"), each at least 176 px
   wide (the build's figure, not the owner's).
   [Plan](../superpowers/plans/2026-12-15-a2043-3-all-zones-phone-map.md).
+
+### Leaving a Counter order (A2043, owner, 13 December 2026)
+
+The house and Back park an unpaid, unsent basket without a prompt, even on the first page.
+The owner said “i think maybe we remove the Park button and make it something which happens automatically
+if you click Counter or the back button when the basket isn't empty” and “in fact let's remove names
+from Parked bills. Parking is temporary, when your basket isn't empty. it's not for things that have
+been sent to the kitchen or paid.” Keep the collection name from Pay or Send for handover.
 
 - **Discard and Back together (watcher, 13 December 2026).** In Chromium, pressing Back in the same
   task that released Discard's history move left Order showing. We haven't tested that timing on a

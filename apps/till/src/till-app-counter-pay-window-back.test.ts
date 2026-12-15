@@ -289,32 +289,6 @@ describe("till-app: Back with a window of the Counter's own payment open", () =>
     expect(basketNames(el)).toEqual(["Lunch"]);
   });
 
-  it("asks about a name typed in Hold; Keep keeps the window, the name and its step, and Discard closes it and keeps the basket", async () => {
-    const { el, page } = await atCounter();
-    counter(el).store.addProduct(meal, "1");
-    await flush(el);
-    await press(el, ".hold");
-    await windowStep(page);
-    const field = inCounter(el, ".label-input")[0] as HTMLElementTagNameMap["wt-input"];
-    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Garcia");
-    const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-
-    await pressBack(el);
-
-    await expect.poll(() => question().open).toBe(true);
-    emit(question(), "wt-unsaved-choice", { decision: "keep" });
-    await expect.poll(() => question().open).toBe(false);
-    await windowStep(page);
-    expect(field.value).toBe("Garcia");
-
-    await pressBack(el);
-    await expect.poll(() => question().open).toBe(true);
-    emit(question(), "wt-unsaved-choice", { decision: "discard" });
-    await expect.poll(openDialogs).toEqual([]);
-    await settledAt(page.index, page.pathname);
-    expect(basketNames(el)).toEqual(["Lunch"]);
-  });
-
   it.each([
     ["Cash with an amount typed, on a phone", true, {}, typeCash],
     ["the simulated reader", false, readerTill(), (el: TillApp) => press(el, ".pay-card")],
@@ -457,7 +431,7 @@ describe("till-app: Forward around a payment being collected", () => {
   );
 });
 
-it("adds another lunch to the saved dish after Back from Pay", async () => {
+it("after Back from Pay the house saves another lunch and keeps the collection name", async () => {
   const lunch = {
     ...offer("offer-meal", "Lunch"),
     menuId: "cat-default",
@@ -469,12 +443,15 @@ it("adds another lunch to the saved dish after Back from Pay", async () => {
     menus: servedMenus(menu.menus, [lunch], { shortcuts: true }),
     offers: [lunch],
   };
+  const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 1 });
   const { el } = await retrievedCounterOrder(null, {
+    updateWorkingOrder,
     listDefaultZoneOffers: vi.fn().mockResolvedValue(served),
     listZoneOffers: vi.fn().mockResolvedValue(served),
     retrieveWorkingOrder: vi.fn().mockResolvedValue({
       ...placed,
       id: "wo-1",
+      label: "Alex",
       lines: [{ ...placed.lines[0], menuVersionId: "v1" }],
       serviceMode: "ticket_then_pay",
     }),
@@ -504,22 +481,27 @@ it("adds another lunch to the saved dish after Back from Pay", async () => {
       Number(quantity),
     ]),
   ).toEqual([["dish-1", 2]]);
+  counter(el).backToCounter();
+  await expect.poll(() => counter(el).store.lineCount).toBe(0);
+  expect(updateWorkingOrder).toHaveBeenCalledExactlyOnceWith(
+    "wo-1",
+    expect.objectContaining({ label: "Alex" }),
+  );
+  emit(counter(el), "retrieve-order", { id: "wo-1" });
+  await expect.poll(() => counter(el).store.label).toBe("Alex");
 });
 
-it("Back from the floor basket asks before losing dishes and Discard returns to the list", async () => {
-  const { el, page } = await atCounter({}, true);
+it("Back from a pay-later basket parks it without sending the dishes", async () => {
+  const { el, page } = await atCounter(
+    { parkOrder: vi.fn().mockResolvedValue({ orderNumber: 7 }), placeOrder: vi.fn() },
+    true,
+  );
   counter(el).store.addProduct(meal, "1");
   await flush(el);
-  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
   await pressBack(el);
-  await expect.poll(() => question().open).toBe(true);
-  await windowStep(page);
-  emit(question(), "wt-unsaved-choice", { decision: "keep" });
-  await settledAt(page.index, page.pathname);
-  expect(basketNames(el)).toEqual(["Lunch"]);
-  await pressBack(el);
-  await windowStep(page);
-  emit(question(), "wt-unsaved-choice", { decision: "discard" });
+  await expect.poll(() => el.api.parkOrder).toHaveBeenCalledOnce();
+  expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  expect(el.api.placeOrder).not.toHaveBeenCalled();
   await settledAt(page.index - 1, page.pathname.replace(/\/pane\/basket$/, ""));
   await expect.poll(() => inCounter(el, "till-counter-floor")).toHaveLength(1);
   expect(basketNames(el)).toEqual([]);

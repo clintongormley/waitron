@@ -119,15 +119,14 @@ export class TillHeldOrders extends LitElement {
     } satisfies MoveHeldOrderDetail);
   }
 
-  #scope(order: HeldOrderSummary): string {
-    const label = orderLabel(order);
+  #scope(order: HeldOrderSummary, label = orderLabel(order)): string {
     return `#${order.orderNumber}${label ? ` ${label}` : ""}`;
   }
 
   #row(order: HeldOrderSummary): TemplateResult {
-    const scope = this.#scope(order);
-    const label = orderLabel(order);
     const parked = order.sentAt == null;
+    const label = parked ? null : orderLabel(order);
+    const scope = this.#scope(order, label);
     const open = (pay?: true) =>
       this.#emit("retrieve-order", {
         id: order.id,
