@@ -91,7 +91,7 @@ export async function closeReopenedBill(
  * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
  * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
  * recipient {@link readCloseDelivery} names when this box can email it now and `personId` is
- * known, and else printed on `cfg`'s receipt printer, or sent nowhere when it has none.
+ * known, and else printed on `cfg`'s receipt printer, or sent nowhere, and logged, when it has none.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -126,6 +126,24 @@ export async function closeSettledReopenedBill(
     });
   else if ((await resolveReceiptPrinter(tx, cfg.origin)) !== undefined)
     await printClosedBill(tx, deps, cfg, billId, correctiveSaleId, personId);
+  else
+    warnOfClose(deps, "bill.reopened_close_not_sent", {
+      workingOrderId: billId,
+      saleId: correctiveSaleId,
+    });
+}
+
+/** Logs `event` about a settle close. */
+export function warnOfClose(
+  deps: Pick<TillSaleDeps, "log">,
+  event: string,
+  fields: Record<string, unknown>,
+): void {
+  try {
+    deps.log?.("warn", event, fields);
+  } catch {
+    // Reporting must not undo the payment or refund.
+  }
 }
 
 /**

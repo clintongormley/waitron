@@ -4,7 +4,7 @@ import { AppError, diskFullIn, isAppError } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { type BillFigures, readBillFigures } from "./bill-payment-rows.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-change.js";
-import { closeSettledReopenedBill } from "./bill-reopen-close.js";
+import { closeSettledReopenedBill, warnOfClose } from "./bill-reopen-close.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { clockUnusableAt } from "./clock-unusable.js";
@@ -106,12 +106,5 @@ async function reportRefusedClose(
       error: refused,
       severity: "error",
     });
-  try {
-    deps.log?.("warn", "bill.reopened_close_refused", {
-      workingOrderId: billId,
-      code: refused.code,
-    });
-  } catch {
-    // Reporting must not undo the payment or refund.
-  }
+  warnOfClose(deps, "bill.reopened_close_refused", { workingOrderId: billId, code: refused.code });
 }

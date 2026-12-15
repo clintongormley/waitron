@@ -526,13 +526,18 @@ describe("where a settle close sends the corrected receipt", () => {
   });
 
   it("still takes the payment and closes the bill at a till with no receipt printer", async () => {
+    const logged: [string, unknown][] = [];
     const { tabId, partyId, saleId } = await reopenedCardBill();
     await sendDish(partyId, tabId);
     venue().db.run(
       sql`update devices set receipt_printer_id = null where id = ${venue().deviceId}`,
     );
     try {
-      await pay(tabId, "cash", "6.50");
+      await payThrough(
+        venue().appWith({ log: (_level, event, fields) => logged.push([event, fields]) }),
+        tabId,
+        "6.50",
+      );
     } finally {
       venue().db.run(
         sql`update devices set receipt_printer_id = ${v.printer1} where id = ${venue().deviceId}`,
@@ -543,6 +548,10 @@ describe("where a settle close sends the corrected receipt", () => {
     expect(corrective).toBeDefined();
     expect(printersOf(corrective!.id)).toEqual([]);
     expect(await statusOf(venue(), tabId)).toBe("settled");
+    expect(logged).toContainEqual([
+      "bill.reopened_close_not_sent",
+      { workingOrderId: tabId, saleId: corrective!.id },
+    ]);
   });
 });
 
