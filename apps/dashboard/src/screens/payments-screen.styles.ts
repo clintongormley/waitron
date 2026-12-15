@@ -31,9 +31,6 @@ export const paymentsScreenStyles = css`
   .error {
     color: var(--wt-color-danger);
   }
-  .load-error {
-    margin-block-end: var(--wt-space-3);
-  }
   .stuck-section {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
@@ -47,7 +44,6 @@ export const paymentsScreenStyles = css`
   .stuck-section h2 {
     margin-top: 0;
   }
-  .stuck-section .load-error:last-child,
   .stuck-section .load-error:last-child > .first-read-notice {
     margin-block-end: 0;
   }

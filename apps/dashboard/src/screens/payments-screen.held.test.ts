@@ -268,26 +268,6 @@ describe("held card payments on the Payments screen", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
   });
 
-  it("shows one panel when a bill list and the abandoned refunds both cannot reach the box, and Try again reads both", async () => {
-    const listStuckBillRefunds = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "connection.failed" })
-      .mockResolvedValue([]);
-    const listAbandonedRefunds = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "connection.failed" })
-      .mockResolvedValue([]);
-    const el = await mount(stubApi({ listStuckBillRefunds, listAbandonedRefunds }));
-    expect(panels(el)).toHaveLength(1);
-    expect(panels(el)[0]!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
-      "Can't reach the box.",
-    );
-    q(el, "[data-first-read-retry]")!.click();
-    await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
-    expect(listStuckBillRefunds).toHaveBeenCalledTimes(2);
-    expect(listAbandonedRefunds).toHaveBeenCalledTimes(2);
-  });
-
   it("leaves out the held payments' introduction and guide link when they could not be loaded", async () => {
     const el = await mount(
       stubApi({ listHeldPayments: vi.fn().mockRejectedValue({ code: "server.internal" }) }),

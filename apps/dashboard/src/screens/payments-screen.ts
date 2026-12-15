@@ -1459,21 +1459,34 @@ export class PaymentsScreen extends LitElement {
 
   /** A list that could not reach the box is spoken for by the page's panel, so without rows it is
    * not drawn here at all. */
-  #renderCheckList(
-    list: CheckListRead,
-    subject: StringKey,
-    heading: TemplateResult,
-    rows: TemplateResult,
-    empty: TemplateResult | typeof nothing = nothing,
+  #renderCheckList<R>(
+    list: Pick<CheckListRead, "name" | "failure" | "unreachable" | "loading" | "retry"> & {
+      readonly rows: readonly R[] | null;
+    },
+    drawn: {
+      subject: StringKey;
+      heading: TemplateResult;
+      row: (row: R) => TemplateResult;
+      intro?: TemplateResult;
+      empty?: TemplateResult;
+    },
   ): TemplateResult | typeof nothing {
-    const content = list.rows?.length ? rows : list.rows && !list.failure ? empty : nothing;
+    if (!this.#checkLists.some(({ name }) => name === list.name)) return nothing;
+    const content = list.rows?.length
+      ? html`${drawn.intro}
+          <ul class="stuck-list">
+            ${list.rows.map(drawn.row)}
+          </ul>`
+      : list.rows && !list.failure
+        ? (drawn.empty ?? nothing)
+        : nothing;
     const ownFailure = list.unreachable ? null : list.failure;
     if (content === nothing && !ownFailure) return nothing;
-    return html`${heading}
+    return html`${drawn.heading}
     ${
       ownFailure
         ? html`<div class="load-error" data-test=${`load-error-${list.name}`}>
-            ${dashboardReadNotice(ownFailure.error, () => list.retry(), t(subject), list.loading)}
+            ${dashboardReadNotice(ownFailure.error, () => list.retry(), t(drawn.subject), list.loading)}
           </div>`
         : nothing
     }
@@ -1491,22 +1504,17 @@ export class PaymentsScreen extends LitElement {
       this.canManageHardware
     )
       return nothing;
-    const held = this.canManageHardware
-      ? this.#renderCheckList(
-          this.#heldPayments,
-          "payments.held.load_failed",
-          html`<h3>${t("payments.held.heading")}</h3>`,
-          html`<p>${t("payments.held.intro")}</p>
-            <p>
-              <a href=${guideHref("modules.resolve-held-payment")} target="_blank" rel="noopener"
-                >${t("payments.held.guide")}</a
-              >
-            </p>
-            <ul class="stuck-list">
-              ${this.#heldPayments.rows?.map((row) => this.#renderHeldRow(row))}
-            </ul>`,
-        )
-      : nothing;
+    const held = this.#renderCheckList(this.#heldPayments, {
+      subject: "payments.held.load_failed",
+      heading: html`<h3>${t("payments.held.heading")}</h3>`,
+      intro: html`<p>${t("payments.held.intro")}</p>
+        <p>
+          <a href=${guideHref("modules.resolve-held-payment")} target="_blank" rel="noopener"
+            >${t("payments.held.guide")}</a
+          >
+        </p>`,
+      row: (row) => this.#renderHeldRow(row),
+    });
     return html`<section
       class="stuck-section ${pending ? "pending" : ""}"
       data-test="bill-recovery"
@@ -1523,40 +1531,27 @@ export class PaymentsScreen extends LitElement {
         @click=${() => void this.#loadBillRecovery(false)}
         >${t("payments.bill.refresh")}</wt-button
       >
-      ${
-        this.canManageHardware
-          ? this.#renderCheckList(
-              this.#billPayments,
-              "payments.bill.payments_load_failed",
-              html`<h3>${t("payments.bill.payments")}</h3>`,
-              html`<ul class="stuck-list">
-                ${this.#billPayments.rows?.map((row) => this.#renderBillRow({ kind: "payment", row }))}
-              </ul>`,
-              html`<div data-test="no-bill-payments">
-                ${emptyReadMessage(t("payments.bill.no_payments"))}
-              </div>`,
-            )
-          : nothing
-      }
-      ${this.#renderCheckList(
-        this.#billRefunds,
-        "payments.bill.refunds_load_failed",
-        html`<h3>${t("payments.bill.refunds")}</h3>`,
-        html`<ul class="stuck-list">
-          ${this.#billRefunds.rows?.map((row) => this.#renderBillRow({ kind: "refund", row }))}
-        </ul>`,
-        html`<div data-test="no-bill-refunds">
+      ${this.#renderCheckList(this.#billPayments, {
+        subject: "payments.bill.payments_load_failed",
+        heading: html`<h3>${t("payments.bill.payments")}</h3>`,
+        row: (row) => this.#renderBillRow({ kind: "payment", row }),
+        empty: html`<div data-test="no-bill-payments">
+          ${emptyReadMessage(t("payments.bill.no_payments"))}
+        </div>`,
+      })}
+      ${this.#renderCheckList(this.#billRefunds, {
+        subject: "payments.bill.refunds_load_failed",
+        heading: html`<h3>${t("payments.bill.refunds")}</h3>`,
+        row: (row) => this.#renderBillRow({ kind: "refund", row }),
+        empty: html`<div data-test="no-bill-refunds">
           ${emptyReadMessage(t("payments.bill.no_refunds"))}
         </div>`,
-      )}
-      ${this.#renderCheckList(
-        this.#tenderRefunds,
-        "payments.tender.load_failed",
-        html`<h3>${t("payments.tender.heading")}</h3>`,
-        html`<ul class="stuck-list">
-          ${this.#tenderRefunds.rows?.map((row) => this.#renderBillRow({ kind: "tender", row }))}
-        </ul>`,
-      )}
+      })}
+      ${this.#renderCheckList(this.#tenderRefunds, {
+        subject: "payments.tender.load_failed",
+        heading: html`<h3>${t("payments.tender.heading")}</h3>`,
+        row: (row) => this.#renderBillRow({ kind: "tender", row }),
+      })}
       ${held === nothing ? nothing : html`<div data-test="held-payments">${held}</div>`}
     </section>`;
   }
@@ -2334,32 +2329,27 @@ export class PaymentsScreen extends LitElement {
     const shapes = this.#checksWaiting ? this.#checksFirstRead.render("checks-loading") : nothing;
     const anything = this.billResult || lists.some(({ rows, failure }) => failure || rows?.length);
     if (shapes !== nothing && !anything) return shapes;
-    const abandoned = this.#renderCheckList(
-      this.#abandonedRefunds,
-      "payments.abandoned.load_failed",
-      html`<h2>${t("payments.abandoned.title")}</h2>`,
-      html`<ul class="stuck-list">
-        ${this.#abandonedRefunds.rows?.map(
-          (row) =>
-            html`<li class="stuck">
-              ${row.settledAt ? html`<time datetime=${row.settledAt}>${formatAlertTime(row.settledAt)}</time>` : nothing}
-              <p>
-                ${row.paymentRef} · ${row.externalRef ?? ""} ·
-                ${formatMoney(row.amount, currentLocale())}
-              </p>
-              <p>
-                ${t(row.outcome === "confirmed" ? "payments.abandoned.confirmed" : "payments.abandoned.unconfirmed")}
-              </p>
-            </li>`,
-        )}
-      </ul>`,
-    );
+    const abandoned = this.#renderCheckList(this.#abandonedRefunds, {
+      subject: "payments.abandoned.load_failed",
+      heading: html`<h2>${t("payments.abandoned.title")}</h2>`,
+      row: (row) =>
+        html`<li class="stuck">
+          ${row.settledAt ? html`<time datetime=${row.settledAt}>${formatAlertTime(row.settledAt)}</time>` : nothing}
+          <p>
+            ${row.paymentRef} · ${row.externalRef ?? ""} ·
+            ${formatMoney(row.amount, currentLocale())}
+          </p>
+          <p>
+            ${t(row.outcome === "confirmed" ? "payments.abandoned.confirmed" : "payments.abandoned.unconfirmed")}
+          </p>
+        </li>`,
+    });
     return html`
       ${
         unreachable.length
           ? html`<div class="load-error" data-test="bill-load-error">
               ${dashboardReadNotice(
-                unreachable[0]!.failure!.error,
+                { code: "connection.failed" },
                 this.#retryUnreachable,
                 undefined,
                 unreachable.some(({ loading }) => loading),

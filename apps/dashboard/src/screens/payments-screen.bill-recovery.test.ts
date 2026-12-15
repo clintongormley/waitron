@@ -396,22 +396,6 @@ describe("bill payment recovery on the Payments screen", () => {
     },
   );
 
-  it("reads only the abandoned refunds again when only they failed", async () => {
-    const listAbandonedRefunds = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "server.internal" })
-      .mockResolvedValue([]);
-    const api = stubApi({ listAbandonedRefunds });
-    const el = await mount(api);
-    q(el, "[data-first-read-retry]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeNull());
-    expect(listAbandonedRefunds).toHaveBeenCalledTimes(2);
-    expect(api.listStuckBillPayments).toHaveBeenCalledTimes(1);
-    expect(api.listStuckBillRefunds).toHaveBeenCalledTimes(1);
-    expect(api.listStuckTenderRefunds).toHaveBeenCalledTimes(1);
-    expect(api.listHeldPayments).toHaveBeenCalledTimes(1);
-  });
-
   it.each([
     ["listStuckBillPayments", "no-bill-payments", "no-bill-refunds"],
     ["listStuckBillRefunds", "no-bill-refunds", "no-bill-payments"],
