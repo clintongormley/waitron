@@ -6,6 +6,7 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { orderColumnShared, orderColumnStyles } from "./order-column-styles.js";
+import { refusalLineStyles } from "../widgets/order-foot.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 import {
   ORDER_END,
@@ -22,6 +23,7 @@ export const counterScreenStyles = [
   billMoneyNoticeStyles,
   draftSlotStyles,
   tableMenuSheetStyles,
+  ...refusalLineStyles,
   menuTileStyles,
   customItemTileStyles,
   orderNumberStyles,

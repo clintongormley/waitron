@@ -1,7 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
+import { refusalPartStyles } from "./refusal-box.js";
 
 export interface OrderFoot {
   /** Draws Menu; the screen leaves it out while the menu is beside the order. */
@@ -51,6 +53,13 @@ export interface CounterFoot {
 export const drawsCounterFoot = (foot: CounterFoot | undefined, payOffered: boolean): boolean =>
   foot !== undefined &&
   ((payOffered && foot.amount !== null) || foot.openMenu !== undefined || foot.sendCount !== null);
+
+/** For a shadow root that draws the app's refusals as lines: the red line, and a refusal's own
+ * button under its sentence. */
+export const refusalLineStyles = [
+  formMessageStyles,
+  refusalPartStyles,
+];
 
 /** For the shadow root `renderOrderFoot` draws into. */
 export const orderFootStyles = css`

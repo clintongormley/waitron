@@ -6,6 +6,7 @@ import { focusIn } from "./focus-in.js";
 import {
   drawsCounterFoot,
   orderFootStyles,
+  refusalLineStyles,
   renderOrderFoot,
   type CounterFoot,
 } from "./order-foot.js";
@@ -19,7 +20,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   submitOnEnter,
   formMessage,
-  formMessageStyles,
   baseStyles,
   leaveCoordinatorFor,
   type DraftScope,
@@ -138,7 +138,7 @@ export class TillTenderPay extends LitElement {
     orderFootStyles,
     baseStyles,
     outsideCardStyles,
-    formMessageStyles,
+    refusalLineStyles,
     helpAnchorStyles,
     tenderPayStyles,
     tenderCashStyles,

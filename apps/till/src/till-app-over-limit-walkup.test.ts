@@ -473,6 +473,44 @@ describe("an over-limit walk-up at the Counter", () => {
       hit = inner;
     }
     expect(hit !== null && composedContains(button, hit)).toBe(true);
+    const sentence = banner(el)!.querySelector(".error-part")!.getBoundingClientRect();
+    expect(y - sentence.bottom).toBe(8);
+  });
+
+  it("on a phone with the menu up, the refusal is the same red line, its Full invoice 8 px under the sentence", async () => {
+    await page.viewport(390, 844);
+    const el = await mount(fakeBox());
+    const openMenu = async () => {
+      await userEvent.click(
+        tender(el).shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!,
+      );
+      await flush(el);
+    };
+    await openMenu();
+    await tap(el);
+    await userEvent.click(counter(el).shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!);
+    await flush(el);
+    await pressPay(el);
+    const style = (line: Element) => {
+      const { color, fontSize, fontWeight } = getComputedStyle(line);
+      return { color, fontSize, fontWeight, sign: line.firstElementChild!.clientWidth };
+    };
+    const below = style(banner(el)!);
+    expect(below.sign).toBe(20);
+
+    await openMenu();
+    expect(banner(el)).toBeNull();
+    emit(counter(el), "park-order", {});
+    await flush(el, 6);
+    const line = banner(el)!;
+    expect(line.closest(".menu-sheet-footer")).not.toBeNull();
+    expect(style(line)).toEqual(below);
+    await vi.waitFor(() =>
+      expect(
+        refusalFullInvoice(el)!.getBoundingClientRect().top -
+          line.querySelector(".error-part")!.getBoundingClientRect().bottom,
+      ).toBe(8),
+    );
   });
 
   it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {
