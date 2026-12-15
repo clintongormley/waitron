@@ -127,6 +127,18 @@ it.each([
     ["remove local title size"],
   ],
   [
+    "CSS comment mentioning H1",
+    screen,
+    compliant + "css`/* h1 */ .panel-title { font-size: var(--wt-font-size-md); }`",
+    [],
+  ],
+  [
+    "local H1 size after a CSS comment",
+    screen,
+    compliant + "css`/* title */ h1 { font-size: var(--wt-font-size-lg); }`",
+    ["remove local title size"],
+  ],
+  [
     "calibration H2 size",
     screen,
     compliant + "css`h2.title { font-size: var(--wt-font-size-lg); }`",
