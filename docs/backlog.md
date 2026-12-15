@@ -872,8 +872,7 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
   and Add to menus' failed read and structured placement result at their own surfaces. Check Split
   joined’s field styles after
   [A1976 PR 2b](superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),
-  which covers the Allergies footer, Split joined’s request refusal and Department transfers’
-  Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
+  which covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
   A2037's first part restyled the shared line these move onto.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)

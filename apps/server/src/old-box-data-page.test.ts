@@ -557,8 +557,7 @@ describe("signing in with a passkey on the old box", () => {
 
   /** Checks the page's one alert is `line`, drawn above the passkey button, and no field is marked. */
   function expectPasskeyLine(page: string, line: string): void {
-    // Its script names the ids and marks it clears, and its inert template holds the line the
-    // script copies.
+    // Its script names the ids and marks it clears, and holds the line it draws.
     const section = page.slice(page.indexOf("<section"));
     const html = section.replace(/<script\b[\s\S]*?<\/script>/g, "");
     expect(html.match(/role="alert"/g)).toHaveLength(1);

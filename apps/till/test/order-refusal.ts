@@ -36,8 +36,9 @@ export function orderFootLines(root: ParentNode): HTMLElement[] {
   return shown.length > 0 ? shown : lines;
 }
 
-/** What the app says it refused, in the order a person reads it. A sentence drawn twice where a person
- * sees both fails the test; with the order hidden, its feet's copies of a line are one entry. */
+/** What the app says it refused, in the order a person reads it. A sentence drawn twice among the foot
+ * lines a person sees fails the test; a copy in a band or box outside the foot does not. With the
+ * order hidden, its feet's copies of a line are one entry. */
 export function appRefusals(app: Element): HTMLElement[] {
   const lines = orderFootLines(app.shadowRoot!);
   const said = lines.map((line) => line.textContent!);

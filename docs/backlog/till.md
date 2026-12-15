@@ -654,7 +654,7 @@ the same box above those buttons; on the till's PIN keypads a wrong PIN or two d
 (A2037), and any other refusal stays the red line above its buttons. Still to move, in this order
 ([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 
-- **Paid, the sheets and the windows that draw their own red line**, and the clocking-in screen outside the shell. **Show the list**
+- **The sheets and the windows that still draw their own red line**, and the clocking-in screen outside the shell. **Show the list**
   goes from the scanned-sticker refusal, and the bill's name from the front of Pay's unsent-dishes refusal. A
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
