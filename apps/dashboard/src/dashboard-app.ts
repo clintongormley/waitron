@@ -469,10 +469,7 @@ export class DashboardApp extends LitElement {
     sidebarHeadingStyles,
     dashboardAppStyles,
     css`
-      /* The content column beside the sidebar — scrolls independently, the same as .sidebar above,
-         so a tall screen never grows the outer page past one viewport (that used to leave the
-         shorter sidebar looking cut off next to a taller .main). Positioned so a visually hidden
-         field hint is placed inside this scroll box, not against .layout, where it grows the page. */
+      /* Anchor visually hidden field hints inside this scroll box so they cannot grow the page. */
       .main {
         container-type: size;
         --wt-table-body-gutter: var(--wt-space-4);
@@ -718,10 +715,7 @@ export class DashboardApp extends LitElement {
           top: 0;
           bottom: 0;
           left: 0;
-          /* position:absolute drops .sidebar out of flex layout, so the flex-basis above no longer
-             sizes it — without its own width it fell back to shrink-to-fit over the nav's content,
-             a width that moved every time a group expanded or collapsed and that translateX(-100%)
-             then closed against inconsistently. */
+          /* The drawer is outside the flex layout and needs a width independent of its contents. */
           width: min(var(--dashboard-sidebar-width), 85vw);
           box-shadow: none;
           z-index: 30;

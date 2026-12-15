@@ -9,10 +9,7 @@ export const dashboardAppStyles = css`
     --dashboard-strip-panel-width: 24ch;
   }
 
-  /* The banner owns the first full-width row; navigation and content share the row below it.
-     A firm height (not min-height) bounds the shell to the page, never more than one screen, so
-     overflow below the banner has to happen INSIDE .sidebar/.main (each scrolls independently)
-     rather than by growing the whole page — see .sidebar and .main below. */
+  /* Bound the shell to one viewport so the sidebar and main column scroll independently. */
   .shell {
     display: flex;
     flex-direction: column;
