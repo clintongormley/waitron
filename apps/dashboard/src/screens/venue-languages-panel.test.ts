@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueLanguages, VenueLanguagesChange } from "../api/venue-api.js";
 import { en, es } from "../i18n/strings.js";
+import { galicianLanguageSettings } from "../i18n/strings/language-settings-gl.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { receiptLanguageName } from "../widgets/receipt-language.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -111,7 +113,7 @@ async function change(el: Panel, field: string, value: string) {
 it.each([
   ["ca-ES", "Els tiquets s’imprimeixen en"],
   ["ca-ES-valencia", "Els tiquets s’imprimixen en"],
-  ["gl-ES", "Os tíckets imprímense en"],
+  ["gl-ES", galicianLanguageSettings["venue_languages.receipt"]],
 ])("shows the main and receipt language labels in %s", async (locale, receipts) => {
   setLocale(locale);
   const { el } = await mount();
@@ -123,7 +125,10 @@ it("names the point of sale in Galician when a receipt copy is available", async
   setLocale("gl-ES");
   const { el } = await mount();
   expect(find(el, "[data-test=receipt-copies]").textContent?.trim()).toBe(
-    "O persoal pode imprimir unha copia en catalán no punto de venda.",
+    galicianLanguageSettings["venue_languages.receipt_copies"].replace(
+      "{languages}",
+      receiptLanguageName("ca-ES", false),
+    ),
   );
 });
 

@@ -3057,6 +3057,22 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
 });
 
+it("keeps the Galician wording used across Venue settings, Receipts and Appearance", () => {
+  expect(dashboardGalician["venue_settings.title"]).toBe("Axustes do local");
+  expect(dashboardGalician["content_languages.settings_link"]).toBe("Axustes do local → Idiomas");
+  expect(dashboardGalician["content_languages.title"]).toBe("Traducións");
+  expect(dashboardGalician["venue_languages.receipt"]).toBe("Os tíckets imprímense en");
+  expect(dashboardGalician["venue_languages.receipt_copies"]).toBe(
+    "O persoal pode imprimir unha copia en {languages} no punto de venda.",
+  );
+  expect(dashboardGalician["appearance.title"]).toBe(dashboardGalician["nav.appearance"]);
+  expect(dashboardGalician["appearance.look"]).toBe("Deseño");
+  expect(dashboardGalician["appearance.brand"]).toBe("Cor da marca");
+  expect(dashboardGalician["appearance.preview_product"]).toBe(
+    "Limonada de flor de sabugueiro con gas",
+  );
+});
+
 it("keeps the Galician source labels shared by Alerts and Sales", () => {
   for (const key of ["source.operator_script", "source.business_day_close"] as const) {
     expect(dashboardText(key, "gl-ES"), key).toBe(galicianSales[key]);

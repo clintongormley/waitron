@@ -8,6 +8,7 @@ import { DashboardApi } from "../api/client.js";
 import { type ThemeList, type ThemeView } from "../api/email-theme-api.js";
 import type { ThemesChanged } from "./themes-card.js";
 import { codeMessage } from "../i18n/codes.js";
+import { galicianAppearance } from "../i18n/strings/appearance-gl.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import "./appearance-screen.js";
@@ -89,7 +90,7 @@ it("heads the page and hands the card the list and the editing right", async () 
 it.each([
   ["ca-ES", "Aspecte", "Color de marca"],
   ["ca-ES-valencia", "Aspecte", "Color de marca"],
-  ["gl-ES", "Aspecto", "Cor da marca"],
+  ["gl-ES", galicianAppearance["appearance.title"], galicianAppearance["appearance.brand"]],
 ])("opens the Appearance editor in %s", async (locale, title, colour) => {
   setLocale(locale);
   const { api } = stubApi([json(listOf(GREEN))]);
@@ -109,8 +110,10 @@ it("distinguishes the Appearance page from its Look card in Galician", async () 
   setLocale("gl-ES");
   const { api } = stubApi([json(listOf(GREEN))]);
   const el = await mount(api);
-  expect(text(q(el, "h1"))).toBe("Aspecto");
-  await expect.poll(() => text(card(el)?.shadowRoot?.querySelector("h2"))).toBe("Deseño");
+  expect(text(q(el, "h1"))).toBe(galicianAppearance["appearance.title"]);
+  await expect
+    .poll(() => text(card(el)?.shadowRoot?.querySelector("h2")))
+    .toBe(galicianAppearance["appearance.look"]);
 });
 
 it("hands the Look card the taxpayer's legal name, and a new one", async () => {

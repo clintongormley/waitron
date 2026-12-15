@@ -10,6 +10,7 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 import type { DashboardApi } from "../api/client.js";
 import type { TranslationLanguageRules } from "../api/translations-api.js";
+import { galicianLanguageSettings } from "../i18n/strings/language-settings-gl.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
@@ -113,7 +114,11 @@ const rowOf = (el: ContentLanguagesScreen, code: string) =>
 it.each([
   ["ca-ES", "Traduccions", "Ajustos del local → Idiomes"],
   ["ca-ES-valencia", "Traduccions", "Ajustos del local → Idiomes"],
-  ["gl-ES", "Traducións", "Axustes do local → Idiomas"],
+  [
+    "gl-ES",
+    galicianLanguageSettings["content_languages.title"],
+    galicianLanguageSettings["content_languages.settings_link"],
+  ],
 ])("links from Translations to the Languages tab in %s", async (locale, title, link) => {
   setLocale(locale);
   const el = await mount(api());

@@ -2,6 +2,7 @@ import { DashboardApi } from "../api/client.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { CORE_SETTINGS_PANELS } from "./venue-settings-panels.js";
 import { es } from "../i18n/strings.js";
+import { galicianVenueSettings } from "../i18n/strings/venue-settings-gl.js";
 import { html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -324,7 +325,11 @@ it.each([
   ["es-ES", es["venue_settings.card.business"], es["venue_settings.title"]],
   ["ca-ES", "Negoci", "Ajustos del local"],
   ["ca-ES-valencia", "Negoci", "Ajustos del local"],
-  ["gl-ES", "Negocio", "Axustes do local"],
+  [
+    "gl-ES",
+    galicianVenueSettings["venue_settings.card.business"],
+    galicianVenueSettings["venue_settings.title"],
+  ],
 ])(
   "opens Business first in %s while preserving explicit Venue links",
   async (locale, label, title) => {
