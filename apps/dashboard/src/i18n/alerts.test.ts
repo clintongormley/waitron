@@ -605,7 +605,7 @@ it("names only registered word lists in its word-list slots, variants and words 
 it("names no word list inside a word list's words, which would show a dash", () => {
   const nested = LISTED_WORDS.flatMap((words) => [words.en, words.es]).flatMap((text) =>
     [...text.matchAll(/\{[A-Za-z0-9_]+:([a-z_]+)\}/g)]
-      .filter((m) => !["money", "date", "bytes", "minute", "duration"].includes(m[1]!))
+      .filter((m) => !["money", "date", "bytes", "percent", "minute", "duration"].includes(m[1]!))
       .map((m) => m[0]),
   );
   expect(nested).toEqual([]);
