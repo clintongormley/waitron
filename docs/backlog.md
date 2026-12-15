@@ -1354,15 +1354,17 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
   Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
   the shared shapes, sentence and panel. Convert the remaining first reads and empty lists by area.
-  Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page and the till's Department transfers each use one retry for reads
+  Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Handover intervals and the till's Department transfers each use one retry for reads
   that lose the box connection together. Shared delete previews, My hours and its day, and Till
   Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
   menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the
   Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
   services' status, and the Backups page's status, backup location settings, recovery pack and What
-  the box recorded window; their empty lists use the shared sentence.
-  Devices, Handover intervals, the device profiles' printer list and the printing pages still need
-  the shared failed-load panel, and the sign-in's session check keeps its own Read again.
+  the box recorded window; their empty lists use the shared sentence. So do the Devices list and
+  its pairing window's numbers, the Device profiles list, and Handover intervals with its returned
+  invoices and copied bills; a device profile's printer list uses the shared loading shapes and
+  empty sentence. The printing pages still need the shared failed-load panel, and the sign-in's
+  session check keeps its own Read again.
   After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
   again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
   wherever Try again's handler returns the read. Retries that only send an event still drop focus to
