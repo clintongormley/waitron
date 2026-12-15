@@ -101,6 +101,8 @@ export function restoreRefusalWords(error: unknown, fieldCheck?: StringKey): Mes
                   ? say("shell.restore.other_version")
                   : code === "sif.allocation_invalid"
                     ? say("restore.allocation_invalid")
-                    : say(fieldCheck ?? "shell.provision.failed"))
+                    : code === "restore.successor_unconfirmed"
+                      ? say("shell.restore.successor_unconfirmed")
+                      : say(fieldCheck ?? "shell.provision.failed"))
   );
 }

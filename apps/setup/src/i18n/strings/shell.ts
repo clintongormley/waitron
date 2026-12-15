@@ -111,6 +111,8 @@ export const shellEn = {
   "shell.restore.archive_resource_limit":
     "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space.",
   "shell.restore.copy_changed": "The backup file changed after you reviewed it.",
+  "shell.restore.successor_unconfirmed":
+    "The replacement box is not confirmed as switched off for good.",
   "shell.restore.drive_file_unreadable": "The backup file could not be read.",
   "shell.restore.administrator_password_missing":
     "This backup has no active administrator with a password.",
@@ -311,6 +313,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.restore.archive_resource_limit":
     "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre.",
   "shell.restore.copy_changed": "El archivo de copia ha cambiado después de revisarlo.",
+  "shell.restore.successor_unconfirmed":
+    "No se ha confirmado que el servidor de sustitución esté apagado para siempre.",
   "shell.restore.drive_file_unreadable": "No se ha podido leer el archivo de copia.",
   "shell.restore.administrator_password_missing":
     "Esta copia no tiene ningún administrador activo con contraseña.",
@@ -517,6 +521,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.restore.archive_resource_limit":
     "El servidor no pot copiar o obrir la còpia dins els límits de mida i espai lliure, o no ha pogut mesurar l’espai lliure.",
   "shell.restore.copy_changed": "El fitxer de còpia de seguretat ha canviat després de revisar-lo.",
+  "shell.restore.successor_unconfirmed":
+    "No s’ha confirmat que el servidor de substitució estigui apagat definitivament.",
   "shell.restore.drive_file_unreadable": "No s’ha pogut llegir el fitxer de còpia de seguretat.",
   "shell.restore.administrator_password_missing":
     "La còpia no té cap compte d’administració actiu amb contrasenya.",
@@ -605,6 +611,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 };
 
 export const shellValencia = {
+  "shell.restore.successor_unconfirmed":
+    "No s’ha confirmat que el servidor de substitució estiga apagat definitivament.",
   "shell.problem_report.scope":
     "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res al servidor ni s’envia enlloc.",
   "shell.problem_report.warning":

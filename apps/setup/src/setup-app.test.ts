@@ -4711,6 +4711,11 @@ describe("restore from my bucket", () => {
       {},
       "This backup has no active administrator with a password.",
     ],
+    [
+      "restore.successor_unconfirmed",
+      { successorNodeId: null },
+      "The replacement box is not confirmed as switched off for good.",
+    ],
   ])("explains %s (%o) and stays on the bucket screen", async (code, params, message) => {
     const screen = await refusedWith({ code, params, status: 400 });
     expect(screen.errorMessage).toBe(message);
@@ -5571,6 +5576,23 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       expect((await cloudScreen(el)).invalidField).toBe(field);
     },
   );
+
+  it("explains above Restore that a replacement was not confirmed off, marking no Cloud field", async () => {
+    const el = await approvedCloudApp({
+      restoreFromCloud: vi.fn().mockRejectedValue({
+        code: "restore.successor_unconfirmed",
+        params: { successorNodeId: null },
+        status: 409,
+      }),
+    });
+    cloudRecoveryAction(el, "restore", pointId, false);
+    await flush(el);
+    const screen = await cloudScreen(el);
+    expect(screen.invalidField).toBeUndefined();
+    expect(await bottomOf(screen)).toBe(
+      "The replacement box is not confirmed as switched off for good.",
+    );
+  });
 
   it("shows a second Cloud refusal after the first was pressed away by an incomplete Restore", async () => {
     const unavailable = "Cloud recovery is unavailable.";

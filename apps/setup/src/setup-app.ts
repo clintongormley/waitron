@@ -593,6 +593,7 @@ const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   "restore.stream_state_missing": "shell.bucket.state_missing",
   "restore.identity_unknown": "shell.bucket.identity_unknown",
   "restore.administrator_password_missing": "shell.restore.administrator_password_missing",
+  "restore.successor_unconfirmed": "shell.restore.successor_unconfirmed",
   // One sentence for all of these, as the command line gives (`DECRYPT_PHASE_CODES`,
   // apps/server/src/restore-command.ts).
   "recovery.passphrase_invalid": "shell.bucket.unopenable",
@@ -622,6 +623,7 @@ const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
   "restore.schema_too_new": "shell.cloud.other_version",
   "provisioning.database_ahead": "shell.cloud.other_version",
   "restore.administrator_password_missing": "shell.restore.administrator_password_missing",
+  "restore.successor_unconfirmed": "shell.restore.successor_unconfirmed",
   "recovery.passphrase_invalid": "shell.cloud.unopenable",
   "backup.artifact_invalid": "shell.cloud.unopenable",
   "backup.archive_invalid": "shell.cloud.unopenable",

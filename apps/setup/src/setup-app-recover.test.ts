@@ -9,6 +9,7 @@ import type { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { setLocale, t as say } from "./i18n/t.js";
 import { masterKeyFieldWords } from "./i18n/master-key-words.js";
+import { catalogues } from "./i18n/strings.js";
 import { shellEn } from "./i18n/strings/shell.js";
 import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
 import { initial, venue } from "../test/first-setup-browser.js";
@@ -675,7 +676,9 @@ it.each([
     expect(checkTicks(first)).toEqual([true, true, true]);
     expect(tickOf()!.checked).toBe(false);
     expect(first.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
-    expect(await checkBottom(first)).toBe("Request unsuccessful, please try again.");
+    expect(await checkBottom(first)).toBe(
+      "The replacement box is not confirmed as switched off for good.",
+    );
     press();
     await first.updateComplete;
     expect(await checkBottom(first)).toBe("1 field is not valid.");
@@ -705,6 +708,31 @@ it.each([
         (call) => (call[4] as { recoveryContext: unknown }).recoveryContext,
       ),
     ).toEqual([context, { ...context, successorGone: true }, { ...context, successorGone: true }]);
+  },
+);
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
+  "a send refused because a replacement was not confirmed off says so on the check page in its own words (%s)",
+  async (locale) => {
+    const { app, form, api } = await mountFileRestore();
+    setLocale(locale);
+    api.restore.mockRejectedValueOnce({
+      code: "restore.successor_unconfirmed",
+      params: { successorNodeId: null },
+    });
+    await confirmCheckPage(form);
+    api.previewRestore.mockImplementation(async () =>
+      structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
+    );
+    const question = () =>
+      checkPage(app)?.shadowRoot!.querySelector<HTMLInputElement>("[data-test=successor-gone]") ??
+      null;
+    await expect.poll(question).not.toBeNull();
+    expect(question()!.checked).toBe(false);
+    const words = catalogues[locale]!["shell.restore.successor_unconfirmed"];
+    expect(words).toBeTruthy();
+    expect(words).not.toBe(shellEn["shell.restore.successor_unconfirmed"]);
+    expect(await checkBottom(checkPage(app)!)).toBe(words);
   },
 );
 
