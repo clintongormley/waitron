@@ -7,7 +7,12 @@ import { DraftStore } from "../state/draft-sync.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, menuOpen, panelBackButton, resizeTestWindow } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  menuOpen,
+  panelBackButton,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { flan, menuOf, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
