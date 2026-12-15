@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtSelectingHeader, WtStepSheet } from "@waitron/ui";
+import type { WtRowActions, WtSelectingHeader, WtStepSheet } from "@waitron/ui";
 import { endSlide, frames } from "@waitron/ui/src/test-helpers.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
+import { cleanupWidgets, menuOpen, pressTick } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   baskets,
@@ -65,7 +65,12 @@ const rowButton = (el: TillTableOrderScreen, index: number) =>
   basketOf(el, index).shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!;
 const entry = (el: TillTableOrderScreen, index: number) =>
   rowButton(el, index).closest<HTMLElement>(".entry")!;
-const opened = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[data-draft-open]");
+/** What the opened row's sheet shows; none once that sheet has closed, though it is still sliding away. */
+const opened = (el: TillTableOrderScreen) => {
+  const shown = el.shadowRoot!.querySelector("[data-draft-open]");
+  const sheet = shown?.assignedSlot?.closest<WtRowActions>("wt-row-actions");
+  return sheet && !menuOpen(sheet) ? null : shown;
+};
 const pickers = (el: TillTableOrderScreen) =>
   [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].filter(
     (basket) => basket.shadowRoot!.querySelector("till-modifier-picker") !== null,
