@@ -967,6 +967,18 @@ describe("the backup file's check page", () => {
     expect(fake.previewRestore).not.toHaveBeenCalled();
   });
 
+  it("leaves no space under the buttons, before Review and on the check page", async () => {
+    const { el } = await mountFile();
+    const space = () => {
+      const style = getComputedStyle(copyOf(el));
+      return [style.marginBlockStart, style.marginBlockEnd];
+    };
+    expect(getComputedStyle(el).getPropertyValue("--wt-space-4").trim()).toBe("16px");
+    expect(space()).toEqual(["0px", "0px"]);
+    await review(el);
+    expect(space()).toEqual(["0px", "0px"]);
+  });
+
   it("Review shows the check page in place of the page before", async () => {
     const { el, previewRestore } = await mountFile();
     await review(el);

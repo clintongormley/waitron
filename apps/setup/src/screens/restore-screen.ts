@@ -55,6 +55,11 @@ export class SetupRestoreScreen extends LitElement {
       :host {
         display: block;
       }
+      /* Draws nothing before Review and is the whole check page after it, so its gap would only
+         sit under the buttons. */
+      setup-recovery-copy {
+        margin-block: 0;
+      }
     `,
   ];
 
