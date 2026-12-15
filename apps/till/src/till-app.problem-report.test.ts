@@ -140,6 +140,14 @@ it("keeps the opening locale and theme in the file while the open dialog follows
   expect(data(preview(dialog)).client).toEqual(opening.client);
 });
 
+it("records Galician in the problem report opened from a Galician till", async () => {
+  const { el } = await clockApp();
+  setLocale("gl-ES");
+  await reportOf(el).updateComplete;
+  const dialog = await openStrip(el);
+  expect(data(preview(dialog)).client.locale).toBe("gl");
+});
+
 // Last in the file: the build cannot be unset, so every later case would see it.
 it("leaves the build empty until setReportBuild gives it one, then names it in the report", async () => {
   const before = await openStrip((await clockApp()).el);

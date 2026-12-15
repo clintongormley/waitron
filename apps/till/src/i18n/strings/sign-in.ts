@@ -150,6 +150,27 @@ export const valencianSignInAndShell = {
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
 
 export const galicianSignInAndShell = {
+  "locale.save_failed": "Non se puido gardar o teu idioma.",
+  "manager_pin.hand_over": "Pásalle o dispositivo á persoa para que introduza o seu PIN.",
+  "manager_pin.open": "Configura o PIN de alguén",
+  "manager_pin.refused": "Non tes permiso para configurar o PIN desta persoa.",
+  "manager_pin.saved": "PIN gardado",
+  "manager_pin.set": "Ten PIN",
+  "manager_pin.unavailable": "Esta conta xa non está activa.",
+  "manager_pin.unset": "Sen PIN",
+  "profile.draft_replaced": "Rexeitouse o último cambio do pedido. Móstrase o pedido gardado.",
+  "profile.draft_unsaved": "Non se puido gardar o último cambio do pedido.",
+  "profile.label": "Perfil do dispositivo",
+  "profile.order_open": "Non se pode cambiar de perfil mentres haxa un pedido aberto.",
+  "profile.payment_recovery":
+    "Non se pode cambiar de perfil mentres haxa un cobramento con tarxeta en curso neste dispositivo.",
+  "profile.switch": "Cambia",
+  "profile.title": "Perfil deste dispositivo",
+  "visit.change_pin": "Cambia o PIN",
+  "visit.details_failed": "Non se puideron cargar os teus datos.",
+  "visit.phone": "Teléfono",
+  "visit.phone_invalid": "Introduce un número de teléfono válido.",
+  "visit.pin_step": "Paso {step} de 3",
   "manager_pin.choose": "{name}, escolle o teu PIN",
   "manager_pin.editor": "Configurado por {name}",
   "manager_pin.cancel": "Cancela",

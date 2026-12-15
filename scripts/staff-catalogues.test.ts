@@ -266,9 +266,7 @@ function tillPay(strings: Partial<Record<string, string>> = {}): Strings {
 
 function tillHardware(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      /^(equipment\.(?!option_a4$)|device_sheet\.)/.test(key),
-    ),
+    Object.entries(strings).filter(([key]) => /^(equipment\.|device_sheet\.)/.test(key)),
   );
 }
 
@@ -791,6 +789,14 @@ const topics: {
   overrides?: Strings;
   slots?: RegExp;
 }[] = [
+  {
+    name: "Galician till",
+    english: tillEnglish,
+    base: {
+      ...tillCatalogues["gl-ES"],
+      ...tillHoursAndDrawer(tillCatalogues["gl-ES"], "{plural}"),
+    },
+  },
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
   {
     name: "Catalan and Valencian setup",
@@ -2569,5 +2575,24 @@ it.each(topics)(
     expect(Object.keys(base).toSorted(), "catalogue keys").toEqual(Object.keys(english).toSorted());
     checkWords(english, base, slots);
     if (overrides) checkWords(english, overrides, slots);
+  },
+);
+
+it("covers every till help entry in Galician without fallback", () => {
+  const keys = Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[];
+  const galician = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, "gl-ES")]));
+  expect(keys.filter((key) => galician[key] === tillHelpEnglish[key])).toEqual([]);
+  checkWords(tillHelpEnglish, galician);
+});
+
+it.each(Object.entries(tillCodeTables))(
+  "covers the %s refusal table in Galician",
+  (name, table) => {
+    const entries = table as Record<string, Strings>;
+    const rows = typeof entries.en === "string" ? { [name]: table as Strings } : entries;
+    const english = localizedCodeText(rows, "en");
+    const galician = localizedCodeText(rows, "gl-ES");
+    expect(Object.keys(galician).toSorted()).toEqual(Object.keys(english).toSorted());
+    checkWords(english, galician);
   },
 );

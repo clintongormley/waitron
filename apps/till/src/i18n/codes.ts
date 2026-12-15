@@ -11,7 +11,7 @@ import { catalanCorrections, valencianCorrections } from "./strings/corrections.
 import { galicianCorrections } from "./strings/corrections-gl.js";
 import { catalanRecovery, galicianRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
-import { currentLocale, named, pickLocale } from "./t.js";
+import { currentLocale, named, pickLocale, t } from "./t.js";
 
 const JOIN_RETRY = {
   en: "The box can't take this request right now.",
@@ -28,10 +28,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Too many attempts. More attempts are temporarily blocked.",
     es: "Demasiados intentos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
+    "gl-ES": "Houbo demasiados intentos. Os novos intentos están bloqueados temporalmente.",
   },
   "module.disabled": {
     en: "Connected card payments are off.",
     es: "Los pagos con tarjeta conectada están desactivados.",
+    "gl-ES": "Os pagamentos con lector de tarxetas conectado están desactivados.",
   },
   "set_menu.moves_with_set_menu": {
     en: "{dishName} can only move together with its set menu.",
@@ -242,6 +244,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "extras.unsupported_product": {
     en: "Extras can only be added to a dish sold in whole portions.",
     es: "Solo se pueden añadir extras a un plato que se vende en porciones enteras.",
+    "gl-ES": "Só se poden engadir extras a pratos que se venden en porcións enteiras.",
   },
   "ticket.extra_not_movable": {
     en: "Extras cannot be moved separately",
@@ -266,19 +269,23 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "time_zone.unreadable": {
     en: "The venue's clock cannot be read, so this cannot be changed now.",
     es: "No se puede leer la hora del local, así que ahora no se puede cambiar.",
+    "gl-ES": "Agora non se pode facer este cambio porque non se puido ler a hora do local.",
   },
 
   "menu_period.not_running": {
     en: "That menu is not available in the current period.",
     es: "Esa carta no está disponible en el periodo actual.",
+    "gl-ES": "Esa carta non está dispoñible no período actual.",
   },
   "menu_period.last_orders": {
     en: "The station that makes this dish has stopped taking orders.",
     es: "La estación que prepara este plato ya no admite pedidos.",
+    "gl-ES": "A estación que prepara este prato xa non admite pedidos.",
   },
   "menu_period.ended": {
     en: "A dish's station has stopped taking orders.",
     es: "La estación de un plato ya no admite pedidos.",
+    "gl-ES": "A estación dun dos pratos xa non admite pedidos.",
   },
   "department_transfer.destination_invalid": {
     en: "That destination cannot receive the transfer.",
@@ -301,11 +308,15 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "El compte prové de la còpia amb què es va posar en marxa aquest servidor. Encara no s’ha respost «La taula ja ha pagat?».",
     "ca-ES-valencia":
       "El compte prové de la còpia amb què es va posar en marxa este servidor. Encara no s’ha respost «La taula ja ha pagat?».",
+    "gl-ES":
+      "Esta conta vén da copia coa que arrancou este servidor e aínda non se respondeu «Pagou esta mesa?».",
   },
   "copied_bill.not_marked": {
     en: "This bill no longer needs that answer: another till has answered it, or it is closed.",
     es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada.",
     "ca-ES": "La pregunta ja s’ha respost en una altra caixa o el compte s’ha tancat.",
+    "gl-ES":
+      "Esta conta xa non precisa resposta. Respondeuse noutro dispositivo ou a conta está pechada.",
   },
   "working_order.out_of_date": {
     en: "Someone else changed this order.",
@@ -562,22 +573,26 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Those items have already gone to the station.",
     es: "Esos artículos ya se han enviado a la estación.",
     "ca-ES": "Els plats ja s’han enviat a l’estació.",
+    "gl-ES": "Eses pratos xa se enviaron á estación.",
   },
   "group.line_cancelled": {
     en: "That item has been cancelled, so there is nothing to send.",
     es: "Ese artículo se ha cancelado, así que no hay nada que enviar.",
     "ca-ES": "El plat s’ha cancel·lat i no es pot enviar.",
+    "gl-ES": "Ese prato está cancelado e xa non se pode enviar.",
   },
   "group.not_waiting": {
     en: "Only the next group to fire can be snoozed.",
     es: "Solo se puede posponer el siguiente grupo por marchar.",
     "ca-ES": "Només es pot ajornar el següent grup de plats pendent d’enviar.",
+    "gl-ES": "Só se pode adiar a seguinte quenda de pratos que está por enviar.",
   },
   "group.not_found": {
     en: "Those items are no longer on this table.",
     es: "Esos artículos ya no están en esta mesa.",
     "ca-ES": "Els plats ja no són en aquesta taula.",
     "ca-ES-valencia": "Els plats ja no estan en esta taula.",
+    "gl-ES": "Eses pratos xa non están nesta mesa.",
   },
   "group.held_leaves_party": {
     en: "Items still on hold cannot move to the counter until their group is fired.",
@@ -586,11 +601,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Els plats en espera no es poden moure al taulell mentre el seu grup estigui pendent d’enviar.",
     "ca-ES-valencia":
       "Els plats en espera no es poden moure al taulell mentre el seu grup estiga pendent d’enviar.",
+    "gl-ES":
+      "Non se poden mover ao mostrador os pratos en espera ata que se envíe a súa quenda de pratos.",
   },
   "group.line_held": {
     en: "This item is on hold and cannot be sent or served yet",
     es: "Este artículo está en espera y todavía no se puede enviar ni servir",
     "ca-ES": "El plat està en espera i encara no es pot enviar ni servir.",
+    "gl-ES": "Este prato está en espera e aínda non se pode enviar nin servir.",
   },
   "deferred_close.ineligible": {
     en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
@@ -611,6 +629,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta petición no coincide con la que se envió antes.",
     "ca-ES": "La sol·licitud no coincideix amb la que es va enviar abans.",
     "ca-ES-valencia": "La sol·licitud no coincidix amb la que es va enviar abans.",
+    "gl-ES": "Esta solicitude non coincide coa que se enviou antes.",
   },
   "draft.taken_over": {
     en: "This order belongs to someone else.",
@@ -643,31 +662,37 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This bill has taken payments, so it cannot be merged into another bill.",
     es: "Esta cuenta ya ha recibido pagos, por lo que no se puede añadir a otra cuenta.",
     "ca-ES": "El compte ja ha rebut pagaments i no es pot afegir a un altre compte.",
+    "gl-ES": "Esta conta xa recibiu pagamentos e non se pode xuntar con outra.",
   },
   "bill.not_empty": {
     en: "Dishes were added to this bill, so it cannot be closed as empty.",
     es: "Se han añadido platos a esta cuenta, así que no se puede cerrar como vacía.",
     "ca-ES": "S’han afegit plats al compte i no es pot tancar com a buit.",
+    "gl-ES": "Engadíronse pratos a esta conta e xa non se pode pechar como baleira.",
   },
   "bill.last_bill": {
     en: "This is now the table's only bill, so it stays open.",
     es: "Ahora es la única cuenta de la mesa, así que sigue abierta.",
     "ca-ES": "El compte és l’únic de la taula i continua obert.",
+    "gl-ES": "Agora é a única conta da mesa e segue aberta.",
   },
   "bill.merge_invoice_choice_required": {
     en: "The bills' invoice details have changed.",
     es: "Los datos de factura de las cuentas han cambiado.",
     "ca-ES": "Han canviat les dades de facturació dels comptes.",
+    "gl-ES": "Cambiaron os datos de facturación das contas.",
   },
   "working_order.not_placed": {
     en: "This bill is no longer waiting for payment",
     es: "Esta cuenta ya no está pendiente de cobro",
     "ca-ES": "El compte ja no està pendent de cobrament.",
+    "gl-ES": "Esta conta xa non está pendente de cobro",
   },
   "working_order.reason_required": {
     en: "Say why",
     es: "Indica el motivo",
     "ca-ES": "Indica el motiu.",
+    "gl-ES": "Indica o motivo",
   },
   "series.no_corrective_for_node": {
     en: "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
@@ -676,11 +701,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "El servidor no té cap sèrie de factures per corregir factures simplificades. No s’ha registrat la correcció. És un error de Waitron.",
     "ca-ES-valencia":
       "El servidor no té cap sèrie de factures per a corregir factures simplificades. No s’ha registrat la correcció. És un error de Waitron.",
+    "gl-ES":
+      "Non se rexistrou a corrección porque o servidor non ten unha serie para corrixir facturas simplificadas. É un fallo de Waitron.",
   },
   "sale.total_exceeds_simplified_limit": {
     en: "This order is over the limit for a simplified invoice.",
     es: "Este pedido supera el límite de una factura simplificada.",
     "ca-ES": "La comanda supera el límit d’una factura simplificada.",
+    "gl-ES": "Este pedido supera o límite dunha factura simplificada.",
   },
   "sale.full_invoice_unavailable": {
     en: "This payment cannot issue a full invoice.",
@@ -1062,6 +1090,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "That bill belongs to other guests",
     es: "Esa cuenta es de otros clientes",
     "ca-ES": "El compte és d’uns altres comensals.",
+    "gl-ES": "Esa conta é doutros clientes",
   },
   "bill.received_exceeds_total": {
     en: "The bill would owe less than has already been paid on it.",
@@ -1085,6 +1114,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Son todos los artículos de esta cuenta.",
     "ca-ES": "El compte només té aquests plats.",
     "ca-ES-valencia": "El compte només té estos plats.",
+    "gl-ES": "Estes son todos os pratos desta conta.",
   },
   "bill.not_overpaid": {
     en: "This bill has nothing paid over what it comes to.",
@@ -1179,6 +1209,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta no se puede mover mientras tenga platos pendientes de cobro.",
     "ca-ES": "El compte no es pot moure mentre tingui plats pendents de cobrament.",
     "ca-ES-valencia": "El compte no es pot moure mentre tinga plats pendents de cobrament.",
+    "gl-ES": "Esta conta non se pode mover mentres teña pratos pendentes de cobro.",
   },
   "bill.not_at_table": {
     en: "This bill is not at a table",
@@ -1542,21 +1573,25 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This dish has a discount, so it can't go back to New order.",
     es: "Este plato tiene un descuento, así que no puede volver a Nuevo pedido.",
     "ca-ES": "El plat té un descompte i no pot tornar a Comanda nova.",
+    "gl-ES": "Este prato ten un desconto e non pode volver a «Novo pedido».",
   },
   "line_recall.custom_item": {
     en: "This dish has its own price, so it can't go back to New order.",
     es: "Este plato tiene su propio precio, así que no puede volver a Nuevo pedido.",
     "ca-ES": "El plat té un preu propi i no pot tornar a Comanda nova.",
+    "gl-ES": "Este prato ten un prezo propio e non pode volver a «Novo pedido».",
   },
   "line_recall.set_menu_dish": {
     en: "This dish is part of a set menu, so it can't go back to New order.",
     es: "Este plato es parte de un menú, así que no puede volver a Nuevo pedido.",
     "ca-ES": "El plat forma part d’un menú i no pot tornar a Comanda nova.",
+    "gl-ES": "Este prato forma parte dun menú e non pode volver a «Novo pedido».",
   },
   "line_recall.cancelled_part": {
     en: "Part of this dish is cancelled.",
     es: "Parte de este plato está cancelada.",
     "ca-ES": "S’ha cancel·lat una part del plat.",
+    "gl-ES": "Parte deste prato está cancelada.",
   },
   "ticket.already_fired": {
     en: "This item has already been sent and cannot be changed.",
@@ -1703,6 +1738,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "menu.reset_required": {
     en: "This venue has a menu in an unsupported format.",
     es: "Este local tiene una carta en un formato no compatible.",
+    "gl-ES": "O local ten unha carta nun formato non admitido.",
   },
   "menu.version_changed": {
     en: "The menu has changed since this order was started.",
@@ -1821,6 +1857,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "La impressora o el lector de targetes no està disponible en aquest dispositiu.",
     "ca-ES-valencia":
       "La impressora o el lector de targetes no està disponible en este dispositiu.",
+    "gl-ES": "Esa impresora ou ese lector de tarxetas non está dispoñible neste dispositivo.",
   },
   "printer.not_found": {
     en: "That printer no longer exists.",
@@ -1839,7 +1876,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Otro dispositivo tiene ahora ese hardware.",
     "ca-ES": "Un altre dispositiu té ara aquest equipament.",
     "ca-ES-valencia": "Un altre dispositiu té ara eixe equipament.",
-    "gl-ES": "Agora ten ese equipo outro dispositivo.",
+    "gl-ES": "Outro dispositivo ten agora ese equipamento.",
   },
   "reader.not_held": {
     en: "This device no longer has that card reader. No card was charged.",
@@ -1888,10 +1925,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "sale.department_missing": {
     en: "No department was found for this sale. This is a fault in Waitron; no setting changes it.",
     es: "No se ha encontrado un departamento para esta venta. Es un fallo de Waitron; ningún ajuste lo cambia.",
+    "gl-ES":
+      "Non se atopou un departamento para esta venda. É un fallo de Waitron que non se pode resolver cos axustes.",
   },
   "department.operation_description_required": {
     en: "This department cannot sell until it has an invoice operation description.",
     es: "Este departamento no puede vender hasta que tenga una descripción de la operación.",
+    "gl-ES":
+      "Este departamento non pode vender porque falta a descrición da operación para a factura.",
   },
   "device.cash_not_allowed": {
     en: "This device does not take cash.",
@@ -1922,6 +1963,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "shared.invalid_id": {
     en: "That request isn't valid",
     es: "Esa solicitud no es válida",
+    "gl-ES": "Esa solicitude non é válida",
   },
   // Its "Tell a manager" is the owner's stated exception to never sending the person elsewhere: a
   // waiter at a stopped till has no step of their own (2026-11-06, A1384).
@@ -2571,7 +2613,7 @@ function zoneAdmissionMessage(reason: unknown, locale: string): string {
       : reason === "restart_required"
         ? "venue.time_zone_restart"
         : "venue.time_zone_wait";
-  return pickLocale({ en: en[key], es: es[key] }, locale);
+  return t(key, locale);
 }
 
 const GIVE_BACK_CHAIN_UNSOUND = {
@@ -2724,6 +2766,9 @@ export function giveBackFilingMessage(
 /** Every table in this file, for guards that read the till's wording. */
 export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   CODE_MESSAGES,
+  JOIN_RETRY,
+  FIGURES_UNCHECKED,
+  TRANSFER_DESTINATION,
   CASH_TAKES,
   DEFERRED_INELIGIBLE,
   CORRECTION_NOT_ADMITTED,

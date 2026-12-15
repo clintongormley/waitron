@@ -232,6 +232,17 @@ export const valencianKitchen = {
 } satisfies Partial<Record<keyof typeof catalanKitchen, string>>;
 
 export const galicianKitchen = {
+  "counter_check.anyway": "Envía igualmente",
+  "counter_check.closed": "Cociña pechada",
+  "counter_check.dining": "Para tomar aquí ou para levar?",
+  "counter_check.many": "Envía {n} pratos",
+  "counter_check.name": "Nome para recoller",
+  "counter_check.one": "Envía 1 prato",
+  "counter_check.remove": "Retira estes {n}",
+  "counter_check.required": "Introduce un nome para recoller",
+  "counter_check.slip": "Imprímese un número para o cliente.",
+  "make_now.dismiss": "Listo",
+  "make_now.title": "Prepara agora",
   "bill.received_exceeds_total_excess":
     "Ao mover estes pratos, o total da conta quedaría {amount} por debaixo do xa pagado.",
   "bill.received_exceeds_total_line_excess":

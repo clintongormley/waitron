@@ -185,6 +185,35 @@ export const valencianRecovery = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const galicianRecovery = {
+  "problem_report.cloud_preview": "Informe adxunto para Cloud",
+  "problem_report.cloud_scope":
+    "Revisa o informe adxunto antes de envialo a Cloud. A descarga garda a actividade deste navegador e a túa descrición nun ficheiro.",
+  "problem_report.description": "Que pasou?",
+  "problem_report.description_direct":
+    "Ao enviar este informe tamén envías a túa descrición a Waitron Cloud.",
+  "problem_report.description_invalid":
+    "A descrición supera os 2000 caracteres ou contén caracteres non admitidos.",
+  "problem_report.description_queued": "A túa descrición está en cola para o envío.",
+  "problem_report.description_refused": "Non se puido enviar o informe coa descrición.",
+  "problem_report.description_review":
+    "Unha persoa administradora pode revisar a túa descrición neste servidor e decidir se a envía.",
+  "problem_report.description_waiting":
+    "A túa descrición está pendente de que a envíe unha persoa administradora.",
+  "problem_report.download": "Descarga o informe",
+  "problem_report.download_failed": "Non se puido crear a descarga.",
+  "problem_report.invalid": "Non se aceptou a descrición.",
+  "problem_report.preview": "Vista previa do informe",
+  "problem_report.queued": "Gardouse neste servidor. Volverá tentar envialo.",
+  "problem_report.refused": "Non se puido enviar o informe.",
+  "problem_report.scope":
+    "Garda só a actividade deste navegador nun ficheiro. Non se garda nada no servidor nin se envía a ningures.",
+  "problem_report.send": "Envía a Waitron Cloud",
+  "problem_report.sent": "Enviouse a Waitron Cloud.",
+  "problem_report.warning":
+    "A túa descrición pode identificar a alguén. Non inclúas contrasinais, datos de pagamento nin información persoal.",
+  "venue.time_zone_confirm": "O servizo está parado ata que se confirme o fuso horario do local.",
+  "venue.time_zone_restart": "Gardouse o fuso horario. O servidor está pendente de reiniciar.",
+  "venue.time_zone_wait": "O servizo está a iniciarse.",
   "pin_recovery.forgot": "Esqueciches o PIN?",
   "pin_recovery.prompt": "Escribe o código do correo",
   "pin_recovery.resend": "Envía un código novo",

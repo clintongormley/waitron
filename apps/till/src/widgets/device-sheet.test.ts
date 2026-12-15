@@ -12,6 +12,7 @@ import {
 } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { galicianPay } from "../i18n/strings/pay-gl.js";
 import "./device-sheet.js";
 import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
 import type { DeviceEquipment, EquipmentItem } from "../api/device-session-api.js";
@@ -103,6 +104,7 @@ describe("till-device-sheet", () => {
     ["es", "Hardware", es["device_sheet.label_problem"]],
     ["ca-ES", "Equipament", "Equipament: cal revisar una impressora"],
     ["ca-ES-valencia", "Equipament", "Equipament: cal revisar una impressora"],
+    ["gl-ES", "Equipamento", galicianPay["device_sheet.label_problem"]],
   ] as const)(
     "names the Pay sheet and its printer warning in %s",
     async (locale, label, warning) => {
