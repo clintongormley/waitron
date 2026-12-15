@@ -493,6 +493,26 @@ it("shows the configured machines and goes back without recording a declined cha
   expect(field(el, "externalRef")?.value).toBe("");
 });
 
+it("a refusal that the bill changed after the terminal was charged leaves Other card machine with the message, and forgets the operation number", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await showCardQuote(el, "120.00");
+  await click(el, "[data-quiet-pay-manual]");
+  await type(el, "externalRef", "op-7");
+  el.busy = true;
+  await el.updateComplete;
+  el.refusal = { code: "bill.allocation_changed", manualCard: true };
+  el.busy = false;
+  await el.updateComplete;
+
+  expect(root(el).querySelector(".other-card-fields")).toBeNull();
+  expect(actions(el).error).toBe(t("tender.owed_changed_manual_card"));
+  const manual = button(el, "[data-quiet-pay-manual]");
+  await expect.poll(() => manual.shadowRoot!.activeElement?.localName).toBe("button");
+
+  await click(el, "[data-quiet-pay-manual]");
+  expect(field(el, "externalRef")?.value).toBe("");
+});
+
 it("shows a reader's pick-up notice on Other card machine", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   el.otherCardMachines = [{ id: "bar", name: "Bar terminal", paysInto: "other" }];

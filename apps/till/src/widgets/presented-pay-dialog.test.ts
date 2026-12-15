@@ -578,6 +578,42 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     expect(paid).toEqual([]);
   });
 
+  it("a refusal that the bill changed leaves Other card machine once it is sent, with the message, and focuses Other card machine on Pay", async () => {
+    const el = await openOther();
+    await type(el, "externalRef", "op-7");
+    el.busy = true;
+    await el.updateComplete;
+    el.refusal = { code: "bill.allocation_changed", manualCard: true };
+    el.busy = false;
+    await el.updateComplete;
+
+    expect(picker(el)).toBeNull();
+    expect(methods(el)).toEqual(["card", "cash", "manual"]);
+    expect(actions(el).error).toBe(t("tender.owed_changed_manual_card"));
+    await expect.poll(deepActive).toBe(tender(el, "manual")!.shadowRoot!.querySelector("button"));
+
+    await pick(el, "manual");
+    el.amount = "40.00";
+    await el.updateComplete;
+    expect(picker(el)!.value).toBe(bbva.id);
+    expect(field(el, "externalRef")!.value).toBe("");
+  });
+
+  it("a refusal that the bill changed, said while the payment is still being sent, leaves Other card machine only once the send has ended", async () => {
+    const el = await openOther();
+    await type(el, "externalRef", "op-7");
+    el.busy = true;
+    await el.updateComplete;
+    el.refusal = { code: "bill.allocation_changed", manualCard: true };
+    await el.updateComplete;
+    expect(picker(el)).not.toBeNull();
+
+    el.busy = false;
+    await el.updateComplete;
+    expect(picker(el)).toBeNull();
+    await expect.poll(deepActive).toBe(tender(el, "manual")!.shadowRoot!.querySelector("button"));
+  });
+
   it("a refusal naming the machine clears the choice and marks the picker", async () => {
     const el = await openOther();
     el.refusal = { code: "management.request_invalid", field: "otherCardMachineId" };

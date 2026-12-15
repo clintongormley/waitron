@@ -2436,7 +2436,7 @@ describe("a presented bill on a handheld", () => {
 
     expect(vi.mocked(api.collectOrder).mock.calls[0]).toEqual([
       "wo-4",
-      { method: "card", amount: "120.00" },
+      { method: "card", amount: "120.00", owed: "120.00" },
       undefined,
       editOfBill,
       null,
@@ -2576,7 +2576,7 @@ describe("a presented bill on a handheld", () => {
     await flush(el);
 
     expect(vi.mocked(api.collectOrder).mock.calls).toEqual([
-      ["wo-4", { method: "cash", amount: "90.00" }, undefined, editOfBill, null],
+      ["wo-4", { method: "cash", amount: "90.00", owed: "80.52" }, undefined, editOfBill, null],
     ]);
     expect(presented(el)).toBeNull();
   });
@@ -2647,7 +2647,7 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
     expect(vi.mocked(api.collectOrder).mock.calls[0]).toEqual([
       "wo-4",
-      { method: "cash", amount: "150.00" },
+      { method: "cash", amount: "150.00", owed: "120.00" },
       undefined,
       editOfBill,
       null,
@@ -2722,6 +2722,7 @@ describe("a presented bill on a handheld", () => {
       {
         method: "card",
         amount: "120.00",
+        owed: "120.00",
         externalRef: "OP-7",
         externalProvider: "other",
       },
@@ -2765,6 +2766,7 @@ describe("a presented bill on a handheld", () => {
     const on = (otherCardMachineId: string) => ({
       method: "card",
       amount: "120.00",
+      owed: "120.00",
       otherCardMachineId,
     });
     expect(collectOrder.mock.calls.map((call) => call[1])).toEqual([on("terrace"), on("bar")]);
@@ -2778,6 +2780,7 @@ describe("a presented bill on a handheld", () => {
     const onTerrace = {
       method: "card",
       amount: "120.00",
+      owed: "120.00",
       externalRef: "OP-7",
       otherCardMachineId: "terrace",
     };
@@ -2951,6 +2954,47 @@ describe("a presented bill on a handheld", () => {
     expect(presented(el)!.refusal?.code).toBe("bill.allocation_changed");
     expect(await sheetMessage(el)).toBe(codeMessage("bill.allocation_changed"));
     await expect.poll(() => getPartyBills.mock.calls.length).toBe(reads + 1);
+  });
+
+  it.each([
+    ["is settled", async () => [{ ...placedBill, status: "settled", outstanding: "0.00" }]],
+    [
+      "cannot be read",
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+  ] as const)(
+    "Charge refused because the bill changed closes Pay and says the payment was not recorded when the bill read again %s",
+    async (_how, bills) => {
+      const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+      const pay = vi.fn(async () => {
+        getPartyBills.mockImplementation(bills);
+        throw { code: "bill.allocation_changed", workingOrderId: "wo-4" };
+      });
+      const { el } = await openPresented({ pay, getPartyBills });
+
+      await takeOnReader(el);
+
+      await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+      expect(presented(el)).toBeNull();
+    },
+  );
+
+  it("Check again after a reader timeout, refused because the bill changed, never says the payment was not recorded on a bill read again as settled", async () => {
+    const pay = readerSend("timeout");
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const { el } = await openPresented({ pay, getPartyBills });
+    await takeOnReader(el);
+    getPartyBills.mockResolvedValue([{ ...placedBill, status: "settled", outstanding: "0.00" }]);
+    pay.mockRejectedValue({ code: "bill.allocation_changed", workingOrderId: "wo-4" });
+
+    await takeOnReader(el);
+
+    await vi.waitFor(() => expect(presented(el)!.amount).toBe("0.00"));
+    await flush(el);
+    expect(presented(el)!.refusal?.code).toBe("bill.allocation_changed");
+    expect(page.getByText(t("tender.owed_changed")).query()).toBeNull();
   });
 
   it("after a reader timeout the presented Pay takes only Check again, Cash and Other card machine greyed, until a resend of that submission is declined", async () => {
@@ -3653,8 +3697,8 @@ describe("an unanswered presented payment on a handheld", () => {
     manual: { method: "manual", externalRef: "operation-17" },
   } as const satisfies Record<string, PresentedPayDetail>;
   const tenderOf = {
-    cash: { method: "cash", amount: "150.00" },
-    manual: { method: "card", amount: "120.00", externalRef: "operation-17" },
+    cash: { method: "cash", amount: "150.00", owed: "120.00" },
+    manual: { method: "card", amount: "120.00", externalRef: "operation-17", owed: "120.00" },
   } as const;
 
   /** The bill's sheet opened, `method` sent from it, and the sheet opened again after no answer. */
@@ -10680,7 +10724,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       expect(api.collectOrder).toHaveBeenCalledTimes(1);
       expect(vi.mocked(api.collectOrder).mock.calls[0]!.slice(0, 2)).toEqual([
         "wo-presented",
-        { method: "cash", amount: "9.90" },
+        { method: "cash", amount: "9.90", owed: "9.90" },
       ]);
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.retrievePlacedOrder).not.toHaveBeenCalled();

@@ -299,7 +299,7 @@ import { TillCounterPlacement } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
-import { PresentedTender } from "./state/presented-tender.js";
+import { changedRefusal, PresentedTender } from "./state/presented-tender.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import * as tillStorage from "./state/local-storage.js";
@@ -367,7 +367,7 @@ import {
   type RefundSubmission,
 } from "./state/bill-payment.js";
 import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
-import { owedChangedRefusal } from "./state/counter-owed.js";
+import { owedChangedRefusal, owedChangedWords } from "./state/counter-owed.js";
 import {
   billPaymentsBannerOutstanding,
   counterItemsEditFor,
@@ -5439,6 +5439,7 @@ export class TillApp extends LitElement {
       this.#showTicket(billId, !invoiced, { ...paid, found: true });
     },
     paidLate: (billId) => this.#wholePaidLate(billId),
+    notRecorded: (tender) => (this.errorKey = owedChangedWords(tender)),
     rereadInvoice: (billId) => void this.#rereadFoundInvoice(billId),
     copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),
     refreshAfterWrite: (session) => {
@@ -8561,7 +8562,9 @@ export class TillApp extends LitElement {
       paidMeanwhile = isPaymentsReceived(error) || isInvoiceChanged(error);
       if (refused?.(error, unanswered !== undefined) !== true) {
         const manualCard = detail.method === "card";
-        this.errorKey = wholeTabErrorOf(error, { manualCard }, unanswered !== undefined);
+        const changed = owedChangedRefusal(error, detail);
+        paidMeanwhile ||= changed !== undefined;
+        this.errorKey = changed ?? wholeTabErrorOf(error, { manualCard }, unanswered !== undefined);
         if (cardMachineRefused(error)) this.#noteSetupRevision(undefined, true);
       }
     } finally {
@@ -8666,6 +8669,9 @@ export class TillApp extends LitElement {
     showRefusal: (id, refusal) => this.#showPresentedRefusal(id, refusal),
     rereadSetup: () => this.#noteSetupRevision(undefined, true),
     rereadBills: () => this.#rereadPartyBills(),
+    notRecorded: ({ session, visit }, words) => {
+      if (session === this.#operatorSession && visit === this.#orderVisit) this.errorKey = words;
+    },
   });
 
   /** Pay's reader card answered on the presented sheet `id`, while `here` holds. */
@@ -8686,8 +8692,8 @@ export class TillApp extends LitElement {
     id: number,
     bill: PartyBill,
     { readerId, simulationOutcome }: Extract<PresentedPayDetail, { method: "card" }>,
-  ): Promise<void> {
-    if (this.submitting) return;
+  ): Promise<boolean> {
+    if (this.submitting) return false;
     this.submitting = true;
     this.sendingTender = "card";
     this.errorKey = undefined;
@@ -8702,6 +8708,7 @@ export class TillApp extends LitElement {
       api !== this.api ||
       billId !== this.activeTabId;
     let ended: ReaderEnd = null;
+    let uncharged = false;
     try {
       if (
         !(await this.#tableDraftFlow.flush()) ||
@@ -8709,7 +8716,7 @@ export class TillApp extends LitElement {
         !(await this.#partyKitchenNote.flush()) ||
         left()
       )
-        return;
+        return false;
       const expectedEdit = this.#draftSync?.expectedEditFor(billId);
       if (expectedEdit == null) throw { code: "draft.out_of_date" };
       const request = {
@@ -8741,8 +8748,11 @@ export class TillApp extends LitElement {
           const open = await this.#openBillPaying("whole", this.#payLinesOnScreen());
           this.#offerShortCaptureSlip(open, ended.slipPaymentId);
         }
-      } else if (ended?.end === "reread") await this.#tableReads.loadPartyBills();
-      else if (ended?.end === "paid") {
+      } else if (ended?.end === "reread") {
+        // An earlier card on the bill may still have been charged.
+        uncharged = ended.uncharged === true && !this.#unknownCardOutcome.has(billId);
+        if (!uncharged) await this.#tableReads.loadPartyBills();
+      } else if (ended?.end === "paid") {
         this.result = ended.ticket;
         this.#showTicket(
           billId,
@@ -8767,6 +8777,7 @@ export class TillApp extends LitElement {
       await this.updateComplete;
       await this.#onReaderNotHeld("till-presented-pay-dialog", billId);
     }
+    return uncharged;
   }
 
   async #onBillPay(event: Event): Promise<void> {
@@ -9704,7 +9715,7 @@ export class TillApp extends LitElement {
         this.billPaying = {
           ...now,
           quote: replaceAllocation(quote, preview),
-          refusal: { code: "bill.allocation_changed" },
+          refusal: changedRefusal(asked.card?.entry === "manual"),
           busy: false,
         };
       else this.billPaying = { ...now, asked, preview, expectedEdit: paidEdit, busy };
@@ -10122,12 +10133,14 @@ export class TillApp extends LitElement {
         ? itemsAllocatedFrom(preview as AllocationPreview)
         : (preview as AllocationPreview);
       const quote = now.quote?.request.asked === asked ? now.quote : undefined;
+      // A card charged on another machine is not offered for confirmation at the new amount.
+      const confirms = quote === undefined && refusal.manualCard !== true;
       this.billPaying = {
         ...now,
-        asked: quote === undefined ? asked : null,
-        preview: quote === undefined ? fresh : null,
+        asked: confirms ? asked : null,
+        preview: confirms ? fresh : null,
         quote: quote === undefined ? now.quote : replaceAllocation(quote, fresh),
-        refusal: { code: refusal.code },
+        refusal: changedRefusal(refusal.manualCard === true),
         busy: false,
       };
     } else {

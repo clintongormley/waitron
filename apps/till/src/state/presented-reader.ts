@@ -21,13 +21,14 @@ export type ReaderAnswer = PayOutcome & { noPaymentTaken?: true };
 /**
  * What is left to do once Pay's reader card is answered: show the paid bill; show the bill read
  * again after a payment for less than it owed (`slipPaymentId` when Waitron prints its slip); read
- * the bill again after an answer saying it changed at the box; or say the device no longer holds
- * the reader. Null when Pay already shows the answer, or was left.
+ * the bill again after an answer saying it changed at the box (`uncharged` when the card just sent
+ * was refused for that and so never charged); or say the device no longer holds the reader. Null
+ * when Pay already shows the answer, or was left.
  */
 export type ReaderEnd =
   | { end: "paid"; ticket: TillSaleResult }
   | { end: "partial"; balance: BillBalance; slipPaymentId?: string }
-  | { end: "reread" }
+  | { end: "reread"; uncharged?: true }
   | { end: "reader_lost" }
   | null;
 
@@ -233,6 +234,7 @@ export async function answerReader(
               ? { code }
               : said,
     );
+    if (changed && !unknown) return { end: "reread", uncharged: true };
     return changed || isInvoiceChanged(error) || isPaymentsReceived(error)
       ? { end: "reread" }
       : null;

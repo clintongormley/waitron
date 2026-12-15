@@ -20,7 +20,7 @@ function hostFor(answer: Answer) {
     held: () => false,
     show: vi.fn(),
     start: vi.fn(),
-    payOnReader: vi.fn(async () => {}),
+    payOnReader: vi.fn(async () => false),
     payWhole: vi.fn(
       async (
         _tender: ConfirmPaymentDetail,
@@ -37,7 +37,8 @@ function hostFor(answer: Answer) {
     close: vi.fn(),
     showRefusal: vi.fn(),
     rereadSetup: vi.fn(),
-    rereadBills: vi.fn(),
+    rereadBills: vi.fn(async () => true),
+    notRecorded: vi.fn(),
   };
   return { host, handled };
 }
@@ -114,7 +115,58 @@ describe("paying the presented bill on a listed card machine", () => {
       amount: "42.00",
       externalRef: "OP-7",
       otherCardMachineId: "bbva",
+      owed: "42.00",
     });
     expect(host.close).toHaveBeenCalledExactlyOnceWith(1);
   });
+});
+
+describe("a payment refused because the bill owes another amount", () => {
+  const changed = { error: { code: "bill.allocation_changed", workingOrderId: "wo-1" } };
+  const placed = { ...bill, status: "placed" } as PartyBill;
+
+  it("leaves the sheet open on a bill read again as still owing", async () => {
+    const { host } = hostFor(changed);
+    await new PresentedTender({ ...host, bill: () => placed }).pay({ method: "manual" });
+    expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith(1, {
+      code: "bill.allocation_changed",
+      manualCard: true,
+    });
+    expect(host.close).not.toHaveBeenCalled();
+    expect(host.notRecorded).not.toHaveBeenCalled();
+  });
+
+  it("closes the sheet, saying so, when the bill cannot be read again", async () => {
+    const { host } = hostFor(changed);
+    host.rereadBills.mockResolvedValue(false);
+    await new PresentedTender({ ...host, bill: () => placed }).pay({
+      method: "cash",
+      tendered: "50.00",
+    });
+    expect(host.showRefusal).toHaveBeenCalledExactlyOnceWith(1, {
+      code: "bill.allocation_changed",
+    });
+    expect(host.close).toHaveBeenCalledExactlyOnceWith(1);
+    expect(host.notRecorded).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { refused: true, owing: false, closes: true },
+    { refused: true, owing: true, closes: false },
+    { refused: false, owing: false, closes: false },
+  ])(
+    "a reader card closes the sheet, saying so, only when refused for that on a bill owing nothing now: %j",
+    async ({ refused, owing, closes }) => {
+      const { host } = hostFor("paid");
+      host.payOnReader.mockResolvedValue(refused);
+      const shown = { ...placed, ...(owing ? {} : { status: "settled", outstanding: "0.00" }) };
+      const reader = { method: "card" } as const;
+      await new PresentedTender({ ...host, bill: () => shown as PartyBill }).pay(reader);
+      expect(host.rereadBills).toHaveBeenCalledTimes(refused ? 1 : 0);
+      expect(host.close.mock.calls).toEqual(closes ? [[1]] : []);
+      expect(host.notRecorded.mock.calls).toEqual(
+        closes ? [[expect.objectContaining({ id: 1 }), "tender.owed_changed"]] : [],
+      );
+    },
+  );
 });

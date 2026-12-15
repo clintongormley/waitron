@@ -1210,6 +1210,50 @@ describe("payments on a presented table bill", () => {
     });
     expect(fiscalRecordCount(billId)).toBe(1);
   });
+
+  /** One cash share of the whole bill, as Find a bill's Pay sends it for `applied`. */
+  const wholeCash = (billId: string, applied: string) =>
+    pay(billId, {
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "20.00",
+      applied,
+      tip: "0.00",
+    });
+
+  it("refuses cash for the whole bill at what it owed before another device took part of it, and writes nothing", async () => {
+    const billId = await tabWith("Cake");
+    expect((await request("POST", `/api/working-orders/${billId}/place`)).status).toBe(200);
+    expect((await contribute(billId, "5.00")).status).toBe(200);
+
+    const refused = await wholeCash(billId, "18.00");
+
+    expect(refused).toMatchObject({
+      status: 409,
+      json: {
+        code: "bill.allocation_changed",
+        params: { workingOrderId: billId, preview: { applied: "13.00" } },
+      },
+    });
+    expect(await paymentRows(billId)).toHaveLength(1);
+    expect(fiscalRecordCount(billId)).toBe(0);
+  });
+
+  it("refuses cash for the whole bill once another device has settled it, and writes nothing", async () => {
+    const billId = await tabWith("Cake");
+    expect((await request("POST", `/api/working-orders/${billId}/place`)).status).toBe(200);
+    expect((await contribute(billId, "18.00")).status).toBe(200);
+
+    const refused = await wholeCash(billId, "18.00");
+
+    expect(refused).toMatchObject({
+      status: 409,
+      json: { code: "working_order.not_open", params: { workingOrderId: billId } },
+    });
+    expect(await paymentRows(billId)).toHaveLength(1);
+    expect(fiscalRecordCount(billId)).toBe(1);
+  });
 });
 
 describe("a contribution (design §8 test 2)", () => {

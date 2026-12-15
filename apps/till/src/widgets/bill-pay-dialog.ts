@@ -154,7 +154,7 @@ import {
   type PayPrinter,
 } from "../state/pay-equipment.js";
 import type { CardProvider } from "./tender-pay.js";
-import type { PayRefusal } from "./pay-refusal.js";
+import { cardNotTaken, chargedOldAmount, type PayRefusal } from "./pay-refusal.js";
 import { CASH_PANEL, cashDraft, cashPay } from "./cash-pay.js";
 import {
   comparablePayment,
@@ -645,16 +645,13 @@ export class TillBillPayDialog extends LitElement {
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
     const wasPending = (changed.get("taken") as PayTaken | null | undefined)?.pending !== undefined;
     if (changed.has("refusal")) {
+      if (chargedOldAmount(this.refusal)) this.#retireTender();
       this.#feedback.newRefusal();
       if (this.refusal?.field === "otherCardMachineId") this.otherCardMachineId = undefined;
       // Quote again if Continue finds the cash short despite the screen's checked price.
       if (this.#cashScreen && cashShort(this.refusal) && cashQuote?.preview != null)
         this.#quoteKey = "";
-      if (
-        (this.#run.cardInProgress || wasPending) &&
-        (this.refusal?.code === "declined" || this.refusal?.code === "payment_failed")
-      )
-        this.#endRun();
+      if ((this.#run.cardInProgress || wasPending) && cardNotTaken(this.refusal)) this.#endRun();
     }
     if (changed.has("taken") && this.taken?.settled === true)
       this.#run.received(changed.get("taken") as PayTaken, this.#printer());

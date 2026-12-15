@@ -52,12 +52,14 @@ const partPaid = (outstanding = "60.52") =>
 const subtract = (total: string, part: string) => subtractDecimal(decimal(total), decimal(part));
 
 /** A box whose bill is `balance` when the payment is sent, refusing an `applied` other than what it
- * owes as the real one does (`confirmAllocation`). Its first `lost` payments never reach it. */
+ * owes as the real one does (`confirmAllocation`). Its first `lost` payments never reach it. With
+ * `settledFirst`, another till settles the bill before each payment arrives. */
 function boxClient(
   balance: BillBalance,
   posted: Record<string, unknown>[],
   read: string[] = [],
   lost = 0,
+  settledFirst = false,
 ): TillClient {
   const boxOwes = balance.outstanding;
   let unreached = lost;
@@ -66,6 +68,11 @@ function boxClient(
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
       posted.push(body);
       if (unreached-- > 0) throw new TypeError("Failed to fetch");
+      if (settledFirst)
+        return Response.json(
+          { error: { code: "working_order.not_open", params: { workingOrderId: id } } },
+          { status: 409 },
+        );
       if (body.applied !== boxOwes)
         return Response.json(
           { code: "bill.allocation_changed", workingOrderId: id },
@@ -243,6 +250,21 @@ it.each([
 
     expect(posted).toEqual([]);
     expect(read).toEqual([`/api/working-orders/${id}/payments`]);
+    expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t(refusal));
+  },
+);
+
+it.each([
+  ["cash", "90", "tender.owed_changed"],
+  ["the hand-keyed card", "card", "tender.owed_changed_manual_card"],
+] as const)(
+  "%s says the payment was not recorded when the box refuses it because the bill was just settled elsewhere",
+  async (_name, tendered, refusal) => {
+    const posted: Record<string, unknown>[] = [];
+    const client = boxClient(partPaid("60.52"), posted, [], 0, true);
+    const { el } = await payAtCounter("60.52", client, tendered);
+
+    expect(posted).toHaveLength(1);
     expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t(refusal));
   },
 );

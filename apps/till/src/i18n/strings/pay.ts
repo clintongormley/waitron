@@ -499,10 +499,9 @@ export const catalanPay = {
   "tender.outside_other": "Cobrat fora de Waitron",
   "tender.outside_source": "On s’ha cobrat amb targeta (opcional)",
   "tender.outside_sumup": "Aquest compte de SumUp",
-  "tender.owed_changed":
-    "No s’ha registrat el pagament: l’import pendent de la comanda ha canviat.",
+  "tender.owed_changed": "No s’ha registrat el pagament: el compte ha canviat durant el cobrament.",
   "tender.owed_changed_manual_card":
-    "No s’ha registrat el pagament: l’import pendent de la comanda ha canviat. Si ja s’ha cobrat al datàfon, el cobrament continua vigent.",
+    "No s’ha registrat el pagament: el compte ha canviat durant el cobrament. Si ja s’ha cobrat al datàfon, el cobrament continua vigent.",
   "tender.owed_read_failed": "No s’ha pogut comprovar l’import pendent. No s’ha cobrat res.",
   "tender.tip_not_recorded":
     "El compte no admet propina. Si ja s’ha cobrat al datàfon, el cobrament continua vigent.",

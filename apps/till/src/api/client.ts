@@ -127,6 +127,12 @@ export function wholeBillSendUnanswered(error: unknown): boolean {
   );
 }
 
+/** The box looks for a payment under the submission sent before it answers either. */
+function nothingLeftToPay(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "working_order.not_open" || code === "bill.nothing_outstanding";
+}
+
 /** An aborted read only says we stopped waiting. The router's refusal means it sent nothing. */
 export function isBoxUnreachable(error: unknown): boolean {
   return error instanceof TypeError || (isRecord(error) && error.code === NO_BOX_ANSWERING);
@@ -184,6 +190,8 @@ export class TillApi extends FindBillApi {
       /** The answers about changed dishes the request carried: a later send without any repeats it. */
       answers: string | undefined;
       needsZoneAnswer?: true;
+      /** It took the place of another send that got no answer, which may have settled the bill. */
+      replaced: boolean;
       request: BillPaymentRequest | CounterPaymentRequest;
     }
   >();
@@ -726,6 +734,7 @@ export class TillApi extends FindBillApi {
       key,
       agreed,
       answers: "basket" in request ? answersKey(request.basket.changedDishDiscounts) : undefined,
+      replaced: matched === undefined ? pending !== undefined : matched.replaced,
       request,
     };
     options.onSubmission?.(request.submissionId);
@@ -745,6 +754,12 @@ export class TillApi extends FindBillApi {
         throw new TypeError("The payment response could not be read", { cause: error });
       }
       const refusal = error as { code?: string; status?: number; field?: string };
+      const changed = options.owed !== undefined && nothingLeftToPay(error);
+      if (changed && sent.replaced) {
+        const balance = await this.getBillBalance(id);
+        if (balance.status === "settled")
+          return { outcome: "settled", balance, invoice: await this.getFiledTicket(id) };
+      }
       if (wholeBillSendUnanswered(error)) this.#unansweredWholeBills.set(id, sent);
       else if (basket !== undefined && refusal.code === "service_zone.closed")
         this.#unansweredWholeBills.set(id, { ...sent, needsZoneAnswer: true });
@@ -759,6 +774,7 @@ export class TillApi extends FindBillApi {
         refusal.field === "tendered"
       )
         throw { code: "sale.tender_shortfall", workingOrderId: id };
+      if (changed) throw { code: "bill.allocation_changed", workingOrderId: id };
       throw error;
     }
   }

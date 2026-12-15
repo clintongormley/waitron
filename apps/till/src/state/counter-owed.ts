@@ -65,9 +65,14 @@ export function owedFrom(read: OwedReader, orderId: string): Promise<Owed> {
     .catch(() => ({ refusal: "tender.owed_read_failed" as const }));
 }
 
-/** What is owed changed between the press and the payment's send. */
+/** What is said of a payment not recorded because the bill owes another amount. */
+export function owedChangedWords(tender: Pick<Tender, "method">): StringKey {
+  return tender.method === "card" ? "tender.owed_changed_manual_card" : "tender.owed_changed";
+}
+
+/** The bill owes another amount than when the payment was pressed. */
 export function owedChangedRefusal(error: unknown, tender: Tender): StringKey | undefined {
   if ((error as { code?: unknown } | undefined)?.code !== "bill.allocation_changed")
     return undefined;
-  return tender.method === "card" ? "tender.owed_changed_manual_card" : "tender.owed_changed";
+  return owedChangedWords(tender);
 }

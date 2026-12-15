@@ -527,10 +527,9 @@ export const galicianPay = {
   "tender.outside_other": "Pagado fóra de Waitron",
   "tender.outside_source": "Tarxeta cobrada en (opcional)",
   "tender.outside_sumup": "Esta conta de SumUp",
-  "tender.owed_changed":
-    "Non se rexistrou o pagamento. O importe pendente cambiou antes de envialo.",
+  "tender.owed_changed": "Non se rexistrou o pagamento: a conta cambiou mentres cobrabas.",
   "tender.owed_changed_manual_card":
-    "Non se rexistrou o pagamento. O importe pendente cambiou antes de envialo. Calquera cobramento feito no datáfono segue sendo válido.",
+    "Non se rexistrou o pagamento: a conta cambiou mentres cobrabas. Calquera cobramento feito no datáfono segue sendo válido.",
   "tender.owed_read_failed": "Non se puido comprobar o que queda por pagar. Non se cobrou nada.",
   "tender.tip_not_recorded":
     "Esta conta non admite propinas. Calquera cobramento feito no datáfono segue sendo válido.",

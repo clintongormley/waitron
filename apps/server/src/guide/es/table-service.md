@@ -146,8 +146,9 @@ dispositivo no tiene lector. Elige el datáfono e introduce en él el importe in
 Si acepta el cobro, indica el número de operación del resguardo si lo tienes y pulsa
 **Cobro aceptado**. Si lo rechaza, pulsa **Cobro rechazado** para volver a Cobrar. Si el cobro
 se hizo pero Waitron no pudo registrarlo, guarda el resguardo del datáfono y no vuelvas a
-cobrar al cliente. Si la cuenta cambia y tienes que decidir si el cliente quiere su propio
-ticket, vuelve a Cobrar y responde antes de registrar el cobro.
+cobrar al cliente. Si la cuenta ha cambiado entretanto, Waitron no registra nada y te avisa; un
+cobro ya hecho en el datáfono no se anula. Si la cuenta cambia y tienes que decidir si el cliente
+quiere su propio ticket, vuelve a Cobrar y responde antes de registrar el cobro.
 
 Si el local acepta propinas, introduce la propina en **Cobrar** en la mesa o en el mostrador
 antes de elegir el datáfono para incluirla en el importe.
@@ -1847,7 +1848,9 @@ conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás**, el botón Atrás del navegador o
 Esc te devuelven a **Cobrar** al momento y no cobran nada. En **Buscar cuenta**, **Cobrar** en una cuenta con importe
 pendiente abre **Cobrar** con lo que queda por pagar, con las mismas formas de pago que una cuenta
-ya presentada. Allí, **Atrás** o el botón Atrás del navegador retrocede pantalla a pantalla hasta la cuenta y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
+ya presentada. Allí, **Atrás** o el botón Atrás del navegador retrocede pantalla a pantalla hasta la cuenta y no cobra nada.
+Si una cuenta abierta de cualquiera de estas dos formas se ha pagado entretanto en otro dispositivo,
+**Efectivo** no cobra nada: **Cobrar** se cierra y avisa de que el pago no se ha registrado. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás**, el botón Atrás
 del navegador o Esc vuelve al pedido al momento y no cobra nada.
 

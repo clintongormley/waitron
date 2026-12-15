@@ -2164,7 +2164,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
       const original = structuredClone(send.mock.calls[0]);
       expect(original).toEqual([
         "wo-4",
-        { method: "card", amount: "120.00", externalRef: "original" },
+        { method: "card", amount: "120.00", externalRef: "original", owed: "120.00" },
         undefined,
         { billId: "wo-4", editorVersion: 7, draftId: null, draftRevision: null },
         null,
@@ -2894,6 +2894,75 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(sent()[1]).toMatchObject({ applied: "100.00", tip: "0.00", tendered: "120" });
     expect(sent()[1]!.submissionId).not.toBe(sent()[0]!.submissionId);
   });
+
+  const keyedCard = (charged: string) => ({
+    kind: "allocated",
+    applied: charged,
+    tip: "0.00",
+    change: null,
+    charged,
+  });
+  const changedTo80 = () => ({
+    code: "bill.allocation_changed",
+    status: 409,
+    preview: keyedCard("80.00"),
+  });
+
+  it.each([
+    { when: "by the box's check of the press", taken: false },
+    { when: "by the box taking it" },
+    { when: "when sent again after no answer", unanswered: true },
+    { when: "when sent again from Pay opened again", unanswered: true, reopened: true },
+  ])(
+    "Other card machine refused because the bill changed, $when, returns to Pay saying a charge on the terminal still stands, and forgets the operation number",
+    async ({ unanswered = false, reopened = false, taken = true }) => {
+      let owed = "120.00";
+      let lost = unanswered;
+      const previewBillPayment = vi.fn(async () => keyedCard(owed));
+      const getBillBalance = vi.fn(async () =>
+        owed === "120.00" ? balanceOf() : balanceOf({ received: "40.00", outstanding: owed }),
+      );
+      const takeBillPayment = vi.fn(async () => {
+        if (lost) throw new TypeError("Failed to fetch");
+        owed = "80.00";
+        throw changedTo80();
+      });
+      const { el } = await mountApp({ previewBillPayment, getBillBalance, takeBillPayment });
+      await openTable(el);
+      await openDialog(el, "rest");
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+      await press(el, "[data-quiet-pay-manual]");
+      await type(el, "externalRef", "op-7");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      if (!taken) owed = "80.00";
+      await press(el, "[data-pay-continue]");
+      if (unanswered) {
+        await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10_000 }).toBe(true);
+        if (reopened) {
+          await closeBillPay(el);
+          await openDialog(el, "rest");
+          expect(dialog(el)!.confirmationLocked).toBe(true);
+        }
+        lost = false;
+        await press(el, "[data-pay-confirm]");
+      }
+
+      await expect
+        .poll(() => inDialog(el, "wt-form-actions")?.error)
+        .toBe(t("tender.owed_changed_manual_card"));
+      expect(takeBillPayment.mock.calls.length > 0).toBe(taken);
+      expect(inDialog(el, "[name=externalRef]")).toBeNull();
+      expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+      const manual = inDialog(el, "[data-quiet-pay-manual]")!;
+      if (!reopened)
+        await expect.poll(() => manual.shadowRoot!.activeElement?.localName).toBe("button");
+
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+      await press(el, "[data-quiet-pay-manual]");
+      await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
+      expect(inDialog(el, "[name=externalRef]")).toHaveProperty("value", "");
+    },
+  );
 
   it("shows a refusal above the action and reads the balance again", async () => {
     let leftElsewhere = false;

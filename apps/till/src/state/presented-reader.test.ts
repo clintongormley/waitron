@@ -261,7 +261,11 @@ describe("answerReader", () => {
   });
 
   it.each([
-    ["bill.allocation_changed", { code: "bill.allocation_changed" }, { end: "reread" }],
+    [
+      "bill.allocation_changed",
+      { code: "bill.allocation_changed" },
+      { end: "reread", uncharged: true },
+    ],
     ["invoice.choice_changed", { code: "invoice.choice_changed" }, { end: "reread" }],
     ["bill.payments_received", "bill.pay_with_bill_payments", { end: "reread" }],
     ["device.forbidden_action", "card_reader.not_set_up", null],
@@ -272,6 +276,16 @@ describe("answerReader", () => {
     expect(await answerReader(host, onBill, false, sending(refusal, true))).toEqual(ended);
     expect(host.refuse).toHaveBeenCalledExactlyOnceWith(said);
     expect(host.cardOutcome).not.toHaveBeenCalled();
+  });
+
+  it("a refusal that the bill changed is not said to have charged no card while a send's outcome is unknown", async () => {
+    const host = hostOf({ sendEnded: vi.fn(() => true) });
+    const refusal = { code: "bill.allocation_changed" };
+
+    const ended = await answerReader(host, onBill, false, sending(refusal, true));
+
+    expect(ended).toEqual({ end: "reread" });
+    expect(host.refuse).toHaveBeenCalledExactlyOnceWith("sale.unconfirmed");
   });
 
   it("a reader the device no longer holds ends Pay's send saying nothing", async () => {

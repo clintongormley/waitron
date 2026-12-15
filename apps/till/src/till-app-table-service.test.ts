@@ -3477,7 +3477,7 @@ describe("till-app table ordering: what Pay sends", () => {
     expect(api.recordSale).not.toHaveBeenCalled();
     const call = vi.mocked(api.collectOrder).mock.calls[0]!;
     expect(call[0]).toBe("wo-7");
-    expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
+    expect(call[1]).toStrictEqual({ method: "cash", amount: "5", owed: "3.00" });
   });
 
   it("a bill with a full invoice sends its shown invoice with the payment", async () => {
