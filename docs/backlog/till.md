@@ -2392,8 +2392,8 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [live device zones plan](../superpowers/plans/2026-12-14-f-split-till-device-zones.md),
 [department transfers plan](../superpowers/plans/2026-12-14-f-split-till-department-transfers.md),
 [Table Order top bar and bill navigation plan](../superpowers/plans/2026-12-15-f-split-table-order-top-bar.md),
-[held Counter orders and dining switches plan](../superpowers/plans/2026-12-15-f-split-held-counter-orders.md), and
-[table order reads plan](../superpowers/plans/2026-12-15-f-split-table-reads.md),
+[held Counter orders and dining switches plan](../superpowers/plans/2026-12-15-f-split-held-counter-orders.md),
+[table order reads plan](../superpowers/plans/2026-12-15-f-split-table-reads.md), and
 [Table Order draft controls plan](../superpowers/plans/2026-12-15-f-split-table-draft-controls.md).
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
