@@ -6,9 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { hashPassword } from "@waitron/identity";
+import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { mountAdministratorChoice, renderEnvironmentSection } from "./recovery-administrator.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-page.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -155,3 +158,26 @@ it("places the shared missing-password wording below the marked field", () => {
   expect(section).toContain('aria-describedby="environment-password-error"');
   expect(section).toContain('<p id="environment-password-error">Password is missing.</p>');
 });
+
+it.each(["en-GB", "es-ES"] as const)(
+  "marks a missing or wrong password beside the field alone, and draws a failed request above the buttons, in %s",
+  (locale) => {
+    const shared = START_AGAIN_PAGE_WORDS[locale];
+    const draw = (kind: "passwordMissing" | "wrongPassword" | "notFinished") =>
+      renderEnvironmentSection({ locale, secure: true, message: { kind } });
+    for (const [kind, sentence] of [
+      ["passwordMissing", WAITING_PAGE_WORDS[locale].carryOn.passwordMissing],
+      ["wrongPassword", ENVIRONMENT_RECOVERY_WORDS[locale].wrong],
+    ] as const) {
+      const html = draw(kind);
+      expect(html).toContain(`<p id="environment-password-error">${escapeHtml(sentence)}</p>`);
+      expect(html).toMatch(
+        /<input type="password"[^>]* aria-invalid="true" aria-describedby="environment-password-error">/,
+      );
+      expect(html).not.toContain('role="alert"');
+    }
+    const failed = draw("notFinished");
+    expect(failed).toContain(`${formLine(shared.notFinished)}\n<p class="recovery-actions"><button`);
+    expect(failed).not.toContain("aria-invalid");
+  },
+);

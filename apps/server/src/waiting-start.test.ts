@@ -1239,6 +1239,28 @@ describe("the waiting start", () => {
       }
     });
 
+    it("the sign-in of a box stopped by a person marks its missing field and draws no line above the buttons", async () => {
+      await h.waiting.server.close();
+      h = harness(() => new Promise(() => {}), {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: {
+          db: suite.db,
+          credentialKeyRing: TOTP_KEY_RING,
+          modules: [],
+          shutdown: async () => {},
+        },
+      });
+      const answer = await post({ email: ADMIN.email, password: "", decision: "carry" });
+      expect(answer.status).toBe(400);
+      const html = await answer.text();
+      expect(html).toMatch(
+        /id="carry-on-password"[^>]* aria-describedby="carry-on-password-error"/,
+      );
+      expect(html).toContain('<p id="carry-on-password-error">');
+      expect(html).not.toContain('role="alert"');
+    });
+
     const recordSuccessor = async (successorIsMain = false) => {
       await holdChart(successorIsMain);
       await withNodeTransaction(suite.node, (tx) =>

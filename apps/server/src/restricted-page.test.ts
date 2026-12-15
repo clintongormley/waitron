@@ -1343,6 +1343,7 @@ describe("the restricted page's download section", () => {
         `<p id="old-box-data-totp-error">${escapeHtml(DOWNLOAD[locale].totpRequired)}</p>`,
         "<button",
       ]);
+      expect(markup(drawn)).not.toContain('role="alert"');
       expect(drawn).toMatch(
         /<input type="text" id="old-box-data-totp" name="totp"[^>]* required autofocus aria-invalid="true" aria-describedby="old-box-data-totp-error">/,
       );
@@ -1402,6 +1403,7 @@ describe("the restricted page's download section", () => {
       );
       expect(emailGone).not.toContain("old-box-data-password-error");
       expect(emailGone).not.toContain('id="old-box-data-message"');
+      expect(markup(emailGone)).not.toContain('role="alert"');
       const passwordGone = section(
         (
           await answer(header, {
@@ -1418,6 +1420,7 @@ describe("the restricted page's download section", () => {
       expect(passwordGone).not.toContain("old-box-data-email-error");
       expect(passwordGone).not.toContain('id="old-box-data-message"');
       expect(passwordGone).toContain('value="owner@example.test"');
+      expect(markup(passwordGone)).not.toContain('role="alert"');
     },
   );
 });

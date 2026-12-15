@@ -256,7 +256,7 @@ async function readView(
   };
 }
 
-/** What the download form shows after a refusal: fields marked beside them, the bottom line. */
+/** What the download form shows after a refusal: a field marked beside it, or the bottom line. */
 function downloadMessages(
   download: OldBoxDownloadState | undefined,
   words: RestrictedDownloadWords,
