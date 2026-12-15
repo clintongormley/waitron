@@ -21,7 +21,10 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
-import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -31,6 +34,7 @@ import { AccessRoleAddress, accessRoleHref } from "./access-role-address.js";
 import { dashboardPath } from "../navigation.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { guideHref } from "../help-guide.js";
+import { listNameBadgeStyles, listNameWithBadge } from "../widgets/list-name-badge.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import {
   dashboardReadError,
@@ -52,7 +56,7 @@ const areas: PermissionArea[] = ["sales", "reports", "people", "venue"];
 
 function roleBadge(qualifier?: string) {
   return qualifier
-    ? html`<wt-lozenge part="role-badge" tone="neutral">${qualifier}</wt-lozenge>`
+    ? html`<wt-lozenge part="row-badge" tone="neutral">${qualifier}</wt-lozenge>`
     : nothing;
 }
 
@@ -64,6 +68,7 @@ export class AccessRolesScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     dashboardReadNoticeStyles,
+    listNameBadgeStyles,
     css`
       :host {
         display: block;
@@ -81,18 +86,6 @@ export class AccessRolesScreen extends LitElement {
       }
       .staff-roles {
         margin: 0 0 var(--wt-space-4);
-      }
-      wt-data-table::part(role-name-cell) {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: var(--wt-space-2);
-      }
-      wt-data-table::part(role-name) {
-        overflow-wrap: anywhere;
-      }
-      wt-data-table::part(role-badge) {
-        margin-block: calc(-1 * var(--wt-space-1));
       }
       a {
         color: var(--wt-color-primary-text);
@@ -548,9 +541,7 @@ export class AccessRolesScreen extends LitElement {
         label: t("access_roles.name"),
         cell: (role) => {
           const { name, qualifier } = accessRoleNameParts(role, this.roles);
-          return html`<span part="role-name-cell"
-            ><span part="role-name">${name}</span>${roleBadge(qualifier)}</span
-          >`;
+          return listNameWithBadge(html`<span part="name">${name}</span>`, roleBadge(qualifier));
         },
         searchValue: (role) => accessRoleName(role, this.roles),
         sortValue: (role) => accessRoleName(role, this.roles),
@@ -847,8 +838,13 @@ export class AccessRolesScreen extends LitElement {
                 const { name, qualifier } = accessRoleNameParts(role, this.roles);
                 return {
                   title: name,
-                  detail: html`${roleBadge(qualifier)}
-                  ${phoneRowLabelled(t("access_roles.people"), String(role.holderCount))}`,
+                  detail: phoneRowJoined(
+                    [
+                      roleBadge(qualifier),
+                      phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
+                    ],
+                    " · ",
+                  ),
                 };
               }}
               .rowKey=${(role: AccessRole) => role.id}

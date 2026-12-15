@@ -98,7 +98,7 @@ it.each([390, 1440])("marks the clashing built-in role with a badge at %i px", a
   await expect.poll(() => table.hasAttribute("phone-rows")).toBe(phone);
   const root = table.shadowRoot!;
   const row = root.querySelector('[data-row-key="staff"]')!;
-  const title = row.querySelector(phone ? '[part="phone-row-title"]' : '[part="role-name"]');
+  const title = row.querySelector(phone ? '[part="phone-row-title"]' : '[part="name"]');
   const badge = row.querySelector("wt-lozenge");
   expect(badge?.textContent?.trim()).toBe("Integrat");
   expect(badge?.getAttribute("tone")).toBe("neutral");
@@ -108,8 +108,11 @@ it.each([390, 1440])("marks the clashing built-in role with a badge at %i px", a
   if (phone) {
     expect(badgeBox.top).toBeGreaterThan(titleBox.top);
     expect(badgeBox.left).toBe(titleBox.left);
-    expect(badge?.parentElement?.textContent).toMatch(/Integrat.*Persones:\s*3/s);
+    expect(badge?.parentElement?.textContent).toMatch(/Integrat\s*·\s*Persones:\s*3/);
   } else {
+    const cell = title!.closest("td");
+    expect(badge!.closest("td")).toBe(cell);
+    expect(cell!.textContent?.replace(/\s+/g, " ").trim()).toBe("Personal Integrat");
     expect(badgeBox.left).toBeGreaterThan(titleBox.right);
     expect(badgeBox.top).toBeLessThan(titleBox.bottom);
   }
