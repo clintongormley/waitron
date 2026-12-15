@@ -83,13 +83,16 @@ async function flush(el: PaymentsScreen): Promise<void> {
   await el.updateComplete;
 }
 
-async function mount(api = stubApi(), canManageHardware = true): Promise<PaymentsScreen> {
+async function mount(
+  api = stubApi(),
+  props: Partial<PaymentsScreen> = {},
+): Promise<PaymentsScreen> {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,
     request: vi.fn() as unknown as PaymentsScreen["request"],
     panels: [],
     surface: "checks",
-    canManageHardware,
+    ...props,
   });
   await flush(el);
   return el;
@@ -1365,8 +1368,19 @@ describe("a failed read of one of the lists on Check card payments", () => {
   it("does not draw the heading of an unreachable list this person may not see", async () => {
     const el = await mount(
       listsApi(Object.fromEntries(LISTS.map(({ read }) => [read, [UNREACHABLE]] as const))),
-      false,
+      { canManageHardware: false },
     );
+    expect(headed(el, "Refunds")).toBe(true);
+    expect(headed(el, "Bill payments")).toBe(false);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(false);
+  });
+
+  it("drops the headings of an unreachable list and a list with rows when this person loses the right to see them", async () => {
+    const el = await mount(listsApi({ listStuckBillPayments: [UNREACHABLE] }));
+    expect(headed(el, "Bill payments")).toBe(true);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(true);
+    el.canManageHardware = false;
+    await flush(el);
     expect(headed(el, "Refunds")).toBe(true);
     expect(headed(el, "Bill payments")).toBe(false);
     expect(headed(el, "Held: paid out at a different amount")).toBe(false);

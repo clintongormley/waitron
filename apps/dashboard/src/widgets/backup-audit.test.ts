@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import type { LitElement } from "lit";
 import type { WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -332,13 +332,19 @@ it("draws grey shapes until the day's comparison is read, also after picking ano
 it.each([390, 1280])(
   "puts a later failed read's panel in the page, between Refresh comparison and the greyed comparison it keeps, at %i",
   async (width) => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
     await page.viewport(width, 900);
     const getBackupAudit = vi
       .fn()
       .mockResolvedValueOnce(result)
-      .mockRejectedValue({ code: "connection.failed" });
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(result);
     const api = { getBackupAudit } as unknown as DashboardApi;
-    const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+    const { el, host } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+    const title = document.createElement("h1");
+    host.prepend(title);
     await expect.poll(() => el.shadowRoot!.querySelector("h3")).toBeTruthy();
     const heading = el.shadowRoot!.querySelector("h3");
     const kept = el.shadowRoot!.querySelector(".read-kept-content")!;
@@ -365,6 +371,12 @@ it.each([390, 1280])(
       el.shadowRoot!.querySelector<HTMLElement & { loading: boolean }>("[data-first-read-retry]")!;
     await expect.poll(() => retry().loading).toBe(false);
     expect(el.shadowRoot!.activeElement).toBe(retry());
+
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(retry).toBeNull();
+    await expect.poll(() => document.activeElement).toBe(title);
+    expect(el.shadowRoot!.querySelector("h3")).toBe(heading);
+    expect(getComputedStyle(kept).opacity).toBe("1");
   },
 );
 
