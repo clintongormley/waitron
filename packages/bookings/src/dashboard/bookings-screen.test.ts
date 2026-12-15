@@ -202,8 +202,8 @@ describe("bookings-screen", () => {
     await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     await expect.poll(() => form(el).open).toBe(false);
     await page.getByRole("link", { name: `${t("action.edit")}: Morgan`, exact: true }).click();
-    await expect.poll(() => form(el).booking?.id).toBe("bk-late");
-    expect(form(el).open).toBe(true);
+    await expect.poll(() => form(el).open).toBe(true);
+    expect(form(el).booking?.id).toBe("bk-late");
   });
 
   it.each([
