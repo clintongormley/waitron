@@ -12,6 +12,14 @@ import { createRecoveryEntry, recoveryBinding } from "./recovery-allocation.js";
 import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
+/** The fiscal module's own words for the countdown; an import would typecheck its sources here. */
+const [restoreWaitWords] = Object.values(
+  import.meta.glob<Record<"en" | "es", { continuesIn: string }>>(
+    "../../../../packages/fiscal-verifactu/src/setup/recovery-hour-words.ts",
+    { eager: true, import: "restoreWaitWords" },
+  ),
+);
+
 const SOURCE_ID = "a1b2c3d4".repeat(8);
 const CREATED = new Date(2026, 11, 10, 7, 51).toISOString();
 
@@ -81,6 +89,12 @@ function closingAsks(): boolean {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   return event.defaultPrevented;
+}
+
+/** The Spanish catalogue's words for `key`, which must differ from the English. */
+function spanish(key: StringKey): string {
+  expect(es[key], key).not.toBe(en[key]);
+  return es[key];
 }
 
 function errorUnder(input: HTMLInputElement): string | undefined {
@@ -245,7 +259,7 @@ it("is in the page's language", async () => {
   setLocale("es-ES");
   const { el } = await mount();
   expect(text(q(el, "h1"))).toBe(t("restore.review.heading"));
-  expect(text(q(el, "h1"))).toBe("¿Restaurar esta copia de seguridad?");
+  expect(text(q(el, "h1"))).toBe(spanish("restore.review.heading"));
 });
 
 it("ticking marks the page unsaved, and discarding clears the ticks", async () => {
@@ -517,8 +531,10 @@ it("the waiting page keeps counting when the language changes", async () => {
   vi.advanceTimersByTime(10_000);
   await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:22"));
   expect(entryOf(el)).toBe(entry);
-  expect(text(q(el, "h1"))).toBe("Preparando la restauración");
-  expect(text(entry!.shadowRoot)).toContain("La restauración empieza sola en");
+  expect(text(q(el, "h1"))).toBe(spanish("restore.wait.heading"));
+  const { en: english, es: translated } = restoreWaitWords!;
+  expect(translated.continuesIn).not.toBe(english.continuesIn);
+  expect(text(entry!.shadowRoot)).toContain(translated.continuesIn);
   expect(buttons(el)).toEqual(["Cancelar"]);
   expect(prepare).toHaveBeenCalledTimes(sent);
 });
