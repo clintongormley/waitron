@@ -739,8 +739,9 @@ you entered. It checks a chosen dish against its guest’s allergies.
 to review your choices or **Send anyway** to confirm the order. Check ingredients yourself when the
 till marks a dish or extra **Not reviewed**.
 
-Later sends show the new dishes. To edit the answer, tap **Change** beside it or tap the table name
-and choose **Allergies**. Choose a guest to edit their details and dishes, including dishes already
+Later sends show the new dishes. Use **Back** beside the first guest’s heading to review the saved
+allergies. To edit the answer from the table, tap **Change** beside it or tap the table name and
+choose **Allergies**. Choose a guest to edit their details and dishes, including dishes already
 sent. You can also remove a guest. When you remove the last guest, the **Allergies** answer stays
 until you change it.
 

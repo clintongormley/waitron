@@ -787,7 +787,7 @@ export class TillPartyAllergyDialog extends LitElement {
     const back = guests
       ? !checking || (this.editingGuest ?? 0) > 0
       : picking &&
-        (editing || this.dishGuest > 0 || (!this.#baseline.guests.length && !this.staged));
+        (!checking || this.dishGuest > 0 || (!this.#baseline.guests.length && !this.staged));
     const backLabel = back
       ? t("allergy.back")
       : this.page === "editor"

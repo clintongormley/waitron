@@ -800,8 +800,9 @@ En **Alerta de alergia** aparecen los platos cuyos ingredientes o extras coincid
 Elige **Atrás** para revisar tus elecciones o **Enviar de todos modos** para confirmar el pedido.
 Comprueba los ingredientes por tu cuenta si un plato o un extra figura como **Sin revisar**.
 
-Los siguientes envíos muestran los platos nuevos. Para editar la respuesta, toca **Cambiar** junto
-a ella o toca el nombre de la mesa y elige **Alergias**. Elige a una persona para cambiar sus datos
+Los siguientes envíos muestran los platos nuevos. Pulsa **Atrás** junto al encabezado de la primera
+persona para revisar las alergias guardadas. Para editar la respuesta desde la mesa, toca **Cambiar**
+junto a ella o toca el nombre de la mesa y elige **Alergias**. Elige a una persona para cambiar sus datos
 y sus platos, incluidos los que ya has enviado. También puedes eliminar a una persona. Al eliminar
 la última, la respuesta sigue siendo **Alergias** hasta que la cambies.
 

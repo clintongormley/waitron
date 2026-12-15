@@ -67,10 +67,16 @@ export const allergyStepStyles = css`
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  .guest > [data-delete] {
+    justify-self: start;
+  }
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-2);
+  }
+  .muted + .actions {
+    margin-block-start: var(--wt-space-2);
   }
   .muted {
     color: var(--wt-color-text-muted);
@@ -86,6 +92,7 @@ export const allergyStepStyles = css`
   }
   wt-choice-tile[data-dish]::part(button) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1));
+    padding-block: calc(var(--wt-space-3) - var(--wt-choice-border-width));
     font-size: var(--wt-font-size-md);
   }
   .nutrition-marks {
@@ -125,6 +132,9 @@ export const allergyStepStyles = css`
   .alert-title {
     color: var(--wt-color-danger);
   }
+  .contains {
+    font-size: var(--wt-font-size-md);
+  }
   .alert-title [data-danger-icon] {
     flex: none;
     inline-size: var(--wt-font-size-lg);
@@ -135,8 +145,8 @@ export const allergyStepStyles = css`
     gap: var(--wt-space-2);
     align-items: center;
     margin: 0;
-    padding: var(--wt-space-2) var(--wt-space-5);
-    font-size: var(--wt-font-size-lg);
+    padding: var(--wt-space-2) calc(var(--wt-space-5) - var(--wt-space-1));
+    font-size: var(--wt-font-size-xl);
   }
 `;
 
@@ -157,8 +167,10 @@ function containsList(allergens: ProductAllergens, codes: string[]) {
 
 function marks(allergens: ProductAllergens | null) {
   if (allergens === null) return html`<span>${t("allergy.unknown")}</span>`;
+  const icons = allergenIcons(allergens, currentLocale());
+  if (!icons.length) return nothing;
   return html`<span class="nutrition-marks"
-    >${allergenIcons(allergens, currentLocale()).map(
+    >${icons.map(
       ({ icon, name }) =>
         html`<wt-icon name=${icon} role="img" aria-label=${name} title=${name}></wt-icon>`,
     )}</span

@@ -252,6 +252,20 @@ describe("A669 refreshed editor recovery", () => {
     expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="0:0"]')!.selected).toBe(true);
   });
 
+  it("goes back to the saved guest form from the first dish page of a later send", async () => {
+    const el = await mount("allergies");
+    const result = confirmations(el);
+    await click(el, '[data-tick="0:1"]');
+
+    await expect.element(page.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+    await headingBack(el);
+    expect(el.shadowRoot!.querySelector<WtInput>("wt-input")?.value).toBe("Blue shirt");
+    await click(el, "[data-primary]");
+
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="0:1"]')?.selected).toBe(true);
+    expect(result).toHaveLength(0);
+  });
+
   it("closes a guest's deletion with the on-save line as a plain note", async () => {
     const el = await mount("allergies", "edit");
     await click(el, '[data-delete="0"]');
@@ -686,6 +700,12 @@ describe("A669 allergy dialog", () => {
     await click(el, '[data-tick="0:0"]');
     await headingBack(el);
     await headingBack(el);
+    await measured();
+    const remove = el.shadowRoot!.querySelector('[data-delete="0"]')!.getBoundingClientRect();
+    const note = el.shadowRoot!.querySelector("wt-textarea")!.getBoundingClientRect();
+    expect(remove.left).toBeCloseTo(note.left);
+    expect(remove.width).toBeLessThan(note.width / 2);
+    expect(remove.top - note.bottom).toBeGreaterThanOrEqual(8);
     await click(el, '[data-delete="0"]');
     await expect.element(page.getByText("This clears the guest’s dish assignments.")).toBeVisible();
     await expect
@@ -1213,10 +1233,17 @@ it("shows the clash inline when editing an assignment for a sent dish and still 
 
   await click(el, '[data-edit="1"]');
   await click(el, "[data-primary]");
-  const tile = el.shadowRoot!.querySelector('[data-tick="1:1"]')!;
+  const tile = el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="1:1"]')!;
   expect(tile.textContent).not.toContain("Contains:");
   await click(el, '[data-tick="1:1"]');
   expect(tile.textContent).toContain("Contains: eggs");
+  await tile.updateComplete;
+  const row = tile.getBoundingClientRect();
+  const label = tile.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+  const warning = tile.querySelector(".contains")!;
+  expect(label.top - row.top).toBeGreaterThanOrEqual(12);
+  expect(row.bottom - warning.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(12);
+  expect(parseFloat(getComputedStyle(warning).fontSize)).toBeGreaterThanOrEqual(14);
   await click(el, "[data-primary]");
   expect(result).toHaveLength(1);
   expect(result[0]!.patch.ticks).toEqual([{ line: roast.line, guestIndex: 1 }]);
