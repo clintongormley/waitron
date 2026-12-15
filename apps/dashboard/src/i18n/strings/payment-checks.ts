@@ -120,6 +120,7 @@ export const catalanPaymentChecks = {
   "payments.bill.refunds": "Devolucions",
   "payments.bill.no_payments": "No hi ha pagaments de comptes per comprovar.",
   "payments.bill.no_refunds": "No hi ha devolucions de comptes per comprovar.",
+  "payments.bill.load_failed": "No s’han pogut carregar els pagaments amb targeta per comprovar.",
   "payments.bill.refresh": "Actualitza la llista",
   "payments.held.heading": "Pagaments retinguts per diferència d’import en la liquidació",
   "payments.held.intro": "Revisa aquests pagaments i registra com has resolt cadascun.",

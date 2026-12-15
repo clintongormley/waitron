@@ -1354,7 +1354,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   library picker and filtered results, the Rota without active areas, Hours approvals and filing
   case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
   Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
-  the shared shapes, sentence and panel. Convert the remaining first reads and empty lists by area.
+  the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
+  invoice, the SumUp comparison and Check card payments. Convert the remaining first reads and empty lists by area.
   Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Handover intervals and the till's Department transfers each use one retry for reads
   that lose the box connection together. Shared delete previews, My hours and its day, and Till
   Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the

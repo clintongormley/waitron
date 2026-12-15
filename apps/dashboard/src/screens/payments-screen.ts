@@ -330,12 +330,12 @@ export class PaymentsScreen extends LitElement {
   @state() private billPayments: StuckBillPaymentRow[] = [];
   @state() private billRefunds: StuckBillRefundRow[] = [];
   @state() private refunds: StuckTenderRefundRow[] = [];
-  @state() private tenderRefundLoadError: string | null = null;
+  @state() private tenderRefundLoadError: { error: unknown } | null = null;
   #tenderRefundRead = 0;
-  @state() private billPaymentLoadError: string | null = null;
-  @state() private billRefundLoadError: string | null = null;
+  @state() private billPaymentLoadError: { error: unknown } | null = null;
+  @state() private billRefundLoadError: { error: unknown } | null = null;
   @state() private heldPayments: HeldPaymentRow[] = [];
-  @state() private heldLoadError: string | null = null;
+  @state() private heldLoadError: { error: unknown } | null = null;
   #heldRead = 0;
   @state() private billResult: { text: string; refused: boolean; permission?: string } | null =
     null;
@@ -406,24 +406,24 @@ export class PaymentsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.billPaymentLoadError = codeOf(error);
+      this.billPaymentLoadError = { error };
     },
   );
   readonly #billRefundQuery = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.billRefundLoadError = codeOf(error);
+      this.billRefundLoadError = { error };
     },
   );
 
   @state() private abandonedRefunds: AbandonedRefundOutcome[] = [];
-  @state() private abandonedRefundError = "";
+  @state() private abandonedRefundError: { error: unknown } | null = null;
   readonly #abandonedQuery = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.abandonedRefundError = codeOf(error);
+      this.abandonedRefundError = { error };
     },
   );
 
@@ -431,7 +431,7 @@ export class PaymentsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.heldLoadError = codeOf(error);
+      this.heldLoadError = { error };
     },
   );
 
@@ -439,9 +439,34 @@ export class PaymentsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.tenderRefundLoadError = codeOf(error);
+      this.tenderRefundLoadError = { error };
     },
   );
+
+  @state() private checksRead = false;
+  readonly #checksFirstRead = new FirstListRead(
+    this,
+    () => this.surface === "checks" && !this.checksRead,
+  );
+
+  get #billReadFailure(): { error: unknown } | null {
+    return (
+      this.billPaymentLoadError ??
+      this.billRefundLoadError ??
+      this.tenderRefundLoadError ??
+      this.heldLoadError
+    );
+  }
+
+  get #checksFailure(): { error: unknown } | null {
+    return this.#billReadFailure ?? this.abandonedRefundError;
+  }
+
+  readonly #retryChecks = (): Promise<unknown> =>
+    Promise.all([
+      this.#loadBillRecovery(false),
+      this.abandonedRefundError && this.#watchAbandoned(),
+    ]);
 
   #billLeave?: LeaveCoordinator;
   #billScope?: DraftScope<BillDraft>;
@@ -541,47 +566,58 @@ export class PaymentsScreen extends LitElement {
       void this.#load();
       return;
     }
-    if (this.canManageHardware) this.#watchHardwareChecks();
-    void this.#tenderRefundQuery
-      .watch("listStuckTenderRefunds", [], (rows) => {
-        this.#tenderRefundRead++;
-        this.refunds = rows;
-        this.tenderRefundLoadError = null;
-      })
-      .catch(() => undefined);
-    void this.#billRefundQuery
-      .watch("listStuckBillRefunds", [], (rows) => {
-        this.billRefunds = rows;
-        this.billRefundLoadError = null;
-      })
-      .catch(() => undefined);
-    void this.#abandonedQuery
+    void Promise.all([
+      ...(this.canManageHardware ? this.#watchHardwareChecks() : []),
+      this.#tenderRefundQuery
+        .watch("listStuckTenderRefunds", [], (rows) => {
+          this.#tenderRefundRead++;
+          this.refunds = rows;
+          this.tenderRefundLoadError = null;
+        })
+        .catch(() => undefined),
+      this.#billRefundQuery
+        .watch("listStuckBillRefunds", [], (rows) => {
+          this.billRefunds = rows;
+          this.billRefundLoadError = null;
+        })
+        .catch(() => undefined),
+      this.#watchAbandoned(),
+    ]).then(() => {
+      // Leaving the page also settles the watches, with nothing read.
+      if (this.isConnected) this.checksRead = true;
+    });
+  }
+
+  #watchAbandoned(): Promise<void> {
+    return this.#abandonedQuery
       .watch(
         "listAbandonedRefunds",
         [],
         (rows) => {
           this.abandonedRefunds = rows;
-          this.abandonedRefundError = "";
+          this.abandonedRefundError = null;
         },
         { passive: true },
       )
       .catch(() => undefined);
   }
 
-  #watchHardwareChecks(): void {
-    void this.#billPaymentQuery
-      .watch("listStuckBillPayments", [], (rows) => {
-        this.billPayments = rows;
-        this.billPaymentLoadError = null;
-      })
-      .catch(() => undefined);
-    void this.#heldQuery
-      .watch("listHeldPayments", [], (rows) => {
-        this.#heldRead++;
-        this.heldPayments = rows;
-        this.heldLoadError = null;
-      })
-      .catch(() => undefined);
+  #watchHardwareChecks(): Promise<void>[] {
+    return [
+      this.#billPaymentQuery
+        .watch("listStuckBillPayments", [], (rows) => {
+          this.billPayments = rows;
+          this.billPaymentLoadError = null;
+        })
+        .catch(() => undefined),
+      this.#heldQuery
+        .watch("listHeldPayments", [], (rows) => {
+          this.#heldRead++;
+          this.heldPayments = rows;
+          this.heldLoadError = null;
+        })
+        .catch(() => undefined),
+    ];
   }
 
   override disconnectedCallback(): void {
@@ -1115,22 +1151,22 @@ export class PaymentsScreen extends LitElement {
     if (payments.status === "fulfilled") {
       this.billPayments = payments.value;
       this.billPaymentLoadError = null;
-    } else this.billPaymentLoadError = codeOf(payments.reason);
+    } else this.billPaymentLoadError = { error: payments.reason };
     if (refunds.status === "fulfilled") {
       this.billRefunds = refunds.value;
       this.billRefundLoadError = null;
-    } else this.billRefundLoadError = codeOf(refunds.reason);
+    } else this.billRefundLoadError = { error: refunds.reason };
     if (heldRead === this.#heldRead && this.isConnected) {
       if (held.status === "fulfilled") {
         this.heldPayments = held.value;
         this.heldLoadError = null;
-      } else this.heldLoadError = codeOf(held.reason);
+      } else this.heldLoadError = { error: held.reason };
     }
     if (tenderRead === this.#tenderRefundRead && this.isConnected) {
       if (tenders.status === "fulfilled") {
         this.refunds = tenders.value;
         this.tenderRefundLoadError = null;
-      } else this.tenderRefundLoadError = codeOf(tenders.reason);
+      } else this.tenderRefundLoadError = { error: tenders.reason };
     }
   }
 
@@ -1541,24 +1577,13 @@ export class PaymentsScreen extends LitElement {
   }
 
   #renderBillRecovery(): TemplateResult | typeof nothing {
-    const errors = [
-      ...new Set(
-        [
-          this.billPaymentLoadError,
-          this.billRefundLoadError,
-          this.tenderRefundLoadError,
-          this.heldLoadError,
-        ]
-          .filter((code): code is string => code !== null)
-          .map((code) => codeMessage(code)),
-      ),
-    ];
     const pending =
       this.billPayments.length ||
       this.billRefunds.length ||
       this.refunds.length ||
       this.heldPayments.length;
-    if (!pending && !this.billResult && !errors.length && this.canManageHardware) return nothing;
+    if (!pending && !this.billResult && !this.#billReadFailure && this.canManageHardware)
+      return nothing;
     return html`<section
       class="stuck-section ${pending ? "pending" : ""}"
       data-test="bill-recovery"
@@ -1572,7 +1597,6 @@ export class PaymentsScreen extends LitElement {
       }
       ${this.billResult ? html`<p data-test="bill-action-result" role=${this.billResult.refused ? "alert" : "status"} class=${this.billResult.refused ? "error" : ""}>${this.billResult.text}</p>` : nothing}
       ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
-      ${errors.length ? html`<p data-test="bill-load-error" role="alert" class="error">${errors.join(" ")}</p>` : nothing}
       <wt-button
         variant="secondary"
         data-test="refresh-bill-recovery"
@@ -1588,7 +1612,9 @@ export class PaymentsScreen extends LitElement {
                   ? html`<ul class="stuck-list">
                       ${this.billPayments.map((row) => this.#renderBillRow({ kind: "payment", row }))}
                     </ul>`
-                  : html`<p>${t("payments.bill.no_payments")}</p>`
+                  : html`<div data-test="no-bill-payments">
+                      ${emptyReadMessage(t("payments.bill.no_payments"))}
+                    </div>`
               }`
           : nothing
       }
@@ -1598,7 +1624,9 @@ export class PaymentsScreen extends LitElement {
           ? html`<ul class="stuck-list">
               ${this.billRefunds.map((row) => this.#renderBillRow({ kind: "refund", row }))}
             </ul>`
-          : html`<p>${t("payments.bill.no_refunds")}</p>`
+          : html`<div data-test="no-bill-refunds">
+              ${emptyReadMessage(t("payments.bill.no_refunds"))}
+            </div>`
       }
       ${
         this.refunds.length
@@ -2394,10 +2422,18 @@ export class PaymentsScreen extends LitElement {
       ${this.#renderReaders()}`;
   }
 
-  #renderChecks(): TemplateResult {
+  #renderCheckLists(): TemplateResult {
+    if (!this.checksRead) return this.#checksFirstRead.render("checks-loading");
+    const failure = this.#checksFailure;
     return html`
+      ${
+        failure
+          ? html`<div data-test="bill-load-error">
+              ${dashboardReadNotice(failure.error, this.#retryChecks, t("payments.bill.load_failed"))}
+            </div>`
+          : nothing
+      }
       ${this.#renderBillRecovery()}
-      ${this.abandonedRefundError ? html`<p role="alert">${codeMessage(this.abandonedRefundError)}</p>` : nothing}
       ${
         this.abandonedRefunds.length
           ? html`<section data-test="abandoned-refunds">
@@ -2420,6 +2456,12 @@ export class PaymentsScreen extends LitElement {
             </section>`
           : nothing
       }
+    `;
+  }
+
+  #renderChecks(): TemplateResult {
+    return html`
+      ${this.#renderCheckLists()}
       ${
         this.canManageHardware
           ? html`<wt-disclosure

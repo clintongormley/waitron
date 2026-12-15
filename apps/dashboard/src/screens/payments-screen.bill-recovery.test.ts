@@ -181,9 +181,56 @@ describe("bill payment recovery on the Payments screen", () => {
       const section = q(el, "[data-test=bill-recovery]")!;
       expect(section.querySelector("[data-test=refresh-bill-recovery]")).not.toBeNull();
       expect(section.textContent).toContain(t("payments.bill.no_refunds"));
+      expect(
+        section.querySelector("[data-test=no-bill-refunds] .empty-read-message")?.textContent,
+      ).toBe(t("payments.bill.no_refunds"));
       expect(section.textContent).not.toContain(t("payments.bill.no_payments"));
     },
   );
+
+  it("draws grey shapes, not 'No bill refunds need attention.', until the lists are first read", async () => {
+    let arrive!: (rows: []) => void;
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: stubApi({
+        listStuckBillRefunds: vi.fn().mockReturnValue(new Promise((resolve) => (arrive = resolve))),
+      }),
+      request: vi.fn() as unknown as PaymentsScreen["request"],
+      panels: [],
+      surface: "checks",
+      canManageHardware: false,
+    });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=checks-loading] wt-placeholder")).not.toBeNull(),
+    );
+    expect(el.shadowRoot!.textContent).not.toContain(t("payments.bill.no_refunds"));
+    arrive([]);
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=no-bill-refunds] .empty-read-message")?.textContent).toBe(
+        t("payments.bill.no_refunds"),
+      ),
+    );
+    expect(q(el, "[data-test=checks-loading]")).toBeNull();
+  });
+
+  it("still draws grey shapes when the page is left before its first read and opened again", async () => {
+    const listStuckBillRefunds = vi.fn().mockReturnValue(new Promise(() => undefined));
+    const { el, host } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: stubApi({ listStuckBillRefunds }),
+      request: vi.fn() as unknown as PaymentsScreen["request"],
+      panels: [],
+      surface: "checks",
+      canManageHardware: false,
+    });
+    await vi.waitFor(() => expect(listStuckBillRefunds).toHaveBeenCalledTimes(1));
+    el.remove();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    host.append(el);
+    await flush(el);
+    expect(el.shadowRoot!.textContent).not.toContain(t("payments.bill.no_refunds"));
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=checks-loading] wt-placeholder")).not.toBeNull(),
+    );
+  });
 
   it("shows a shared load failure once and lets a deliberate refresh use the active client", async () => {
     const api = stubApi({
@@ -198,8 +245,10 @@ describe("bill payment recovery on the Payments screen", () => {
       } as unknown as DashboardApi,
     });
     const el = await mount(api);
-    const text = q(el, "[data-test=bill-load-error]")!.textContent!;
-    expect(text.match(/This browser could not connect/g)).toHaveLength(1);
+    expect(
+      el.shadowRoot!.querySelectorAll("[data-test=bill-load-error] [data-stage=unreachable]"),
+    ).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
     q(el, "[data-test=refresh-bill-recovery]")!.click();
     await flush(el);
     expect(api.listStuckBillPayments).toHaveBeenCalledTimes(2);
