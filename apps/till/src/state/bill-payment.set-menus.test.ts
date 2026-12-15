@@ -60,7 +60,7 @@ const menus = [
   }),
 ];
 
-it("Paid shows set menus and leaves out covered dishes at 0.00", () => {
+it("payLines given set menus keeps the menus' rows and leaves out covered dishes at 0.00", () => {
   const lines = [
     ...menus,
     row({ lineNo: 3, id: "soup", name: "Soup" }),

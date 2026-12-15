@@ -432,7 +432,8 @@ export function refundOffered(payment: BillPaymentView, status: BillBalance["sta
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;
 }
 
-/** The remaining bill shows its set menus and the dishes that added a charge. */
+/** The bill's dishes, each total including its extras. Given `setMenus`, leaves out a set-menu dish
+ * that adds nothing. */
 export function payLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
