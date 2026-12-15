@@ -20,7 +20,7 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
-import type { ApiError, RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
+import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
@@ -33,6 +33,7 @@ import {
 } from "./old-box-question.js";
 import { createRecoveryEntry, recoveryBinding, recoveryEvidence } from "./recovery-allocation.js";
 import { redLine } from "./red-line.js";
+import { oldBoxLiveAnswer, restoreRefusalWords, type Message } from "../restore-refusal.js";
 import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.js";
 
 export type RestoreCheckSource = "file" | "location" | "cloud";
@@ -117,7 +118,9 @@ export class SetupRestoreCheck extends LitElement {
   @state() private draft = empty();
   /** The module's entry counting down this press's wait; the waiting page shows while it is set. */
   @state() private entry?: ModuleRecoveryEntry;
-  @state() private checkRefused = false;
+  /** The old-box check's refusal, in the shell's words. */
+  @state() private checkRefusal?: Message;
+  @state() private checking = false;
 
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
@@ -143,6 +146,7 @@ export class SetupRestoreCheck extends LitElement {
     // The entry stopped its run on leaving the page; put back, the page asks for a new press.
     this.#press += 1;
     this.entry = undefined;
+    this.checking = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     super.disconnectedCallback();
@@ -241,7 +245,8 @@ export class SetupRestoreCheck extends LitElement {
   #pressRestore(): void {
     this.feedback.press("refusal");
     this.#oldBoxPrompt.press();
-    this.checkRefused = false;
+    if (this.checking) return;
+    this.checkRefusal = undefined;
     if (this.#invalidCount() > 0) {
       void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
@@ -260,11 +265,14 @@ export class SetupRestoreCheck extends LitElement {
     const current = () => this.isConnected && press === this.#press;
     const oldBoxGone = this.#askingOldBox && this.draft.oldBoxGone;
     if (!oldBoxGone) {
+      this.checking = true;
       try {
         await this.checkSource?.(binding.eventId);
       } catch (cause) {
-        if (current()) this.#checkRefusal(cause);
+        if (current()) this.#checkRefused(cause);
         return;
+      } finally {
+        if (press === this.#press) this.checking = false;
       }
       if (!current()) return;
     }
@@ -303,23 +311,19 @@ export class SetupRestoreCheck extends LitElement {
     this.#focusAfterUpdate = "h1";
   }
 
-  #checkRefusal(cause: unknown): void {
-    const { code, params } = (cause ?? {}) as Partial<ApiError>;
-    if (code === "restore.stream_source_live" && typeof params?.lastChangeAt === "string") {
-      this.liveSince = params.lastChangeAt;
-      this.liveUnknown = false;
-    } else if (
-      code === "restore.stream_source_live" ||
-      code === "restore.stream_source_unchecked"
-    ) {
-      this.liveSince = undefined;
-      this.liveUnknown = true;
-    } else this.checkRefused = true;
+  #checkRefused(cause: unknown): void {
+    const live = oldBoxLiveAnswer(cause);
+    if (live === undefined) this.checkRefusal = restoreRefusalWords(cause);
+    else {
+      this.liveSince = live.liveSince;
+      this.liveUnknown = live.liveUnknown;
+    }
   }
 
   #leaveWaiting(focus: string): void {
     this.#press += 1;
     this.entry = undefined;
+    this.checking = false;
     this.#focusAfterUpdate = focus;
   }
 
@@ -413,8 +417,8 @@ export class SetupRestoreCheck extends LitElement {
     if (!this.#restorable) return this.#cannotRestore(preview);
     if (this.entry) return this.#waiting(preview, this.entry);
     const bottom = bottomMessage(
-      this.checkRefused
-        ? t("shell.provision.failed")
+      this.checkRefusal
+        ? this.checkRefusal()
         : this.feedback.shows("refusal")
           ? (this.errorMessage ?? null)
           : null,
@@ -435,7 +439,11 @@ export class SetupRestoreCheck extends LitElement {
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore.back")}</wt-button
         >
-        <wt-button variant="primary" data-test="restore" @click=${() => this.#pressRestore()}
+        <wt-button
+          variant="primary"
+          data-test="restore"
+          ?loading=${this.checking}
+          @click=${() => this.#pressRestore()}
           >${t("restore.submit")}</wt-button
         >
       </wt-form-actions>`;

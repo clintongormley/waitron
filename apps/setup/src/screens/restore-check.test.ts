@@ -3,7 +3,7 @@ import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type { LeaveController } from "@waitron/ui";
 import type { RecoveryBackupPreview } from "../api/client.js";
-import { localTime, setLocale, t } from "../i18n/t.js";
+import { format, localTime, setLocale, t } from "../i18n/t.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import { cleanupWidgets, mountWithLeave, typeMasterKey } from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -419,7 +419,7 @@ it("a check the box could not make asks the old-box question too", async () => {
   expect(prepare).not.toHaveBeenCalled();
 });
 
-it("any other refused check says the request failed and starts nothing", async () => {
+it("a refused check the shell has no sentence for names its code and starts nothing", async () => {
   const checkSource = vi.fn(async () => {
     throw { code: "restore.unheard_of" };
   });
@@ -427,7 +427,9 @@ it("any other refused check says the request failed and starts nothing", async (
   await tickAll(el);
   await press(el, "restore");
   await vi.waitFor(async () =>
-    expect(await bottomOf(el)).toBe("Request unsuccessful, please try again."),
+    expect(await bottomOf(el)).toBe(
+      format("shell.restore.staging_failed_code", { code: "restore.unheard_of" }),
+    ),
   );
   expect(entryOf(el)).toBeNull();
   expect(q(el, "[data-test=old-box-heading]")).toBeNull();
@@ -573,4 +575,50 @@ it("asks for the other master key after the box refused this one", async () => {
   );
   expect(prepare.mock.calls.length).toBeGreaterThan(sent);
   expect(await bottomOf(el)).toBe("1 field is not valid.");
+});
+
+it("a second press while the old box is being checked starts nothing more", async () => {
+  let answer!: () => void;
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  const prepare = fakeBox();
+  const { el } = await mount({ prepare, checkSource });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  const restore = q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")!;
+  expect(restore.loading).toBe(true);
+  await press(el, "restore");
+  expect(checkSource).toHaveBeenCalledOnce();
+  answer();
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  expect(new Set(eventIdsOf(prepare))).toEqual(new Set([checkSource.mock.calls[0]![0]]));
+});
+
+it("a refused check says what the box said, in the shell's words", async () => {
+  const checkSource = vi.fn(async () => {
+    throw { code: "restore.connection_interrupted" };
+  });
+  const { el, prepare } = await mount({ checkSource });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () =>
+    expect(await bottomOf(el)).toBe(t("shell.restore.connection_interrupted")),
+  );
+  expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")!.loading).toBe(false);
+  expect(entryOf(el)).toBeNull();
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+it("tells the shell once, however often the module says the minute is chosen", async () => {
+  const { el } = await mount({ prepare: fakeBox() });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  const entry = entryOf(el)!;
+  entry.dispatchEvent(new CustomEvent("recovery-ready", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(confirmed).toHaveLength(1);
 });

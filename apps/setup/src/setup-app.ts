@@ -74,7 +74,6 @@ import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
 import { readSetupCloudReturn } from "./setup-cloud-return.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
-import { fileRefusal } from "./api/client.js";
 import type {
   BucketRestoreRequestDetail,
   CloudRestoreActionDetail,
@@ -92,7 +91,17 @@ import { LocaleChangeController } from "./i18n/locale-controller.js";
 import { matchBrowserLocale } from "./i18n/match-browser-locale.js";
 import type { StringKey } from "./i18n/strings.js";
 import { currentLocale, format, setLocale, t } from "./i18n/t.js";
-import { masterKeyFieldWords, refusedKeyName } from "./i18n/master-key-words.js";
+import {
+  diskFullKey,
+  finishRefusalKey,
+  keyNamedInRefusal,
+  manifestRefusalKey,
+  oldBoxLiveAnswer,
+  restoreRefusalWords,
+  say,
+  sayWith,
+  type Message,
+} from "./restore-refusal.js";
 
 const setupLocale = (): "en" | "es" => (currentLocale().startsWith("es") ? "es" : "en");
 
@@ -257,19 +266,6 @@ function fiscalTestInputs(
         : venue,
   };
 }
-
-/** Text on screen is kept as a way to word it, so a language switch re-words it in place. */
-type Message = () => string;
-
-const say =
-  (key: StringKey): Message =>
-  () =>
-    t(key);
-
-const sayWith =
-  (key: StringKey, params: Record<string, string | number>): Message =>
-  () =>
-    format(key, params);
 
 const VENUE_NAME_READ_EVERY_MS = 1_000;
 const VENUE_NAME_REREADS = 3;
@@ -447,13 +443,6 @@ function adoptErrorWords(code: string, params: Record<string, unknown> | undefin
   return say(ADOPT_ERROR_MESSAGES[code] ?? "shell.provision.failed");
 }
 
-/** A full disk's words say a restart frees space only where the server says it does. */
-function diskFullKey(params: Record<string, unknown> | undefined): StringKey {
-  return params?.restartDeletesLogs === true
-    ? "shell.first_setup.disk_full"
-    : "shell.first_setup.disk_full_restart_unknown";
-}
-
 /**
  * The repair page's steps before activation, the claim included; activation keeps the first-setup
  * map.
@@ -462,22 +451,6 @@ function repairErrorKey(error: unknown): StringKey | undefined {
   const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
   if (code === "storage.disk_full") return diskFullKey(params);
   return code === undefined ? undefined : FIRST_SETUP_ERROR_MESSAGES[code];
-}
-
-/**
- * A finish that restarts into the full start (activation, provision, adopt, each restore) saves
- * the clock steps "This device" made first, and is refused while it cannot; pressing again retries.
- */
-function finishRefusalKey(
-  error: unknown,
-  unsaved: "shell.clock_step_unsaved" | "shell.first_setup.clock_step_unsaved",
-): StringKey | undefined {
-  const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
-  if (code === "setup.clock_step_unsaved") return unsaved;
-  if (code === "storage.disk_full") return diskFullKey(params);
-  if (code === "box_host.unavailable") return "shell.disk_master_key.unavailable";
-  if (code === "box_host.busy" || code === "box_host.failed") return "shell.disk_master_key.retry";
-  return undefined;
 }
 
 const RESET_ERROR_MESSAGES: Record<string, StringKey> = {
@@ -654,27 +627,6 @@ const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
   "backup.archive_key_invalid": "shell.cloud.unopenable",
   "restore.environment_mismatch": "shell.cloud.environment_mismatch",
 };
-
-/** The sentence for a bucket refusal the screen does not answer with a question of its own. */
-function manifestRefusalKey(
-  code: unknown,
-  params: Record<string, unknown> | undefined,
-): StringKey | undefined {
-  return code === "restore.manifest_invalid"
-    ? params?.reason === "unsupported"
-      ? "shell.restore.manifest_unsupported"
-      : "shell.restore.manifest_invalid"
-    : undefined;
-}
-
-/** A master key refused by a box that named the key to use: the field's own line, naming it. */
-function keyNamedInRefusal(
-  code: unknown,
-  params: Record<string, unknown> | undefined,
-): Message | undefined {
-  const keyName = refusedKeyName({ code, params });
-  return keyName === undefined ? undefined : () => masterKeyFieldWords().wrongKey(keyName);
-}
 
 function describeBucketRefusal(
   code: unknown,
@@ -2505,40 +2457,18 @@ export class SetupApp extends LitElement {
         return;
       }
       this.restoreRequest = withoutRecoveryCredentials(request);
-      if (code === "restore.stream_source_live" && typeof params?.lastChangeAt === "string") {
-        this.restoreLiveSince = params.lastChangeAt;
-        this.restoreLiveUnknown = false;
-      } else if (
-        code === "restore.stream_source_live" ||
-        code === "restore.stream_source_unchecked"
-      ) {
-        this.restoreLiveSince = undefined;
-        this.restoreLiveUnknown = true;
+      const live = oldBoxLiveAnswer(error);
+      if (live !== undefined) {
+        this.restoreLiveSince = live.liveSince;
+        this.restoreLiveUnknown = live.liveUnknown;
       } else {
         this.restoreInvalidField = restoreRefusedField(code, params, request);
-        const finishKey =
-          manifestRefusalKey(code, params) ?? finishRefusalKey(error, "shell.clock_step_unsaved");
-        this.restoreError =
-          keyNamedInRefusal(code, params) ??
-          (finishKey !== undefined
-            ? say(finishKey)
-            : code === "restore.administrator_password_missing"
-              ? say("shell.restore.administrator_password_missing")
-              : code === "restore.connection_interrupted"
-                ? say("shell.restore.connection_interrupted")
-                : code === "restore.copy_changed"
-                  ? say("shell.restore.copy_changed")
-                  : fileRefusal(error) === "unreadable"
-                    ? say("shell.restore.drive_file_unreadable")
-                    : code === "restore.archive_resource_limit"
-                      ? say("shell.restore.archive_resource_limit")
-                      : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
-                        ? say("shell.restore.other_version")
-                        : this.restoreInvalidField !== undefined
-                          ? say(RESTORE_FIELD_CHECKS[this.restoreInvalidField])
-                          : typeof code === "string"
-                            ? sayWith("shell.restore.staging_failed_code", { code })
-                            : say("shell.restore.staging_failed"));
+        this.restoreError = restoreRefusalWords(
+          error,
+          this.restoreInvalidField === undefined
+            ? undefined
+            : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
+        );
       }
       this.screen = "restore";
     }
