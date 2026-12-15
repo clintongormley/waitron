@@ -44,6 +44,16 @@ const REFUND = {
   provider: "sumup",
 };
 
+const HELD = {
+  paymentId: "h-1",
+  paymentRef: "pi_57",
+  provider: "stripe-terminal",
+  orderNumber: 57,
+  settledAt: "2026-07-01T19:40:00.000Z",
+  amount: "10.00",
+  providerAmount: "12.50",
+};
+
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
     liveData: new LiveData(),
@@ -231,6 +241,30 @@ describe("bill payment recovery on the Payments screen", () => {
       expect(q(el, "[data-test=checks-loading] wt-placeholder")).not.toBeNull(),
     );
   });
+
+  it.each([
+    ["listStuckBillPayments", "no-bill-payments", "no-bill-refunds"],
+    ["listStuckBillRefunds", "no-bill-refunds", "no-bill-payments"],
+  ] as const)(
+    "does not say a list is empty while its own read is failed, and still says it of the other (%s)",
+    async (read, failed, answered) => {
+      const el = await mount(
+        stubApi({
+          listStuckBillPayments: vi.fn().mockResolvedValue([]),
+          listStuckBillRefunds: vi.fn().mockResolvedValue([]),
+          listHeldPayments: vi.fn().mockResolvedValue([HELD]),
+          [read]: vi.fn().mockRejectedValueOnce({ code: "server.internal" }).mockResolvedValue([]),
+        }),
+      );
+      expect(q(el, "[data-test=bill-load-error]")).not.toBeNull();
+      expect(q(el, `[data-test=${answered}] .empty-read-message`)).not.toBeNull();
+      expect(q(el, `[data-test=${failed}]`)).toBeNull();
+      q(el, "[data-first-read-retry]")!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=bill-load-error]")).toBeNull());
+      expect(q(el, `[data-test=${failed}] .empty-read-message`)).not.toBeNull();
+      expect(q(el, `[data-test=${answered}] .empty-read-message`)).not.toBeNull();
+    },
+  );
 
   it("shows a shared load failure once and lets a deliberate refresh use the active client", async () => {
     const api = stubApi({

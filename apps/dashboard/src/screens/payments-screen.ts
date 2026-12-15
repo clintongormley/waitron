@@ -1612,9 +1612,11 @@ export class PaymentsScreen extends LitElement {
                   ? html`<ul class="stuck-list">
                       ${this.billPayments.map((row) => this.#renderBillRow({ kind: "payment", row }))}
                     </ul>`
-                  : html`<div data-test="no-bill-payments">
-                      ${emptyReadMessage(t("payments.bill.no_payments"))}
-                    </div>`
+                  : this.billPaymentLoadError
+                    ? nothing
+                    : html`<div data-test="no-bill-payments">
+                        ${emptyReadMessage(t("payments.bill.no_payments"))}
+                      </div>`
               }`
           : nothing
       }
@@ -1624,9 +1626,11 @@ export class PaymentsScreen extends LitElement {
           ? html`<ul class="stuck-list">
               ${this.billRefunds.map((row) => this.#renderBillRow({ kind: "refund", row }))}
             </ul>`
-          : html`<div data-test="no-bill-refunds">
-              ${emptyReadMessage(t("payments.bill.no_refunds"))}
-            </div>`
+          : this.billRefundLoadError
+            ? nothing
+            : html`<div data-test="no-bill-refunds">
+                ${emptyReadMessage(t("payments.bill.no_refunds"))}
+              </div>`
       }
       ${
         this.refunds.length
