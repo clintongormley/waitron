@@ -740,7 +740,7 @@ it("leaves the same gap under a failed load's panel as above it when the printer
   );
 });
 
-it("draws one grey shape as tall as the printer field, so the window keeps its height when the read ends", async () => {
+it("draws one grey shape as tall as the printer field, so the window's contents keep their height when the read ends", async () => {
   setLocale("en-GB");
   let arrive!: (printers: { id: string; name: string }[]) => void;
   const held = new Promise<{ id: string; name: string }[]>((resolve) => (arrive = resolve));
@@ -755,14 +755,16 @@ it("draws one grey shape as tall as the printer field, so the window keeps its h
   await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
   expect(loadingLine(el)!.querySelectorAll("wt-placeholder")).toHaveLength(1);
   const shape = boxOf(loadingShape(el)!);
-  const loading = windowBox(el);
+  const contents = () =>
+    boxOf(el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector(".body")!);
+  const loading = contents();
   arrive([{ id: "printer-1", name: "Bar printer" }]);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-combobox")).not.toBeNull());
   const field = el.shadowRoot!.querySelector("wt-combobox")!;
   await field.updateComplete;
   expect(shape.height).toBeCloseTo(boxOf(field).height, 1);
   expect(shape.width).toBeGreaterThan(0);
-  expect(loading.height).toBeCloseTo(windowBox(el).height, 1);
+  expect(loading.height).toBeCloseTo(contents().height, 1);
 });
 
 it.each([...locales, "ca-ES"] as const)(
