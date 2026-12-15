@@ -378,6 +378,17 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
     await page.setContent(await (await f.request("/")).text());
     const discard = page.getByRole("button", { name: "Throw this restore away" });
     const stop = page.getByRole("button", { name: "Stop" });
+    expect(
+      await discard.evaluate((node) => {
+        let submitted = false;
+        node.closest("form")!.onsubmit = () => {
+          submitted = true;
+          return false;
+        };
+        (node as HTMLButtonElement).click();
+        return submitted;
+      }),
+    ).toBe(true);
     expect
       .soft(await discard.evaluate((node) => getComputedStyle(node).backgroundColor))
       .toBe("rgb(179, 38, 30)");

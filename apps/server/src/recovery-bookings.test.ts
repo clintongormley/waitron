@@ -146,6 +146,7 @@ it("leaves out the administrator sign-in instruction over HTTP", async () => {
   const body = await (await f.request(undefined, false)).text();
   expect(body).toContain("Saved bookings stay on this box.");
   expect(body).not.toContain("Use an active administrator");
+  expect(await (await f.request(undefined, true)).text()).toContain("Use an active administrator");
   expect(body).not.toContain('id="bookings-password"');
 });
 

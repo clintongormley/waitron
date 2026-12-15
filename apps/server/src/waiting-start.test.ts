@@ -1231,6 +1231,9 @@ describe("the waiting start", () => {
         expect(await action.isEnabled()).toBe(false);
         await tab.locator("#carry-on-no-other-recovery").check();
         expect(await action.isEnabled()).toBe(true);
+        await tab.setContent(await (await post({ password: ADMIN.password, ...BOTH })).text());
+        await tab.locator("#carry-on-email").fill(ADMIN.email);
+        expect(await action.isEnabled()).toBe(true);
       } finally {
         await browser.close();
       }

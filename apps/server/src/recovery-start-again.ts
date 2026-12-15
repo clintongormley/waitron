@@ -128,7 +128,7 @@ export function renderStartAgainSection(input: {
   const fieldError = (id: string, value: string | null) =>
     value === null ? "" : `<p id="${id}">${escapeHtml(value)}</p>\n`;
 
-  return `${list}<form method="post" action="/recovery-api/start-again" class="box-form">
+  return `${list}<form method="post" action="/recovery-api/start-again" class="box-form" novalidate>
 <p><label for="start-again-password">${escapeHtml(text.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(passwordInvalid)}</p>
 ${fieldError("start-again-password-error", passwordError)}<fieldset${choiceInvalid}>

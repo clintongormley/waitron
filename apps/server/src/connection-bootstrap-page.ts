@@ -151,6 +151,7 @@ button?.addEventListener("click", async () => {
     document.getElementById("connection-download").hidden = false;
     document.getElementById("connection-help").hidden = false;
     document.getElementById("connection-continue").hidden = continuationRequired;
+    document.getElementById("connection-certificate").classList.toggle("secondary", continuationRequired);
     document.getElementById("connection-certificate-name").textContent = typeof result.certificateName === "string" ? result.certificateName : "";
     document.getElementById("connection-fingerprint").textContent = typeof result.fingerprint === "string" ? result.fingerprint : "";
     status.textContent = continuationRequired ? words.certificateReady : words.ready;

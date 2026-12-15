@@ -140,6 +140,11 @@ it("repairs by a credential-free empty request and keeps the retained certificat
     expect(calls[0]!.headers()).not.toHaveProperty("cookie");
     expect(calls[0]!.headers()).not.toHaveProperty("authorization");
     expect(await page.locator("#connection-repair").isVisible()).toBe(false);
+    expect(
+      await page
+        .locator("#connection-certificate")
+        .evaluate((link) => getComputedStyle(link).backgroundColor),
+    ).toBe("rgb(0, 115, 146)");
     expect(await page.locator("#connection-continue").isVisible()).toBe(true);
     expect(await page.locator("#connection-continue").getAttribute("href")).toBe(base.httpsUrl);
     expect(await page.locator("#trust-retained").isVisible()).toBe(true);

@@ -195,7 +195,7 @@ describe("renderStartAgainSection", () => {
   it("marks both fields required, and posts the password, the choice and the list", () => {
     const html = render();
     expect(html).toContain(
-      '<form method="post" action="/recovery-api/start-again" class="box-form">',
+      '<form method="post" action="/recovery-api/start-again" class="box-form" novalidate>',
     );
     const password = html.match(/<input type="password"[^>]*>/)![0];
     expect(password).toContain('name="password"');

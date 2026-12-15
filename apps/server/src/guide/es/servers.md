@@ -437,10 +437,9 @@ trasladaste el servicio a otro servidor, usa ese servidor y deja este apagado.
 ## Seguir como servidor principal {#carry-on}
 
 Si sabes que el otro servidor está apagado, puedes dejar que este servidor siga sin él. Abre el servidor
-en su dirección `https://`. Introduce el correo y la contraseña de administrador, marca las dos
-casillas y elige **Seguir como servidor principal**. Este servidor lleva el local hasta que se
-reinicie, y entonces vuelve a preguntar al otro servidor. Si el otro es un servidor de reserva que
-ya no necesitas,
+en su dirección `https://`, inicia sesión como administrador en **Seguir como servidor principal** y
+marca las dos casillas. Este servidor lleva entonces el local hasta que se reinicie, y entonces vuelve
+a preguntar al otro servidor. Si el otro es un servidor de reserva que ya no necesitas,
 [retíralo](servers.md#remove-a-spare) cuando este servidor esté funcionando, para que deje de
 esperarlo en cada inicio.
 

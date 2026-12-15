@@ -191,8 +191,8 @@ ${error("password")}${code}${choices}${bottom}<p>${actions}</p>
 (() => {
   const form = document.getElementById("carry-on");
   const email = form.elements.email;
-  const required = [...form.querySelectorAll("[required]")];
-  const codes = [form.elements.totp, form.elements.recoveryCode].filter(Boolean);
+  const required = [...form.querySelectorAll('[required][aria-invalid="true"]')];
+  const codes = [form.elements.totp, form.elements.recoveryCode].filter((field) => field?.ariaInvalid === "true");
   const filled = (field) => (field.type === "checkbox" ? field.checked : field.value.trim() !== "");
   const invalid = form.querySelector('[aria-invalid="true"]');
   const update = () => {
