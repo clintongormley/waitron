@@ -1338,8 +1338,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     with a red Remove row (frame 7 caption).
   - **A table's new dish:** no Discount (watcher, 14 Dec 2026 19:06). The Counter keeps Discount on
     its saved dish.
-  - **Until A1984's next cuts:** a new dish has no Move to another bill, and a portion of a saved
-    line of several has none either (watcher, 14 Dec 2026 09:01 and 15:48).
+  - **Move to another bill on one portion:** one sent or served portion of a saved line of several
+    has it too, in the same place as on a whole dish (spec §4, frames 8–9, owner, 9 Dec 2026; built
+    in #6111).
+  - **An opened sent portion** looks like the portions beside it; only its sheet shows that it is
+    open (spec §4 and `b4`, "Nothing opens inside the list", owner, 9 Dec 2026; #6111).
+  - **Until A1984's PR 6b:** a new dish has no Move to another bill (watcher, 14 Dec 2026 09:01).
 - **Sent-dish sheets (Cancel, Discount, Move to station):**
   `mockups/2026-12-01-sent-dish-sheets/` phones 2–5; the dish's allergens and diets,
   `mockups/2026-12-02-built-twice/dD-chevron-pair.png`. Spec:
@@ -1389,7 +1393,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
   line, sits above Finish table (approved 12 Dec). In both
   menus every row's icon is 22 px at the default text size and grows with it, and the table's row and
-  Guests carry the two-person icon (`menu-guests`). Move dishes: `till/h` 3; a table's
+  Guests carry the two-person icon (`menu-guests`). Move dishes: `till/h` 3. Opened from one
+  portion of a saved line, it lists that portion alone, its count fixed at one and its price in
+  place of "n on the bill", with no "How many of each" heading; a served portion reads "Sent", as a
+  whole served dish does. Back returns to the portion's sheet. When the move would leave the bill
+  with less than its payments, Move is greyed and the line under the dish says "This bill must keep
+  €7.00 for payments received or reserved." (watcher, 15 Dec 2026 04:52 and 05:32, A1984, #6111; no
+  frame). A table's
   long-press sheet on the floor: `till/v` (sheets only). Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
   (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`. Under the bill's ⋮, after Discount the
