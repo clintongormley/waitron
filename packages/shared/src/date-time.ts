@@ -84,6 +84,16 @@ function shortMonthPart({ type, value }: Intl.DateTimeFormatPart, locale: string
   return value;
 }
 
+function shortCalendarPart(
+  part: Intl.DateTimeFormatPart,
+  locale: string,
+  omittedLiteral?: string,
+): string {
+  return part.type === "literal" && part.value === omittedLiteral
+    ? " "
+    : shortMonthPart(part, locale);
+}
+
 function capitalise(value: string, locale: string): string {
   return value.charAt(0).toLocaleUpperCase(locale) + value.slice(1);
 }
@@ -91,6 +101,8 @@ function capitalise(value: string, locale: string): string {
 function shortCalendarDate(day: string, locale: string, withYear: boolean): string {
   const language = displayLocale(locale);
   const baseLanguage = new Intl.Locale(language).language;
+  const omittedLiteral =
+    baseLanguage === "ca" ? " del " : baseLanguage === "gl" ? " de " : undefined;
   return dateFormat(
     language,
     {
@@ -102,13 +114,7 @@ function shortCalendarDate(day: string, locale: string, withYear: boolean): stri
     withYear ? "shortDateWithYear" : "shortDate",
   )
     .formatToParts(calendarDay(day))
-    .map((part) =>
-      part.type === "literal" &&
-      ((baseLanguage === "ca" && part.value === " del ") ||
-        (baseLanguage === "gl" && part.value === " de "))
-        ? " "
-        : shortMonthPart(part, language),
-    )
+    .map((part) => shortCalendarPart(part, language, omittedLiteral))
     .join("");
 }
 
@@ -381,13 +387,14 @@ export function formatDayAndMonth(day: string, locale: string): string {
 export function formatDateRange(from: string, to: string, locale: string): string {
   if (from === to) return formatAbsoluteDate(from, locale).replace(/\s/g, "\u00a0");
   const language = displayLocale(locale);
+  const omittedLiteral = new Intl.Locale(language).language === "gl" ? " de " : undefined;
   return dateFormat(
     language,
     { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" },
     "shortDateWithYear",
   )
     .formatRangeToParts(calendarDay(from), calendarDay(to))
-    .map((part) => shortMonthPart(part, language))
+    .map((part) => shortCalendarPart(part, language, omittedLiteral))
     .join("")
     .replace(/\s/g, "\u00a0")
     .replace("–\u00a0", "– ");

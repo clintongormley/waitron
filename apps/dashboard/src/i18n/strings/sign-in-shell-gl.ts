@@ -133,7 +133,7 @@ export const galicianSignInAndShell = {
   "nav.orders": "Pedidos",
   "nav.overview": "Resumo",
   "nav.payments": "Lectores de tarxeta",
-  "nav.planned_actual": "Planificado e real",
+  "nav.planned_actual": "Previsto e real",
   "nav.printers": "Impresoras",
   "nav.products": "Produtos",
   "nav.purchases": "Compras",

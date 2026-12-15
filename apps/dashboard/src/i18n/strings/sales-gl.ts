@@ -2,12 +2,12 @@ import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianSales = {
   "handover_warning.unconfirmed":
-    "Rexistrouse un cambio de emerxencia. Comproba as datas da transferencia antes de usar estas cifras.",
+    "Rexistrouse un traspaso de emerxencia. Comproba as datas do traspaso antes de usar estas cifras.",
   "handover_warning.returned":
     "Hai facturas devoltas doutro servidor principal. Este aviso é independente das datas seleccionadas aquí. Non sumes os importes da lista aos totais dos informes.",
-  "handover_warning.unavailable": "Non se puido comprobar o estado da transferencia.",
-  "handover_warning.check": "Comproba os intervalos da transferencia",
-  "handover_warning.refresh": "Actualiza o estado da transferencia",
+  "handover_warning.unavailable": "Non se puido comprobar o estado do traspaso.",
+  "handover_warning.check": "Comproba os intervalos do traspaso",
+  "handover_warning.refresh": "Actualiza o estado do traspaso",
   "source.demo_seed": "Datos de demostración",
   "source.readiness_test": "Proba de funcionamento",
   "source.operator_script": "Script do operador",
@@ -16,13 +16,13 @@ export const galicianSales = {
   "reports.business_days": "Xornadas",
   "sales.from": "Desde",
   "sales.to": "Ata",
-  "sales.outside_title": "Outros terminais de tarxeta",
+  "sales.outside_title": "Outros datáfonos",
   "sales.outside_current":
     "Estado actual dos pagamentos e das devolucións completadas, incluídos os cambios posteriores a esta data.",
   "sales.outside_bill": "Conta / factura",
   "sales.outside_time": "Hora do pagamento ({zone})",
   "sales.outside_source": "Orixe",
-  "sales.outside_machine": "Terminal",
+  "sales.outside_machine": "Datáfono",
   "sales.outside_operation": "Número de operación",
   "sales.outside_state": "Estado actual",
   "sales.outside_refund_total": "Devolucións completadas",
@@ -58,7 +58,7 @@ export const galicianSales = {
     "O detalle dos cobramentos por caixa só está dispoñible para unha xornada. Escolle unha xornada para ver o peche.",
   "sales.categories_at_time_of_sale": "Categorías no momento da venda",
   "sales.categories_current": "Categorías actuais",
-  "sales.categories_mode": "Amosar categorías",
+  "sales.categories_mode": "Amosa categorías",
   "sales.mode_at_time_of_sale": "No momento da venda",
   "sales.mode_current": "Actuais",
   "sales.extras_into_dish": "Extras incluídos no prato",
@@ -71,7 +71,7 @@ export const galicianSales = {
   "sales.not_recorded": "Sen rexistrar",
   "sales.payments_on_account": "Pagamentos a conta",
   "sales.set_menus": "Menús pechados",
-  "sales.custom_items": "Artigos personalizados",
+  "sales.custom_items": "Artigos fóra da carta",
   "sales.no_category_recorded": "Categoría descoñecida",
   "sales.gross_incomplete":
     "Total bruto incompleto: {count} liñas rexistradas antes de comezar a clasificación",

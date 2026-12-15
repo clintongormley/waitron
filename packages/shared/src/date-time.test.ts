@@ -271,6 +271,14 @@ it.each(["ca-ES", "ca-ES-valencia"])("keeps Catalan month wording for %s", (loca
   expect(formatDateRange("2026-12-07", "2026-12-13", locale)).toBe(kept("7–13_de_des._2026"));
 });
 
+it.each([
+  ["2026-12-14", "2026-12-20", "14–20_dec._2026"],
+  ["2026-11-30", "2026-12-06", "30_nov._– 6_dec._2026"],
+  ["2026-12-28", "2027-01-03", "28_dec._2026_– 3_xan._2027"],
+])("uses compact Galician date ranges from %s to %s", (from, to, expected) => {
+  expect(formatDateRange(from, to, "gl-ES")).toBe(kept(expected));
+});
+
 it("uses compact Galician day and time labels", () => {
   expect(formatDayAndMonth("2026-10-15", "gl-ES")).toBe("15 out.");
   expect(formatAbsoluteTime("2026-10-16T10:01:00Z", "gl-ES", { timeZone: "UTC" })).toBe(

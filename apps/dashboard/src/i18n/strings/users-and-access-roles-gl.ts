@@ -1,3 +1,4 @@
+import { galicianProfile } from "./profile-gl.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianUsersAndAccessRoles = {
@@ -13,11 +14,11 @@ export const galicianUsersAndAccessRoles = {
   "permission.sale.void.help":
     "Anula unha venda rexistrada ou o tícket dunha conta impresa na que non se serviu nada. Tamén autoriza rexistrar que un grupo marchou sen pagar. O resto do persoal pode pedirche que o aprobes co teu PIN.",
   "permission.sale.refund.help":
-    "Devolve en efectivo un pagamento con tarxeta ou dun día anterior e rexistra devolucións no terminal de tarxeta separado. Tamén permite comprobar ou rexistrar unha devolución pendente do provedor en «Comproba os pagamentos con tarxeta».",
+    "Devolve en efectivo un pagamento con tarxeta ou dun día anterior e rexistra devolucións noutro datáfono. Tamén permite comprobar ou rexistrar unha devolución pendente do provedor en «Comproba os pagamentos con tarxeta».",
   "permission.sale.rectify.help":
     "Autoriza emitir un tícket ou unha factura rectificativa. Unha devolución por pratos ou cortesía pode precisalo se supera o importe debido polos pratos cancelados ou se hai unha factura completa a nome do cliente. Devolver o pagamento require outro permiso.",
   "permission.order.custom_item.help":
-    "Cobra no punto de venda algo que non está no menú, co nome e prezo que introduzas. Quen careza do permiso pode pedir a aprobación co PIN de quen o teña.",
+    "Cobra no punto de venda algo que non está na carta, co nome e prezo que introduzas. Quen careza do permiso pode pedir a aprobación co PIN de quen o teña.",
   "permission.cash.drawer.help":
     "Abre un caixón manualmente desde o punto de venda ou «Impresoras». Queda rexistrado quen o pediu e quen o autorizou. Para usar «Impresoras» tamén precisas «Xestiona dispositivos e impresoras».",
   "permission.adjustment.apply.help":
@@ -33,7 +34,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.invoice.inspect.help":
     "Busca, abre, descarga e imprime todas as facturas que emitiu o local para a Axencia Tributaria. Con este único permiso só se amosan «Facturas» e a configuración da propia conta.",
   "permission.fiscal.remedy.help":
-    "Autoriza as correccións que ofrece a presentación fiscal. Para abrir a páxina tamén precisas «Exporta informes». As correccións protexidas piden confirmar o inicio de sesión. Tamén permite aceptar rexistros fiscais devoltos durante unha transferencia entre servidores.",
+    "Autoriza as correccións que ofrece a presentación fiscal. Para abrir a páxina tamén precisas «Exporta informes». As correccións protexidas piden confirmar o inicio de sesión. Tamén permite aceptar rexistros fiscais devoltos durante un traspaso entre servidores.",
   "permission.personal_data.export.help":
     "Descarga unha copia dos datos persoais doutra persoa en «Usuarios» ou os datos dun cliente en «Pedidos». Confirma o inicio de sesión para descargar datos do persoal.",
   "permission.person.manage.help":
@@ -49,7 +50,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.workforce.self_approve.help":
     "Aproba as túas xornadas rematadas e os cambios nas túas horas. Tamén precisas «Corrixe as horas de traballo».",
   "permission.menu.manage.help":
-    "Edita produtos, menús, extras, opcións e imaxes de produtos. Publica menús.",
+    "Edita produtos, cartas, extras, opcións e imaxes de produtos. Publica cartas.",
   "permission.venue.view.help":
     "Consulta a configuración do local, as secuencias de pratos, o aspecto, os roles do persoal e os calendarios de persoal. Para cambialos precisas o permiso de edición correspondente.",
   "permission.venue.configure.help":
@@ -65,7 +66,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.system.manage.help":
     "Xestiona as copias de seguridade e a conexión á nube, descarga os ficheiros de recuperación, consulta os diagnósticos e reinicia o servidor. Instala certificados fiscais e volve probar os envíos fiscais. Para cambiar o reloxo ou o servidor de correo precisas «Xestiona servidores».",
   "permission.node.manage.help":
-    "Prepara un servidor de reserva ou unha réplica, transfire o servizo, asúmeo desde un servidor de reserva ou retira, borra ou restablece un servidor. Confirma ou corrixe o reloxo e cambia o servidor de correo. Para abrir «Estado do servidor» precisas «Xestiona o sistema». Para abrir «Correo» precisas «Xestiona os datos do persoal». A sección do servidor de correo tamén require «Xestiona o sistema».",
+    "Prepara un servidor de reserva ou unha réplica, traspasa o servizo, asúmeo desde un servidor de reserva ou retira, borra ou restablece un servidor. Confirma ou corrixe o reloxo e cambia o servidor de correo. Para abrir «Estado do servidor» precisas «Xestiona o sistema». Para abrir «Correo electrónico» precisas «Xestiona os datos do persoal». A sección do servidor de correo tamén require «Xestiona o sistema».",
   "access_roles.reload": "Volve cargar",
   "access_roles.delete_message_one":
     "Unha persoa ten o rol {role}. Se o eliminas, deixará de telo.",
@@ -98,7 +99,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.sale.void": "Anula vendas",
   "permission.sale.refund": "Fai devolucións en efectivo",
   "permission.sale.rectify": "Emite tíckets e facturas rectificativas",
-  "permission.order.custom_item": "Engade artigos personalizados",
+  "permission.order.custom_item": "Engade artigos fóra da carta",
   "permission.cash.drawer": "Abre caixóns",
   "permission.adjustment.apply": "Aplica descontos",
   "permission.adjustment.approve": "Aproba descontos",
@@ -114,7 +115,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.schedule.manage": "Xestiona o cadro de quendas",
   "permission.workforce.correct": "Corrixe as horas de traballo",
   "permission.workforce.self_approve": "Aproba a túa propia xornada",
-  "permission.menu.manage": "Xestiona menús",
+  "permission.menu.manage": "Xestiona as cartas",
   "permission.venue.view": "Consulta a configuración do local",
   "permission.venue.configure": "Cambia a configuración do local",
   "permission.hardware.manage": "Xestiona dispositivos e impresoras",
@@ -134,7 +135,7 @@ export const galicianUsersAndAccessRoles = {
   "staff.address_unavailable": "Esta persoa xa non está dispoñible.",
   "staff.title": galicianSignInAndShell["nav.staff"],
   "staff.add_user": "Engade un usuario",
-  "staff.field_display_name": "Nome que se amosa",
+  "staff.field_display_name": galicianProfile["person.display_name"],
   "staff.field_legal_name": "Apelidos, nome",
   "staff.field_role": "Roles de acceso",
   "staff.field_email": "Correo electrónico",
