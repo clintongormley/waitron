@@ -43,12 +43,14 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
   }
 
   function choices(dialog: WtBoxTimeDialog) {
-    return [...dialog.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
+    const labels = [...dialog.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
       button.textContent!.trim(),
     );
+    expect(new Set(labels).size).toBe(labels.length);
+    return labels;
   }
 
-  it("names the check and explains the wait while the box reads its clock", async () => {
+  it("shows the selected language’s title and loading text", async () => {
     const dialog = await openDialog();
     const root = dialog.shadowRoot!;
     expect(root.querySelector("wt-dialog")!.heading).toBe(label("box_time.title"));
@@ -69,8 +71,7 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
       label("box_time.which_correct"),
     );
     const buttons = [...root.querySelectorAll("wt-button")];
-    const labels = buttons.map((button) => button.textContent!.trim());
-    expect(new Set(labels).size).toBe(buttons.length);
+    const labels = choices(dialog);
     expect(
       Object.fromEntries(buttons.map((button, index) => [button.dataset.boxTime, labels[index]])),
     ).toEqual({
@@ -93,10 +94,9 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
       label("box_time.no"),
       label("box_time.yes"),
     ]);
-    expect(words["box_time.no"]).not.toBe(words["box_time.yes"]);
   });
 
-  it("explains device correction and labels the next check", async () => {
+  it("shows the device correction prompt and the next check in the selected language", async () => {
     const dialog = await openDialog();
     dialog.view = { ...different, correcting: true, checkAgain: true };
     await dialog.updateComplete;
@@ -115,7 +115,6 @@ describe.each(languages)("clock check in $locale", ({ locale, words }) => {
       label("box_time.check_again"),
       label("box_time.admin"),
     ]);
-    expect(words["box_time.admin"]).not.toBe(words["box_time.check_again"]);
   });
 
   it("gives the host a confirmation and a separate message with one place for the new time", () => {
@@ -148,5 +147,13 @@ it("replaces the English fallback when a supported language is selected", async 
   );
   expect(root.querySelector('[data-box-time="device"]')!.textContent).toBe(
     esBoxTimeWords["box_time.device"],
+  );
+});
+
+it("uses the Valencian device name alongside the shared Catalan box name", () => {
+  const device = boxTimeWord("ca-ES-valencia", "box_time.device");
+  expect(device).not.toBe(catalanBoxTimeWords["box_time.device"]);
+  expect(boxTimeWord("ca-ES-valencia", "box_time.server")).toBe(
+    catalanBoxTimeWords["box_time.server"],
   );
 });
