@@ -1618,6 +1618,9 @@ describe("till-app: comping a stored counter order", () => {
     expect(inBasket(el, '[data-cancel-line="0"]')).not.toBeNull();
     expect(inBasket(el, '[data-cancel-line="1"]')).toBeNull();
     expect(inBasket(el, '[data-comp-line="1"]')).toBeNull();
+    const heading = inBasket(el, "[data-counter-sent] ~ .draft-title");
+    expect(heading?.textContent?.trim()).toBe(t("table.draft_title"));
+    expect(inBasket(el, '.draft-title ~ .entry [data-draft-row="1"]')).toBeVisible();
     expect(await openedDiscount(el, 1)).not.toBeNull();
     expect(inBasket(el, "[data-discount-bill]")).not.toBeNull();
   });
@@ -1633,7 +1636,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(facts.heading).toBe("Caña");
     expect(facts.shadowRoot!.textContent).toContain(t("floor.job_not_sent"));
     const discount = controls.querySelector<HTMLElement>('[data-comp-line="1"]')!;
-    expect(discount.querySelector("wt-menu-row")!.getAttribute("label")).toBe(t("comp.title"));
+    expect(discount.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Discount");
     expect(discount.previousElementSibling).toHaveAttribute("data-draft-open-note");
     expect(discount.nextElementSibling).toHaveAttribute("data-draft-open-remove");
     await press(el, discount);

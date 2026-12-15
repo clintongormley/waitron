@@ -235,6 +235,7 @@ it.each(["en", "es"] as const)(
       const basket = el.shadowRoot!.querySelector("till-basket")!;
       const pay = tender(el);
       await Promise.all([basket.updateComplete, pay.updateComplete]);
+      expect(basket.shadowRoot!.querySelector(".draft-title")).toBeNull();
       expect(basket.shadowRoot!.querySelector('[role="status"]')?.textContent).not.toBe(
         locale === "en" ? "Basket is empty" : "La cesta está vacía",
       );

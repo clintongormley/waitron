@@ -111,6 +111,7 @@ export const counterScreenStyles = [
       grid-row: 1 / -1;
       overflow: hidden;
     }
+    :host(:not([wide])) .basket-cell[data-draft-pane],
     .basket-cell[data-counter-round],
     .basket-cell[data-counter-round] .total-cell {
       background: var(--wt-color-bg);

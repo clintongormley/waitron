@@ -14,7 +14,7 @@ words, type them. If your reason offers a choice, tap **Free**, **%** or **€**
 comes off. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
 as you tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
-On a parked **Counter** order, tap an unsent dish and choose **Discount…**.
+On a parked **Counter** order, tap an unsent dish and choose **Discount**.
 The sheet shows the quantity of each extra per dish.
 
 Discounts on the whole bill and set menus appear under **Discounts** at the foot of the order.

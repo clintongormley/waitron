@@ -13,7 +13,7 @@ import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import type { StoredLines, TillBasket } from "./basket.js";
-import { CHOICES, type DishFactsView } from "./sent-dish-sheet.js";
+import { CHOICES, dishSheetAction, type DishFactsView } from "./sent-dish-sheet.js";
 
 /** Cancel on a dish the kitchen has, and Discount… on every dish, whose sheet also offers each of
  * its extras that still costs something and its discounts do not already take whole. */
@@ -126,11 +126,10 @@ export function savedDishView(
         data-row-choice
         data-sent-action
         data-comp-line=${basket.store.lines.indexOf(line)}
-        aria-label=${`${t(words)} · ${name}`}
+        aria-label=${`${t(words).replace(/…$/, "")} · ${name}`}
         @click=${() => emitBasketAdjustment(basket, "comp", dishDiscountTarget(dishes, listing, name, line, discounts))}
       >
-        <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-        <wt-menu-row label=${t(words)} chevron></wt-menu-row>
+        ${dishSheetAction(icon, t(words), true)}
       </button>`;
   return {
     row: {

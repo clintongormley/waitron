@@ -1,6 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { draftTitleStyles } from "../screens/draft-title.js";
 import { billNoteMenuStyles } from "./bill-note-menu.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { allergenChipStyles, dietBadgeStyles } from "./diet-badges.js";
@@ -26,6 +27,7 @@ export const basketStyles = [
   priceWasStyles,
   notOfferedBadgeStyles,
   billNoteMenuStyles,
+  draftTitleStyles,
   css`
     :host {
       display: block;
@@ -199,7 +201,7 @@ export const basketStyles = [
       grid-template-columns: minmax(0, 1fr) auto max-content auto auto auto;
       column-gap: var(--wt-space-2);
     }
-    :host([line-details]) .order-lines > :is(slot, wt-course-heading) {
+    :host([line-details]) .order-lines > :is(slot, wt-course-heading, .draft-title) {
       grid-column: 1 / -1;
     }
     :host([counter-round]) wt-course-heading::part(mark) {

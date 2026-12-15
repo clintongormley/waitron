@@ -676,6 +676,7 @@ holds only the actions and the link.
 In the till's `screens/order-column.ts`, pass `orderColumn` the top bar, rows and foot. The menu
 callback receives whether to hide the menu. Keep the menu mounted so you keep the search when
 you switch views. On a table, give the rows a `draft-title` heading when you supply a menu.
+The editable Counter basket draws that heading before the first unsent dish. Later rounds keep their own headings.
 On the Counter, pass `counter` with `headScrolls` and `round`, and give the heading the ID
 `counter-title`. The phone menu covers the order while the dishes and payment controls stay
 in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use

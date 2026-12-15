@@ -10,6 +10,7 @@ import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { draftTitle } from "../screens/draft-title.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import { discountedRowControl } from "./basket-discount-focus.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
@@ -599,7 +600,11 @@ export class TillBasket extends LitElement {
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
         ${sentRows.length === 0 || this.counterRound ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
         ${ordered.map(({ line, index, listed, sent, counterSent }, position) => {
-          const heading = this.counterRound ? counterRoundHeading(ordered, position) : nothing;
+          const heading = this.counterRound
+            ? counterRoundHeading(ordered, position)
+            : this.counterTicket && !this.readOnly && position === sentRows.length
+              ? draftTitle("order")
+              : nothing;
           const portion = this.draftPortionRows?.get(index);
           if (portion === "folded") return html`${heading}<slot name=${`before-${index}`}></slot>`;
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);

@@ -167,7 +167,9 @@ follows is the Counter's own.
   one ("No. 43", "No. 43 · Lucía"). A long name is cut with "…" and the number never is (A1944,
   #5655). No arrow: orders are switched from the list (owner, above).
 - ⋮ at the right (§4.4).
-- **Nothing else above the dishes.** Gone: "‹ Counter", "Counter · Downstairs bar", "Open · until
+- **Only the table's “New order” heading above the unsent dishes.** It follows any sent dishes
+  and disappears when there are no new dishes (c2 frame 3 and c6 frame 11, watcher 15 Dec 13:19).
+  A later round keeps its “Not sent” heading. Gone: "‹ Counter", "Counter · Downstairs bar", "Open · until
   20:00" (`apps/till/src/widgets/service-period.ts`), the receipt printer line, the "Take away" chip
   (`widgets/dining-choice.ts`), "Basket is empty".
   - A closed counter or a closed kitchen is said where it stops the person: the menu's "Nothing can be
@@ -224,7 +226,7 @@ rows', no divider under the last row, nothing in the header the rows say).
   the name; the one check asks it, this fixes a typo or names an order on a counter with numbered
   tickets), **Kitchen note**, **Discount the bill**, **Move to a table**, then **Discard** in red,
   last.
-- **The words are the table's.** "Discount the bill" on the bill, "Discount…" on a dish in its sheet
+- **The words are the table's.** "Discount the bill" on the bill, "Discount" on a dish in its sheet
   (`table.discount_bill`, `comp.title`), never "Comp" (owner: "we need the same discount terminology
   we use in table orders"). A1984 §3.1 said "Comp the bill"; this change corrects it there.
 - **Pay later** (A1972, on main since PR A, 1e3472743d, as "Defer payment") moves into this sheet,

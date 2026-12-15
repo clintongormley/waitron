@@ -318,7 +318,7 @@ it("A738 table last-added occupies flow space after the final product row at 390
 
 for (const width of [390, 1280])
   it.each(["light", "dark"] as const)(
-    `Counter order has its theme surface and a hairline above the foot at ${width} in %s`,
+    `Counter order has its theme background and a hairline above the foot at ${width} in %s`,
     async (theme) => {
       await page.viewport(width, 844);
       const store = new WorkingOrderStore();
@@ -334,7 +334,7 @@ for (const width of [390, 1280])
         expect(panel.getBoundingClientRect().width).toBe(el.getBoundingClientRect().width);
       }
       const reference = document.createElement("div");
-      reference.style.background = "var(--wt-color-surface)";
+      reference.style.background = width === 390 ? "var(--wt-color-bg)" : "var(--wt-color-surface)";
       host.append(reference);
       expect(getComputedStyle(panel).backgroundColor).toBe(
         getComputedStyle(reference).backgroundColor,

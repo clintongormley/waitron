@@ -10,6 +10,7 @@ import { nutritionIconStyles } from "../widgets/nutrition-icons.js";
 import { tableServicePeriodStyles } from "../widgets/service-period.js";
 import { tableActionPanelStyles } from "./table-action-panel.js";
 import { ORDER_INLINE } from "../widgets/row-text.js";
+import { draftTitleStyles } from "./draft-title.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { draftSelectingStyles } from "./draft-selecting.js";
 import { draftMoveStyles } from "./draft-move.js";
@@ -400,21 +401,8 @@ export const tableOrderScreenStyles = css`
     }
   }
 
-  .draft-title {
-    margin: 0;
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-    letter-spacing: var(--wt-letter-spacing-caps);
-    text-transform: uppercase;
-  }
-
   .draft-title:not([data-empty]) {
-    display: flex;
-    align-items: center;
-    min-block-size: calc(3 * var(--wt-space-4));
     margin-inline: calc(-1 * var(--order-pane-inset));
-    padding-inline: var(--order-row-inset);
-    background: var(--wt-color-surface);
   }
 
   .draft-sections > .draft-title {
@@ -519,6 +507,7 @@ export const tableOrderStyleSheets = [
   tableMenuSheetStyles,
   tableOrderScreenStyles,
   orderColumnStyles,
+  draftTitleStyles,
   draftSelectingStyles,
   refusalRoomStyles,
 ];

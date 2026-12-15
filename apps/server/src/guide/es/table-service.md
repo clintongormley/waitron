@@ -15,7 +15,7 @@ el motivo pide unas palabras, escríbelas. Si el motivo ofrece varias opciones, 
 Gratis, y que no pide palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
 el botón para aplicarlo.
 
-En un pedido aparcado del **Mostrador**, toca un plato sin enviar y elige **Descuento…**.
+En un pedido aparcado del **Mostrador**, toca un plato sin enviar y elige **Descuento**.
 La hoja muestra la cantidad de cada extra por plato.
 
 Los descuentos en toda la cuenta y en un menú aparecen en **Descuentos**, al pie del pedido.
