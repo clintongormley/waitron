@@ -5,7 +5,7 @@ import { formatVenueZone } from "@waitron/dashboard-kit";
 import type { WtButton, WtCombobox, WtSwitch } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { VenueZoneRepair } from "./venue-zone-repair.js";
 
 const status = {
@@ -147,7 +147,7 @@ describe("zone confirmation", () => {
       "Canary Islands (Western European Time)",
     ]);
     expect(q(el, "[data-test=suggestion]").textContent!.trim()).toBe(
-      "Suggested for ES 08: Mainland Spain (Central European Time). Check this against where the venue is.",
+      "Suggested for ES 08: Central European Time. Check this against where the venue is.",
     );
     expect(q<WtButton>(el, "[data-test=save]").disabled).toBe(true);
     expect(q<WtButton>(el, "[data-test=save]").variant).toBe("secondary");
@@ -161,7 +161,21 @@ describe("zone confirmation", () => {
     );
     const { el } = await mount();
     expect(q<WtCombobox>(el, "[name=timeZone]").options.map((x) => x.label)).toEqual(labels);
-    expect(q(el, "[data-test=suggestion]").textContent).toContain(labels[0]);
+    expect(q(el, "[data-test=suggestion]").textContent!.trim()).toBe(
+      fill("zone_repair.suggestion", {
+        country: "ES",
+        province: "08",
+        zone: formatVenueZone("Europe/Madrid", "es-ES"),
+      }),
+    );
+  });
+  it("suggests the zone to a venue in the Balearic Islands without placing it on the mainland", async () => {
+    const { el } = await mount({
+      getVenueZoneRepair: vi.fn().mockResolvedValue({ ...status, province: "07" }),
+    });
+    expect(q(el, "[data-test=suggestion]").textContent!.trim()).toBe(
+      "Suggested for ES 07: Central European Time. Check this against where the venue is.",
+    );
   });
   it("lists every zone without a search box and sends the chosen one as the box names it", async () => {
     const { el, api } = await mount();

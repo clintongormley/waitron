@@ -1,6 +1,10 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
 import type { VenueConnectionFailure } from "./venue-settings-screen.js";
-import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
+import {
+  formatBusinessDate,
+  formatVenueZone,
+  isUnreachableReadError,
+} from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -36,7 +40,7 @@ import {
   findAdministrativeArea,
   getCountryPack,
 } from "@waitron/country-packs";
-import { classifySavedTimeZone } from "@waitron/shared";
+import { classifySavedTimeZone, formatAbsoluteTime } from "@waitron/shared";
 import { venueZoneLabel } from "../venue-zone-label.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
@@ -105,6 +109,9 @@ const REASONS: Record<string, StringKey> = {
   geography_context: "venue_details.geography_context",
 };
 const nameOf = (field: VenueDetailField) => (field === "name" ? "venueName" : field);
+// Always the full date: "Today" on both clocks would hide that midnight falls between them.
+const clockMoment = (at: string, timeZone: string) =>
+  formatAbsoluteTime(at, currentLocale(), { timeZone });
 const AUTOCOMPLETE: Partial<Record<VenueDetailField, string>> = {
   addressLine1: "section-venue address-line1",
   addressLine2: "section-venue address-line2",
@@ -477,7 +484,7 @@ export class VenueDetailsPanel extends LitElement {
         if (sequence === this.#previewSequence) this.clockError = codeMessage(codeOf(error));
       });
   }
-  #clockView(clock: VenueClockView | null, proposed: boolean): TemplateResult {
+  #clockView(at: string, clock: VenueClockView | null, proposed: boolean): TemplateResult {
     return html`<div data-test=${proposed ? "clock-proposed" : "clock-current"}>
       <strong
         >${t(proposed ? "venue_details.proposed_clock" : "venue_details.current_clock")}</strong
@@ -490,9 +497,9 @@ export class VenueDetailsPanel extends LitElement {
                 <dt>${t("venue_details.dayCutover")}</dt>
                 <dd>${clock.dayCutover}</dd>
                 <dt>${t("venue_details.local_time")}</dt>
-                <dd>${clock.civilDate} ${clock.timeOfDay}</dd>
+                <dd>${clockMoment(at, clock.timeZone)}</dd>
                 <dt>${t("venue_details.business_day")}</dt>
-                <dd>${clock.businessDay}</dd>
+                <dd>${formatBusinessDate(clock.businessDay)}</dd>
               </dl>
               <p>${t("venue_details.transitions")}</p>
               ${
@@ -501,7 +508,7 @@ export class VenueDetailsPanel extends LitElement {
                       (change) =>
                         html`<dl>
                           <dt>${t("venue_details.resolved_cutover")}</dt>
-                          <dd>${change.civilDate} ${change.boundaryTime}</dd>
+                          <dd>${clockMoment(change.boundaryAt, clock.timeZone)}</dd>
                         </dl>`,
                     )
                   : html`<p>${t("venue_details.no_transitions")}</p>`
@@ -516,9 +523,9 @@ export class VenueDetailsPanel extends LitElement {
         (change) =>
           html`<dl>
             <dt>${t("venue_details.clock_change")}</dt>
-            <dd>${change.at}</dd>
+            <dd>${clockMoment(change.at, "UTC")}</dd>
             <dt>${t("venue_details.resolved_cutover")}</dt>
-            <dd>${change.boundaryAt}</dd>
+            <dd>${clockMoment(change.boundaryAt, "UTC")}</dd>
           </dl>`,
       )}`;
   }
@@ -536,18 +543,19 @@ export class VenueDetailsPanel extends LitElement {
             : this.#previewRead.render("clock-preview-loading")
         }
       </div>`;
+    const { archive, cloud } = preview.backupDeadlines;
     return html`<div data-test="clock-preview">
-      ${this.#clockView(preview.current, false)}${this.#clockView(preview.proposed, true)}
+      ${this.#clockView(preview.at, preview.current, false)}${this.#clockView(preview.at, preview.proposed, true)}
       <p>${t("venue_details.cutover_mapping")}</p>
       <wt-disclosure heading=${t("venue_details.times_in_utc")}>
-        <p>${t("venue_details.preview_at")} ${preview.at}</p>
+        <p>${t("venue_details.preview_at")} ${clockMoment(preview.at, "UTC")}</p>
         ${this.#utcTransitions(preview.current, "venue_details.current_clock")}
         ${this.#utcTransitions(preview.proposed, "venue_details.proposed_clock")}
         <dl>
           <dt>${t("venue_details.archive_deadline")}</dt>
-          <dd>${preview.backupDeadlines.archive ?? t("venue_details.no_deadline")}</dd>
+          <dd>${archive ? clockMoment(archive, "UTC") : t("venue_details.no_deadline")}</dd>
           <dt>${t("venue_details.cloud_deadline")}</dt>
-          <dd>${preview.backupDeadlines.cloud ?? t("venue_details.no_deadline")}</dd>
+          <dd>${cloud ? clockMoment(cloud, "UTC") : t("venue_details.no_deadline")}</dd>
         </dl>
       </wt-disclosure>
     </div>`;

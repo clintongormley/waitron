@@ -1,6 +1,7 @@
 import { page } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
+import { formatAbsoluteTime } from "@waitron/shared";
 import { setHelpMode, type WtInput } from "@waitron/ui";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { venueDetailsFixture, venueClockPreviewFixture } from "../testing/venue-details-fixture.js";
@@ -110,7 +111,9 @@ it.each(cases)(
           if (state === "clock-preview")
             expect(
               el.shadowRoot!.querySelector("[data-test=clock-preview]")?.textContent,
-            ).toContain("2027-03-28T01:30:00.000Z");
+            ).toContain(
+              formatAbsoluteTime("2027-03-28T01:30:00.000Z", locale, { timeZone: "UTC" }),
+            );
         }
         if (["invalid", "edited-name", "stale", "refresh-error"].includes(state)) {
           const name = state === "edited-name" ? "venueName" : "addressLine1";

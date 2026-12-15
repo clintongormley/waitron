@@ -1,6 +1,7 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   fieldFeedbackStyles,
@@ -369,7 +370,7 @@ export class VenueZoneRepair extends LitElement {
               }}
             >
               <p data-test="suggestion">
-                ${fill("zone_repair.suggestion", { zone: this.view.suggestion ? venueZoneLabel(this.view.country, this.view.suggestion) : t("zone_repair.choose"), country: this.view.country, province: this.view.province ?? "" })}
+                ${fill("zone_repair.suggestion", { zone: this.view.suggestion ? formatVenueZone(this.view.suggestion) : t("zone_repair.choose"), country: this.view.country, province: this.view.province ?? "" })}
               </p>
               <wt-combobox
                 name="timeZone"

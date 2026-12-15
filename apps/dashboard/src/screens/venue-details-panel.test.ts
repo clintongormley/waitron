@@ -56,7 +56,7 @@ function rig(model = venueDetailsFixture()) {
           {
             at: "2026-10-25T01:00:00.000Z",
             civilDate: "2026-10-25",
-            boundaryAt: "2026-10-25T01:30:00.000Z",
+            boundaryAt: "2026-10-25T02:30:00.000Z",
             boundaryTime: "02:30",
           },
         ],
@@ -697,27 +697,74 @@ it("shows captured old/new civil and business dates, transition boundaries and r
   const utc = preview.querySelector("wt-disclosure")!;
   expect(utc.open).toBe(false);
   expect(utc.heading).toBe("Times in UTC");
-  for (const instant of [
-    "2026-10-06T04:30:00.000Z",
-    "2026-10-25T01:00:00.000Z",
-    "2026-10-25T01:30:00.000Z",
-    "2026-10-06T03:36:00.000Z",
-  ]) {
-    expect(utc.textContent).toContain(instant);
-    expect(preview.innerText).not.toContain(instant);
-  }
+  const utcRows = [
+    "Clock change: 25 Oct 2026 01:00",
+    "Business day starts: 25 Oct 2026 02:30",
+    "Scheduled archive backup: 6 Oct 2026 03:36",
+    "Scheduled cloud snapshot: None scheduled",
+  ];
+  expect(rows(utc)).toEqual(utcRows);
+  expect(text(utc.querySelector("p"))).toBe("Preview time: 6 Oct 2026 04:30");
+  for (const shown of ["Preview time:", "6 Oct 2026 04:30", "25 Oct 2026 01:00", "03:36"])
+    expect(preview.innerText).not.toContain(shown);
   await userEvent.click(page.elementLocator(utc.shadowRoot!.querySelector("button")!));
   expect(utc.open).toBe(true);
-  expect(preview.textContent).toContain("2026-10-05");
-  expect(preview.textContent).toContain("06:30");
-  expect(preview.textContent).toContain("05:30");
-  expect(preview.textContent).toContain("02:30");
-  expect(utc.textContent).toContain("None scheduled");
+  expect(rows(q(el, "[data-test=clock-current]"))).toEqual([
+    "Time zone: Mainland Spain (Central European Time)",
+    "Business day starts at: 06:00",
+    "Local date and time: 6 Oct 2026 06:30",
+    "Business day: Tue 6 Oct",
+  ]);
+  expect(rows(q(el, "[data-test=clock-proposed]"))).toEqual([
+    "Time zone: Canary Islands (Western European Time)",
+    "Business day starts at: 06:00",
+    "Local date and time: 6 Oct 2026 05:30",
+    "Business day: Mon 5 Oct",
+    "Business day starts: 25 Oct 2026 02:30",
+  ]);
   expect(save(el).disabled).toBe(true);
   await click(el, "[data-test=acknowledge]");
   expect(save(el).disabled).toBe(false);
   expect(el.shadowRoot?.activeElement).toBe(save(el));
   expect(save(el).shadowRoot?.activeElement?.localName).toBe("button");
+});
+
+it("dates each clock in its own zone when midnight falls between them", async () => {
+  setLocale("es-ES");
+  const r = rig();
+  const answer = await r.api.getVenueClockPreview({
+    timeZone: "Atlantic/Canary",
+    dayCutover: "06:00",
+  });
+  vi.mocked(r.api.getVenueClockPreview).mockResolvedValue({
+    ...answer,
+    at: "2026-12-15T23:30:00.000Z",
+    current: {
+      ...answer.current!,
+      civilDate: "2026-12-16",
+      timeOfDay: "00:30",
+      businessDay: "2026-12-15",
+    },
+    proposed: {
+      ...answer.proposed,
+      civilDate: "2026-12-15",
+      timeOfDay: "23:30",
+      businessDay: "2026-12-15",
+    },
+  });
+  const el = await editing(r.api);
+  change(el, "timeZone", "Atlantic/Canary");
+  await flush(el);
+  const shown = (clock: string) => rows(q(el, `[data-test=${clock}]`)).slice(2, 4);
+  const label = (name: "local_time" | "business_day") => t(`venue_details.${name}`);
+  expect(shown("clock-current")).toEqual([
+    `${label("local_time")}: 16 dic 2026 00:30`,
+    `${label("business_day")}: mar 15 dic`,
+  ]);
+  expect(shown("clock-proposed")).toEqual([
+    `${label("local_time")}: 15 dic 2026 23:30`,
+    `${label("business_day")}: mar 15 dic`,
+  ]);
 });
 
 it("offers the proposed clock when repairing a saved clock that cannot be read", async () => {
@@ -745,7 +792,7 @@ it("offers the proposed clock when repairing a saved clock that cannot be read",
   const deadlines = q(el, "[data-test=clock-preview] wt-disclosure dl")!;
   expect([...deadlines.querySelectorAll("dd")].map((value) => value.textContent)).toEqual([
     "None scheduled",
-    "2026-10-06T03:36:00.000Z",
+    "6 Oct 2026 03:36",
   ]);
   expect(save(el).disabled).toBe(true);
   await click(el, "[data-test=acknowledge]");

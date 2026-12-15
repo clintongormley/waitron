@@ -593,7 +593,7 @@ The [Formats rules](../../DESIGN.md#formats) show the approved wording.
 | A scheduled shift | `formatScheduledShift(shift, locale)` | Mon 7 Dec 22:00–02:00 (+1) / lun 7 dic 22:00–02:00 (+1) |
 | A month in a pick list | `formatMonthName(month, locale)` | January / enero |
 | A trading day | `formatBusinessDate` | Mon 7 Dec / lun 7 dic |
-| The date and time of an event or deadline in email | `formatAbsoluteTime` | 7 Dec 2026 08:04 / 7 dic 2026 08:04 |
+| The date and time of an event or deadline in email, or of two clocks being compared | `formatAbsoluteTime` | 7 Dec 2026 08:04 / 7 dic 2026 08:04 |
 
 Pass already formatted clock labels to `formatTimeRange`. Use `TIME_RANGE_SEPARATOR` when each
 endpoint needs its own markup, such as a `time` element with a `datetime` attribute.
