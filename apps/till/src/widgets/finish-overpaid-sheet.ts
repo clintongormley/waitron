@@ -39,6 +39,10 @@ export const finishOverpaidStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  [data-finish-retry] {
+    scroll-margin-block: var(--wt-space-2);
+  }
+
   .finish-overpaid-block .bill-money-actions {
     display: flex;
     gap: var(--wt-space-2);

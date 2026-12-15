@@ -252,6 +252,13 @@ export class FinishTable {
     if (open.retry) open.error ||= t("bill_pay.balance_unavailable");
     open.activity = undefined;
     this.host.update();
+    // The line takes its room from the bills above it, which on a low screen hides Try again.
+    if (open.error !== "")
+      requestAnimationFrame(() =>
+        this.host.renderRoot
+          .querySelector("[data-finish-retry]")
+          ?.scrollIntoView({ block: "nearest" }),
+      );
   }
 
   refundClosed(billId: string): void {

@@ -2252,14 +2252,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each([
-    ["bill.refund_in_progress", {}, 390, 844],
-    ["order.payment_in_flight", { reserved: "1.00" }, 390, 844],
-    ["bill.refund_in_progress", {}, 844, 390],
+    ["bill.refund_in_progress", {}, 390, 844, 100],
+    ["order.payment_in_flight", { reserved: "1.00" }, 390, 844, 100],
+    ["bill.refund_in_progress", {}, 844, 390, 100],
+    ["bill.refund_in_progress", {}, 620, 340, 130],
   ] as const)(
-    "says %s once in Finish, as the red line under Try again, when Keep as tip finds it (%o, %i×%i)",
-    async (code, held, width, height) => {
-      await page.viewport(width, height);
-      onTestFinished(() => page.viewport(414, 896));
+    "says %s once in Finish, as the red line under Try again, when Keep as tip finds it (%o, %i×%i, text at %i per cent)",
+    async (code, held, width, height, scale) => {
+      await pageAt(width, height, scale);
+      onTestFinished(resetPage);
       // Whether the line wraps, and so whether the window's foot reaches Try again, follows the font.
       await usePhoneFont();
       const card = cardPaymentOf({ id: "card", applied: "19.00" });
@@ -2322,9 +2323,20 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const line = shownLine()!;
       expect(line.getAttribute("role")).toBe("alert");
       expect(line.textContent!.trim()).toBe(codeMessage(code));
-      expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        retry()!.getBoundingClientRect().bottom,
-      );
+      await expect
+        .poll(() => line.getBoundingClientRect().top - retry()!.getBoundingClientRect().bottom)
+        .toBeGreaterThanOrEqual(0);
+      // On a phone the window is still sliding up from below the screen.
+      await expect
+        .poll(() => {
+          const box = retry()!.getBoundingClientRect();
+          const pressed = (retry()!.getRootNode() as ShadowRoot).elementFromPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+          return retry()!.contains(pressed);
+        })
+        .toBe(true);
 
       retry()!.click();
       await expect
