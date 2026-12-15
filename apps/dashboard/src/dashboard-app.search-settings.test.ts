@@ -130,13 +130,33 @@ it("no candidates explains, and Cancel retains query and address", async () => {
   expect(searchBox(app).value).toBe("reminder");
   expect(location.pathname).toBe("/overview");
 });
-it("failed reads offer Retry and can then open", async () => {
+const retryRead = (app: Awaited<ReturnType<typeof mount>>) =>
+  settingChooser(app)?.querySelector<HTMLElement>("[data-first-read-retry]") ?? null;
+it("failed reads offer Try again and can then open", async () => {
   state.resolve.mockRejectedValueOnce(new Error("Offline")).mockResolvedValue([row("bar")]);
   const app = await mount();
   await open(app);
-  await expect.poll(() => settingChooser(app)?.textContent).toContain("Retry");
-  await userEvent.click(action(app, "retry"));
+  await expect.poll(() => retryRead(app)).not.toBeNull();
+  const failed = settingChooser(app)!.querySelector("[data-first-read-failed] [role=alert]");
+  expect(failed?.textContent?.trim()).toBe("The available windows could not be loaded.");
+  expect(action(app, "retry")).toBeNull();
+  await userEvent.click(retryRead(app)!);
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/bar");
+  expect(state.resolve).toHaveBeenCalledTimes(2);
+});
+it("moves focus from Try again to the window's heading when the rows load", async () => {
+  state.resolve
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValue([row("bar"), row("restaurant")]);
+  const app = await mount();
+  await open(app);
+  await expect.poll(() => retryRead(app)).not.toBeNull();
+  retryRead(app)!.focus();
+  await userEvent.keyboard("{Enter}");
+  const modal = settingChooser(app)!;
+  await expect.poll(() => modal.querySelector("wt-combobox")).toBeTruthy();
+  await expect.poll(() => modal.shadowRoot!.activeElement?.localName).toBe("h2");
+  expect(state.resolve).toHaveBeenCalledTimes(2);
 });
 it.each(["vanished", "invalid"])(
   "explains a %s chosen candidate without opening a substitute",

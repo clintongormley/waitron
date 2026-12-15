@@ -1054,6 +1054,69 @@ describe("stream-settings-panel: once set up", () => {
     expect(q(el, "wt-input")).toBeNull();
   });
 
+  it("offers Try again when the first read of the settings fails, and reads them again", async () => {
+    const getStreamSettings = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(OFF);
+    const { el } = await mount(stubApi({ getStreamSettings }));
+    expect(text(el, "[data-first-read-failed] [role=alert]")).toBe(t("stream.settings_load_error"));
+    expect(q(el, "[data-test=read-failure]")).toBeNull();
+    q(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => q(el, "wt-input")).not.toBeNull();
+    expect(getStreamSettings).toHaveBeenCalledTimes(2);
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+  });
+
+  it.each([
+    [
+      "the box cannot be reached",
+      "the box out of reach",
+      { code: "connection.failed" },
+      [{ unreachable: true }, { unreachable: false }],
+    ],
+    ["the box failed it", "nothing", { code: "server.internal", status: 500 }, []],
+    [
+      "the read is refused for want of rights",
+      "nothing",
+      { code: "authorization.not_permitted", status: 403 },
+      [],
+    ],
+  ])(
+    "reports a first read that fails because %s as %s to the Backups screen, and clears it once it loads",
+    async (_, __, error, expected) => {
+      let reject!: (reason: unknown) => void;
+      const first = new Promise<StreamSettingsView>((_, no) => (reject = no));
+      const getStreamSettings = vi.fn().mockReturnValueOnce(first).mockResolvedValue(OFF);
+      const { el, host } = await mount(stubApi({ getStreamSettings }));
+      const reports: unknown[] = [];
+      host.addEventListener("backup-read-failure", (event) =>
+        reports.push((event as CustomEvent).detail),
+      );
+      reject(error);
+      await flush(el);
+      expect(reports).toEqual(expected.slice(0, 1));
+      await el.retryRead();
+      await flush(el);
+      el.api.liveData.invalidate([{ type: "backup_status" }]);
+      await flush(el);
+      expect(reports).toEqual(expected);
+      expect(getStreamSettings).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  it("draws no failed-load panel while another panel on the Backups screen stands for its read", async () => {
+    const api = stubApi({
+      getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el } = await mount(api, { hideReadFailure: true });
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+    expect(q(el, "[data-test=read-failure]")).toBeNull();
+    el.hideReadFailure = false;
+    await flush(el);
+    expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+  });
+
   it("fits a phone's width with the copy on", async () => {
     await page.viewport(390, 844);
     try {

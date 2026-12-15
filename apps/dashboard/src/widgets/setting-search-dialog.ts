@@ -3,6 +3,7 @@ import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { DashboardSettingCandidate } from "@waitron/dashboard-kit";
 import { t } from "../i18n/t.js";
+import { dashboardReadNotice } from "./dashboard-read-notice.js";
 import type { NavSearchDestination } from "../nav-search.js";
 
 export interface SettingSearchState {
@@ -10,6 +11,7 @@ export interface SettingSearchState {
   status: "loading" | "choose" | "empty" | "unavailable" | "failed";
   candidates: readonly DashboardSettingCandidate[];
   selected: string;
+  error?: unknown;
 }
 
 export function renderSettingSearch(
@@ -18,7 +20,7 @@ export function renderSettingSearch(
     loading: TemplateResult;
     close(): void;
     select(selected: string): void;
-    resolve(selected?: string): void;
+    resolve(selected?: string): unknown;
   },
 ): TemplateResult {
   return html`<wt-modal
@@ -46,9 +48,9 @@ export function renderSettingSearch(
           ? actions.loading
           : state.status === "empty"
             ? html`<wt-card>${emptyReadMessage(t("nav.setting_empty"))}</wt-card>`
-            : html`<p role="status">
-                ${t(state.status === "failed" ? "nav.setting_failed" : "nav.setting_unavailable")}
-              </p>`
+            : state.status === "failed"
+              ? dashboardReadNotice(state.error, () => actions.resolve(), t("nav.setting_failed"))
+              : html`<p role="status">${t("nav.setting_unavailable")}</p>`
     }
     <wt-form-actions slot="footer">
       <wt-button
@@ -66,14 +68,7 @@ export function renderSettingSearch(
               @click=${() => actions.resolve(state.selected)}
               >${t("nav.setting_open")}</wt-button
             >`
-          : state.status === "failed"
-            ? html`<wt-button
-                data-test="setting-retry"
-                variant="primary"
-                @click=${() => actions.resolve()}
-                >${t("nav.setting_retry")}</wt-button
-              >`
-            : nothing
+          : nothing
       }
     </wt-form-actions>
   </wt-modal>`;

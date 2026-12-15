@@ -756,8 +756,7 @@ export const en = {
   "cloud.recovery_approved":
     "Cloud recorded the approval. Return to the same recovery page in Cloud to finish and set up sign-in again.",
   "cloud.recovery_refused": "Cloud recorded the refusal. This request cannot recover the account.",
-  "cloud.recovery_empty":
-    "There are no pending recovery requests for this box. If you just proved your email in Cloud, load again.",
+  "cloud.recovery_empty": "There are no pending recovery requests for this box.",
   "cloud.recovery_changed": "This recovery request is no longer available.",
   "cloud.recovery_sign_in": "Sign in as administrator",
   "cloud.connect": "Connect to Cloud",
@@ -826,11 +825,11 @@ export const en = {
   "cloud.remote_turn_on": "Turn on remote access",
   "cloud.remote_turn_off": "Turn off remote access",
   "cloud.expires": "Code expires",
-  "cloud.retry": "Try again",
   "cloud.retry_start": "Retry request",
   "cloud.restart": "Start again",
   "cloud.not_configured": "This box is not connected to Waitron Cloud",
   "cloud.not_primary": "This box is not the venue’s active main box.",
+  "cloud.status_load_error": "The Cloud status could not be loaded.",
   "cloud.billing": "Plan and prices",
   "cloud.billing_plan": "Plan",
   "cloud.billing_status": "Status",
@@ -1493,12 +1492,9 @@ export const en = {
   "nav.destination": "{label} — in {page}",
   "nav.setting_choose": "Choose where to open",
   "nav.setting_empty": "No available window has this setting.",
-  "nav.setting_failed":
-    "The available windows could not be loaded. Retry to check again, or Cancel to return to your search.",
-  "nav.setting_unavailable":
-    "This setting is no longer available here. Cancel to return to your search.",
+  "nav.setting_failed": "The available windows could not be loaded.",
+  "nav.setting_unavailable": "This setting is no longer available here.",
   "nav.setting_open": "Open",
-  "nav.setting_retry": "Retry",
   "nav.no_matches": "No pages match.",
   "alerts.bell": "Alerts",
   "alerts.bell_count": "Alerts, {count} open",
@@ -2011,8 +2007,7 @@ export const en = {
     "Recovery pack {number}, made on {date}, is ready. Print it or save it, and keep it locked away, off the box.",
   "recovery_pack.download": "Download PDF",
   "recovery_pack.print": "Open to print",
-  "recovery_pack.load_failed": "The recovery pack's state could not be read.",
-  "recovery_pack.retry": "Try again",
+  "recovery_pack.load_failed": "The recovery pack could not be loaded.",
   "recovery_pack.row.master_key": "Master key",
   "recovery_pack.master_key_in": "{name}, in pack {number}",
   "recovery_pack.master_key_none": "None yet",
@@ -2756,8 +2751,9 @@ export const en = {
   "diagnostics.action.pause": "Pause",
   "diagnostics.action.resume": "Resume",
   "diagnostics.action.clear": "Clear",
-  "diagnostics.empty": "No log lines yet",
-  "diagnostics.no_matches": "No log lines match",
+  "diagnostics.empty": "No log lines yet.",
+  "diagnostics.no_matches": "No log lines match.",
+  "diagnostics.load_error": "The log could not be loaded.",
   "diagnostics.searched_since": "Up to {limit} matching lines. Log checked back to {time}.",
   "diagnostics.request_id": "Request",
   "diagnostics.filter.level": "Level",
@@ -2879,6 +2875,7 @@ export const en = {
     "Clearing frees the place it takes on the list of boxes. If it tries to come back under its old identity, this main box refuses it. To use that box again, reset it and add it as a new spare.",
   "backup.title": "Backups",
   "backup.guide": "Backups guide",
+  "backup.status_load_error": "The backup status could not be loaded.",
   "backup.configuration.title": "Configuration export",
   "backup.configuration.explanation":
     "Download an encrypted copy of menus, layouts, staff profiles and settings to set up a new venue. Sales, fiscal records and credentials stay behind.",
@@ -2985,9 +2982,7 @@ export const en = {
     "Choosing the destinations in the form below and using “{apply}” saves new settings.",
   "backup_evidence.choices":
     "“{read_again}” reads these facts again and changes nothing; it does not turn backups on. “{stop}” closes this panel and sends nothing.",
-  "backup_evidence.reading": "Reading what the box recorded…",
-  "backup_evidence.failed":
-    "Waitron could not read these facts from the box. “{read_again}” tries once more; nothing was changed.",
+  "backup_evidence.failed": "What the box recorded could not be loaded.",
   "backup_evidence.not_permitted":
     "This account can no longer manage the box, so these facts cannot be shown. Signing in as an administrator signs you out here first.",
   "backup_evidence.read_again": "Read again",
@@ -3063,6 +3058,7 @@ export const en = {
   "backup.weekday.sat": "Sat",
   "backup.weekday.sun": "Sun",
   "stream.title": "Continuous copy to your backup location",
+  "stream.settings_load_error": "The backup location settings could not be loaded.",
   "stream.explanation":
     "The box sends every change to your backup location, S3-compatible storage you own, within seconds. If the box is lost, a new one can be rebuilt from it with the recovery pack.",
   "stream.not_primary": "Only the main box sends the copy to your backup location.",
@@ -6151,8 +6147,7 @@ export const es: Record<StringKey, string> = {
     "Cloud ha registrado la aprobación. Vuelve a la misma página de recuperación de Cloud para terminar y configurar de nuevo el inicio de sesión.",
   "cloud.recovery_refused":
     "Cloud ha registrado el rechazo. Esta solicitud ya no permite recuperar la cuenta.",
-  "cloud.recovery_empty":
-    "No hay solicitudes de recuperación pendientes para este servidor. Si acabas de verificar tu correo en Cloud, vuelve a cargarlas.",
+  "cloud.recovery_empty": "No hay solicitudes de recuperación pendientes para este servidor.",
   "cloud.recovery_changed": "Esta solicitud de recuperación ya no está disponible.",
   "cloud.recovery_sign_in": "Entrar como administrador",
   "cloud.connect": "Conectar con Cloud",
@@ -6225,11 +6220,11 @@ export const es: Record<StringKey, string> = {
   "cloud.remote_turn_on": "Activar el acceso remoto",
   "cloud.remote_turn_off": "Desactivar el acceso remoto",
   "cloud.expires": "El código caduca",
-  "cloud.retry": "Volver a intentar",
   "cloud.retry_start": "Reintentar solicitud",
   "cloud.restart": "Empezar de nuevo",
   "cloud.not_configured": "Este servidor no está conectado a Waitron Cloud",
   "cloud.not_primary": "Este servidor no es el servidor principal activo del local.",
+  "cloud.status_load_error": "No se ha podido cargar el estado de Cloud.",
   "cloud.billing": "Plan y precios",
   "cloud.billing_plan": "Plan",
   "cloud.billing_status": "Estado",
@@ -6903,12 +6898,9 @@ export const es: Record<StringKey, string> = {
   "nav.destination": "{label} — en {page}",
   "nav.setting_choose": "Elige dónde abrir",
   "nav.setting_empty": "Ninguna ventana disponible tiene este ajuste.",
-  "nav.setting_failed":
-    "No se han podido cargar las ventanas disponibles. Reintenta para comprobarlo de nuevo o cancela para volver a la búsqueda.",
-  "nav.setting_unavailable":
-    "Este ajuste ya no está disponible aquí. Cancela para volver a la búsqueda.",
+  "nav.setting_failed": "No se han podido cargar las ventanas disponibles.",
+  "nav.setting_unavailable": "Este ajuste ya no está disponible aquí.",
   "nav.setting_open": "Abrir",
-  "nav.setting_retry": "Reintentar",
   "nav.no_matches": "Ninguna página coincide.",
   "business_day.title": "Inicio del día de trabajo",
   "business_day.starts_at": "Empieza a las",
@@ -7437,8 +7429,7 @@ export const es: Record<StringKey, string> = {
     "El paquete de recuperación {number}, hecho el {date}, está listo. Imprímelo o guárdalo, y guárdalo bajo llave, lejos del servidor.",
   "recovery_pack.download": "Descargar PDF",
   "recovery_pack.print": "Abrir para imprimir",
-  "recovery_pack.load_failed": "No se ha podido leer el estado del paquete de recuperación.",
-  "recovery_pack.retry": "Volver a intentarlo",
+  "recovery_pack.load_failed": "No se ha podido cargar el paquete de recuperación.",
   "recovery_pack.row.master_key": "Clave maestra",
   "recovery_pack.master_key_in": "{name}, en el paquete {number}",
   "recovery_pack.master_key_none": "Ninguna todavía",
@@ -8194,8 +8185,9 @@ export const es: Record<StringKey, string> = {
   "diagnostics.action.pause": "Pausar",
   "diagnostics.action.resume": "Reanudar",
   "diagnostics.action.clear": "Borrar",
-  "diagnostics.empty": "Todavía no hay líneas de registro",
-  "diagnostics.no_matches": "No hay líneas de registro que coincidan",
+  "diagnostics.empty": "Todavía no hay líneas de registro.",
+  "diagnostics.no_matches": "No hay líneas de registro que coincidan.",
+  "diagnostics.load_error": "No se ha podido cargar el registro.",
   "diagnostics.searched_since":
     "Hasta {limit} líneas coincidentes. Registro consultado desde {time}.",
   "diagnostics.request_id": "Solicitud",
@@ -8328,6 +8320,7 @@ export const es: Record<StringKey, string> = {
     "Quitarlo libera el sitio que ocupa en la lista de servidores. Si intenta volver con su identidad anterior, este servidor principal lo rechaza. Para volver a usar ese servidor, restablécelo y añádelo como un nuevo servidor de reserva.",
   "backup.title": "Copias de seguridad",
   "backup.guide": "Guía de copias de seguridad",
+  "backup.status_load_error": "No se ha podido cargar el estado de las copias de seguridad.",
   "backup.configuration.title": "Exportar la configuración",
   "backup.configuration.explanation":
     "Descarga una copia cifrada de cartas, planos, perfiles del personal y ajustes para crear un local nuevo. Las ventas, los registros fiscales y las credenciales no se copian.",
@@ -8437,9 +8430,7 @@ export const es: Record<StringKey, string> = {
     "Elegir los destinos en el formulario de abajo y usar «{apply}» guarda ajustes nuevos.",
   "backup_evidence.choices":
     "«{read_again}» vuelve a leer estos datos y no cambia nada; no activa las copias. «{stop}» cierra este panel y no envía nada.",
-  "backup_evidence.reading": "Leyendo lo que ha registrado el servidor…",
-  "backup_evidence.failed":
-    "Waitron no ha podido leer estos datos del servidor. «{read_again}» lo intenta otra vez; no se ha cambiado nada.",
+  "backup_evidence.failed": "No se ha podido cargar lo que ha registrado el servidor.",
   "backup_evidence.not_permitted":
     "Esta cuenta ya no puede gestionar el servidor, así que no se pueden mostrar estos datos. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
   "backup_evidence.read_again": "Leer de nuevo",
@@ -8518,6 +8509,8 @@ export const es: Record<StringKey, string> = {
   "backup.weekday.sat": "Sáb",
   "backup.weekday.sun": "Dom",
   "stream.title": "Copia continua en tu ubicación de la copia de seguridad",
+  "stream.settings_load_error":
+    "No se ha podido cargar la configuración de la ubicación de la copia de seguridad.",
   "stream.explanation":
     "El servidor envía cada cambio a tu ubicación de la copia de seguridad, un almacenamiento compatible con S3 que es tuyo, en segundos. Si el servidor se pierde, se puede reconstruir otro desde ella con el paquete de recuperación.",
   "stream.not_primary":

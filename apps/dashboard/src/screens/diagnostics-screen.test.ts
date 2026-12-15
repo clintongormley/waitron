@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { catalanDiagnostics } from "../i18n/strings/diagnostics.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLine, DiagnosticsLog } from "../api/servers-api.js";
@@ -73,7 +74,7 @@ describe("diagnostics-screen", () => {
     input.value = "outside this log";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await el.updateComplete;
-    expect(q(el, "[data-test=no-matches]")?.textContent).toContain(noMatches);
+    expect(q(el, "[data-test=no-matches] .empty-read-message")?.textContent).toContain(noMatches);
   });
 
   it.each([
@@ -227,8 +228,12 @@ describe("diagnostics-screen", () => {
     expect(q(el, "[name=log-search]")?.checkVisibility()).toBe(true);
     read.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: [] });
     await flush(el);
-    expect(q(el, "[data-test=empty]")?.closest(".log")).toBeNull();
+    expect(q(el, "[data-test=empty]")?.closest("ol, [role=list]")).toBeNull();
     expect(q(el, "[data-test=empty]")?.checkVisibility()).toBe(true);
+    expect(getComputedStyle(q(el, "[data-test=empty]")!).borderTopStyle).toBe("solid");
+    expect(q(el, "[data-test=empty] .empty-read-message")?.textContent?.trim()).toBe(
+      t("diagnostics.empty"),
+    );
     expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=log]")).toBeNull();
   });
@@ -368,7 +373,7 @@ describe("diagnostics-screen", () => {
       await vi.advanceTimersByTimeAsync(1500);
       expect(calls()).toBe(1);
 
-      // Release the first response; the guard clears in its `finally`.
+      // Release the first response; the guard clears once it settles.
       first.resolve(empty);
       await vi.advanceTimersByTimeAsync(0);
 
@@ -386,17 +391,34 @@ describe("diagnostics-screen", () => {
     });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
-    expect(errorKey(el)).toBe("management_session.required");
+    expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+    expect(q(el, ".error")).toBeNull();
     const banner = q(el, "[role=alert]")?.textContent;
     expect(banner).toContain(codeMessage("management_session.required", "es-ES"));
     expect(banner).not.toContain("management_session.required");
   });
 
   it("falls back to server.internal when a rejected poll carries no code", async () => {
+    const getVerbosity = vi
+      .fn()
+      .mockResolvedValueOnce({ level: "info", revertsAt: null })
+      .mockRejectedValue({});
+    const api = stubApi({ getVerbosity });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+    await expect.poll(() => errorKey(el), { timeout: 4000 }).toBe("server.internal");
+    await el.updateComplete;
+    expect(q(el, ".error")?.textContent).toBe(codeMessage("server.internal"));
+  });
+
+  it("names the log, with no error line, when the first read is rejected with no code", async () => {
     const api = stubApi({ getVerbosity: vi.fn().mockRejectedValue({}) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
-    expect(errorKey(el)).toBe("server.internal");
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      t("diagnostics.load_error"),
+    );
+    expect(q(el, ".error")).toBeNull();
   });
 
   it("surfaces a rejected raise as a localised role=alert", async () => {
@@ -461,6 +483,75 @@ describe("diagnostics-screen messages across an outage", () => {
     expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=empty]")).toBeNull();
     expect(q(el, ".error")?.textContent).toBe(codeMessage("authorization.not_permitted"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
+  });
+
+  it("offers Try again when the first log read fails, and moves focus to the heading once it loads", async () => {
+    const retried = deferredLog();
+    const getRecentLogs = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(retried.promise);
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+      api: stubApi({ getRecentLogs }),
+    });
+    await expect.poll(() => q(el, "[data-first-read-retry]")).not.toBeNull();
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      t("diagnostics.load_error"),
+    );
+    expect(q(el, ".error")).toBeNull();
+    expect(q(el, "wt-placeholder")).toBeNull();
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(getRecentLogs).toHaveBeenCalledTimes(2);
+    retried.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: SEED });
+    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "h1"));
+  });
+
+  it("moves focus to the heading when Try again is pressed during a poll that then loads the log", async () => {
+    const held = deferredLog();
+    const getRecentLogs = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(held.promise);
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+      api: stubApi({ getRecentLogs }),
+    });
+    await expect.poll(() => q(el, "[data-first-read-retry]")).not.toBeNull();
+    await expect.poll(() => getRecentLogs.mock.calls.length, { timeout: 4000 }).toBe(2);
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(getRecentLogs).toHaveBeenCalledTimes(2);
+    held.resolve({ timeZone: "UTC", oldestScannedAt: null, lines: SEED });
+    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(q(el, "h1"));
+  });
+
+  it("leaves the screen undrawn while polls keep failing the same way", async () => {
+    vi.useFakeTimers();
+    try {
+      const getRecentLogs = vi.fn().mockRejectedValue({ code: "server.internal" });
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+        api: stubApi({ getRecentLogs }),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      await el.updateComplete;
+      expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+      const render = vi.spyOn(el, "render");
+      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(1500);
+      await el.updateComplete;
+      expect(getRecentLogs).toHaveBeenCalledTimes(3);
+      expect(render).not.toHaveBeenCalled();
+      expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a raise's connection failure when the polls recover", async () => {
@@ -525,6 +616,112 @@ beforeEach(() => {
   setLocale("es-ES");
 });
 afterEach(() => setLocale(previousLocale));
+
+it("draws an empty or unmatched log inside the frame the filled log draws, in English", async () => {
+  setLocale("en");
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi(),
+  });
+  await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+  const frameOf = (node: HTMLElement) => {
+    const style = getComputedStyle(node);
+    return [
+      style.borderTopStyle,
+      style.borderTopWidth,
+      style.borderTopColor,
+      style.borderTopLeftRadius,
+      style.backgroundColor,
+    ];
+  };
+  const filled = frameOf(q(el, "[data-test=log]")!);
+  expect(filled[0]).toBe("solid");
+  const input = q(el, "wt-input[name=log-search]")!.shadowRoot!.querySelector("input")!;
+  input.value = "outside this log";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  const frame = q(el, "[data-test=no-matches]")!;
+  expect(frameOf(frame)).toEqual(filled);
+  const sentence = frame.querySelector<HTMLElement>(".empty-read-message")!;
+  expect(sentence.textContent?.trim()).toBe("No log lines match.");
+  const outer = frame.getBoundingClientRect();
+  const inner = sentence.getBoundingClientRect();
+  expect(inner.top).toBeGreaterThan(outer.top);
+  expect(inner.bottom).toBeLessThan(outer.bottom);
+  expect(t("diagnostics.empty")).toBe("No log lines yet.");
+});
+
+it("names the log when its read fails, in English", async () => {
+  setLocale("en");
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getRecentLogs: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+  });
+  await expect
+    .poll(() => q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim())
+    .toBe("The log could not be loaded.");
+});
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
+  "ends the log's sentences with a full stop, and names the log when it fails, in %s",
+  (locale) => {
+    const keys = ["diagnostics.empty", "diagnostics.no_matches", "diagnostics.load_error"] as const;
+    setLocale("en");
+    const english = keys.map((key) => t(key));
+    setLocale(locale);
+    const words = keys.map((key) => t(key));
+    words.forEach((sentence, index) => {
+      expect(sentence).toMatch(/\.$/);
+      expect(sentence).not.toBe(english[index]);
+    });
+    expect(words[2]).not.toBe(codeMessage("server.internal"));
+  },
+);
+
+it("says when no description waits for review", async () => {
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getProblemDescriptions: async () => [] }),
+    canReviewDescriptions: true,
+  });
+  await expect
+    .poll(() => q(el, ".empty-read-message")?.textContent?.trim())
+    .toBe(t("problem_report.review_empty"));
+});
+
+it("draws the empty descriptions sentence in the frame the empty log draws", async () => {
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getProblemDescriptions: async () => [] }),
+    canReviewDescriptions: true,
+  });
+  const sentence = () =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>(".empty-read-message")].find(
+      (node) => node.textContent?.trim() === t("problem_report.review_empty"),
+    );
+  await expect.poll(() => sentence()).toBeDefined();
+  const frame = sentence()!.closest<HTMLElement>(".log-frame");
+  expect(frame).not.toBeNull();
+  expect(getComputedStyle(frame!).borderTopStyle).toBe("solid");
+});
+
+it("spaces the empty descriptions frame from the log filters below it", async () => {
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api: stubApi({ getProblemDescriptions: async () => [] }),
+    canReviewDescriptions: true,
+  });
+  const sentence = () =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>(".empty-read-message")].find(
+      (node) => node.textContent?.trim() === t("problem_report.review_empty"),
+    );
+  await expect.poll(() => sentence()).toBeDefined();
+  await expect.poll(() => q(el, ".filters")).not.toBeNull();
+  const frame = sentence()!.closest<HTMLElement>(".log-frame")!;
+  const probe = document.createElement("div");
+  probe.style.height = "var(--wt-space-4)";
+  el.shadowRoot!.append(probe);
+  const space4 = probe.getBoundingClientRect().height;
+  probe.remove();
+  expect(space4).toBeGreaterThan(0);
+  const gap = q(el, ".filters")!.getBoundingClientRect().top - frame.getBoundingClientRect().bottom;
+  expect(gap).toBeGreaterThanOrEqual(space4);
+});
 
 it.each(["send", "discard"] as const)(
   "shows a draft for the administrator to %s",
@@ -662,7 +859,10 @@ it("clears a failed poll's message once a later poll succeeds", async () => {
     });
     await vi.advanceTimersByTimeAsync(0);
     await el.updateComplete;
-    expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
+    expect(q(el, ".error")).toBeNull();
     await vi.advanceTimersByTimeAsync(1500);
     await el.updateComplete;
     expect(q(el, "[role=alert]")).toBeNull();

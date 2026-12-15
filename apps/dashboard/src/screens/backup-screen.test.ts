@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -107,6 +108,63 @@ it("offers the manager the recovery pack card first, even with archives and buck
   expect(panel!.canManage).toBe(true);
   expect(el.shadowRoot!.querySelector(".card")!.contains(panel)).toBe(true);
 });
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+  "names what could not be loaded on Backups in %s",
+  (locale) => {
+    const keys = [
+      "backup.status_load_error",
+      "stream.settings_load_error",
+      "recovery_pack.load_failed",
+    ] as const;
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
+    const english = keys.map((key) => t(key));
+    expect(english).toEqual([
+      "The backup status could not be loaded.",
+      "The backup location settings could not be loaded.",
+      "The recovery pack could not be loaded.",
+    ]);
+    setLocale(locale);
+    const words = keys.map((key) => t(key));
+    words.forEach((sentence, index) => {
+      expect(sentence).toMatch(/\.$/);
+      expect(sentence).not.toBe(codeMessage("server.internal"));
+      if (locale !== "en-GB") expect(sentence).not.toBe(english[index]);
+    });
+  },
+);
+
+it.each([390, 1280])(
+  "spaces the status's failed-load panel from the card above and the section below, at the content's width, at %i pixels",
+  async (viewport) => {
+    const [width, height] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(viewport, 800);
+    await expect.poll(() => innerWidth).toBe(viewport);
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({
+        getBackupStatus: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        getRecoveryPackStatus: async () => PACK_UP_TO_DATE,
+      }),
+      canManage: true,
+    });
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      "The backup status could not be loaded.",
+    );
+    const panel = q(el, "[data-first-read-failed]")!.getBoundingClientRect();
+    const above = q(el, ".card.recovery-pack")!.getBoundingClientRect();
+    const below = q(el, "dashboard-stream-settings")!.closest(".card")!.getBoundingClientRect();
+    expect(panel.top - above.bottom).toBeGreaterThanOrEqual(16);
+    expect(below.top - panel.bottom).toBeGreaterThanOrEqual(16);
+    expect(panel.width).toBe(below.width);
+  },
+);
 
 it.each(["en-GB", "es-ES"])(
   "fits the recovery-pack action labels on one line each on a desktop in %s",
@@ -435,7 +493,10 @@ describe("backup-screen", () => {
     });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
+    expect(q(el, "[data-local-error]")).toBeNull();
     expect(q(el, "[data-test=apply]")).toBeNull();
     const panel = q(el, "dashboard-stream-settings") as StreamSettingsPanel;
     expect(panel).not.toBeNull();
@@ -1041,11 +1102,344 @@ describe("the status watcher's read alerts", () => {
     const api = failFirstRead();
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
 
     api.liveData.invalidate([{ type: "backup_status" }]);
     await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
     expect(alertText(el)).toBeUndefined();
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+  });
+
+  it("offers Try again when the first status read fails, and moves focus to the heading once it loads", async () => {
+    const answer = deferred<BackupStatusView>();
+    const getBackupStatus = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(answer.promise);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({ getBackupStatus }),
+    });
+    await flush(el);
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      t("backup.status_load_error"),
+    );
+    expect(q(el, "[data-local-error]")).toBeNull();
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(getBackupStatus).toHaveBeenCalledTimes(2);
+    answer.resolve(OFF);
+    await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+  });
+
+  it("shows one failed-load panel when the status, bucket copy and recovery pack reads all fail because the box cannot be reached, and Try again reads all three", async () => {
+    const down = { code: "connection.failed" };
+    const api = stubApi({
+      getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(OFF),
+      getStreamSettings: vi
+        .fn()
+        .mockRejectedValueOnce(down)
+        .mockResolvedValue({
+          isPrimary: true,
+          configured: false,
+          bucket: null,
+          status: { state: "off" },
+          recoveryKeySet: false,
+          keyFingerprint: null,
+        }),
+      getRecoveryPackStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(NO_PACK),
+    });
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api,
+      canManage: true,
+    });
+    await flush(el);
+    const card = () => q(el, "dashboard-recovery-pack-card")!.shadowRoot!;
+    const panels = () =>
+      [el.shadowRoot!, panelOf(el), card()].flatMap((root) => [
+        ...root.querySelectorAll("[data-first-read-failed]"),
+      ]);
+    await vi.waitFor(() => expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1));
+    await flush(el);
+    expect(panels()).toEqual([q(el, "[data-first-read-failed]")]);
+    expect(panelOf(el).querySelector("[role=alert]")).toBeNull();
+    expect(card().querySelector("[role=alert]")).toBeNull();
+    q(el, "[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+    await flush(el);
+    expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
+    expect(api.getStreamSettings).toHaveBeenCalledTimes(2);
+    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
+    expect(panels()).toEqual([]);
+    expect(panelOf(el).querySelector("wt-input")).not.toBeNull();
+    expect(card().querySelector("[data-test=pack-status]")).not.toBeNull();
+  });
+
+  describe("one failed-load panel for the reads that cannot reach the box", () => {
+    const down = { code: "connection.failed" };
+    const SETTINGS_OFF = {
+      isPrimary: true,
+      configured: false,
+      bucket: null,
+      status: { state: "off" },
+      recoveryKeySet: false,
+      keyFingerprint: null,
+    };
+    const unreachable = () => readStateCopy(currentLocale()).unreachable;
+    const cardRoot = (el: BackupScreen) => q(el, "dashboard-recovery-pack-card")!.shadowRoot!;
+
+    /** Every failed-load panel on the page, as "<place>: <words>"; "page" is the one at the top. */
+    function failedPanels(el: BackupScreen): string[] {
+      const places = [
+        ["screen", el.shadowRoot!],
+        ["pack", cardRoot(el)],
+        ["stream", q(el, "dashboard-stream-settings")?.shadowRoot],
+      ] as const;
+      return places.flatMap(([place, root]) =>
+        [...(root?.querySelectorAll("[data-first-read-failed]") ?? [])].map(
+          (panel) =>
+            `${place === "screen" ? (panel.closest("[data-test=backup-reads-failed]") ? "page" : "status") : place}: ${panel.querySelector("[role=alert]")!.textContent!.trim()}`,
+        ),
+      );
+    }
+
+    const groupRetry = (el: BackupScreen) =>
+      q(el, "[data-test=backup-reads-failed] [data-first-read-retry]");
+
+    async function mountReads(reads: Partial<DashboardApi>, status?: BackupStatusView) {
+      const api = stubApi(reads, status);
+      const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+        api,
+        canManage: true,
+      });
+      await vi.waitFor(() => expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1));
+      await flush(el);
+      return { api, el };
+    }
+
+    it("puts the status's lone unreachable read in the panel at the top, keeps the bucket copy's own failure apart, and Try again reads only the status", async () => {
+      const { api, el } = await mountReads({
+        getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(OFF),
+        getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+      });
+      expect(failedPanels(el)).toEqual([
+        `page: ${unreachable()}`,
+        `stream: ${t("stream.settings_load_error")}`,
+      ]);
+      groupRetry(el)!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+      await flush(el);
+      expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
+      expect(api.getStreamSettings).toHaveBeenCalledTimes(1);
+      expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1);
+      expect(failedPanels(el)).toEqual([`stream: ${t("stream.settings_load_error")}`]);
+    });
+
+    it("keeps the status's own failure apart, and groups the two cards that cannot reach the box at the top of the page", async () => {
+      const { api, el } = await mountReads({
+        getBackupStatus: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+        getStreamSettings: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(SETTINGS_OFF),
+        getRecoveryPackStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(NO_PACK),
+      });
+      expect(failedPanels(el)).toEqual([
+        `page: ${unreachable()}`,
+        `status: ${t("backup.status_load_error")}`,
+      ]);
+      groupRetry(el)!.click();
+      await vi.waitFor(() => expect(panelOf(el).querySelector("wt-input")).not.toBeNull());
+      await flush(el);
+      expect(api.getBackupStatus).toHaveBeenCalledTimes(1);
+      expect(api.getStreamSettings).toHaveBeenCalledTimes(2);
+      expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
+      expect(failedPanels(el)).toEqual([`status: ${t("backup.status_load_error")}`]);
+    });
+
+    it("draws one panel when the status loads and both cards cannot reach the box, and its Try again keeps Run backup now's refusal", async () => {
+      const getStreamSettings = vi.fn().mockRejectedValue(down);
+      const getRecoveryPackStatus = vi.fn().mockRejectedValue(down);
+      const { api, el } = await mountReads(
+        {
+          getStreamSettings,
+          getRecoveryPackStatus,
+          runBackupNow: vi.fn().mockRejectedValue({ code: "backup.run_in_progress" }),
+        },
+        ENABLED,
+      );
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      q(el, "[data-test=run-now]")!.click();
+      await vi.waitFor(() =>
+        expect(q(el, "[data-local-error]")?.textContent).toBe(
+          codeMessage("backup.run_in_progress"),
+        ),
+      );
+      await flush(el);
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      const reads = () =>
+        [api.getBackupStatus, getStreamSettings, getRecoveryPackStatus].map(
+          (read) => vi.mocked(read).mock.calls.length,
+        );
+      const [status, settings, pack] = reads();
+      getStreamSettings.mockResolvedValue(SETTINGS_OFF);
+      getRecoveryPackStatus.mockResolvedValue(NO_PACK);
+      groupRetry(el)!.click();
+      await vi.waitFor(() => expect(panelOf(el).querySelector("wt-input")).not.toBeNull());
+      await flush(el);
+      expect(reads()).toEqual([status, settings + 1, pack + 1]);
+      expect(failedPanels(el)).toEqual([]);
+      expect(q(el, "[data-local-error]")?.textContent).toBe(codeMessage("backup.run_in_progress"));
+    });
+
+    it("names the status as not loaded, never as the box out of reach, when the box answered its read with a failure", async () => {
+      const { el } = await mountReads({
+        getBackupStatus: vi.fn().mockRejectedValue({ code: "connection.failed", status: 502 }),
+        getStreamSettings: vi.fn().mockRejectedValue(down),
+      });
+      expect(failedPanels(el)).toEqual([
+        `page: ${unreachable()}`,
+        `status: ${t("backup.status_load_error")} ${codeMessage("connection.failed")}`,
+      ]);
+    });
+
+    function heldReads() {
+      const status = deferred<BackupStatusView>();
+      const settings = deferred<unknown>();
+      const pack = deferred<RecoveryPackStatus>();
+      const reads = {
+        getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockReturnValueOnce(status.promise),
+        getStreamSettings: vi
+          .fn()
+          .mockRejectedValueOnce(down)
+          .mockReturnValueOnce(settings.promise),
+        getRecoveryPackStatus: vi
+          .fn()
+          .mockRejectedValueOnce(down)
+          .mockReturnValueOnce(pack.promise),
+      };
+      return { reads, status, settings, pack };
+    }
+
+    it("keeps one panel while Try again's reads are pending, and puts focus back on its Try again when they fail again", async () => {
+      const held = heldReads();
+      const { api, el } = await mountReads(held.reads);
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      const retry = q(el, "[data-first-read-retry]")!;
+      retry.focus();
+      await userEvent.keyboard("{Enter}");
+      for (let turn = 0; turn < 3; turn++) {
+        await flush(el);
+        expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await flush(el);
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
+      expect(api.getStreamSettings).toHaveBeenCalledTimes(2);
+      expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
+      held.status.reject(down);
+      held.settings.reject(down);
+      held.pack.reject(down);
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-first-read-retry]")),
+      );
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+    });
+
+    it("draws the one panel above the recovery pack card when the status and recovery pack reads cannot reach the box", async () => {
+      const { el } = await mountReads({
+        getBackupStatus: vi.fn().mockRejectedValue(down),
+        getRecoveryPackStatus: vi.fn().mockRejectedValue(down),
+      });
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      const card = q(el, "dashboard-recovery-pack-card")!;
+      expect(
+        groupRetry(el)!.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it.each([
+      ["the status loads and both cards fail again", true],
+      ["the status and the bucket copy load and the recovery pack fails again", false],
+    ])("keeps focus on the one panel's Try again when %s", async (_, settingsFail) => {
+      const held = heldReads();
+      const { el } = await mountReads(held.reads);
+      q(el, "[data-first-read-retry]")!.focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      held.status.resolve(OFF);
+      if (settingsFail) held.settings.reject(down);
+      else held.settings.resolve(SETTINGS_OFF);
+      held.pack.reject(down);
+      await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-first-read-retry]")),
+      );
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+    });
+
+    it("lets the one panel's Try again read the recovery pack once the demo has taken the bucket copy panel away", async () => {
+      const getRecoveryPackStatus = vi
+        .fn()
+        .mockRejectedValueOnce(down)
+        .mockRejectedValueOnce(down)
+        .mockResolvedValue(NO_PACK);
+      const { el } = await mountReads({
+        getStreamSettings: vi.fn().mockRejectedValue(down),
+        getRecoveryPackStatus,
+      });
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      el.onboardingIntent = "demo";
+      await flush(el);
+      expect(q(el, "dashboard-stream-settings")).toBeNull();
+      groupRetry(el)!.click();
+      await vi.waitFor(() => expect(getRecoveryPackStatus).toHaveBeenCalledTimes(2));
+      await flush(el);
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      groupRetry(el)!.click();
+      await vi.waitFor(() =>
+        expect(cardRoot(el).querySelector("[data-test=pack-status]")).not.toBeNull(),
+      );
+      await flush(el);
+      expect(getRecoveryPackStatus).toHaveBeenCalledTimes(3);
+      expect(failedPanels(el)).toEqual([]);
+    });
+
+    it("leaves the screen undrawn while the cards' reads fail again the same way when retried", async () => {
+      const fails = () => Promise.reject({ code: "connection.failed" });
+      const getStreamSettings = vi.fn(fails);
+      const getRecoveryPackStatus = vi.fn(fails);
+      const { el } = await mountReads({ getStreamSettings, getRecoveryPackStatus }, ENABLED);
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      const render = vi.spyOn(el, "render");
+      for (let poll = 0; poll < 2; poll++) {
+        await el.shadowRoot!.querySelector("dashboard-recovery-pack-card")!.retryRead();
+        await (q(el, "dashboard-stream-settings") as StreamSettingsPanel).retryRead();
+        await flush(el);
+      }
+      expect(getRecoveryPackStatus).toHaveBeenCalledTimes(3);
+      expect(getStreamSettings).toHaveBeenCalledTimes(3);
+      expect(render).not.toHaveBeenCalled();
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+    });
+
+    it("moves focus to the heading once Try again's pending reads all load", async () => {
+      const held = heldReads();
+      const { el } = await mountReads(held.reads);
+      q(el, "[data-first-read-retry]")!.focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      held.pack.resolve(NO_PACK);
+      await flush(el);
+      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      held.settings.resolve(SETTINGS_OFF);
+      held.status.resolve(OFF);
+      await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
+      await flush(el);
+      expect(failedPanels(el)).toEqual([]);
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+    });
   });
 
   it("keeps a refused Apply's alert through a later refresh", async () => {

@@ -25,7 +25,13 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
+import { BackupReadReport } from "./backup-read-group.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 
 type Field = keyof StreamBucketBody;
 
@@ -107,6 +113,7 @@ export class StreamSettingsPanel extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -177,14 +184,17 @@ export class StreamSettingsPanel extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  /** Set while another failed-load panel on the Backups screen stands for this panel's failed read. */
+  @property({ type: Boolean }) hideReadFailure = false;
 
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.readFailure = failureOf(error);
+      this.readFailure = { error };
     },
   );
+  readonly #readReport = new BackupReadReport(this);
 
   @state() private settings?: StreamSettingsView;
   @state() private draft: StreamBucketBody = { ...EMPTY };
@@ -197,7 +207,7 @@ export class StreamSettingsPanel extends LitElement {
   /** A refusal of something the owner did; `#clearMessages` takes it away. */
   @state() private failure: Failure | null = null;
   /** A failed read of the settings; the next successful read takes it away. */
-  @state() private readFailure: Failure | null = null;
+  @state() private readFailure: { error: unknown } | null = null;
   @state() private turnOffArmed = false;
   @state() private busy = false;
 
@@ -252,11 +262,12 @@ export class StreamSettingsPanel extends LitElement {
           detail: {
             refused:
               this.failure?.code === "authorization.not_permitted" ||
-              this.readFailure?.code === "authorization.not_permitted",
+              codeOf(this.readFailure?.error) === "authorization.not_permitted",
           },
         }),
       );
     }
+    this.#readReport.send(isUnreachableReadError(this.#firstReadFailure?.error));
   }
 
   override connectedCallback(): void {
@@ -283,11 +294,16 @@ export class StreamSettingsPanel extends LitElement {
     super.disconnectedCallback();
   }
 
+  /** Reads the settings again after a failed read; with none, does nothing. */
+  retryRead(): Promise<void> {
+    return this.readFailure === null ? Promise.resolve() : this.#load();
+  }
+
   async #load(): Promise<void> {
     try {
       await this.#queries.watch("getStreamSettings", [], (value) => this.#arrived(value));
     } catch (error) {
-      this.readFailure = failureOf(error);
+      this.readFailure = { error };
     }
   }
 
@@ -478,8 +494,17 @@ export class StreamSettingsPanel extends LitElement {
     return reasonKey === undefined ? message : `${message} ${t(reasonKey)}`;
   }
 
+  /** A failed read with no settings yet to show, drawn as the failed-load panel. */
+  get #firstReadFailure(): { error: unknown } | null {
+    const failure = this.readFailure;
+    return this.settings === undefined && codeOf(failure?.error) !== "authorization.not_permitted"
+      ? failure
+      : null;
+  }
+
   override render(): TemplateResult {
     const s = this.settings;
+    const firstReadFailure = this.#firstReadFailure;
     const refusal = this.failure === null ? "" : this.#failureText(this.failure);
     return html`
       <section aria-labelledby="stream-title">
@@ -490,9 +515,17 @@ export class StreamSettingsPanel extends LitElement {
         ${
           this.readFailure === null
             ? nothing
-            : html`<p class="error" role="alert" data-test="read-failure">
-                ${this.#failureText(this.readFailure)}
-              </p>`
+            : firstReadFailure !== null
+              ? this.hideReadFailure
+                ? nothing
+                : dashboardReadNotice(
+                    firstReadFailure.error,
+                    () => this.retryRead(),
+                    t("stream.settings_load_error"),
+                  )
+              : html`<p class="error" role="alert" data-test="read-failure">
+                  ${this.#failureText(failureOf(this.readFailure.error))}
+                </p>`
         }
       </section>
     `;

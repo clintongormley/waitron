@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { WtButton, WtDialog } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -377,7 +378,8 @@ it("a late answer after Stop does not redraw, even once the panel is open again"
   await new Promise((resolve) => setTimeout(resolve, 50));
   await el.updateComplete;
   expect(qa(el, "[data-test=failure-cause]")).toEqual([]);
-  expect(button(el, "evidence-read-again")!.loading).toBe(true);
+  expect(q(el, "[data-test=loading]")).not.toBeNull();
+  expect(button(el, "evidence-read-again")).toBeNull();
   second.resolve(
     evidence({ failures: [failure({ code: "backup.recovery_key_missing", detail: null })] }),
   );
@@ -416,23 +418,65 @@ it("a refused read shows why, offers administrator sign-in and Stop, and shows n
   expect(closes).toHaveLength(1);
 });
 
-it("a failed read says the facts could not be read and keeps Read again and Stop", async () => {
+it("a failed read says the facts could not be loaded and offers Try again and Stop", async () => {
   const api = apiAnswering(
     () => Promise.reject({ code: "server.internal", status: 500 }),
     async () => evidence(),
   );
   const el = await mount(api);
-  await expect.poll(() => text(q(el, "[data-test=evidence-failed]"))).not.toBe("");
-  expect(text(q(el, "[data-test=evidence-failed]"))).toBe(
-    words(en, "backup_evidence.failed", { read_again: en["backup_evidence.read_again"] }),
+  await expect.poll(() => text(q(el, "[data-first-read-failed] [role=alert]"))).not.toBe("");
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe(
+    words(en, "backup_evidence.failed"),
   );
-  expect(button(el, "evidence-read-again")!.disabled).toBe(false);
-  expect(button(el, "evidence-read-again")!.loading).toBe(false);
+  expect(button(el, "evidence-read-again")).toBeNull();
   expect(button(el, "evidence-stop")!.disabled).toBe(false);
   expect(button(el, "admin-sign-in")).toBeNull();
-  button(el, "evidence-read-again")!.click();
+  q(el, "[data-first-read-retry]")!.click();
   await expect.poll(() => qa(el, "[data-test=failure]").length).toBe(1);
-  expect(q(el, "[data-test=evidence-failed]")).toBeNull();
+  expect(q(el, "[data-first-read-failed]")).toBeNull();
+  expect(button(el, "evidence-read-again")).not.toBeNull();
+  expect(api.getBackupSettingsEvidence).toHaveBeenCalledTimes(2);
+});
+
+it("moves focus from Try again to the window's heading once the facts load", async () => {
+  const second = deferred<BackupSettingsEvidence>();
+  const el = await mount(
+    apiAnswering(
+      () => Promise.reject({ code: "server.internal", status: 500 }),
+      () => second.promise,
+    ),
+  );
+  await expect.poll(() => q(el, "[data-first-read-retry]")).not.toBeNull();
+  q(el, "[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  second.resolve(evidence());
+  await expect.poll(() => qa(el, "[data-test=failure]").length).toBe(1);
+  const dialog = q(el, "wt-dialog")!;
+  await expect.poll(() => dialog.shadowRoot!.activeElement?.localName).toBe("h2");
+});
+
+it("shows the shared shapes, not words, while the first read is out", async () => {
+  const first = deferred<BackupSettingsEvidence>();
+  const el = await mount(apiAnswering(() => first.promise));
+  expect(q(el, "[data-test=loading]")).not.toBeNull();
+  expect(q(el, ".body [role=status]")?.textContent?.trim() ?? "").toBe("");
+  await expect.poll(() => q(el, "[data-test=loading] wt-placeholder")).not.toBeNull();
+  // The shapes are the one loading signal: no busy Read again beside them.
+  expect(button(el, "evidence-read-again")).toBeNull();
+  expect(qa(el, "wt-button[loading]")).toEqual([]);
+  expect(button(el, "evidence-stop")).not.toBeNull();
+  first.resolve(evidence());
+  await expect.poll(() => q(el, "[data-test=loading]")).toBeNull();
+  expect(button(el, "evidence-read-again")!.loading).toBe(false);
+});
+
+it("says when no failure has been recorded with the shared empty sentence", async () => {
+  const el = await mount(
+    apiAnswering(async () => evidence({ now: READABLE, failures: [], latestLoadFailed: false })),
+  );
+  await expect
+    .poll(() => text(q(el, ".empty-read-message")))
+    .toBe(words(en, "backup_evidence.no_failures"));
 });
 
 it("says what Turn on backups, Read again and Stop each do", async () => {
@@ -472,7 +516,7 @@ it("a failed Read again clears the facts it had drawn", async () => {
   );
   await expect.poll(() => qa(el, "[data-test=failure]").length).toBe(1);
   button(el, "evidence-read-again")!.click();
-  await expect.poll(() => text(q(el, "[data-test=evidence-failed]"))).not.toBe("");
+  await expect.poll(() => q(el, "[data-first-read-failed]")).not.toBeNull();
   expect(q(el, "[data-test=record-now]")).toBeNull();
   expect(qa(el, "[data-test=failure]")).toEqual([]);
 });

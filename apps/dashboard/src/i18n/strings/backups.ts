@@ -3,6 +3,7 @@ import type { StringKey } from "../strings.js";
 export const catalanBackups = {
   "backup.title": "Còpies de seguretat",
   "backup.guide": "Guia de còpies de seguretat",
+  "backup.status_load_error": "No s’ha pogut carregar l’estat de les còpies de seguretat.",
   "backup.configuration.title": "Exportació de la configuració",
   "backup.configuration.explanation":
     "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
@@ -114,6 +115,8 @@ export const catalanBackups = {
   "backup.weekday.sat": "ds.",
   "backup.weekday.sun": "dg.",
   "stream.title": "Còpia contínua a la teva ubicació de la còpia de seguretat",
+  "stream.settings_load_error":
+    "No s’ha pogut carregar la configuració de la ubicació de la còpia de seguretat.",
   "stream.explanation":
     "En qüestió de segons, el servidor envia cada canvi a la teva ubicació de la còpia de seguretat, un emmagatzematge teu compatible amb S3. Si perds el servidor, pots fer servir aquesta còpia i el paquet de recuperació per reconstruir-ne un de nou.",
   "stream.not_primary":
@@ -224,8 +227,7 @@ export const catalanBackups = {
     "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimeix-lo o desa’l i guarda’l sota clau, lluny del servidor.",
   "recovery_pack.download": "Descarrega el PDF",
   "recovery_pack.print": "Obre per imprimir",
-  "recovery_pack.load_failed": "No s’ha pogut llegir l’estat del paquet de recuperació.",
-  "recovery_pack.retry": "Torna-ho a provar",
+  "recovery_pack.load_failed": "No s’ha pogut carregar el paquet de recuperació.",
   "recovery_pack.row.master_key": "Clau mestra",
   "recovery_pack.master_key_in": "{name}, al paquet {number}",
   "recovery_pack.master_key_none": "Encara cap",

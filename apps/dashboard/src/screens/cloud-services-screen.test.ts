@@ -2,6 +2,8 @@ import { afterEach, expect, it, onTestFinished } from "vitest";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { userEvent } from "vitest/browser";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { DashboardApi } from "../api/client.js";
 import type { CloudConnectionStatus } from "../api/cloud-api.js";
@@ -16,6 +18,8 @@ async function flush(el: CloudServicesScreen) {
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
 }
+const retryRead = (el: CloudServicesScreen) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
 function click(el: CloudServicesScreen, id: string) {
   el.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!.click();
 }
@@ -50,7 +54,10 @@ it("shows Cloud loading shapes before the connection status answers", async () =
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("wt-placeholder")?.checkVisibility()).toBe(true);
   expect(root.querySelector("h1")?.checkVisibility()).toBe(true);
-  expect(root.querySelector("#retry")).toBeNull();
+  expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+  // The shapes draw their own frame, so no page card frames them a second time.
+  expect(root.querySelector("wt-card")).toBeNull();
+  expect(getComputedStyle(root.querySelector(".read-list-shapes")!).borderTopStyle).toBe("solid");
   answer(Response.json({ state: "not_connected", configured: false, isPrimary: true }));
   await expect.poll(() => root.textContent).toContain(t("cloud.not_configured"));
   expect(root.querySelector("wt-placeholder")).toBeNull();
@@ -566,7 +573,7 @@ it("shows Spanish refusal and permits an explicit retry without automatic writes
   expect(el.shadowRoot!.textContent).toContain("Cloud");
   expect(calls).toBe(1);
   failure = false;
-  click(el, "retry");
+  retryRead(el)!.click();
   await flush(el);
   expect(calls).toBe(2);
   expect(el.shadowRoot!.querySelector("#connect")).toBeNull();
@@ -581,9 +588,15 @@ it("shows a failed request's refusal as one alert, with no form summary, and mov
   await expect.poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")).not.toBeNull();
   await flush(el);
   const alert = el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-error]")!;
-  expect(alert.getAttribute("role")).toBe("alert");
-  expect(alert.textContent!.trim()).toBe(codeMessage("cloud.unavailable"));
+  const panel = alert.querySelector("[data-first-read-failed] [role=alert]");
+  expect(panel?.textContent!.trim()).toBe(
+    `${t("cloud.status_load_error")} ${codeMessage("cloud.unavailable")}`,
+  );
+  expect(el.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(1);
   expect(el.shadowRoot!.activeElement).toBe(alert);
+  // Focus placed by script draws no ring, and the panel's outline is its only frame.
+  expect(getComputedStyle(alert).outlineStyle).toBe("none");
+  expect(el.shadowRoot!.querySelector("wt-card")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 });
 it("ignores a delayed reply after removal and reloads when the screen is reconnected", async () => {
@@ -908,8 +921,8 @@ it("fills in a screen opened while the server could not be reached once it answe
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   await expect
-    .poll(() => cloudError(el)?.textContent?.trim())
-    .toBe(codeMessage("connection.failed"));
+    .poll(() => cloudError(el)?.querySelector("[role=alert]")?.textContent?.trim())
+    .toBe(readStateCopy(currentLocale()).unreachable);
   reachable = true;
   api.liveData.refresh();
   await expect.poll(() => el.shadowRoot!.textContent).toContain("12345678");
@@ -1058,18 +1071,120 @@ it("takes a failed opening read's message away when Retry then loads the status"
     return Response.json(awaitingCloud);
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect.poll(() => cloudError(el)).not.toBeNull();
+  await expect.poll(() => retryRead(el)).not.toBeNull();
   expect(el.shadowRoot!.textContent).not.toContain("Checking");
-  click(el, "retry");
+  retryRead(el)!.focus();
+  await userEvent.keyboard("{Enter}");
   await flush(el);
   expect(cloudError(el)).not.toBeNull();
   expect(el.shadowRoot!.textContent).not.toContain("Checking");
-  expect(el.shadowRoot!.querySelector<HTMLButtonElement>("#retry")?.disabled).toBe(false);
+  await expect.poll(() => retryRead(el)?.loading).toBe(false);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(retryRead(el));
   reachable = true;
-  click(el, "retry");
+  retryRead(el)!.click();
   await expect.poll(() => el.shadowRoot!.textContent).toContain("12345678");
   await flush(el);
   expect(cloudError(el)).toBeNull();
+  expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+});
+
+it("moves focus from Try again to the heading once the status loads", async () => {
+  setLocale("en");
+  let answer: ((response: Response) => void) | undefined;
+  let reads = 0;
+  const api = new DashboardApi("", async () => {
+    reads++;
+    if (reads === 1) throw new TypeError("Failed to fetch");
+    return new Promise<Response>((resolve) => (answer = resolve));
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => retryRead(el)).not.toBeNull();
+  retryRead(el)!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => answer).toBeDefined();
+  expect(reads).toBe(2);
+  answer!(Response.json(awaitingCloud));
+  await expect.poll(() => el.shadowRoot!.textContent).toContain("12345678");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+});
+
+it.each([
+  ["fails again", false],
+  ["loads", true],
+] as const)(
+  "shows the grey shapes while a slow Try again reads, and places focus when it %s",
+  async (_, loads) => {
+    setLocale("en");
+    let release: ((ok: boolean) => void) | undefined;
+    let reads = 0;
+    const api = new DashboardApi("", async () => {
+      if (++reads === 1) throw new TypeError("Failed to fetch");
+      const ok = await new Promise<boolean>((resolve) => (release = resolve));
+      if (!ok) throw new TypeError("Failed to fetch");
+      return Response.json(awaitingCloud);
+    });
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    const root = el.shadowRoot!;
+    await expect.poll(() => retryRead(el)).not.toBeNull();
+    retryRead(el)!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => release).toBeDefined();
+    await expect.poll(() => root.querySelector("wt-placeholder")?.checkVisibility()).toBe(true);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    release!(loads);
+    if (loads) {
+      await expect.poll(() => root.textContent).toContain("12345678");
+      await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    } else {
+      await expect.poll(() => root.querySelector("[data-first-read-failed]")).not.toBeNull();
+      expect(root.querySelector("wt-placeholder")).toBeNull();
+      await expect.poll(() => root.activeElement).toBe(retryRead(el));
+    }
+  },
+);
+
+it("names the Cloud status in the failed panel when the box answers with an unknown failure", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async () =>
+    Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect
+    .poll(() => cloudError(el)?.querySelector("[role=alert]")?.textContent?.trim())
+    .toBe("The Cloud status could not be loaded.");
+  expect(el.shadowRoot!.textContent).not.toContain(codeMessage("server.internal"));
+});
+
+it("does not call a refusal the box answered an unreachable box", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async () =>
+    Response.json({ error: { code: "connection.failed", params: {} } }, { status: 502 }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => retryRead(el)).not.toBeNull();
+  const alert = cloudError(el)?.querySelector("[role=alert]")?.textContent?.trim();
+  expect(alert).toBe(`${t("cloud.status_load_error")} ${codeMessage("connection.failed")}`);
+  expect(alert).not.toBe(readStateCopy(currentLocale()).unreachable);
+});
+
+it("keeps the focus ring on an action's refusal line that a keyboard press moved focus to", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/check")
+      ? Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 })
+      : Response.json(awaitingCloud),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  el.shadowRoot!.querySelector<HTMLElement>("#check")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => el.shadowRoot!.activeElement?.localName).toBe("p");
+  const line = el.shadowRoot!.activeElement as HTMLElement;
+  expect(line.dataset.test).toBe("cloud-error");
+  expect(line.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(line).outlineStyle).not.toBe("none");
 });
 
 it("keeps what the person's action showed when a status read started before it answers afterwards", async () => {

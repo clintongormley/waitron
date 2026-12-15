@@ -145,12 +145,9 @@ export const catalanSignInAndShell = {
   "nav.set_menus": "Menús tancats",
   "nav.setting_choose": "Tria on ho vols obrir",
   "nav.setting_empty": "Cap finestra disponible té aquest paràmetre.",
-  "nav.setting_failed":
-    "No s’han pogut carregar les finestres disponibles. Torna-ho a provar o cancel·la per tornar a la cerca.",
-  "nav.setting_unavailable":
-    "Aquest paràmetre ja no està disponible aquí. Cancel·la per tornar a la cerca.",
+  "nav.setting_failed": "No s’han pogut carregar les finestres disponibles.",
+  "nav.setting_unavailable": "Aquest paràmetre ja no està disponible aquí.",
   "nav.setting_open": "Obre",
-  "nav.setting_retry": "Torna-ho a provar",
   "nav.staff": "Usuaris",
   "nav.toggle": "Mostra o amaga la navegació",
   "nav.translations": "Traduccions",
@@ -263,10 +260,8 @@ export const valencianSignInAndShell = {
   "nav.no_matches": "No hi ha cap pàgina que coincidisca.",
   "nav.search": "Busca pàgines",
   "nav.setting_empty": "Cap finestra disponible té este paràmetre.",
-  "nav.setting_failed":
-    "No s’han pogut carregar les finestres disponibles. Torna-ho a provar o cancel·la per a tornar a la busca.",
-  "nav.setting_unavailable":
-    "Este paràmetre ja no està disponible ací. Cancel·la per a tornar a la busca.",
+  "nav.setting_failed": "No s’han pogut carregar les finestres disponibles.",
+  "nav.setting_unavailable": "Este paràmetre ja no està disponible ací.",
   "nav.setting_open": "Obri",
   "disk_stop.open_box_status": "Obri Estat del servidor",
   "hours.mine": "Les meues hores",

@@ -6,7 +6,8 @@ import { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { en, es } from "../i18n/strings.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import type { RecoveryPackDialog } from "../widgets/recovery-pack-dialog.js";
@@ -235,6 +236,14 @@ async function settle(el: RecoveryPackCard): Promise<void> {
 
 function words(node: Element | null | undefined): string {
   return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
+function failedWords(el: RecoveryPackCard): string {
+  return words(
+    el.shadowRoot!.querySelector(
+      "[data-test=pack-load-failed] [data-first-read-failed] [role=alert]",
+    ),
+  );
 }
 
 /** The master key name inside `node`, and whether it can wrap: staff match it against the printed pack. */
@@ -470,16 +479,82 @@ describe("reading the status", () => {
     const api = stubApi(STATES["up to date"]);
     api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "connection.failed" });
     const el = await mount(api);
-    expect(words(el.shadowRoot!.querySelector("[data-test=pack-load-failed]"))).toBe(
-      t("recovery_pack.load_failed"),
-    );
+    expect(failedWords(el)).toBe(readStateCopy(currentLocale()).unreachable);
     expect(el.shadowRoot!.querySelector("[data-test=pack-status]")).toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-test=pack-retry]")!.click();
+    expect(el.shadowRoot!.querySelector("[data-test=pack-retry]")).toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await settle(el);
+    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
     expect(line(el)).toContain(
       fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
     );
+  });
+
+  it("names the recovery pack when its read is refused, with room before the actions", async () => {
+    const api = stubApi(STATES["up to date"]);
+    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
+    const el = await mount(api);
+    expect(failedWords(el)).toBe(t("recovery_pack.load_failed"));
+    expect(en["recovery_pack.load_failed"]).toBe("The recovery pack could not be loaded.");
+    const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    const action = el.shadowRoot!.querySelector(".pack-actions wt-button")!.getBoundingClientRect();
+    expect(action.top - panel.bottom).toBeGreaterThanOrEqual(16);
+  });
+
+  it("draws no failed-load panel while another panel on the Backups screen stands for its read", async () => {
+    const api = stubApi(STATES["up to date"]);
+    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
+    const { el } = await mountWidget<RecoveryPackCard>("dashboard-recovery-pack-card", {
+      api: api as unknown as DashboardApi,
+      canManage: true,
+      hideReadFailure: true,
+    });
+    await settle(el);
+    expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
+    await el.retryRead();
+    await settle(el);
+    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
+    expect(line(el)).toContain(
+      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
+    );
+  });
+
+  it("tells the Backups screen, once each, when its read fails because the box cannot be reached and when it loads again", async () => {
+    const api = stubApi(STATES["up to date"]);
+    const first = deferred<RecoveryPackStatus>();
+    api.getRecoveryPackStatus
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValueOnce({ code: "connection.failed" });
+    const el = await mount(api);
+    const reports: unknown[] = [];
+    el.parentElement!.addEventListener("backup-read-failure", (event) =>
+      reports.push((event as CustomEvent).detail),
+    );
+    first.reject({ code: "connection.failed" });
+    await settle(el);
+    expect(reports).toEqual([{ unreachable: true }]);
+    await el.retryRead();
+    await settle(el);
+    expect(reports).toEqual([{ unreachable: true }]);
+    await el.retryRead();
+    await settle(el);
+    expect(reports).toEqual([{ unreachable: true }, { unreachable: false }]);
+  });
+
+  it("tells the Backups screen its read no longer fails once the card is taken away", async () => {
+    const api = stubApi(STATES["up to date"]);
+    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "connection.failed" });
+    const el = await mount(api);
+    const reports: unknown[] = [];
+    el.addEventListener("backup-read-failure", (event) =>
+      reports.push((event as CustomEvent).detail),
+    );
+    el.hideReadFailure = true;
+    await settle(el);
+    el.remove();
+    await el.updateComplete;
+    expect(reports).toEqual([{ unreachable: false }]);
   });
 
   it("hides the last answer's rows after a read fails, and Make then hands the dialog no status", async () => {
@@ -1016,9 +1091,7 @@ describe("making a pack", () => {
     );
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).not.toBeNull();
-    expect(words(el.shadowRoot!.querySelector("[data-test=pack-load-failed]"))).toBe(
-      t("recovery_pack.load_failed"),
-    );
+    expect(failedWords(el)).toBe(readStateCopy(currentLocale()).unreachable);
   });
 });
 

@@ -16,11 +16,23 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiagnosticsLevel, DiagnosticsLog, Verbosity } from "../api/servers-api.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 
 const POLL_MS = 1500;
 const LINE_LIMIT = 200;
 /** The node auto-reverts after this window, so a raise always expires. */
 const WINDOW_MINUTES = 15;
+
+function sameReadFailure(a: unknown, b: unknown): boolean {
+  const [was, is] = [dashboardReadError(a), dashboardReadError(b)];
+  return was.message === is.message && was.unreachable === is.unreachable;
+}
+
 const LEVELS = ["error", "warn", "info", "all"] as const;
 
 @customElement("dashboard-diagnostics-screen")
@@ -28,6 +40,8 @@ export class DiagnosticsScreen extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     pageTitleStyles,
     css`
       :host {
@@ -63,15 +77,21 @@ export class DiagnosticsScreen extends LitElement {
         flex: 1 1 calc(var(--wt-tap-min) * 5.5);
         min-width: 0;
       }
-      .log {
-        list-style: none;
+      .log,
+      .log-frame {
         margin: 0;
         padding: var(--wt-space-2);
-        max-height: 60vh;
-        overflow: auto;
         background: var(--wt-color-surface);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
+      }
+      .review-empty {
+        margin-block-end: var(--wt-space-4);
+      }
+      .log {
+        list-style: none;
+        max-height: 60vh;
+        overflow: auto;
         font-family: var(--wt-font-family-mono);
         font-size: var(--wt-font-size-sm);
       }
@@ -103,9 +123,6 @@ export class DiagnosticsScreen extends LitElement {
       .lvl-trace {
         color: var(--wt-color-text-muted);
       }
-      .empty {
-        color: var(--wt-color-text-muted);
-      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
@@ -131,12 +148,13 @@ export class DiagnosticsScreen extends LitElement {
   @state() private errorKey: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message a later successful read may clear. */
   #readErrorShown = false;
-  @state() private logReadFailed = false;
-  readonly #logRead = new FirstListRead(this, () => !this.recent && !this.logReadFailed);
+  @state() private logReadError: { error: unknown } | null = null;
+  readonly #logRead = new FirstListRead(this, () => !this.recent && this.logReadError === null);
 
-  /** `#refresh` is driven by both the interval and `#raise()` and awaits two round trips; a call that
-   * finds this true returns early, so a slower OLDER response can never overwrite a newer one. */
-  #inFlight = false;
+  /** `#refresh` is driven by the interval, `#raise()` and Try again, and awaits two round trips; a
+   * call made while one is in flight shares it, so a slower OLDER response can never overwrite a
+   * newer one, and Try again settles when the read in flight settles. */
+  #inFlight: Promise<void> | undefined;
 
   constructor() {
     super();
@@ -218,7 +236,13 @@ export class DiagnosticsScreen extends LitElement {
       >
       <p role="status">${this.reviewResult ? t(`problem_report.${this.reviewResult}`) : ""}</p>
       ${this.reviewError ? html`<p class="error" role="alert">${t("problem_report.review_failed")}</p>` : nothing}
-      ${this.descriptions?.length === 0 ? html`<p>${t("problem_report.review_empty")}</p>` : nothing}
+      ${
+        this.descriptions?.length === 0
+          ? html`<div class="log-frame review-empty">
+              ${emptyReadMessage(t("problem_report.review_empty"))}
+            </div>`
+          : nothing
+      }
       ${this.descriptions?.map(
         ({ reportId, description, time }) => html`
           <div data-problem-description>
@@ -245,9 +269,16 @@ export class DiagnosticsScreen extends LitElement {
     `;
   }
 
-  async #refresh(passive = false): Promise<void> {
-    if (this.#inFlight) return;
-    this.#inFlight = true;
+  #refresh(passive = false): Promise<void> {
+    this.#inFlight ??= this.#read(passive).then((stale) => {
+      this.#inFlight = undefined;
+      if (stale && this.isConnected) void this.#refresh();
+    });
+    return this.#inFlight;
+  }
+
+  /** Resolves to whether the level changed while it read, so its answer was dropped. */
+  async #read(passive: boolean): Promise<boolean> {
     const level = this.level;
     try {
       const api = passive ? (this.api.background ?? this.api) : this.api;
@@ -255,20 +286,19 @@ export class DiagnosticsScreen extends LitElement {
         api.getRecentLogs(LINE_LIMIT, level),
         api.getVerbosity(),
       ]);
-      if (level !== this.level) return;
+      if (level !== this.level) return true;
       this.recent = recent;
       this.verbosity = verbosity;
+      this.logReadError = null;
       if (this.#readErrorShown) this.#showError(null);
     } catch (error) {
       if (level === this.level) this.#showReadError(error);
-    } finally {
-      this.#inFlight = false;
-      if (this.isConnected && level !== this.level) void this.#refresh();
     }
+    return level !== this.level;
   }
 
-  /** If a refresh is already in flight the guard skips this one, so the header catches up on the next
-   * poll tick. */
+  /** A refresh already in flight is waited for instead, so the header catches up on the next poll
+   * tick. */
   async #raise(): Promise<void> {
     this.#showError(null);
     try {
@@ -284,10 +314,15 @@ export class DiagnosticsScreen extends LitElement {
     this.#readErrorShown = fromRead;
   }
 
-  /** A read's failure never replaces an action's message. */
+  /** Before any log is on screen the failed panel shows a read's failure, redrawn only when what it
+   * says changes; after, the error line does. A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    this.logReadFailed = true;
-    if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
+    if (!this.recent) {
+      if (this.logReadError === null || !sameReadFailure(this.logReadError.error, error))
+        this.logReadError = { error };
+    } else if (this.errorKey === null || this.#readErrorShown) {
+      this.#showError(codeOf(error), true);
+    }
   }
 
   #renderLog(): TemplateResult {
@@ -323,9 +358,9 @@ export class DiagnosticsScreen extends LitElement {
           ? html`<ol class="log" role="list" data-test="log">
               ${rows}
             </ol>`
-          : html`<p class="empty" data-test=${noMatches ? "no-matches" : "empty"}>
-              ${t(noMatches ? "diagnostics.no_matches" : "diagnostics.empty")}
-            </p>`
+          : html`<div class="log-frame" data-test=${noMatches ? "no-matches" : "empty"}>
+              ${emptyReadMessage(t(noMatches ? "diagnostics.no_matches" : "diagnostics.empty"))}
+            </div>`
       }
       ${
         oldest
@@ -402,7 +437,17 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${this.recent ? this.#renderLog() : this.logReadFailed ? nothing : this.#logRead.render()}
+      ${
+        this.recent
+          ? this.#renderLog()
+          : this.logReadError
+            ? dashboardReadNotice(
+                this.logReadError.error,
+                () => this.#refresh(),
+                t("diagnostics.load_error"),
+              )
+            : this.#logRead.render()
+      }
       ${
         this.errorKey
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
