@@ -709,6 +709,17 @@ describe("SetupApi names a backup file on a drive the box reads", () => {
     expect(sentJson(fetchImpl)).toEqual({});
   });
 
+  it("asks the box to check a staged copy's old box", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ status: "clear" }));
+    const api = new SetupApi("", fetchImpl);
+    expect(await api.checkRecoverySource({ kind: "staged", stagedId: "staged-copy" })).toEqual({
+      status: "clear",
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0]![0]).toBe("/setup-api/recovery/source-check");
+    expect(sentJson(fetchImpl)).toEqual({ source: { kind: "staged", stagedId: "staged-copy" } });
+  });
+
   it("lists the spare's drives for the emergency switch with the sign-in", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(list));
     const api = new SetupApi("", fetchImpl);

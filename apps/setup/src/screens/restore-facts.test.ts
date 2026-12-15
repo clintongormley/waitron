@@ -231,3 +231,25 @@ it("Spanish names a preproduction backup in the mode badge's Spanish words", () 
   const root = mount(restoreFacts(preview({ environment: "preproduction" }), { lossLine: false }));
   expect(text(row(root, spanish("restore.facts.mode")))).toBe(spanish("mode_pill.not_live"));
 });
+
+it("names its rows Venue, Business, Backup made and Mode, and the box Box; in Spanish Empresa and Servidor", () => {
+  const rows = (root: ParentNode) => [...root.querySelectorAll("dt")].map(text);
+  expect(rows(mount(restoreFacts(preview(), { lossLine: false })))).toEqual([
+    "Venue",
+    "Business",
+    "Backup made",
+    "Mode",
+  ]);
+  host!.remove();
+  expect(rows(mount(restoreMore(preview(), null)))).toContain("Box");
+  host!.remove();
+  setLocale("es-ES");
+  expect(rows(mount(restoreFacts(preview(), { lossLine: false })))).toEqual([
+    "Local",
+    "Empresa",
+    "Fecha de la copia",
+    "Modo",
+  ]);
+  host!.remove();
+  expect(rows(mount(restoreMore(preview(), null)))).toContain("Servidor");
+});

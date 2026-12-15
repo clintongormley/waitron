@@ -1,7 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
-import { shortNodeId } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import {
   SetupApi,
@@ -13,9 +12,11 @@ import {
 } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { SetupRecoveryAllocation } from "./recovery-allocation.js";
-import { localTime, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameDriveFile } from "../api/client.js";
+import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.js";
+import "./restore-check.js";
 
 interface StagedCopy {
   eventId: string;
@@ -28,36 +29,20 @@ export class SetupRecoveryCopy extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    restoreFactsStyles,
     css`
       :host {
         display: block;
         margin-block: var(--wt-space-4);
       }
-      section {
+      .selected-copy {
         margin-block-start: var(--wt-space-4);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-4);
       }
-      section + .form-message {
+      .selected-copy + .form-message {
         margin-block-start: var(--wt-space-2);
       }
-      dl {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      dt {
-        color: var(--wt-color-text-muted);
-      }
       dd {
-        margin: 0;
         overflow-wrap: anywhere;
-      }
-      p {
-        overflow-wrap: anywhere;
-      }
-      h2 {
-        font-size: var(--wt-font-size-lg);
       }
     `,
   ];
@@ -77,6 +62,8 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) selectionId?: string;
   @property({ type: Boolean }) reviewDisabled = false;
   @property({ type: Boolean }) oldBoxGone = false;
+  /** A backup file's Review opens the check page; the host page draws Review backup. */
+  @property({ type: Boolean }) checkStep = false;
   @state() private preview?: RecoveryBackupPreview;
   @state() private busy = false;
   /** The copy's current master key, named by a preparation refused with the file's key. */
@@ -168,6 +155,31 @@ export class SetupRecoveryCopy extends LitElement {
     }
   }
   /** Reviewing or preparing again meets the same refusal while another setup holds the server. */
+  async #checkSource(eventId: string): Promise<void> {
+    if (this.bucket !== undefined) return;
+    if (this.cloudPointId !== undefined) {
+      await this.api.checkRecoverySource({
+        kind: "cloud",
+        pointId: this.cloudPointId,
+        masterKey: this.masterKey,
+      });
+      return;
+    }
+    let stagedId: string;
+    try {
+      stagedId = await this.#stage(eventId).id;
+    } catch (cause) {
+      const refused = fileRefusal(cause as ApiError);
+      // The page before draws a file refusal under the list, so the person goes back to it.
+      if (refused !== undefined && this.#previewCurrent?.()) {
+        this.back();
+        this.error = refused;
+        this.#notifyRefusal(cause as ApiError);
+      }
+      throw cause;
+    }
+    await this.api.checkRecoverySource({ kind: "staged", stagedId });
+  }
   #endIfSetupConflict(cause: unknown): boolean {
     if ((cause as ApiError | undefined)?.code !== "setup.attempt_conflict") return false;
     this.dispatchEvent(new CustomEvent("setup-conflict", { bubbles: true, composed: true }));
@@ -296,6 +308,24 @@ export class SetupRecoveryCopy extends LitElement {
     return this.#review();
   }
 
+  /** Leaves the check page for the page before, which still holds the file and key. */
+  back(): void {
+    this.#invalidate();
+  }
+
+  /** Review's refusal not drawn under a field of the host page; "" when there is none. */
+  get reviewRefusal(): string {
+    return this.preview === undefined ? this.#refusalText() : "";
+  }
+
+  override updated(changed: Map<PropertyKey, unknown>): void {
+    if (!this.checkStep || !changed.has("preview") || this.preview === undefined) return;
+    const check = this.shadowRoot!.querySelector("setup-restore-check");
+    void check?.updateComplete.then(() =>
+      check.shadowRoot!.querySelector<HTMLElement>("h1")?.focus(),
+    );
+  }
+
   async #review(): Promise<void> {
     if (!this.#canReview || this.busy || this.reviewDisabled) return;
     const file = this.file;
@@ -380,7 +410,7 @@ export class SetupRecoveryCopy extends LitElement {
     } finally {
       if (current()) {
         this.busy = false;
-        if (cloudPointId !== undefined) this.#notifyPreview();
+        if (cloudPointId !== undefined || this.checkStep) this.#notifyPreview();
       }
     }
   }
@@ -412,8 +442,7 @@ export class SetupRecoveryCopy extends LitElement {
     return allocation.readCredentials();
   }
 
-  override render() {
-    const preview = this.preview;
+  #refusalText(): string {
     const errors = {
       manifest: "shell.restore.manifest_invalid",
       unsupported: "shell.restore.manifest_unsupported",
@@ -433,14 +462,32 @@ export class SetupRecoveryCopy extends LitElement {
             : "shell.restore.other_version",
     } as const;
     // The host page draws these under the master key field or the file row.
-    const refusal =
-      this.error === undefined ||
+    return this.error === undefined ||
       this.error === "namedKey" ||
       this.error === "key" ||
       (this.error === "file" && this.#fileSource)
-        ? ""
-        : t(errors[this.error]);
-    const madeShown = preview === undefined ? null : localTime(preview.createdAt, "absolute");
+      ? ""
+      : t(errors[this.error]);
+  }
+
+  override render() {
+    const preview = this.preview;
+    const refusal = this.#refusalText();
+    if (this.checkStep)
+      return preview === undefined
+        ? nothing
+        : html`<setup-restore-check
+            .preview=${preview}
+            source="file"
+            .masterKey=${this.masterKey}
+            .prepare=${this.#prepare}
+            .checkSource=${(eventId: string) => this.#checkSource(eventId)}
+            .boxAddress=${this.boxAddress}
+            @restore-check-back=${(event: Event) => {
+              event.stopPropagation();
+              this.back();
+            }}
+          ></setup-restore-check>`;
     // A review on screen means Review succeeded, so a refusal then came from preparing the restore.
     return html`${formMessage(preview === undefined ? refusal : "")}
       <wt-button
@@ -453,46 +500,8 @@ export class SetupRecoveryCopy extends LitElement {
       >${
         preview === undefined
           ? nothing
-          : html` <section aria-label=${t("restore.preview_heading")} data-test="selected-copy">
-                <h2>${t("restore.preview_heading")}</h2>
-                <dl>
-                  <dt>${t("restore.preview_source")}</dt>
-                  <dd>${preview.sourceId}</dd>
-                  <dt>${t("restore.preview_business")}</dt>
-                  <dd>${preview.taxpayer.legalName} (${preview.taxpayer.taxId})</dd>
-                  <dt>${t("restore.preview_venue")}</dt>
-                  <dd>${preview.venueName}</dd>
-                  <dt>${t("restore.preview_date")}</dt>
-                  <dd>
-                    ${
-                      madeShown === null
-                        ? preview.createdAt || "—"
-                        : html`<time datetime=${preview.createdAt}>${madeShown}</time>`
-                    }
-                  </dd>
-                  <dt>${t("restore.preview_environment")}</dt>
-                  <dd>
-                    ${t(
-                      preview.environment === "production"
-                        ? "restore.environment_production"
-                        : "restore.environment_preproduction",
-                    )}
-                  </dd>
-                  <dt>${t("restore.preview_node")}</dt>
-                  <dd>${shortNodeId(preview.nodeId)}</dd>
-                  ${
-                    preview.nodeRecoveryKeyName
-                      ? html`<dt>${t("restore.preview_node_key")}</dt>
-                          <dd>${preview.nodeRecoveryKeyName}</dd>`
-                      : nothing
-                  }
-                </dl>
-                ${
-                  preview.fiscalSelection === undefined
-                    ? nothing
-                    : html`<p>${t("restore.preview_older_key")}</p>
-                        <p>${t("restore.preview_keep_keys")}</p>`
-                }
+          : html` <div class="selected-copy" data-test="selected-copy">
+                ${restoreFacts(preview, { lossLine: true })} ${restoreMore(preview, null)}
                 <setup-recovery-allocation
                   @recovery-edit-details=${(event: Event) => {
                     event.stopPropagation();
@@ -509,7 +518,7 @@ export class SetupRecoveryCopy extends LitElement {
                   }
                   .refusedField=${this.ownKeyName === undefined ? this.refusedField : "nodeRecoverySecret"}
                 ></setup-recovery-allocation>
-              </section>
+              </div>
               ${formMessage(refusal)}`
       }`;
   }

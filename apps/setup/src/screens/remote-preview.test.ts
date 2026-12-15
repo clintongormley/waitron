@@ -92,9 +92,6 @@ it.each(["bucket", "cloud"])(
     await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
     expect(child(el).shadowRoot!.textContent).toContain(localTime(saved.createdAt, "absolute"));
     expect(child(el).shadowRoot!.textContent).toContain("Saved venue");
-    expect(child(el).shadowRoot!.textContent).toContain(
-      "Keep older master keys until no older backup remains.",
-    );
     expect(child(el).shadowRoot!.textContent).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
     expect(transport.mock.calls.map(([url]) => String(url))).toEqual([
       kind === "bucket" ? "/setup-api/restore-bucket/preview" : "/setup-api/cloud-recovery/preview",
@@ -271,15 +268,3 @@ it.each([
     ).toBe(message),
   );
 });
-
-it.each(["bucket", "cloud"])(
-  "shows the %s source reference to retain with the outside incident",
-  async (kind) => {
-    const { el } = await mount(kind, async () => Response.json(saved));
-    click(el);
-    await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
-    expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")!.textContent).toContain(
-      "copy-id",
-    );
-  },
-);

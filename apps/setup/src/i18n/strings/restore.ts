@@ -6,7 +6,7 @@ export const restoreEn = {
     "Use the current outside recovery record. An old pack cannot replace it.",
   "restore.allocation_record": "Recovery record",
   "restore.allocation_placeholder": "Paste the recovery record from your custodian or phone.",
-  "restore.allocation_invalid": "The recovery record for the selected backup was not accepted.",
+  "restore.allocation_invalid": "The box could not make the new invoice numbers.",
   "restore.allocation_key_missing": "Enter the selected backup’s master key.",
   "restore.allocation_isolated": "The old machine is offline and no other recovery is running.",
   "restore.allocation_isolation_missing": "Confirm that this is the only recovery.",
@@ -20,16 +20,11 @@ export const restoreEn = {
   "restore.allocation_download": "Save request",
 
   "restore.preview_action": "Review backup",
-  "restore.preview_heading": "Selected backup",
-  "restore.preview_source": "Source",
   "restore.preview_business": "Business",
   "restore.preview_venue": "Venue",
-  "restore.preview_date": "Backup date",
-  "restore.preview_environment": "Environment",
-  "restore.environment_production": "Production",
-  "restore.environment_preproduction": "Preproduction",
+  "restore.preview_date": "Backup made",
   "restore.preview_node_key": "Master key",
-  "restore.preview_node": "Node",
+  "restore.preview_node": "Box",
   "restore.facts.missing": "Sales and changes made after this will be missing.",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "More about this backup",
@@ -58,15 +53,11 @@ export const restoreEn = {
   "restore.wait.heading": "Getting ready to restore",
   "restore.wait.cancel": "Cancel",
   "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
-  "restore.preview_older_key": "An older backup brings back its older master key.",
-  "restore.preview_keep_keys": "Keep older master keys until no older backup remains.",
   "restore.preview_file_error": "The backup file was not accepted.",
   "restore.preview_failed": "Couldn't review this backup.",
   "restore.heading": "Restore from backup",
   "restore.replace_warning": "Restoring replaces the database already on this box.",
   "restore.cloud_restore": "Restore from Waitron Cloud",
-  "restore.intro":
-    "Use cold recovery only when no other box is still running with newer restaurant data.",
   "restore.backup_file": "Backup file",
   "restore.backup_file_help_label": "Help with backup file",
   "restore.backup_file_help":
@@ -84,9 +75,7 @@ export const restoreEn = {
   "restore.drive.list_failed": "Request unsuccessful, please try again.",
   "restore.master_key_missing": "Enter the master key.",
   "restore.before": "Before you restore",
-  "restore.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore.acknowledge_help": "A backup may be older than a box that is still running.",
-  "restore.acknowledge_missing": "Confirm that no other running box has newer data.",
   "restore.review_first": "The backup review is incomplete.",
   "restore.check.backup_file": "The backup file was not accepted.",
   "restore.check.master_key": "The master key was not accepted.",
@@ -209,8 +198,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Usa el registro externo actual de recuperación. Un paquete antiguo no lo sustituye.",
   "restore.allocation_record": "Registro de recuperación",
   "restore.allocation_placeholder": "Pega el registro de recuperación de tu custodio o teléfono.",
-  "restore.allocation_invalid":
-    "No se ha aceptado el registro de recuperación de la copia de seguridad seleccionada.",
+  "restore.allocation_invalid": "El servidor no ha podido crear los números de factura nuevos.",
   "restore.allocation_key_missing": "Introduce la clave maestra de la copia elegida.",
   "restore.allocation_isolated":
     "El servidor anterior está desconectado y no hay otra recuperación en curso.",
@@ -226,16 +214,11 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.allocation_download": "Guardar solicitud",
 
   "restore.preview_action": "Revisar copia",
-  "restore.preview_heading": "Copia seleccionada",
-  "restore.preview_source": "Origen",
-  "restore.preview_business": "Negocio",
+  "restore.preview_business": "Empresa",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Fecha de la copia",
-  "restore.preview_environment": "Entorno",
-  "restore.environment_production": "Producción",
-  "restore.environment_preproduction": "Preproducción",
   "restore.preview_node_key": "Clave maestra",
-  "restore.preview_node": "Nodo",
+  "restore.preview_node": "Servidor",
   "restore.facts.missing": "Faltarán las ventas y los cambios posteriores.",
   "restore.facts.mode": "Modo",
   "restore.facts.more": "Más sobre esta copia",
@@ -268,17 +251,12 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.wait.cancel": "Cancelar",
   "restore.preview_no_master_key":
     "Esta copia no contiene clave maestra, así que no se puede restaurar.",
-  "restore.preview_older_key": "Una copia antigua recupera la clave maestra de entonces.",
-  "restore.preview_keep_keys":
-    "Conserva las claves maestras antiguas mientras queden copias que las necesiten.",
   "restore.preview_file_error": "No se ha aceptado el archivo de copia de seguridad.",
   "restore.preview_failed": "No se ha podido revisar esta copia.",
   "restore.heading": "Restaurar desde una copia de seguridad",
   "restore.replace_warning":
     "La restauración sustituye la base de datos que ya está en este servidor.",
   "restore.cloud_restore": "Restaurar desde Waitron Cloud",
-  "restore.intro":
-    "Usa la recuperación en frío solo cuando no quede ningún otro servidor funcionando con datos más recientes del restaurante.",
   "restore.backup_file": "Archivo de copia de seguridad",
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
@@ -296,12 +274,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.drive.list_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "restore.master_key_missing": "Escribe la clave maestra.",
   "restore.before": "Antes de restaurar",
-  "restore.acknowledge":
-    "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
   "restore.acknowledge_help":
     "Una copia puede ser más antigua que un servidor que sigue funcionando.",
-  "restore.acknowledge_missing":
-    "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
   "restore.review_first": "La revisión de la copia de seguridad está incompleta.",
   "restore.check.backup_file": "No se ha aceptado el archivo de copia de seguridad.",
   "restore.check.master_key": "No se ha aceptado la clave maestra.",
@@ -429,8 +403,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Fes servir el registre extern de recuperació vigent. Un paquet antic no el pot substituir.",
   "restore.allocation_record": "Registre de recuperació",
   "restore.allocation_placeholder": "Enganxa el registre de recuperació del custodi o del mòbil.",
-  "restore.allocation_invalid":
-    "No s'ha acceptat el registre de recuperació de la còpia de seguretat seleccionada.",
+  "restore.allocation_invalid": "El servidor no ha pogut crear els números de factura nous.",
   "restore.allocation_key_missing": "Introdueix la clau mestra de la còpia seleccionada.",
   "restore.allocation_isolated":
     "El servidor antic està desconnectat i no hi ha cap altra recuperació en curs.",
@@ -446,14 +419,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.allocation_download": "Desa la sol·licitud",
 
   "restore.preview_action": "Revisa la còpia",
-  "restore.preview_heading": "Còpia de seguretat seleccionada",
-  "restore.preview_source": "Origen",
   "restore.preview_business": "Empresa",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Data de la còpia",
-  "restore.preview_environment": "Entorn",
-  "restore.environment_production": "Producció",
-  "restore.environment_preproduction": "Preproducció",
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
   "restore.facts.missing": "Hi faltaran les vendes i els canvis posteriors.",
@@ -485,18 +453,12 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.wait.heading": "S’està preparant la restauració",
   "restore.wait.cancel": "Cancel·la",
   "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
-  "restore.preview_older_key":
-    "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
-  "restore.preview_keep_keys":
-    "Conserva les claus mestres antigues mentre quedi alguna còpia que les faci servir.",
   "restore.preview_file_error": "No s’ha acceptat el fitxer de còpia de seguretat.",
   "restore.preview_failed": "No s’ha pogut revisar aquesta còpia.",
   "restore.heading": "Restaura des d’una còpia de seguretat",
   "restore.replace_warning":
     "La restauració substitueix la base de dades que ja hi ha al servidor.",
   "restore.cloud_restore": "Restaura des de Waitron Cloud",
-  "restore.intro":
-    "Restaura una còpia només si no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.backup_file": "Fitxer de còpia de seguretat",
   "restore.backup_file_help_label": "Ajuda sobre el fitxer de còpia de seguretat",
   "restore.backup_file_help":
@@ -514,12 +476,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.drive.list_failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "restore.master_key_missing": "Introdueix la clau mestra.",
   "restore.before": "Abans de restaurar",
-  "restore.acknowledge":
-    "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
-  "restore.acknowledge_missing":
-    "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
   "restore.review_first": "La revisió de la còpia de seguretat està incompleta.",
   "restore.check.backup_file": "No s’ha acceptat el fitxer de còpia de seguretat.",
   "restore.check.master_key": "No s’ha acceptat la clau mestra.",
@@ -657,8 +615,6 @@ export const restoreValencia = {
   "restore.allocation_download": "Guarda la sol·licitud",
   "restore.preview_no_master_key": "Esta còpia no té clau mestra i no es pot restaurar.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
-  "restore.preview_keep_keys":
-    "Conserva les claus mestres antigues mentres quede alguna còpia que les faça servir.",
   "restore.preview_failed": "No s’ha pogut revisar esta còpia.",
   "restore.backup_file_help":
     "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor. Tria la còpia del servidor que vols recuperar.",
@@ -667,8 +623,6 @@ export const restoreValencia = {
   "restore.drive.none_found_spare":
     "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a este servidor de reserva i prem Torna a cercar.",
   "restore.master_key_missing": "Introduïx la clau mestra.",
-  "restore.acknowledge":
-    "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
   "restore_bucket.intro":

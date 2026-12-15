@@ -796,6 +796,12 @@ export class SetupApi {
     return this.#request("/setup-api/recovery/preparation", "POST", { source, preparation });
   }
 
+  checkRecoverySource(
+    source: Exclude<RecoveryPreparationSource, { kind: "bucket" }>,
+  ): Promise<{ status: "clear" }> {
+    return this.#request("/setup-api/recovery/source-check", "POST", { source });
+  }
+
   listRestoreDrives(): Promise<DriveBackupList> {
     return this.#request("/setup-api/recovery/drives", "POST", {});
   }

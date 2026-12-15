@@ -378,3 +378,106 @@ export function preparationRefusalOf(copy: HTMLElement): string {
   const line = copy.shadowRoot!.querySelector("[data-test=selected-copy]")?.nextElementSibling;
   return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
 }
+
+/** `REVIEWED_PREVIEW` with the invoicing settings the check page needs to offer Restore backup. */
+export const RESTORABLE_PREVIEW = {
+  ...REVIEWED_PREVIEW,
+  fiscalSelection: {
+    module: "fiscal-verifactu",
+    country: "ES",
+    fiscalTerritory: "ES-common",
+    timeZone: "Europe/Madrid",
+  },
+} as const;
+
+const BOX_INSTANT = Date.parse("2026-10-18T12:30:00Z");
+const BOX_CLOCK = {
+  usable: ["box", "browser", "internet"].map((source) => ({
+    source,
+    lowerMs: BOX_INSTANT,
+    upperMs: BOX_INSTANT,
+  })),
+  unavailable: [],
+  secondClock: true,
+  disagreement: false,
+  releaseBlocked: false,
+  rangeBlocked: false,
+};
+
+/**
+ * The box's clock steps for the fiscal module's entry: each `select` takes the next answer, a wait
+ * of that many milliseconds or the chosen minute; the last answer is kept.
+ */
+export function fakeRecoveryBox(
+  answers: Array<number | "selected"> = ["selected"],
+): (request: { binding: unknown; proposal: unknown }) => Promise<unknown> {
+  const queue = [...answers];
+  return async (request) => {
+    const action = (request.proposal as { action: string }).action;
+    if (action === "clock-challenge")
+      return { id: "challenge", boxInstantMs: BOX_INSTANT, expiresInMs: 5000 };
+    if (action === "compare-clocks") return { id: "comparison", clock: BOX_CLOCK };
+    const answer = queue.length > 1 ? queue.shift()! : queue[0]!;
+    return answer === "selected"
+      ? {
+          status: "selected",
+          binding: request.binding,
+          identity: "0CRHE",
+          input: {
+            allocation: {
+              installationIdentity: "0CRHE",
+              series: [{ code: "A-0CRHE", purpose: "standard" }],
+            },
+          },
+        }
+      : { status: "waiting", targetMs: BOX_INSTANT + answer, remainingMs: answer };
+  };
+}
+
+/**
+ * A `SetupApi` whose backup-file restore requests answer as a box would: Review with `preview`,
+ * staging with an id named after the event, a clear old-box check, and the clock steps of
+ * `fakeRecoveryBox(answers)`.
+ */
+export function fakeFileRestoreApi(
+  options: { preview?: object; answers?: Array<number | "selected"> } = {},
+) {
+  const box = fakeRecoveryBox(options.answers);
+  const preview = options.preview ?? RESTORABLE_PREVIEW;
+  const spies = {
+    previewRestore: vi.fn<(file: DriveFileChoice, masterKey: string) => Promise<unknown>>(
+      async () => structuredClone(preview),
+    ),
+    stageRecovery: vi.fn<
+      (file: DriveFileChoice, masterKey: string, eventId: string) => Promise<{ stagedId: string }>
+    >(async (...[, , eventId]) => ({ stagedId: `staged-${eventId}` })),
+    checkRecoverySource: vi.fn<(source: unknown) => Promise<{ status: "clear" }>>(async () => ({
+      status: "clear",
+    })),
+    prepareRecovery: vi.fn(
+      async (...[, request]: [unknown, { binding: unknown; proposal: unknown }]) => box(request),
+    ),
+    discardStagedRecovery: vi.fn<(stagedId: string) => Promise<{ discarded: true }>>(async () => ({
+      discarded: true,
+    })),
+  };
+  const api = Object.assign(new SetupApi("", vi.fn()), spies);
+  return { api, ...spies };
+}
+
+/**
+ * On a screen holding `setup-recovery-copy` with its check step: presses Review backup, ticks the
+ * check page's three ticks and presses Restore backup. The screen's api must answer the requests,
+ * as `fakeFileRestoreApi` does.
+ */
+export async function confirmCheckPage(screen: HTMLElement): Promise<void> {
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+  const copy = screen.shadowRoot!.querySelector("setup-recovery-copy")!;
+  const check = () => copy.shadowRoot!.querySelector<Updating>("setup-restore-check");
+  await vi.waitFor(() => expect(check()).not.toBeNull());
+  await check()!.updateComplete;
+  for (const id of ["newer", "off", "alone"])
+    check()!.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
+  await check()!.updateComplete;
+  check()!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+}

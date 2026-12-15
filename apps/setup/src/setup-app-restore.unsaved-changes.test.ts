@@ -15,8 +15,9 @@ import {
   fakeDriveList,
   mountWidget,
   REVIEWED_CREDENTIALS,
-  REVIEWED_PREVIEW,
-  reviewBackup,
+  RESTORABLE_PREVIEW,
+  confirmCheckPage,
+  fakeFileRestoreApi,
   typeMasterKey,
 } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -40,8 +41,26 @@ const keyValue = (form: SetupRestoreScreen) => keyInput(form).value;
 /** The file the drive list shows as chosen. */
 const chosen = (form: SetupRestoreScreen) => q<SetupDriveBackups>(form, "[data-test=file]").file;
 const backup = driveChoice(OLDER_DRIVE_BACKUP);
-async function mount(listRestoreDrives: () => Promise<DriveBackupList> = fakeDriveList()) {
+async function mount(
+  listRestoreDrives: () => Promise<DriveBackupList> = fakeDriveList(),
+  answers?: Array<number | "selected">,
+) {
+  const {
+    previewRestore,
+    stageRecovery,
+    checkRecoverySource,
+    prepareRecovery,
+    discardStagedRecovery,
+  } = fakeFileRestoreApi({ answers });
+  const box = {
+    previewRestore,
+    stageRecovery,
+    checkRecoverySource,
+    prepareRecovery,
+    discardStagedRecovery,
+  };
   const api = {
+    ...box,
     listRestoreDrives,
     firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
     firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
@@ -82,13 +101,47 @@ function unload() {
 async function fill(form: SetupRestoreScreen) {
   await edit(form, "file");
   await edit(form, "master-key");
-  const ack = q<HTMLInputElement>(form, "[data-test=acknowledge]");
-  ack.checked = true;
-  ack.dispatchEvent(new Event("change"));
-  await form.updateComplete;
 }
 
+/** What the module's entry sends once the fake box has chosen the minute. */
+const SELECTED_INPUT = {
+  allocation: {
+    installationIdentity: "0CRHE",
+    series: [{ code: "A-0CRHE", purpose: "standard" }],
+  },
+};
+
 describe("setup archive restore unsaved changes", () => {
+  it("leaving during the countdown asks once", async () => {
+    const { el, form, api } = await mount(fakeDriveList(OLDER_DRIVE_BACKUP), [92_000]);
+    await fill(form);
+    await confirmCheckPage(form);
+    const copy = form.shadowRoot!.querySelector("setup-recovery-copy")!;
+    const heading = () =>
+      copy.shadowRoot!.querySelector("setup-restore-check")?.shadowRoot!.querySelector("h1")
+        ?.textContent;
+    await vi.waitFor(() => expect(heading()).toBe("Getting ready to restore"));
+    form.dispatchEvent(
+      new CustomEvent("setup-goto", { detail: { screen: "role" }, bubbles: true, composed: true }),
+    );
+    await expect.poll(() => warning(el).open).toBe(true);
+    await choose(el, "keep");
+    await el.updateComplete;
+    expect(screen(el)).toBe("restore");
+    expect(heading()).toBe("Getting ready to restore");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(warning(el).open).toBe(false);
+    form.dispatchEvent(
+      new CustomEvent("setup-goto", { detail: { screen: "role" }, bubbles: true, composed: true }),
+    );
+    await expect.poll(() => warning(el).open).toBe(true);
+    await choose(el, "discard");
+    await expect.poll(() => screen(el)).toBe("role");
+    expect(warning(el).open).toBe(false);
+    expect(api.restore).not.toHaveBeenCalled();
+    expect(unload()).toBe(false);
+  });
+
   it.each(["file", "master-key"])(
     "Back preserves edited %s until Discard, restoring only the child",
     async (field) => {
@@ -138,17 +191,6 @@ describe("setup archive restore unsaved changes", () => {
     await expect.poll(() => screen(el)).toBe("role");
     expect(warning(el).open).toBe(false);
   });
-  it("safety acknowledgements alone stay exempt", async () => {
-    const { el, form } = await mount();
-    const ack = q<HTMLInputElement>(form, "[data-test=acknowledge]");
-    ack.checked = true;
-    ack.dispatchEvent(new Event("change"));
-    await form.updateComplete;
-    expect(unload()).toBe(false);
-    back(form);
-    await expect.poll(() => screen(el)).toBe("role");
-    expect(warning(el).open).toBe(false);
-  });
   it("reverting all authoring fields clears unload and leaves directly", async () => {
     const { el, form } = await mount();
     await fill(form);
@@ -186,15 +228,32 @@ describe("setup archive restore unsaved changes", () => {
     const { el, form, api } = await mount();
     await fill(form);
     expect(unload()).toBe(true);
-    await reviewBackup(form);
-    q(form, "[data-test=restore]").click();
+    await confirmCheckPage(form);
     await expect.poll(() => screen(el)).toBe("done");
+    const [eventId] = vi.mocked(api.stageRecovery).mock.calls.map(([, , event]) => event);
     expect(api.restore).toHaveBeenCalledExactlyOnceWith(
       backup,
       KEY,
-      REVIEWED_PREVIEW.sourceId,
+      RESTORABLE_PREVIEW.sourceId,
       false,
-      REVIEWED_CREDENTIALS,
+      {
+        recoveryOperation: {
+          binding: {
+            module: "fiscal-verifactu",
+            action: "restore",
+            eventId,
+            sourceId: RESTORABLE_PREVIEW.sourceId,
+            targetNodeId: RESTORABLE_PREVIEW.nodeId,
+          },
+          input: SELECTED_INPUT,
+        },
+        nodeRecoverySecret: KEY,
+        recoveryContext: {
+          selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+          oldBoxGone: true,
+          soleRecovery: true,
+        },
+      },
     );
     expect(warning(el).open).toBe(false);
     expect(unload()).toBe(false);
@@ -206,8 +265,7 @@ describe("setup archive restore unsaved changes", () => {
       setLocale(locale);
       vi.mocked(api.restore).mockRejectedValue({ code: "restore.archive_resource_limit" });
       await fill(form);
-      await reviewBackup(form);
-      q(form, "[data-test=restore]").click();
+      await confirmCheckPage(form);
       await expect
         .poll(
           () =>
@@ -228,8 +286,7 @@ describe("setup archive restore unsaved changes", () => {
       params: { reason },
     });
     await fill(form);
-    await reviewBackup(form);
-    q(form, "[data-test=restore]").click();
+    await confirmCheckPage(form);
     await expect
       .poll(
         () =>
@@ -245,8 +302,7 @@ describe("setup archive restore unsaved changes", () => {
     const { el, form, api } = await mount(fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP));
     vi.mocked(api.restore).mockRejectedValue({ code: "restore.copy_changed" });
     await fill(form);
-    await reviewBackup(form);
-    q(form, "[data-test=restore]").click();
+    await confirmCheckPage(form);
     await expect.poll(() => screen(el)).toBe("restore");
     await expect
       .poll(
@@ -267,8 +323,9 @@ describe("setup archive restore unsaved changes", () => {
   it("invalid submission retains and protects typed credentials", async () => {
     const { el, form, api } = await mount();
     await edit(form, "master-key");
-    q(form, "[data-test=restore]").click();
+    q(form, "[data-test=review]").click();
     await form.updateComplete;
+    expect(api.previewRestore).not.toHaveBeenCalled();
     expect(api.restore).not.toHaveBeenCalled();
     back(form);
     await expect.poll(() => warning(el).open).toBe(true);
@@ -299,7 +356,7 @@ describe("setup archive restore unsaved changes", () => {
     expect(keyValue(form)).toBe("");
     expect(chosen(form)).toEqual(backup);
     expect(unload()).toBe(true);
-    q(form, "[data-test=restore]").click();
+    q(form, "[data-test=review]").click();
     await form.updateComplete;
     expect(q<HTMLElement & { error: string }>(form, "[data-test=master-key]").error).toBe(
       "Enter the master key.",
@@ -318,8 +375,7 @@ describe("setup archive restore unsaved changes", () => {
         }),
       );
       await fill(form);
-      await reviewBackup(form);
-      q(form, "[data-test=restore]").click();
+      await confirmCheckPage(form);
       await expect.poll(() => screen(el)).toBe("provisioning");
       Object.assign(el, { screen: "restore" });
       await el.updateComplete;
@@ -352,8 +408,7 @@ describe("setup archive restore unsaved changes", () => {
         }),
       );
       await fill(form);
-      await reviewBackup(form);
-      q(form, "[data-test=restore]").click();
+      await confirmCheckPage(form);
       await expect.poll(() => screen(el)).toBe("provisioning");
       el.remove();
       host.append(el);
@@ -410,16 +465,14 @@ describe("setup archive restore unsaved changes", () => {
           }),
         );
       await fill(form);
-      await reviewBackup(form);
-      q(form, "[data-test=restore]").click();
+      await confirmCheckPage(form);
       await expect.poll(() => screen(el)).toBe("provisioning");
       Object.assign(el, { screen: "restore" });
       await el.updateComplete;
       const second = el.shadowRoot!.querySelector<SetupRestoreScreen>("setup-restore-screen")!;
       await second.updateComplete;
       await fill(second);
-      await reviewBackup(second);
-      q(second, "[data-test=restore]").click();
+      await confirmCheckPage(second);
       await expect.poll(() => screen(el)).toBe("provisioning");
       if (result === "success") resolveFirst();
       else rejectFirst({ code: "restore.copy_changed" });

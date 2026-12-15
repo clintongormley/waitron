@@ -2,10 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
+  chooseDriveFile,
   cleanupWidgets,
+  driveChoice,
   expectNoA11yViolations,
+  fakeFileRestoreApi,
   mountWidget,
+  REVIEWED_CREDENTIALS,
   stubRestoreDrives,
+  typeMasterKey,
 } from "../widgets/test-helpers.js";
 import "./restore-screen.js";
 import type { SetupRestoreScreen } from "./restore-screen.js";
@@ -30,9 +35,9 @@ describe.each(["light", "dark"] as const)("setup-restore-screen a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations with the fields marked and the message above Restore", async () => {
+  it("has no violations with the fields marked and the message above Review backup", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {}, theme);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await el.updateComplete;
     expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     await expectNoA11yViolations(host);
@@ -48,23 +53,23 @@ describe.each(["light", "dark"] as const)("setup-restore-screen a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations while asking about a live old server", async () => {
-    const { host } = await mountWidget<SetupRestoreScreen>(
-      "setup-restore-screen",
-      { liveSince: "2026-09-23T11:58:00.000Z" },
-      theme,
-    );
-    await expectNoA11yViolations(host);
-  });
-
-  it("has no violations with the old-server question left unanswered", async () => {
+  it("has no violations on the check page Review opens in its place", async () => {
+    const { api } = fakeFileRestoreApi();
     const { el, host } = await mountWidget<SetupRestoreScreen>(
       "setup-restore-screen",
-      { liveUnknown: true },
+      { api },
       theme,
     );
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    expect(host.getAttribute("data-theme")).toBe(theme);
+    chooseDriveFile(el, driveChoice(DRIVE_BACKUP));
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
     await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+    const copy = el.shadowRoot!.querySelector("setup-recovery-copy")!;
+    await vi.waitFor(() =>
+      expect(copy.shadowRoot!.querySelector("setup-restore-check")).not.toBeNull(),
+    );
+    await copy.shadowRoot!.querySelector("setup-restore-check")!.updateComplete;
     await expectNoA11yViolations(host);
   });
 
