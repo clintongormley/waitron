@@ -8,19 +8,52 @@ const screen = "apps/dashboard/src/screens/content-languages-screen.ts";
 const compliant =
   'static override styles = [baseStyles, pageTitleStyles, css``]; html`<h1 class="title">Orders</h1>`';
 
-function violations(path: string, source: string): string[] {
+function styleList(source: string): string {
+  return (
+    source.match(/static\s+(?:override\s+)?styles(?:\s*:[^=]+)?\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1] ??
+    ""
+  );
+}
+
+// Read inline CSS and one level of named relative CSS imports adopted by the screen.
+function localStyles(
+  path: string,
+  source: string,
+  styles: string,
+  sources: ReadonlyMap<string, string>,
+): string[] {
+  const importedStyles = [
+    ...source.matchAll(/import\s*{([^{}]*)}\s*from\s*"(\.[^"]+\.js)"/g),
+  ].flatMap(([, names, target]) => {
+    const module = sources.get(posix.join(dirname(path), target!.replace(/\.js$/, ".ts")));
+    return [...(module ?? "").matchAll(/export const (\w+) = css`([^`]*)`/g)]
+      .filter(
+        ([, name]) =>
+          name !== "titleRowStyles" &&
+          names!.split(",").some((entry) => entry.trim() === name) &&
+          new RegExp(`\\b${name}\\b`).test(styles),
+      )
+      .map(([, , css]) => css!);
+  });
+  return [...source.matchAll(/css`([^`]*)`/g)].map(([, css]) => css!).concat(importedStyles);
+}
+
+function violations(
+  path: string,
+  source: string,
+  sources: ReadonlyMap<string, string> = new Map(),
+): string[] {
   source = source.replace(/(^|\s)\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "$1");
   if (excluded.has(path) || !/<h1\b/.test(source)) return [];
   const failures: string[] = [];
-  const styles =
-    source.match(/static\s+(?:override\s+)?styles(?:\s*:[^=]+)?\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1] ??
-    "";
+  const styles = styleList(source);
   if (!/\bpageTitleStyles\b/.test(styles)) failures.push("adopt pageTitleStyles");
   const classes = [...source.matchAll(/<h1\b[^>]*class="([^"]*)"/g)].flatMap((match) =>
     match[1]!.split(/\s+/),
   );
-  for (const style of source.matchAll(/css`([\s\S]*?)`/g)) {
-    for (const rule of style[1]!.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const style of localStyles(path, source, styles, sources)) {
+    const css = style.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!/\bfont(?:-size)?\s*:/.test(rule[2]!)) continue;
       const applies = rule[1]!
         .split(",")
@@ -94,6 +127,18 @@ it.each([
     ["remove local title size"],
   ],
   [
+    "CSS comment mentioning H1",
+    screen,
+    compliant + "css`/* h1 */ .panel-title { font-size: var(--wt-font-size-md); }`",
+    [],
+  ],
+  [
+    "local H1 size after a CSS comment",
+    screen,
+    compliant + "css`/* title */ h1 { font-size: var(--wt-font-size-lg); }`",
+    ["remove local title size"],
+  ],
+  [
     "calibration H2 size",
     screen,
     compliant + "css`h2.title { font-size: var(--wt-font-size-lg); }`",
@@ -111,19 +156,22 @@ it.each([
   expect(violations(path as string, source as string)).toEqual(expected);
 });
 
+const root = join(import.meta.dirname, "..");
+const sources = new Map(
+  sourceFilesIn(root)
+    .filter((path: string) => /\/src\/.*\.ts$/.test(path) && !path.includes(".test."))
+    .map((path: string) => [path, readFileSync(join(root, path), "utf8")]),
+);
+
 it("uses the shared title style in dashboard, module and setup literal-H1 owners", () => {
-  const root = join(import.meta.dirname, "..");
-  const failures = sourceFilesIn(root)
-    .filter(
-      (path: string) =>
-        /^(apps\/dashboard\/src\/screens\/|apps\/setup\/src\/|packages\/[^/]+\/src\/dashboard\/).*\.ts$/.test(
-          path,
-        ) && !path.endsWith(".test.ts"),
-    )
-    .flatMap((path: string) =>
-      violations(path, readFileSync(join(root, path), "utf8")).map(
-        (reason) => `${path}: ${reason}`,
+  const failures = [...sources]
+    .filter(([path]) =>
+      /^(apps\/dashboard\/src\/screens\/|apps\/setup\/src\/|packages\/[^/]+\/src\/dashboard\/)/.test(
+        path,
       ),
+    )
+    .flatMap(([path, source]) =>
+      violations(path, source, sources).map((reason) => `${path}: ${reason}`),
     );
   expect(failures).toEqual([]);
 });
@@ -144,22 +192,9 @@ const existingTitleRows = new Set([
 
 function localTitleRows(path: string, source: string, sources: ReadonlyMap<string, string>) {
   const wrappers = [...source.matchAll(/<div\s+class="([\w-]+)"[^>]*>\s*<h1\b/g)];
-  const styles = source.match(/static\s+(?:override\s+)?styles\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1];
+  const styles = styleList(source);
   if (!wrappers.length || !styles) return [];
-  const importedStyles = [
-    ...source.matchAll(/import\s*{([^{}]*)}\s*from\s*"(\.[^"]+\.js)"/g),
-  ].flatMap(([, names, target]) => {
-    const module = sources.get(posix.join(dirname(path), target!.replace(/\.js$/, ".ts")));
-    return [...(module ?? "").matchAll(/export const (\w+) = css`([^`]*)`/g)]
-      .filter(
-        ([, name]) =>
-          name !== "titleRowStyles" &&
-          names!.split(",").some((entry) => entry.trim() === name) &&
-          new RegExp(`\\b${name}\\b`).test(styles),
-      )
-      .map(([, , css]) => css!);
-  });
-  const rules = [...source.matchAll(/css`([^`]*)`/g)].map(([, css]) => css!).concat(importedStyles);
+  const rules = localStyles(path, source, styles, sources);
   return wrappers.flatMap(([, name]) =>
     rules.some((css) =>
       new RegExp(`\\.${name}\\s*\\{[^{}]*\\bdisplay:\\s*(?:inline-)?(?:flex|grid)\\b`).test(css),
@@ -170,12 +205,6 @@ function localTitleRows(path: string, source: string, sources: ReadonlyMap<strin
 }
 
 it("uses the shared dashboard title row instead of declaring another row layout", () => {
-  const root = join(import.meta.dirname, "..");
-  const sources = new Map(
-    sourceFilesIn(root)
-      .filter((path: string) => /\/src\/.*\.ts$/.test(path) && !path.includes(".test."))
-      .map((path: string) => [path, readFileSync(join(root, path), "utf8")]),
-  );
   const failures = [...sources].flatMap(([path, source]) =>
     /^(apps\/dashboard\/src\/screens\/|packages\/[^/]+\/src\/dashboard\/)/.test(path)
       ? localTitleRows(path, source, sources)

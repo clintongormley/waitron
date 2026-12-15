@@ -2746,9 +2746,9 @@ and put it after `baseStyles` in the screen's static styles. Keep local margins 
 leave the title's size to the shared rule. Modal headings, and setup's `<h2>` section headings,
 are sized `--wt-font-size-lg` by the component that draws them; no guard checks them.
 `scripts/page-title-styles.test.ts` checks literal H1 templates and local CSS in dashboard, module
-and setup screens, excluding only the floor-plan editor modal. It reads text per file, assuming one
-heading-owning component; it does not resolve complex selectors, dynamically built headings,
-imported styles or the full CSS cascade.
+and setup screens, excluding the floor-plan editor modal. Its text scan reads inline CSS and one
+level of named CSS exports adopted from relative imports. It assumes one heading-owning component
+per screen and covers literal headings and simple selectors.
 
 `wt-button` carries its own type sizing through its `size` property; these roles cover page text,
 not button labels. The till and station-display surfaces have their own constraints that these
