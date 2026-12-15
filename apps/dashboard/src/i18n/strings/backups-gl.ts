@@ -96,8 +96,7 @@ export const galicianBackups = {
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
-  "backup.destination.prefix_hint":
-    "Tras unha restauración, escolle un cartafol novo para conservar as copias antigas.",
+  "backup.destination.prefix_hint": "Tras restaurar, garda noutro cartafol",
   "backup.destination.secret_keep": "Déixao en branco para conservar a chave secreta gardada.",
   "backup.destination.secret_needed":
     "Cambiou o almacenamento ou a chave de acceso. Introduce a chave de acceso secreta.",

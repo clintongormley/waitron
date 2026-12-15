@@ -97,7 +97,7 @@ export const galicianCloudServices = {
   "cloud.error_reports_turn_on": "Activa os informes de erros",
   "cloud.error_reports_turn_off": "Desactiva os informes de erros",
   "cloud.remote_on": "Activo en «Servizos na nube» · conexión sen comprobar aquí",
-  "cloud.remote_off": "Desactivado en Servizos na nube · desconexión sen comprobar aquí",
+  "cloud.remote_off": "Desactivado en «Servizos na nube» · desconexión sen comprobar aquí",
   "cloud.remote_help":
     "Ao desactivalo, o persoal perderá o acceso remoto, ti tamén se usas o enderezo do persoal. Conserva o enderezo local para activalo de novo. O uso local e os demais servizos de Cloud continúan. Mantén activo o acceso remoto se compartes cartas públicas.",
   "cloud.remote_menu_help":

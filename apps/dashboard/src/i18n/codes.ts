@@ -2568,7 +2568,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Este servidor era el principal i no ha retornat els registres de facturació ni les hores treballades, per això no s’ha retirat. No s’ha confirmat que s’haja esborrat o que es mantinga apagat definitivament. Si es torna a encendre amb les seues dades, podria vendre alhora que el servidor principal.",
     "gl-ES":
-      "Non se retirou o anterior servidor principal porque aínda non devolveu os rexistros de facturación e as horas traballadas. Falta confirmar que se borraron os seus datos ou que quedará apagado para sempre. Se se acende cos seus datos, podería vender ao mesmo tempo ca o servidor principal.",
+      "Non se retirou o servidor principal anterior porque aínda non devolveu os rexistros de facturación e as horas traballadas. Falta confirmar que se borraron os seus datos ou que quedará apagado para sempre. Se se acende cos seus datos, podería vender ao mesmo tempo ca o servidor principal.",
   },
   "membership.standby_joined": {
     en: "The spare was not removed. There is no confirmation that it is off and that no restore or switch to another box is in progress.",
@@ -2792,7 +2792,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "L’últim traspàs encara espera que el servidor principal anterior retorne els registres de facturació i les hores treballades. Els registres i les hores posteriors a la còpia amb què es va iniciar este servidor principal només estan en el servidor anterior fins que es retornen.",
     "gl-ES":
-      "O último traspaso aínda agarda a que o anterior servidor principal devolva os rexistros de facturación e as horas traballadas. Os datos rexistrados despois da copia da que arrancou este servidor quedan só no servidor anterior ata que os devolva.",
+      "O último traspaso aínda agarda a que o servidor principal anterior devolva os rexistros de facturación e as horas traballadas. Os datos rexistrados despois da copia da que arrancou este servidor quedan só no servidor anterior ata que os devolva.",
   },
   "handover.reset_loss_unaccepted": {
     en: "The old main box has not returned all its invoice records and working hours, so it was not asked to wipe itself.",
@@ -2802,7 +2802,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "El servidor principal anterior encara no ha retornat tots els registres de facturació i totes les hores treballades, i no se li ha demanat que s’esborre.",
     "gl-ES":
-      "O anterior servidor principal non devolveu todos os rexistros de facturación e as horas traballadas, polo que non se lle pediu que borrase os seus datos.",
+      "O servidor principal anterior non devolveu todos os rexistros de facturación e as horas traballadas, polo que non se lle pediu que borrase os seus datos.",
   },
   "handover.reset_not_previous_main": {
     en: "This main box did not take over directly from that old main box, so it cannot send it the wipe, and it was not asked to wipe itself.",
@@ -2822,7 +2822,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Este servidor ja no figura com a servidor principal anterior i no s’ha descarregat res.",
     "gl-ES":
-      "Ese servidor xa non figura como o anterior servidor principal. Non se descargou nada.",
+      "Ese servidor xa non figura como o servidor principal anterior. Non se descargou nada.",
   },
   "handover.old_box_data_wipe_ordered": {
     en: "The old main box has already been asked to wipe itself, so its data can no longer be downloaded from here.",
@@ -2832,7 +2832,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Ja s’ha demanat al servidor principal anterior que s’esborre. Les seues dades ja no es poden descarregar des d’ací.",
     "gl-ES":
-      "Xa se lle pediu ao anterior servidor principal que borrase os seus datos. Xa non se poden descargar desde aquí.",
+      "Xa se lle pediu ao servidor principal anterior que borrase os seus datos. Xa non se poden descargar desde aquí.",
   },
   "handover.old_box_unreachable": {
     en: "This box could not reach the old main box, so nothing was downloaded.",
@@ -2842,7 +2842,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Este servidor no s’ha pogut comunicar amb el servidor principal anterior i no s’ha descarregat res.",
     "gl-ES":
-      "Este servidor non puido contactar co anterior servidor principal. Non se descargou nada.",
+      "Este servidor non puido contactar co servidor principal anterior. Non se descargou nada.",
   },
   "handover.old_box_data_refused": {
     en: "The old main box did not send a file this box could check, so nothing was downloaded.",
@@ -2852,7 +2852,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "El servidor principal anterior no ha enviat cap fitxer que este servidor puga comprovar i no s’ha descarregat res.",
     "gl-ES":
-      "O anterior servidor principal non enviou un ficheiro que este servidor puidese verificar. Non se descargou nada.",
+      "O servidor principal anterior non enviou un ficheiro que este servidor puidese verificar. Non se descargou nada.",
   },
   "handover.old_box_data_busy": {
     en: "Another download of the old main box's data is running, so nothing was downloaded this time.",
@@ -2862,7 +2862,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Esta vegada no s’ha descarregat res.",
     "gl-ES":
-      "Xa hai outra descarga dos datos do anterior servidor principal en curso. Esta vez non se descargou nada.",
+      "Xa hai outra descarga dos datos do servidor principal anterior en curso. Esta vez non se descargou nada.",
   },
   "handover.old_box_data_too_large": {
     en: "The old main box's file is too large to pass on through this box, so nothing was downloaded.",
@@ -2872,7 +2872,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "El fitxer del servidor principal anterior és massa gran per a enviar-lo a través d’este servidor i no s’ha descarregat res.",
     "gl-ES":
-      "O ficheiro do anterior servidor principal é demasiado grande para pasalo por este servidor. Non se descargou nada.",
+      "O ficheiro do servidor principal anterior é demasiado grande para pasalo por este servidor. Non se descargou nada.",
   },
   "membership.node_not_replaced": {
     en: "That box is not listed as a replaced main box any more, so it was not asked to wipe itself.",

@@ -2933,6 +2933,16 @@ it("uses Galician wording across the Dashboard box, Cloud services and Email cat
   ).toEqual([]);
 });
 
+it("uses consistent Galician terms in box and Cloud screens and refusals", () => {
+  const words = {
+    ...dashboardBoxAndCloudWords(dashboardGalician),
+    ...dashboardBoxAndCloudCodeText("gl-ES"),
+  };
+  const inconsistent =
+    /cambio de emerxencia|termina(?:l|is) de venda|pestana|abre Configuración|día de pago|anterior servidor principal|Impresión no servidor anterior|en Servizos na nube/i;
+  expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
+});
+
 it("uses the same Galician Hours wording in Dashboard and Workforce for shared labels", () => {
   const keys = Object.keys(hoursViewEnglish) as (keyof typeof hoursViewEnglish)[];
   const english: Strings = dashboardEnglish;
@@ -2972,13 +2982,6 @@ it.each([
 });
 
 it.each([
-  ["copied_bills.marked_by.emergency_switch", "Traspaso de emerxencia"],
-  ["copied_bills.old.printed_paid", "Impresa"],
-  ["servers.switch_label_words", "punto de venda"],
-  ["servers.self_reset_open", "configuración inicial"],
-  ["cloud.billing_last_paid", "día pagado"],
-  ["email.cloud.blocked", "lapela"],
-  ["handover_intervals.zone", "Fuso horario"],
   ["handover_warning.unavailable", "traspaso"],
   ["permission.order.custom_item", "fóra da carta"],
   ["permission.sale.refund.help", "noutro datáfono"],

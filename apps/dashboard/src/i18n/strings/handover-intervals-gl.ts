@@ -68,8 +68,7 @@ export const galicianHandoverIntervals = {
   "copied_bills.old.returned_unpaid": "Recibida, sen pagamento",
   "copied_bills.old.printed_paid": "Impresa no servidor anterior, pagada",
   "copied_bills.old.printed_unpaid": "Impresa no servidor anterior, sen pagamento",
-  "copied_bills.old.typed":
-    "Segundo a resposta do persoal. Non hai ningunha factura devolta ligada a esta conta",
+  "copied_bills.old.typed": "Datos achegados polo persoal, sen factura devolta ligada a esta conta",
   "copied_bills.old.not_known": "Descoñecida",
   "copied_bills.old.none": "Ningunha",
   "copied_bills.two_invoices": "Dúas facturas",
