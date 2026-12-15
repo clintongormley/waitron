@@ -8,6 +8,7 @@ import { uniqueId } from "../interactive.js";
 import { windowOpening } from "../leaving-layer.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
+import { headingBack, headingBackStyles } from "./dialog-heading-back.js";
 import type { WtTopBar } from "./wt-top-bar.js";
 import "./wt-button.js";
 import "./wt-icon.js";
@@ -51,6 +52,7 @@ export class WtDialog extends LitElement {
     formMessageLinkStyles,
     footMessageStyles,
     slideStyles,
+    headingBackStyles,
     css`
       :host {
         --wt-table-max: none;
@@ -205,21 +207,6 @@ export class WtDialog extends LitElement {
         flex: none;
         align-self: center;
         margin-inline-end: var(--wt-space-2);
-      }
-
-      .back {
-        flex: none;
-        align-self: center;
-        inline-size: var(--wt-tap-min);
-        margin-block: calc(var(--wt-tap-min) / -2);
-        margin-inline: calc((var(--wt-space-5) - var(--wt-tap-min)) / 2) var(--wt-space-2);
-        --wt-action-padding: 0;
-      }
-
-      .back wt-icon {
-        color: var(--wt-color-primary-text);
-        inline-size: var(--wt-space-5);
-        block-size: var(--wt-space-5);
       }
 
       .description.past-back {
@@ -774,9 +761,9 @@ export class WtDialog extends LitElement {
     const fixed = this.renderRoot.querySelector(".header");
     if (fixed) return fixed.getBoundingClientRect().bottom;
     const body = this.renderRoot.querySelector<HTMLElement>(".body")!;
-    const heading = [...body.querySelectorAll(":scope > .heading-row, :scope > .description")].at(
-      -1,
-    );
+    const heading =
+      [...body.querySelectorAll(":scope > .heading-row, :scope > .description")].at(-1) ??
+      this.querySelector("[data-dialog-heading]");
     if (heading) return heading.getBoundingClientRect().bottom + body.scrollTop;
     return this.dialog.getBoundingClientRect().top + this.dialog.clientTop;
   }
@@ -894,18 +881,7 @@ export class WtDialog extends LitElement {
     return html`${
       this.heading
         ? html`<div class="heading-row" part="heading-row">
-            ${
-              this.backLabel
-                ? html`<wt-button
-                    class="back"
-                    variant="ghost"
-                    aria-label=${this.backLabel}
-                    .disabled=${this.backDisabled}
-                    @click=${this.back}
-                    ><wt-icon name="chevron-left"></wt-icon
-                  ></wt-button>`
-                : nothing
-            }
+            ${this.backLabel ? headingBack(this.backLabel, this.backDisabled, this.back) : nothing}
             <slot name="heading-icon"></slot>
             <h2 id=${this.headingId}>${this.heading}</h2>
             <slot name="help" @slotchange=${this.updateHasHelp}></slot>

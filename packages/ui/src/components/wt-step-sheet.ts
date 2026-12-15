@@ -6,6 +6,7 @@ import { deepActiveElement, drawnElements, isTabbable, tabbables } from "../tabb
 import "./wt-icon.js";
 import "./wt-icon-button.js";
 import "./wt-dialog.js";
+import { headingBack, headingBackStyles } from "./dialog-heading-back.js";
 import type { WtDialog } from "./wt-dialog.js";
 import { closeLayer, endLeaving, layerLeaving, leaveLayer } from "../leaving-layer.js";
 import { surfaceShown, windowToggled } from "../modal-layer.js";
@@ -78,6 +79,7 @@ export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe" | "close"
 export class WtStepSheet extends LitElement {
   static override styles = [
     baseStyles,
+    headingBackStyles,
     css`
       :host {
         display: contents;
@@ -245,15 +247,25 @@ export class WtStepSheet extends LitElement {
       :host([action-sheet]) h2 {
         padding-block-start: var(--wt-menu-sheet-heading-padding-top);
       }
-      .back {
+      .back:not(.heading-back) {
         ${menuSheetBackStyles}
       }
-      .back wt-icon {
+      .back:not(.heading-back) wt-icon {
         ${menuSheetBackIconStyles}
       }
       .back:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
+      }
+      .heading-row {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        padding: var(--wt-space-2) var(--wt-space-5);
+      }
+      .heading-row h2 {
+        margin: 0;
+        padding: 0;
       }
       .message,
       .rows ::slotted(:is([data-sheet-message], [data-sheet-question])) {
@@ -306,6 +318,7 @@ export class WtStepSheet extends LitElement {
   @property({ attribute: "name-detail" }) nameDetail = "";
   /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
+  @property({ type: Boolean, attribute: "heading-back" }) headingBack = false;
   /** While set, no row takes a tap or a key. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property() message = "";
@@ -752,7 +765,11 @@ export class WtStepSheet extends LitElement {
           (each): each is HTMLElement => isTabbable(each) && enabled(each),
         )) ??
       [...tabbables(this.rows, undefined, true)].find(enabled);
-    (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus(options);
+    (
+      first ??
+      this.renderRoot.querySelector<HTMLElement>(".back:not(.heading-back)") ??
+      this.sheet
+    ).focus(options);
   }
 
   #hide(): void {
@@ -911,10 +928,10 @@ export class WtStepSheet extends LitElement {
             ? html`<span id="name-detail" hidden>${this.nameDetail}</span>`
             : nothing
         }
-        <div class="grip" @click=${this.gripTap}>
+        <div class="grip" ?data-dialog-heading=${this.modal} @click=${this.gripTap}>
           <div class="handle" part="handle" aria-hidden="true"></div>
           ${
-            this.backLabel
+            this.backLabel && !this.headingBack
               ? html`<button type="button" class="back" part="back" @click=${this.onBack}>
                   <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
                   ><span>${this.backLabel}</span>
@@ -936,7 +953,11 @@ export class WtStepSheet extends LitElement {
                       : nothing
                   }
                 </div>`
-              : heading
+              : this.headingBack && this.backLabel
+                ? html`<div class="heading-row" part="heading-row">
+                    ${headingBack(this.backLabel, this.busy, this.onBack)}${heading}
+                  </div>`
+                : heading
           }
         </div>
         ${
@@ -958,8 +979,8 @@ export class WtStepSheet extends LitElement {
           .beforeClose=${this.modalDismiss}
           dismiss-on-backdrop
           @wt-close=${(event: Event) => event.stopPropagation()}
-          >${contents}${form ? html`<slot name="footer" slot="footer"></slot>` : nothing}</wt-dialog
-        >`
+          >${contents}<slot name="footer" slot="footer"></slot
+        ></wt-dialog>`
       : html`<div
           part="layer"
           popover="manual"

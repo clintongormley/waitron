@@ -8,8 +8,11 @@ async function capture(el: TillPartyAllergyDialog, name: string) {
   await measured();
   const shared = el.shadowRoot!.querySelector("wt-delete-dialog");
   await shared?.updateComplete;
+  const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
+  await sheet.updateComplete;
   const dialog =
-    shared?.shadowRoot?.querySelector("wt-modal") ?? el.shadowRoot!.querySelector("wt-dialog")!;
+    shared?.shadowRoot?.querySelector("wt-modal") ??
+    (el.shadowRoot!.querySelector("wt-dialog") ?? sheet.shadowRoot!.querySelector("wt-dialog"))!;
   await dialog.updateComplete;
   const box = dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
   expect(box.width).toBeGreaterThan(0);
@@ -27,7 +30,7 @@ async function click(el: TillPartyAllergyDialog, selector: string) {
   await userEvent.click(page.elementLocator(root.querySelector<HTMLElement>(selector)!));
   await el.updateComplete;
 }
-for (const width of [390, 1280])
+for (const width of [390, 1024])
   for (const theme of ["light", "dark"] as const)
     for (const locale of ["en", "es"] as const) {
       it(`allergy question, guests, kinds, error and ticking accessible in ${locale}/${theme}/${width}`, async () => {
@@ -79,11 +82,14 @@ for (const width of [390, 1280])
         await click(el, '[data-kind="wheat"]');
         await click(el, "[data-primary]");
         await click(el, '[data-tick="0:0"]');
+        await expectNoA11yViolations(host);
+        await capture(el, `ticks-${locale}-${theme}-${width}`);
+        await click(el, "[data-primary]");
         expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain(
           t("allergy.anyway"),
         );
         await expectNoA11yViolations(host);
-        await capture(el, `ticks-${locale}-${theme}-${width}`);
+        await capture(el, `alert-${locale}-${theme}-${width}`);
         el.fieldRefusal = { guestIndex: 0, field: "who", message: t("allergy.who_invalid") };
         await el.updateComplete;
         await expectNoA11yViolations(host);
@@ -124,6 +130,9 @@ for (const width of [390, 1280])
         );
         await expectNoA11yViolations(host);
         await capture(el, `editor-${locale}-${theme}-${width}`);
+        await click(el, '[data-edit="0"]');
+        await capture(el, `saved-guest-${locale}-${theme}-${width}`);
+        await page.getByRole("button", { name: t("allergy.back"), exact: true }).click();
         await click(el, '[data-delete="0"]');
         await expectNoA11yViolations(host);
         await capture(el, `delete-${locale}-${theme}-${width}`);

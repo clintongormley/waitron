@@ -2,7 +2,7 @@ import { waitForTableExit } from "../test/open-test-table.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
@@ -1489,6 +1489,8 @@ describe("an allergy party's PIN rerun", () => {
     expect(approval(el)).toBeNull();
     await answerAllergy(el, "Blue shirt");
 
+    expect(submitDraft).toHaveBeenCalledTimes(2);
+    await page.getByRole("button", { name: t("allergy.anyway"), exact: true }).click();
     await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(3));
     await flush(el, 6);
     expect(allergyDialog(el)).toBeNull();
@@ -1845,8 +1847,8 @@ describe("counter pay", () => {
     sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
     await flush(el, 3);
     const reopened = sheet.querySelector("till-party-allergy-dialog")!;
-    expect(reopened.shadowRoot!.textContent).toContain("May");
-    expect(reopened.shadowRoot!.querySelector<HTMLInputElement>("[data-tick]")?.checked).toBe(true);
+    expect(reopened.shadowRoot!.querySelector("wt-dialog")?.heading).toContain("May");
+    expect(reopened.shadowRoot!.querySelector("wt-choice-tile")?.selected).toBe(true);
     reopened.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!.click();
     await flush(el, 3);
     expect(parkOrder).not.toHaveBeenCalled();
@@ -2361,11 +2363,12 @@ describe("counter pay of a partly paid order", () => {
 
   it("offers only the new dish to the saved guest on returning to Pay", async () => {
     const { el, editor } = await payWithSavedGuest(true);
-    expect(editor?.textContent).toContain("May");
-    expect(editor?.textContent).toContain("Coffee");
-    expect(editor?.textContent).not.toContain("Omelette");
-    expect(editor?.querySelector("[data-back]")).toBeNull();
-    editor!.querySelector<HTMLInputElement>("[data-tick]")!.click();
+    expect(editor?.querySelector("wt-dialog")?.heading).toContain("May");
+    expect([...editor!.querySelectorAll("wt-choice-tile")].map((dish) => dish.label)).toEqual([
+      "1 × Coffee",
+    ]);
+    expect(editor?.querySelector("wt-dialog")?.backLabel).toBe("");
+    await userEvent.click(editor!.querySelector("wt-choice-tile")!);
     await flush(el, 2);
     editor!.querySelector<HTMLElement>("[data-primary]")!.click();
     await flush(el, 10);
@@ -2377,8 +2380,8 @@ describe("counter pay of a partly paid order", () => {
 
   it("offers an unassigned parked dish to a saved guest", async () => {
     const { editor } = await payWithSavedGuest(false);
-    expect(editor?.textContent).toContain("Omelette");
-    expect(editor?.textContent).toContain("May");
+    expect(editor?.querySelector("wt-choice-tile")?.label).toBe("1 × Omelette");
+    expect(editor?.querySelector("wt-dialog")?.heading).toContain("May");
   });
 
   it("goes straight to bill payment when the numbered order already answered None", async () => {

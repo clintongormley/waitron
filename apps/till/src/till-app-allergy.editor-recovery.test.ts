@@ -119,7 +119,7 @@ it("keeps the guest's allergy information visible while the save is out", async 
   await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
   await form.updateComplete;
 
-  const modal = form.shadowRoot!.querySelector("wt-dialog")!;
+  const modal = form.shadowRoot!.querySelector("wt-step-sheet")!;
   const finishClose = vi.fn();
   void modal.requestClose("navigation").then(finishClose);
   await vi.waitFor(() => expect(finishClose).toHaveBeenCalledExactlyOnceWith(false));

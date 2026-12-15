@@ -109,11 +109,7 @@ export class HeldOrderMove {
     );
   }
 
-  close(confirmed = false): void {
-    if (confirmed && this.moveAllergyDialog)
-      this.host.renderRoot
-        .querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog")
-        ?.commitConfirmed(this.moveAllergyDialog.key);
+  close(): void {
     this.moveAllergyDialog?.resolve(null);
     this.moveAllergyDialog = null;
     this.#moveAllergyOpening?.controller.abort();
@@ -252,7 +248,10 @@ export class HeldOrderMove {
             confirmation,
           );
           if (moved === undefined) return false;
-          if (current()) this.close(true);
+          if (current()) {
+            await this.host.renderRoot.querySelector("till-party-allergy-dialog")?.closeSaved(key);
+            if (current()) this.close();
+          }
           return moved;
         } catch (error) {
           if (!current()) return false;

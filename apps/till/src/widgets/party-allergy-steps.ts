@@ -1,0 +1,204 @@
+import { css, html, nothing } from "lit";
+import { allergenIcons } from "@waitron/ui";
+import type { AllergyDish, AllergyGuestInput } from "@waitron/module";
+import { allergenLabel, type ProductAllergens } from "@waitron/shared";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import type { dishAllergyClash } from "../state/party-allergy.js";
+import { quantityText } from "./dish-format.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+
+export const allergyStepStyles = css`
+  :host {
+    display: block;
+    min-width: 0;
+  }
+  .content {
+    display: grid;
+    gap: var(--wt-space-4);
+    width: var(--wt-form-max-width);
+    max-width: 100%;
+  }
+  wt-step-sheet .content {
+    width: 100%;
+    padding-inline: var(--wt-space-1);
+  }
+  wt-step-sheet .guest {
+    padding: 0;
+    border: 0;
+  }
+  wt-step-sheet::part(heading) {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-xl);
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  wt-foot-button-bar {
+    width: 100%;
+    --wt-foot-actions-wrap: nowrap;
+  }
+  wt-foot-button-bar::part(footer) {
+    border: 0;
+    padding: 0;
+  }
+  wt-foot-button-bar wt-button {
+    flex: 1 1 0;
+  }
+  .content[tabindex="-1"]:focus {
+    outline: none;
+  }
+  .guest {
+    display: grid;
+    gap: var(--wt-space-2);
+    padding: var(--wt-space-3);
+    border: var(--wt-field-line-width) solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+  }
+  .muted {
+    color: var(--wt-color-text-muted);
+  }
+  p {
+    margin: 0;
+  }
+
+  .answers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wt-space-2);
+  }
+  wt-choice-tile[data-dish]::part(button) {
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1));
+    font-size: var(--wt-font-size-md);
+  }
+  .nutrition-marks {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-1);
+    vertical-align: middle;
+  }
+  .clash {
+    display: grid;
+    gap: var(--wt-space-1);
+    overflow-wrap: anywhere;
+  }
+  .clash + .clash {
+    padding-block-start: var(--wt-space-4);
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  .clash header {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+  }
+  .clash .matches {
+    list-style: none;
+    margin: 0;
+    padding-inline-start: var(--wt-space-4);
+  }
+  .contains,
+  .alert-title {
+    color: var(--wt-color-danger);
+  }
+  .alert-title {
+    display: flex;
+    gap: var(--wt-space-2);
+    align-items: center;
+    margin: 0;
+    padding: var(--wt-space-2) var(--wt-space-5);
+    font-size: var(--wt-font-size-lg);
+  }
+`;
+
+export function allergenList(allergens: ProductAllergens, codes = Object.keys(allergens)) {
+  const locale = currentLocale();
+  return codes
+    .map((code) => allergenLabel(code, allergens[code]!, locale).toLocaleLowerCase(locale))
+    .join(", ");
+}
+
+function dishLabel(dish: AllergyDish) {
+  return `${quantityText(dish.quantity)} × ${dish.name}`;
+}
+
+function marks(allergens: ProductAllergens | null) {
+  if (allergens === null) return html`<span>${t("allergy.unknown")}</span>`;
+  return html`<span class="nutrition-marks"
+    >${allergenIcons(allergens, currentLocale()).map(
+      ({ icon, name }) =>
+        html`<wt-icon name=${icon} role="img" aria-label=${name} title=${name}></wt-icon>`,
+    )}</span
+  >`;
+}
+
+export function allergyDishChoice(
+  dish: AllergyDish,
+  index: number,
+  guestIndex: number,
+  selected: boolean,
+  takenBy: AllergyGuestInput | undefined,
+  disabled: boolean,
+  toggle: () => void,
+) {
+  return html`<wt-choice-tile
+    data-dish=${index}
+    data-tick=${`${guestIndex}:${index}`}
+    round-check
+    label-weight="medium"
+    .label=${dishLabel(dish)}
+    .hint=${takenBy ? fill(t("allergy.taken"), { who: takenBy.who }) : ""}
+    .checkPosition=${takenBy ? "none" : "end"}
+    .selected=${selected}
+    ?disabled=${disabled || !!takenBy}
+    @click=${toggle}
+    ><div slot="detail">
+      ${marks(dish.allergens)}
+      ${dish.sentAt ? html`<p data-sent>${fill(t("allergy.sent"), { time: clockTime(Date.parse(dish.sentAt)) })}</p>` : nothing}
+      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${quantityText(extra.quantity)} × ${extra.name} ${marks(extra.allergens)}</p>`)}
+    </div></wt-choice-tile
+  >`;
+}
+
+export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>) {
+  return clashes.map(
+    ({ dish, owner, allergens, codes, matches }) =>
+      html`<section class="clash" data-clash>
+        <header>
+          <strong>${dishLabel(dish)}</strong
+          ><strong
+            >${
+              owner ? fill(t("allergy.for_guest"), { who: owner.who }) : t("allergy.for_table")
+            }</strong
+          >
+        </header>
+        <strong class="contains"
+          >${fill(t("allergy.contains_list"), { allergens: allergenList(allergens, codes) })}</strong
+        >
+        ${
+          owner
+            ? html`<p>
+                ${fill(t("allergy.allergies_list"), { allergens: allergenList(owner.allergens) })}
+              </p>`
+            : html`<div>
+                <p>${t("allergy.allergies_label")}</p>
+                <ul class="matches" role="list">
+                  ${matches.map(
+                    ({ guest, codes: matched }) =>
+                      html`<li>
+                        ${fill(t("allergy.guest_line"), {
+                          who: guest.who,
+                          list: allergenList(allergens, matched),
+                        })}
+                      </li>`,
+                  )}
+                </ul>
+              </div>`
+        }
+      </section>`,
+  );
+}

@@ -123,10 +123,13 @@ it("reconsiders a changed group after a stale fire without carrying a removed di
   await vi.waitFor(() => expect(form.view.snapshot?.revision).toBe(4));
   await vi.waitFor(() => expect(form.busy).toBe(false));
   expect(release).toHaveBeenCalledOnce();
-  expect(form.shadowRoot!.textContent).toContain("Soup");
-  expect(form.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="0:0"]')!.checked).toBe(
-    false,
-  );
+  expect(form.shadowRoot!.querySelector("wt-choice-tile")?.label).toContain("Soup");
+  expect(
+    form
+      .shadowRoot!.querySelector('wt-choice-tile[data-tick="0:0"]')
+      ?.shadowRoot?.querySelector("button")
+      ?.getAttribute("aria-pressed"),
+  ).toBe("false");
   expect(release.mock.calls[0]![2]).toMatchObject({
     expectedPartyRevision: 3,
     allergy: { ticks: [{ line: { kind: "working", id: "old-dish" }, guestIndex: 0 }] },
@@ -279,8 +282,11 @@ it("reconsiders dishes after a menu refusal instead of replaying their old ticks
   if (newTarget.kind !== "draft") throw new Error("Expected a draft target");
   expect(api.saveDraft!.mock.calls[1]![1].lines[0]!.menuVersionId).toBe("v2");
   expect(
-    dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="0:0"]')!.checked,
-  ).toBe(false);
+    dialog(el)!
+      .shadowRoot!.querySelector('wt-choice-tile[data-tick="0:0"]')
+      ?.shadowRoot?.querySelector("button")
+      ?.getAttribute("aria-pressed"),
+  ).toBe("false");
   expect(draft(el).sending).toBe(true);
   await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
   await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));

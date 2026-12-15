@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { WtButton, WtInput, WtTextarea } from "@waitron/ui";
+import type { WtButton, WtChoiceTile, WtInput, WtTextarea } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
@@ -101,6 +101,18 @@ async function click(el: TillPartyAllergyDialog, selector: string) {
   await userEvent.click(page.elementLocator(target!));
   await el.updateComplete;
 }
+async function headingBack(el: TillPartyAllergyDialog) {
+  const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
+  await sheet.updateComplete;
+  await userEvent.click(
+    page.elementLocator(sheet.shadowRoot!.querySelector<WtButton>("wt-button.back")!),
+  );
+  await el.updateComplete;
+}
+async function saveGuest(el: TillPartyAllergyDialog) {
+  await click(el, "[data-primary]");
+  await click(el, "[data-primary]");
+}
 async function clickGuestDeletion(el: TillPartyAllergyDialog, action: "cancel" | "confirm") {
   const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
   await dialog.updateComplete;
@@ -144,7 +156,7 @@ describe("A669 refreshed editor recovery", () => {
     latest.snapshot.guests[0]!.allergens = { fish: {} };
     el.reviewLatest("opening-a", latest);
     await el.updateComplete;
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(result).toEqual([
       {
         scopeKey: "opening-a",
@@ -177,7 +189,7 @@ describe("A669 refreshed editor recovery", () => {
     latest.snapshot.guests.splice(1, 1);
     el.reviewLatest("opening-a", latest);
     await el.updateComplete;
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(result[0]!.patch.party!.guests).toEqual([
       {
         id: "guest-a",
@@ -211,7 +223,7 @@ describe("A669 refreshed editor recovery", () => {
       }
       await fill(el, "guest-0-who", "Confirmed guest");
       const result = confirmations(el);
-      await click(el, "[data-primary]");
+      await saveGuest(el);
       expect(result[0]!.patch.party!.guests[0]!.allergens).toEqual(
         choice === "code"
           ? { gluten: { kinds: ["wheat"] } }
@@ -221,12 +233,16 @@ describe("A669 refreshed editor recovery", () => {
   );
 
   it("returns from dish ticking without losing guest edits or assignments", async () => {
-    const el = await mount("allergies");
+    const el = await mount();
+    await click(el, "[data-allergies]");
+    await fill(el, "guest-0-who", "May");
+    await click(el, '[data-code="milk"]');
     await click(el, "[data-primary]");
-    await click(el, "[data-back]");
-    expect(el.shadowRoot!.querySelector('[data-guest="0"]')).not.toBeNull();
+    await click(el, '[data-tick="0:0"]');
+    await headingBack(el);
+    expect(el.shadowRoot!.querySelector("wt-input")?.value).toBe("May");
     await click(el, "[data-primary]");
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="0:0"]')!.checked).toBe(true);
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="0:0"]')!.selected).toBe(true);
   });
 
   it("closes a guest's deletion with the on-save line as a plain note", async () => {
@@ -252,9 +268,11 @@ describe("A669 refreshed editor recovery", () => {
     await closed;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+    expect(el.shadowRoot!.querySelector("wt-step-sheet")!.open).toBe(true);
     expect(el.shadowRoot!.querySelector('[data-delete="0"]')).not.toBeNull();
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="0:0"]')!.checked).toBe(true);
+    await click(el, '[data-edit="0"]');
+    await click(el, "[data-primary]");
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="0:0"]')!.selected).toBe(true);
   });
 
   it("retries an uncertain No allergies answer without changing its patch", async () => {
@@ -278,7 +296,7 @@ describe("A669 refreshed editor recovery", () => {
     const el = await mount();
     el.refusal = "The answer has not arrived";
     await el.updateComplete;
-    const box = await shownFootRefusal(el.shadowRoot!.querySelector("wt-dialog")!);
+    const box = await shownFootRefusal(el);
     for (const answer of ["[data-none]", "[data-allergies]"])
       expect(
         box.getBoundingClientRect().top -
@@ -295,10 +313,10 @@ describe("A669 refreshed editor recovery", () => {
     await click(el, "[data-primary]");
     el.refusal = codeMessage("handover.stepping_down");
     await el.updateComplete;
-    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-    const box = await shownFootRefusal(dialog);
+    const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
+    const box = await shownFootRefusal(el);
     expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      dialog.shadowRoot!.querySelector(".heading-row")!.getBoundingClientRect().bottom,
+      sheet.shadowRoot!.querySelector('[part="heading"]')!.getBoundingClientRect().bottom,
     );
   });
 
@@ -312,7 +330,7 @@ describe("A669 refreshed editor recovery", () => {
     el.reviewLatest("an-old-opening", latest);
     await el.updateComplete;
     const result = confirmations(el);
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(result[0]!.expectedPartyRevision).toBe(7);
     expect(result[0]!.patch.party!.guests[0]!.who).toBe("My pending edit");
   });
@@ -333,6 +351,7 @@ describe("A669 allergy dialog", () => {
     expect(results).toHaveLength(0);
     expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain("Continue");
     await click(el, '[data-tick="0:0"]');
+    await click(el, "[data-primary]");
     expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain(
       "Continue anyway",
     );
@@ -355,7 +374,9 @@ describe("A669 allergy dialog", () => {
   it("asks before sending and returns an explicit No allergies without mutating the view", async () => {
     const el = await mount();
     const results = confirmations(el);
-    expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Any allergies at this table?");
+    expect(el.shadowRoot!.querySelector("wt-step-sheet")!.heading).toBe(
+      "Any allergies at this table?",
+    );
     await click(el, "[data-none]");
     expect(results).toEqual([
       {
@@ -410,6 +431,8 @@ describe("A669 allergy dialog", () => {
     await click(el, "[data-primary]");
     await click(el, '[data-tick="0:0"]');
     await click(el, "[data-primary]");
+    await click(el, "[data-primary]");
+    await click(el, "[data-primary]");
     expect(results[0]!.patch).toEqual({
       party: {
         answer: "allergies",
@@ -428,10 +451,10 @@ describe("A669 allergy dialog", () => {
   it.each([
     [480, 100, "en", 2],
     [480, 100, "es", 2],
-    [390, 100, "en", 1],
-    [390, 100, "es", 1],
-    [360, 100, "en", 1],
-    [360, 100, "es", 1],
+    [390, 100, "en", 2],
+    [390, 100, "es", 2],
+    [360, 100, "en", 2],
+    [360, 100, "es", 2],
     [320, 130, "en", 1],
     [320, 130, "es", 1],
   ] as const)(
@@ -442,6 +465,8 @@ describe("A669 allergy dialog", () => {
       setLocale(locale);
       const el = await mount();
       await click(el, "[data-allergies]");
+      const sheet = el.shadowRoot!.querySelector("wt-step-sheet");
+      expect(sheet?.open).toBe(true);
       const grid = el.shadowRoot!.querySelector(".allergen-grid")!;
       await expect
         .poll(() => getComputedStyle(grid).gridTemplateColumns.split(" ").length)
@@ -450,9 +475,7 @@ describe("A669 allergy dialog", () => {
       const field = guest.querySelector("wt-input")!.getBoundingClientRect();
       const note = guest.querySelector("wt-textarea")!.getBoundingClientRect();
       const buttons = grid.getBoundingClientRect();
-      const dialog = el
-        .shadowRoot!.querySelector("wt-dialog")!
-        .shadowRoot!.querySelector("dialog")!;
+      const dialog = sheet!.shadowRoot!.querySelector('[part="sheet"]')!;
       expect(
         guest.getBoundingClientRect().left - dialog.getBoundingClientRect().left,
       ).toBeGreaterThanOrEqual(20);
@@ -527,6 +550,7 @@ describe("A669 allergy dialog", () => {
       }
       await click(el, '[data-kind="macadamia"]');
       await click(el, '[data-kind="wheat"]');
+      expect(getComputedStyle(grid).gridTemplateColumns.split(" ")).toHaveLength(columns);
       const gluten = grid.querySelector('[data-code="gluten"]')!;
       const afterGluten = columns === 1 ? gluten : gluten.nextElementSibling!;
       expect(afterGluten.nextElementSibling).toHaveClass("allergen-kinds");
@@ -541,23 +565,24 @@ describe("A669 allergy dialog", () => {
     expect(el.shadowRoot!.textContent).toContain("Egg sauce");
     expect(el.shadowRoot!.textContent).toContain("Mystery garnish");
     expect(el.shadowRoot!.querySelectorAll("[data-extra] input")).toHaveLength(0);
-    const facts = el
-      .shadowRoot!.querySelector('[data-extra="0:0"]')!
-      .querySelector("wt-dish-facts")!;
+    const facts = el.shadowRoot!.querySelector('[data-extra="0:0"]')!.querySelector("wt-icon")!;
     expect(facts).toBeVisible();
     await facts.updateComplete;
-    expect(facts.shadowRoot!.querySelector("wt-icon")!.getAttribute("name")).toBe("allergen-eggs");
+    expect(facts.name).toBe("allergen-eggs");
     expect(el.shadowRoot!.querySelector('[data-extra="0:1"]')!.textContent).toContain(
       "Not reviewed",
     );
-    expect(el.shadowRoot!.querySelector('[data-dish="0"]')!.textContent).toContain("Rye");
-    expect(el.shadowRoot!.querySelector("[data-clash]")!.textContent).toContain("Seat 3");
-    expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain("Send anyway");
+    expect(
+      el.shadowRoot!.querySelector('[data-dish="0"] wt-icon')!.getAttribute("aria-label"),
+    ).toContain("Rye");
+    await click(el, '[data-tick="0:0"]');
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="0:0"]')!.selected).toBe(false);
+    await click(el, "[data-primary]");
     await click(el, '[data-tick="1:0"]');
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="0:0"]')!.checked).toBe(
-      false,
-    );
-    expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="1:0"]')!.checked).toBe(true);
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-tick="1:0"]')!.selected).toBe(true);
+    await click(el, "[data-primary]");
+    expect(el.shadowRoot!.querySelector("[data-clash]")!.textContent).toContain("For Blue shirt");
+    expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain("Send anyway");
     await click(el, "[data-primary]");
     expect(results[0]!.patch.ticks).toEqual([
       { line: { kind: "draft", id: "new" }, guestIndex: 1 },
@@ -566,7 +591,10 @@ describe("A669 allergy dialog", () => {
   });
   it("lists all bills and drafts in Edit, and does not enable an unchanged Save", async () => {
     const el = await mount("allergies", "edit");
-    expect(el.shadowRoot!.textContent).toContain("Roast");
+    expect(el.shadowRoot!.querySelector<WtButton>("[data-primary]")!.disabled).toBe(true);
+    await click(el, '[data-edit="0"]');
+    await click(el, "[data-primary]");
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]')!.label).toContain("Roast");
     expect(el.shadowRoot!.querySelectorAll("[data-dish]")).toHaveLength(3);
     const sentAt = new Date("2026-10-19T13:24:00Z");
     const twoDigits = (n: number) => String(n).padStart(2, "0");
@@ -576,9 +604,10 @@ describe("A669 allergy dialog", () => {
     const save = el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     expect(save.getAttribute("variant")).toBe("secondary");
-    await click(el, '[data-edit="0"]');
+    await headingBack(el);
     await fill(el, "guest-0-who", "Seat 5");
-    expect(save.disabled).toBe(false);
+    await click(el, "[data-primary]");
+    expect(el.shadowRoot!.querySelector<WtButton>("[data-primary]")!.disabled).toBe(false);
   });
   it("keeps an unticked guest until Delete is confirmed and saves the removal with Save", async () => {
     const el = await mount("allergies", "edit");
@@ -605,9 +634,18 @@ describe("A669 allergy dialog", () => {
     expect(result[0]!.patch.ticks).toEqual([]);
   });
   it("explains when a guest with assigned dishes will be removed while sending an order", async () => {
-    const el = await mount("allergies");
+    const el = await mount();
     const result = confirmations(el);
-    await click(el, "[data-back]");
+    await click(el, "[data-allergies]");
+    await fill(el, "guest-0-who", "May");
+    await click(el, '[data-code="milk"]');
+    await click(el, "[data-add]");
+    await fill(el, "guest-1-who", "Second guest");
+    await click(el, '[data-code="fish"]');
+    await click(el, "[data-primary]");
+    await click(el, '[data-tick="0:0"]');
+    await headingBack(el);
+    await headingBack(el);
     await click(el, '[data-delete="0"]');
     await expect.element(page.getByText("This clears the guest’s dish assignments.")).toBeVisible();
     await expect
@@ -617,10 +655,8 @@ describe("A669 allergy dialog", () => {
     expect(result).toHaveLength(0);
     await click(el, "[data-primary]");
     await click(el, "[data-primary]");
-    expect(result[0]!.patch.party!.guests.map(({ id }) => id)).toEqual(["guest-b"]);
-    expect(result[0]!.patch.ticks).toEqual([
-      { line: { kind: "draft", id: "new" }, guestIndex: null },
-    ]);
+    expect(result[0]!.patch.party!.guests.map(({ who }) => who)).toEqual(["Second guest"]);
+    expect(result[0]!.patch.ticks).toEqual([]);
   });
   it("confirms deletion with ticks, preserves Cancel and leaves Allergies after the last deletion", async () => {
     const el = await mount("allergies", "edit");
@@ -663,20 +699,18 @@ describe("A669 allergy dialog", () => {
     const results = confirmations(el);
     await click(el, '[data-edit="0"]');
     await fill(el, "guest-0-who", "Changed");
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     el.busy = true;
     await el.updateComplete;
-    const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
+    const bar = el.shadowRoot!.querySelector("wt-step-sheet")!;
     await bar.updateComplete;
-    const back = bar.shadowRoot!.querySelector("wt-button")!;
+    const back = bar.shadowRoot!.querySelector<WtButton>(".back")!;
     await back.updateComplete;
     expect(back.shadowRoot!.querySelector("button")!.disabled).toBe(true);
     el.busy = false;
     el.refusal = "Connection lost";
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[slot="footer"] [role="alert"]')?.textContent).toBe(
-      "Connection lost",
-    );
+    expect((await shownFootRefusal(el)).textContent).toContain("Connection lost");
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       false,
     );
@@ -706,7 +740,7 @@ describe("A669 allergy dialog", () => {
       el.shadowRoot!.querySelector<HTMLInputElement>('wt-input[name="guest-0-who"]')!.value,
     ).toBe("My edit");
     const results = confirmations(el);
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(results[0]!.expectedPartyRevision).toBe(7);
   });
   it("shows a newer read in place when nothing was edited, and sends under its revision", async () => {
@@ -721,7 +755,7 @@ describe("A669 allergy dialog", () => {
     await click(el, '[data-edit="0"]');
     await fill(el, "guest-0-who", "Seat 4");
     const results = confirmations(el);
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(results[0]!.expectedPartyRevision).toBe(8);
   });
 
@@ -734,7 +768,7 @@ describe("A669 allergy dialog", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-confirm-delete]")).toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+    expect(el.shadowRoot!.querySelector("wt-step-sheet")!.open).toBe(true);
     expect(el.shadowRoot!.textContent).toContain("Seat 3");
     expect(el.shadowRoot!.textContent).toContain("Blue shirt");
     expect(results).toEqual([]);
@@ -789,7 +823,7 @@ describe("A669 allergy dialog", () => {
       el.shadowRoot!.querySelector<WtTextarea>('wt-textarea[name="guest-0-note"]')!.error,
     ).toBe("");
     const results = confirmations(el);
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(results).toHaveLength(1);
   });
 
@@ -797,7 +831,7 @@ describe("A669 allergy dialog", () => {
     const el = await mount("allergies", "edit");
     await click(el, '[data-edit="0"]');
     await fill(el, "guest-0-who", "Edited");
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     el.fieldRefusal = { guestIndex: 0, field: "who", message: "Check this guest" };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector<WtInput>('wt-input[name="guest-0-who"]')!.error).toBe(
@@ -872,14 +906,13 @@ describe("A669 allergy dialog", () => {
     const el = await mount();
     await click(el, "[data-allergies]");
     await fill(el, "guest-0-who", "First guest");
+    await click(el, '[data-code="milk"]');
     await click(el, "[data-add]");
     const field = el.shadowRoot!.querySelector<WtInput>('wt-input[name="guest-1-who"]')!;
     await field.updateComplete;
     expect(el.shadowRoot!.activeElement).toBe(field);
     await userEvent.keyboard("Second guest");
-    expect(el.shadowRoot!.querySelector<WtInput>('wt-input[name="guest-0-who"]')!.value).toBe(
-      "First guest",
-    );
+    expect(el.shadowRoot!.textContent).toContain("First guest: milk");
     expect(field.value).toBe("Second guest");
   });
   it("reopens a guest field when Send is refused from the ticking page", async () => {
@@ -911,7 +944,7 @@ describe("A669 allergy dialog", () => {
     expect(
       el.shadowRoot!.querySelector<WtTextarea>('wt-textarea[name="guest-1-note"]')?.value,
     ).toBe("New kitchen note");
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(result).toEqual([
       {
         scopeKey: "opening-a",
@@ -937,9 +970,13 @@ describe("A669 allergy dialog", () => {
   it("reconciles ticks by guest identity and recreates an edited guest removed elsewhere", async () => {
     const el = await mount("allergies", "edit");
     const result = confirmations(el);
+    await click(el, '[data-edit="1"]');
+    await click(el, "[data-primary]");
+    await click(el, '[data-tick="1:2"]');
+    await headingBack(el);
+    await headingBack(el);
     await click(el, '[data-edit="0"]');
     await fill(el, "guest-0-who", "Corrected removed guest");
-    await click(el, '[data-tick="1:2"]');
     const latest = view("allergies");
     latest.snapshot.revision = 8;
     latest.snapshot.guests = [
@@ -952,13 +989,13 @@ describe("A669 allergy dialog", () => {
     ];
     el.reviewLatest("opening-a", latest);
     await el.updateComplete;
-    for (const tick of ["0:0", "1:1", "0:2"])
-      expect(el.shadowRoot!.querySelector<HTMLInputElement>(`[data-tick="${tick}"]`)?.checked).toBe(
-        true,
-      );
     expect(el.shadowRoot!.querySelector<WtInput>('wt-input[name="guest-2-who"]')?.value).toBe(
       "Corrected removed guest",
     );
+    await click(el, "[data-primary]");
+    expect(
+      [...el.shadowRoot!.querySelectorAll<WtChoiceTile>("[data-tick]")].map((dish) => dish.hint),
+    ).toEqual(["Blue shirt's", "New guest's", "Blue shirt's"]);
     await click(el, "[data-primary]");
     expect(result).toEqual([
       {
@@ -1003,7 +1040,7 @@ describe("A669 allergy dialog", () => {
       "aria-pressed",
       "false",
     );
-    await click(el, "[data-primary]");
+    await saveGuest(el);
     expect(result[0]!.patch.party?.guests[0]).toEqual({
       id: "guest-a",
       who: "Corrected guest",
@@ -1021,12 +1058,15 @@ describe("A931 a clash carried by an extra", () => {
   ): Promise<TillPartyAllergyDialog> {
     const read = view("allergies");
     read.dishes = [{ ...read.dishes[0]!, allergens, extras }];
-    return mount("allergies", "send", read);
+    const el = await mount("allergies", "send", read);
+    await click(el, "[data-primary]");
+    await click(el, "[data-primary]");
+    return el;
   }
   function clash(el: TillPartyAllergyDialog) {
     return {
-      section: el.shadowRoot!.querySelector('[data-dish="0"]')!.classList.contains("clash"),
-      reason: el.shadowRoot!.querySelector("[data-clash]")?.textContent ?? null,
+      section: el.shadowRoot!.querySelector("[data-clash]") !== null,
+      reason: el.shadowRoot!.querySelector("[data-clash] .contains")?.textContent ?? null,
       primary: el.shadowRoot!.querySelector("[data-primary]")!.textContent!.trim(),
     };
   }
@@ -1037,8 +1077,8 @@ describe("A931 a clash carried by an extra", () => {
     ]);
     const result = clash(el);
     expect(result.section).toBe(true);
-    expect(result.reason).toContain("Seat 3");
-    expect(result.reason).toContain("cereals containing gluten (Wheat)");
+    expect(el.shadowRoot!.querySelector("[data-clash]")!.textContent).toContain("For Seat 3");
+    expect(result.reason).toContain("cereals containing gluten (wheat)");
     expect(result.primary).toBe("Send anyway");
   });
 
@@ -1046,7 +1086,7 @@ describe("A931 a clash carried by an extra", () => {
     const el = await mountDish({ milk: {} }, []);
     const result = clash(el);
     expect(result.section).toBe(true);
-    expect(result.reason).toBe("Contains milk, which Seat 3 avoids");
+    expect(result.reason).toBe("Contains: milk");
     expect(result.primary).toBe("Send anyway");
   });
 
@@ -1063,7 +1103,7 @@ describe("A931 a clash carried by an extra", () => {
     ]);
     const result = clash(el);
     expect(result.section).toBe(true);
-    expect(result.reason).toBe("Contains milk, which Seat 3 avoids");
+    expect(result.reason).toBe("Contains: milk");
     expect(result.primary).toBe("Send anyway");
   });
 
@@ -1071,6 +1111,52 @@ describe("A931 a clash carried by an extra", () => {
     const el = await mountDish({}, [{ name: "Garnish", quantity: "1.000", allergens: null }]);
     expect(clash(el)).toEqual({ section: false, reason: null, primary: "Send" });
   });
+});
+
+it("keeps a table dish's two guest clashes together and sends only after acknowledgement", async () => {
+  const read = view("allergies");
+  read.snapshot.ticks = [];
+  read.dishes = [
+    {
+      ...read.dishes[0]!,
+      allergens: {},
+      extras: [{ name: "Custard", quantity: "1.000", allergens: { milk: {}, eggs: {} } }],
+    },
+  ];
+  const el = await mount("allergies", "send", read);
+  const result = confirmations(el);
+
+  await click(el, "[data-primary]");
+  await click(el, "[data-primary]");
+
+  expect(result).toHaveLength(0);
+  const clashes = [...el.shadowRoot!.querySelectorAll("[data-clash]")];
+  expect(clashes).toHaveLength(1);
+  expect(clashes[0]!.textContent).toContain("For the table");
+  expect(clashes[0]!.textContent).toContain("Seat 3: milk");
+  expect(clashes[0]!.textContent).toContain("Blue shirt: eggs");
+
+  await click(el, "[data-back]");
+  expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="0"]')?.selected).toBe(false);
+  await click(el, "[data-primary]");
+  await click(el, "[data-primary]");
+  expect(result).toHaveLength(1);
+  expect(result[0]!.patch.ticks).toEqual([]);
+});
+
+it("keeps another guest's dish assigned and checks only its owner", async () => {
+  const read = view("allergies");
+  read.dishes = [{ ...read.dishes[0]!, allergens: { eggs: {} }, extras: [] }];
+  const el = await mount("allergies", "send", read);
+  const result = confirmations(el);
+
+  await click(el, "[data-primary]");
+  const dish = el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="0"]');
+  expect(dish?.disabled).toBe(true);
+  expect(dish?.hint).toBe("Seat 3's");
+  await click(el, "[data-primary]");
+  expect(result).toHaveLength(1);
+  expect(result[0]!.patch.ticks).toEqual([]);
 });
 
 it.each([
@@ -1093,10 +1179,10 @@ it.each([
       },
     ];
     const el = await mount("allergies", "send", read);
-    expect(el.shadowRoot!.querySelector('[data-dish="0"] strong')!.textContent).toBe(
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="0"]')!.label).toBe(
       `${dish} × Octopus`,
     );
-    expect(el.shadowRoot!.querySelector('[data-dish="1"] strong')!.textContent).toBe("1 × Toast");
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]')!.label).toBe("1 × Toast");
     expect(el.shadowRoot!.querySelector('[data-extra="1:0"]')!.textContent).toContain(
       `+ ${extra} × Ham`,
     );

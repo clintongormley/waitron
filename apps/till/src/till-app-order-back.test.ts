@@ -391,7 +391,7 @@ describe("till-app: Back on a phone's order while a window from the table's shee
     ["kitchen-note", "till-order-kitchen-note"],
     ["move", "till-table-order-screen"],
     ["join", "till-table-order-screen"],
-    ["allergy", "till-party-allergy-dialog"],
+    ["allergy", "wt-step-sheet"],
   ])(
     "%s: closes it and stays on the order; the next Back shows the menu",
     async (action, drawnBy) => {

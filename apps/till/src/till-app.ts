@@ -11747,9 +11747,9 @@ export class TillApp extends LitElement {
           )
             this.requestUpdate();
         }}
-        @edit-party-allergy=${(event: Event) => {
+        @edit-party-allergy=${(event: CustomEvent<{ returnFocus?: () => void }>) => {
           event.stopPropagation();
-          void this.#tableAllergy.edit();
+          void this.#tableAllergy.edit(event.detail?.returnFocus);
         }}
         @check-dead-ends=${(event: Event) => void this.#tableDraftSend.onCheckDeadEnds(event)}
         @take-over-draft=${(event: CustomEvent<TakeOverDraftDetail>) => void this.#tableDraftFlow.takeOver(event.detail)}
