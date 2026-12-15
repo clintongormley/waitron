@@ -170,7 +170,7 @@ export async function splitLineServiceState(
       ? Math.min(actual.served, movedActive)
       : actual.served - Math.min(actual.served, leftActive);
   const leftServed = actual.served - movedServed;
-  const servedAt = source!.lastServedAt ?? source!.servedAt ?? nowIso();
+  const servedAt = source!.servedAt ?? source!.lastServedAt ?? nowIso();
   await tx
     .update(workingOrderLines)
     .set({

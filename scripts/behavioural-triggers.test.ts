@@ -2316,12 +2316,12 @@ describe("working_order_lines_require_open_parent", () => {
 });
 
 /**
- * Every column of the line except the two a served mark moves, read from the migrated table rather
+ * Every column of the line except those a served mark moves, read from the migrated table rather
  * than listed here, so a column added later is tried the day it lands. Each value differs from the
  * seeded one; the two description maps keep the venue's exact locales so the locale triggers accept
  * them and only the open-parent rule is left to refuse.
  */
-const SERVED_COLUMNS = new Set(["served_quantity", "served_at"]);
+const SERVED_COLUMNS = new Set(["served_quantity", "served_at", "last_served_at"]);
 const FROZEN_LINE_COLUMNS = connection
   .prepare(`select name from pragma_table_info('working_order_lines') order by cid`)
   .all()
@@ -2363,16 +2363,16 @@ describe("working_order_lines_require_open_parent_update's served exception", ()
     expect(
       refusalFor(
         connection,
-        `update working_order_lines set served_quantity = 500 where id = 'line-served-settled'`,
+        `update working_order_lines set served_quantity = 500, last_served_at = '${STAMP}' where id = 'line-served-settled'`,
       ),
     ).toBeUndefined();
     expect(
       connection
         .prepare(
-          `select served_quantity, served_at from working_order_lines where id = 'line-served-settled'`,
+          `select served_quantity, served_at, last_served_at from working_order_lines where id = 'line-served-settled'`,
         )
         .get(),
-    ).toEqual({ served_quantity: 500, served_at: null });
+    ).toEqual({ served_quantity: 500, served_at: null, last_served_at: STAMP });
   });
 
   it("accepts served_at changed on its own on a settled order", () => {
@@ -2551,7 +2551,8 @@ describe("working_order_lines_require_open_parent_update's kitchen-group excepti
 
   it.each(
     FROZEN_GROUPED_LINE_COLUMNS.filter(
-      (column) => !SERVED_COLUMNS.has(column) && column !== "sent_at",
+      (column) =>
+        column === "last_served_at" || (!SERVED_COLUMNS.has(column) && column !== "sent_at"),
     ),
   )("refuses a paid bill's line changing only frozen %s", (column) => {
     const value = CHANGED_VALUE[column] ?? `'changed'`;

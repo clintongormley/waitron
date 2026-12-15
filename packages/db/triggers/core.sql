@@ -607,6 +607,7 @@ BEGIN
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.served_at IS old.served_at
+      AND new.last_served_at IS old.last_served_at
       AND new.course_id IS old.course_id
       AND new.make_at_station_id IS old.make_at_station_id
       AND new.parent_line_id IS old.parent_line_id
@@ -697,6 +698,7 @@ BEGIN
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.served_at IS old.served_at
+      AND new.last_served_at IS old.last_served_at
       AND new.served_quantity IS old.served_quantity
       AND new.course_id IS old.course_id
       AND new.make_at_station_id IS old.make_at_station_id
