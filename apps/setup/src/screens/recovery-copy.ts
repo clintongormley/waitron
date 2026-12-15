@@ -253,8 +253,17 @@ export class SetupRecoveryCopy extends LitElement {
       (
         ["api", "file", "masterKey", "bucket", "cloudPointId", "selectionId", "oldBoxGone"] as const
       ).some((key) => changed.has(key))
-    )
+    ) {
+      // With its stick pulled out, a file refused on the check page is dropped by the list the page
+      // before draws; the refusal still says why.
+      const refused =
+        this.checkStep && changed.has("file") && this.file === undefined ? this.error : undefined;
       this.#invalidate();
+      if (refused === "file" || refused === "unreadable") {
+        this.error = refused;
+        this.#notifyRefusal();
+      }
+    }
   }
   override disconnectedCallback(): void {
     this.#invalidate();

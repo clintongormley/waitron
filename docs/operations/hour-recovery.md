@@ -86,9 +86,9 @@ that checked copy for the clock steps that follow (`restore-screen.test.ts`, "on
 file once"). **Restore backup** pressed again after **Cancel** is a new restore, so the box checks the
 file again (`restore-check.test.ts`, "Restore after Cancel is a new restore event with its own
 countdown"). If a newer restore page names the file again and it passes its
-check, that copy replaces the first, and the older page's restore cannot finish. **Cancel** and then
-**Restore backup** on the older page starts a new restore, whose copy replaces the newer page's in
-turn: open restores in one page only
+check, that copy replaces the first, and the older page's restore cannot finish unless the box
+restarts. **Cancel** and then **Restore backup** on the older page starts a new restore, whose copy
+replaces the newer page's in turn: open restores in one page only
 (`apps/server/src/hour-recovery-staged.test.ts`, "lets the newest restore event's checked file
 replace the copy"). If the box restarts while the page is open, or the copy goes unused for an
 hour, the page's next clock step has the box read the file from the USB drive again by itself,
@@ -150,7 +150,11 @@ When the box cannot use or read the file after **Restore backup** is pressed, th
 choosing the file, with "The backup file was not accepted." under the list, and restores nothing
 (`restore-screen.test.ts`, "a drive file %o refused while the box copies it at Restore goes back to
 the list and says so under it" and "a drive file refused %s for the countdown, the old box confirmed
-off, goes back to the list and says so under it (%o)").
+off, goes back to the list and says so under it (%o)"). If the USB stick has been pulled out, the
+file is no longer listed: the line under the list can say "Choose a backup file." instead, and the
+line above the buttons says "The backup file could not be read." until another file is chosen or the
+master key changes (the same file's "a file that could not be read because its stick is gone says so
+on the page before, until %s").
 
 "Getting ready to restore" then compares the clocks by itself, counts down the box's wait and starts
 the restore when the box has chosen the new series. It has no **Proceed**, **Clear** or **Edit these

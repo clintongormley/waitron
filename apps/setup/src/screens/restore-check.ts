@@ -192,7 +192,8 @@ export class SetupRestoreCheck extends LitElement {
     if (changed.has("preview")) {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
       this.#oldBoxPrompt.review(this.preview, { focusQuestion: false });
-      if (!this.#askingOldBox) this.#focusAfterUpdate = "h1";
+      // The old-box question takes the focus only when no message came with it.
+      if (!this.#askingOldBox || this.errorMessage !== undefined) this.#focusAfterUpdate = "h1";
     }
     // The person ticked these before the refused send, so coming back changes nothing of theirs.
     if (changed.has("kept") && this.kept) {

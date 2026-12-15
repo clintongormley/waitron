@@ -37,7 +37,7 @@ export const oldBoxStyles = css`
   }
 `;
 
-/** The heading over the page's I confirm tick. */
+/** The heading over a restore page's confirmations. */
 export function beforeRestoreHeading(): TemplateResult {
   const heading = t("restore.before");
   return html`<h2 class="confirm-heading before-restore" data-test="before-restore">

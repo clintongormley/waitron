@@ -762,6 +762,33 @@ it("a send refused because whether the old box is writing could not be checked r
   expect(sentEvent(api, 1)).not.toBe(sentEvent(api, 0));
 });
 
+it("a second send refused for another reason, the old-box question still shown, focuses the check page's heading", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore
+    .mockRejectedValueOnce({ code: "restore.stream_source_unchecked", params: {} })
+    .mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+  await confirmCheckPage(form);
+  const question = (check: SetupRestoreCheck | null) =>
+    check?.shadowRoot!.querySelector<HTMLElement>("[data-test=old-box-heading]") ?? null;
+  await expect.poll(() => question(checkPage(app))).not.toBeNull();
+  const first = checkPage(app)!;
+  await expect.poll(() => first.shadowRoot!.activeElement).toBe(question(first));
+  first.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!.click();
+  await first.updateComplete;
+  first.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  await expect.poll(() => checkPage(app) !== null && checkPage(app) !== first).toBe(true);
+  const second = checkPage(app)!;
+  await expect
+    .poll(() => checkBottom(second))
+    .toBe("The box could not make the new invoice numbers.");
+  expect(question(second)).not.toBeNull();
+  const heading = second.shadowRoot!.querySelector("h1");
+  await expect.poll(() => second.shadowRoot!.activeElement).toBe(heading);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(second.shadowRoot!.activeElement).toBe(heading);
+});
+
 it("another backup reviewed after a send refused because the old box wrote shows no question and sends no old-box answer", async () => {
   const { app, form, api } = await mountFileRestore([DRIVE_BACKUP, OLDER_DRIVE_BACKUP]);
   api.previewRestore.mockImplementation(async (file) =>

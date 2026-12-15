@@ -1138,6 +1138,71 @@ describe("the backup file's check page", () => {
     },
   );
 
+  /** Restore with the stick pulled out meanwhile: the copy is refused, and the list comes back empty. */
+  async function restoreWithStickGone(el: SetupRestoreScreen): Promise<void> {
+    stubRestoreDrives();
+    inCheck(el, "[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(checkOf(el)).toBeNull());
+    await vi.waitFor(() =>
+      expect(filePicker(el).shadowRoot!.querySelector("[data-test=none-found]")).not.toBeNull(),
+    );
+    await settle();
+    expect(filePicker(el).file).toBeUndefined();
+  }
+
+  it.each(["another file is chosen", "the master key is changed"])(
+    "a file that could not be read because its stick is gone says so on the page before, until %s",
+    async (change) => {
+      const { el, requests, stageRecovery, prepareRecovery } = await mountFile();
+      stageRecovery.mockRejectedValueOnce({ code: "restore.drive_file_unreadable", params: {} });
+      await review(el);
+      await tickAll(el);
+      await restoreWithStickGone(el);
+      expect(fieldMessages(el)).toEqual(["Choose a backup file."]);
+      expect(await bottomOf(el)).toBe("The backup file could not be read. 1 field is not valid.");
+      expect(prepareRecovery).not.toHaveBeenCalled();
+      expect(requests).toEqual([]);
+
+      if (change === "the master key is changed") await typeKey(el, OTHER_KEY);
+      else {
+        stubRestoreDrives(OLDER_DRIVE_BACKUP);
+        const list = filePicker(el).shadowRoot!;
+        list.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+        await vi.waitFor(() => expect(list.querySelector("input[type=radio]")).not.toBeNull());
+        list.querySelector<HTMLElement>("input[type=radio]")!.click();
+        await vi.waitFor(() => expect(filePicker(el).file).toEqual(OTHER));
+      }
+      await settle();
+      expect(await bottomOf(el)).toBe(
+        change === "the master key is changed" ? "1 field is not valid." : "",
+      );
+    },
+  );
+
+  it.each(FILE_REFUSALS)(
+    "a file refused with %o on a check page a refused send came back to, its stick then gone, says so under the list",
+    async (refusal, line) => {
+      stubRestoreDrives(DRIVE_BACKUP);
+      const { api, stageRecovery } = fakeFileRestoreApi();
+      stageRecovery.mockRejectedValueOnce(refusal);
+      const request: KeptRestoreRequest = {
+        file: BACKUP,
+        masterKey: KEY,
+        selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+        oldBoxGone: false,
+      };
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+        api,
+        request,
+      });
+      await vi.waitFor(() => expect(checkOf(el)).not.toBeNull());
+      await checkOf(el)!.updateComplete;
+      await restoreWithStickGone(el);
+      expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
+      expect(await bottomOf(el)).toBe(`${line}1 field is not valid.`);
+    },
+  );
+
   it.each(["a tick", "the replacement's tick"])(
     "%s taken off while the file uploads sends no old-box check for it, and Restore works again once it is back",
     async (which) => {
