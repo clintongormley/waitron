@@ -8,8 +8,8 @@ import type { TillTenderPay } from "./tender-pay.js";
 import "./tender-pay.js";
 
 const coffee = {
-  id: "cafe",
-  name: "Café",
+  id: "coffee",
+  name: "Coffee",
   unitPrice: "1.50",
   category: null,
   allergens: null,
