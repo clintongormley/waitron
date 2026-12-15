@@ -1902,6 +1902,7 @@ describe("the waiting start", () => {
         const unavailable = `<p>${escapeHtml(WAITING_PAGE_WORDS["en-GB"].carryOn.unavailable)}</p>`;
         const shown = await page();
         expect(shown).toContain(unavailable);
+        expect(shown).toContain(`<button type="submit">${words.action}</button>`);
         expect(shown).not.toContain('action="/carry-on"');
         expect(shown).toContain('action="/old-box-data"');
         expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {

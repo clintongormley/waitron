@@ -228,6 +228,11 @@ it("holds the action while its request is pending then explains a new trust inst
     expect(await page.locator("#trust-new").isVisible()).toBe(true);
     expect(await page.locator("#trust-retained").isVisible()).toBe(false);
     expect(await page.locator("#connection-download").isVisible()).toBe(true);
+    expect(
+      await page
+        .locator("#connection-continue")
+        .evaluate((link) => getComputedStyle(link).backgroundColor),
+    ).toBe("rgb(255, 255, 255)");
     expect(await page.locator("#connection-fingerprint").textContent()).toBe("AA:BB");
     expect(await page.locator("#connection-download").textContent()).toContain(
       "Waitron box 2026-11-26 0123456789ab",
@@ -313,6 +318,11 @@ it("keeps a public certificate download across repair and explicitly reconnects 
     await page.locator("#connection-reconnect").click();
     await expect.poll(() => page.locator("#connection-continue").isVisible()).toBe(true);
     expect(calls).toHaveLength(2);
+    expect(
+      await page
+        .locator("#connection-continue")
+        .evaluate((link) => getComputedStyle(link).backgroundColor),
+    ).toBe("rgb(0, 115, 146)");
     expect(calls[1]!.url()).toBe("http://waitron.local:8080/setup-api/connection/continue");
     expect(calls[1]!.postData()).toBeNull();
     expect(calls[1]!.headers()).not.toHaveProperty("cookie");
@@ -472,6 +482,11 @@ it.each(["en", "es"] as const)(
       expect(await page.locator("#connection-repair").count()).toBe(0);
       expect(await page.locator("#connection-continue").isVisible()).toBe(true);
       expect(await page.locator("#connection-continue").getAttribute("href")).toBe(base.httpsUrl);
+      expect(
+        await page
+          .locator("#connection-continue")
+          .evaluate((link) => getComputedStyle(link).backgroundColor),
+      ).toBe("rgb(0, 115, 146)");
       expect(await page.locator("#connection-stop").count()).toBe(1);
       await page.locator("#connection-stop").click();
       expect(await page.locator("#connection-continue").isVisible()).toBe(false);

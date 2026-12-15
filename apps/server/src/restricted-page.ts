@@ -401,6 +401,7 @@ export function downloadForm(
   download?: OldBoxDownloadState,
   returnTo?: string,
   withPasskey = false,
+  action: "primary" | "secondary" = "primary",
 ): string {
   const words = RESTRICTED_DOWNLOAD_WORDS[locale];
   const heading = `<h2>${escapeHtml(words.heading)}</h2>\n`;
@@ -445,7 +446,7 @@ ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <spa
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 ${error("email")}<p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(invalid("password"), "old-box-data-password")}</p>
-${error("password")}${code}${bottom}<p><button${returnTo === undefined ? "" : ' class="secondary"'} type="submit">${escapeHtml(words.action)}</button></p>
+${error("password")}${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;
 }

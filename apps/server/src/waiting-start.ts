@@ -171,10 +171,12 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       download?: OldBoxDownloadState,
     ): Promise<string | { page: string }> => {
       let drawn: string | { page: string };
+      let downloadAction: "primary" | "secondary" = "secondary";
       try {
         drawn = await carryOnSection(c, other, locale, destination);
       } catch (error) {
         log("warn", "waiting_page.section_failed", failureFields(error));
+        downloadAction = "primary";
         drawn = `<p>${escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.unavailable)}</p>\n`;
       }
       if (typeof drawn !== "string") return drawn;
@@ -182,7 +184,15 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       const secure = (carryOn.secure ?? isSecure)(c);
       return (
         drawn +
-        downloadForm(intro, locale, secure, download, destination, carryOn.passkey !== undefined)
+        downloadForm(
+          intro,
+          locale,
+          secure,
+          download,
+          destination,
+          carryOn.passkey !== undefined,
+          downloadAction,
+        )
       );
     };
     section = carryOn.shutdown === undefined ? below : carryOnSection;
