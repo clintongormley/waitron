@@ -490,7 +490,22 @@ frost fades in with it:
 - A centred window only fades in.
 - A step opened from a menu takes the menu's place without moving, and so does the menu on the way
   back. The table's menu does the same when it opens from the bill's menu: one frost throughout.
-- With reduced motion everything appears at once. Closing has no motion yet.
+
+A till sheet leaves the way it came, over the same 150ms, slow then faster (`ease-in`), and the frost
+fades out with it:
+
+- A sheet at the bottom slides down its own height and the reach of its shadow; a panel joined to the
+  bar slides down behind the bar; the phone's Menu over the order slides down the same way.
+- A wide panel placed by its button or row moves `--wt-space-4` (16px) back towards it and fades out.
+- A leaving sheet counts as closed, and takes no taps, from the moment it starts to go.
+- Escape, and every close the browser starts itself (a tap on the bar below a menu, a window opening
+  over one), leave the same way.
+- A sheet that stops the page until answered (a dialog) goes at once when closed by its own buttons.
+  Escape slides it away, or fades out a centred one. A window that did not slide or fade in goes at
+  once however it is closed.
+
+(Owner, 13 Dec 2026; [receipts](docs/developers/design-decisions.md#motion).) With reduced motion
+everything appears and goes at once.
 
 ## Do's and Don'ts
 
@@ -874,6 +889,15 @@ file alone is in `docs/superpowers/specs/`.
   more lines of data is taller. In Translations on a phone, the › opens all the names, and the count
   under a language, such as "4 missing", opens only the missing ones.
 - **Owner decision:** the mark in place of a ⋮ that only held View, the › chevron and the shorter rows, 11 Dec 2026 (A1844); equal row heights in Orders, and the other lists, 12 Dec 2026 (A2000) ([receipts](docs/developers/design-decisions.md#list-rows)).
+- **A built-in access role that shares its name with a custom one:** Access roles marks the built-in
+  role with the shared grey Built in badge, as Themes does: beside the name in the wide table, and
+  first on the line under the name on a phone, before the People count ("Integrat · Persones: 3").
+  Where a role's name is plain text (the Add user and Edit user pickers, the Users role filter, the
+  roles in a Users row and the role's own page heading), the word follows the name in brackets:
+  "Personal (Integrat)". The custom role keeps its plain name, and a built-in role with no clash is
+  not marked. The wide name and badge are drawn by `listNameWithBadge`
+  (`apps/dashboard/src/widgets/list-name-badge.ts`), which Themes shares.
+- **Decision:** the watcher, 15 Dec 2026, not an owner decision (A2066, #6128) ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **An item named inside text:** where a dashboard window or sentence names an item that has its own address, such as an invoice number in Order details or in Fiscal filing's red conflict notice, a printer's name in Print queue's wide table, or "filing case" in an alert about one open case on the Alerts page, in the Alerts bell, in the alert pop-up or on Box status, the name itself is the link: teal, underlined, normal weight, at the text's own height. It is plain text for a person who may not open that item, and in the conflict notice for a series conflict (which has no case) or a case outside the loaded list. An alert that covers several cases has no link. In customer search each invoice's whole row is the link, for a person with access to Invoices, so its number stays plain text. On the Alerts page's Open and Handled tabs, in the bell and on Box status, a filing incident whose record has one of the newest 200 open cases ends "This record has a filing case.", with "filing case" as the link, for a person who may open Fiscal filing; in every other instance that sentence is left out. Box status shows incidents with the same words as one sentence, which has that ending only when every incident behind it points to the same case; otherwise the sentence has no link, and the row's Go to Fiscal filing button, where shown, opens the list. The alert pop-up shows the same sentence after its message, under the same conditions, for one filing incident or for the alert that one case needs a decision; otherwise it leaves the sentence out. The sentence sits beside the message, or, where it does not fit, below it and in line with its text. When an incident and that alert arrive together about the same case, the pop-up shows the incident's message and the link; a person who may not open Fiscal filing sees the count instead. If the case closes while the pop-up is showing, the message stays and the sentence goes. Any other alerts that arrive together show only their count ("2 new alerts"), with no link. Pressing the message or the count opens the bell.
 - **Decision:** the link, the owner, 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md` §2); Print queue's printer name, the same decision (§2 point 6, "Beyond tables"); its look and every placement after it, the watcher, 10 to 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **On a phone, Products and Floor plans:** a product's row has no Available switch; turning a product off or on is in its ⋮ menu. Floor plans is one row per set, with its periods; its zone count, such as "2 zones", opens the zones in place under it, one row per zone with its table count. A zone the person can edit ends in › and opens its plan.
@@ -1022,6 +1046,12 @@ file alone is in `docs/superpowers/specs/`.
 
 - **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Discount and Undo served; the options sheet for a new dish still says "Quantity" / «Cantidad» and moves to it. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
+- **An amount typed alone on its screen (till):** the figure is large and centred in a teal-edged box
+  (`amountEntry` with `centered`), its muted label above it and the keypad at the foot. **An amount**
+  at Pay and the drawer's blind count and recount draw it. Cash in or out, the float and the amount
+  left in the drawer take it in A2062. Cash, the card tip and the guest's custom amount draw the
+  plain field.
+- **Decision:** the watcher, 15 Dec 2026 11:57, from the rule to reuse the shared piece; not an owner decision.
 
 ### A code or temporary password from an email
 
@@ -1531,7 +1561,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   owner asked to change. Set aside: `2-refund`, for `4-refund` in the Refunds entry.
 - **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
   `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
-  §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). Later words win for
+  §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). The blind count
+  (`cd` 2) and its recount draw the amount as An amount does (Patterns, "Number entry"), in place of
+  `cd` 2's unboxed 44 px figure and 13 px label: the label, the figure (a grey "0.00" beside the €
+  while empty), the hint and the keypad in one centred column the keypad's width. On a phone held
+  sideways the note is on the left, then the label, figure and hint in a 308 px column beside the
+  keypad, narrower on phones under about 620 px wide (256 px at 568) so the note stays readable (the
+  watcher, 14 Dec 18:37 and 15 Dec 2026 01:20, not an owner decision; #6090). Later words win for
   a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec). There each question is one plain line, with no line under the title; the answer that
   changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
   Each open question is its own card with its own buttons, in the order the events happened, on the
