@@ -1,7 +1,9 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type { LeaveController } from "@waitron/ui";
+import type { WtMasterKeyInput } from "@waitron/ui/src/components/wt-master-key-input.js";
 import { localTime, setLocale, t } from "../i18n/t.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import {
@@ -9,6 +11,7 @@ import {
   cleanupWidgets,
   fakeRecoveryBox,
   mountWithLeave,
+  plain,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -158,8 +161,13 @@ it("Restore works before the first press, is greyed after a press that fails, an
     preview: preview({ successorNodeId: null }),
   });
   const confirmed = confirmations(el);
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
   expect(restoreDisabled(el)).toBe(false);
   await press(el, "restore");
+  expect(await bottomOf(el)).toBe("4 fields are not valid.");
+  await typeMasterKey(el, "");
+  await el.updateComplete;
   expect(await bottomOf(el)).toBe("5 fields are not valid.");
   expect(restoreDisabled(el)).toBe(true);
   for (const id of TICKS) {
@@ -208,6 +216,16 @@ it("a backup the box cannot use offers only another backup", async () => {
   expect(back).toHaveBeenCalledOnce();
 });
 
+it("keeps 12 px between the reason a backup cannot be restored and the button", async () => {
+  const { el } = await mount({ preview: preview({ fiscalSelection: undefined }) });
+  const button = q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "[data-test=another]")!;
+  await button.updateComplete;
+  await bottomOf(el);
+  const sentence = box(el, "[data-test=cannot-reason]");
+  expect(button.getBoundingClientRect().top - sentence.bottom).toBe(12);
+  expect(sentence.top - box(el, "dl.details").bottom).toBe(24);
+});
+
 it("a Cloud backup the box cannot use goes back to the backup file", async () => {
   const { el } = await mount({ source: "cloud", preview: preview({ fiscalSelection: undefined }) });
   expect(buttons(el)).toEqual(["Back to backup file"]);
@@ -229,17 +247,117 @@ it("Back leaves the check page", async () => {
   expect(back).toHaveBeenCalledOnce();
 });
 
-it("shows the other master key the box asked for, and counts it while empty", async () => {
+/** The control the cursor is in, through the shared components' own shadow roots. */
+function cursorIn(el: SetupRestoreCheck): Element | null {
+  let at = el.shadowRoot!.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at;
+}
+
+it("shows the other master key the box asked for, its cursor there and Restore greyed until it is filled", async () => {
   const { el } = await mount({ otherKey: { keyName: "2026-12-01 · QF7M" }, kept: true });
   const heading = [...el.shadowRoot!.querySelectorAll("h2")].map((h2) => text(h2));
   expect(heading).toEqual(["This backup needs another master key", "Before you restore"]);
   const field = q<HTMLElement & { error: string }>(el, "wt-master-key-input")!;
-  expect(field.error).toBe(masterKeyFieldWords().wrongKey("2026-12-01 · QF7M"));
-  expect(await bottomOf(el)).toBe("1 field is not valid.");
-  expect(restoreDisabled(el)).toBe(false);
-  await press(el, "restore");
+  expect(plain(field.error)).toBe(masterKeyFieldWords().wrongKey("2026-12-01 · QF7M"));
   expect(await bottomOf(el)).toBe("1 field is not valid.");
   expect(restoreDisabled(el)).toBe(true);
+  await vi.waitFor(() => expect(cursorIn(el)).toBeInstanceOf(HTMLInputElement));
+  expect(el.shadowRoot!.activeElement).toBe(field);
+  expect(TICKS.every((id) => errorUnder(tick(el, id)) === undefined)).toBe(true);
+
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  expect(field.error).toBe("");
+  expect(await bottomOf(el)).toBe("");
+  expect(restoreDisabled(el)).toBe(false);
+});
+
+it("the other master key takes the cursor before the old-box question that came back with it", async () => {
+  const { el } = await mount({ otherKey: {}, liveSince: CREATED, kept: true });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(q(el, "[data-test=old-box-heading]")).not.toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=other-key]"));
+});
+
+/** How many lines the words from `first` to `last` in one text of `root` are drawn on. */
+function linesOf(root: Node, first: string, last: string): number {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const from = node.textContent!.indexOf(first);
+    const to = node.textContent!.indexOf(last, from);
+    if (from < 0 || to < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, from);
+    range.setEnd(node, to + last.length);
+    return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+  }
+  throw new Error(`${first} is not drawn`);
+}
+
+/** Every page width a phone gives, so no font decides where the sentence happens to break. */
+const PHONE_WIDTHS = Array.from({ length: 34 }, (_, step) => 260 + step * 5);
+
+it("keeps the expected master key's name on one line at every phone width", async () => {
+  setLocale("es-ES");
+  const { el } = await mount({ otherKey: { keyName: "2026-12-01 · QF7M" }, kept: true });
+  const field = q<WtMasterKeyInput>(el, "wt-master-key-input")!;
+  await field.updateComplete;
+  expect(field.copy!.wrongKey("2026-12-01 · QF7M")).toBe(field.error);
+  const input = field.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+    "wt-input",
+  )!;
+  await input.updateComplete;
+  const split = PHONE_WIDTHS.filter((width) => {
+    el.style.width = `${width}px`;
+    return linesOf(input.shadowRoot!, "2026", "QF7M") > 1;
+  });
+  expect(split).toEqual([]);
+});
+
+it("keeps the date the old box last wrote on one line at every phone width", async () => {
+  setLocale("es-ES");
+  const { el } = await mount({ liveSince: CREATED });
+  const reason = q(el, "[data-test=old-box-reason]")!;
+  const [day, , , time] = localTime(CREATED, "absolute")!.split(" ");
+  const split = PHONE_WIDTHS.filter((width) => {
+    el.style.width = `${width}px`;
+    return linesOf(reason, day!, time!) > 1;
+  });
+  expect(split).toEqual([]);
+});
+
+const box = (el: SetupRestoreCheck, selector: string) => q(el, selector)!.getBoundingClientRect();
+
+it("spaces the facts, the folded part and Before you restore as drawn", async () => {
+  const { el } = await mount();
+  const facts = box(el, "dl.details");
+  const more = box(el, "wt-disclosure");
+  expect(facts.top - box(el, "h1 + p").bottom).toBe(16);
+  expect(more.top - facts.bottom).toBe(0);
+  expect(box(el, "[data-test=before-restore]").top - more.bottom).toBe(8);
+});
+
+it("spaces the other master key's part as drawn", async () => {
+  const { el } = await mount({ otherKey: {}, kept: true });
+  const key = box(el, "[data-test=other-key]");
+  expect(box(el, "[data-test=other-key-heading]").top - box(el, "wt-disclosure").bottom).toBe(24);
+  expect(box(el, "[data-test=before-restore]").top - key.bottom).toBe(24);
+});
+
+it("adds no space of its own above the first row or under the last of the opened part", async () => {
+  const { el } = await mount();
+  const more = q<HTMLElement & { open: boolean; whenSettled(): Promise<void> }>(
+    el,
+    "wt-disclosure",
+  )!;
+  more.open = true;
+  await more.whenSettled();
+  const header = more.shadowRoot!.querySelector(".header")!.getBoundingClientRect();
+  const rows = box(el, "wt-disclosure dl");
+  expect(rows.height).toBeGreaterThan(0);
+  expect(rows.top - header.bottom).toBe(0);
+  expect(more.getBoundingClientRect().bottom - rows.bottom).toBe(12);
 });
 
 it("a Cloud check page never asks for another master key", async () => {
@@ -581,7 +699,7 @@ it("asks for the other master key after the box refused this one", async () => {
   expect(text(q(el, "h1"))).toBe("Restore this backup?");
   expect(text(q(el, "[data-test=other-key-heading]"))).toBe("This backup needs another master key");
   const field = q<HTMLElement & { error: string }>(el, "wt-master-key-input")!;
-  expect(field.error).toBe(masterKeyFieldWords().wrongKey("2026-12-01 · QF7M"));
+  expect(plain(field.error)).toBe(masterKeyFieldWords().wrongKey("2026-12-01 · QF7M"));
   expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=other-key]")));
   const sent = prepare.mock.calls.length;
@@ -599,7 +717,7 @@ it("asks for the other master key after the box refused this one", async () => {
   expect(restoreDisabled(el)).toBe(false);
   await press(el, "restore");
   await vi.waitFor(() =>
-    expect(q<HTMLElement & { error: string }>(el, "wt-master-key-input")?.error).toBe(
+    expect(plain(q<HTMLElement & { error: string }>(el, "wt-master-key-input")?.error)).toBe(
       masterKeyFieldWords().wrongKey("2026-12-02 · ZX4P"),
     ),
   );
@@ -1042,4 +1160,37 @@ it("the replacement's question does not take the focus, on its own or beside the
   await vi.waitFor(() =>
     expect(both.shadowRoot!.activeElement).toBe(q(both, "[data-test=old-box-heading]")),
   );
+});
+
+it("a replacement the box found unconfirmed at the send takes the cursor to its tick, unmarked, with Restore still usable", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...previous));
+  await page.viewport(390, 600);
+  const { el } = await mount({
+    kept: true,
+    successorRefused: true,
+    errorMessage: "The replacement box is not confirmed as switched off for good.",
+    preview: preview({ successorNodeId: SUCCESSOR }),
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(successorTick(el)));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(el.shadowRoot!.activeElement).toBe(successorTick(el));
+  expect(successorTick(el).checked).toBe(false);
+  expect(errorUnder(successorTick(el))).toBeUndefined();
+  expect(restoreDisabled(el)).toBe(false);
+  expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
+  const question = successorTick(el).closest(".old-box-question")!.getBoundingClientRect();
+  const row = q(el, "wt-form-actions")!.getBoundingClientRect();
+  expect(question.top).toBeGreaterThanOrEqual(0);
+  expect(question.bottom).toBeLessThanOrEqual(row.top);
+});
+
+it("a page that came back for another reason, with a replacement to confirm, opens on its title", async () => {
+  const { el } = await mount({
+    kept: true,
+    errorMessage: "The box could not make the new invoice numbers.",
+    preview: preview({ successorNodeId: SUCCESSOR }),
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "h1"));
 });

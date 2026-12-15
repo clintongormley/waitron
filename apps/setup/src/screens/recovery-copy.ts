@@ -71,7 +71,9 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The refused send asked for another master key, naming it if it could. */
   @property({ attribute: false }) otherKey?: { keyName?: string };
-  /** The backup the refused send named: `kept` and the box's three answers are about it alone. */
+  /** The send was refused because the replacement box was not confirmed off. */
+  @property({ type: Boolean }) successorRefused = false;
+  /** The backup the refused send named: `kept` and the box's answers are about it alone. */
   @property() refusedSourceId?: string;
   @state() private preview?: RecoveryBackupPreview;
   @state() private busy = false;
@@ -532,6 +534,7 @@ export class SetupRecoveryCopy extends LitElement {
             .boxAddress=${this.boxAddress}
             .kept=${kept}
             .otherKey=${otherKey}
+            .successorRefused=${kept && this.successorRefused}
             .errorMessage=${otherKey === undefined ? this.errorMessage : undefined}
             .refusal=${this.refusal}
             .liveSince=${this.#asksOldBox ? this.liveSince : undefined}

@@ -174,9 +174,9 @@ returns to the check page with its words" and "a send refused because the file c
 swapped backup's check page with no ticks"). The replacement box's tick is asked for again at every
 review (the same file's "a send refused because a replacement %s was not confirmed off
 returns to the check page with the question, unanswered at every review"). When the refusal is about
-another master key, the same backup's page opens with that key's empty field and the refusal under
-it (the same file's "a send whose refusal %s returns to the check page asking for that key at once,
-its words under the empty field").
+another master key, the same backup's page opens with the cursor in that key's empty field, the
+refusal under it and **Restore backup** grey until it is filled (the same file's "a send whose
+refusal %s returns to the check page asking for that key at once, its words under the empty field").
 
 ### From your backup location or Waitron Cloud
 

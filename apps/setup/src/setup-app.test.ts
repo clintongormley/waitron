@@ -43,6 +43,7 @@ import {
   confirmCheckPage,
   fakeFileRestoreApi,
   RESTORABLE_PREVIEW,
+  plain,
 } from "./widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import {
@@ -5267,7 +5268,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       '[name="master-key"]',
     )!;
     await secondField.updateComplete;
-    expect(secondField.error).toBe(named);
+    expect(plain(secondField.error)).toBe(named);
     await typeMasterKey(check, copyKey);
     await check.updateComplete;
     root.querySelector<HTMLElement>("[data-test=restore]")!.click();
@@ -7297,7 +7298,7 @@ describe("a recovery request refused because another setup holds the server", ()
           refusal.code === "promotion.break_glass_invalid"
             ? MASTER_KEY_FIELD_WORDS[words].wrongKey("2026-11-02 · QZJV")
             : t("restore.check.master_key");
-        await vi.waitFor(() => expect(field()?.error).toBe(expected));
+        await vi.waitFor(() => expect(plain(field()?.error)).toBe(expected));
         expect(keyFields(host.shadowRoot!)).toEqual([field()]);
         // The waiting page and its fiscal form are gone, so no second line shows the refusal.
         expect(checkOf(copy)!.shadowRoot!.querySelector("vf-recovery-hour")).toBeNull();
@@ -7400,7 +7401,7 @@ describe("a recovery request refused because another setup holds the server", ()
   }
   it("a filing backup whose preparation is refused naming the copy's current master key asks for that key on the check page, and Restore sends it as nodeRecoverySecret beside the file's master key", async () => {
     const { host, check, entryField, restore, prepareRecovery } = await askedForAnotherKey();
-    expect(entryField.error).toBe(NAMED);
+    expect(plain(entryField.error)).toBe(NAMED);
     expect(host.shadowRoot!.querySelector("[data-test=master-key]")).toBeNull();
     expect(keyFields(host.shadowRoot!)).toEqual([
       check.shadowRoot!.querySelector("[data-test=other-key]"),
@@ -7424,7 +7425,7 @@ describe("a recovery request refused because another setup holds the server", ()
     await restoreWithOtherKey(check);
     await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalledTimes(calls + 1));
     await vi.waitFor(async () =>
-      expect((await entryKeyField(checkOf(copy)!)).error).toBe(
+      expect(plain((await entryKeyField(checkOf(copy)!)).error)).toBe(
         MASTER_KEY_FIELD_WORDS.en.wrongKey("2026-11-09 · ABCD"),
       ),
     );

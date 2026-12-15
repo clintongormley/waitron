@@ -74,6 +74,16 @@ const sameAnswers = (a: Answers, b: Answers) =>
   a.ticks.size === b.ticks.size &&
   [...a.ticks].every((tick) => b.ticks.has(tick));
 
+/** The master key field's words, a key's name never split over two lines. */
+function keyFieldWords(): ReturnType<typeof masterKeyFieldWords> {
+  const words = masterKeyFieldWords();
+  return {
+    ...words,
+    wrongKey: (keyName) =>
+      words.wrongKey(keyName.replaceAll("-", "-\u2060").replaceAll(" ", "\u00a0")),
+  };
+}
+
 @customElement("setup-restore-check")
 export class SetupRestoreCheck extends LitElement {
   static override styles = [
@@ -95,8 +105,27 @@ export class SetupRestoreCheck extends LitElement {
       .tick-list {
         margin-block-end: var(--wt-space-5);
       }
-      .cannot-reason {
-        margin-block: var(--wt-space-5) var(--wt-space-3);
+      dl.details:has(+ wt-disclosure) {
+        margin-block: var(--wt-space-4) 0;
+      }
+      wt-disclosure dl.details {
+        margin-block: 0;
+      }
+      .confirm-heading.before-restore {
+        margin-block-start: var(--wt-space-5);
+      }
+      wt-disclosure + .confirm-heading.before-restore {
+        margin-block-start: var(--wt-space-2);
+      }
+      .old-box-question time {
+        white-space: nowrap;
+      }
+      .cannot-foot {
+        --wt-form-actions-in-place: true;
+        margin-block-start: var(--wt-space-5);
+      }
+      .cannot-foot .red-line {
+        margin-block: 0 var(--wt-space-3);
       }
     `,
   ];
@@ -127,6 +156,8 @@ export class SetupRestoreCheck extends LitElement {
   @property({ attribute: false }) boxAddress?: string;
   /** The box refused the page's master key for this backup, naming the one it expects if it can. */
   @property({ attribute: false }) otherKey?: { keyName?: string };
+  /** The refused send came back because the replacement box was not confirmed off. */
+  @property({ type: Boolean }) successorRefused = false;
 
   @state() private draft = empty();
   /** The module's entry counting down this press's wait; the waiting page shows while it is set. */
@@ -189,11 +220,15 @@ export class SetupRestoreCheck extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
+    const opensOnKey = changed.has("preview") && this.#keyMissing;
     if (changed.has("preview")) {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
-      this.#oldBoxPrompt.review(this.preview, { focusQuestion: false });
+      const opensOnSuccessor = this.successorRefused && this.preview?.successorNodeId !== undefined;
+      this.#oldBoxPrompt.review(this.preview, { focus: opensOnSuccessor ? "tick" : "none" });
+      if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
       // The old-box question takes the focus only when no message came with it.
-      if (!this.#askingOldBox || this.errorMessage !== undefined) this.#focusAfterUpdate = "h1";
+      else if (!opensOnSuccessor && (!this.#askingOldBox || this.errorMessage !== undefined))
+        this.#focusAfterUpdate = "h1";
     }
     // The person ticked these before the refused send, so coming back changes nothing of theirs.
     if (changed.has("kept") && this.kept) {
@@ -206,7 +241,9 @@ export class SetupRestoreCheck extends LitElement {
     if (this.entry) this.entry.locale = currentLocale();
     this.#oldBoxPrompt.sync(
       this.#askingOldBox,
-      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
+      opensOnKey ||
+        ((changed.has("refusal") || changed.has("errorMessage")) &&
+          this.errorMessage !== undefined),
     );
   }
 
@@ -364,11 +401,12 @@ export class SetupRestoreCheck extends LitElement {
   #otherKeyField(): TemplateResult | typeof nothing {
     if (!this.#askingKey) return nothing;
     const keyName = this.otherKey?.keyName;
+    const words = keyFieldWords();
     const error =
       this.draft.otherKey !== ""
         ? ""
         : keyName !== undefined
-          ? masterKeyFieldWords().wrongKey(keyName)
+          ? words.wrongKey(keyName)
           : t("restore.check.master_key");
     return html`<h2 class="confirm-heading" data-test="other-key-heading">
         ${t("restore.review.other_key")}
@@ -379,7 +417,7 @@ export class SetupRestoreCheck extends LitElement {
         required
         .draftParent=${this}
         .keyName=${keyName}
-        .copy=${masterKeyFieldWords()}
+        .copy=${words}
         .readPack=${loadRecoveryPackReader}
         .maxPdfBytes=${MAX_PACK_PDF}
         .attempted=${this.feedback.attempted}
@@ -421,12 +459,14 @@ export class SetupRestoreCheck extends LitElement {
         : "restore.cannot.reason";
     return html`<h1 tabindex="-1">${t("restore.cannot.heading")}</h1>
       ${restoreFacts(preview, { lossLine: false })}
-      <div class="cannot-reason">${redLine(t(reason), { test: "cannot-reason" })}</div>
-      <wt-form-actions>
-        <wt-button variant="primary" data-test="another" @click=${() => this.#back()}
-          >${this.source === "cloud" ? t("cloud_restore.back") : t("restore.cannot.another")}</wt-button
-        >
-      </wt-form-actions>`;
+      <div class="cannot-foot">
+        ${redLine(t(reason), { test: "cannot-reason" })}
+        <wt-form-actions>
+          <wt-button variant="primary" data-test="another" @click=${() => this.#back()}
+            >${this.source === "cloud" ? t("cloud_restore.back") : t("restore.cannot.another")}</wt-button
+          >
+        </wt-form-actions>
+      </div>`;
   }
 
   #waiting(preview: RecoveryBackupPreview, entry: ModuleRecoveryEntry): TemplateResult {
@@ -478,7 +518,7 @@ export class SetupRestoreCheck extends LitElement {
         <wt-button
           variant="primary"
           data-test="restore"
-          ?disabled=${this.feedback.attempted && invalid > 0}
+          ?disabled=${invalid > 0}
           ?loading=${this.checking}
           @click=${() => this.#pressRestore(preview)}
           >${t("restore.submit")}</wt-button

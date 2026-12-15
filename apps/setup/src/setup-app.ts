@@ -1247,6 +1247,8 @@ export class SetupApp extends LitElement {
   @state() private restoreLiveUnknown = false;
   /** Set when a refused send asked for another master key, naming it if it could. */
   @state() private restoreOtherKey?: { keyName?: string };
+  /** Set when a send was refused because the replacement box was not confirmed off. */
+  @state() private restoreSuccessorRefused = false;
   /** Handed back to the archive screen with a refusal, so the owner's entries are kept. */
   @state() private restoreRequest?: KeptRestoreRequest;
   #archiveRestoreAttempt = 0;
@@ -1620,6 +1622,7 @@ export class SetupApp extends LitElement {
     this.restoreLiveSince = undefined;
     this.restoreLiveUnknown = false;
     this.restoreOtherKey = undefined;
+    this.restoreSuccessorRefused = false;
     this.restoreRequest = undefined;
     this.bucketRestoreError = undefined;
     this.bucketInvalidField = undefined;
@@ -2432,6 +2435,7 @@ export class SetupApp extends LitElement {
     this.restoreError = undefined;
     this.restoreInvalidField = undefined;
     this.restoreOtherKey = undefined;
+    this.restoreSuccessorRefused = false;
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     const request = event.detail.request;
@@ -2472,6 +2476,7 @@ export class SetupApp extends LitElement {
         this.restoreInvalidField = restoreRefusedField(code, params, request);
         if (this.restoreInvalidField === "nodeRecoverySecret")
           this.restoreOtherKey = { keyName: refusedKeyName({ code, params }) };
+        this.restoreSuccessorRefused = code === "restore.successor_unconfirmed";
         this.restoreError = restoreRefusalWords(
           error,
           this.restoreInvalidField === undefined
@@ -3250,6 +3255,7 @@ export class SetupApp extends LitElement {
           .liveSince=${this.restoreLiveSince}
           .liveUnknown=${this.restoreLiveUnknown}
           .otherKey=${this.restoreOtherKey}
+          .successorRefused=${this.restoreSuccessorRefused}
           .request=${this.restoreRequest}
         ></setup-restore-screen>`;
       case "restore-bucket":

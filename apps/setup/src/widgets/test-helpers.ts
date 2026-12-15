@@ -44,6 +44,10 @@ export async function mountWidget<T extends HTMLElement>(
   return { el, host };
 }
 
+/** A sentence without the characters the check page adds to keep a master key's name on one line. */
+export const plain = (sentence: string | undefined): string | undefined =>
+  sentence?.replaceAll("\u2060", "").replaceAll("\u00a0", " ");
+
 class LeaveShell extends LitElement {
   readonly leave = new LeaveController(this);
   override render() {

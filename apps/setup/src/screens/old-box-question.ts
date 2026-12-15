@@ -133,17 +133,23 @@ export function revealOldBoxTick(root: ShadowRoot): void {
 }
 
 /**
- * Moves focus to the question's heading, for when the question first appears, and brings the
- * whole question into view above the screen's button row, which stays held at the foot of the
+ * Moves focus to the question's heading or its tick, for when the question first appears, and brings
+ * the whole question into view above the screen's button row, which stays held at the foot of the
  * screen and would otherwise cover the tick. The screen may still be filling in (the drive list
  * arrives later), so the question is brought back into view as the screen grows, until the
- * heading loses focus or the person scrolls or types.
+ * focus moves on or the person scrolls or types.
  */
-export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void {
-  const heading = root.querySelector<HTMLElement>(`[data-test=${prefix}-heading]`);
-  const block = heading?.closest<HTMLElement>(".old-box-question");
-  if (!heading || !block) return;
-  heading.focus({ preventScroll: true });
+export function focusOldBoxQuestion(
+  root: ShadowRoot,
+  prefix = "old-box",
+  on: "heading" | "tick" = "heading",
+): void {
+  const target = root.querySelector<HTMLElement>(
+    `[data-test=${prefix}-${on === "tick" ? "gone" : "heading"}]`,
+  );
+  const block = target?.closest<HTMLElement>(".old-box-question");
+  if (!target || !block) return;
+  target.focus({ preventScroll: true });
   const show = () => {
     clearButtonRow(root, block);
     block.scrollIntoView({ block: "nearest" });
@@ -151,10 +157,10 @@ export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void 
   const settling = new ResizeObserver(show);
   const stop = () => {
     settling.disconnect();
-    heading.removeEventListener("blur", stop);
+    target.removeEventListener("blur", stop);
     for (const type of ["wheel", "touchstart", "keydown"]) removeEventListener(type, stop, true);
   };
-  heading.addEventListener("blur", stop);
+  target.addEventListener("blur", stop);
   for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, stop, true);
   settling.observe(root.host);
 }
@@ -167,14 +173,17 @@ export class OldBoxPrompt {
   #preview?: RecoveryBackupPreview;
   #confirmed = false;
   #attempted = false;
-  #focusSuccessor = false;
+  #focusSuccessor: "heading" | "tick" | "none" = "none";
 
-  /** A page that opens with the reviewed backup passes `focusQuestion: false` and focuses its heading. */
-  review(preview?: RecoveryBackupPreview, { focusQuestion = true } = {}): void {
+  /** A page that opens with the reviewed backup passes `focus: "none"` and focuses its own heading. */
+  review(
+    preview?: RecoveryBackupPreview,
+    { focus = "heading" }: { focus?: "heading" | "tick" | "none" } = {},
+  ): void {
     if (this.#preview === preview) return;
     this.#preview = preview;
     this.forgetSuccessor();
-    this.#focusSuccessor = focusQuestion && this.#unconfirmed;
+    this.#focusSuccessor = this.#unconfirmed ? focus : "none";
   }
 
   /** Whether the person confirmed the replacement is off, for a page's unsaved changes. */
@@ -244,9 +253,11 @@ export class OldBoxPrompt {
 
   /** Call from `updated`: focuses the question once after it appeared. */
   focus(root: ShadowRoot): void {
-    if (this.#focusSuccessor) {
-      this.#focusSuccessor = this.#appeared = false;
-      return focusOldBoxQuestion(root, "successor");
+    const on = this.#focusSuccessor;
+    if (on !== "none") {
+      this.#focusSuccessor = "none";
+      this.#appeared = false;
+      return focusOldBoxQuestion(root, "successor", on);
     }
     if (!this.#appeared) return;
     this.#appeared = false;

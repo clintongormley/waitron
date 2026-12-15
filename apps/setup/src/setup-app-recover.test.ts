@@ -39,6 +39,7 @@ import {
   fakeDriveList,
   fakeFileRestoreApi,
   mountWidget,
+  plain,
   typeMasterKey,
 } from "./widgets/test-helpers.js";
 
@@ -679,6 +680,8 @@ it.each([
     expect(await checkBottom(first)).toBe(
       "The replacement box is not confirmed as switched off for good.",
     );
+    await expect.poll(() => first.shadowRoot!.activeElement).toBe(tickOf());
+    expect(first.shadowRoot!.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(false);
     press();
     await first.updateComplete;
     expect(await checkBottom(first)).toBe("1 field is not valid.");
@@ -933,18 +936,23 @@ it.each([
     const field = otherKeyField(app)!;
     await field.updateComplete;
     expect(field.value).toBe("");
-    expect(field.error).toBe(line());
+    expect(plain(field.error)).toBe(line());
     expect(await checkBottom(check)).toBe("1 field is not valid.");
     expect(checkTicks(check)).toEqual([true, true, true]);
-    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    await expect.poll(() => root.activeElement).toBe(field);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(root.activeElement).toBe(field);
+    expect(root.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(true);
     expect((app as unknown as { leave: LeaveController }).leave.coordinator.isDirty([check])).toBe(
       false,
     );
     root.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await check.updateComplete;
-    await expect.poll(() => root.activeElement).toBe(field);
-    expect(root.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(true);
+    expect(root.activeElement).toBe(field);
     expect(api.restore).toHaveBeenCalledOnce();
+    await typeMasterKey(check, encodeMasterKeyCode(new Uint8Array(16).fill(9)));
+    await check.updateComplete;
+    expect(root.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(false);
   },
 );
 
@@ -981,12 +989,12 @@ it("the other master key asked for after a refused send is kept through a langua
   const restore = () => check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!;
   restore().click();
   const later = masterKeyFieldWords().wrongKey("2026-12-02 · ZX4P");
-  await expect.poll(() => otherKeyField(app)?.error).toBe(later);
+  await expect.poll(() => plain(otherKeyField(app)?.error)).toBe(later);
   restoreScreen(app)!.requestUpdate();
   app.requestUpdate();
   await app.updateComplete;
   await check.updateComplete;
-  expect(otherKeyField(app)!.error).toBe(later);
+  expect(plain(otherKeyField(app)!.error)).toBe(later);
 
   await typeMasterKey(check, key);
   await check.updateComplete;

@@ -76,6 +76,8 @@ export class SetupRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** Set by the shell when the refused send asked for another master key, naming it if it could. */
   @property({ attribute: false }) otherKey?: { keyName?: string };
+  /** Set by the shell when the send was refused because the replacement box was not confirmed off. */
+  @property({ type: Boolean }) successorRefused = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
   @state() private file?: DriveFileChoice;
@@ -153,7 +155,7 @@ export class SetupRestoreScreen extends LitElement {
       key.fill(this.masterKey);
     if (backFromCheck) void this.#focusReview();
     if (changed.has("request") && this.returned) void this.#reviewAgain();
-    // On the way back to the check page its heading takes the focus, not a field it marks.
+    // On the way back to the check page that page places the focus, not a field marked here.
     if (
       changed.has("invalidField") &&
       !this.returned &&
@@ -365,6 +367,7 @@ export class SetupRestoreScreen extends LitElement {
         .liveSince=${this.liveSince}
         .liveUnknown=${this.liveUnknown}
         .otherKey=${this.otherKey}
+        .successorRefused=${this.successorRefused}
         .refusedSourceId=${this.request?.selectedSourceId}
         @recovery-preview=${(
           event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
