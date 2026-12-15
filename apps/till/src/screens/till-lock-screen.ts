@@ -499,7 +499,11 @@ export class TillLockScreen extends LitElement {
           if (pin === undefined) {
             this.#cancel();
           } else {
-            this.selected = { personId: person.personId, displayName: person.displayName };
+            const active = { personId: person.personId, displayName: person.displayName };
+            this.staff = this.staff?.map((row) =>
+              row.personId === active.personId ? active : row,
+            );
+            this.selected = active;
             this.#throttle.stop();
             this.pin = pin;
             void this.#submit();

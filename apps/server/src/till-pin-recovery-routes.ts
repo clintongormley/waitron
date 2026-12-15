@@ -71,11 +71,7 @@ export function mountTillPinRecoveryRoutes(
           person?.status === "pending" &&
           (await canRedeemTillInvitation(tx, device.deviceProfileId, personId));
         const purpose = invitation ? "invitation" : "pin_recovery";
-        // Keep an unadmitted request out of the invitation's shared attempt count.
-        const email =
-          isValidEmail(address) && (invitation || person?.status === "active")
-            ? address
-            : `${personId}@pin-recovery.invalid`;
+        const email = isValidEmail(address) ? address : `${personId}@pin-recovery.invalid`;
         if (step === "request") {
           await assertRecoveryAttemptAvailable(tx, email, purpose);
           if (acceptRequest(personId)) {

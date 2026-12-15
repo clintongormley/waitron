@@ -101,8 +101,9 @@ electrónico pueden recibir recordatorios de caducidad del certificado a través
 si activas el correo de Cloud y dejas en blanco el servidor de correo.
 
 Introduce la contraseña temporal de la invitación en **Contraseña** al iniciar sesión en el panel.
-Abre el panel desde una red que pueda acceder al servidor. En una caja vinculada, elige tu nombre
-e introduce los seis dígitos de la invitación para configurar tu PIN. La invitación de Cloud omite
+Abre el panel desde una red que pueda acceder al servidor. Si tu nombre aparece en la lista de
+inicio de sesión de una caja vinculada, elígelo e introduce los seis dígitos de la invitación para
+configurar tu PIN. La invitación de Cloud omite
 tus roles y el enlace opcional de privacidad del local. Si solicitas otra contraseña temporal, usa la del
 correo más reciente. Un mensaje anterior aún puede llegar después.
 Si dependes del correo de Cloud y deja de estar disponible, restablece Cloud. Fuera de

@@ -89,8 +89,8 @@ On a box configured for test filings, managers with an email address can receive
 expiry reminders through test Cloud when Cloud email is on and the box has no mail server.
 
 Enter the temporary password from your invitation in **Password** when you sign in to the
-Dashboard. Open the Dashboard on a network that can reach the box. On a paired till, choose your
-name and enter the six digits from the invitation to set your PIN. Cloud’s invitation omits your
+Dashboard. Open the Dashboard on a network that can reach the box. If your name appears on a
+paired till’s sign-in list, choose it and enter the six digits from the invitation to set your PIN. Cloud’s invitation omits your
 roles and the venue’s optional privacy link. If you request another temporary password, use the
 newest email. An earlier message may still arrive later.
 If you rely on Cloud email and it becomes unavailable, restore Cloud. Outside Demo, you can

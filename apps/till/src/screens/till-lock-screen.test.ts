@@ -152,55 +152,89 @@ describe("till-lock-screen", () => {
     },
   );
 
-  it("signs an invited colleague in after two PIN entries", async () => {
-    const requests: string[] = [];
-    const api = new TillApi("", async (url, init) => {
-      if (url === "/api/staff?includeInvitations=true")
-        return Response.json([{ ...ana, invitation: true }]);
-      const body = JSON.parse(String(init?.body)) as {
-        personId: string;
-        code?: string;
-        pin?: string;
-      };
-      if (url === "/api/session/pin-recovery/check" && body.code === "021346") {
-        requests.push("check");
-        return new Response(null, { status: 204 });
+  it.each(["immediately", "after a failed sign-in"] as const)(
+    "signs an invited colleague in %s after they set a PIN",
+    async (outcome) => {
+      const requests: string[] = [];
+      let signIns = 0;
+      const api = new TillApi("", async (url, init) => {
+        if (url === "/api/staff?includeInvitations=true")
+          return Response.json([{ ...ana, invitation: true }]);
+        const body = JSON.parse(String(init?.body)) as {
+          personId: string;
+          code?: string;
+          pin?: string;
+        };
+        if (url === "/api/session/pin-recovery/request") {
+          requests.push("resend");
+          return new Response(null, { status: 202 });
+        }
+        if (url === "/api/session/pin-recovery/check" && body.code === "021346") {
+          requests.push("check");
+          return new Response(null, { status: 204 });
+        }
+        if (
+          url === "/api/session/pin-recovery/complete" &&
+          body.code === "021346" &&
+          body.pin === "1357"
+        ) {
+          requests.push("save");
+          return new Response(null, { status: 204 });
+        }
+        if (url === "/api/session" && body.personId === ana.personId && body.pin === "1357") {
+          requests.push("sign-in");
+          if (++signIns === 1 && outcome === "after a failed sign-in") {
+            return Response.json(
+              { error: { code: "server.internal", params: {} } },
+              { status: 500 },
+            );
+          }
+          return Response.json({ personId: ana.personId, permissions: [], locale: null });
+        }
+        throw new Error(`Unexpected request: ${String(url)}`);
+      });
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+        api,
+        deviceId: "till",
+      });
+      const loggedIn = vi.fn();
+      el.addEventListener("logged-in", (event) => loggedIn((event as CustomEvent).detail));
+      await flush(el);
+      click(el, '[data-person="p1"]');
+      await flush(el);
+      expect(query(el, ".recovery-back")).not.toBeNull();
+      expect(requests).toEqual([]);
+      query(el, ".recovery-back")!.dispatchEvent(new Event("wt-back"));
+      await flush(el);
+      expect(query(el, '[data-person="p1"]')).not.toBeNull();
+      click(el, '[data-person="p1"]');
+      await flush(el);
+      await userEvent.keyboard("021346");
+      for (const action of ["visit.next", "visit.save"] as const) {
+        await userEvent.keyboard("1357");
+        await page.getByRole("button", { name: t(action), exact: true }).click();
       }
-      if (
-        url === "/api/session/pin-recovery/complete" &&
-        body.code === "021346" &&
-        body.pin === "1357"
-      ) {
-        requests.push("save");
-        return new Response(null, { status: 204 });
+      if (outcome === "after a failed sign-in") {
+        await vi.waitFor(() =>
+          expect(query(el, ".pin-refusal")?.textContent).toContain(t("login.error")),
+        );
+        click(el, ".cancel");
+        await flush(el);
+        click(el, '[data-person="p1"]');
+        await flush(el);
+        expect(query(el, ".recovery-back")).toBeNull();
+        await type(el, "1357");
+        click(el, ".submit");
       }
-      if (url === "/api/session" && body.personId === ana.personId && body.pin === "1357") {
-        requests.push("sign-in");
-        return Response.json({ personId: ana.personId, permissions: [], locale: null });
-      }
-      throw new Error(`Unexpected request: ${String(url)}`);
-    });
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
-    const loggedIn = vi.fn();
-    el.addEventListener("logged-in", (event) => loggedIn((event as CustomEvent).detail));
-    await flush(el);
-    click(el, '[data-person="p1"]');
-    await flush(el);
-    expect(query(el, ".recovery-back")).not.toBeNull();
-    expect(requests).toEqual([]);
-    query(el, ".recovery-back")!.dispatchEvent(new Event("wt-back"));
-    await flush(el);
-    expect(query(el, '[data-person="p1"]')).not.toBeNull();
-    click(el, '[data-person="p1"]');
-    await flush(el);
-    await userEvent.keyboard("021346");
-    for (const action of ["visit.next", "visit.save"] as const) {
-      await userEvent.keyboard("1357");
-      await page.getByRole("button", { name: t(action), exact: true }).click();
-    }
-    await vi.waitFor(() => expect(loggedIn).toHaveBeenCalledWith(expect.objectContaining(ana)));
-    expect(requests).toEqual(["check", "save", "sign-in"]);
-  });
+      await vi.waitFor(() => expect(loggedIn).toHaveBeenCalledWith(expect.objectContaining(ana)));
+      expect(requests).toEqual([
+        "check",
+        "save",
+        "sign-in",
+        ...(outcome === "immediately" ? [] : ["sign-in"]),
+      ]);
+    },
+  );
 
   it("shows the wait when saving the recovered PIN is rate limited", async () => {
     const api = Object.assign(stubApi(), {

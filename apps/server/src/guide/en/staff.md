@@ -53,7 +53,7 @@ details separately.
 
 To configure account email, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending. Only the newest temporary password works. Waitron limits invitation resends to one per minute.
 
-To set up your account on a paired till, choose your name and enter the six digits from your
+If your name appears on a paired till’s sign-in list, choose it and enter the six digits from your
 invitation. Enter a new PIN twice, then choose **Save** to sign in. If you need a Dashboard password
 later, choose **I’ve forgotten my password** on the Dashboard. You keep your till PIN.
 
