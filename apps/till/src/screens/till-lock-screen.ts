@@ -511,6 +511,7 @@ export class TillLockScreen extends LitElement {
             void this.#submit();
           }
         } else if (saved) {
+          if (this.selected?.pinSaved) this.selected = { ...this.selected, pinSaved: undefined };
           this.#throttle.stop();
           this.changedOwnPinFor = person.personId;
         }

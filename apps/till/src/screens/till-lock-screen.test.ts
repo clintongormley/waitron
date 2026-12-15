@@ -172,7 +172,7 @@ describe("till-lock-screen", () => {
     expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe("The email could not be sent.");
   });
 
-  it.each(["immediately", "after a failed sign-in"] as const)(
+  it.each(["immediately", "after a failed sign-in", "after Forgot PIN"] as const)(
     "signs an invited colleague in %s after they set a PIN",
     async (outcome) => {
       const requests: string[] = [];
@@ -193,6 +193,10 @@ describe("till-lock-screen", () => {
           requests.push("check");
           return new Response(null, { status: 204 });
         }
+        if (url === "/api/session/pin-recovery/check" && body.code === "024680") {
+          requests.push("check recovery");
+          return new Response(null, { status: 204 });
+        }
         if (
           url === "/api/session/pin-recovery/complete" &&
           body.code === "021346" &&
@@ -201,9 +205,21 @@ describe("till-lock-screen", () => {
           requests.push("save");
           return new Response(null, { status: 204 });
         }
-        if (url === "/api/session" && body.personId === ana.personId && body.pin === "1357") {
+        if (
+          url === "/api/session/pin-recovery/complete" &&
+          body.code === "024680" &&
+          body.pin === "2468"
+        ) {
+          requests.push("save recovery");
+          return new Response(null, { status: 204 });
+        }
+        if (
+          url === "/api/session" &&
+          body.personId === ana.personId &&
+          body.pin === (requests.includes("save recovery") ? "2468" : "1357")
+        ) {
           requests.push("sign-in");
-          if (++signIns === 1 && outcome === "after a failed sign-in") {
+          if (++signIns === 1 && outcome !== "immediately") {
             return Response.json(
               { error: { code: "server.internal", params: {} } },
               { status: 500 },
@@ -234,18 +250,30 @@ describe("till-lock-screen", () => {
         await userEvent.keyboard("1357");
         await page.getByRole("button", { name: t(action), exact: true }).click();
       }
-      if (outcome === "after a failed sign-in") {
+      if (outcome !== "immediately") {
         await vi.waitFor(() =>
           expect(query(el, ".pin-refusal")?.textContent).toContain(t("login.error")),
         );
         expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("manager_pin.saved"));
-        click(el, ".cancel");
-        await flush(el);
-        click(el, '[data-person="p1"]');
-        await flush(el);
-        expect(query(el, ".recovery-back")).toBeNull();
-        expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("login.enter_pin"));
-        await type(el, "1357");
+        if (outcome === "after Forgot PIN") {
+          click(el, ".recovery-link");
+          await flush(el);
+          await userEvent.keyboard("024680");
+          for (const action of ["visit.next", "visit.save"] as const) {
+            await userEvent.keyboard("2468");
+            await page.getByRole("button", { name: t(action), exact: true }).click();
+          }
+          expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("visit.pin_changed"));
+          await type(el, "2468");
+        } else {
+          click(el, ".cancel");
+          await flush(el);
+          click(el, '[data-person="p1"]');
+          await flush(el);
+          expect(query(el, ".recovery-back")).toBeNull();
+          expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("login.enter_pin"));
+          await type(el, "1357");
+        }
         click(el, ".submit");
       }
       await vi.waitFor(() => expect(loggedIn).toHaveBeenCalledWith(expect.objectContaining(ana)));
@@ -253,6 +281,7 @@ describe("till-lock-screen", () => {
         "check",
         "save",
         "sign-in",
+        ...(outcome === "after Forgot PIN" ? ["resend", "check recovery", "save recovery"] : []),
         ...(outcome === "immediately" ? [] : ["sign-in"]),
       ]);
     },
