@@ -1,5 +1,7 @@
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
+const everyStation = "Todas as estacións";
+
 export const galicianDevices = {
   "devices.title": galicianSignInAndShell["nav.devices"],
   "devices.no_devices": "Aínda non hai dispositivos.",
@@ -16,8 +18,7 @@ export const galicianDevices = {
   "devices.battery_charging": "En carga",
   "devices.battery_updated": "actualizada {time}",
   "devices.row_battery_updated": "Batería actualizada {time}",
-  "devices.empty_station_selection":
-    "Non se seleccionou ningunha estación. Escolle estacións ou «Todas».",
+  "devices.empty_station_selection": `Non se seleccionou ningunha estación. Escolle estacións ou «${everyStation}».`,
   "devices.device_profile": "Perfil de dispositivo",
   "devices.profile_deleted": "Perfil eliminado",
   "devices.receipt_printer_now": "Impresora de tíckets",
@@ -192,7 +193,7 @@ export const galicianDevices = {
   "device_profiles.kitchen_screen.pass_monitor": "Pantalla do pase (só lectura)",
   "device_profiles.kitchen_stations": "Estacións",
   "device_profiles.kitchen_zones": "Zonas",
-  "device_profiles.every_station": "Todas as estacións",
+  "device_profiles.every_station": everyStation,
   "device_profiles.every_zone_venue": "Todas as zonas",
   "device_profiles.show_other_stations": "Amosa no pase os pratos doutras estacións",
   "device_profiles.zone_disabled_mark": "Eliminada",
@@ -289,7 +290,7 @@ export const galicianDevices = {
     "O valor predeterminado non figura entre as opcións permitidas.",
   "device_profiles.err_no_cash_drawer":
     "Unha das impresoras asignadas non ten caixón de efectivo conectado.",
-  "device_profiles.card_readers": "Lectores de tarxetas",
+  "device_profiles.card_readers": galicianSignInAndShell["nav.payments"],
   "device_profiles.reader_default": "Lector de tarxetas predeterminado",
   "devices.from_profile": "do perfil",
   "devices.equipment_from_profile_note": "vén do perfil do dispositivo.",

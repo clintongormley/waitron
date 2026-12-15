@@ -202,9 +202,25 @@ it("resolves a print-job-status token to Spanish and English, unknown value raw"
   expect(jobStatusName("paused", "es")).toBe("paused");
 });
 
+it("names a printer’s network connection in Galician", () => {
+  expect(transportName("network_tcp", "gl-ES")).toBe("Rede (TCP)");
+  expect(transportName("cloud_poll", "gl-ES")).toBe("Consulta na nube");
+});
+
+it.each([
+  ["queued", "En cola"],
+  ["printing", "Imprimindo"],
+  ["held", "En espera"],
+  ["done", "Feito"],
+  ["failed", "Fallou"],
+] as const)("names the %s print job status in Galician", (status, wording) => {
+  expect(jobStatusName(status, "gl-ES")).toBe(wording);
+});
+
 it.each([
   ["ca-ES", "Pot haver-se imprès"],
   ["ca-ES-valencia", "Pot haver-se imprés"],
+  ["gl-ES", "Pode que se imprimise"],
 ] as const)("names an uncertain print outcome in %s", (locale, wording) => {
   expect(jobStatusName("unknown", locale)).toBe(wording);
 });

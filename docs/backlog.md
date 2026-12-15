@@ -914,8 +914,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   password recovery and full-disk refusal wording.
   Check the shared restore clock window in both previews before enabling them.
   The till’s Galician catalogue, refusals and in-app help are staged. Complete the C125 release
-  checks before offering Galician, including comparing till pairing with Dashboard Devices and
-  checking the deferred-payment help against Galician Sales & takings.
+  checks before offering Galician. The staged Till and Dashboard pairing labels match.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

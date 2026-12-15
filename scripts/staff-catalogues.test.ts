@@ -191,6 +191,35 @@ it.each([
   ).toBe(`${operation} A solicitude caduca nuns 17 segundos.`);
 });
 
+it("uses the Galician singular for one second left on a Bluetooth request", () => {
+  expect(
+    dashboardCodeMessage("printer.bluetooth_command_busy", "gl-ES", { kind: "pair", seconds: 1 }),
+  ).toBe("O emparellamento segue en curso. A solicitude caduca nun segundo.");
+});
+
+it("names the Galician setting for showing all stations", () => {
+  const label = dashboardText("device_profiles.every_station", "gl-ES");
+  expect(dashboardText("devices.empty_station_selection", "gl-ES")).toContain(`«${label}»`);
+});
+
+it("names Card readers the same way in Galician Device profiles and navigation", () => {
+  expect(dashboardText("device_profiles.card_readers", "gl-ES")).toBe(
+    dashboardText("nav.payments", "gl-ES"),
+  );
+});
+
+it("describes a moved Galician print job as queued on the other printer", () => {
+  expect(dashboardCodeMessage("print_job.moved", "gl-ES")).toBe(
+    "O documento púxose en cola noutra impresora. Este traballo non se repetirá.",
+  );
+});
+
+const sharedEquipmentRefusals = Object.fromEntries(
+  ["management.request_invalid", "reader.not_found", "station.not_found", "shared.invalid_id"].map(
+    (code) => [code, dashboardCodes[code]!],
+  ),
+);
+
 const tillSignInAndShellKeys = [
   /^(login|pin|override|shell|theme|press_buzz|pad|unsaved|about|boot|mode)\./,
   /^device\.(join_|chooser\.|type\.|switch$)/,
@@ -1378,6 +1407,11 @@ const topics: {
     name: "Galician dashboard Printers refusals and outcomes",
     english: dashboardPrinterCodeText("en"),
     base: dashboardPrinterCodeText("gl-ES"),
+  },
+  {
+    name: "Galician dashboard shared equipment refusals",
+    english: localizedCodeText(sharedEquipmentRefusals, "en"),
+    base: localizedCodeText(sharedEquipmentRefusals, "gl-ES"),
   },
   {
     name: "Galician Staffing",

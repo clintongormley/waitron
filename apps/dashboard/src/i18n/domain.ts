@@ -135,25 +135,35 @@ const PURCHASE_VAT_KIND_NAMES: NameTable = {
   capital: { en: "Capital goods", es: "Bien de inversión" },
 };
 
-// "USB" and "TCP" stay as-is in both columns: they are protocol names.
 const PRINT_TRANSPORT_NAMES: NameTable = {
-  usb: { en: "USB", es: "USB", "ca-ES": "USB" },
-  network_tcp: { en: "Network (TCP)", es: "Red (TCP)", "ca-ES": "Xarxa (TCP)" },
-  bluetooth: { en: "Bluetooth", es: "Bluetooth", "ca-ES": "Bluetooth" },
-  cloud_poll: { en: "Cloud poll", es: "Sondeo en la nube", "ca-ES": "Sondeig al núvol" },
+  usb: { en: "USB", es: "USB", "ca-ES": "USB", "gl-ES": "USB" },
+  network_tcp: {
+    en: "Network (TCP)",
+    es: "Red (TCP)",
+    "ca-ES": "Xarxa (TCP)",
+    "gl-ES": "Rede (TCP)",
+  },
+  bluetooth: { en: "Bluetooth", es: "Bluetooth", "ca-ES": "Bluetooth", "gl-ES": "Bluetooth" },
+  cloud_poll: {
+    en: "Cloud poll",
+    es: "Sondeo en la nube",
+    "ca-ES": "Sondeig al núvol",
+    "gl-ES": "Consulta na nube",
+  },
 };
 
 const PRINT_JOB_STATUS_NAMES: NameTable = {
-  queued: { en: "Queued", es: "En cola", "ca-ES": "En cua" },
-  printing: { en: "Printing", es: "Imprimiendo", "ca-ES": "Imprimint" },
-  held: { en: "Held", es: "En espera", "ca-ES": "En espera" },
-  done: { en: "Done", es: "Hecho", "ca-ES": "Fet" },
-  failed: { en: "Failed", es: "Fallido", "ca-ES": "Ha fallat" },
+  queued: { en: "Queued", es: "En cola", "ca-ES": "En cua", "gl-ES": "En cola" },
+  printing: { en: "Printing", es: "Imprimiendo", "ca-ES": "Imprimint", "gl-ES": "Imprimindo" },
+  held: { en: "Held", es: "En espera", "ca-ES": "En espera", "gl-ES": "En espera" },
+  done: { en: "Done", es: "Hecho", "ca-ES": "Fet", "gl-ES": "Feito" },
+  failed: { en: "Failed", es: "Fallido", "ca-ES": "Ha fallat", "gl-ES": "Fallou" },
   unknown: {
     en: "May have printed",
     es: "Puede haberse impreso",
     "ca-ES": "Pot haver-se imprès",
     "ca-ES-valencia": "Pot haver-se imprés",
+    "gl-ES": "Pode que se imprimise",
   },
 };
 

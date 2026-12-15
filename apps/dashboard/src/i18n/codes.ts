@@ -599,7 +599,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Reprinted on another printer, so this job will not be retried.",
     es: "Se reimprimió en otra impresora, así que este trabajo no se volverá a intentar.",
     "ca-ES": "S’ha tornat a imprimir en una altra impressora. El treball no es tornarà a enviar.",
-    "gl-ES": "O documento xa se imprimiu noutra impresora.",
+    "gl-ES": "O documento púxose en cola noutra impresora. Este traballo non se repetirá.",
   },
   "receipt.out_of_date": {
     en: "A later payment could not be added to this receipt, so it was not printed. Reprint it to list every payment.",
@@ -1202,6 +1202,7 @@ export const CODE_MESSAGES: Readonly<
     en: "The request contains invalid information.",
     es: "La solicitud contiene datos no válidos.",
     "ca-ES": "La sol·licitud conté dades no vàlides.",
+    "gl-ES": "A solicitude contén datos non válidos.",
   },
 
   "device_profile.not_found": {
@@ -1376,6 +1377,7 @@ export const CODE_MESSAGES: Readonly<
   "station.not_found": {
     en: "That station no longer exists",
     es: "Esa estación ya no existe",
+    "gl-ES": "Esa estación xa non existe",
   },
   "course.name_taken": {
     en: "A course with that name already exists",
@@ -1396,7 +1398,6 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este dispositiu ja no existix.",
     "gl-ES": "Ese dispositivo xa non existe.",
   },
-  // The number mismatch ends the request, so its number choices are no longer valid.
   "device.join_mismatch": {
     en: "That number did not match, so the request was refused — the device has to ask again",
     es: "Ese número no coincide, así que se rechazó la solicitud. El dispositivo debe solicitarlo de nuevo",
@@ -1536,6 +1537,7 @@ export const CODE_MESSAGES: Readonly<
   "shared.invalid_id": {
     en: "That identifier isn't valid",
     es: "Ese identificador no es válido",
+    "gl-ES": "Ese identificador non é válido",
   },
   "printer.invalid_config": {
     en: "The printer's connection settings are invalid.",
@@ -1555,7 +1557,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Esa impresora ya no existe",
     "ca-ES": "Aquesta impressora ja no existeix",
     "ca-ES-valencia": "Esta impressora ja no existix",
-    "gl-ES": "Esa impresora xa non existe.",
+    "gl-ES": "Esa impresora xa non existe",
   },
   "drawer.close_not_found": {
     en: "This drawer close is unavailable.",
@@ -1633,7 +1635,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Es una impresora de oficina, no una impresora de tickets",
     "ca-ES": "Aquesta és una impressora d’oficina, no de tiquets",
     "ca-ES-valencia": "Esta és una impressora d’oficina, no de tiquets",
-    "gl-ES": "É unha impresora de oficina, non de tíckets",
+    "gl-ES": "Ese enderezo corresponde a unha impresora de oficina",
   },
   "page_printer.not_found": {
     en: "That office printer wasn't found.",
@@ -2206,6 +2208,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese lector de tarjetas ya no existe",
     "ca-ES": "Aquest lector de targetes ja no existeix",
     "ca-ES-valencia": "Este lector de targetes ja no existix",
+    "gl-ES": "Ese lector de tarxetas xa non existe",
   },
   "reader.reference_unknown": {
     en: "The payment provider has no reader with this ID",
@@ -3295,7 +3298,10 @@ export function codeMessage(
           "{operation} encara està en curs i la sol·licitud caduca d’aquí a uns {seconds} segons.",
         "ca-ES-valencia":
           "{operation} encara està en curs i la sol·licitud caduca d’ací a uns {seconds} segons.",
-        "gl-ES": "{operation} segue en curso. A solicitude caduca nuns {seconds} segundos.",
+        "gl-ES":
+          params.seconds === 1
+            ? "{operation} segue en curso. A solicitude caduca nun segundo."
+            : "{operation} segue en curso. A solicitude caduca nuns {seconds} segundos.",
       },
       locale,
     )
