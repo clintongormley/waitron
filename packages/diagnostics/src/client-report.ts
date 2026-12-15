@@ -6,12 +6,14 @@ import { reportDescriptionValid } from "./report-description.js";
 
 export interface ClientReportEnvironment {
   build: string | null;
-  locale: "en" | "es";
+  locale: "en" | "es" | "gl";
   theme: "light" | "dark";
   viewport: { width: number; height: number };
   online: boolean;
   browser: "chromium" | "firefox" | "safari" | "other";
 }
+type ClientReportInput = Omit<ClientReportEnvironment, "locale"> & { locale: string };
+
 export interface ClientReportSnapshot {
   readonly version: 1;
   readonly id: string;
@@ -109,7 +111,8 @@ function project(
 }
 const dimension = (value: number) =>
   Number.isFinite(value) ? Math.max(1, Math.min(10000, Math.trunc(value))) : 1;
-function environment(client: ClientReportEnvironment): ClientReportEnvironment {
+function environment(client: ClientReportInput): ClientReportEnvironment {
+  const language = typeof client.locale === "string" ? client.locale.split("-", 1)[0] : undefined;
   return Object.freeze({
     build:
       typeof client.build === "string" &&
@@ -117,7 +120,7 @@ function environment(client: ClientReportEnvironment): ClientReportEnvironment {
       /^(?:development|[a-f0-9]{7,64}|v?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$/.test(client.build)
         ? client.build
         : null,
-    locale: client.locale === "es" ? "es" : "en",
+    locale: language === "es" || language === "gl" ? language : "en",
     theme: client.theme === "dark" ? "dark" : "light",
     viewport: Object.freeze({
       width: dimension(client.viewport.width),
@@ -137,7 +140,7 @@ export function captureClientReport({
 }: {
   app: ClientReportSnapshot["app"];
   trail: readonly TrailEvent[];
-  client: ClientReportEnvironment;
+  client: ClientReportInput;
   navigationScreens?: ReadonlySet<string>;
   now?: Date;
   makeId?: () => string;

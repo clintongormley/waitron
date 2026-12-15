@@ -59,7 +59,7 @@ export class ProblemReportController implements ReactiveController {
       ...capture,
       client: {
         build,
-        locale: locale.startsWith("es") ? "es" : "en",
+        locale,
         theme:
           choice === "device"
             ? matchMedia("(prefers-color-scheme: dark)").matches
