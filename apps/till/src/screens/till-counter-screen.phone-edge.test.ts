@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render, type nothing, type TemplateResult } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -345,9 +346,10 @@ it("starts a wide Counter row's quantity as far into the order column as the wid
   );
   expect(quantities).toEqual([sent[0], sent[0]]);
 
-  basket.openedLine = screen.store.lines[0]!;
-  await basket.updateComplete;
-  const opened = basket.shadowRoot!.querySelector(".order-lines > .draft-row[data-open]")!;
+  await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="0"]')!);
+  const sheet = basket.shadowRoot!.querySelector('[data-draft-dish-sheet="0"]')!;
+  expect(sheet).toHaveAttribute("data-open");
+  const opened = sheet.closest(".order-lines > .draft-row")!;
   const frameInside =
     opened.getBoundingClientRect().left + parseFloat(getComputedStyle(opened).borderLeftWidth);
   const quantity = opened.querySelector(".row-qty")!.getBoundingClientRect().left;

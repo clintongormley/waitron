@@ -1,6 +1,6 @@
 import { RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
-import { leavingSheet } from "../widgets/leaving-sheet.js";
+import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -138,7 +138,6 @@ export class TillCounterScreen extends LitElement {
   /** Whether the person lacks `order.custom_item`, so a tap asks for the PIN of someone who holds
    * it; every tap asks again. */
   @property({ type: Boolean }) customItemAsks = false;
-  /** Set, the PIN dialog is open with these approvers. */
   @state() private customItemApprovers?: StaffMember[];
   @state() private customItemApproverError: ApproverRefusal | null = null;
   /** Each ask, so an answer for one closed since changes nothing. */
@@ -874,18 +873,21 @@ export class TillCounterScreen extends LitElement {
             ${this.store.lines.map(
               (line, index) =>
                 html`${portionControls[index]}
-                ${this.#openRow.controls(
-                  this.store,
-                  line,
-                  index,
-                  {
-                    allowed: true,
-                    binWithoutStepper: true,
-                    run: () => void this.#removeFromBasket(line),
-                  },
-                  portions.get(index) === "portion",
-                  undefined,
-                  saved,
+                ${heldAsItLeaves(
+                  this.#openRow.controls(
+                    this.store,
+                    line,
+                    index,
+                    {
+                      allowed: true,
+                      binWithoutStepper: true,
+                      run: () => void this.#removeFromBasket(line),
+                    },
+                    portions.get(index) === "portion",
+                    undefined,
+                    saved,
+                  ),
+                  true,
                 )}`,
             )}
           </till-basket>

@@ -6,7 +6,7 @@ import type { TillProduct } from "../api/menu-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { sentCurrent, sentDish } from "../../test/sent-row-fixtures.js";
-import { actionSheetPart, endSlide, frames } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, menuOpen, mountWidget, openCounterDish } from "./test-helpers.js";
 import { sentDishSheet } from "./sent-dish-sheet.js";
 import type { TillSentOrders } from "./sent-orders.js";
@@ -186,6 +186,7 @@ it("keeps a parked dish's sheet as it was while it slides away", async () => {
   const { basket, controls } = await openedSheet({ gluten: { kinds: ["wheat"] } });
   const more = basket.shadowRoot!.querySelector<More>("[data-draft-dish-sheet]")!;
   const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await slidIn(actionSheetPart(popup));
   const text = said(controls);
   more.style.setProperty("--wt-duration-move", "9s");
   more.hide();
@@ -193,9 +194,11 @@ it("keeps a parked dish's sheet as it was while it slides away", async () => {
   await frames(2);
   expect(popup.matches(":popover-open")).toBe(true);
   expect(popup.hasAttribute("data-leaving")).toBe(true);
+  expect(controls.isConnected).toBe(true);
   expect(said(controls)).toBe(text);
   await endSlide(popup, actionSheetPart(popup));
   expect(popup.matches(":popover-open")).toBe(false);
+  expect(controls.isConnected).toBe(false);
 });
 
 it("names a parked dish's allergens in its sheet", async () => {
