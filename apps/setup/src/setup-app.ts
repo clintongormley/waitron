@@ -2470,13 +2470,12 @@ export class SetupApp extends LitElement {
         this.restoreInvalidField = restoreRefusedField(code, params, request);
         if (this.restoreInvalidField === "nodeRecoverySecret")
           this.restoreOtherKey = { keyName: refusedKeyName({ code, params }) };
-        this.restoreError =
-          restoreRefusalWords(
-            error,
-            this.restoreInvalidField === undefined
-              ? undefined
-              : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
-          ) ?? say("shell.provision.failed");
+        this.restoreError = restoreRefusalWords(
+          error,
+          this.restoreInvalidField === undefined
+            ? undefined
+            : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
+        );
       }
       this.screen = "restore";
     }

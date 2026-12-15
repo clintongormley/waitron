@@ -37,7 +37,6 @@ export const restoreEn = {
   "restore.review.heading": "Restore this backup?",
   "restore.review.replaces":
     "This box gets the menu, staff, settings and sales in this backup. Anything already on it is replaced.",
-  "restore.review.before": "Before you restore",
   "restore.review.newer": "No other working box has newer sales.",
   "restore.review.newer_why": "A spare box may have them. They would be lost.",
   "restore.review.newer_missing": "Confirm that no other working box has newer sales.",
@@ -232,7 +231,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.review.heading": "¿Restaurar esta copia de seguridad?",
   "restore.review.replaces":
     "Este servidor recibe la carta, el personal, la configuración y las ventas de esta copia. Lo que ya tenga se sustituye.",
-  "restore.review.before": "Antes de restaurar",
   "restore.review.newer": "Ningún otro servidor que funcione tiene ventas más recientes.",
   "restore.review.newer_why": "Un servidor de reserva puede tenerlas. Se perderían.",
   "restore.review.newer_missing":
@@ -438,7 +436,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.review.heading": "Vols restaurar aquesta còpia de seguretat?",
   "restore.review.replaces":
     "Aquest servidor rep la carta, el personal, la configuració i les vendes d’aquesta còpia. El que ja tingui se substitueix.",
-  "restore.review.before": "Abans de restaurar",
   "restore.review.newer": "Cap altre servidor en funcionament té vendes més recents.",
   "restore.review.newer_why": "Un servidor de reserva les pot tenir. Es perdrien.",
   "restore.review.newer_missing":

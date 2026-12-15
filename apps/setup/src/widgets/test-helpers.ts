@@ -5,6 +5,7 @@ import { LeaveController, applyTokens } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
   SetupApi,
+  type RecoveryBackupPreview,
   type DriveBackupFile,
   type DriveBackupList,
   type DriveFileChoice,
@@ -389,6 +390,22 @@ export const RESTORABLE_PREVIEW = {
     timeZone: "Europe/Madrid",
   },
 } as const;
+
+/** A reviewed live backup the check page can restore. */
+export const checkPreview = (
+  overrides: Partial<RecoveryBackupPreview> = {},
+): RecoveryBackupPreview => ({
+  fiscalSelection: RESTORABLE_PREVIEW.fiscalSelection,
+  activationSourceId: "a1b2c3d4".repeat(8),
+  sourceId: "a1b2c3d4".repeat(8),
+  createdAt: new Date(2026, 11, 10, 7, 51).toISOString(),
+  environment: "production",
+  nodeId: "b00a1fa4-5e6f-4a1b-9c2d-0123456789ab",
+  nodeRecoveryKeyName: "2026-11-20 · AZKV",
+  taxpayer: { legalName: "Casa Delgado S.L.", taxId: "B12345674" },
+  venueName: "Casa Delgado",
+  ...overrides,
+});
 
 const BOX_INSTANT = Date.parse("2026-10-18T12:30:00Z");
 const BOX_CLOCK = {

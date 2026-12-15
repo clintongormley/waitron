@@ -356,16 +356,6 @@ export class SetupRecoveryCopy extends LitElement {
     return this.preview === undefined ? this.#refusalText() : "";
   }
 
-  override updated(changed: Map<PropertyKey, unknown>): void {
-    if (!this.checkStep || !changed.has("preview") || this.preview === undefined) return;
-    // The old-box question takes the focus itself when it shows.
-    if (this.#asksOldBox) return;
-    const check = this.shadowRoot!.querySelector("setup-restore-check");
-    void check?.updateComplete.then(() =>
-      check.shadowRoot!.querySelector<HTMLElement>("h1")?.focus(),
-    );
-  }
-
   async #review(): Promise<void> {
     if (!this.#canReview || this.busy || this.reviewDisabled) return;
     const file = this.file;

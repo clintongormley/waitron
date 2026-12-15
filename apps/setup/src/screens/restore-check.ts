@@ -27,6 +27,7 @@ import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import { currentLocale, invalidFieldsMessage, t } from "../i18n/t.js";
 import {
   OldBoxPrompt,
+  beforeRestoreHeading,
   oldBoxQuestion,
   oldBoxStyles,
   revealOldBoxTick,
@@ -118,8 +119,6 @@ export class SetupRestoreCheck extends LitElement {
   @property() liveSince?: string;
   /** Whether the old box still writes could not be checked. */
   @property({ type: Boolean }) liveUnknown = false;
-  /** A backup location's answer to the old-box question, given before this page. */
-  @property({ type: Boolean }) carriedOldBoxGone = false;
   /** A refused request came back: the person had ticked all three. */
   @property({ type: Boolean }) kept = false;
   @property() errorMessage?: string;
@@ -193,6 +192,7 @@ export class SetupRestoreCheck extends LitElement {
     if (changed.has("preview")) {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
       this.#oldBoxPrompt.review(this.preview, { focusQuestion: false });
+      if (!this.#askingOldBox) this.#focusAfterUpdate = "h1";
     }
     // The person ticked these before the refused send, so coming back changes nothing of theirs.
     if (changed.has("kept") && this.kept) {
@@ -226,12 +226,10 @@ export class SetupRestoreCheck extends LitElement {
     if (target) void Promise.resolve(target.updateComplete).then(() => target.focus());
   }
 
-  /** A backup location's question was asked before this page; Task 6.1b asks it here after a refused send. */
   get #askingOldBox(): boolean {
-    return this.source !== "location" && (this.liveSince !== undefined || this.liveUnknown);
+    return this.liveSince !== undefined || this.liveUnknown;
   }
 
-  /** Waitron Cloud's key refusal goes back to the Cloud page, whose master key field it marks. */
   get #askingKey(): boolean {
     return this.source !== "cloud" && this.otherKey !== undefined;
   }
@@ -318,7 +316,6 @@ export class SetupRestoreCheck extends LitElement {
         soleRecovery: this.draft.ticks.has("alone"),
       },
     });
-    if (entry === undefined) return;
     let confirmed = false;
     entry.addEventListener("recovery-ready", () => {
       const credentials = entry.readCredentials();
@@ -345,8 +342,7 @@ export class SetupRestoreCheck extends LitElement {
 
   #checkRefused(cause: unknown): void {
     const live = oldBoxLiveAnswer(cause);
-    if (live === undefined)
-      this.checkRefusal = restoreRefusalWords(cause) ?? (() => t("shell.provision.failed"));
+    if (live === undefined) this.checkRefusal = restoreRefusalWords(cause);
     else {
       this.liveSince = live.liveSince;
       this.liveUnknown = live.liveUnknown;
@@ -398,9 +394,9 @@ export class SetupRestoreCheck extends LitElement {
 
   #ticks(): TemplateResult {
     const marked = new Set(this.feedback.attempted ? this.#missingTicks : []);
-    return html`<h2 class="confirm-heading before-restore">${t("restore.review.before")}</h2>
+    return html`${beforeRestoreHeading()}
       <fieldset class="tick-list tick-list-full-size">
-        <legend>${t("restore.review.before")}</legend>
+        <legend>${t("restore.before")}</legend>
         ${tickListRows({
           name: "restore-before",
           inputIdPrefix: "restore-before-",

@@ -2,13 +2,18 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type { LeaveController } from "@waitron/ui";
-import type { RecoveryBackupPreview } from "../api/client.js";
 import { localTime, setLocale, t } from "../i18n/t.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
-import { cleanupWidgets, mountWithLeave, typeMasterKey } from "../widgets/test-helpers.js";
+import {
+  checkPreview as preview,
+  cleanupWidgets,
+  fakeRecoveryBox,
+  mountWithLeave,
+  typeMasterKey,
+} from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { en, es, type StringKey } from "../i18n/strings.js";
-import { createRecoveryEntry, recoveryBinding } from "./recovery-allocation.js";
+import { canRestore, createRecoveryEntry, recoveryBinding } from "./recovery-allocation.js";
 import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
@@ -20,26 +25,7 @@ const [restoreWaitWords] = Object.values(
   ),
 );
 
-const SOURCE_ID = "a1b2c3d4".repeat(8);
-const CREATED = new Date(2026, 11, 10, 7, 51).toISOString();
-
-const preview = (overrides: Partial<RecoveryBackupPreview> = {}): RecoveryBackupPreview => ({
-  fiscalSelection: {
-    module: "fiscal-verifactu",
-    country: "ES",
-    fiscalTerritory: "ES-common",
-    timeZone: "Europe/Madrid",
-  },
-  activationSourceId: SOURCE_ID,
-  sourceId: SOURCE_ID,
-  createdAt: CREATED,
-  environment: "production",
-  nodeId: "b00a1fa4-5e6f-4a1b-9c2d-0123456789ab",
-  nodeRecoveryKeyName: "2026-11-20 · AZKV",
-  taxpayer: { legalName: "Casa Delgado S.L.", taxId: "B12345674" },
-  venueName: "Casa Delgado",
-  ...overrides,
-});
+const { sourceId: SOURCE_ID, createdAt: CREATED } = preview();
 
 afterEach(() => {
   vi.useRealTimers();
@@ -261,14 +247,11 @@ it("a Cloud check page never asks for another master key", async () => {
   expect(q(el, "wt-master-key-input")).toBeNull();
 });
 
-it("a location's check page shows no old-box question before the box has asked", async () => {
-  const liveSince = new Date(2026, 11, 10, 8, 2).toISOString();
-  const { el } = await mount({ source: "location", liveSince, carriedOldBoxGone: true });
-  expect(q(el, "[data-test=old-box-heading]")).toBeNull();
-  const { el: file } = await mount({ source: "file", liveSince });
-  expect(q(file, "[data-test=old-box-heading]")).not.toBeNull();
-  await press(file, "restore");
-  expect(await bottomOf(file)).toBe("4 fields are not valid.");
+it("the old-box question, once the box has asked it, counts as a field to answer", async () => {
+  const { el } = await mount({ liveSince: CREATED });
+  expect(q(el, "[data-test=old-box-heading]")).not.toBeNull();
+  await press(el, "restore");
+  expect(await bottomOf(el)).toBe("4 fields are not valid.");
 });
 
 it("starts ticked when a refused request came back", async () => {
@@ -277,31 +260,44 @@ it("starts ticked when a refused request came back", async () => {
   expect(await bottomOf(el)).toBe("The box refused it.");
 });
 
-it("makes the module's entry only for a backup it can use, under a new event each time", () => {
-  expect(recoveryBinding(preview({ fiscalSelection: undefined }))).toBeUndefined();
-  const binding = recoveryBinding(preview())!;
+it("can restore only a backup with a master key, whose invoicing module this box has", () => {
+  expect(canRestore(preview())).toBe(true);
+  expect(canRestore(preview({ fiscalSelection: undefined }))).toBe(false);
+  expect(canRestore(preview({ nodeRecoveryKeyName: undefined }))).toBe(false);
+  expect(
+    canRestore(preview({ fiscalSelection: { ...preview().fiscalSelection!, module: "unknown" } })),
+  ).toBe(false);
+});
+
+it("makes the module's entry under a new event each time", () => {
+  const backup = preview();
+  if (!canRestore(backup)) throw new Error("the fixture must be restorable");
+  const binding = recoveryBinding(backup);
   expect(binding).toMatchObject({
     module: "fiscal-verifactu",
     action: "restore",
     sourceId: SOURCE_ID,
-    targetNodeId: preview().nodeId,
+    targetNodeId: backup.nodeId,
   });
-  expect(recoveryBinding(preview())!.eventId).not.toBe(binding.eventId);
-  const options = {
+  expect(recoveryBinding(backup).eventId).not.toBe(binding.eventId);
+  const entry = createRecoveryEntry(backup, {
     binding,
     prepare: async () => ({}),
     masterKey: "key",
     confirmed: { oldBoxGone: true, soleRecovery: true },
-  };
-  expect(createRecoveryEntry(preview({ fiscalSelection: undefined }), options)).toBeUndefined();
-  expect(createRecoveryEntry(preview({ nodeRecoveryKeyName: undefined }), options)).toBeUndefined();
-  expect(
-    createRecoveryEntry(
-      preview({ fiscalSelection: { ...preview().fiscalSelection!, module: "unknown" } }),
-      options,
-    ),
-  ).toBeUndefined();
-  expect(createRecoveryEntry(preview(), options)).toBeInstanceOf(HTMLElement);
+  });
+  expect(entry).toBeInstanceOf(HTMLElement);
+});
+
+it("opens with its heading focused, and a language change leaves the focus where the person put it", async () => {
+  const { el } = await mount();
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+  tick(el, "off").focus();
+  setLocale("es-ES");
+  await el.updateComplete;
+  expect(text(q(el, "h1"))).toBe(spanish("restore.review.heading"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(el.shadowRoot!.activeElement).toBe(tick(el, "off"));
 });
 
 it("is in the page's language", async () => {
@@ -354,52 +350,22 @@ it("reads this browser's invoices once per backup, not at every change", async (
 });
 
 const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(9));
-const INSTANT = Date.parse("2026-10-18T12:30:00Z");
-const CLOCK = {
-  usable: ["box", "browser", "internet"].map((source) => ({
-    source,
-    lowerMs: INSTANT,
-    upperMs: INSTANT,
-  })),
-  unavailable: [],
-  secondClock: true,
-  disagreement: false,
-  releaseBlocked: false,
-  rangeBlocked: false,
-};
 type Prepare = ReturnType<
   typeof vi.fn<(request: ModuleRecoveryPreparationRequest) => Promise<unknown>>
 >;
 
-/**
- * The box's clock steps for the module's entry: each `select` takes the next answer, a wait of that
- * many milliseconds or the chosen minute; the last answer is kept.
- */
-function fakeBox(answers: Array<number | "selected"> = ["selected"]): Prepare {
-  const queue = [...answers];
-  return vi.fn(async (request: ModuleRecoveryPreparationRequest) => {
-    const action = (request.proposal as { action: string }).action;
-    if (action === "clock-challenge")
-      return { id: "challenge", boxInstantMs: INSTANT, expiresInMs: 5000 };
-    if (action === "compare-clocks") return { id: "comparison", clock: CLOCK };
-    const answer = queue.length > 1 ? queue.shift()! : queue[0]!;
-    return answer === "selected"
-      ? {
-          status: "selected",
-          binding: request.binding,
-          identity: "0CRHE",
-          input: {
-            allocation: {
-              installationIdentity: "0CRHE",
-              series: [{ code: "A-0CRHE", purpose: "standard" }],
-            },
-          },
-        }
-      : { status: "waiting", targetMs: INSTANT + answer, remainingMs: answer };
-  });
-}
+const fakeBox = (answers?: Array<number | "selected">): Prepare => vi.fn(fakeRecoveryBox(answers));
 const fakeClock = () =>
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+
+/** An old-box check that stays unanswered until `answer` is called. */
+function heldCheck() {
+  let answer!: () => void;
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  return { checkSource, answer: () => answer() };
+}
 
 type Confirmed = { credentials: { recoveryContext?: unknown }; oldBoxGone: boolean };
 function confirmations(el: SetupRestoreCheck): Confirmed[] {
@@ -502,8 +468,7 @@ it("any other refused check says the request failed and starts nothing", async (
 });
 
 it("checks the old box when Restore is pressed, before the countdown", async () => {
-  let answer!: () => void;
-  const checkSource = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
+  const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();
   const { el } = await mount({ prepare, checkSource });
   await tickAll(el);
@@ -646,10 +611,7 @@ it("asks for the other master key after the box refused this one", async () => {
 });
 
 it("a second press while the old box is being checked starts nothing more", async () => {
-  let answer!: () => void;
-  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
-    () => new Promise<void>((resolve) => (answer = resolve)),
-  );
+  const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();
   const { el } = await mount({ prepare, checkSource });
   const confirmed = confirmations(el);
@@ -692,10 +654,7 @@ it("tells the shell once, however often the module says the minute is chosen", a
 });
 
 it("a tick withdrawn while the old box is checked stops the press, and nothing is sent", async () => {
-  let answer!: () => void;
-  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
-    () => new Promise<void>((resolve) => (answer = resolve)),
-  );
+  const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();
   const { el } = await mount({ prepare, checkSource });
   const confirmed = confirmations(el);
@@ -718,10 +677,7 @@ it("a tick withdrawn while the old box is checked stops the press, and nothing i
 });
 
 it("a tick withdrawn and put back while the old box is checked needs a new press", async () => {
-  let answer!: () => void;
-  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
-    () => new Promise<void>((resolve) => (answer = resolve)),
-  );
+  const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();
   const { el } = await mount({ prepare, checkSource });
   const confirmed = confirmations(el);
@@ -746,10 +702,7 @@ it("a tick withdrawn and put back while the old box is checked needs a new press
 });
 
 it("the other master key cleared while the old box is checked stops the press", async () => {
-  let answer!: () => void;
-  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
-    () => new Promise<void>((resolve) => (answer = resolve)),
-  );
+  const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();
   const { el } = await mount({
     prepare,
@@ -774,10 +727,7 @@ it("the other master key cleared while the old box is checked stops the press", 
 });
 
 it("the other master key changed while the old box is checked needs a new press, which sends the new key", async () => {
-  let answer!: () => void;
-  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
-    () => new Promise<void>((resolve) => (answer = resolve)),
-  );
+  const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();
   const { el } = await mount({ prepare, checkSource, otherKey: {}, kept: true });
   const confirmed = confirmations(el);
@@ -845,10 +795,7 @@ it.each(["a tick", "the replacement's tick", "the other master key"])(
 );
 
 it("a draft discarded while the old box is checked stops the press, and nothing is sent", async () => {
-  let answer!: () => void;
-  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
-    () => new Promise<void>((resolve) => (answer = resolve)),
-  );
+  const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();
   const { el, discard } = await mount({ prepare, checkSource });
   await tickAll(el);
@@ -911,14 +858,6 @@ const successorTick = (el: SetupRestoreCheck) =>
   q<HTMLInputElement>(el, "[data-test=successor-gone]")!;
 const restoreLoading = (el: SetupRestoreCheck) =>
   q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading;
-/** An old-box check that stays unanswered until `answer` is called. */
-function heldCheck() {
-  let answer!: () => void;
-  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
-    () => new Promise<void>((resolve) => (answer = resolve)),
-  );
-  return { checkSource, answer: () => answer() };
-}
 
 it.each([
   ["en-GB", "a named replacement", SUCCESSOR, " B111 1111"],
@@ -1097,7 +1036,7 @@ it("the replacement's question does not take the focus, on its own or beside the
   const asked = { preview: preview({ successorNodeId: SUCCESSOR }) };
   const { el: alone } = await mount(asked);
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(alone.shadowRoot!.activeElement).toBeNull();
+  expect(alone.shadowRoot!.activeElement).toBe(q(alone, "h1"));
   const { el: both } = await mount({ ...asked, liveSince: CREATED, kept: true });
   expect(successorTick(both)).not.toBeNull();
   await vi.waitFor(() =>

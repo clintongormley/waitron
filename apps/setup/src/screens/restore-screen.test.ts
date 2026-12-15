@@ -63,17 +63,12 @@ async function typeKey(el: SetupRestoreScreen, value: string): Promise<void> {
 
 async function fill(
   el: SetupRestoreScreen,
-  decisions: { file?: boolean; masterKey?: boolean; acknowledge?: boolean },
+  decisions: { file?: boolean; masterKey?: boolean },
 ): Promise<void> {
   if (decisions.file) {
     chooseBackup(el, BACKUP);
   }
   if (decisions.masterKey) await typeKey(el, KEY);
-  if (decisions.acknowledge) {
-    const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
-    ack.checked = true;
-    ack.dispatchEvent(new Event("change"));
-  }
   await el.updateComplete;
 }
 

@@ -82,18 +82,8 @@ export function canRestore(preview: RecoveryBackupPreview): preview is Restorabl
   );
 }
 
-/**
- * A restore of this backup under a new event: the box treats a repeated event as the same restore.
- * Undefined for a backup with no invoicing settings, which no module can restore.
- */
-export function recoveryBinding(preview: RestorablePreview): RecoveryOperationBinding;
-export function recoveryBinding(
-  preview: RecoveryBackupPreview,
-): RecoveryOperationBinding | undefined;
-export function recoveryBinding(
-  preview: RecoveryBackupPreview,
-): RecoveryOperationBinding | undefined {
-  if (!preview.fiscalSelection) return undefined;
+/** A restore of this backup under a new event: the box treats a repeated event as the same restore. */
+export function recoveryBinding(preview: RestorablePreview): RecoveryOperationBinding {
   return {
     module: preview.fiscalSelection.module,
     action: "restore",
@@ -103,13 +93,12 @@ export function recoveryBinding(
   };
 }
 
-/** The fiscal module's entry for this backup; undefined when the box cannot restore it. */
+/** The fiscal module's entry for this backup. */
 export function createRecoveryEntry(
-  preview: RecoveryBackupPreview,
+  preview: RestorablePreview,
   options: RecoveryEntryOptions,
-): ModuleRecoveryEntry | undefined {
-  if (!canRestore(preview)) return undefined;
-  return contributionFor(preview)?.createRecovery?.({
+): ModuleRecoveryEntry {
+  return contributionFor(preview)!.createRecovery!({
     locale: currentLocale(),
     selection: {
       ...preview.fiscalSelection,
@@ -202,11 +191,10 @@ export class SetupRecoveryAllocation extends LitElement {
     ) {
       this.#clear();
       const preview = this.preview;
-      const binding = this.binding ?? (preview && recoveryBinding(preview));
       this.#recoveryEntry =
-        preview && binding && this.prepare
+        preview && canRestore(preview) && this.prepare
           ? createRecoveryEntry(preview, {
-              binding,
+              binding: this.binding ?? recoveryBinding(preview),
               prepare: this.prepare,
               boxAddress: this.boxAddress,
               masterKey: this.masterKey,
