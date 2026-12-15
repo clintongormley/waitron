@@ -357,7 +357,7 @@ export class SetupRestoreScreen extends LitElement {
         .refusal=${this.refusal}
         .liveSince=${this.liveSince}
         .liveUnknown=${this.liveUnknown}
-        .liveSourceId=${this.request?.selectedSourceId}
+        .refusedSourceId=${this.request?.selectedSourceId}
         @recovery-preview=${(
           event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
         ) => {

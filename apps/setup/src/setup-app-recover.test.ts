@@ -759,6 +759,36 @@ it("a send refused at the minute by the box's clock check returns to the check p
   expect(checkTicks(check)).toEqual([true, true, true]);
 });
 
+it("a send refused because the file changed opens the swapped backup's check page with no ticks", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore.mockRejectedValueOnce({ code: "restore.copy_changed" });
+  await confirmCheckPage(form);
+  api.previewRestore.mockImplementation(async () =>
+    structuredClone({
+      ...RESTORABLE_PREVIEW,
+      sourceId: "swapped-copy",
+      venueName: "Bar Llevant",
+      taxpayer: { legalName: "Bar Llevant S.L.", taxId: "B76543210" },
+    }),
+  );
+  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+  await expect.poll(() => checkPage(app)?.preview?.sourceId).toBe("swapped-copy");
+  const check = checkPage(app)!;
+  await check.updateComplete;
+  expect(checkTicks(check)).toEqual([false, false, false]);
+  expect(await checkBottom(check)).toBe(say("shell.restore.copy_changed"));
+});
+
+it("a send refused for a reason the page does not know says only that the request failed", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore.mockRejectedValueOnce({ code: "restore.unclassified" });
+  await confirmCheckPage(form);
+  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+  await expect.poll(() => checkPage(app)).not.toBeNull();
+  const check = checkPage(app)!;
+  await expect.poll(() => checkBottom(check)).toBe("Request unsuccessful, please try again.");
+});
+
 it("a wrong master key returns to the page before with the field marked", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });

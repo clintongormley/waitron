@@ -112,10 +112,6 @@ export const shellEn = {
     "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space.",
   "shell.restore.copy_changed": "The backup file changed after you reviewed it.",
   "shell.restore.drive_file_unreadable": "The backup file could not be read.",
-  "shell.restore.staging_failed":
-    "The backup could not be staged. If an earlier restore choice is still saved, it will run when the box starts.",
-  "shell.restore.staging_failed_code":
-    "The backup could not be staged. ({code}) If an earlier restore choice is still saved, it will run when the box starts.",
   "shell.restore.administrator_password_missing":
     "This backup has no active administrator with a password.",
   "shell.restore.manifest_invalid": "The backup manifest is damaged or incomplete.",
@@ -316,10 +312,6 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre.",
   "shell.restore.copy_changed": "El archivo de copia ha cambiado después de revisarlo.",
   "shell.restore.drive_file_unreadable": "No se ha podido leer el archivo de copia.",
-  "shell.restore.staging_failed":
-    "No se ha podido preparar la copia de seguridad. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
-  "shell.restore.staging_failed_code":
-    "No se ha podido preparar la copia de seguridad. ({code}) Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
   "shell.restore.administrator_password_missing":
     "Esta copia no tiene ningún administrador activo con contraseña.",
   "shell.restore.manifest_invalid": "El manifiesto de la copia está dañado o incompleto.",
@@ -526,10 +518,6 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor no pot copiar o obrir la còpia dins els límits de mida i espai lliure, o no ha pogut mesurar l’espai lliure.",
   "shell.restore.copy_changed": "El fitxer de còpia de seguretat ha canviat després de revisar-lo.",
   "shell.restore.drive_file_unreadable": "No s’ha pogut llegir el fitxer de còpia de seguretat.",
-  "shell.restore.staging_failed":
-    "No s’ha pogut preparar la còpia de seguretat. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.restore.staging_failed_code":
-    "No s’ha pogut preparar la còpia de seguretat. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
   "shell.restore.administrator_password_missing":
     "La còpia no té cap compte d’administració actiu amb contrasenya.",
   "shell.restore.manifest_invalid": "El manifest de la còpia de seguretat està malmès o incomplet.",

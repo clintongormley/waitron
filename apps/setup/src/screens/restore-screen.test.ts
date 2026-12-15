@@ -1057,6 +1057,80 @@ describe("the backup file's check page", () => {
     expect(requests[0]!.recoveryOperation.binding.eventId).toBe(eventId);
   });
 
+  function held<T>() {
+    let resolve!: (value: T) => void;
+    let reject!: (cause: unknown) => void;
+    const promise = new Promise<T>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    return { promise, resolve, reject };
+  }
+  /** Long enough for the fake box's answers, which are all microtasks, to have been sent. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it.each(["Back", "leaving"])(
+    "%s while the file is staged for the old-box check sends no check for it",
+    async (way) => {
+      const { el, stageRecovery, checkRecoverySource, discardStagedRecovery } = await mountFile();
+      const upload = held<{ stagedId: string }>();
+      stageRecovery.mockImplementationOnce(() => upload.promise);
+      await review(el);
+      await tickAll(el);
+      inCheck(el, "[data-test=restore]")!.click();
+      await vi.waitFor(() => expect(stageRecovery).toHaveBeenCalledOnce());
+      if (way === "leaving") el.remove();
+      else {
+        inCheck(el, "[data-test=back]")!.click();
+        await vi.waitFor(() => expect(checkOf(el)).toBeNull());
+      }
+      upload.resolve({ stagedId: "late-copy" });
+      await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("late-copy"));
+      await settle();
+      expect(checkRecoverySource).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Cancel stages nothing more when the box then says it lost the copy", async () => {
+    const { el, requests, stageRecovery, prepareRecovery } = await mountFile();
+    const answer = held<never>();
+    prepareRecovery.mockImplementationOnce(() => answer.promise);
+    await review(el);
+    await tickAll(el);
+    inCheck(el, "[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(inCheck(el, "[data-test=cancel]")).not.toBeNull());
+    inCheck(el, "[data-test=cancel]")!.click();
+    await vi.waitFor(() => expect(inCheck(el, "[data-test=restore]")).not.toBeNull());
+    answer.reject({ code: "restore.staged_copy_missing" });
+    await settle();
+    expect(stageRecovery).toHaveBeenCalledOnce();
+    expect(prepareRecovery).toHaveBeenCalledOnce();
+    expect(requests).toEqual([]);
+  });
+
+  it("Cancel while the file uploads for the countdown sends no clock request for it", async () => {
+    const { el, requests, stageRecovery, checkRecoverySource, prepareRecovery } = await mountFile();
+    checkRecoverySource.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
+    await review(el);
+    await tickAll(el);
+    inCheck(el, "[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(inCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
+    const upload = held<{ stagedId: string }>();
+    stageRecovery.mockImplementationOnce(() => upload.promise);
+    inCheck(el, "[data-test=old-box-gone]")!.click();
+    await checkOf(el)!.updateComplete;
+    inCheck(el, "[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(stageRecovery).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(inCheck(el, "[data-test=cancel]")).not.toBeNull());
+    inCheck(el, "[data-test=cancel]")!.click();
+    await vi.waitFor(() => expect(inCheck(el, "[data-test=restore]")).not.toBeNull());
+    upload.resolve({ stagedId: "late-copy" });
+    await settle();
+    expect(prepareRecovery).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
+  });
+
   it.each([
     ["names the key it expects", { keyName: "2026-12-01 · QF7M" }],
     ["names no key", {}],

@@ -98,6 +98,31 @@ it.each(["bucket", "cloud"])(
     ]);
   },
 );
+it.each(["bucket", "cloud"])(
+  "refuses a %s copy that holds no master key beside its review button",
+  async (kind) => {
+    const { el } = await mount(kind, async () =>
+      Response.json({
+        ...saved,
+        nodeRecoveryKeyName: null,
+        fiscalSelection: {
+          module: "fiscal-verifactu",
+          country: "ES",
+          fiscalTerritory: "common",
+          timeZone: "Europe/Madrid",
+        },
+      }),
+    );
+    click(el);
+    await vi.waitFor(() =>
+      expect(child(el).shadowRoot!.textContent).toContain(
+        "This backup holds no master key, so it cannot be restored.",
+      ),
+    );
+    expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
+    expect(child(el).shadowRoot!.querySelector("setup-restore-check")).toBeNull();
+  },
+);
 it.each(["bucket-folder", "cloud-point", "cloud-request"])(
   "drops a late preview when %s changes",
   async (changed) => {

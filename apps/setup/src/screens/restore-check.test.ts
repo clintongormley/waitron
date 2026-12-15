@@ -169,6 +169,9 @@ it("a Cloud backup the box cannot use goes back to the backup file", async () =>
 it("a backup with no master key of its own is one the box cannot restore", async () => {
   const { el } = await mount({ preview: preview({ nodeRecoveryKeyName: undefined }) });
   expect(text(q(el, "h1"))).toBe("This box cannot restore this backup");
+  expect(text(q(el, "[data-test=cannot-reason]"))).toBe(
+    "This backup holds no master key, so it cannot be restored.",
+  );
 });
 
 it("Back leaves the check page", async () => {
@@ -619,4 +622,146 @@ it("tells the shell once, however often the module says the minute is chosen", a
   entry.dispatchEvent(new CustomEvent("recovery-ready", { bubbles: true, composed: true }));
   await el.updateComplete;
   expect(confirmed).toHaveLength(1);
+});
+
+it("a tick withdrawn while the old box is checked stops the press, and nothing is sent", async () => {
+  let answer!: () => void;
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  const prepare = fakeBox();
+  const { el } = await mount({ prepare, checkSource });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  tick(el, "newer").click();
+  await el.updateComplete;
+  answer();
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading).toBe(false),
+  );
+  await el.updateComplete;
+  expect(entryOf(el)).toBeNull();
+  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  expect(errorUnder(tick(el, "newer"))).toBe(t("restore.review.newer_missing"));
+  expect(await bottomOf(el)).toBe("1 field is not valid.");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(prepare).not.toHaveBeenCalled();
+  expect(confirmed).toEqual([]);
+});
+
+it("a tick withdrawn and put back while the old box is checked needs a new press", async () => {
+  let answer!: () => void;
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  const prepare = fakeBox();
+  const { el } = await mount({ prepare, checkSource });
+  const confirmed = confirmations(el);
+  await tickAll(el);
+  await press(el, "restore");
+  tick(el, "newer").click();
+  await el.updateComplete;
+  tick(el, "newer").click();
+  await el.updateComplete;
+  answer();
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading).toBe(false),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(entryOf(el)).toBeNull();
+  expect(prepare).not.toHaveBeenCalled();
+
+  checkSource.mockResolvedValue(undefined);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  expect(checkSource).toHaveBeenCalledTimes(2);
+});
+
+it("the other master key cleared while the old box is checked stops the press", async () => {
+  let answer!: () => void;
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  const prepare = fakeBox();
+  const { el } = await mount({
+    prepare,
+    checkSource,
+    otherKey: { keyName: "2026-12-01 · QF7M" },
+    kept: true,
+  });
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  await press(el, "restore");
+  expect(checkSource).toHaveBeenCalledOnce();
+  await typeMasterKey(el, "");
+  await el.updateComplete;
+  answer();
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading).toBe(false),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(entryOf(el)).toBeNull();
+  expect(prepare).not.toHaveBeenCalled();
+  expect(await bottomOf(el)).toBe("1 field is not valid.");
+});
+
+it("a draft discarded while the old box is checked stops the press, and nothing is sent", async () => {
+  let answer!: () => void;
+  const checkSource = vi.fn<(eventId: string) => Promise<void>>(
+    () => new Promise<void>((resolve) => (answer = resolve)),
+  );
+  const prepare = fakeBox();
+  const { el, discard } = await mount({ prepare, checkSource });
+  await tickAll(el);
+  await press(el, "restore");
+  await discard();
+  await el.updateComplete;
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([false, false, false]);
+  answer();
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading).toBe(false),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(entryOf(el)).toBeNull();
+  expect(prepare).not.toHaveBeenCalled();
+});
+
+it("Cancel keeps the other master key, so Restore again uses it", async () => {
+  fakeClock();
+  const prepare: Prepare = vi.fn(async () => {
+    throw { code: "promotion.break_glass_invalid", params: { keyName: "2026-12-01 · QF7M" } };
+  });
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(q(el, "[data-test=other-key-heading]")).not.toBeNull());
+  prepare.mockImplementation(fakeBox([92_000]));
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  await press(el, "cancel");
+  await vi.waitFor(() => expect(q(el, "[data-test=other-key]")).not.toBeNull());
+  const field = q<HTMLElement & { value: string; updateComplete: Promise<unknown> }>(
+    el,
+    "[data-test=other-key]",
+  )!;
+  await field.updateComplete;
+  expect(field.value).not.toBe("");
+  const sent = prepare.mock.calls.length;
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
+  const secrets = prepare.mock.calls.slice(sent).map(([request]) => request.nodeRecoverySecret);
+  expect(secrets.length).toBeGreaterThan(0);
+  expect(secrets).toEqual(secrets.map(() => OTHER_KEY));
+});
+
+it("a backup whose invoicing module this box lacks is one it cannot restore, and nothing is checked", async () => {
+  const { el, checkSource } = await mount({
+    preview: preview({ fiscalSelection: { ...preview().fiscalSelection!, module: "unknown" } }),
+  });
+  expect(text(q(el, "h1"))).toBe("This box cannot restore this backup");
+  expect(q(el, "[data-test=restore]")).toBeNull();
+  expect(checkSource).not.toHaveBeenCalled();
 });

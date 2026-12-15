@@ -31,7 +31,13 @@ import {
   oldBoxStyles,
   revealOldBoxTick,
 } from "./old-box-question.js";
-import { createRecoveryEntry, recoveryBinding, recoveryEvidence } from "./recovery-allocation.js";
+import {
+  canRestore,
+  createRecoveryEntry,
+  recoveryBinding,
+  recoveryEvidence,
+  type RestorablePreview,
+} from "./recovery-allocation.js";
 import { redLine } from "./red-line.js";
 import { oldBoxLiveAnswer, restoreRefusalWords, type Message } from "../restore-refusal.js";
 import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.js";
@@ -95,11 +101,16 @@ export class SetupRestoreCheck extends LitElement {
   @property() source: RestoreCheckSource = "file";
   /** The master key the backup was opened with on the page before. */
   @property({ attribute: false }) masterKey = "";
+  /** `pressCurrent` turns false once the press that sent `request` is cancelled or left. */
   @property({ attribute: false }) prepare?: (
     request: ModuleRecoveryPreparationRequest,
+    pressCurrent: () => boolean,
   ) => Promise<unknown>;
   /** Asks the box whether the old box still writes to the backup's location, for this event. */
-  @property({ attribute: false }) checkSource?: (eventId: string) => Promise<void>;
+  @property({ attribute: false }) checkSource?: (
+    eventId: string,
+    pressCurrent: () => boolean,
+  ) => Promise<void>;
   /** When the old box last wrote to its backup location, from the box's refusal. */
   @property() liveSince?: string;
   /** Whether the old box still writes could not be checked. */
@@ -187,8 +198,11 @@ export class SetupRestoreCheck extends LitElement {
     );
   }
 
-  override updated(): void {
+  override updated(changed: PropertyValues<this> & Map<PropertyKey, unknown>): void {
     this.#oldBoxPrompt.focus(this.shadowRoot!);
+    // The field empties itself when the waiting page takes its place; leaving it shows the key again.
+    if (changed.has("entry") && this.entry === undefined && this.draft.otherKey !== "")
+      this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.draft.otherKey);
     const selector = this.#focusAfterUpdate;
     this.#focusAfterUpdate = undefined;
     const target =
@@ -199,10 +213,6 @@ export class SetupRestoreCheck extends LitElement {
           );
     // A control drawn by this update has no inner control to take the focus until it renders.
     if (target) void Promise.resolve(target.updateComplete).then(() => target.focus());
-  }
-
-  get #restorable(): boolean {
-    return Boolean(this.preview?.fiscalSelection && this.preview.nodeRecoveryKeyName);
   }
 
   /** A backup location's question was asked before this page; Task 6.1b asks it here after a refused send. */
@@ -242,7 +252,7 @@ export class SetupRestoreCheck extends LitElement {
     return this.#missingTicks.length + Number(this.#oldBoxMarked) + Number(this.#keyMissing);
   }
 
-  #pressRestore(): void {
+  #pressRestore(preview: RestorablePreview): void {
     this.feedback.press("refusal");
     this.#oldBoxPrompt.press();
     if (this.checking) return;
@@ -251,35 +261,36 @@ export class SetupRestoreCheck extends LitElement {
       void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
       return;
     }
-    void this.#restore();
+    void this.#restore(preview);
   }
 
   /**
    * A new restore event at every press: the box keeps an event's wait until a minute past its
    * target, so the same event pressed again would resume an old countdown or start at once.
    */
-  async #restore(): Promise<void> {
-    const preview = this.preview!;
-    const binding = recoveryBinding(preview)!;
+  async #restore(preview: RestorablePreview): Promise<void> {
+    const binding = recoveryBinding(preview);
     const press = ++this.#press;
     const current = () => this.isConnected && press === this.#press;
     const oldBoxGone = this.#askingOldBox && this.draft.oldBoxGone;
+    const { ticks } = this.draft;
     if (!oldBoxGone) {
       this.checking = true;
       try {
-        await this.checkSource?.(binding.eventId);
+        await this.checkSource?.(binding.eventId, current);
       } catch (cause) {
         if (current()) this.#checkRefused(cause);
         return;
       } finally {
         if (press === this.#press) this.checking = false;
       }
-      if (!current()) return;
+      // The page stays editable while the box answers: a tick changed meanwhile needs a new press.
+      if (!current() || this.draft.ticks !== ticks || this.#keyMissing) return;
     }
     const otherKey = this.#askingKey ? this.draft.otherKey : "";
     const entry = createRecoveryEntry(preview, {
       binding,
-      prepare: (request) => this.prepare!(request),
+      prepare: (request) => this.prepare!(request, current),
       masterKey: otherKey !== "" ? otherKey : this.masterKey,
       ...(this.boxAddress === undefined ? {} : { boxAddress: this.boxAddress }),
       confirmed: {
@@ -305,6 +316,7 @@ export class SetupRestoreCheck extends LitElement {
       if (!current() || this.entry !== entry) return;
       const { keyName } = (event as CustomEvent<{ keyName?: string }>).detail;
       this.otherKey = keyName === undefined ? {} : { keyName };
+      this.#edit({ otherKey: "" });
       this.#leaveWaiting("[data-test=other-key]");
     });
     this.entry = entry;
@@ -357,6 +369,8 @@ export class SetupRestoreCheck extends LitElement {
         .error=${error}
         @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
           event.stopPropagation();
+          // Emptied as the waiting page takes its place; the key stays for Cancel and Restore.
+          if (!(event.target as Element).isConnected && this.isConnected) return;
           this.#edit({ otherKey: event.detail.masterKey ?? "" });
         }}
       ></wt-master-key-input>`;
@@ -384,11 +398,13 @@ export class SetupRestoreCheck extends LitElement {
   }
 
   #cannotRestore(preview: RecoveryBackupPreview): TemplateResult {
+    const reason =
+      preview.fiscalSelection && !preview.nodeRecoveryKeyName
+        ? "restore.preview_no_master_key"
+        : "restore.cannot.reason";
     return html`<h1 tabindex="-1">${t("restore.cannot.heading")}</h1>
       ${restoreFacts(preview, { lossLine: false })}
-      <div class="cannot-reason">
-        ${redLine(t("restore.cannot.reason"), { test: "cannot-reason" })}
-      </div>
+      <div class="cannot-reason">${redLine(t(reason), { test: "cannot-reason" })}</div>
       <wt-form-actions>
         <wt-button variant="primary" data-test="another" @click=${() => this.#back()}
           >${this.source === "cloud" ? t("cloud_restore.back") : t("restore.cannot.another")}</wt-button
@@ -415,7 +431,7 @@ export class SetupRestoreCheck extends LitElement {
   override render(): TemplateResult | typeof nothing {
     const preview = this.preview;
     if (preview === undefined) return nothing;
-    if (!this.#restorable) return this.#cannotRestore(preview);
+    if (!canRestore(preview)) return this.#cannotRestore(preview);
     if (this.entry) return this.#waiting(preview, this.entry);
     const bottom = bottomMessage(
       this.checkRefusal
@@ -444,7 +460,7 @@ export class SetupRestoreCheck extends LitElement {
           variant="primary"
           data-test="restore"
           ?loading=${this.checking}
-          @click=${() => this.#pressRestore()}
+          @click=${() => this.#pressRestore(preview)}
           >${t("restore.submit")}</wt-button
         >
       </wt-form-actions>`;

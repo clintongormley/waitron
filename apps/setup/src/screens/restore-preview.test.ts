@@ -173,34 +173,34 @@ it("discards a late response after leaving the screen", async () => {
   await preview.updateComplete;
   expect(preview.shadowRoot!.textContent).not.toContain("Amber Hill");
 });
-it("refuses a filing backup that holds no master key beside the review action, offering no key entry, in both languages", async () => {
+it("a filing backup that holds no master key opens the cannot-restore page with that reason, in both languages, and Choose another backup goes back", async () => {
+  stubRestoreDrives(DRIVE_BACKUP);
   const { el } = await mount(
-    async () =>
-      new Response(
-        JSON.stringify({
-          ...saved,
-          nodeRecoveryKeyName: null,
-          fiscalSelection: {
-            module: "fiscal-verifactu",
-            country: "ES",
-            fiscalTerritory: "common",
-            timeZone: "Europe/Madrid",
-          },
-        }),
-      ),
+    async () => new Response(JSON.stringify({ ...filing, nodeRecoveryKeyName: null })),
   );
   await fill(el);
   review(el);
-  await expect
-    .poll(() => reviewLine(el))
-    .toBe("This backup holds no master key, so it cannot be restored.");
-  expect(check(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=master-key]")).not.toBeNull();
+  await vi.waitFor(() => expect(check(el)).not.toBeNull());
+  await check(el)!.updateComplete;
+  const inPage = (selector: string) =>
+    check(el)!.shadowRoot!.querySelector<HTMLElement>(selector)?.textContent?.trim();
+  expect(inPage("h1")).toBe("This box cannot restore this backup");
+  expect(inPage("[data-test=cannot-reason]")).toBe(
+    "This backup holds no master key, so it cannot be restored.",
+  );
+  expect(inPage("[data-test=another]")).toBe("Choose another backup");
+  expect(inPage("[data-test=restore]")).toBeUndefined();
+  expect(el.shadowRoot!.querySelector("[data-test=master-key]")).toBeNull();
   setLocale("es-ES");
-  await el.updateComplete;
-  expect(await reviewLine(el)).toBe(
+  await check(el)!.updateComplete;
+  expect(inPage("[data-test=cannot-reason]")).toBe(
     "Esta copia no contiene clave maestra, así que no se puede restaurar.",
   );
+  check(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=another]")!.click();
+  await vi.waitFor(() => expect(check(el)).toBeNull());
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-test=file]")).not.toBeNull();
+  expect(await reviewLine(el)).toBe("");
 });
 it("names the backup's master key in English and Spanish", async () => {
   const { el } = await mount(

@@ -68,10 +68,28 @@ function contributionFor(preview: RecoveryBackupPreview) {
   return module === undefined ? undefined : SETUP_MODULES.find((entry) => entry.module === module);
 }
 
+export type RestorablePreview = RecoveryBackupPreview & {
+  fiscalSelection: NonNullable<RecoveryBackupPreview["fiscalSelection"]>;
+  nodeRecoveryKeyName: string;
+};
+
+/** Whether this box has a module that can restore the backup, and the backup a key to restore it. */
+export function canRestore(preview: RecoveryBackupPreview): preview is RestorablePreview {
+  return Boolean(
+    preview.fiscalSelection &&
+    preview.nodeRecoveryKeyName &&
+    contributionFor(preview)?.createRecovery,
+  );
+}
+
 /**
  * A restore of this backup under a new event: the box treats a repeated event as the same restore.
  * Undefined for a backup with no invoicing settings, which no module can restore.
  */
+export function recoveryBinding(preview: RestorablePreview): RecoveryOperationBinding;
+export function recoveryBinding(
+  preview: RecoveryBackupPreview,
+): RecoveryOperationBinding | undefined;
 export function recoveryBinding(
   preview: RecoveryBackupPreview,
 ): RecoveryOperationBinding | undefined {
@@ -90,12 +108,11 @@ export function createRecoveryEntry(
   preview: RecoveryBackupPreview,
   options: RecoveryEntryOptions,
 ): ModuleRecoveryEntry | undefined {
-  const selection = preview.fiscalSelection;
-  if (!selection || !preview.nodeRecoveryKeyName) return undefined;
+  if (!canRestore(preview)) return undefined;
   return contributionFor(preview)?.createRecovery?.({
     locale: currentLocale(),
     selection: {
-      ...selection,
+      ...preview.fiscalSelection,
       sourceId: preview.sourceId,
       taxId: preview.taxpayer.taxId,
       environment: preview.environment,
@@ -391,7 +408,7 @@ export class SetupRecoveryAllocation extends LitElement {
         ?required=${this.#hasDraft}
         .rows=${6}
         .value=${this.draft.record}
-        .error=${recordInvalid ? t("restore.allocation_invalid") : this.#refusal("recoveryOperation")}
+        .error=${recordInvalid ? t("restore.allocation_record_invalid") : this.#refusal("recoveryOperation")}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
           this.#edit("record", event.detail.value);

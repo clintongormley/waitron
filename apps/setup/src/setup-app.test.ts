@@ -1201,7 +1201,9 @@ describe("setup-app", () => {
     });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-restore]")).not.toBeNull();
-    expect(await bottomOf(await screenHost(el, "restore"))).toContain("could not be staged");
+    expect(await bottomOf(await screenHost(el, "restore"))).toBe(
+      "Request unsuccessful, please try again.",
+    );
   });
 
   it("shows Cloud approval and stages only the snapshot the operator confirmed", async () => {
@@ -3740,7 +3742,7 @@ describe("provision refusals that need a fiscal test", () => {
 });
 
 describe("restore, configuration and fiscal-test outcomes", () => {
-  it("reports a failed restore and the earlier choice when the refusal carries no code", async () => {
+  it("reports a failed restore when the refusal carries no code", async () => {
     const el = await mountSetupApp(
       stubApi({ restore: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
     );
@@ -3750,7 +3752,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     });
     await flush(el);
     expect(await bottomOf(await screenHost(el, "restore"))).toBe(
-      "The backup could not be staged. If an earlier restore choice is still saved, it will run when the box starts.",
+      "Request unsuccessful, please try again.",
     );
   });
 
@@ -3849,8 +3851,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       const { el, form } = await fileRestoreApp(restore);
       await confirmCheckPage(form);
       const check = await returnedCheckPage(el, form);
-      const english = "The backup could not be staged. (restore.mystery)";
-      const spanish = "No se ha podido preparar la copia de seguridad. (restore.mystery)";
+      const english = "Request unsuccessful, please try again.";
+      const spanish = "No se pudo completar la solicitud. Inténtalo de nuevo.";
       const before = currentLocale();
       try {
         await vi.waitFor(async () => expect(await bottomOf(check)).toContain(english));
@@ -5335,7 +5337,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.invalidField).toBeUndefined();
-    expect(await bottomOf(screen)).toContain("setup.request_invalid");
+    expect(await bottomOf(screen)).toBe("Request unsuccessful, please try again.");
   });
 
   it("does not stay on the provisioning screen when the rejection carries nothing", async () => {
@@ -5343,7 +5345,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     restoreRequest(el, backup);
     await flush(el);
     expect(await bottomOf(await screenHost(el, "restore"))).toBe(
-      "The backup could not be staged. If an earlier restore choice is still saved, it will run when the box starts.",
+      "Request unsuccessful, please try again.",
     );
   });
 

@@ -7,6 +7,8 @@ export const restoreEn = {
   "restore.allocation_record": "Recovery record",
   "restore.allocation_placeholder": "Paste the recovery record from your custodian or phone.",
   "restore.allocation_invalid": "The box could not make the new invoice numbers.",
+  "restore.allocation_record_invalid":
+    "The recovery record for the selected backup was not accepted.",
   "restore.allocation_key_missing": "Enter the selected backup’s master key.",
   "restore.allocation_isolated": "The old machine is offline and no other recovery is running.",
   "restore.allocation_isolation_missing": "Confirm that this is the only recovery.",
@@ -199,6 +201,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.allocation_record": "Registro de recuperación",
   "restore.allocation_placeholder": "Pega el registro de recuperación de tu custodio o teléfono.",
   "restore.allocation_invalid": "El servidor no ha podido crear los números de factura nuevos.",
+  "restore.allocation_record_invalid":
+    "No se ha aceptado el registro de recuperación de la copia de seguridad seleccionada.",
   "restore.allocation_key_missing": "Introduce la clave maestra de la copia elegida.",
   "restore.allocation_isolated":
     "El servidor anterior está desconectado y no hay otra recuperación en curso.",
@@ -404,6 +408,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.allocation_record": "Registre de recuperació",
   "restore.allocation_placeholder": "Enganxa el registre de recuperació del custodi o del mòbil.",
   "restore.allocation_invalid": "El servidor no ha pogut crear els números de factura nous.",
+  "restore.allocation_record_invalid":
+    "No s’ha acceptat el registre de recuperació de la còpia de seguretat seleccionada.",
   "restore.allocation_key_missing": "Introdueix la clau mestra de la còpia seleccionada.",
   "restore.allocation_isolated":
     "El servidor antic està desconnectat i no hi ha cap altra recuperació en curs.",

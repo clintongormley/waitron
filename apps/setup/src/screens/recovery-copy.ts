@@ -64,13 +64,13 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ type: Boolean }) oldBoxGone = false;
   /** A backup file's Review opens the check page; the host page draws Review backup. */
   @property({ type: Boolean }) checkStep = false;
-  /** Passed to the check page: a refused send came back for this backup. */
+  /** A refused send came back; the check page keeps its ticks only for the backup it named. */
   @property({ type: Boolean }) kept = false;
   @property({ attribute: false }) refusal?: unknown;
   @property() liveSince?: string;
   @property({ type: Boolean }) liveUnknown = false;
-  /** The backup `liveSince`/`liveUnknown` are about; the check page asks only for that one. */
-  @property() liveSourceId?: string;
+  /** The backup the refused send named: `kept`, `liveSince` and `liveUnknown` are about it alone. */
+  @property() refusedSourceId?: string;
   @state() private preview?: RecoveryBackupPreview;
   @state() private busy = false;
   /** The copy's current master key, named by a preparation refused with the file's key. */
@@ -91,9 +91,13 @@ export class SetupRecoveryCopy extends LitElement {
   #attempt = 0;
   #previewCurrent?: () => boolean;
   #staged?: StagedCopy;
-  #prepare: NonNullable<SetupRecoveryAllocation["prepare"]> = async (request) => {
-    const current = this.#previewCurrent;
-    if (!current?.()) throw new Error("Selected recovery copy changed");
+  /** `pressCurrent` is the check page's: false once the press that sent `request` was cancelled or left. */
+  #prepare = async (
+    request: Parameters<NonNullable<SetupRecoveryAllocation["prepare"]>>[0],
+    pressCurrent: () => boolean = () => true,
+  ): Promise<unknown> => {
+    const current = this.#currentFor(pressCurrent);
+    if (!current()) throw new Error("Selected recovery copy changed");
     if (this.error === "interrupted") this.error = undefined;
     else if (this.error === "file" || this.error === "unreadable") {
       this.error = undefined;
@@ -158,18 +162,25 @@ export class SetupRecoveryCopy extends LitElement {
           throw cause;
         // The box no longer holds the copy; nothing is left there to discard.
         if (this.#staged === staged) this.#staged = undefined;
+        if (!current()) throw cause;
       }
     }
   }
-  async #checkSource(eventId: string): Promise<void> {
+  /** True while the reviewed copy is still the one chosen and the press asking is still current. */
+  #currentFor(pressCurrent: () => boolean): () => boolean {
+    const previewCurrent = this.#previewCurrent;
+    return () => previewCurrent?.() === true && pressCurrent();
+  }
+  async #checkSource(eventId: string, pressCurrent: () => boolean): Promise<void> {
+    const current = this.#currentFor(pressCurrent);
     try {
-      await this.#checkCopy(eventId);
+      await this.#checkCopy(eventId, current);
     } catch (cause) {
-      if (this.#previewCurrent?.()) this.#endIfSetupConflict(cause);
+      if (current()) this.#endIfSetupConflict(cause);
       throw cause;
     }
   }
-  async #checkCopy(eventId: string): Promise<void> {
+  async #checkCopy(eventId: string, current: () => boolean): Promise<void> {
     if (this.bucket !== undefined) return;
     if (this.cloudPointId !== undefined) {
       await this.api.checkRecoverySource({
@@ -185,13 +196,14 @@ export class SetupRecoveryCopy extends LitElement {
     } catch (cause) {
       const refused = fileRefusal(cause as ApiError);
       // The page before draws a file refusal under the list, so the person goes back to it.
-      if (refused !== undefined && this.#previewCurrent?.()) {
+      if (refused !== undefined && current()) {
         this.back();
         this.error = refused;
         this.#notifyRefusal(cause as ApiError);
       }
       throw cause;
     }
+    if (!current()) throw new Error("Selected recovery copy changed");
     await this.api.checkRecoverySource({ kind: "staged", stagedId });
   }
   /** Reviewing or preparing again meets the same refusal while another setup holds the server. */
@@ -328,12 +340,12 @@ export class SetupRecoveryCopy extends LitElement {
     this.#invalidate();
   }
 
+  get #refusedBackup(): boolean {
+    return this.preview !== undefined && this.preview.sourceId === this.refusedSourceId;
+  }
+
   get #asksOldBox(): boolean {
-    return (
-      this.preview !== undefined &&
-      this.preview.sourceId === this.liveSourceId &&
-      (this.liveSince !== undefined || this.liveUnknown)
-    );
+    return this.#refusedBackup && (this.liveSince !== undefined || this.liveUnknown);
   }
 
   /** Review's refusal not drawn under a field of the host page; "" when there is none. */
@@ -384,7 +396,13 @@ export class SetupRecoveryCopy extends LitElement {
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)
             : await api.previewRestore(file!, masterKey);
-      if (current() && preview.fiscalSelection !== undefined && !preview.nodeRecoveryKeyName) {
+      // The check page says why a backup file without a master key cannot be restored.
+      if (
+        current() &&
+        !this.checkStep &&
+        preview.fiscalSelection !== undefined &&
+        !preview.nodeRecoveryKeyName
+      ) {
         this.error = "noMasterKey";
         this.#notifyRefusal();
       } else if (current()) {
@@ -506,9 +524,10 @@ export class SetupRecoveryCopy extends LitElement {
             source="file"
             .masterKey=${this.masterKey}
             .prepare=${this.#prepare}
-            .checkSource=${(eventId: string) => this.#checkSource(eventId)}
+            .checkSource=${(eventId: string, pressCurrent: () => boolean) =>
+              this.#checkSource(eventId, pressCurrent)}
             .boxAddress=${this.boxAddress}
-            .kept=${this.kept}
+            .kept=${this.kept && this.#refusedBackup}
             .errorMessage=${this.errorMessage}
             .refusal=${this.refusal}
             .liveSince=${this.#asksOldBox ? this.liveSince : undefined}

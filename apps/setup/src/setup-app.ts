@@ -2469,10 +2469,7 @@ export class SetupApp extends LitElement {
             this.restoreInvalidField === undefined
               ? undefined
               : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
-          ) ??
-          (typeof code === "string"
-            ? sayWith("shell.restore.staging_failed_code", { code })
-            : say("shell.restore.staging_failed"));
+          ) ?? say("shell.provision.failed");
       }
       this.screen = "restore";
     }
