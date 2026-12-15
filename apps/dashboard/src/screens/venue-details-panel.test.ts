@@ -167,21 +167,25 @@ it("uses the country-pack dropdown to preview and save Canary Islands time", asy
   const zone = q(el, 'wt-combobox[name="timeZone"]')!;
   expect(zone).not.toBeNull();
   expect(zone.shadowRoot!.querySelector('[role="combobox"]')?.textContent).toContain(
-    "Mainland Spain (Europe/Madrid)",
+    "Mainland Spain (Central European Time)",
   );
   await userEvent.click(page.getByRole("combobox", { name: /Time zone/ }));
   expect(
     [...zone.shadowRoot!.querySelectorAll('[role="option"]')].map((option) =>
       option.textContent?.trim(),
     ),
-  ).toEqual(["Mainland Spain (Europe/Madrid)", "Canary Islands (Atlantic/Canary)"]);
-  await userEvent.click(page.getByRole("option", { name: "Canary Islands (Atlantic/Canary)" }));
+  ).toEqual(["Mainland Spain (Central European Time)", "Canary Islands (Western European Time)"]);
+  await userEvent.click(
+    page.getByRole("option", { name: "Canary Islands (Western European Time)" }),
+  );
   await flush(el);
   expect(r.api.getVenueClockPreview).toHaveBeenCalledWith({
     timeZone: "Atlantic/Canary",
     dayCutover: "06:00",
   });
-  expect(q(el, "[data-test=clock-preview]")?.textContent).toContain("Atlantic/Canary");
+  const zoneOf = (clock: string) => q(el, `[data-test=${clock}] dd`)?.textContent;
+  expect(zoneOf("clock-current")).toBe("Mainland Spain (Central European Time)");
+  expect(zoneOf("clock-proposed")).toBe("Canary Islands (Western European Time)");
   expect(save(el).disabled).toBe(true);
   await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
@@ -189,6 +193,40 @@ it("uses the country-pack dropdown to preview and save Canary Islands time", asy
     changes: { timeZone: "Atlantic/Canary" },
     expected: r.model.details,
   });
+});
+
+it.each([
+  ["en-GB", "Central European Time"],
+  ["es-ES", "hora de Europa central"],
+])("writes the saved time zone in words (%s)", async (locale, zone) => {
+  setLocale(locale);
+  const el = await mount(rig().api);
+  expect(q(el, "[data-test=saved-timeZone]")!.textContent!.trim()).toBe(zone);
+});
+
+it("names an off-list saved zone in words in the picker and both clock previews", async () => {
+  setLocale("en-GB");
+  const r = rig(venueDetailsFixture({ timeZone: "Europe/Berlin" }));
+  const answer = await r.api.getVenueClockPreview({
+    timeZone: "Europe/Madrid",
+    dayCutover: "06:00",
+  });
+  vi.mocked(r.api.getVenueClockPreview).mockResolvedValue({
+    ...answer,
+    current: { ...answer.current!, timeZone: "Europe/Berlin" },
+  });
+  const el = await editing(r.api);
+  const picker = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=timeZone]")!;
+  expect(picker.options[0]).toMatchObject({
+    value: "Europe/Berlin",
+    label: "Central European Time (current)",
+  });
+  change(el, "timeZone", "Europe/Madrid");
+  await flush(el);
+  expect(q(el, "[data-test=clock-current] dd")!.textContent).toBe("Central European Time");
+  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
+    "Mainland Spain (Central European Time)",
+  );
 });
 
 it("shows the off-list saved zone as a disabled choice and keeps Save quiet", async () => {
@@ -202,7 +240,7 @@ it("shows the off-list saved zone as a disabled choice and keeps Save quiet", as
     .element(page.getByRole("option", { name: /Europe\/Madrid.*actual/i }))
     .toHaveAttribute("aria-disabled", "true");
   await expect
-    .element(page.getByRole("option", { name: "Islas Canarias (Atlantic/Canary)" }))
+    .element(page.getByRole("option", { name: "Islas Canarias (hora de Europa occidental)" }))
     .toBeVisible();
   expect(save(el).disabled).toBe(true);
   expect(r.api.getVenueClockPreview).not.toHaveBeenCalled();
@@ -213,8 +251,8 @@ it.each(["ca-ES", "ca-ES-valencia"])("names both Spanish time zones in %s", asyn
   const el = await editing(rig().api);
   const picker = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=timeZone]")!;
   expect(picker.options.map(({ label }) => label)).toEqual([
-    "Espanya peninsular (Europe/Madrid)",
-    "Illes Canàries (Atlantic/Canary)",
+    "Espanya peninsular (hora d’Europa central)",
+    "Illes Canàries (hora d’Europa occidental)",
   ]);
 });
 
@@ -225,7 +263,9 @@ it("undoes a proposed replacement of an off-list zone and saves only the address
   change(el, "addressLine1", "New street");
   const picker = page.getByRole("combobox", { name: /Time zone/ });
   await userEvent.click(picker);
-  await userEvent.click(page.getByRole("option", { name: "Canary Islands (Atlantic/Canary)" }));
+  await userEvent.click(
+    page.getByRole("option", { name: "Canary Islands (Western European Time)" }),
+  );
   await flush(el);
   expect(q(el, "[data-test=clock-preview]")).not.toBeNull();
   await userEvent.click(picker);
@@ -700,7 +740,7 @@ it("offers the proposed clock when repairing a saved clock that cannot be read",
     "The saved clock cannot be previewed.",
   );
   const proposed = q(el, "[data-test=clock-proposed]")!;
-  expect(proposed.textContent).toContain("Atlantic/Canary");
+  expect(proposed.querySelector("dd")!.textContent).toBe("Canary Islands (Western European Time)");
   expect(proposed.textContent).toContain("No clock change found within 400 days.");
   const deadlines = q(el, "[data-test=clock-preview] wt-disclosure dl")!;
   expect([...deadlines.querySelectorAll("dd")].map((value) => value.textContent)).toEqual([
@@ -736,10 +776,14 @@ it("blocks acknowledgement and Enter while the matching clock preview is pending
   expect(r.api.patchVenueDetails).not.toHaveBeenCalled();
   change(el, "timeZone", "Europe/Madrid");
   await flush(el);
-  expect(q(el, "[data-test=clock-proposed]")!.textContent).toContain("Europe/Madrid");
+  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
+    "España peninsular (hora de Europa central)",
+  );
   oldReply(answer);
   await flush(el);
-  expect(q(el, "[data-test=clock-proposed]")!.textContent).toContain("Europe/Madrid");
+  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
+    "España peninsular (hora de Europa central)",
+  );
 });
 
 it("keeps the latest clock preview usable after the previous proposal fails", async () => {
@@ -767,7 +811,9 @@ it("keeps the latest clock preview usable after the previous proposal fails", as
 
   current.resolve(preview);
   await flush(el);
-  expect(q(el, "[data-test=clock-proposed]")!.textContent).toContain("Europe/Madrid");
+  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
+    "España peninsular (hora de Europa central)",
+  );
   await click(el, "[data-test=acknowledge]");
   expect(save(el).disabled).toBe(false);
 });
@@ -1179,7 +1225,7 @@ it("describes the time zone lock beneath its row when there have been sales", as
   const province = q(el, "[data-test=locked-province]")!;
   const zone = q(el, "[data-test=locked-timeZone]")!;
   const note = q(el, "[data-test=reason-timeZone]")!;
-  expect(zone.textContent?.trim()).toBe("Europe/Madrid");
+  expect(zone.textContent?.trim()).toBe("Central European Time");
   expect(note.textContent?.trim()).toBe("Locked: the venue has recorded sales.");
   expect(zone.getAttribute("aria-describedby")).toBe(note.id);
   expect(province.hasAttribute("aria-describedby")).toBe(false);

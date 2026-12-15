@@ -15,6 +15,15 @@ it.each([
   expect(alertMessage("job.failing", { job: "clock.watch" }, locale)).toBe(expected);
 });
 
+it.each([
+  ["en", "A manager confirmed the venue time zone: Central European Time."],
+  ["es", "Un responsable ha confirmado la zona horaria del local: hora de Europa central."],
+])("names the confirmed time zone in words (%s)", (locale, expected) => {
+  expect(alertMessage("venue.time_zone_repaired", { timeZone: "Europe/Madrid" }, locale)).toBe(
+    expected,
+  );
+});
+
 it("registers the dashboard's alert wording on import", () => {
   expect(hasAlertMessage("payment.refund_unresolved")).toBe(true);
   expect(alertMessage("payment.refund_unresolved", { amount: "12.50" }, "en")).toBe(
@@ -261,7 +270,6 @@ const UNMARKED_SLOTS: readonly string[] = [
   "seconds",
   "station",
   "table",
-  "timeZone",
   "wallClockDeltaSeconds",
 ];
 
@@ -721,6 +729,7 @@ it("names only registered word lists in its word-list slots, variants and words 
               m[1] !== "minute" &&
               m[1] !== "duration" &&
               m[1] !== "count" &&
+              m[1] !== "zone" &&
               !Object.hasOwn(ALERT_WORDS, m[1]!),
           )
           .map((m) => `${code}: ${m[0]}`),
@@ -732,7 +741,9 @@ it("names only registered word lists in its word-list slots, variants and words 
 it("names no word list inside a word list's words, which would show a dash", () => {
   const nested = LISTED_WORDS.flatMap((words) => [words.en, words.es]).flatMap((text) =>
     [...text.matchAll(/\{[A-Za-z0-9_]+:([a-z_]+)\}/g)]
-      .filter((m) => !["money", "date", "bytes", "percent", "minute", "duration"].includes(m[1]!))
+      .filter(
+        (m) => !["money", "date", "bytes", "percent", "minute", "duration", "zone"].includes(m[1]!),
+      )
       .map((m) => m[0]),
   );
   expect(nested).toEqual([]);

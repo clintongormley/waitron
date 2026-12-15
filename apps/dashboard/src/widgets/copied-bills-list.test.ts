@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import type { WtButton } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { CopiedBillRow } from "../api/reporting-api.js";
@@ -194,15 +195,23 @@ function expectedCells(c: Record<StringKey, string>, money: { full: string; zero
 }
 
 it.each([
-  ["en-GB", expectedCells(en, { full: "€48.50", zero: "€0.00" })],
-  ["es-ES", expectedCells(es, { full: "48,50 €", zero: "0,00 €" })],
+  [
+    "en-GB",
+    expectedCells(en, { full: "€48.50", zero: "€0.00" }),
+    "Time zone: Central European Time",
+  ],
+  [
+    "es-ES",
+    expectedCells(es, { full: "48,50 €", zero: "0,00 €" }),
+    es["handover_intervals.zone"].replace("{zone}", formatVenueZone("Europe/Madrid", "es-ES")),
+  ],
 ] as const)(
   "shows each ending, how each was marked and each old invoice (%s)",
-  async (language, expected) => {
+  async (language, expected, zone) => {
     setLocale(language);
     const el = await mount(stubApi());
     for (const [key, want] of Object.entries(expected)) expect(cells(el, key)).toEqual(want);
-    expect(el.shadowRoot!.textContent).toContain("Europe/Madrid");
+    expect(el.shadowRoot!.textContent).toContain(zone);
   },
 );
 

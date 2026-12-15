@@ -6,7 +6,7 @@ import {
 import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
+import { formatVenueZone, isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   bottomMessage,
@@ -793,7 +793,7 @@ export class MenuPublicationsPanel extends LitElement {
     const submitAction = saveActionState(this.#scope);
     const repeated = this.repeated;
 
-    const zone = this.answer?.timeZone ?? "";
+    const zone = formatVenueZone(this.answer?.timeZone ?? "");
     return html`<wt-dialog
       data-test="schedule-dialog"
       heading=${

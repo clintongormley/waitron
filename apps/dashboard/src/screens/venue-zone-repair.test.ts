@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { getCountryPack } from "@waitron/country-packs";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import type { WtButton, WtCombobox, WtSwitch } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -140,10 +142,26 @@ describe("zone confirmation", () => {
       q<WtSwitch>(el, "[name=confirmed]").shadowRoot!.querySelector<HTMLInputElement>("input")!
         .checked,
     ).toBe(false);
-    expect(q(el, "[data-test=suggestion]").textContent).toContain("Europe/Madrid");
+    expect(q<WtCombobox>(el, "[name=timeZone]").options.map((x) => x.label)).toEqual([
+      "Mainland Spain (Central European Time)",
+      "Canary Islands (Western European Time)",
+    ]);
+    expect(q(el, "[data-test=suggestion]").textContent!.trim()).toBe(
+      "Suggested for ES 08: Mainland Spain (Central European Time). Check this against where the venue is.",
+    );
     expect(q<WtButton>(el, "[data-test=save]").disabled).toBe(true);
     expect(q<WtButton>(el, "[data-test=save]").variant).toBe("secondary");
     expect(api.confirmVenueZone).not.toHaveBeenCalled();
+  });
+  it("words the suggestion and the choices in Spanish", async () => {
+    setLocale("es-ES");
+    const places = getCountryPack("ES")!.timeZoneNames!;
+    const labels = status.choices.map(
+      (zone) => `${places[zone]!["es-ES"]} (${formatVenueZone(zone, "es-ES")})`,
+    );
+    const { el } = await mount();
+    expect(q<WtCombobox>(el, "[name=timeZone]").options.map((x) => x.label)).toEqual(labels);
+    expect(q(el, "[data-test=suggestion]").textContent).toContain(labels[0]);
   });
   it("shows civil date, numerical offset and the separate retained business date", async () => {
     const { el } = await mount();

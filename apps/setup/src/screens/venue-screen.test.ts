@@ -2076,6 +2076,19 @@ it.each(["constructor", "toString", "__proto__"])(
   },
 );
 
+describe("setup-venue-screen in Catalan", () => {
+  afterEach(() => setLocale("en-GB"));
+
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "names the time zone inside its sentence (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
+      expect(q(el, "[data-test=timeZone]")!.textContent).toBe("Fus horari: hora d’Europa central");
+    },
+  );
+});
+
 describe("setup-venue-screen in Spanish", () => {
   afterEach(() => setLocale("en-GB"));
 

@@ -1,6 +1,6 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
 import type { VenueConnectionFailure } from "./venue-settings-screen.js";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -37,6 +37,7 @@ import {
   getCountryPack,
 } from "@waitron/country-packs";
 import { classifySavedTimeZone } from "@waitron/shared";
+import { venueZoneLabel } from "../venue-zone-label.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
 import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
@@ -485,7 +486,7 @@ export class VenueDetailsPanel extends LitElement {
         clock
           ? html`<dl>
                 <dt>${t("venue_details.timeZone")}</dt>
-                <dd>${clock.timeZone}</dd>
+                <dd>${venueZoneLabel(this.model!.issuer.country, clock.timeZone)}</dd>
                 <dt>${t("venue_details.dayCutover")}</dt>
                 <dd>${clock.dayCutover}</dd>
                 <dt>${t("venue_details.local_time")}</dt>
@@ -699,12 +700,10 @@ export class VenueDetailsPanel extends LitElement {
   }
   #timeZoneChoice(value: string) {
     const { issuer, timeZones } = this.model!;
-    const names = getCountryPack(issuer.country)?.timeZoneNames;
-    const locale = currentLocale();
-    const options = timeZones.map<ComboboxOption>((zone) => {
-      const name = names?.[zone]?.[locale];
-      return { value: zone, label: name ? `${name} (${zone})` : zone };
-    });
+    const options = timeZones.map<ComboboxOption>((zone) => ({
+      value: zone,
+      label: venueZoneLabel(issuer.country, zone),
+    }));
     const listedZone = (value: string) => {
       const saved = classifySavedTimeZone(value);
       if (saved.kind !== "valid") return undefined;
@@ -719,7 +718,7 @@ export class VenueDetailsPanel extends LitElement {
     if (listedCurrent === undefined)
       options.unshift({
         value: current,
-        label: fill("venue_details.time_zone_current", { zone: current }),
+        label: fill("venue_details.time_zone_current", { zone: formatVenueZone(current) }),
         disabled: value === current,
       });
     return { value: selected ?? value, options };
@@ -750,7 +749,8 @@ export class VenueDetailsPanel extends LitElement {
                     ></span
                   >`
                 : label,
-            value: value || t("venue_details.unset"),
+            value:
+              (field === "timeZone" ? formatVenueZone(value) : value) || t("venue_details.unset"),
             dataTest: `locked-${field}`,
             describedBy: reason === nothing ? undefined : `reason-${field}`,
           },
@@ -1029,7 +1029,7 @@ export class VenueDetailsPanel extends LitElement {
                         },
                         {
                           label: t(LABELS.timeZone),
-                          value: model.details.timeZone,
+                          value: formatVenueZone(model.details.timeZone),
                           dataTest: "saved-timeZone",
                         },
                       ]),

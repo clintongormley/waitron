@@ -1,7 +1,7 @@
 import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { baseStyles, saveFile, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -207,7 +207,9 @@ export class CopiedBillsList extends LitElement {
     const shownByPage = this.onConnectionFailure !== undefined && this.#unreachable();
     return html`<h2>${t("copied_bills.title")}</h2>
       <p>${t("copied_bills.intro")}</p>
-      <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
+      <p>
+        ${this.timeZone ? fill("handover_intervals.zone", { zone: formatVenueZone(this.timeZone) }) : ""}
+      </p>
       <div class="controls">
         <wt-button .disabled=${this.loading} @click=${() => void this.#load()}
           >${t("copied_bills.refresh")}</wt-button

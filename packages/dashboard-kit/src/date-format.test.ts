@@ -4,6 +4,7 @@ import {
   formatChangeoverMoment,
   formatDayAndMonth,
   formatDayLength,
+  formatVenueZone,
 } from "./date-format.js";
 import { setLocale } from "./i18n.js";
 
@@ -35,6 +36,20 @@ it("formats in the active locale when none is passed", () => {
   );
   expect(formatBusinessDate("2026-10-20")).toBe("Tue 20 Oct");
   expect(formatDayAndMonth("2026-10-20")).toBe("20 Oct");
+});
+
+it("names a venue's zone in words, in the active locale when none is passed", () => {
+  expect(formatVenueZone("Europe/Madrid")).toBe("hora de Europa central");
+  expect(formatVenueZone("Europe/Madrid", "en-GB")).toBe("Central European Time");
+  expect(formatVenueZone("Europe/Madrid", "ca-ES")).toBe("hora d’Europa central");
+});
+
+it.each(["UTC", "Etc/UTC"])("names %s as UTC", (zone) => {
+  expect(formatVenueZone(zone, "en-GB")).toBe("UTC");
+});
+
+it.each(["Mars/Base", " Europe/Madrid ", ""])("shows an unreadable zone %j as saved", (zone) => {
+  expect(formatVenueZone(zone, "en-GB")).toBe(zone);
 });
 
 it("formats a day's length in whole hours and minutes, leaving out a zero part", () => {

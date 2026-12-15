@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatRecentMinute,
 } from "@waitron/shared";
+import { formatVenueZone } from "./date-format.js";
 import { currentLocale, pickLocale } from "./i18n.js";
 import { GENERIC_ALERT } from "./strings.js";
 
@@ -21,6 +22,7 @@ export { formatBytes };
  * `{name:duration}` writes a number of
  * milliseconds, either sign, as its two largest non-zero whole units from days to seconds (tenths
  * of a second below one), in the alert's language;
+ * `{name:zone}` writes a time zone in words, in the alert's language;
  * `{name:list}` writes the words a registered word list gives the param's value, with their own
  * slots filled from the same params, except a word list, which shows a dash so no list can name itself.
  * A variant is chosen by its param being `true`: a `replace` variant's words stand instead of the
@@ -129,6 +131,10 @@ function fillSlots(
         return typeof value === "number" && Number.isFinite(value) ? formatPercent(value, l) : "—";
       if (kind === "minute") return formatMinute(value, l);
       if (kind === "duration") return formatDuration(value, l);
+      if (kind === "zone")
+        return typeof value === "string"
+          ? formatVenueZone(value, pickLocale(DATE_LOCALES, l))
+          : formatParam(null);
       if (kind === undefined) return formatParam(value);
       if (!withWordLists || !Object.hasOwn(wordLists, kind)) return formatParam(null);
       const list = wordLists[kind]!;

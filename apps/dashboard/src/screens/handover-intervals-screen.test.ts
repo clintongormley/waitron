@@ -1,7 +1,7 @@
 import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { LiveData } from "@waitron/dashboard-kit";
+import { formatVenueZone, LiveData } from "@waitron/dashboard-kit";
 import type {
   CopiedBillRow,
   ReturnedInvoicesQuery,
@@ -110,11 +110,15 @@ it("keeps loading, empty, failure and retry distinct", async () => {
 });
 
 it.each([
-  ["en-GB", en],
-  ["es-ES", es],
+  ["en-GB", en, "Time zone: Central European Time"],
+  [
+    "es-ES",
+    es,
+    es["handover_intervals.zone"].replace("{zone}", formatVenueZone("Europe/Madrid", "es-ES")),
+  ],
 ] as const)(
   "labels each clock in the venue zone, with backwards dates and unknown activity (%s)",
-  async (language, words) => {
+  async (language, words, zone) => {
     setLocale(language);
     const { el } = await mountWidget<HandoverIntervalsScreen>(
       "dashboard-handover-intervals-screen",
@@ -158,7 +162,14 @@ it.each([
       words["handover_intervals.not_received"],
     ])
       expect(text).toContain(value);
-    expect(el.shadowRoot!.textContent).toContain("Europe/Madrid");
+    await vi.waitFor(() =>
+      expect(
+        [...el.shadowRoot!.querySelectorAll("p")]
+          .map((line) => line.textContent!.trim())
+          .filter((line) => line === zone),
+      ).toHaveLength(2),
+    );
+    expect(el.shadowRoot!.textContent).not.toContain("Europe/Madrid");
     expect(el.shadowRoot!.textContent).toContain(words["handover_intervals.unconfirmed"]);
     expect(el.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
       `/help/${language.startsWith("es") ? "es" : "en"}/servers#reconciliation`,

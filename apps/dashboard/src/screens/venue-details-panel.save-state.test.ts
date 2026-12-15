@@ -124,10 +124,14 @@ it("wakes Save after an edit and quiets it when the stored value is restored", a
   expect(await state(el)).toEqual(quiet);
   const picker = page.getByRole("combobox", { name: /Time zone/ });
   await userEvent.click(picker);
-  await userEvent.click(page.getByRole("option", { name: "Canary Islands (Atlantic/Canary)" }));
+  await userEvent.click(
+    page.getByRole("option", { name: "Canary Islands (Western European Time)" }),
+  );
   expect(await state(el)).toEqual(blocked);
   await userEvent.click(picker);
-  await userEvent.click(page.getByRole("option", { name: "Mainland Spain (Europe/Madrid)" }));
+  await userEvent.click(
+    page.getByRole("option", { name: "Mainland Spain (Central European Time)" }),
+  );
   expect(await state(el)).toEqual(quiet);
 });
 

@@ -2,7 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanHandoverIntervals = {
   "handover_intervals.source": "Servidor principal anterior",
-  "handover_intervals.zone": "Hores en {zone}",
+  "handover_intervals.zone": "Fus horari: {zone}",
   "returned_invoices.title": "Factures retornades",
   "returned_invoices.tracking":
     "El seguiment comença amb aquesta funció. Les factures que ja són en una còpia no s’afegeixen a la llista. La llista no identifica duplicats.",

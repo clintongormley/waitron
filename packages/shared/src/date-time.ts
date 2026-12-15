@@ -237,7 +237,11 @@ export function formatZoneName(
   timeZone: string,
   timeZoneName: "short" | "longGeneric" = "short",
 ): string {
-  return dateParts(new Date(instant), locale, { timeZone, timeZoneName }).timeZoneName!;
+  const name = dateParts(new Date(instant), locale, { timeZone, timeZoneName }).timeZoneName!;
+  // Intl capitalises the long name in Catalan alone, but it is also written inside sentences.
+  return timeZoneName === "longGeneric" && /^ca\b/.test(locale)
+    ? name.replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase())
+    : name;
 }
 
 export function formatNumericMinute(instant: Date, locale: string): string {

@@ -733,7 +733,7 @@ describe("scheduling a publication", () => {
     const form = scheduleDialog(el);
     expect(form.heading).toBe("Programa Lunch Menu");
     expect(form.textContent).toContain(
-      `el dia i a l’hora que ${choose}, segons el rellotge del local (Europe/Madrid).`,
+      `el dia i a l’hora que ${choose}, segons el rellotge del local (hora d’Europa central).`,
     );
     expect(field(el, "date").label).toBe("Data");
     expect(field(el, "time").label).toBe("Hora");
@@ -1873,7 +1873,7 @@ describe("changing a queued version's time", () => {
       actions: ["move-v-lunch-2: Change time…", "cancel-v-lunch-2: Cancel this version…"],
       heading: "Change the time of version 2",
       intro:
-        "Version 2 of Lunch Menu goes live at the date and time you choose, on the venue's clock (Europe/Madrid).",
+        "Version 2 of Lunch Menu goes live at the date and time you choose, on the venue's clock (Central European Time).",
       action: "Change time",
     },
     {
@@ -1881,7 +1881,7 @@ describe("changing a queued version's time", () => {
       actions: ["move-v-lunch-2: Cambiar la hora…", "cancel-v-lunch-2: Cancelar esta versión…"],
       heading: "Cambiar la hora de la versión 2",
       intro:
-        "La versión 2 de Lunch Menu se publica en la fecha y la hora que elijas, según el reloj del local (Europe/Madrid).",
+        "La versión 2 de Lunch Menu se publica en la fecha y la hora que elijas, según el reloj del local (hora de Europa central).",
       action: "Cambiar la hora",
     },
   ] as const)(

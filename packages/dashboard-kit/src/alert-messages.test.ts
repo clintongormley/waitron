@@ -280,6 +280,26 @@ describe("alertMessage", () => {
   });
 });
 
+registerAlertMessages({
+  "test.zone": { en: "Zone {timeZone:zone}.", es: "ES {timeZone:zone}." },
+});
+
+describe("a zone placeholder", () => {
+  it.each([
+    ["en", "Zone Central European Time."],
+    ["es", "ES hora de Europa central."],
+    ["ca-ES", "Zone hora d’Europa central."],
+  ])("names the zone in the alert's language (%s)", (locale, expected) => {
+    expect(alertMessage("test.zone", { timeZone: "Europe/Madrid" }, locale)).toBe(expected);
+  });
+
+  it("shows an unreadable zone as saved and a missing one as a dash", () => {
+    expect(alertMessage("test.zone", { timeZone: "Mars/Base" }, "en")).toBe("Zone Mars/Base.");
+    expect(alertMessage("test.zone", {}, "en")).toBe("Zone —.");
+    expect(alertMessage("test.zone", { timeZone: 7 }, "en")).toBe("Zone —.");
+  });
+});
+
 registerAlertMessages({ "test.minute": { en: "At {when:minute}.", es: "ES {when:minute}." } });
 
 describe("a minute placeholder", () => {

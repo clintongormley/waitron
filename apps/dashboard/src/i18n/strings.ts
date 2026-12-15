@@ -171,7 +171,7 @@ export const en = {
   "handover_intervals.title": "Handover intervals",
   "handover_intervals.unconfirmed":
     "Inventory receipt confirms the batches advertised by the old box. Missing activity, amounts and cash-ups remain unconfirmed.",
-  "handover_intervals.zone": "Times in {zone}",
+  "handover_intervals.zone": "Time zone: {zone}",
   "handover_intervals.guide": "Read the handover guide",
   "handover_intervals.empty": "No emergency switch intervals.",
   "handover_intervals.loading": "Loading handover intervals…",
@@ -5551,7 +5551,7 @@ export const es: Record<StringKey, string> = {
   "handover_intervals.title": "Intervalos del traspaso",
   "handover_intervals.unconfirmed":
     "La recepción del inventario confirma los lotes anunciados por el servidor anterior. La actividad que falta, los importes y los arqueos siguen sin confirmar.",
-  "handover_intervals.zone": "Horas en {zone}",
+  "handover_intervals.zone": "Zona horaria: {zone}",
   "handover_intervals.guide": "Lee la guía del traspaso",
   "handover_intervals.empty": "No hay intervalos de traspasos de emergencia.",
   "handover_intervals.loading": "Cargando intervalos del traspaso…",
