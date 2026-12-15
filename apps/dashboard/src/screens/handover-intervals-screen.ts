@@ -21,7 +21,11 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -51,6 +55,7 @@ export class HandoverIntervalsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -79,6 +84,9 @@ export class HandoverIntervalsScreen extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-3);
         margin-bottom: var(--wt-space-4);
+      }
+      .load-error {
+        margin-block-end: var(--wt-space-3);
       }
       wt-data-table::part(value) {
         white-space: normal;
@@ -292,6 +300,7 @@ export class HandoverIntervalsScreen extends LitElement {
     const intervalsUnreachable = this.#intervalsUnreachable();
     const invoicesUnreachable = this.#invoicesUnreachable();
     const invoicesHeld = invoicesUnreachable && (intervalsUnreachable || this.connectionRetry);
+    const panelAboveRows = intervalsUnreachable && this.rows.length > 0;
     return html` <h1>${t("handover_intervals.title")}</h1>
       <p>${t("handover_intervals.unconfirmed")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
@@ -303,6 +312,17 @@ export class HandoverIntervalsScreen extends LitElement {
           >${t("handover_intervals.guide")}</a
         >
       </div>
+      ${
+        panelAboveRows
+          ? html`<div class="load-error">
+              ${dashboardReadNotice(
+                this.error!.error,
+                this.#retryConnection,
+                t("handover_intervals.load_failed"),
+              )}
+            </div>`
+          : nothing
+      }
       <wt-data-table
         aria-label=${t("handover_intervals.title")}
         viewKey="waitron.handover-intervals.table"
@@ -323,7 +343,7 @@ export class HandoverIntervalsScreen extends LitElement {
         .loadingMessage=${t("handover_intervals.loading")}
         .emptyMessage=${t("handover_intervals.empty")}
         .readError=${
-          this.error
+          this.error && !panelAboveRows
             ? {
                 ...dashboardReadError(this.error.error, t("handover_intervals.load_failed")),
                 retry: intervalsUnreachable ? this.#retryConnection : () => this.#load(),

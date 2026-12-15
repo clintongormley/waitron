@@ -867,13 +867,15 @@ it("keeps loaded rows, and the returned invoices' paging, under the page's one p
     await drawn(el);
     await bills.updateComplete;
     expect(listCopiedBills).toHaveBeenCalledTimes(2);
-    expect(pageTables(el)[0]!.readError?.unreachable).toBe(true);
-    expect(panelsOn(el)).toEqual([1, 0, 0]);
+    expect(el.shadowRoot!.querySelectorAll('.load-error [data-stage="unreachable"]')).toHaveLength(
+      1,
+    );
+    expect(panelsOn(el)).toEqual([0, 0, 0]);
     expect(pageTables(el).map((table) => table !== null)).toEqual([true, true, true]);
   });
   expect(listReturnedInvoices).toHaveBeenCalledTimes(2);
-  const [, invoices, billsTable] = pageTables(el);
-  for (const table of [invoices!, billsTable!])
+  const [intervalsTable, invoices, billsTable] = pageTables(el);
+  for (const table of [intervalsTable!, invoices!, billsTable!])
     expect(table.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(1);
   expect(invoices!.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
 });
@@ -943,4 +945,44 @@ it("draws no new panel while the page's Try again is still reading, then one for
   });
   expect(pageTables(el)[1]!.readError?.unreachable).toBe(true);
   expect(pageTables(el)[2]).toBeNull();
+});
+
+it("draws the page's one panel above the intervals it keeps, leaving every row at full strength", async () => {
+  setLocale("en-GB");
+  const unreachable = { code: "connection.failed" };
+  const second = { ...row, operationId: "op-2", reason: "Planned move" };
+  const listHandoverIntervals = vi
+    .fn()
+    .mockResolvedValueOnce({ intervals: [row, second], timeZone: "Europe/Madrid" })
+    .mockRejectedValueOnce(unreachable)
+    .mockResolvedValue({ intervals: [row, second], timeZone: "Europe/Madrid" });
+  const { el } = await mountWidget<HandoverIntervalsScreen>("dashboard-handover-intervals-screen", {
+    api: {
+      listHandoverIntervals,
+      listReturnedInvoices: async () => noInvoices,
+      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
+    } as unknown as DashboardApi,
+  });
+  const intervals = pageTables(el)[0]!;
+  await vi.waitFor(() => expect(intervals.rows).toEqual([row, second]));
+  await userEvent.click(el.shadowRoot!.querySelector("wt-button")!);
+  const panel = await vi.waitFor(() => {
+    const found = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await drawn(el);
+  expect(panel.dataset.stage).toBe("unreachable");
+  expect(panel.compareDocumentPosition(intervals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(intervals.readError).toBeUndefined();
+  expect(panelsOn(el)).toEqual([0, 0, 0]);
+  const rows = intervals.shadowRoot!.querySelectorAll("tbody tr");
+  expect(rows).toHaveLength(2);
+  expect(getComputedStyle(intervals.shadowRoot!.querySelector("tbody")!).opacity).toBe("1");
+
+  await userEvent.click(panel.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull(),
+  );
+  expect(listHandoverIntervals).toHaveBeenCalledTimes(3);
 });
