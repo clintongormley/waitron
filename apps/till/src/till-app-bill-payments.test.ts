@@ -6800,6 +6800,13 @@ describe("till-app: a bill payment on the card reader", () => {
     );
   });
 
+  /** The box's card quote: the amount asked for, or, for the whole bill, what `outstanding` says. */
+  const cardQuote = (outstanding: () => string) =>
+    vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+      const applied = ask.amount === undefined ? outstanding() : Number(ask.amount).toFixed(2);
+      return { ...cardPreview, applied, charged: applied };
+    });
+
   async function takeOnReader(takeBillPayment: unknown, overrides: Record<string, unknown> = {}) {
     const { el } = await mountApp({
       ...withReader,
@@ -7793,11 +7800,7 @@ describe("till-app: a bill payment on the card reader", () => {
       {
         getBillBalance,
         printPaymentSlip,
-        previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
-          const applied =
-            ask.amount === undefined ? latest.outstanding : Number(ask.amount).toFixed(2);
-          return { ...cardPreview, applied, charged: applied };
-        }),
+        previewBillPayment: cardQuote(() => latest.outstanding),
         readLiveEvents: stream.read,
         getDeviceEquipment: vi.fn().mockResolvedValue({
           roles: [
@@ -7972,9 +7975,11 @@ describe("till-app: a bill payment on the card reader", () => {
   it("shows a card still at the reader as in progress with its amount held on the bill, prints no slip, and reads the bill again", async () => {
     const getTabLines = vi.fn().mockResolvedValue({ lines: bill120, revision: 0 });
     const readsAtTake: number[] = [];
+    let outstanding = "120.00";
     const takeBillPayment = vi.fn(async () => {
       readsAtTake.push(getTabLines.mock.calls.length);
-      return onReader("timeout", "pending", { reserved: "40.00", outstanding: "80.00" });
+      outstanding = "80.00";
+      return onReader("timeout", "pending", { reserved: "40.00", outstanding });
     });
     const printer = equipmentItem("slips", "Slips");
     const terminal = equipmentItem(readers[1]!.id, readers[1]!.name, {
@@ -7982,6 +7987,7 @@ describe("till-app: a bill payment on the card reader", () => {
     });
     const el = await takeOnReader(takeBillPayment, {
       getTabLines,
+      previewBillPayment: cardQuote(() => outstanding),
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [
           roleOf("card_terminal", terminal, [terminal]),
@@ -7995,6 +8001,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "0.00", "80.00", "40.00"));
     expect(text(inDialog(el, "[data-pay-uncertain]"))).toContain(money("40.00"));
     expect(text(inDialog(el, "[data-pay-reserved]"))).toContain(money("40.00"));
+    await readyBillCharge(el);
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
     expect(paymentStart(el)).not.toBeNull();
