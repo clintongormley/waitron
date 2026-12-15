@@ -15,7 +15,8 @@ import { codeMessage } from "../i18n/codes.js";
 import "./find-bill-dialog.js";
 import type { TillFindBillDialog } from "./find-bill-dialog.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
-import type { WtDialog } from "@waitron/ui";
+import type { WtDialog, WtFormActions } from "@waitron/ui";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 
 const debt: BillLookupRow = {
   workingOrderId: "wo-1",
@@ -97,26 +98,32 @@ describe("Find a bill", () => {
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
   });
 
-  it("marks where a refusal makes room: an empty block below the summary and the slip button with no action rows, else the action rows alone", async () => {
+  it("draws a refusal as the red line below the summary and the slip button with no action rows, and above the foot's buttons, marking no room", async () => {
     const plain = await mount();
     plain.paymentSlip = { print: () => {} };
+    plain.error = { code: "network" };
     await plain.updateComplete;
     const root = plain.shadowRoot!;
     expect(root.querySelector(".actions")).toBeNull();
-    const marked = [...root.querySelectorAll("[data-refusal-steps]")];
-    expect(marked).toHaveLength(1);
-    expect(marked[0]!.childElementCount).toBe(0);
+    expect(root.querySelector("[data-refusal-steps]")).toBeNull();
+    const actions = root.querySelector<WtFormActions>("wt-form-actions")!;
+    const line = (await formMessageOf(actions))!;
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent!.trim()).toBe(codeMessage("network"));
     for (const above of [".summary", "[data-print-payment-slip]"])
-      expect(root.querySelector(above)!.compareDocumentPosition(marked[0]!), above).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      expect(line.getBoundingClientRect().top, above).toBeGreaterThanOrEqual(
+        root.querySelector(above)!.getBoundingClientRect().bottom,
+      );
+    for (const button of actions.querySelectorAll("wt-button"))
+      expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        button.getBoundingClientRect().top,
       );
     cleanupWidgets();
     const bill = { workingOrderId: "wo-1", revision: 8, total: "30.00" };
     const deferred = { bill, expectedEdit: null } as BillLookupRow["deferred"];
     const withActions = (await mount({ ...debt, deferred })).shadowRoot!;
-    expect([...withActions.querySelectorAll("[data-refusal-steps]")]).toEqual([
-      withActions.querySelector(".actions"),
-    ]);
+    expect(withActions.querySelector(".actions")).not.toBeNull();
+    expect(withActions.querySelector("[data-refusal-steps]")).toBeNull();
   });
 
   it.each([false, true])(

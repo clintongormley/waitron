@@ -1,4 +1,3 @@
-import { expect } from "vitest";
 import type { LitElement } from "lit";
 import { expect, vi } from "vitest";
 import type { TillApp } from "../src/till-app.js";

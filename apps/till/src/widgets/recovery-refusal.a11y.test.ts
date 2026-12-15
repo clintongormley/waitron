@@ -5,6 +5,8 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { CapabilityFlag } from "../layout.js";
 import { SECOND_READER, twoReaderEquipment } from "../../test/pay-equipment-fixtures.js";
 import { refusalOf } from "../state/bill-payment.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import type { TillPresentedPayDialog } from "./presented-pay-dialog.js";
 import "./presented-pay-dialog.js";
 
@@ -53,10 +55,10 @@ for (const locale of ["en", "es"] as const)
           expect(typeof actions.error).toBe("string");
           const said = actions.error as string;
           expect(said.slice(-words.length - 2)).toBe(`. ${words}`);
-          const drawn = actions.shadowRoot!.querySelector("till-foot-refusal")!;
-          await drawn.updateComplete;
+          const drawn = (await formMessageOf(actions as unknown as WtFormActions))!;
+          expect(drawn.getAttribute("role")).toBe("alert");
           expect(drawn.textContent!.trim()).toBe(said);
-          const box = drawn.shadowRoot!.querySelector("wt-banner")!.getBoundingClientRect();
+          const box = drawn.getBoundingClientRect();
           expect(box.width).toBeGreaterThan(0);
           expect(box.left).toBeGreaterThanOrEqual(0);
           expect(box.right).toBeLessThanOrEqual(width);

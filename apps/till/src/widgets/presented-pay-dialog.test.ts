@@ -16,6 +16,8 @@ import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { refusalText } from "./pay-refusal.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import "./presented-pay-dialog.js";
 import {
   SECOND_READER,
@@ -1401,11 +1403,15 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
   /** What the red line says, as a person reads it. */
   const line = (el: TillPresentedPayDialog) =>
     text(actions(el).shadowRoot!.querySelector('[role="alert"]'));
-  /** How the red box lays out its words: one message, of any number of sentences, is `sentence`. */
-  const layout = async (el: TillPresentedPayDialog) => {
-    const box = actions(el).shadowRoot!.querySelector("till-foot-refusal")!;
-    await box.updateComplete;
-    return box.shadowRoot!.querySelector("wt-banner")!.getAttribute("holds");
+  /** Whether the red line shows whole, as the shared form message, above Check again. */
+  const drawnAsLine = async (el: TillPresentedPayDialog) => {
+    const drawn = await formMessageOf(actions(el) as unknown as WtFormActions);
+    return (
+      drawn !== null &&
+      drawn.querySelector("[data-danger-icon]") !== null &&
+      text(drawn) === line(el) &&
+      drawn.getBoundingClientRect().bottom <= charge(el).getBoundingClientRect().top
+    );
   };
 
   it("says nothing of a manager until Check again has come back with no outcome, then offers both", async () => {
@@ -1417,7 +1423,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
 
     expect(line(el)).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
     expect(actions(el).error).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
-    expect(await layout(el)).toBe("sentence");
+    expect(await drawnAsLine(el)).toBe(true);
     expect(text(charge(el))).toBe(t("bill_pay.recheck"));
     expect(recovery(el)).toBeNull();
   });
@@ -1458,7 +1464,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       expect(recovery(el)).toBeNull();
       expect(line(el)).toBe(`${said()} ${t("bill_pay.manager_finalises")}`);
       expect(actions(el).error).toBe(`${said()} ${t("bill_pay.manager_finalises")}`);
-      expect(await layout(el)).toBe("sentence");
+      expect(await drawnAsLine(el)).toBe(true);
     },
   );
 
