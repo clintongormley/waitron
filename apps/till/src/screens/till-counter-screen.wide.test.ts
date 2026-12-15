@@ -821,6 +821,8 @@ describe.each([
   it("at 1280 × 640 with 256 px showing shows the dish added last whole above the foot, from the Counter's rows", async () => {
     const shows = 256;
     const store = new WorkingOrderStore();
+    // Leave room to scroll Dish 2 to the foot after the keyboard opens.
+    store.addProduct(product("starter", "Starter", "5.00"), "1");
     for (const dish of dishes) store.addMerging(dish, "1");
     // Dish 2 grows its row, high up the ticket: not the last row.
     store.addMerging(dishes[1]!, "1");

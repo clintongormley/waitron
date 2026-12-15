@@ -9,7 +9,7 @@ import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
-import { GRIP_WIDTH, OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
+import { discountQuantity, GRIP_WIDTH, OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
 
 /** How far a boxed row's content moves in from the row's end: past the box's margin and border,
@@ -448,7 +448,14 @@ export const basketStyles = [
   dishSheetStyles,
   css`
     :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box]:not([data-plain]) {
-      padding-inline-start: calc(var(--till-row-start) - ${GRIP_WIDTH});
+      --grip-inset: calc(var(--till-row-start) - ${GRIP_WIDTH});
+      padding-inline-start: var(--grip-inset);
+      --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--grip-inset));
+    }
+    :host([counter-ticket])
+      .draft-row[data-grip-box]:not([data-plain])
+      > till-bill-discount-row::before {
+      ${discountQuantity(GRIP_WIDTH, css`calc(${GRIP_WIDTH} + var(--wt-tap-min))`)}
     }
     :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box][data-draft-portion] {
       padding-inline-start: calc(var(--till-row-start) - ${GRIP_WIDTH} + var(--wt-space-5));

@@ -42,7 +42,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
     for (const width of [390, 1280]) {
       describe(`${locale} ${theme} ${width}px`, () => {
         for (const kind of ["counter", "table"] as const) {
-          it(`${kind} announces a closed zone and keeps its basket accessible`, async () => {
+          it(`${kind} keeps its basket accessible when the zone closes`, async () => {
             const previousLocale = currentLocale();
             try {
               setLocale(locale);
@@ -79,11 +79,14 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                       theme,
                     );
               const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-zone-closed]");
-              expect(notice?.textContent?.trim()).toBe(
-                locale === "en-GB" ? "Terrace is closed." : "Terrace está cerrada.",
-              );
-              expect(notice!.getAttribute("role")).toBe("status");
-              expect(notice!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+              if (kind === "counter") expect(notice).toBeNull();
+              else {
+                expect(notice?.textContent?.trim()).toBe(
+                  locale === "en-GB" ? "Terrace is closed." : "Terrace está cerrada.",
+                );
+                expect(notice!.getAttribute("role")).toBe("status");
+                expect(notice!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+              }
               expect(el.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
               expect(store.lines.map((line) => [line.product.id, line.quantity])).toEqual([
                 ["coffee", "2"],
@@ -97,7 +100,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
               await page.viewport(1280, 768);
             }
           });
-          it(`${kind} announces the closed department and keeps a readable basket`, async () => {
+          it(`${kind} keeps a readable basket when the department closes`, async () => {
             const previousLocale = currentLocale();
             try {
               setLocale(locale);
@@ -134,10 +137,9 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                     );
               const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-service-closed]");
               if (
-                kind === "table" &&
+                kind === "counter" ||
                 el.shadowRoot!.querySelector(".ordering.side-by-side") === null
               ) {
-                // The phone's menu sheet leaves it to the menu box.
                 expect(notice).toBeNull();
               } else {
                 expect(notice!.textContent!.trim()).toBe(

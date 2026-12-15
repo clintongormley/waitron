@@ -118,7 +118,9 @@ async function discounted(width: number, round: boolean, unit?: string) {
   const open = async (index: number) => {
     rows()[index]!.querySelector<HTMLElement>("[data-draft-row]")!.click();
     await settled();
-    expect(rows()[index]!.hasAttribute("data-open")).toBe(true);
+    expect(rows()[index]!.querySelector("[data-draft-dish-sheet]")!.hasAttribute("data-open")).toBe(
+      true,
+    );
   };
   return { starts, open };
 }
