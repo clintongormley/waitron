@@ -6,16 +6,14 @@ import type { TillProduct } from "../api/menu-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { sentCurrent, sentDish } from "../../test/sent-row-fixtures.js";
-import { actionSheetPart, endSlide, frames } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, menuOpen, mountWidget, openUnsentMore } from "./test-helpers.js";
+import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, menuOpen, mountWidget, openCounterDish } from "./test-helpers.js";
 import { sentDishSheet } from "./sent-dish-sheet.js";
 import type { TillSentOrders } from "./sent-orders.js";
-import type { StoredLines, TillBasket } from "./basket.js";
+import type { StoredLines } from "./basket.js";
 import "./basket.js";
+import "../screens/till-counter-screen.js";
 import "./sent-orders.js";
-
-// A saved dish not yet sent, opened on the Counter: its ⋮ sheet says what the opened row says about
-// the dish's allergens, and draws its last choice as the sent dish's sheet draws its own.
 
 const viewport = [innerWidth, innerHeight] as const;
 beforeEach(() => setLocale("en"));
@@ -121,7 +119,7 @@ const cheeseLine: TabLine = {
   unitPriceGross: "1.00",
 };
 
-async function openedRow(
+async function openedSheet(
   allergens: TillProduct["allergens"],
   cheesePerDish = 0,
   dishes: readonly [TabLine, ...TabLine[]] = [listed],
@@ -171,24 +169,7 @@ async function openedRow(
         ])
       : dishes,
   };
-  const { el } = await mountWidget<TillBasket>("till-basket", {
-    store,
-    storedLines,
-    counterTicket: true,
-    compactRows: true,
-  });
-  el.openedLine = store.lines[0]!;
-  await el.updateComplete;
-  return el.shadowRoot!.querySelector<HTMLElement>(".draft-row[data-open]")!;
-}
-
-async function openedSheet(
-  allergens: TillProduct["allergens"],
-  cheesePerDish = 0,
-  dishes: readonly [TabLine, ...TabLine[]] = [listed],
-) {
-  const row = await openedRow(allergens, cheesePerDish, dishes);
-  return { row, more: await openUnsentMore(row) };
+  return openCounterDish({ store, storedLines });
 }
 
 const facts = (more: Element) => more.querySelector("[data-sent-facts]")!;
@@ -201,54 +182,60 @@ const chips = (node: Element) =>
     ),
   );
 
-it("keeps a parked dish's ⋮ sheet as it was while it slides away", async () => {
-  const { more } = await openedSheet({ gluten: { kinds: ["wheat"] } });
+it("keeps a parked dish's sheet as it was while it slides away", async () => {
+  const { basket, controls } = await openedSheet({ gluten: { kinds: ["wheat"] } });
+  const more =
+    basket.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-draft-dish-sheet]",
+    )!;
   const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-  const text = said(more);
+  await slidIn(actionSheetPart(popup));
+  const text = said(controls);
   more.style.setProperty("--wt-duration-move", "9s");
   more.hide();
   await more.updateComplete;
   await frames(2);
   expect(popup.matches(":popover-open")).toBe(true);
   expect(popup.hasAttribute("data-leaving")).toBe(true);
-  expect(said(more)).toBe(text);
+  expect(controls.isConnected).toBe(true);
+  expect(said(controls)).toBe(text);
   await endSlide(popup, actionSheetPart(popup));
   expect(popup.matches(":popover-open")).toBe(false);
+  expect(controls.isConnected).toBe(false);
 });
 
-it("names a parked dish's allergens in its ⋮ sheet, as its opened row does", async () => {
-  const { more } = await openedSheet({ gluten: { kinds: ["wheat"] } });
+it("names a parked dish's allergens in its sheet", async () => {
+  const { controls: more } = await openedSheet({ gluten: { kinds: ["wheat"] } });
   expect(chips(more)).toEqual(["Cereals containing gluten (Wheat)"]);
 });
 
-it("names the allergens an extra adds in the parked dish's ⋮ sheet, as its opened row does", async () => {
-  const { row, more } = await openedSheet({ gluten: { kinds: ["wheat"] } }, 1);
-  expect(said(row)).toContain("Milk");
+it("names the allergens an extra adds in the parked dish's sheet", async () => {
+  const { controls: more } = await openedSheet({ gluten: { kinds: ["wheat"] } }, 1);
   expect(chips(more)).toEqual(["Cereals containing gluten (Wheat)", "Milk"]);
   expect(said(facts(more))).toBe("Cheese");
 });
 
-it("shows the extra count per dish in More for two matching parked dishes", async () => {
-  const { more } = await openedSheet({}, 2, [listed, { ...listed, id: "l-3", lineNo: 3 }]);
+it("shows the extra count per dish in the sheet for two matching parked dishes", async () => {
+  const { controls: more } = await openedSheet({}, 2, [
+    listed,
+    { ...listed, id: "l-3", lineNo: 3 },
+  ]);
   expect(said(facts(more))).toBe("2 × Cheese");
 });
 
-it("says a parked dish's allergens are not yet reviewed in its ⋮ sheet, as its opened row does", async () => {
-  const { row, more } = await openedSheet(null);
-  expect(said(row)).toContain(t("product_info.not_reviewed"));
+it("says a parked dish's allergens are not yet reviewed in its sheet", async () => {
+  const { controls: more } = await openedSheet(null);
   expect(said(facts(more))).toContain(t("product_info.not_reviewed"));
   expect(chips(more)).toEqual([]);
 });
 
-it("says a parked dish's allergens are not yet reviewed in its ⋮ sheet, as its opened row does, even where its bill listing names some", async () => {
-  const { row, more } = await openedSheet(null, 0, [
+it("says a parked dish's allergens are not yet reviewed in its sheet, even where its bill listing names some", async () => {
+  const { controls: more } = await openedSheet(null, 0, [
     {
       ...listed,
       nutrition: { allergens: { gluten: {}, sulphites: {} }, dietaryDeclarations: ["no_meat"] },
     },
   ]);
-  expect(said(row)).toContain(t("product_info.not_reviewed"));
-  expect(row.querySelector('wt-icon[name^="allergen-"], wt-icon[name^="diet-"]')).toBeNull();
   expect(said(facts(more))).toContain(t("product_info.not_reviewed"));
   expect(chips(more)).toEqual([]);
 });
@@ -304,36 +291,6 @@ async function tapOpen(more: More): Promise<void> {
   await more.updateComplete;
 }
 
-/** The last choice in an opened sent dish's ⋮ sheet on the table screen's panel. */
-async function sentLastChoice(): Promise<HTMLElement> {
-  const more = await sentMore();
-  await tapOpen(more);
-  return [...more.querySelectorAll<HTMLElement>("[data-row-choice]")].at(-1)!;
-}
-
-const bottomLine = (choice: HTMLElement) => {
-  const style = getComputedStyle(choice);
-  return { width: style.borderBottomWidth, style: style.borderBottomStyle };
-};
-
-it.each([
-  [390, 844],
-  [1024, 768],
-])(
-  "at %i wide leaves out the line under the ⋮ sheet's last choice, as the sent dish's sheet does",
-  async (width, height) => {
-    await page.viewport(width, height);
-    const sent = bottomLine(await sentLastChoice());
-    const { more } = await openedSheet(null);
-    const unsent = [...more.querySelectorAll<HTMLElement>("[data-row-choice]")].at(-1)!;
-    expect(unsent.hasAttribute("data-comp-line")).toBe(true);
-    expect(bottomLine(unsent)).toEqual(sent);
-    expect(
-      unsent.assignedSlot!.assignedSlot!.parentElement!.hasAttribute("data-ends-in-line"),
-    ).toBe(true);
-  },
-);
-
 /** The element holding focus, through every shadow root. */
 function focused(): Element | null {
   let at = document.activeElement;
@@ -345,19 +302,16 @@ function focused(): Element | null {
 const sheetOf = (more: Element) =>
   more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("[part=sheet]")!;
 
-const counterMore = async () =>
-  (await openedRow({ gluten: { kinds: ["wheat"] } })).querySelector<More>("[data-unsent-more]")!;
-
-it.each([
-  ["the table screen's sent dish", sentMore],
-  ["the Counter's parked dish", counterMore],
-])(
-  "opens %s's ⋮ sheet with focus on the sheet itself, not on a control in the dish's facts, then Tab reaches that control",
-  async (_, drawn) => {
-    const more = await drawn();
-    await more.updateComplete;
-    await tapOpen(more);
-    const dishFacts = facts(more) as LitElement;
+it.each(["sent", "parked"])(
+  "focuses the %s dish sheet before Tab reaches the dish facts",
+  async (kind) => {
+    const parked =
+      kind === "parked" ? await openedSheet({ gluten: { kinds: ["wheat"] } }) : undefined;
+    const more = parked
+      ? parked.basket.shadowRoot!.querySelector<More>("[data-draft-dish-sheet]")!
+      : await sentMore();
+    if (!parked) await tapOpen(more);
+    const dishFacts = facts(parked?.controls ?? more) as LitElement;
     await dishFacts.updateComplete;
     const disclosure = dishFacts.shadowRoot!.querySelector<LitElement>("wt-disclosure")!;
     await disclosure.updateComplete;
@@ -368,6 +322,12 @@ it.each([
     expect(focused()).toBe(sheetOf(more));
     expect(sheetOf(more).getAttribute("aria-label")).toBe(more.getAttribute("sheet-label"));
     await userEvent.keyboard("{Tab}");
+    if (parked) {
+      expect(focused()).toHaveAttribute("data-step", "-1");
+      await userEvent.keyboard("{Tab}");
+      expect(focused()).toHaveAttribute("data-step", "1");
+      await userEvent.keyboard("{Tab}");
+    }
     expect(focused()).toBe(control);
   },
 );

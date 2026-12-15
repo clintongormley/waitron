@@ -676,6 +676,7 @@ holds only the actions and the link.
 In the till's `screens/order-column.ts`, pass `orderColumn` the top bar, rows and foot. The menu
 callback receives whether to hide the menu. Keep the menu mounted so you keep the search when
 you switch views. On a table, give the rows a `draft-title` heading when you supply a menu.
+The editable Counter basket draws that heading before the first unsent dish. Later rounds keep their own headings.
 On the Counter, pass `counter` with `headScrolls` and `round`, and give the heading the ID
 `counter-title`. The phone menu covers the order while the dishes and payment controls stay
 in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use
@@ -2077,7 +2078,7 @@ to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
 Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities
-from Current orders. The Counter basket and a parked dish's More sheet use each selected
+from Current orders. The Counter basket and a parked dish's sheet use each selected
 extra's count per dish. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
 that fits the column moves to the next line whole. For a folded row, include the note after the
 options. For a single row or an opened portion, draw the note on its own line with `rowNote`.
@@ -3081,22 +3082,10 @@ The heading uses the same band at every width (`table-order-screen-styles.ts`).
 
 ### A dish not yet sent (till)
 
-`unsentRowMore` (`apps/till/src/widgets/unsent-row-more.ts`) is app-owned, not a `wt-*` primitive.
-It takes the dish (`row`: name, note, nutrition, unit and extras), its bill line (`line`), each
-extra's bill line (`extraLine`), `quantity`, the formatted `price`, `choices`, and the `floor` its
-sheet stays above on a wide till (the Counter's Pay), and `place`, called as the sheet opens or
-closes, which keeps the sheet and the frost behind it to the order column. It draws nothing when
-`choices` is empty. Its ⋮ is labelled "More for {name}" (`table.sent_more`) and its sheet is titled with the quantity and name, and opens with focus on itself, as the sent dish's sheet does.
-The sheet's top is `dishFacts` from `sent-dish-sheet.ts`, the sent dish sheet's own, given no group
-or station, so it has no caption. A choice is Discount… on the dish
-only; its `act` runs when tapped and the sheet closes. `lineIds`, the dish's lines, go on the ⋮ as
-`data-comp-dish`, so on a wide till the Counter's Discount sheet opens beside the row.
-It sends no event of its own. Its holder adds `actionChoiceStyles`, then `dishSheetStyles`, and
-sets its `clear` to the dish's row once both are drawn, so a wide sheet opens beside the row. The
-Counter's opened parked row draws it through `draftRow`'s `openedEnd`, in the row's end column on
-its controls line: its trigger ends on the box's border with its focus ring inside, as an opened sent row's More alone does.
-It gives `row` and `extraLine` the allergens and diet the opened row shows, the menu's for a dish
-not yet sent, never the bill listing's, which leaves an unreviewed dish out.
+On the Counter, tap an unsent dish to open `draftDishSheet`. For a saved dish, `savedDishView`
+supplies the facts and any Discount action. Use the menu's allergen and diet information for
+the dish and its extras. The bill listing can omit an unreviewed dish's declarations.
+The row button carries the line IDs in `data-comp-dish` to position the Discount sheet beside the dish.
 
 ### The dish picker
 

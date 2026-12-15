@@ -14,8 +14,8 @@ words, type them. If your reason offers a choice, tap **Free**, **%** or **€**
 comes off. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
 as you tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
-On a parked **Counter** order, where a dish has no **Discount…** beside it, tap the dish to open its
-row, then press **More** (⋮). The sheet shows the quantity of each extra per dish. Choose **Discount…**.
+On a parked **Counter** order, tap an unsent dish and choose **Discount**.
+The sheet shows the quantity of each extra per dish.
 
 Discounts on the whole bill and set menus appear under **Discounts** at the foot of the order.
 A dish's Free, 10% or 2.00 off shows under the
@@ -1286,8 +1286,9 @@ asks **How it sells**: **Eaten in**, **Taken away** or **Chosen on the till**. W
 till**, staff choose for each order, and **Starts as** sets how a counter order begins; a table
 order starts eaten here. Orders already open keep their way when you change this.
 
-On the till, tap **Eat here** or **Take away** above the order before you send it to the kitchen
-or take a payment; after that the order keeps its way.
+At the **Counter**, choose **Eat here** or **Take away** when you press **Pay**, even for
+a drink you pour yourself. If you send the order first, choose at **Send**. Pay keeps that choice.
+At a table, choose above the order before you send it or take payment.
 A bill keeps its way when it moves to another table or department, so ring up anything to take away
 from a meal eaten here on a takeaway bill of its own.
 

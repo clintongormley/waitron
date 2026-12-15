@@ -74,7 +74,7 @@ async function openFreshCounter(
   const zone = {
     ...offers,
     defaultMenuId: "cat-default",
-    context: { ...offers.context, dining: { policy: "till_choice", startsAs: "eat_in" } },
+    context: { ...offers.context, dining: { policy: "till_choice", startsAs: dining } },
     setMenus: [{ ...copy, versionIds: ["v1"], orderable: true, newestOnSale: true }],
     menus: offers.menus.map((menu) => ({
       ...menu,
@@ -95,9 +95,6 @@ async function openFreshCounter(
   await flushCounter(el);
   await startCounterBasket(el);
   const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
-  if (dining === "takeaway") {
-    await userEvent.click(page.elementLocator(counter).getByText("Take away", { exact: true }));
-  }
   await vi.waitFor(() => expect(counter.store.dining).toBe(dining));
   await flushCounter(el);
   return { api, el, counter };
@@ -131,7 +128,7 @@ it.each([
     const oldHeight = innerHeight;
     onTestFinished(() => page.viewport(oldWidth, oldHeight));
     await page.viewport(width, height);
-    const { counter, el } = await openFreshCounter("eat_in");
+    const { counter, el, api } = await openFreshCounter("eat_in");
     await showCounterMenu(counter);
     const menu = page.elementLocator(counter);
     const folder = menu.getByRole("button", { name: /Daily menu/ });
@@ -147,7 +144,20 @@ it.each([
     ]);
     const closeMenu = counter.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]");
     if (closeMenu !== null) await userEvent.click(closeMenu);
-    await userEvent.click(menu.getByText("Take away", { exact: true }));
+    api.askSaleDeadEnds = vi.fn().mockResolvedValue({
+      sends: true,
+      needsPreparation: true,
+      numbered: true,
+      stations: [],
+      deadEnds: [],
+    });
+    await userEvent.click(counterPay(counter));
+    await userEvent.click(page.getByRole("button", { name: "Take away" }));
+    await userEvent.click(
+      el
+        .shadowRoot!.querySelector("till-late-send-dialog")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!,
+    );
     await flushCounter(el);
     expect(counter.store.dining).toBe("takeaway");
     expect(counter.store.lines[0]?.setMenuId).toBe(daily.menuId);
@@ -274,6 +284,10 @@ it.each(["fresh", "parked"])(
     if (fromPark) await expect.element(basket().getByText(extra.name)).toBeVisible();
     const id = counter.store.id;
     await userEvent.click(pay());
+    if (!fromPark) {
+      const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+      await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+    }
     await expect
       .poll(() => inDialog(el, "[data-quiet-pay-amount]")?.textContent ?? "")
       .toContain(money(amount));

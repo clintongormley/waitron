@@ -3407,7 +3407,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
     vi.fn().mockResolvedValue(offersSelling({ policy: "takeaway", startsAs: "takeaway" }));
 
   it.each([undefined, "Sam"])(
-    "a declined card leaves the switch offered on the order it saved (%s)",
+    "a declined card keeps dining open for the check on the saved order (%s)",
     async (label) => {
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({
@@ -3431,7 +3431,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
       expect(park).toHaveBeenCalledTimes(label ? 1 : 0);
       expect(c.store.persisted).toBe(true);
       expect(c.diningChoice).toBe("open");
-      expect(c.shadowRoot!.querySelector("wt-segmented-control[name='dining']")).not.toBeNull();
+      expect(c.shadowRoot!.querySelector("wt-segmented-control[name='dining']")).toBeNull();
     },
   );
 
@@ -3451,7 +3451,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
       "dining.eat_in",
     ],
   ] as const)(
-    "%s labels the order instead of offering the switch",
+    "%s keeps the saved dining choice without a label or switch",
     async (_case, policy, outcome, choice, words) => {
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({
@@ -3474,9 +3474,8 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
       expect(c.store.persisted).toBe(true);
       expect(c.diningChoice).toBe(choice);
       expect(c.shadowRoot!.querySelector("wt-segmented-control[name='dining']")).toBeNull();
-      expect(c.shadowRoot!.querySelector("[data-dining-label]")?.textContent?.trim()).toBe(
-        t(words),
-      );
+      expect(c.store.dining).toBe(words === "dining.takeaway" ? "takeaway" : "eat_in");
+      expect(c.shadowRoot!.querySelector("[data-dining-label]")).toBeNull();
     },
   );
 

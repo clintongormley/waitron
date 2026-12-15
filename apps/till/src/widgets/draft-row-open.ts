@@ -17,7 +17,8 @@ import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { menuSheetMessageStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
-import { dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
+import type { savedDishView } from "./basket-adjustment-actions.js";
+import { dishFacts as savedFacts, dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
 import { formatMoney } from "@waitron/shared";
 import { quantityText } from "./dish-format.js";
@@ -201,6 +202,7 @@ export class OpenDraftRow implements ReactiveController {
       price: string;
       step: (count: number) => void;
     },
+    saved?: ReturnType<typeof savedDishView>,
   ): TemplateResult | typeof nothing {
     if (this.line(store) !== line || this.isGroupOpen(store, line) !== (group !== undefined))
       return nothing;
@@ -290,19 +292,24 @@ export class OpenDraftRow implements ReactiveController {
             }}
           ></wt-button>`
         : nothing;
+    const subtitle = `${formatMoney(line.product.unitPrice, currentLocale())} · ${t("floor.job_not_sent")}`;
     return html`<div slot=${slot} data-draft-open=${index}>
       ${
         this.sheet
           ? html`<div data-draft-open-info>
-              ${dishFacts(line.product, {
-                name: stepped
-                  ? name
-                  : [quantityText(line.quantity), unitName(line.product), name]
-                      .filter(Boolean)
-                      .join(" "),
-                subtitle: `${formatMoney(line.product.unitPrice, currentLocale())} · ${t("floor.job_not_sent")}`,
-                control: stepper,
-              })}
+              ${
+                saved
+                  ? savedFacts(saved, { subtitle, control: stepper })
+                  : dishFacts(line.product, {
+                      name: stepped
+                        ? name
+                        : [quantityText(line.quantity), unitName(line.product), name]
+                            .filter(Boolean)
+                            .join(" "),
+                      subtitle,
+                      control: stepper,
+                    })
+              }
             </div>`
           : html`<div class="draft-open-info" data-draft-open-info>${dishFacts(line.product)}</div>
               <div class="draft-open-acts">
@@ -310,6 +317,7 @@ export class OpenDraftRow implements ReactiveController {
               </div>`
       }
       ${this.sheet ? [false, true].map((note) => this.#detailButton(note, disabled, details)) : nothing}
+      ${saved?.discount}
       ${
         this.sheet && remove?.allowed
           ? html`<button
@@ -396,7 +404,7 @@ const openedRowStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     padding: var(--wt-space-1) var(--wt-space-2) var(--wt-space-2);
-    padding-inline-end: var(--draft-open-acts-end, var(--wt-space-2));
+    padding-inline-end: var(--wt-space-2);
   }
   .draft-open-act {
     box-sizing: border-box;

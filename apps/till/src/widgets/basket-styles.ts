@@ -1,6 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { draftTitleStyles } from "../screens/draft-title.js";
 import { billNoteMenuStyles } from "./bill-note-menu.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { allergenChipStyles, dietBadgeStyles } from "./diet-badges.js";
@@ -9,7 +10,7 @@ import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
-import { OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
+import { discountQuantity, GRIP_WIDTH, OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
 
 /** How far a boxed row's content moves in from the row's end: past the box's margin and border,
@@ -26,6 +27,7 @@ export const basketStyles = [
   priceWasStyles,
   notOfferedBadgeStyles,
   billNoteMenuStyles,
+  draftTitleStyles,
   css`
     :host {
       display: block;
@@ -199,7 +201,7 @@ export const basketStyles = [
       grid-template-columns: minmax(0, 1fr) auto max-content auto auto auto;
       column-gap: var(--wt-space-2);
     }
-    :host([line-details]) .order-lines > :is(slot, wt-course-heading) {
+    :host([line-details]) .order-lines > :is(slot, wt-course-heading, .draft-title) {
       grid-column: 1 / -1;
     }
     :host([counter-round]) wt-course-heading::part(mark) {
@@ -447,6 +449,19 @@ export const basketStyles = [
   // After billNoteMenuStyles, which brings actionChoiceStyles.
   dishSheetStyles,
   css`
+    :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box]:not([data-plain]) {
+      --grip-inset: calc(var(--till-row-start) - ${GRIP_WIDTH});
+      padding-inline-start: var(--grip-inset);
+      --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--grip-inset));
+    }
+    :host([counter-ticket])
+      .draft-row[data-grip-box]:not([data-plain])
+      > till-bill-discount-row::before {
+      ${discountQuantity(GRIP_WIDTH, css`calc(${GRIP_WIDTH} + var(--wt-tap-min))`)}
+    }
+    :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box][data-draft-portion] {
+      padding-inline-start: calc(var(--till-row-start) - ${GRIP_WIDTH} + var(--wt-space-5));
+    }
     [data-draft-dish-sheet] {
       display: contents;
     }

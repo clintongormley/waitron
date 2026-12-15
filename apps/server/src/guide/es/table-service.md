@@ -15,9 +15,8 @@ el motivo pide unas palabras, escríbelas. Si el motivo ofrece varias opciones, 
 Gratis, y que no pide palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
 el botón para aplicarlo.
 
-En un pedido aparcado del **Mostrador**, si un plato no tiene **Descuento…** a su lado, tócalo para
-abrir su línea y pulsa **Más** (⋮). Las cantidades de extras de la hoja son por plato.
-Elige **Descuento…**.
+En un pedido aparcado del **Mostrador**, toca un plato sin enviar y elige **Descuento**.
+La hoja muestra la cantidad de cada extra por plato.
 
 Los descuentos en toda la cuenta y en un menú aparecen en **Descuentos**, al pie del pedido.
 El Gratis, el 10 % o los 2,00 de descuento de un plato aparecen bajo el plato.
@@ -1361,8 +1360,9 @@ pregunta **Cómo se vende**: **Para tomar aquí**, **Para llevar** o **Se elige 
 un pedido de mostrador; un pedido en mesa empieza para tomar aquí. Los pedidos ya abiertos siguen
 como estaban cuando cambias esto.
 
-En la caja, toca **Para tomar aquí** o **Para llevar** sobre el pedido antes de enviarlo a cocina
-o de cobrarlo; después, el pedido se queda como está.
+En el **Mostrador**, elige **Para tomar aquí** o **Para llevar** al pulsar **Cobrar**, incluso
+si solo sirves una bebida. Si envías el pedido primero, elige al pulsar **Enviar**. Al cobrar, la caja
+conserva esa elección. En una mesa, elige sobre el pedido antes de enviarlo o cobrarlo.
 Una cuenta se queda como está cuando pasa a otra mesa o departamento, así que cobra lo que se lleven
 de una comida tomada aquí en una cuenta para llevar aparte.
 

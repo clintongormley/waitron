@@ -286,8 +286,11 @@ for (const kind of ["counter", "table"] as const)
           screen
             .shadowRoot!.querySelector<HTMLElement>(".basket-cell")
             ?.scrollTo({ top: 0, behavior: "instant" });
-          // A narrow table's menu sheet draws no service lines; every other layout shows them.
-          if (kind === "table" && width === 390) {
+          if (kind === "counter") {
+            expect(
+              screen.shadowRoot!.querySelector("[data-service-period], [data-receipt-status]"),
+            ).toBeNull();
+          } else if (width === 390) {
             expect(screen.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
             expect(screen.shadowRoot!.querySelector(".service-period")).toBeNull();
           } else
@@ -410,6 +413,12 @@ for (const kind of ["counter", "table"] as const)
           await lineClosed;
 
           if (screen instanceof TillCounterScreen) {
+            if (strip === null) {
+              const dish = lineDetail.closest("[data-draft-dish-sheet]")!;
+              await expect.poll(() => dish.hasAttribute("data-open")).toBe(true);
+              await userEvent.keyboard("{Escape}");
+              await expect.poll(() => dish.hasAttribute("data-open")).toBe(false);
+            }
             await closeCounterMenu();
             const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
             await tender.updateComplete;

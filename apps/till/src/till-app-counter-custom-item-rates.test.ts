@@ -126,6 +126,14 @@ function checkBeforeTender(counter: TillCounterScreen, answers: boolean[]) {
   });
 }
 
+async function confirmDining(el: TillApp) {
+  await flush(el);
+  expect(ratesDialog(el)).toBeNull();
+  const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+  sheet.querySelector<HTMLElement>("[data-confirm]")!.click();
+  await flush(el);
+}
+
 async function takeAway(el: TillApp, counter: TillCounterScreen) {
   emit(counter, "dining-change", { dining: "takeaway" });
   await flush(el);
@@ -140,6 +148,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     const answers: boolean[] = [];
 
     checkBeforeTender(counter(), answers);
+    await confirmDining(el);
     const dialog = await ratesReady(el);
     expect(askedNames(dialog)).toEqual(["Birthday cake"]);
     expect(answers).toEqual([]);
@@ -150,6 +159,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     expect(counter().store.lines[0]!.custom).toEqual(cake);
 
     checkBeforeTender(counter(), answers);
+    await confirmDining(el);
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(answers).toEqual([false, true]);
     expect(ratesDialog(el)).toBeNull();
@@ -170,10 +180,12 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     const pay = tender(counter()).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
 
     pay.click();
+    await confirmDining(el);
     await cancelRates(el, await ratesReady(el));
     expect(api.parkOrder).not.toHaveBeenCalled();
 
     pay.click();
+    await confirmDining(el);
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(api.parkOrder).toHaveBeenCalledOnce();
     expect(vi.mocked(api.parkOrder).mock.calls[0]![0]).toMatchObject({
@@ -209,6 +221,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     await takeAway(el, counter());
     const answers: boolean[] = [];
     checkBeforeTender(counter(), answers);
+    await confirmDining(el);
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     emit(counter(), "dining-change", { dining: "eat_in" });
     await flush(el);
@@ -225,11 +238,13 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     const answers: boolean[] = [];
     await takeAway(el, counter());
     checkBeforeTender(counter(), answers);
+    await confirmDining(el);
     await flush(el);
     addCake(counter());
     emit(counter(), "dining-change", { dining: "eat_in" });
     await flush(el);
     checkBeforeTender(counter(), answers);
+    await confirmDining(el);
     await flush(el);
     expect(ratesDialog(el)).toBeNull();
     expect(answers).toEqual([true, true]);
@@ -269,11 +284,16 @@ describe("a takeaway basket's custom item with no rate, as it is sent", () => {
       offers: { ...tillChoice, context: { ...tillChoice.context, serviceMode: "ticket_then_pay" } },
     });
     addCake(counter());
-    await takeAway(el, counter());
     emit(counter(), "place-order");
+    await flush(el);
+    const sheet = el.shadowRoot!.querySelector("till-late-send-dialog");
+    expect(sheet).not.toBeNull();
+    sheet!.shadowRoot!.querySelectorAll<HTMLElement>("wt-choice-tile")[1]!.click();
+    await confirmDining(el);
     await chooseRates(el, await ratesReady(el), ["4.00"]);
     expect(api.parkOrder).toHaveBeenCalledOnce();
     expect(vi.mocked(api.parkOrder).mock.calls[0]![0]).toMatchObject({
+      dining: "takeaway",
       lines: [{ custom: { ...cake, takeawayRateBp: 400 }, quantity: "1", makeAt: null }],
     });
   });
@@ -616,6 +636,7 @@ describe("a rate question whose basket was replaced before staff answered", () =
     await takeAway(el, counter());
     const answers: boolean[] = [];
     checkBeforeTender(counter(), answers);
+    await confirmDining(el);
     await chooseRates(el, await replacedWhileAsked(el, counter), ["10.00"]);
     expect(answers).toEqual([false]);
     expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(1);

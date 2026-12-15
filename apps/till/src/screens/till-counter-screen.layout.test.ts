@@ -654,6 +654,8 @@ it.each([
     const el = await mountCounter(width, height);
     const basket = inShadow(el, "till-basket");
     await userEvent.click(inShadow(basket, '[data-draft-row="0"]'));
+    const dish = inShadow(basket, '[data-draft-dish-sheet="0"]');
+    await slidIn(actionSheetPart(dish.shadowRoot!));
     await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
     const picker = inShadow(basket, "till-modifier-picker");
     const menu = inShadow(basket, "wt-row-actions");
@@ -668,6 +670,9 @@ it.each([
     checkPlacement(inShadow(picker, "wt-full-screen-panel"));
     await userEvent.click(pickerCancel(picker));
     await expect.poll(() => basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
+    await expect.poll(() => dish.hasAttribute("data-open")).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => dish.hasAttribute("data-open")).toBe(false);
     const trigger = inShadow(menu, "button[part=trigger]");
     await userEvent.click(trigger);
     await slidIn(actionSheetPart(menu.shadowRoot!));
@@ -736,7 +741,11 @@ it("keeps a short dish name in one line in the upright 800 px Counter ticket", a
   await userEvent.click(inShadow(basket, '[data-draft-row="1"]'));
   const options = basket.querySelector("[data-draft-open-options]")!;
   const note = basket.querySelector("[data-draft-open-note]")!;
-  expect(options.getBoundingClientRect().top).toBe(note.getBoundingClientRect().top);
+  await slidIn(actionSheetPart(inShadow(basket, '[data-draft-dish-sheet="1"]').shadowRoot!));
+  expect(options.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    note.getBoundingClientRect().top,
+  );
+  expect(options.getBoundingClientRect().left).toBe(note.getBoundingClientRect().left);
 });
 
 it("fits the Spanish Pay amount and Send count on a wide till with Park beside them", async () => {

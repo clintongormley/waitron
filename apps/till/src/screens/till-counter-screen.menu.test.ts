@@ -96,7 +96,7 @@ describe("fixed Counter menu browser", () => {
     expect(closedMenu).not.toBeNull();
     await closedMenu!.updateComplete;
     expect(shownNames(closedMenu!, "shortcuts")).toEqual(["Salad", "Steak"]);
-    expect(el.shadowRoot!.querySelector("[data-zone-closed]")?.getAttribute("role")).toBe("status");
+    expect(el.shadowRoot!.querySelector("[data-zone-closed]")).toBeNull();
     el.service = {
       open: true,
       zoneOpen: true,

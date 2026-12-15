@@ -751,9 +751,10 @@ describe("period service at the counter", () => {
     await signIn(el);
     emit(counter(el), "counter-zone-selected", { zoneId: "zone-terraza" });
     await flush(el);
-    expect(
-      counter(el).shadowRoot!.querySelector("[data-service-closed]")?.textContent?.trim(),
-    ).toBe("Deli is closed: no period is running");
+    expect(menuBoxName(counter(el).shadowRoot!.querySelector("till-menu-switcher")!)).toBe(
+      "No menu on",
+    );
+    expect(counter(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
   });
 
   it("shows a failed offers read without claiming the department is closed", async () => {
@@ -813,9 +814,7 @@ describe("period service at the counter", () => {
     add(el, BREAKFAST);
     await flush(el);
     const screen = counter(el);
-    expect(screen.shadowRoot!.querySelector("[data-service-closed]")?.textContent?.trim()).toBe(
-      "Restaurant is closed: no period is running",
-    );
+    expect(menuBoxName(screen.shadowRoot!.querySelector("till-menu-switcher")!)).toBe("No menu on");
     const grid = screen;
     expect(grid.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(grid.shadowRoot!.querySelector("till-basket")).not.toBeNull();
@@ -851,13 +850,13 @@ describe("period service at the counter", () => {
       defaultMenuId: null,
     });
     await poll(el);
-    expect(counter(el).shadowRoot!.querySelector("[data-service-closed]")).not.toBeNull();
+    expect(counter(el).service?.open).toBe(false);
     expect(counter(el).store.lineCount).toBe(1);
     expect(selected(el)).toBe("desayunos");
     api.listZoneOffers.mockResolvedValue(BAR_OFFERS);
     api.menuState.mockResolvedValue(state([BREAKFAST, LUNCH], "desayunos"));
     await poll(el);
-    expect(counter(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+    expect(counter(el).service?.open).toBe(true);
     expect(selected(el)).toBe("desayunos");
     expect(counter(el).store.lines.map((line) => [line.product.productId, line.quantity])).toEqual([
       ["Tostada", "1"],
@@ -966,9 +965,8 @@ describe("period service at the counter", () => {
       ]),
     ).toEqual([["Tostada", "1", "3.00"]]);
     expect(el.shadowRoot!.querySelector("till-basket-refresh")).toBeNull();
-    expect(
-      counter(el).shadowRoot!.querySelector("[data-service-period]")?.textContent?.trim(),
-    ).toBe("Open");
+    expect(counter(el).service?.open).toBe(true);
+    expect(counter(el).shadowRoot!.querySelector("[data-service-period]")).toBeNull();
   });
 });
 

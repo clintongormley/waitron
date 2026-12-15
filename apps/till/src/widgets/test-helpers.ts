@@ -113,15 +113,24 @@ export async function expectSlidesAway(host: HTMLElement): Promise<void> {
   expect(host.isConnected).toBe(false);
 }
 
-/** Opens the ⋮ of the opened saved row inside `row`, whose sheet holds its Discount…. */
-export async function openUnsentMore(row: ParentNode) {
-  const more = row.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-unsent-more]")!;
-  await more.updateComplete;
-  if (!menuOpen(more))
-    more.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
-  await more.updateComplete;
-  if (framesRun()) await slidIn(actionSheetPart(more.shadowRoot!));
-  return more;
+export async function openCounterDish(
+  props: Pick<HTMLElementTagNameMap["till-counter-screen"], "store" | "storedLines"> &
+    Partial<Pick<HTMLElementTagNameMap["till-counter-screen"], "discounts">>,
+  index = 0,
+) {
+  await import("../screens/till-counter-screen.js");
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-counter-screen"]>(
+    "till-counter-screen",
+    props,
+  );
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+  await userEvent.click(
+    basket.shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!,
+  );
+  const controls = basket.querySelector<HTMLElement>(`[data-draft-open="${index}"]`)!;
+  expect(controls).toBeVisible();
+  return { screen: el, basket, controls };
 }
 
 export async function showCounterMenu(screen: HTMLElement): Promise<void> {

@@ -4,7 +4,7 @@ import type { TillModifierPicker } from "./modifier-picker.js";
 import { formatMoney } from "@waitron/shared";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, openUnsentMore, tokenLength } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openCounterDish, tokenLength } from "./test-helpers.js";
 import "./basket.js";
 import type { StoredLines, TillBasket } from "./basket.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -115,7 +115,7 @@ const within = (el: TillBasket, index: number | string, attribute: string) =>
 const all = (el: TillBasket, selector: string) =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>(selector)].length;
 
-function adjustments(el: TillBasket): AdjustDetail[] {
+function adjustments(el: HTMLElement): AdjustDetail[] {
   const heard: AdjustDetail[] = [];
   el.addEventListener("adjust", (event) => heard.push((event as CustomEvent<AdjustDetail>).detail));
   return heard;
@@ -394,7 +394,6 @@ describe("till-basket: a stored counter order", () => {
     const compact = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row")];
     expect(compact.length).toBeGreaterThan(0);
     expect(all(el, "[data-cancel-dish]")).toBe(_case === "while its order is edited" ? 1 : 0);
-    const heard = adjustments(el);
     const opened: HTMLElement[] = [];
     for (const line of [...el.store.lines]) {
       el.openedLine = line;
@@ -402,18 +401,13 @@ describe("till-basket: a stored counter order", () => {
       const row = el.shadowRoot!.querySelector<HTMLElement>(".order-lines > .draft-row[data-open]");
       if (row === null) continue;
       opened.push(row);
-      if (row.querySelector("[data-unsent-more]") !== null) await openUnsentMore(row);
       expect(row.querySelector("[data-cancel-dish]")).toBeNull();
-      for (const control of row.querySelectorAll<HTMLElement>("button, wt-button")) control.click();
     }
     expect(opened.length).toBeGreaterThan(0);
-    expect(heard.map((detail) => detail.kind)).not.toContain("cancel");
-    if (_case === "while its order is edited")
-      expect(heard.map((detail) => detail.kind)).toContain("comp");
     expect(compact.filter((row) => row.querySelector("[data-cancel-dish]") !== null)).toEqual([]);
   });
 
-  it("offers Discount… on a saved compact row of the Counter's basket only while that row is opened", async () => {
+  it("offers Discount on a saved compact row of the Counter's basket only while that row is opened", async () => {
     const store = storedOrder();
     const { el } = await mountWidget<TillBasket>("till-basket", {
       store,
@@ -433,33 +427,21 @@ describe("till-basket: a stored counter order", () => {
     expect(full.querySelectorAll("[data-comp-line]")).toHaveLength(1);
     expect(all(el, "[data-discount-bill]")).toBe(1);
 
-    el.openedLine = store.lines[2]!;
-    await el.updateComplete;
-    await openUnsentMore(compact()[1]!);
-    const offered = compact().map((row) => ({
-      opened: row.hasAttribute("data-open"),
-      dish: row.querySelectorAll("[data-comp-line]").length,
-      choices: row.querySelectorAll("[data-row-choice]").length,
-    }));
-    expect(offered).toEqual([
-      { opened: false, dish: 0, choices: 0 },
-      { opened: true, dish: 1, choices: 1 },
-    ]);
-    expect(compact()[1]!.querySelector("[data-comp-line]")!.getAttribute("aria-label")).toBe(
-      `${t("comp.title")} · Hamburguesa`,
-    );
-    const heard = adjustments(el);
-    compact()[1]!.querySelector<HTMLElement>("[data-comp-line]")!.click();
+    const { screen, basket, controls } = await openCounterDish({ store, storedLines: stored }, 2);
+    expect(basket.querySelectorAll("[data-comp-line]")).toHaveLength(1);
+    expect(controls.querySelector("[data-cancel-dish]")).toBeNull();
+    const discount = controls.querySelector<HTMLElement>("[data-comp-line]")!;
+    expect(discount.getAttribute("aria-label")).toBe("Discount · Hamburguesa");
+    const heard = adjustments(screen);
+    discount.click();
     expect(
       heard.map(({ kind, target }) => ({ kind, extras: target.extras?.map((one) => one.lineId) })),
     ).toEqual([{ kind: "comp", extras: ["l-4"] }]);
 
-    el.openedLine = undefined;
-    await el.updateComplete;
-    expect(compact().map((row) => offers(row).length)).toEqual([0, 0]);
+    await expect.poll(() => basket.querySelector("[data-comp-line]")).toBeNull();
   });
 
-  it("keeps the bill's discount and a full row's Discount… 16 px in from the Counter basket's end, and an opened row's ⋮ ending on its frame, its dots and ring inside, its tap area reaching the row's end", async () => {
+  it("keeps the bill's discount and a full row's Discount… 16 px in from the Counter basket's end", async () => {
     const store = storedOrder();
     const { el } = await mountWidget<TillBasket>("till-basket", {
       store,
@@ -476,36 +458,6 @@ describe("till-basket: a stored counter order", () => {
     expect(inset("[data-discount-bill]"), "the bill's").toBe(space4);
     expect(inset(".order-lines > .entry:not(.draft-row) [data-comp-line]"), "a full row's").toBe(
       space4,
-    );
-    el.openedLine = store.lines[2]!;
-    await el.updateComplete;
-    const row = el.shadowRoot!.querySelector<HTMLElement>(".draft-row[data-open]")!;
-    const more = row.querySelector("[data-unsent-more]")!;
-    expect(more, "an opened compact row's").not.toBeNull();
-    const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
-    const frameInside =
-      row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).borderRightWidth);
-    expect(trigger.getBoundingClientRect().right, "on its own box's frame").toBeCloseTo(
-      frameInside,
-      0,
-    );
-    expect(
-      trigger.querySelector("wt-icon")!.getBoundingClientRect().right,
-      "its dots",
-    ).toBeLessThanOrEqual(frameInside + 0.5);
-    const middle =
-      (trigger.getBoundingClientRect().top + trigger.getBoundingClientRect().bottom) / 2;
-    expect(el.shadowRoot!.elementFromPoint(el.getBoundingClientRect().right - 1, middle)).toBe(
-      more,
-    );
-    trigger.focus();
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
-    expect(trigger.matches(":focus-visible")).toBe(true);
-    const ring = getComputedStyle(trigger);
-    const reach = parseFloat(ring.outlineOffset) + parseFloat(ring.outlineWidth);
-    expect(frameInside - (trigger.getBoundingClientRect().right + reach), "its ring").toBeCloseTo(
-      tokenLength(el.shadowRoot!, "--wt-space-1"),
-      0,
     );
   });
 

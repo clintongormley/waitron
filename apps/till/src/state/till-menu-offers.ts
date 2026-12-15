@@ -91,7 +91,6 @@ interface TillMenuOffersHost {
   setBasketRefresh(value: BasketRefreshDialogState | undefined): void;
   setProducts(value: TillProduct[]): void;
   setTableProducts(value: TillProduct[]): void;
-  setCounterDepartmentName(value: string): void;
   setTableDepartmentName(value: string): void;
   setBasketHeld(value: boolean): void;
   setBasketStale(value: boolean): void;
@@ -288,7 +287,6 @@ export class TillMenuOffers {
         ? (zoneOffers.menus.find((menu) => menu.isDefault)?.id ?? null)
         : zoneOffers.defaultMenuId;
     this.host.setCounterService(loaded ? zoneOffers.service : null);
-    this.host.setCounterDepartmentName(loaded ? (zoneOffers.context?.departmentName ?? "") : "");
     if (loaded && zoneOffers.context !== undefined)
       this.host.store().setDiningStart(zoneOffers.context.dining ?? null);
     if (loaded) this.#refreshCounterDeclarations();

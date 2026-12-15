@@ -66,6 +66,7 @@ export function orderColumn(column: OrderColumn) {
                   ?data-head-scrolls=${counter?.headScrolls}
                   ?data-counter-round=${counter?.round}
                   ?inert=${covered}
+                  tabindex=${counter && columns ? 0 : nothing}
                   data-draft-pane
                   aria-labelledby=${counter ? "counter-title" : "draft-title"}
                   ?hidden=${covered && !counter}

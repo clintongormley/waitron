@@ -7,7 +7,6 @@ import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { orderColumnShared, orderColumnStyles } from "./order-column-styles.js";
 import { refusalRoomStyles } from "../widgets/refusal-box.js";
-import { receiptStatusStyles } from "../widgets/service-period.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 import {
   ORDER_END,
@@ -26,7 +25,6 @@ export const counterScreenStyles = [
   tableMenuSheetStyles,
   menuTileStyles,
   customItemTileStyles,
-  receiptStatusStyles,
   refusalRoomStyles,
   orderNumberStyles,
   orderColumnStyles,
@@ -47,6 +45,7 @@ export const counterScreenStyles = [
       padding: 0 var(--wt-screen-edge, 0px);
     }
 
+    :host([data-live-ticket]:not([wide])),
     :host([data-counter-floor]) {
       padding-inline: 0;
     }
@@ -64,11 +63,6 @@ export const counterScreenStyles = [
       padding: var(--wt-space-4);
       flex: 1;
       min-height: 0;
-    }
-
-    .dining,
-    [data-dining-label] {
-      margin: var(--wt-space-2);
     }
 
     .sale-grid:not(.screen) {
@@ -117,6 +111,7 @@ export const counterScreenStyles = [
       grid-row: 1 / -1;
       overflow: hidden;
     }
+    :host(:not([wide])) .basket-cell[data-draft-pane],
     .basket-cell[data-counter-round],
     .basket-cell[data-counter-round] .total-cell {
       background: var(--wt-color-bg);
@@ -136,17 +131,6 @@ export const counterScreenStyles = [
       font-size: clamp(var(--wt-font-size-sm), 3.5cqi, var(--wt-font-size-lg));
       white-space: normal;
       overflow-wrap: anywhere;
-    }
-    [slot="counter-status"] > p {
-      color: var(--wt-color-text-muted);
-    }
-    [slot="counter-status"] > p,
-    [data-receipt-status] {
-      margin: 0;
-      font-size: var(--wt-font-size-sm);
-      font-weight: var(--wt-font-weight-normal);
-      display: block;
-      padding: var(--wt-space-1) var(--wt-space-3);
     }
     .total-cell,
     .payment-cell {

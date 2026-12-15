@@ -10,6 +10,7 @@ import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { draftTitle } from "../screens/draft-title.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import { discountedRowControl } from "./basket-discount-focus.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
@@ -51,7 +52,6 @@ import {
   basketBillAdjust,
   basketExtraActions,
   basketLineActions,
-  basketSavedRowMore,
   emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
@@ -169,8 +169,7 @@ export class TillBasket extends LitElement {
     );
   }
 
-  /** The Discount… drawn for the dish or the row of portions holding any of `lineIds`, or the ⋮
-   * whose sheet holds it. */
+  /** The discount button or dish row used to position the Discount sheet. */
   compControl(lineIds: readonly string[]): HTMLElement | null {
     const selector = lineIds.map((id) => `[data-comp-dish~="${CSS.escape(id)}"]`).join(",");
     return selector === "" ? null : this.renderRoot.querySelector<HTMLElement>(selector);
@@ -209,7 +208,7 @@ export class TillBasket extends LitElement {
     return stationMove(
       line,
       adjustableListing(this.store, this.stationMoveLines, this.orderInFlight),
-      () => this.#lineName(line),
+      () => lineProductName(line.product),
     );
   }
 
@@ -380,10 +379,6 @@ export class TillBasket extends LitElement {
       : nothing;
   }
 
-  #lineName(line: OrderLine): string {
-    return lineProductName(line.product);
-  }
-
   #answers(line: OrderLine): string[] {
     return optionAnswers(line.optionSnapshots, { reads: "staff" });
   }
@@ -454,14 +449,6 @@ export class TillBasket extends LitElement {
   /** An addition made while `revealAdded` is off counts as seen, so turning it on later (a phone
    * switching to Order) leaves the list at its top rather than scrolling to that dish. */
   override updated(): void {
-    // Drawn with its row, an opened dish's ⋮ can find that row only once both are on the page.
-    if (this.openedLine !== undefined) {
-      const more =
-        this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          "[data-unsent-more]",
-        );
-      if (more) more.clear = more.closest(".entry");
-    }
     const store = this.store;
     const sheet = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
       "wt-row-actions[data-draft-dish-sheet][data-open]",
@@ -503,7 +490,6 @@ export class TillBasket extends LitElement {
 
   @property({ type: Boolean }) hideKitchenNote = false;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
-  @property({ attribute: false }) readSheetFloor?: () => Element | null;
 
   readonly placeOrderPanels = () => {
     const insets = this.readOrderSheetInsets?.();
@@ -541,23 +527,6 @@ export class TillBasket extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  #savedRowMore(line: OrderLine, index: number, listed: TabLine, listing: StoredLines) {
-    return basketSavedRowMore(
-      this,
-      this.#lineName(line),
-      (id) => (id === undefined ? undefined : this.#listedById.get(id)),
-      line,
-      index,
-      listed,
-      (extra) => this.#listedExtra(listed, extra),
-      listing,
-      this.discounts?.discounts ?? [],
-      draftLinePrice(line, this.placedPrice),
-      this.readSheetFloor?.() ?? null,
-      { dish: unsentNutrition(line), extra: (extra) => this.#extraOwnNutrition(line, extra) },
-    );
-  }
-
   override render() {
     const store = this.store;
     const lines = store.lines;
@@ -580,20 +549,20 @@ export class TillBasket extends LitElement {
         : nothing;
     const beforeLines = this.counterTicket
       ? html`${orderTopBar({
-            inert: false,
-            backLabel: this.counterBack ? this.counterName || t("counter.floor_back") : null,
-            backDisabled: this.orderInFlight,
-            back: this.counterBack,
-            title: html`<slot name="counter-title" slot="title"></slot>`,
-            actions: html`<div slot="action">${noteMenu}</div>`,
-          })} <slot name="counter-status"></slot>`
+          inert: false,
+          backLabel: this.counterBack ? this.counterName || t("counter.floor_back") : null,
+          backDisabled: this.orderInFlight,
+          back: this.counterBack,
+          title: html`<slot name="counter-title" slot="title"></slot>`,
+          actions: html`<div slot="action">${noteMenu}</div>`,
+        })}`
       : billLabel
         ? noteMenu
         : kitchenNote;
     const afterLines = billLabel ? kitchenNote : nothing;
     if (lines.length === 0) {
-      return html`${beforeLines} ${this.#pausedNote()} ${emptyReadMessage(t("basket.empty"))}
-      ${afterLines}`;
+      return html`${beforeLines} ${this.#pausedNote()}
+      ${this.counterTicket ? nothing : emptyReadMessage(t("basket.empty"))} ${afterLines}`;
     }
     // The owner of `lineIndexes` hears of a change after this basket does, so a place the store no
     // longer has is skipped until it catches up.
@@ -631,7 +600,11 @@ export class TillBasket extends LitElement {
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
         ${sentRows.length === 0 || this.counterRound ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
         ${ordered.map(({ line, index, listed, sent, counterSent }, position) => {
-          const heading = this.counterRound ? counterRoundHeading(ordered, position) : nothing;
+          const heading = this.counterRound
+            ? counterRoundHeading(ordered, position)
+            : this.counterTicket && !this.readOnly && position === sentRows.length
+              ? draftTitle("order")
+              : nothing;
           const portion = this.draftPortionRows?.get(index);
           if (portion === "folded") return html`${heading}<slot name=${`before-${index}`}></slot>`;
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
@@ -656,18 +629,23 @@ export class TillBasket extends LitElement {
                       product: { ...line.product, unitPrice: previousUnit },
                     }),
               sent: compactSent,
+              discountIds:
+                this.draftDishSheets && adjustable && listed && !compactSent
+                  ? (line.portionLineIds ?? [listed.id])
+                  : undefined,
               portion,
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
               lastAdded: this.selectingLines === undefined && this.store.lastAdded === line,
               opened: this.openedLine === line,
-              sheet: this.draftDishSheets ? { place: this.placeOrderPanels } : undefined,
+              sheet:
+                this.draftDishSheets && !compactSent ? { place: this.placeOrderPanels } : undefined,
               dragging: this.draggedLines?.includes(line) ?? false,
               selecting: this.selectingLines !== undefined,
               gripBox: this.gripBoxes,
               ticked: this.selectingLines?.includes(line) ?? false,
-              plain: this.counterTicket,
+              plain: this.counterTicket && (compactSent || !this.gripBoxes),
               disabled: this.#rowBlocked(),
               discounts:
                 this.discounts === null
@@ -678,10 +656,6 @@ export class TillBasket extends LitElement {
                       compactSent,
                       [...discountIds.unclaimed, ...discountIds.extras.flat()],
                     ),
-              openedEnd:
-                adjustable !== null && listed !== undefined && this.openedLine === line
-                  ? this.#savedRowMore(line, index, listed, adjustable)
-                  : nothing,
               // A click can arrive before a lock or send has redrawn the row disabled.
               open: () => {
                 if (this.#rowBlocked()) return;
@@ -701,7 +675,7 @@ export class TillBasket extends LitElement {
             ended: ended !== undefined,
             setMenuPrice,
             ungroupedSetMenuPrice: () => this.ungroupedSetMenuPrice?.(line),
-            name: this.#lineName(line),
+            name: lineProductName(line.product),
             nutrition: this.#nutrition(line),
             answers: this.#answers(line),
             extraOwnNutrition: (extra) => this.#extraOwnNutrition(line, extra),
@@ -775,7 +749,7 @@ export class TillBasket extends LitElement {
                       id === undefined ? undefined : this.#listedById.get(id),
                     )!,
                     this.storedLines!,
-                    this.#lineName(line),
+                    lineProductName(line.product),
                   ),
                 );
               else if (
@@ -914,7 +888,7 @@ export class TillBasket extends LitElement {
   ) {
     return basketLineActions(
       this,
-      this.#lineName(line),
+      lineProductName(line.product),
       (id) => (id === undefined ? undefined : this.#listedById.get(id)),
       this.lineDetails,
       line,
@@ -936,7 +910,7 @@ export class TillBasket extends LitElement {
   ) {
     return basketExtraActions(
       this,
-      this.#lineName(line),
+      lineProductName(line.product),
       (id) => (id === undefined ? undefined : this.#listedById.get(id)),
       line,
       extra,

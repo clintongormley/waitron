@@ -72,6 +72,11 @@ for (const kind of ["counter", "table"] as const) {
         await resizeTestWindow(1280);
         await resized(el as TillTableOrderScreen);
       }
+      if (kind === "counter") {
+        expect(el.shadowRoot!.querySelector("[data-service-period], till-keep-open")).toBeNull();
+        expect(el.service?.keepOpen?.endsAt).toBe("14:00");
+        return;
+      }
       const line = el.shadowRoot!.querySelector("[data-service-period]")!;
       expect(line.matches('p[role="status"]')).toBe(true);
       expect(line.textContent!.trim()).toBe(want);
@@ -88,7 +93,7 @@ for (const kind of ["counter", "table"] as const) {
         keepOpen: { ...subject, running: false },
       });
       const notice = el.shadowRoot!.querySelector("[data-service-closed]");
-      if (kind === "table" && el.shadowRoot!.querySelector(".ordering.side-by-side") === null) {
+      if (kind === "counter" || el.shadowRoot!.querySelector(".ordering.side-by-side") === null) {
         // The phone's menu sheet leaves it to the menu box.
         expect(notice).toBeNull();
         const switcher = el.shadowRoot!.querySelector("till-menu-switcher")!;

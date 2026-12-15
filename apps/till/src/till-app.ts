@@ -1499,7 +1499,6 @@ export class TillApp extends LitElement {
   @state() private tableMenus: TillZoneMenu[] = [];
   @state() private counterService: MenuStateAnswer["service"] | null = null;
   @state() private tableService: MenuStateAnswer["service"] | null = null;
-  @state() private counterDepartmentName = "";
   @state() private tableDepartmentName = "";
   #counterSetMenuBill?: CounterSetMenuBill;
 
@@ -1864,7 +1863,6 @@ export class TillApp extends LitElement {
     setBasketRefresh: (value) => (this.basketRefresh = value),
     setProducts: (value) => (this.products = value),
     setTableProducts: (value) => (this.tableProducts = value),
-    setCounterDepartmentName: (value) => (this.counterDepartmentName = value),
     setTableDepartmentName: (value) => (this.tableDepartmentName = value),
     setBasketHeld: (value) => (this.basketHeld = value),
     setBasketStale: (value) => (this.basketStale = value),
@@ -10846,8 +10844,6 @@ export class TillApp extends LitElement {
         .products=${this.products}
         .menus=${this.menus}
         .service=${this.counterService}
-        .departmentName=${this.counterDepartmentName}
-        .receiptEquipment=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved}
         .zoneName=${(this.deviceZoneSelection?.zones ?? this.profileServiceZones).find((zone) => zone.id === this.counterServiceZoneId)?.name ?? ""}
         .selectedMenuId=${this.selectedMenuId}
         .menuSelectionRequired=${true}
