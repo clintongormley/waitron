@@ -1,7 +1,8 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
-import { es } from "../i18n/strings.js";
+import { es, regionalDashboardCatalogues } from "../i18n/strings.js";
+import { alertMessage } from "../i18n/alerts.js";
 import { NavigationGuard } from "@waitron/ui/src/navigation-guard.js";
 import {
   cleanupWidgets,
@@ -332,6 +333,30 @@ describe("dashboard-alerts-screen", () => {
       .soft(row.querySelector('[part="alert-message"]')!.textContent)
       .toContain("Problema · Comprovació de pagaments");
     expect(row.querySelector('[part="alert-area"]')!.textContent).toBe("Pagaments amb targeta");
+  });
+
+  it("shows the printer alert and open-list search in Galician", async () => {
+    await widePage();
+    setLocale("gl-ES");
+    const printerAlert: AlertView = {
+      ...open,
+      code: "printer.jobs_waiting",
+      params: { count: 2, printer: "Kitchen" },
+      area: "printing",
+    };
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+      api: stubApi({
+        listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [printerAlert] }),
+      }),
+    });
+    await flush(el);
+    expect(rowText(rows(el, "open-alerts-table")[0]!)).toContain(
+      alertMessage(printerAlert.code, printerAlert.params, "gl-ES"),
+    );
+    const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!.shadowRoot!;
+    expect(tableSearchInput(table).placeholder).toBe(
+      regionalDashboardCatalogues["gl-ES"]["alerts.search_open"],
+    );
   });
 
   it("shows open alerts on the Open tab, with wording, and records the tab in the URL", async () => {

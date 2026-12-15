@@ -1138,6 +1138,15 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, "[data-test=other]")).toBeNull();
   });
 
+  it("shows the printer alert in Galician on Box status", async () => {
+    setLocale("gl-ES");
+    const { el } = await mount(stubApi({}, health(), [PRINTER_ALERT]));
+    const printers = q(el, "[data-test=row-printers]")!;
+    expect(text(printers.querySelector(".line"))).toBe(
+      alertMessage(PRINTER_ALERT.code, PRINTER_ALERT.params, "gl-ES"),
+    );
+  });
+
   it("does not repeat the headline's alert sentence among the row's alerts", async () => {
     const { el } = await mount(stubApi({}, health(), [PRINTER_ALERT, AGENT_ALERT]));
     const printers = q(el, "[data-test=row-printers]")!;

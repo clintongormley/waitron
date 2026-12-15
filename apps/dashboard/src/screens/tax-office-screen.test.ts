@@ -469,6 +469,15 @@ it.each([
   ]);
 });
 
+it("shows the invoice issue-date and amount filters in Galician", async () => {
+  setLocale("gl-ES");
+  const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])) });
+  await setFiltersOpen(el, true);
+  const words = regionalDashboardCatalogues["gl-ES"];
+  expect(dateFilter(el, "issued").heading).toBe(words["tax_office.issued_dates"]);
+  expect(field(el, "amount").getAttribute("label")).toBe(words["tax_office.amount"]);
+});
+
 it.each(["ca-ES", "ca-ES-valencia"] as const)(
   "explains an invalid invoice amount in %s",
   async (locale) => {

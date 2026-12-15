@@ -65,6 +65,7 @@ const DATE_LOCALES = {
   es: "es-ES",
   "ca-ES": "ca-ES",
   "ca-ES-valencia": "ca-ES-valencia",
+  "gl-ES": "gl-ES",
 };
 
 // `en` alone writes "Oct 25, 2026"; the alert's wording is written for "25 Oct 2026". The day is

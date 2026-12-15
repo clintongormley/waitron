@@ -41,6 +41,9 @@ import { galicianDevices } from "./strings/devices-gl.js";
 import { galicianPrinters } from "./strings/printers-gl.js";
 import { galicianServers } from "./strings/servers-gl.js";
 import { galicianBoxStatus } from "./strings/box-status-gl.js";
+import { galicianAlerts } from "./strings/alerts-gl.js";
+import { galicianDiagnostics } from "./strings/diagnostics-gl.js";
+import { galicianTax } from "./strings/tax-gl.js";
 import { galicianHandoverIntervals } from "./strings/handover-intervals-gl.js";
 import { galicianBackups } from "./strings/backups-gl.js";
 import { galicianBackupRecovery } from "./strings/backup-recovery-gl.js";
@@ -10986,6 +10989,9 @@ export const regionalDashboardCatalogues = {
     ...galicianPrinters,
     ...galicianServers,
     ...galicianBoxStatus,
+    ...galicianAlerts,
+    ...galicianDiagnostics,
+    ...galicianTax,
     ...galicianHandoverIntervals,
     ...galicianBackups,
     ...galicianBackupRecovery,

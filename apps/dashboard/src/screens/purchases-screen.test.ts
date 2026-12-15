@@ -5,6 +5,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { codeMessage } from "../i18n/codes.js";
+import { regimeName } from "../i18n/domain.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
@@ -63,6 +64,21 @@ async function flush(el: PurchasesScreen): Promise<void> {
 
 const list = (el: PurchasesScreen): PurchaseList | null =>
   el.shadowRoot!.querySelector("dashboard-purchase-list");
+it("shows the purchase tax regime in Galician on a phone", async () => {
+  await page.viewport(390, 844);
+  setLocale("gl-ES");
+  const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+    api: stubApi(),
+  });
+  const regimes = () =>
+    list(el)
+      ?.shadowRoot?.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector("[data-test=regime]")
+      ?.textContent?.trim();
+  await expect.poll(regimes).toBe(regimeName("general", "gl-ES"));
+  expect(regimes()).not.toBe(regimeName("general", "en-GB"));
+});
+
 it("returns lost list focus to Add purchase and respects focus moved elsewhere", async () => {
   const { el, host } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
     api: stubApi(),

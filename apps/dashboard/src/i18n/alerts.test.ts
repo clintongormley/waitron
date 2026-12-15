@@ -24,6 +24,16 @@ it.each([
   );
 });
 
+it("shows the Galician generic wording for an unknown alert", () => {
+  expect(alertMessage("test.unknown_alert", {}, "gl-ES")).toBe("Algo precisa atención");
+});
+
+it("formats the archive date in a Galician backup alert", () => {
+  const day = "2026-10-25";
+  const words = alertMessage("backup.archives_deleted", { count: 1, date: day }, "gl-ES");
+  expect(words).toContain(formatAbsoluteDate(day, "gl-ES"));
+});
+
 it("registers the dashboard's alert wording on import", () => {
   expect(hasAlertMessage("payment.refund_unresolved")).toBe(true);
   expect(alertMessage("payment.refund_unresolved", { amount: "12.50" }, "en")).toBe(
@@ -69,6 +79,11 @@ it.each([
     "ca-ES-valencia",
     "1 treball d’impressió encallat a «Epson».",
     "Treballs d’impressió encallats a «Epson»: 2.",
+  ],
+  [
+    "gl-ES",
+    "1 traballo de impresión atascado en «Epson».",
+    "2 traballos de impresión atascados en «Epson».",
   ],
 ])("agrees with one and several waiting print jobs in %s", (locale, one, several) => {
   expect(alertMessage("printer.jobs_waiting", { count: 1, printer: "Epson" }, locale)).toBe(one);
@@ -1316,6 +1331,7 @@ describe("the box's clock was stepped", () => {
       en: "moved",
       es: "cambiado",
       "ca-ES": "ajustat",
+      "gl-ES": "axustado",
     });
     expect(both({ ...base, direction: "sideways" }).english).toContain(
       ": moved 2 days and 3 hours (before:",

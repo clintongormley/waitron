@@ -126,13 +126,17 @@ const SWAP_DIRECTION_NAMES: NameTable = {
 };
 
 const PURCHASE_REGIME_NAMES: NameTable = {
-  general: { en: "General regime", es: "Régimen general" },
-  equivalence_surcharge: { en: "Equivalence surcharge", es: "Recargo de equivalencia" },
+  general: { en: "General regime", es: "Régimen general", "gl-ES": "Réxime xeral" },
+  equivalence_surcharge: {
+    en: "Equivalence surcharge",
+    es: "Recargo de equivalencia",
+    "gl-ES": "Recarga de equivalencia",
+  },
 };
 
 const PURCHASE_VAT_KIND_NAMES: NameTable = {
-  ordinary: { en: "Ordinary", es: "Corriente" },
-  capital: { en: "Capital goods", es: "Bien de inversión" },
+  ordinary: { en: "Ordinary", es: "Corriente", "gl-ES": "Operación corrente" },
+  capital: { en: "Capital goods", es: "Bien de inversión", "gl-ES": "Ben de investimento" },
 };
 
 const PRINT_TRANSPORT_NAMES: NameTable = {
