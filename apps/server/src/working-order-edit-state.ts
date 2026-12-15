@@ -25,7 +25,7 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
 } from "@waitron/shared";
-import { eq, and, inArray, sql } from "drizzle-orm";
+import { eq, and, exists, inArray, or, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
 import type {
   CustomItemConfirmation,
@@ -245,31 +245,35 @@ export async function refuseRefundInProgress(
   tx: Transaction,
   orderIds: readonly string[],
 ): Promise<void> {
+  // `pending` is written out so that SQLite can choose the partial index on pending tender refunds.
+  const isPending = sql`${refunds.state} = 'pending'`;
   const [pending] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
-    .from(refunds)
-    .innerJoin(billPayments, eq(billPayments.id, refunds.billPaymentId))
-    .where(and(inArray(billPayments.workingOrderId, [...orderIds]), eq(refunds.state, "pending")))
+    .from(billPayments)
+    .where(
+      and(
+        inArray(billPayments.workingOrderId, [...orderIds]),
+        or(
+          exists(
+            tx
+              .select({ id: refunds.id })
+              .from(refunds)
+              .where(and(eq(refunds.billPaymentId, billPayments.id), isPending)),
+          ),
+          exists(
+            tx
+              .select({ id: refunds.id })
+              .from(tenders)
+              .innerJoin(refunds, eq(refunds.tenderId, tenders.id))
+              .where(and(eq(tenders.billPaymentId, billPayments.id), isPending)),
+          ),
+        ),
+      ),
+    )
     .orderBy(billPayments.workingOrderId)
     .limit(1);
-  const [throughTender] =
-    pending === undefined
-      ? await tx
-          .select({ workingOrderId: billPayments.workingOrderId })
-          .from(billPayments)
-          .innerJoin(tenders, eq(tenders.billPaymentId, billPayments.id))
-          .innerJoin(
-            refunds,
-            and(eq(refunds.saleId, tenders.saleId), eq(refunds.tenderId, tenders.id)),
-          )
-          .where(
-            and(inArray(billPayments.workingOrderId, [...orderIds]), eq(refunds.state, "pending")),
-          )
-          .orderBy(billPayments.workingOrderId)
-          .limit(1)
-      : [pending];
-  if (throughTender !== undefined) {
-    throw new AppError("bill.refund_in_progress", { workingOrderId: throughTender.workingOrderId });
+  if (pending !== undefined) {
+    throw new AppError("bill.refund_in_progress", { workingOrderId: pending.workingOrderId });
   }
 }
 /**
