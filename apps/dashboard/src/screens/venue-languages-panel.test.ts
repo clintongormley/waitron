@@ -119,6 +119,14 @@ it.each([
   expect(el.shadowRoot!.textContent).toContain(receipts);
 });
 
+it("names the point of sale in Galician when a receipt copy is available", async () => {
+  setLocale("gl-ES");
+  const { el } = await mount();
+  expect(find(el, "[data-test=receipt-copies]").textContent?.trim()).toBe(
+    "O persoal pode imprimir unha copia en catalán no punto de venda.",
+  );
+});
+
 it("previews kitchen fallback and saves the staged new main language once", async () => {
   const { el, api } = await mount();
   find(el, "[data-test=edit]").click();

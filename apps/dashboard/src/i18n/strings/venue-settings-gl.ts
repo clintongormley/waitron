@@ -2,7 +2,7 @@ export const galicianVenueSettings = {
   "venue.time_zone_wait": "O servizo está a iniciarse.",
   "venue.time_zone_confirm": "As vendas están detidas ata que se confirme o fuso horario do local.",
   "venue.time_zone_restart":
-    "Gardouse o fuso horario. Agarda a que se reinicie e recarga a páxina.",
+    "Gardouse o fuso horario. Agarda a que se reinicie e volve cargar a páxina.",
   "venue_settings.required": "Introduce a descrición da operación para as facturas.",
   "venue_settings.invalid":
     "Non se aceptou a descrición. O máximo é de 500 caracteres e non se admiten caracteres de control.",
@@ -86,7 +86,7 @@ export const galicianVenueSettings = {
   "venue_details.iban": "IBAN",
   "venue_details.bank_name": "Banco (opcional)",
   "venue_details.bank_account_note":
-    "Imprímese nas facturas das contas pechadas con pagamento aprazado. Se usas o teu servidor de correo, a persoa administradora que teña enderezo de correo recibe un aviso con cada cambio.",
+    "Imprímese nas facturas das contas pechadas con pagamento aprazado. Se usas o teu servidor de correo, as persoas administradoras que teñan enderezo de correo reciben un aviso con cada cambio.",
   "venue_details.iban_format":
     "Introduce o IBAN completo, comezando polo código do país, como ES, coa lonxitude e os caracteres que lle corresponden.",
   "venue_details.iban_checksum": "Os díxitos de control deste IBAN non coinciden.",
@@ -144,8 +144,8 @@ export const galicianVenueSettings = {
   "venue_details.business_guide": "Datos do negocio nas facturas",
   "venue_settings.card.privacy": "Privacidade",
   "venue_settings.card.payments": "Pagamentos",
-  "venue_settings.tips_label": "Ofrece propinas na caixa",
-  "venue_settings.tips_hint": "O persoal pode engadir unha propina ao cobrar na caixa.",
+  "venue_settings.tips_label": "Ofrece propinas no punto de venda",
+  "venue_settings.tips_hint": "O persoal pode engadir unha propina ao cobrar no punto de venda.",
   "venue_settings.tip_rates_label": "Propinas suxeridas",
   "venue_settings.tip_rate": "Propina suxerida {number}",
   "venue_settings.tip_rate_invalid":

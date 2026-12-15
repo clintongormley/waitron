@@ -19,10 +19,12 @@ their full text.
   staged Galician wording, along with Devices, Device profiles, Printers, Print agents and the
   print queue, Servers, Handover intervals, Backups, Cloud services, Email, Box status, Alerts,
   Diagnostics, Invoices, VAT return, Purchases, Venue settings, Receipts, Translations and Appearance.
-  Till help names the Dashboard export in Galician,
-  and the Till and Dashboard use the same pairing labels. Match the names of the fiscal filing and
-  card-payment controls to the Galician alert sentences that name them in batch 9. Setup comes in the
-  final batch before release checks in the
+  Till help names the Dashboard export in Galician, and the Till and Dashboard use the same pairing
+  labels. Match the names of the Customer menu and Style controls to Appearance’s help in batch 8,
+  and the names of the fiscal filing and card-payment controls to the alert sentences in batch 9.
+  Before release, check the fallback for other content-language names. The Chromium preview showed
+  French in English, while the names supplied by the Spain pack appeared in Galician. Setup comes in
+  the final batch before release checks in the
   [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
 
 - **Galician for Point of Sale (A1998 release checks).** In the release build, check Counter

@@ -916,6 +916,7 @@ const topics: {
   base: Strings;
   overrides?: Strings;
   slots?: RegExp;
+  sameAsEnglish?: readonly string[];
 }[] = [
   {
     name: "Galician till",
@@ -1467,6 +1468,11 @@ const topics: {
   },
   {
     name: "Galician Dashboard Venue settings",
+    sameAsEnglish: [
+      "business_day.conflict_in_season",
+      "business_day.conflict_on_special_day",
+      "venue_details.iban",
+    ],
     english: {
       ...dashboardVenueSettings(dashboardEnglish),
       ...dashboardVenueBatchWords(dashboardEnglish),
@@ -1480,6 +1486,7 @@ const topics: {
   },
   {
     name: "Galician Dashboard Languages, Receipts and Translations",
+    sameAsEnglish: [],
     english: {
       ...dashboardLanguageSettings(dashboardEnglish),
       ...dashboardReceiptEditorWords(dashboardEnglish),
@@ -1493,6 +1500,13 @@ const topics: {
   },
   {
     name: "Galician Dashboard Appearance",
+    sameAsEnglish: [
+      "appearance.calculated_colour_value",
+      "appearance.hand_action",
+      "appearance.hand_item",
+      "appearance.hand_value",
+      "appearance.px",
+    ],
     english: { ...dashboardAppearance(dashboardEnglish), ...dashboardThemeCodeText("en") },
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
@@ -3006,27 +3020,30 @@ function checkWords(english: Strings, localized: Strings, slots?: RegExp): void 
 
 it.each(topics)(
   "covers the $name topic with complete, usable text",
-  ({ english, base, overrides, slots }) => {
+  ({ english, base, overrides, slots, sameAsEnglish }) => {
     // Complete topics include both keys in each singular/plural pair.
     expect(Object.keys(base).toSorted(), "catalogue keys").toEqual(Object.keys(english).toSorted());
     checkWords(english, base, slots);
     if (overrides) checkWords(english, overrides, slots);
+    if (sameAsEnglish) expect(unchangedWording(english, base)).toEqual(sameAsEnglish);
   },
 );
 
+function unchangedWording(english: Strings, localized: Strings): string[] {
+  return Object.keys(english)
+    .filter((key) => english[key] === localized[key])
+    .toSorted();
+}
+
 it("uses Galician wording across the Dashboard box, Cloud services and Email catalogues", () => {
-  const unchanged = (english: Strings, galician: Strings) =>
-    Object.keys(english)
-      .filter((key) => english[key] === galician[key])
-      .toSorted();
   expect(
-    unchanged(
+    unchangedWording(
       dashboardBoxAndCloudWords(dashboardEnglish),
       dashboardBoxAndCloudWords(dashboardGalician),
     ),
   ).toEqual(["backup.destination.choice_cloud", "cloud.billing_plan"]);
   expect(
-    unchanged(dashboardBoxAndCloudCodeText("en"), dashboardBoxAndCloudCodeText("gl-ES")),
+    unchangedWording(dashboardBoxAndCloudCodeText("en"), dashboardBoxAndCloudCodeText("gl-ES")),
   ).toEqual([]);
 });
 

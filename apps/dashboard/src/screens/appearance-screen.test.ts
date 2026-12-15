@@ -105,6 +105,14 @@ it.each([
     .toBe(colour);
 });
 
+it("distinguishes the Appearance page from its Design card in Galician", async () => {
+  setLocale("gl-ES");
+  const { api } = stubApi([json(listOf(GREEN))]);
+  const el = await mount(api);
+  expect(text(q(el, "h1"))).toBe("Aspecto");
+  await expect.poll(() => text(card(el)?.shadowRoot?.querySelector("h2"))).toBe("Deseño");
+});
+
 it("hands the Look card the taxpayer's legal name, and a new one", async () => {
   const { api } = stubApi([json(listOf(GREEN))]);
   const { el } = await mountWidget<Screen>("dashboard-appearance-screen", {

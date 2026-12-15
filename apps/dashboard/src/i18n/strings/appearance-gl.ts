@@ -8,7 +8,7 @@ export const galicianAppearance = {
   "image.remove_logo": "Retira",
   "image.remove_logo_name": "Retira o logotipo",
   "appearance.title": "Aspecto",
-  "appearance.look": "Aspecto",
+  "appearance.look": "Deseño",
   "appearance.logo": "Logotipo",
   "appearance.logo_hint":
     "PNG, JPEG ou WebP. Funciona mellor cun fondo transparente e polo menos 200 píxeles de alto.",
@@ -74,7 +74,7 @@ export const galicianAppearance = {
   "appearance.use_worked_out_typeface": "Usa o tipo de letra calculado",
   "appearance.use_worked_out_weight": "Usa o grosor calculado",
   "appearance.text_larger":
-    "{name}: {size} px supera o tamaño que Waitron comproba nas caixas. Os nomes longos poden ocupar máis liñas ou quedar cortados.",
+    "{name}: {size} px supera o tamaño que Waitron comproba nos puntos de venda. Os nomes longos poden ocupar máis liñas ou quedar cortados.",
   "appearance.text_fix": "Usa {size} px",
   "appearance.text_fix_at": "Usa {size} px ({drawn} px ao {step})",
   "appearance.bad_text_px": "Introduce un número enteiro entre 8 e 40.",
@@ -84,7 +84,7 @@ export const galicianAppearance = {
   "appearance.preview_product": "Limonada de flor de sabugueiro con gas",
   "appearance.shows_on": "Amósase en",
   "appearance.shows_dashboard": "O Panel",
-  "appearance.shows_tills": "Caixas e dispositivos de man",
+  "appearance.shows_tills": "Puntos de venda e dispositivos de man",
   "appearance.shows_stations": "Pantallas de estación",
   "appearance.shows_print": "Nos tíckets e nas facturas: o logotipo",
   "appearance.screen_choice": "Cada pantalla escolle entre Claro, Escuro ou Segundo o dispositivo.",
@@ -253,7 +253,7 @@ export const galicianAppearance = {
   "appearance.switch_effects": "Cambiará:",
   "appearance.switch_dashboard": "o Panel, agora",
   "appearance.switch_devices":
-    "as caixas e os dispositivos de man con sesión iniciada e as pantallas de estación, normalmente en menos de 15 segundos",
+    "os puntos de venda e os dispositivos de man con sesión iniciada e as pantallas de estación, normalmente en menos de 15 segundos",
   "appearance.switch_logo":
     "o logotipo do seguinte tícket ou factura, incluídas as reimpresións, se o departamento non ten logotipo propio",
   "appearance.switch_service":

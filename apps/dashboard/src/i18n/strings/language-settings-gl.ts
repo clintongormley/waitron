@@ -33,7 +33,8 @@ export const galicianLanguageSettings = {
   "venue_languages.receipt_label": "Idioma dos tíckets",
   "venue_languages.receipts": "Tíckets",
   "venue_languages.receipt_default": "imprímense en {language} de maneira predeterminada.",
-  "venue_languages.receipt_copies": "O persoal pode imprimir unha copia en {languages} na caixa.",
+  "venue_languages.receipt_copies":
+    "O persoal pode imprimir unha copia en {languages} no punto de venda.",
   "venue_languages.use_receipt_language": "Usa {language}",
   "venue_languages.receipt_required": "Obrigatorio",
   "venue_languages.regional_version": "Variante rexional (opcional)",

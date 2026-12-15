@@ -324,6 +324,7 @@ it.each([
   ["es-ES", es["venue_settings.card.business"]],
   ["ca-ES", "Negoci"],
   ["ca-ES-valencia", "Negoci"],
+  ["gl-ES", "Negocio"],
 ])("opens Business first in %s while preserving explicit Venue links", async (locale, label) => {
   setLocale(locale);
   navigate("/venue-settings");
