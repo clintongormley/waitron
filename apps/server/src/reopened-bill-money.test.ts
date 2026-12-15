@@ -9,9 +9,16 @@ import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, partyRevisionOf, send, statusOf, type Answer } from "./testing/bill-venue.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  partyRevisionOf,
+  send,
+  statusOf,
+  type Answer,
+} from "./testing/bill-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -48,7 +55,7 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
   settledBillSteps(venue);
-const { seated, advance } = advanceBills(() => advanceVenue);
+const { seated, advance, giveBack, restId } = advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 
@@ -179,6 +186,32 @@ describe("the money on a reopened bill", () => {
       overpaid: "0.00",
     });
   });
+
+  it.each(["10.00", "60.00"])(
+    "owes nothing on that meal reopened after €%s of goodwill, and closes filing nothing (€60 takes the advance off it)",
+    async (goodwill) => {
+      const billId = await seated("Grill for two");
+      await advance(billId, "20.00");
+      await pay(billId, "cash", "52.00");
+      await giveBack(await restId(billId), goodwill);
+      ok(await reopenInPlace(venue(), billId));
+      const filed = fiscalRecordCount(venue());
+
+      const kept = 5200 - Number(goodwill) * 100;
+      expect(await moneyOf(billId)).toEqual({ due: kept, kept, owed: 0 });
+      expect(await balanceOf(billId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
+      ok(
+        await send(
+          venue().app,
+          venue().cookie,
+          "POST",
+          `/api/working-orders/${billId}/close-reopened`,
+          { how: "unchanged", expectedRevision: await billRevisionOf(venue(), billId) },
+        ),
+      );
+      expect(fiscalRecordCount(venue())).toBe(filed);
+    },
+  );
 
   it("owes and is overpaid nothing when reopened again after a refund put its money right", async () => {
     const { partyId, tabId, cardId } = await settledCardBill();

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   correctionTargetFor,
   receiptGrosses,
@@ -10,7 +10,6 @@ import {
 import {
   billReopenings,
   correctivesOf,
-  invoiceCorrections,
   saleLineDishes,
   saleLines,
   sales,
@@ -35,6 +34,7 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
+import { givenBackSql } from "./closed-bill-money.js";
 import { productKey, takeOffAdded, unusable } from "./added-rows.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -193,11 +193,15 @@ export async function refuseGoodwillGivenAway(
   billId: string,
 ): Promise<void> {
   const [givenBack] = await tx
-    .select({ id: invoiceCorrections.correctiveSaleId })
-    .from(invoiceCorrections)
-    .innerJoin(sales, eq(sales.id, invoiceCorrections.originalSaleId))
-    .where(and(eq(sales.workingOrderId, billId), isNotNull(invoiceCorrections.correctiveSaleId)))
-    .limit(1);
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.workingOrderId, billId),
+        sql`exists (select 1 from sales gc
+          where ${correctivesOf(sql`gc`, sql`${sales}.id`)} and ${givenBackSql(sql`gc`)})`,
+      ),
+    );
   if (givenBack === undefined) return;
   const refused = await withWriteUndone(tx, () =>
     changeSinceLastClose(tx, deps, cfg, billId).then(
@@ -236,7 +240,8 @@ async function invoiceReopened(tx: Transaction, billId: string): Promise<SaleId>
 
 /** The bill as last closed: what stands of the invoice at each rate, and its rows, the advances
  * taken off left out, with what its corrections took off each and added. A give-back's correction
- * is left out of both, and each row says what give-backs took off it. */
+ * is left out of both, but for an advance deduction it reversed, and each row says what give-backs
+ * took off it. */
 async function readClosed(tx: Transaction, invoiceId: SaleId) {
   const [invoice] = await tx
     .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
@@ -250,13 +255,12 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
       id: sales.id,
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
-      givenBack: sql<number>`exists (select 1 from ${invoiceCorrections}
-        where ${invoiceCorrections.correctiveSaleId} = ${sales}.id)`,
+      givenBack: givenBackSql(sql`${sales}`),
     })
     .from(sales)
     .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`));
   const givenBack = new Set(corrections.filter((row) => row.givenBack).map(({ id }) => id));
-  const figures = corrections
+  let figures = corrections
     .filter(({ id }) => !givenBack.has(id))
     .reduce((sum, correction) => restate(sum, storedFigures(correction)), storedFigures(invoice!));
   const saleIds = [invoiceId, ...corrections.map(({ id }) => id)];
@@ -299,9 +303,11 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
       };
       if (line.saleId === invoiceId) receipt.set(line.id, charged);
       // A give-back's lines each name the invoice row they take from (`correctionLinesFor`).
-      else if (givenBack.has(line.saleId))
+      else if (givenBack.has(line.saleId)) {
         receipt.get(line.correctsLineId!)!.goodwill -= charged.gross;
-      else if (line.correctsLineId !== null) {
+        // An advance it put back on the bill is not money given away: the bill no longer deducts it.
+        if (line.deductsSaleId !== null) figures = restate(figures, figuresOf(charged));
+      } else if (line.correctsLineId !== null) {
         const named = receipt.get(line.correctsLineId)!;
         named.gross += charged.gross;
         named.base += charged.base;
@@ -314,6 +320,20 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
     figures,
     receipt: [...receipt.values()].filter(({ row }) => row.advanceRole === null),
     added,
+  };
+}
+
+/** One row's own figures. */
+function figuresOf({ row, gross, base }: ChargedRow) {
+  return {
+    total: centsToDecimal(gross),
+    vatBreakdown: [
+      {
+        rate: basisPointsToDecimal(row.vatRate),
+        base: centsToDecimal(base),
+        tax: centsToDecimal(gross - base),
+      },
+    ],
   };
 }
 

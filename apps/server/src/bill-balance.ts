@@ -22,7 +22,6 @@ import {
   sumDecimals,
   addDecimal,
   compareDecimal,
-  decimalToCents,
 } from "@waitron/shared";
 import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
@@ -50,7 +49,7 @@ import {
   tenderedPayments,
 } from "./closed-bill-money.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
-import { keptOnSale } from "./reopened-bill-money.js";
+import { reopenedOwed } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -135,7 +134,7 @@ export interface BillBalance {
   status: "open" | "placed" | "settled" | "abandoned";
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes ({@link closedBillMoney}, {@link keptOnSale}), so a refund given back from a tender
+   * it owes ({@link closedBillMoney}, {@link reopenedOwed}), so a refund given back from a tender
    * counts. */
   received: Decimal;
   /** The applied amount of the pending payments. */
@@ -323,7 +322,7 @@ export async function readBillBalance(
       : order.status === "open" &&
           issued !== undefined &&
           (await isReopenedIn(tx, null, workingOrderId))
-        ? decimalToCents(due) - ((await keptOnSale(tx, [workingOrderId])).get(workingOrderId) ?? 0)
+        ? await reopenedOwed(tx, workingOrderId, due)
         : undefined;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
