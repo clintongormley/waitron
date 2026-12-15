@@ -104,6 +104,25 @@ export const firstReadNoticeStyles = css`
     border: 1px solid var(--wt-color-danger-pulse-dim);
     box-shadow: none;
   }
+
+  .read-kept:has(> [data-first-read-failed]:not(.inline)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .read-kept:has(> [data-first-read-failed]:not(.inline))
+    > :is(.read-kept-content, [data-first-read-failed]) {
+    grid-area: 1 / 1;
+  }
+  .read-kept > [data-first-read-failed]:not(.inline) {
+    position: relative;
+    inset: auto;
+    align-self: start;
+    margin-block-start: var(--wt-floating-refusal-offset, 0px);
+  }
+  .read-kept:has(> [data-first-read-failed]:not(.inline)) > .read-kept-content {
+    isolation: isolate;
+    opacity: var(--wt-opacity-disabled);
+  }
 `;
 
 export function firstReadNotice(
@@ -258,5 +277,12 @@ export function listReadShapes() {
   return html`<div class="read-list-shapes" aria-hidden="true">
     <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>
     <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>
+  </div>`;
+}
+
+export function keptRead(notice: unknown, content: unknown) {
+  return html`<div class="read-kept">
+    ${notice}
+    <div class="read-kept-content">${content}</div>
   </div>`;
 }

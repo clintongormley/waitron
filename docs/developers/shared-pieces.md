@@ -302,7 +302,9 @@ Use the existing hint for the name of the guest who already has the dish.
   Tables use their own `loading` property. For cells waiting in an otherwise usable table, use
   `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
 
-- `dashboardReadNotice` turns a rejected Dashboard read into the shared panel. Pass the original error and the screen’s retry callback that returns the read; it receives the click event. Pass `inline` as `false` to float the panel, with its shadow, over content kept on screen. Box status floats the panel itself: it positions the block holding its rows and greys those rows; the second Dashboard screen that needs a floating panel moves that float into `dashboardReadNotice` instead of copying Box status's. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
+- `dashboardReadNotice` turns a rejected Dashboard read into the shared panel. Pass the original error and the screen’s retry callback that returns the read; it receives the click event. Pass `inline` as `false` and draw the panel through `keptRead` to float it, with its shadow, over content kept on screen. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
+
+- `keptRead(notice, content)` floats a failed read's panel over the content already on screen and greys that content. Its styles are in `firstReadNoticeStyles`. Draw it with `nothing` as the notice while no read has failed, so open edits and focus survive a failure. Courses uses it; Box status still floats its own panel until A1799-RETRY moves it. [Source](../../packages/ui/src/first-read-notice.ts)
 
 - Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. In a picker window whose choices have their own borderless layout, place an empty answer in a `wt-card`. [Source](../../packages/ui/src/empty-read-message.ts)
 

@@ -523,8 +523,12 @@ together at a smaller width.
 
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
-first read's slot. With retained content, give the notice a positioned parent so it floats over
-that content with a shadow, and grey that content. For a connection failure, `connectionDetail` appears below the bold
+first read's slot. With retained content, draw `keptRead(notice, content)`: it floats the notice over
+that content with a shadow and greys the content. Pass the notice itself, not a wrapper around it,
+and pass `nothing` while no read has failed, so open edits and focus survive a failure. An `inline`
+notice sits above the content and greys nothing. Set `--wt-floating-refusal-offset` on a parent to
+start the floating panel lower, such as below a table's headings. If the content's elements were
+spaced by their parent's `gap`, move that rule to `.read-kept-content`. For a connection failure, `connectionDetail` appears below the bold
 title. On Schedule, Purchases and the till's Department transfers, use the in-page panel for a reload so the retained content's
 actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
@@ -537,8 +541,8 @@ wording. It covers English and Spanish and includes staged wording for Catalan a
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
 `dashboardReadNotice` draws the in-page panel unless its `inline` argument is `false`.
-Box status floats that panel itself; the second Dashboard screen that needs a floating panel moves
-the float into `dashboardReadNotice` instead of copying Box status's.
+Draw a floating one through `keptRead`. Box status still floats its own panel until A1799-RETRY
+moves it.
 `isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.
 Pass the name of the failed read as its failure sentence. The retry callback receives the click
 event. Set the notice's `retrying` argument

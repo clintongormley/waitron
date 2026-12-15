@@ -26,13 +26,11 @@ import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import { ANY_TIME, timingOptions, timingPatch, timingValue } from "./course-timing.js";
 import { courseDeleteCopy } from "./course-delete-copy.js";
 import {
-  dashboardReadError,
   dashboardReadNotice,
   dashboardReadNoticeStyles,
   deletePreviewReadError,
 } from "./dashboard-read-notice.js";
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "./first-list-read.js";
 import { courseListStyles } from "./course-list.styles.js";
@@ -42,7 +40,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
 import type { Course } from "../api/kitchen-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { ListWriteQueue } from "./section-writes.js";
@@ -277,12 +275,13 @@ export class CourseList extends LitElement {
   }
 
   #readNotice({ error }: { error: unknown }) {
-    const retry = () => this.#load();
-    const subject = t("courses.load_error");
-    if (this.#readNoticeInline) return dashboardReadNotice(error, retry, subject);
-    const { message, unreachable } = dashboardReadError(error, subject);
-    const view = unreachable ? "unreachable" : { failed: message };
-    return firstReadNotice(view, readStateCopy(currentLocale()), retry);
+    return dashboardReadNotice(
+      error,
+      () => this.#load(),
+      t("courses.load_error"),
+      false,
+      this.#readNoticeInline,
+    );
   }
 
   #show(rows: Course[]): void {
@@ -887,10 +886,10 @@ export class CourseList extends LitElement {
     )}
     ${
       this.courses.length > 0 || adding !== null
-        ? html`<div class="table-read">
-            ${this.readFailure ? this.#readNotice(this.readFailure) : nothing}
-            ${this.#table(adding)}
-          </div>`
+        ? keptRead(
+            this.readFailure ? this.#readNotice(this.readFailure) : nothing,
+            this.#table(adding),
+          )
         : this.readFailure
           ? this.#readNotice(this.readFailure)
           : this.#coursesRead

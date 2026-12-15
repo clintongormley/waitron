@@ -7,7 +7,12 @@ import { baseStyles } from "./base-styles.js";
 import "./components/wt-modal.js";
 import "./components/wt-top-bar.js";
 import { dangerPanelIcon } from "./danger-panel.js";
-import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "./first-read-notice.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  keptRead,
+  listReadShapes,
+} from "./first-read-notice.js";
 import { deepActiveElement } from "./tabbable.js";
 import { cleanup, host, mount } from "./test-helpers.js";
 
@@ -173,6 +178,72 @@ it("covers the first framed loading shape with the waiting notice", async () => 
   const notice = view.querySelector('[data-stage="waiting"]')!.getBoundingClientRect();
   expect(notice.top).toBeLessThanOrEqual(shape.top);
   expect(notice.bottom).toBeGreaterThanOrEqual(shape.bottom);
+});
+
+async function mountKept(inline: boolean, offset?: string) {
+  const view = await mount("<div></div>");
+  if (offset) view.style.setProperty("--wt-floating-refusal-offset", offset);
+  const style = document.createElement("style");
+  style.textContent = firstReadNoticeStyles.cssText;
+  host.append(style);
+  const failed = { failed: "Could not load tables." };
+  render(
+    html`${keptRead(
+        firstReadNotice(failed, copy, () => {}, inline),
+        html`<p style="margin: 0">One table</p>`,
+      )}
+      <p data-after style="margin: 0">After</p>`,
+    view,
+  );
+  const panel = view.querySelector("[data-first-read-failed]")!;
+  await panel.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button")!.updateComplete;
+  const content = view.querySelector(".read-kept-content")!;
+  const box = (element: Element) => element.getBoundingClientRect();
+  return {
+    panel,
+    content,
+    frameBox: box(view.querySelector(".read-kept")!),
+    panelBox: box(panel),
+    contentBox: box(content),
+    afterBox: box(view.querySelector("[data-after]")!),
+  };
+}
+
+it("greys the content kept under a floating panel, and not under an inline one", async () => {
+  const floating = await mountKept(false);
+  expect(Number(getComputedStyle(floating.content).opacity)).toBeLessThan(1);
+  expect(getComputedStyle(floating.panel).opacity).toBe("1");
+  expect(floating.contentBox.top).toBeLessThan(floating.panelBox.bottom);
+  const inline = await mountKept(true);
+  expect(getComputedStyle(inline.content).opacity).toBe("1");
+  expect(inline.contentBox.top).toBeGreaterThanOrEqual(inline.panelBox.bottom);
+});
+
+it("grows the frame to hold a panel taller than the content it keeps", async () => {
+  const { frameBox, panelBox, afterBox } = await mountKept(false);
+  expect(panelBox.bottom).toBeLessThanOrEqual(frameBox.bottom + 0.5);
+  expect(afterBox.top).toBeGreaterThanOrEqual(panelBox.bottom - 0.5);
+});
+
+it("starts the floating panel at the top of the kept content, or at the offset its parent sets", async () => {
+  const plain = await mountKept(false);
+  expect(plain.panelBox.top).toBeCloseTo(plain.frameBox.top, 0);
+  const offset = await mountKept(false, "20px");
+  expect(offset.panelBox.top).toBeCloseTo(offset.frameBox.top + 20, 0);
+});
+
+it("keeps the content's own elements when a later read fails", async () => {
+  const view = await mount("<div></div>");
+  const draw = (notice: unknown) =>
+    render(keptRead(notice, html`<input aria-label="Table name" />`), view);
+  draw(nothing);
+  const input = view.querySelector("input")!;
+  await userEvent.type(input, "Terrace");
+  draw(firstReadNotice({ failed: "Could not load tables." }, copy, () => {}));
+  expect(view.querySelector("[data-first-read-failed]")).not.toBeNull();
+  expect(view.querySelector("input")).toBe(input);
+  expect(input.value).toBe("Terrace");
+  expect(document.activeElement).toBe(input);
 });
 
 type Read = (screen: RetryScreen) => Promise<unknown>;

@@ -49,11 +49,8 @@ export const courseListStyles = css`
     display: inline-block;
   }
   .add,
-  .table-read > .first-read-notice.inline + * {
+  .read-kept > .first-read-notice.inline + * {
     margin-top: var(--wt-space-3);
-  }
-  .table-read {
-    position: relative;
   }
   /* Inside the Courses screen's frame, which it draws from 620 px with no padding of its own. */
   @container courses-screen (width >= 620px) {
@@ -62,25 +59,10 @@ export const courseListStyles = css`
       padding: var(--wt-space-4);
     }
   }
-  .table-read > [data-first-read-failed]:not(.inline) {
-    inset-block-start: var(--wt-floating-refusal-offset);
+  .read-kept:has(> [data-first-read-failed]:not(.inline)) > .read-kept-content {
+    opacity: 1;
   }
-  .table-read:has(> [data-first-read-failed]:not(.inline)) > .table-wrap {
-    isolation: isolate;
-  }
-  .table-read:has(> [data-first-read-failed]:not(.inline)) :is(tbody, ul) {
+  .read-kept:has(> [data-first-read-failed]:not(.inline)) :is(tbody, ul) {
     opacity: var(--wt-opacity-disabled);
-  }
-  /* The read-only list can be shorter than the panel: sharing one cell grows the area to hold it. */
-  .table-read:has(> ul) {
-    display: grid;
-  }
-  .table-read:has(> ul) > :is(ul, [data-first-read-failed]:not(.inline)) {
-    grid-area: 1 / 1;
-  }
-  .table-read:has(> ul) > [data-first-read-failed]:not(.inline) {
-    position: relative;
-    inset: auto;
-    align-self: start;
   }
 `;
