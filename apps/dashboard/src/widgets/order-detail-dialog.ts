@@ -10,15 +10,23 @@ import {
   decimal,
   expandDietaryDeclarations,
   formatMoney,
+  formatQuantityName,
   formatRecentMinute,
   multiplyDecimal,
   negateDecimal,
+  resolveSnapshotText,
   toScale,
   type DietaryLabel,
 } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ChangeObserver, saveFile, baseStyles, TickingClock } from "@waitron/ui";
+import {
+  ChangeObserver,
+  saveFile,
+  baseStyles,
+  currentContentLanguages,
+  TickingClock,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -45,6 +53,16 @@ import { quantity } from "../quantity.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 const date = (value: string) => formatRecentMinute(value, currentLocale());
+const itemLabel = (line: OrderDetailDto["lines"][number]) => {
+  const name = staffPresentationName(line);
+  const amount = quantity(line.quantity);
+  const unit = resolveSnapshotText(
+    line.unitName ?? {},
+    currentLocale(),
+    currentContentLanguages().defaultLanguage,
+  );
+  return unit === "" ? formatQuantityName(amount, name) : `${amount} ${unit} ${name}`;
+};
 const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
   line.listUnitPrice !== null &&
   compareDecimal(
@@ -502,7 +520,7 @@ export class OrderDetailDialog extends LitElement {
                 <section>
                   <h3>${t("orders.detail.lines")}</h3>
                   <ul>
-                    ${detail.lines.map((line) => html`<li>${staffPresentationName(line)} × ${quantity(line.quantity)} — ${money(line.total)}${differsFromListPrice(line) ? html` (${fill("orders.detail.was", { price: money(line.listUnitPrice!) })})` : nothing}${line.creditedTo === null ? nothing : html` · ${fill("orders.detail.served_by", { name: line.creditedTo })}`}${line.sent ? this.#nutrition(line.sentNutrition) : nothing}</li>`)}
+                    ${detail.lines.map((line) => html`<li>${itemLabel(line)} — ${money(line.total)}${differsFromListPrice(line) ? html` (${fill("orders.detail.was", { price: money(line.listUnitPrice!) })})` : nothing}${line.creditedTo === null ? nothing : html` · ${fill("orders.detail.served_by", { name: line.creditedTo })}`}${line.sent ? this.#nutrition(line.sentNutrition) : nothing}</li>`)}
                     ${detail.discounts.map((discount) => html`<li data-pending-discount>${fill("orders.detail.pending_discount", { name: discount.reasonName, amount: money(negateDecimal(decimal(discount.takes))) })}</li>`)}
                   </ul>
                 </section>

@@ -303,11 +303,13 @@ export async function billlessSale(
     origin = venue.cfg.origin,
     lineCount = 1,
     unitPrice = "10.00",
+    unitName,
     receipt,
   }: {
     origin?: SaleOrigin;
     lineCount?: number;
     unitPrice?: string;
+    unitName?: Record<string, string>;
     receipt?: Parameters<typeof recordSale>[2]["receipt"];
   } = {},
 ): Promise<string> {
@@ -328,6 +330,7 @@ export async function billlessSale(
         name: name(index),
         descriptions: { [venue.cfg.locale]: name(index) },
         quantity: "1",
+        ...(unitName === undefined ? {} : { unitName }),
         unitPrice,
         vatRate: "21.00",
         lineTotal: unitPrice,

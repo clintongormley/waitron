@@ -1,6 +1,7 @@
 import { customerColumns, formatInvoiceNumber, storedCounterparty } from "@waitron/core";
 import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
+import { isEachUnitSnapshot } from "@waitron/orders-sales/receipt-figures.js";
 import {
   type Transaction,
   persons,
@@ -47,6 +48,7 @@ import type { LineNutrition } from "./line-nutrition.js";
 import { cancellingIds } from "./corrective-to-zero.js";
 import { invoiceTypeSql } from "./invoice-typing.js";
 import { VENUE_SERVICE } from "./modules.js";
+import { readStaffUnitNames } from "./staff-unit-names.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
 import "./errors.js";
 
@@ -57,6 +59,7 @@ export interface OrderLine {
   name: string;
   variantName: string | null;
   quantity: Decimal;
+  unitName?: Record<string, string>;
   total: Decimal;
   listUnitPrice: Decimal | null;
   creditedTo: string | null;
@@ -302,6 +305,8 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
       quantity: workingOrderLines.quantity,
+      unitName: workingOrderLines.unitName,
+      soldInEach: workingOrderLines.soldInEach,
       total: workingOrderLines.lineTotal,
       listUnitPrice: workingOrderLines.listUnitPriceGross,
       creditedTo: workingOrderLines.creditedTo,
@@ -313,8 +318,13 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     tx,
     stored.map((line) => line.id),
   );
+  const unitNames = await readStaffUnitNames(
+    tx,
+    stored.filter((line) => line.unitName !== null && !line.soldInEach).map((line) => line.id),
+  );
   const lines = stored.map((line) => ({
     ...line,
+    unitName: line.soldInEach ? null : (unitNames.get(line.id) ?? line.unitName),
     measured: line.wholePortion === null ? null : !line.wholePortion,
     sentNutrition: saved.get(line.id) ?? null,
   }));
@@ -325,6 +335,7 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     name: line.name,
     variantName: line.variantName,
     quantity: thousandthsToDecimal(line.quantity),
+    ...(line.unitName === null ? {} : { unitName: line.unitName }),
     total: centsToDecimal(line.total),
     listUnitPrice: line.listUnitPrice === null ? null : centsToDecimal(line.listUnitPrice),
     creditedTo: line.creditedTo,
@@ -336,6 +347,7 @@ interface StoredBillLine {
   parentLineId: string | null;
   name: string;
   variantName: string | null;
+  unitName: Record<string, string> | null;
   optionSnapshots: OptionSnapshot[];
   note: string | null;
   unitPriceGross: number;
@@ -366,6 +378,7 @@ function foldIdenticalPortions<L extends StoredBillLine>(lines: readonly L[]): L
     JSON.stringify([
       line.name,
       line.variantName,
+      line.unitName,
       optionAnswersKey(line.optionSnapshots.map(optionSnapshotNames)),
       line.note,
       line.unitPriceGross,
@@ -422,6 +435,7 @@ async function readSaleLines(tx: Transaction, saleId: string): Promise<OrderLine
       name: saleLines.name,
       variantName: saleLines.variantName,
       quantity: saleLines.quantity,
+      unitName: saleLines.unitName,
       total: saleLines.lineTotal,
       gross: saleLines.lineGross,
     })
@@ -435,6 +449,9 @@ async function readSaleLines(tx: Transaction, saleId: string): Promise<OrderLine
     name: line.name,
     variantName: line.variantName,
     quantity: thousandthsToDecimal(line.quantity),
+    ...(line.unitName === null || isEachUnitSnapshot(line.unitName)
+      ? {}
+      : { unitName: line.unitName }),
     total: centsToDecimal(line.gross ?? line.total),
     listUnitPrice: null,
     creditedTo: null,

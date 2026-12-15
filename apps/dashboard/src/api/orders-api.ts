@@ -106,6 +106,7 @@ export interface OrderDetailDto {
     name: string;
     variantName: string | null;
     quantity: string;
+    unitName?: Record<string, string>;
     total: string;
     listUnitPrice: string | null;
     creditedTo: string | null;
