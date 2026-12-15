@@ -329,26 +329,52 @@ it("draws grey shapes until the day's comparison is read, also after picking ano
   expect(readPanel(el)).toBeNull();
 });
 
-it("floats a later failed read's panel over the greyed comparison it keeps", async () => {
-  const api = {
-    getBackupAudit: vi
+it.each([390, 1280])(
+  "puts a later failed read's panel in the page, between Refresh comparison and the greyed comparison it keeps, at %i",
+  async (width) => {
+    await page.viewport(width, 900);
+    const getBackupAudit = vi
       .fn()
       .mockResolvedValueOnce(result)
-      .mockRejectedValue({ code: "connection.failed" }),
-  } as unknown as DashboardApi;
+      .mockRejectedValue({ code: "connection.failed" });
+    const api = { getBackupAudit } as unknown as DashboardApi;
+    const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+    await expect.poll(() => el.shadowRoot!.querySelector("h3")).toBeTruthy();
+    const heading = el.shadowRoot!.querySelector("h3");
+    const kept = el.shadowRoot!.querySelector(".read-kept-content")!;
+    const refresh = el.shadowRoot!.querySelector("wt-button")!;
+    expect(getComputedStyle(kept).opacity).toBe("1");
+    await userEvent.click(refresh);
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-stage=unreachable]")).toBeTruthy();
+    const panel = el.shadowRoot!.querySelector("[data-stage=unreachable]")!;
+    expect(panel.classList.contains("inline")).toBe(true);
+    const box = panel.getBoundingClientRect();
+    expect(box.top).toBeGreaterThan(refresh.getBoundingClientRect().bottom);
+    const day = kept.querySelector("p")!;
+    expect(day.textContent).toContain("1 Jul 2026");
+    expect(day.getBoundingClientRect().top).toBeGreaterThan(box.bottom);
+    expect(kept.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.bottom);
+    expect(el.shadowRoot!.querySelector("h3")).toBe(heading);
+    expect(Number(getComputedStyle(kept).opacity)).toBeLessThan(1);
+    expect(getComputedStyle(panel).opacity).toBe("1");
+
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => getBackupAudit.mock.calls.length).toBe(3);
+    const retry = () =>
+      el.shadowRoot!.querySelector<HTMLElement & { loading: boolean }>("[data-first-read-retry]")!;
+    await expect.poll(() => retry().loading).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBe(retry());
+  },
+);
+
+it("leaves a gap between the day and Refresh comparison", async () => {
+  const api = { getBackupAudit: async () => result } as unknown as DashboardApi;
   const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
   await expect.poll(() => el.shadowRoot!.querySelector("h3")).toBeTruthy();
-  const heading = el.shadowRoot!.querySelector("h3");
-  const kept = el.shadowRoot!.querySelector(".read-kept-content")!;
-  expect(getComputedStyle(kept).opacity).toBe("1");
-  await userEvent.click(el.shadowRoot!.querySelector("wt-button")!);
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-stage=unreachable]")).toBeTruthy();
-  const panel = el.shadowRoot!.querySelector("[data-stage=unreachable]")!;
-  expect(panel.classList.contains("inline")).toBe(false);
-  expect(panel.getBoundingClientRect().top).toBeLessThan(heading!.getBoundingClientRect().top);
-  expect(panel.getBoundingClientRect().bottom).toBeGreaterThan(kept.getBoundingClientRect().top);
-  expect(el.shadowRoot!.querySelector("h3")).toBe(heading);
-  expect(Number(getComputedStyle(kept).opacity)).toBeLessThan(1);
+  const day = el.shadowRoot!.querySelector("wt-input")!.getBoundingClientRect();
+  const refresh = el.shadowRoot!.querySelector("wt-button")!.getBoundingClientRect();
+  expect(refresh.top - day.bottom).toBeCloseTo(8, 0);
 });
 
 it.each(

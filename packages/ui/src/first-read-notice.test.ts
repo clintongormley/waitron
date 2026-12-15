@@ -180,7 +180,7 @@ it("covers the first framed loading shape with the waiting notice", async () => 
   expect(notice.bottom).toBeGreaterThanOrEqual(shape.bottom);
 });
 
-async function mountKept(inline: boolean, offset?: string) {
+async function mountKept(inline: boolean, offset?: string, greyUnderInline?: boolean) {
   const view = await mount("<div></div>");
   if (offset) view.style.setProperty("--wt-floating-refusal-offset", offset);
   const style = document.createElement("style");
@@ -191,6 +191,7 @@ async function mountKept(inline: boolean, offset?: string) {
     html`${keptRead(
         firstReadNotice(failed, copy, () => {}, inline),
         html`<p style="margin: 0">One table</p>`,
+        greyUnderInline,
       )}
       <p data-after style="margin: 0">After</p>`,
     view,
@@ -217,6 +218,22 @@ it("greys the content kept under a floating panel, and not under an inline one",
   const inline = await mountKept(true);
   expect(getComputedStyle(inline.content).opacity).toBe("1");
   expect(inline.contentBox.top).toBeGreaterThanOrEqual(inline.panelBox.bottom);
+});
+
+it("greys the content under an inline panel, clear of it, when the caller asks", async () => {
+  const { panel, content, panelBox, contentBox } = await mountKept(true, undefined, true);
+  expect(Number(getComputedStyle(content).opacity)).toBeLessThan(1);
+  expect(getComputedStyle(panel).opacity).toBe("1");
+  expect(contentBox.top).toBeGreaterThanOrEqual(panelBox.bottom);
+});
+
+it("greys nothing while no read has failed, even when the caller asks for it under an inline panel", async () => {
+  const view = await mount("<div></div>");
+  const style = document.createElement("style");
+  style.textContent = firstReadNoticeStyles.cssText;
+  host.append(style);
+  render(keptRead(nothing, html`<p>One table</p>`, true), view);
+  expect(getComputedStyle(view.querySelector(".read-kept-content")!).opacity).toBe("1");
 });
 
 it("grows the frame to hold a panel taller than the content it keeps", async () => {

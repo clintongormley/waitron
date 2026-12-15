@@ -526,7 +526,8 @@ transport failure or `{ failed: message }` for a warning. Set `inline` for an ou
 first read's slot. With retained content, draw `keptRead(notice, content)`: it floats the notice over
 that content with a shadow and greys the content. Pass the notice itself, not a wrapper around it,
 and pass `nothing` while no read has failed, so open edits and focus survive a failure. An `inline`
-notice sits above the content and greys nothing. Set `--wt-floating-refusal-offset` on a parent to
+notice sits above the content and greys nothing, unless `greyUnderInline`, the third argument, is
+`true`, as on the SumUp comparison. Set `--wt-floating-refusal-offset` on a parent to
 start the floating panel lower, such as below a table's headings. If the content's elements were
 spaced by their parent's `gap`, move that rule to `.read-kept-content`. For a connection failure, `connectionDetail` appears below the bold
 title. On Schedule, Purchases, Check card payments, the windows that print or reprint a receipt or

@@ -41,7 +41,6 @@ export class BackupAudit extends LitElement {
     emptyReadMessageStyles,
     css`
       :host {
-        --wt-floating-refusal-offset: var(--wt-space-2);
         display: block;
         margin-block: var(--wt-space-4);
       }
@@ -55,8 +54,12 @@ export class BackupAudit extends LitElement {
       p {
         margin-block: var(--wt-space-2);
       }
-      :is([data-test="audit-loading"], [data-test="audit-read-error"]) {
+      :is([data-test="audit-loading"], [data-test="audit-read-error"]),
+      .read-kept > .first-read-notice.inline {
         margin-block-start: var(--wt-space-2);
+      }
+      wt-input {
+        margin-block-end: var(--wt-space-2);
       }
       wt-combobox {
         margin-block: var(--wt-space-2);
@@ -101,14 +104,12 @@ export class BackupAudit extends LitElement {
       )
       .catch(() => undefined);
   }
-  #readNotice(inline: boolean) {
+  #readNotice() {
     return this.readFailure
       ? dashboardReadNotice(
           this.readFailure.error,
           () => this.#load(),
           t("payments.backup.load_failed"),
-          false,
-          inline,
         )
       : nothing;
   }
@@ -303,9 +304,9 @@ export class BackupAudit extends LitElement {
       >
       ${
         audit
-          ? keptRead(this.#readNotice(false), this.#comparison(audit))
+          ? keptRead(this.#readNotice(), this.#comparison(audit), true)
           : this.readFailure
-            ? html`<div data-test="audit-read-error">${this.#readNotice(true)}</div>`
+            ? html`<div data-test="audit-read-error">${this.#readNotice()}</div>`
             : this.#firstRead.render("audit-loading")
       }
     </section>`;
