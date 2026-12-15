@@ -21,6 +21,7 @@ import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
+  seatedWith,
   send,
   statusOf,
   tendersOfBill,
@@ -380,3 +381,47 @@ describe("a refund of one of a settled bill's two card payments", () => {
     ]);
   });
 });
+
+describe("a refund prepared on an open bill that another device's payment settles first", () => {
+  it("leaves the settled bill owing what it gave back, and the party read and Finish table both say so", async () => {
+    const { tabId, partyId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const cardId = await pay(tabId, "card", "20.00");
+    expect(await statusOf(venue, tabId)).toBe("open");
+    const prepared = { submissionId: randomUUID() };
+
+    await pay(tabId, "cash", "10.00");
+    expect(await statusOf(venue, tabId)).toBe("settled");
+    const answer = await refund(tabId, cardId, "20.00", prepared);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({
+      status: "settled",
+      outstanding: "20.00",
+    });
+    expect(await servedThenFinish(partyId, tabId)).toEqual({
+      status: 409,
+      json: { code: "party.bill_outstanding", params: { partyId } },
+    });
+  });
+
+  it("reads a settled bill whose debt is recorded unpaid as owing nothing, as Finish table does", async () => {
+    const { tabId, partyId } = await owingTen();
+    expect((await partyBillOf(partyId, tabId)).outstanding).toBe("10.00");
+
+    expect((await leaveUnpaid(partyId, tabId)).status).toBe(200);
+
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({
+      leftUnpaid: true,
+      outstanding: "0.00",
+    });
+  });
+});
+
+/** The bill as the till's party read answers it. */
+async function partyBillOf(partyId: string, billId: string) {
+  const read = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
+  expect(read.status).toBe(200);
+  return (read.json as unknown as Record<string, unknown>[]).find(
+    (bill) => bill.workingOrderId === billId,
+  )!;
+}

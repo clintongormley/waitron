@@ -11,6 +11,7 @@ import {
 import type { TrustedClock } from "@waitron/fiscal";
 import { centsToDecimal, earlierBusinessDayCheck, saleId as brandSaleId } from "@waitron/shared";
 import { money } from "./bill-allocation.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { newestDocumentsOf } from "./receipt-version.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 
@@ -136,5 +137,23 @@ export async function withReopenedMoney<
     const priced = { ...bill, outstanding: money(centsToDecimal(Math.max(found.owed, 0))) };
     delete priced.overpaid;
     return found.owed < 0 ? { ...priced, overpaid: money(centsToDecimal(-found.owed)) } : priced;
+  });
+}
+
+/** `bills` with what each settled one not left unpaid still owes on its sale, read by
+ * {@link closedBillMoney} as Finish table reads it, so a refund given back after the bill settled
+ * shows as owed. */
+export async function withClosedBillOwing<
+  B extends { workingOrderId: string; status: string; leftUnpaid?: boolean; outstanding: string },
+>(tx: Transaction, bills: readonly B[]): Promise<B[]> {
+  const read = await closedBillMoney(
+    tx,
+    bills
+      .filter((bill) => bill.status === "settled" && bill.leftUnpaid !== true)
+      .map((bill) => bill.workingOrderId),
+  );
+  return bills.map((bill) => {
+    const owed = read.get(bill.workingOrderId)?.owed ?? 0;
+    return owed > 0 ? { ...bill, outstanding: money(centsToDecimal(owed)) } : bill;
   });
 }
