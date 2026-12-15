@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { StationThresholds } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
 import {
   cleanupWidgets,
@@ -1905,25 +1905,33 @@ describe("till-station-screen device mode with several stations (A366 decision 7
   });
 
   describe("a station switched off on its own page (owner 2026-10-09)", () => {
-    it("keeps the work and late counts visible with only one drawable station", async () => {
+    it("keeps the work count and ages cards when only one station is left on a Merged device", async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-08-17T10:09:59.000Z"));
+      const deviceId = "merged-single-station";
+      const layoutKey = `waitron.stationScreenView.${deviceId}`;
+      localStorage.setItem(layoutKey, "merged");
       onTestFinished(() => {
+        localStorage.removeItem(layoutKey);
         vi.useRealTimers();
       });
       const { el, api } = await mountDevice({
         stations: [switchedOff("st-deli", "Deli", deliQueue)],
       });
+      el.deviceId = deviceId;
       el.deviceHeader = { loadLocales: async () => [], canChooseDevice: false };
       await flush(el);
 
       const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!;
       const counts = () => header.shadowRoot!.querySelector(".info")?.textContent?.trim();
+      const lateCard = () => queueWidget(el)?.shadowRoot!.querySelector(".ticket.age-overdue");
       expect(counts()).toBe("2 dishes to make");
+      expect(lateCard()).toBeNull();
       vi.mocked(api.getDeviceStationScreen).mockImplementation(() => new Promise(() => {}));
       await vi.advanceTimersByTimeAsync(20_000);
       await flush(el);
-      expect(counts()).toBe("2 dishes to make · 1 late");
+      expect(lateCard()).not.toBeNull();
+      expect(counts()).toBe("2 dishes to make");
     });
 
     it("the Columns window: a station drawn while unavailable has only today's control in its header row", async () => {
@@ -2220,20 +2228,26 @@ describe("till-station-screen device mode with several stations (A366 decision 7
 
     it("updates the dot and spoken warning as an inactive station’s card becomes forgotten", async () => {
       vi.useFakeTimers();
-      onTestFinished(() => {
+      onTestFinished(async () => {
         vi.useRealTimers();
+        await commands.emulateReducedMotion(false);
       });
       const queuedAt = olderBarQueue[0]!.items[0]!.queuedAt;
       vi.setSystemTime(new Date(Date.parse(queuedAt) + 14 * 60_000 + 59_000));
       const { el } = await mountFor("dev-1");
-      const dot = () => el.shadowRoot!.querySelector('[slot="leading-st-2"] .station-dot');
+      const dotStyle = () =>
+        getComputedStyle(el.shadowRoot!.querySelector('[slot="leading-st-2"] .station-dot')!);
       expect(queueWidget(el)?.stationId).toBe("st-1");
       expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*late/i);
-      expect(dot()?.classList.contains("age-overdue")).toBe(true);
+      expect(dotStyle().width).toBe("12px");
+      expect(dotStyle().animationName).toBe("none");
       await vi.advanceTimersByTimeAsync(20_000);
       await flush(el);
       expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*forgotten/i);
-      expect(dot()?.classList.contains("age-forgotten")).toBe(true);
+      expect(dotStyle().animationName).not.toBe("none");
+      await commands.emulateReducedMotion(true);
+      expect(dotStyle().animationName).toBe("none");
+      expect(dotStyle().outlineStyle).toBe("solid");
     });
 
     async function mountMerged(screen = twoStations) {

@@ -232,9 +232,9 @@ Printer problems and order changes from your controlled stations stay visible on
 Use the close or open button for the selected station. In **Tabs**, the button names the station,
 as in **Close Kitchen for today**. Tap **Columns** to arrange that station’s columns. On a till
 you also see how many cards are late.
-It lists **Overview**, **Waiting + Held**, **Waiting**, **Held**, **Preparing** and **Ready**: the
-arrows move a column up or down the list, which is the order the screen shows them in, and **Show**
-shows or hides it. At first the screen shows Waiting + Held (headed **Waiting** on the screen),
+The **Columns** window lists **Overview**, **Waiting + Held**, **Waiting**, **Held**,
+**Preparing** and **Ready**. Use the arrows to change the order of the columns, and **Show** to
+show or hide a column. At first the screen shows Waiting + Held (headed **Waiting** on the screen),
 Preparing and Ready. A wide screen also opens with **Overview**. On a narrower one, you can show it in **Columns**. If you also show the separate **Waiting** column, look for
 **Waiting + Held** on the combined column. A screen wide enough can show **Waiting** and **Held**
 as two columns instead: switch both on and switch **Waiting + Held** off. While the screen has any

@@ -115,7 +115,10 @@ export class TillStationScreen extends LitElement {
   readonly #tabClock = new TickingClock(
     this,
     20_000,
-    () => this.deviceMode && this.#stationSettings.layout === "tabs",
+    () =>
+      this.deviceMode &&
+      this.#stationSettings.layout === "tabs" &&
+      this.#controlledStations().length > 1,
   );
 
   static override styles = [

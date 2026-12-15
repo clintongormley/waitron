@@ -258,7 +258,7 @@ problemas de impresión y cambios en los pedidos de tus estaciones se ven en tod
 Pulsa el botón para cerrar o abrir la estación seleccionada. En **Pestañas**, el botón indica
 el nombre de la estación, como **Cerrar Cocina por hoy**. Toca **Columnas** para ordenar las
 columnas de esa estación. En la caja también ves cuántas tarjetas van con retraso.
-Lista **Resumen**, **En cola + En
+En la ventana **Columnas** verás **Resumen**, **En cola + En
 espera**, **En cola**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
 oculta. Al principio la pantalla muestra En cola + En espera (con la cabecera **En cola**),

@@ -25,7 +25,7 @@ import {
   type KitchenHeaderControls,
 } from "../widgets/kitchen-device-header.js";
 import type { MergedQueueGroup } from "../widgets/station-queue.js";
-import { kitchenCards, lateCards, thousandthsToMake } from "../state/kitchen-cards.js";
+import { kitchenCards, thousandthsToMake } from "../state/kitchen-cards.js";
 import { stationWorkLabel } from "../widgets/dish-format.js";
 import { stationTabs, type StationTab, type TabStation } from "../widgets/station-tabs.js";
 
@@ -243,7 +243,6 @@ function renderDeviceStationBoards(
   const counted = merged || drawn.length === 1 ? drawn : [];
   const cards = counted.flatMap(({ queue }) => kitchenCards(queue));
   const count = thousandthsToMake(cards);
-  const late = merged ? 0 : lateCards(cards, now);
   return html`${
     boardHeader
       ? html`<div
@@ -251,7 +250,7 @@ function renderDeviceStationBoards(
         >
           ${kitchenDeviceHeader(
             boardHeader,
-            count > 0 || late > 0 ? stationWorkLabel(count, late) : "",
+            count > 0 ? stationWorkLabel(count) : "",
             merged ? nothing : stationToday(host, selected, "station-action", true),
           )}
         </div>`
@@ -279,15 +278,21 @@ function tabbedBody(
   select: (id: string) => void,
 ): TemplateResult {
   const { station } = tab;
+  const showTabs = drawn.length > 1;
   const queue = renderStationQueue(
     host,
     true,
     { ...station, notices: drawn.flatMap((entry) => entry.notices), printersDown: [] },
     station.available ? named(host, station) : stationToday(host, station, "lead"),
     station.name,
-    { status: html`${status}${stationWarnings(stations)}`, tab, stationNames: stationNames(drawn) },
+    {
+      status: html`${status}${stationWarnings(stations)}`,
+      externalHeader: tab.externalHeader,
+      now: showTabs ? tab.now : undefined,
+      stationNames: stationNames(drawn),
+    },
   );
-  return drawn.length > 1 ? stationTabs(drawn, tab, queue, select) : queue;
+  return showTabs ? stationTabs(drawn, tab, queue, select) : queue;
 }
 
 const mergedName = (stations: WorkedStation[]) =>
@@ -405,7 +410,8 @@ export function renderStationQueue(
   options: {
     header?: KitchenHeaderBoard;
     status?: TemplateResult;
-    tab?: StationTab;
+    externalHeader?: boolean;
+    now?: number;
     stationNames?: ReadonlyMap<string, string>;
   } = {},
 ): TemplateResult {
@@ -419,12 +425,12 @@ export function renderStationQueue(
     .canMove=${host.canMove()}
     .columns=${host.columnsFor(station.id)}
     .deviceHeader=${options.header}
-    .boardHeaderHidden=${options.tab?.externalHeader ?? false}
-    .now=${options.tab?.now}
+    .boardHeaderHidden=${options.externalHeader ?? false}
+    .now=${options.now}
     .stationNames=${options.stationNames}
     @toggle-column=${(event: Event) => host.onToggleColumn(event, station.id)}
     @open-columns=${(event: Event) => host.onOpenColumns(event, station.id, boardName)}
-    >${options.tab?.externalHeader ? nothing : lead}${options.status ? html`<div slot="status">${options.status}</div>` : nothing}${printersDown(station.printersDown, undefined, "status")}</till-station-queue
+    >${options.externalHeader ? nothing : lead}${options.status ? html`<div slot="status">${options.status}</div>` : nothing}${printersDown(station.printersDown, undefined, "status")}</till-station-queue
   >`;
 }
 

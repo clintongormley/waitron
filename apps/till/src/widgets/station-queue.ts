@@ -393,7 +393,8 @@ export class TillStationQueue extends LitElement {
     const toMake = thousandthsToMake(cards);
     const late = this.deviceHeader ? 0 : lateCards(cards, this.#clockNow());
     if (toMake === 0 && late === 0) return "";
-    return stationWorkLabel(toMake, late);
+    const lateWords = late === 0 ? "" : ` · ${t("station.late").replace("{n}", String(late))}`;
+    return stationWorkLabel(toMake) + lateWords;
   }
 
   override render() {

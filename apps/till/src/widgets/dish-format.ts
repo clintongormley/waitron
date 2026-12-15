@@ -31,12 +31,10 @@ export function quantityText(quantity: string, unitName?: Record<string, string>
   return withUnit(quantity, unitText(unitName));
 }
 
-export function stationWorkLabel(thousandths: number, late = 0): string {
-  const dishes =
-    thousandths === 1000
-      ? t("station.to_make_one")
-      : fill(t("station.to_make"), { n: quantityText(thousandthsToDecimal(thousandths)) });
-  return late === 0 ? dishes : `${dishes} · ${fill(t("station.late"), { n: String(late) })}`;
+export function stationWorkLabel(thousandths: number): string {
+  return thousandths === 1000
+    ? t("station.to_make_one")
+    : fill(t("station.to_make"), { n: quantityText(thousandthsToDecimal(thousandths)) });
 }
 
 const unitText = (unitName?: Record<string, string> | null): string =>
