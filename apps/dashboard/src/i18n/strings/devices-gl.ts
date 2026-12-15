@@ -19,7 +19,7 @@ export const galicianDevices = {
   "devices.battery_updated": "actualizada {time}",
   "devices.row_battery_updated": "Batería actualizada {time}",
   "devices.empty_station_selection": `Non se seleccionou ningunha estación. Escolle estacións ou «${everyStation}».`,
-  "devices.device_profile": "Perfil de dispositivo",
+  "devices.device_profile": "Perfil do dispositivo",
   "devices.profile_deleted": "Perfil eliminado",
   "devices.receipt_printer_now": "Impresora de tíckets",
   "devices.slip_printer_now": "Impresora de xustificantes de pagamento",
@@ -28,10 +28,10 @@ export const galicianDevices = {
   "devices.approved_profiles": "Perfís que pode escoller o persoal",
   "devices.approved_profiles_hint":
     "Quen inicie sesión aquí pode cambiar o dispositivo a un dos perfís marcados nos que teña permiso para iniciar sesión.",
-  "devices.made_here": "Está esta caixa nunha estación de preparación?",
+  "devices.made_here": "Está este punto de venda nunha estación de preparación?",
   "devices.nowhere": "Non",
   "devices.made_here_hint":
-    "Se é así, os pratos desa estación prepáranse aquí mesmo. Non se imprime a comanda nin aparecen nas pantallas de cociña.",
+    "Se é así, os pratos desa estación prepáranse aquí mesmo. Non se imprime o tícket de cociña nin aparecen nas pantallas de cociña.",
   "devices.add": "Engade un dispositivo",
   "devices.add_title": "Engade un dispositivo",
   "devices.add_help":
@@ -106,12 +106,12 @@ export const galicianDevices = {
   "device_profiles.add_title": "Engade un perfil",
   "device_profiles.purpose_lead":
     "Para que se usarán os dispositivos deste perfil? Activaremos as funcións habituais dese tipo de dispositivo. Podes cambialas no seguinte paso.",
-  "device_profiles.purpose.counter": "Caixa de mostrador",
+  "device_profiles.purpose.counter": "Punto de venda do mostrador",
   "device_profiles.purpose.waiter": "Móbil ou tableta do persoal de sala",
   "device_profiles.purpose.station": "Pantalla da estación de cociña",
   "device_profiles.purpose.pass": "Pantalla do pase",
   "device_profiles.purpose_detail.counter":
-    "Unha caixa fixa na barra ou no mostrador. Toma pedidos, cobra en efectivo e con tarxeta, imprime tíckets e abre o caixón.",
+    "Un punto de venda fixo na barra ou no mostrador. Toma pedidos, cobra en efectivo e con tarxeta, imprime tíckets e abre o caixón.",
   "device_profiles.purpose_detail.waiter":
     "Para levar pola sala. Toma pedidos na mesa e cobra con tarxeta.",
   "device_profiles.purpose_detail.station":
@@ -119,10 +119,10 @@ export const galicianDevices = {
   "device_profiles.purpose_detail.pass":
     "Unha pantalla no pase. Amosa os pratos de todas as estacións para mandalos preparar e entregalos.",
   "device_profiles.purpose_note":
-    "Non poderás cambiar o tipo máis adiante. Para ter unha versión de cociña dun perfil de caixa, engade un perfil novo.",
+    "Non poderás cambiar o tipo máis adiante. Para ter unha versión de cociña dun perfil de punto de venda, engade un perfil novo.",
   "device_profiles.purpose_next": "Seguinte",
   "device_profiles.kind": "Tipo de dispositivo",
-  "device_profiles.kind.pos": "Caixa, móbil ou tableta",
+  "device_profiles.kind.pos": "Punto de venda, móbil ou tableta",
   "device_profiles.kind.kds": "Pantalla de cociña",
   "device_profiles.empty": "Aínda non hai perfís de dispositivo",
   "device_profiles.duplicate": "Duplica",
@@ -166,15 +166,15 @@ export const galicianDevices = {
   "device_profiles.save": "Garda",
   "device_profiles.cancel": "Cancela",
   "device_profiles.capability.integrated-card-payment": "Pagamento integrado con tarxeta",
-  "device_profiles.capability.open-cash-drawer": "Abrir o caixón de efectivo",
-  "device_profiles.capability.clock-in": "Rexistrar a entrada",
+  "device_profiles.capability.open-cash-drawer": "Abrir o caixón",
+  "device_profiles.capability.clock-in": "Fichar a entrada",
   "device_profiles.capability.print-receipt": "Imprimir tíckets e xustificantes de pagamento",
   "device_profiles.capability.show-station": "Botón «Estacións»",
   "device_profiles.capability.show-expo": "Botón «Pase»",
   "device_profiles.capability.show-schedule": "Botón «O meu horario»",
   "device_profiles.capability.take-cash": "Cobra en efectivo",
   "device_profiles.capability.take-orders": "Toma pedidos",
-  "device_profiles.capability.hand-keyed-card-payment": "Cobra con tarxeta nun terminal á parte",
+  "device_profiles.capability.hand-keyed-card-payment": "Cobra con tarxeta noutro datáfono",
   "device_profiles.capability.prepare-orders": "Prepara pedidos",
   "device_profiles.capability.hand-over-orders": "Entrega pedidos",
   "device_profiles.capability.run-the-pass": "Leva o pase",
@@ -203,12 +203,12 @@ export const galicianDevices = {
   "device_profiles.printer_name": "Impresora",
   "device_profiles.printer_job.receipt": "Tíckets",
   "device_profiles.printer_job.payment_slip": "Xustificantes de pagamento",
-  "device_profiles.printer_job.cash_drawer": "Caixón de efectivo",
+  "device_profiles.printer_job.cash_drawer": "Caixón",
   "device_profiles.printer_job.invoice": "Facturas",
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Define como predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca que fai cada impresora para esta caixa. Se dúas fan a mesma tarefa, a caixa usa a marcada como «Predeterminada» e ofrece a outra como opción.",
+    "Marca que fai cada impresora para este punto de venda. Se dúas fan a mesma tarefa, o punto de venda usa a marcada como «Predeterminada» e ofrece a outra como opción.",
   "device_profiles.printer_invoice_only": "Só facturas",
   "device_profiles.err_printer_default_not_listed":
     "A impresora predeterminada non está asignada a esta tarefa.",
@@ -237,13 +237,13 @@ export const galicianDevices = {
   "device_profiles.till.connected_card": "Cobra con tarxeta nun lector conectado",
   "device_profiles.till.pay_later": "Pode deixar unha conta pendente de pagamento",
   "device_profiles.till.prints_receipts": "Imprime tíckets e xustificantes de pagamento",
-  "device_profiles.till.opens_drawer": "Abre o caixón de efectivo",
-  "device_profiles.till.lets_clock_in": "Permite ao persoal rexistrar a entrada",
+  "device_profiles.till.opens_drawer": "Abre o caixón",
+  "device_profiles.till.lets_clock_in": "Permite ao persoal fichar a entrada",
   "device_profiles.till.shows_schedule": "Amosa ao persoal o seu horario",
   "device_profiles.till.marks_ready": "Marca pratos como listos",
   "device_profiles.till.pass_actions": "Pode mandar preparar pedidos e marcalos como listos",
   "device_profiles.till.pass_requires_ready": "Tamén precisa «Marca pratos como listos».",
-  "device_profiles.till.kitchen_question": "Que pantalla de cociña pode abrir esta caixa?",
+  "device_profiles.till.kitchen_question": "Que pantalla de cociña pode abrir este punto de venda?",
   "device_profiles.till.kitchen_none": "Ningunha",
   "device_profiles.till.kitchen_hint.station":
     "Amosa os pratos das súas estacións. Durante o servizo, ábrese nun dispositivo de man.",
@@ -256,7 +256,7 @@ export const galicianDevices = {
   "device_profiles.starting_screen_counter": "Mostrador",
   "device_profiles.starting_screen_default": "Pantalla predeterminada",
   "device_profiles.capabilities_help":
-    "Escolle que pode facer o persoal nesta caixa e que pantalla abre primeiro. Tamén podes escoller as estacións ou zonas da súa pantalla de cociña.",
+    "Escolle que pode facer o persoal neste punto de venda e que pantalla abre primeiro. Tamén podes escoller as estacións ou zonas da súa pantalla de cociña.",
   "device_profiles.capabilities_help_label": "Axuda sobre «Que pode facer»",
   "device_profiles.kitchen_help":
     "Escolle que pantalla abre o dispositivo, que pedidos amosa e que pode facer nela o persoal. A pantalla do pase é só de consulta.",
@@ -282,14 +282,14 @@ export const galicianDevices = {
   "device_profiles.err_starting_screen": "A pantalla inicial non está dispoñible neste perfil.",
   "device_profiles.receipt_default": "Impresora de tíckets predeterminada",
   "device_profiles.payment_slip_default": "Impresora de xustificantes de pagamento predeterminada",
-  "device_profiles.cash_drawer_default": "Caixón de efectivo predeterminado",
+  "device_profiles.cash_drawer_default": "Caixón predeterminado",
   "device_profiles.invoice_default": "Impresora de facturas predeterminada",
   "device_profiles.default_none": "Sen valor predeterminado",
   "device_profiles.no_drawer_attached": "sen caixón conectado",
   "device_profiles.err_default_not_listed":
     "O valor predeterminado non figura entre as opcións permitidas.",
   "device_profiles.err_no_cash_drawer":
-    "Unha das impresoras asignadas non ten caixón de efectivo conectado.",
+    "Unha das impresoras asignadas non ten ningún caixón conectado.",
   "device_profiles.card_readers": galicianSignInAndShell["nav.payments"],
   "device_profiles.reader_default": "Lector de tarxetas predeterminado",
   "devices.from_profile": "do perfil",
@@ -297,7 +297,7 @@ export const galicianDevices = {
   "devices.section.station": "Estación de preparación",
   "devices.section.equipment": "Equipamento",
   "devices.section.printers_and_reader": "Impresoras e lector de tarxetas",
-  "devices.cash_drawer_now": "Caixón de efectivo",
+  "devices.cash_drawer_now": "Caixón",
   "devices.err_equipment_held": "Agora lévao {device}.",
   "devices.err_reader_busy": "Hai un pagamento en curso neste lector de tarxetas.",
   "devices.err_reader_not_allowed":

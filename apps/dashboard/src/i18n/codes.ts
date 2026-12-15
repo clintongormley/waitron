@@ -587,7 +587,7 @@ export const CODE_MESSAGES: Readonly<
       "No s’ha rebut cap resultat. Pot ser que el calaix s’hagi obert. L’ordre no es repetirà.",
     "ca-ES-valencia":
       "No s’ha rebut cap resultat. Pot ser que el calaix s’haja obert. L’ordre no es repetirà.",
-    "gl-ES": "Non chegou o resultado. É posible que o caixón abrise. A orde non se repetirá.",
+    "gl-ES": "Non chegou o resultado. É posible que o caixón se abrise. A orde non se repetirá.",
   },
   "printer.deleted": {
     en: "The printer was deleted, so this job will not be retried.",

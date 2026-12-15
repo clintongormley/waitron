@@ -172,6 +172,27 @@ it("uses the Galician Dashboard timeout message", () => {
   );
 });
 
+it("names the same drawer in Galician device profiles and printer settings", () => {
+  expect(dashboardText("device_profiles.printer_job.cash_drawer", "gl-ES")).toBe(
+    dashboardText("printers.use_cash_drawer", "gl-ES"),
+  );
+});
+
+it("names the Galician calibration job in its print button", () => {
+  const job = dashboardText("printers.job_sample_receipt", "gl-ES");
+  expect(dashboardText("printers.sample_receipt", "gl-ES")).toContain(job.toLowerCase());
+});
+
+it.each([
+  "equipment.print_queued",
+  "printers.add_agent_retained_hint",
+  "printers.delete_agent_hint",
+] as const)("uses the Galician queued status in %s", (key) => {
+  expect(dashboardText(key, "gl-ES")).toContain(
+    dashboardText("printers.queued_label", "gl-ES").toLowerCase(),
+  );
+});
+
 it("names the Galician Dashboard controls in the till’s pairing instructions", () => {
   const till = tillCatalogues["gl-ES"];
   expect(till["device.join_approval_link"]).toBe(
