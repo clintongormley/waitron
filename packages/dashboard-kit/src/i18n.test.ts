@@ -84,6 +84,24 @@ it("falls back to the English base for a locale with no catalogue", () => {
   expect(t("x.hi", "fr")).toBe("Hi"); // fr has no catalogue -> catalogues.en
 });
 
+it("uses Galician module words and falls back per missing key", () => {
+  registerCatalogue({
+    en: { "preview.first": "First label", "preview.second": "Second label" },
+    es: {},
+    "gl-ES": { "preview.first": "Galician first label" },
+  });
+
+  expect(t("preview.first", "gl-ES")).toBe("Galician first label");
+  expect(t("preview.second", "gl-ES")).toBe("Second label");
+  expect(wordsLocale("preview.first", "gl-ES")).toBe("gl-ES");
+  expect(wordsLocale("preview.second", "gl-ES")).toBe("en");
+});
+
+it("provides shared table controls in Galician without a dashboard catalogue", () => {
+  expect(t("table.filters", "gl-ES")).toBe("Filtros");
+  expect(t("table.customise_columns", "gl-ES")).toBe("Personaliza as columnas");
+});
+
 it("defaults t to the active locale, which setLocale swaps", () => {
   expect(currentLocale()).toBe("es-ES");
   expect(t("x.hi")).toBe("Hola");

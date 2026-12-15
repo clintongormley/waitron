@@ -156,6 +156,15 @@ async function pick(
 }
 
 describe("the adjustment report", () => {
+  it("uses Galician labels from the Adjustments catalogue", async () => {
+    setLocale("gl-ES");
+    const el = await mount(fakeApi());
+    const words = ADJUSTMENTS_STRINGS["gl-ES"];
+
+    expect(text(part(el, "heading"))).toBe(words["adjustment_report.title"]);
+    expect(text(part(el, "by-reason-heading"))).toBe(words["adjustment_report.by_reason"]);
+  });
+
   it("first asks for the venue's current business day, and shows the days the answer covers", async () => {
     const api = fakeApi();
     const el = await mount(api);

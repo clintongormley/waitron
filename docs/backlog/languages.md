@@ -17,6 +17,8 @@ their full text.
 - **Galician for Dashboard and Setup (A2064).** The [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md)
   puts Sales & takings early so the till can use the Galician labels in its help. Galician Setup
   comes in the final batch before release checks.
+  Dashboard sign-in, navigation, Account settings, Overview, Orders and Adjustments have staged
+  Galician wording. Continue with Sales & takings, Users, access roles, Hours and Staffing.
 
 - **Galician for Point of Sale (A1998 release checks):** compare the till’s pairing instructions
   with Dashboard Devices once Dashboard has Galician device labels. Check same-name built-in and

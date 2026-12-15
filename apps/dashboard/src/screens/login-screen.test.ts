@@ -9,6 +9,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { passkeyRefusalExpectedText } from "../i18n/passkey-refusal-expected-words.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "../i18n/strings/sign-in-shell.js";
+import { galicianSignInAndShell } from "../i18n/strings/sign-in-shell-gl.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DashboardApi } from "../api/client.js";
@@ -100,6 +101,19 @@ it.each([
   await continueWithEmail(el);
   expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(
     catalanSignInAndShell["login.password_heading"],
+  );
+});
+
+it("renders the Galician sign-in preview before and after Continue", async () => {
+  setLocale("gl-ES");
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+  const heading = el.shadowRoot!.querySelector("h1");
+  expect(heading?.textContent?.trim()).toBe(galicianSignInAndShell["login.heading"]);
+
+  await continueWithEmail(el);
+
+  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(
+    galicianSignInAndShell["login.password_heading"],
   );
 });
 
