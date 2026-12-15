@@ -5490,9 +5490,7 @@ describe("the Printers and card readers tab draws each list the same way in ever
       el.canOpenReaders = true;
       const readers = () => el.shadowRoot!.querySelector("[data-test=no-profile-readers]");
       const sentence = () =>
-        readers()?.shadowRoot?.querySelector<HTMLElement>(".empty-read-message") ??
-        readers()?.querySelector<HTMLElement>(".empty-read-message") ??
-        null;
+        readers()?.shadowRoot?.querySelector<HTMLElement>(".empty-read-message") ?? null;
       const link = () => readers()?.querySelector<HTMLElement>("a[href='/payments']") ?? null;
       await vi.waitFor(() => expect(sentence()).toBeInstanceOf(HTMLElement));
       await vi.waitFor(() => expect(link()).toBeInstanceOf(HTMLElement));
