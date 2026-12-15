@@ -851,6 +851,75 @@ it.each([
   },
 );
 
+it.each([
+  ["en-GB", "€0.00"],
+  ["es-ES", "0,00€"],
+])(
+  "shows the empty count and recount with a zero in the person's language, as Pay's An amount does, in %s",
+  async (locale, zero) => {
+    setLocale(locale);
+    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+      api: api(),
+      printerId: "bar",
+    });
+    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+    const shown = async () => {
+      const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="counted"]',
+      )!;
+      await field.updateComplete;
+      const box = field.shadowRoot!.querySelector(".amount-box")!;
+      const sign = box.querySelector('[part="currency"]')!.textContent!.trim();
+      const digits = box.querySelector("input")!.placeholder;
+      return box.classList.contains("after") ? `${digits}${sign}` : `${sign}${digits}`;
+    };
+    expect(await shown()).toBe(zero);
+    await userEvent.keyboard("42{Enter}");
+    await press(el, "recount");
+    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+    expect(await shown()).toBe(zero);
+  },
+);
+
+it("on a phone on its side keeps the count's label, its whole amount and all twelve keys on screen together", async () => {
+  setLocale("en-GB");
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(844, 390);
+  try {
+    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+      api: api(),
+      printerId: "bar",
+      printerName: "Bar",
+    });
+    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+    await userEvent.keyboard("2412.30");
+    const root = el.shadowRoot!;
+    const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      'wt-price-input[name="counted"]',
+    )!;
+    await field.updateComplete;
+    const top = root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom;
+    const footTop = root.querySelector("[slot=footer]")!.getBoundingClientRect().top;
+    const label = root.querySelector("[data-amount-entry-label]")!.getBoundingClientRect();
+    const figure = field.shadowRoot!.querySelector('[part~="amount"]')!.getBoundingClientRect();
+    const keys = [
+      ...root.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+    ];
+    expect(keys).toHaveLength(12);
+    const boxes = keys.map((key) => key.getBoundingClientRect());
+    expect(label.top).toBeGreaterThanOrEqual(top - 0.5);
+    expect(figure.top).toBeGreaterThanOrEqual(top - 0.5);
+    expect(figure.bottom).toBeLessThanOrEqual(footTop + 0.5);
+    const typed = field.shadowRoot!.querySelector<HTMLInputElement>('[part~="amount"]')!;
+    expect(typed.value).toBe("2412.30");
+    expect(typed.scrollWidth).toBeLessThanOrEqual(typed.clientWidth);
+    expect(Math.min(...boxes.map((box) => box.top))).toBeGreaterThanOrEqual(top - 0.5);
+    expect(Math.max(...boxes.map((box) => box.bottom))).toBeLessThanOrEqual(footTop + 0.5);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
 it("draws the closed tick as the shared success mark, at the drawer close's own size", async () => {
   setLocale("en-GB");
   const requests = api();
