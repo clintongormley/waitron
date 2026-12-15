@@ -515,7 +515,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A2043. The Counter and the zones on a phone: one way in and out (owner, 2026-12-13).** Leaving a
   Counter order with dishes parks it, with no question, no name and no Park button; Back does what
-  the house does. All zones on a phone gets Map and List. Changes A1988-2 PRs 2, 3 and 6.
+  the house does. Changes A1988-2 PRs 2, 3 and 6.
   [Detail](backlog/till.md#a2043-the-counter-and-the-zones-on-a-phone).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
