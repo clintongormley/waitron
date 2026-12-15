@@ -172,6 +172,25 @@ it("uses the Galician Dashboard timeout message", () => {
   );
 });
 
+it("names the Galician Dashboard controls in the till’s pairing instructions", () => {
+  const till = tillCatalogues["gl-ES"];
+  expect(till["device.join_approval_link"]).toBe(
+    `${dashboardText("nav.group.hardware", "gl-ES")} → ${dashboardText("nav.devices", "gl-ES")}`,
+  );
+  expect(till["device.join_dashboard_add"]).toBe(dashboardText("devices.add", "gl-ES"));
+  expect(till["device.join_waiting_pair"]).toBe(dashboardText("devices.pair", "gl-ES"));
+  expect(dashboardText("devices.add_hint", "gl-ES")).toContain(`«${till["device.join_submit"]}»`);
+});
+
+it.each([
+  ["pair", "O emparellamento segue en curso."],
+  ["forget", "O desemparellamento segue en curso."],
+] as const)("explains the pending Galician Bluetooth %s command", (kind, operation) => {
+  expect(
+    dashboardCodeMessage("printer.bluetooth_command_busy", "gl-ES", { kind, seconds: 17 }),
+  ).toBe(`${operation} A solicitude caduca nuns 17 segundos.`);
+});
+
 const tillSignInAndShellKeys = [
   /^(login|pin|override|shell|theme|press_buzz|pad|unsaved|about|boot|mode)\./,
   /^device\.(join_|chooser\.|type\.|switch$)/,
@@ -1346,6 +1365,21 @@ const topics: {
     base: dashboardPeopleCodeText("gl-ES"),
   },
   {
+    name: "Galician dashboard Devices, profiles and printers",
+    english: galicianEquipment(dashboardEnglish),
+    base: galicianEquipment(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Devices and pairing refusals",
+    english: dashboardDeviceCodeText("en"),
+    base: dashboardDeviceCodeText("gl-ES"),
+  },
+  {
+    name: "Galician dashboard Printers refusals and outcomes",
+    english: dashboardPrinterCodeText("en"),
+    base: dashboardPrinterCodeText("gl-ES"),
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
@@ -2407,7 +2441,16 @@ function dashboardPrinters(strings: Strings): Strings {
   return Object.fromEntries(Object.entries(strings).filter(([key]) => sections.test(key)));
 }
 
-function dashboardPrinterCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function galicianEquipment(strings: Strings): Strings {
+  const sections =
+    /^(devices|pairing|equipment_profiles|device_profiles|equipment|printers|demo_printer)\./;
+  return {
+    ...dashboardDevices(strings),
+    ...Object.fromEntries(Object.entries(strings).filter(([key]) => sections.test(key))),
+  };
+}
+
+function dashboardPrinterCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const sections = /^(printer|page_printer|print_job|agent)\.|^receipt\.out_of_date$/;
   return Object.fromEntries(
     Object.entries(dashboardCodes)
@@ -2444,7 +2487,7 @@ function dashboardDevices(strings: Strings): Strings {
   );
 }
 
-function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const sections =
     /^(device|device_profile|join_request|kitchen_screen)\.|^station\.not_allowed$|^reader\.(payment_in_progress|not_held)$/;
   return Object.fromEntries(

@@ -528,48 +528,57 @@ export const CODE_MESSAGES: Readonly<
     en: "Several addresses are being checked.",
     es: "Se están comprobando varias direcciones.",
     "ca-ES": "Ja s’estan comprovant diverses adreces.",
+    "gl-ES": "Estanse a comprobar varios enderezos.",
   },
   "printer.bluetooth_command_busy": {
     en: "A Bluetooth request is already running.",
     es: "Ya hay una solicitud Bluetooth en curso.",
     "ca-ES": "Ja hi ha una sol·licitud Bluetooth en curs.",
+    "gl-ES": "Xa hai unha solicitude Bluetooth en curso.",
   },
   "printer.bluetooth_not_discovered": {
     en: "This print agent has not found that Bluetooth device recently.",
     es: "Este agente de impresión no ha encontrado ese dispositivo Bluetooth recientemente.",
     "ca-ES": "L’agent d’impressió no ha trobat aquest dispositiu Bluetooth fa poc.",
     "ca-ES-valencia": "L’agent d’impressió no ha trobat este dispositiu Bluetooth fa poc.",
+    "gl-ES": "O axente de impresión non detectou ese dispositivo Bluetooth recentemente.",
   },
   "printer.not_visible": {
     en: "No print agent currently sees this printer.",
     es: "Ningún agente de impresión ve esta impresora ahora.",
     "ca-ES": "Ara mateix cap agent d’impressió detecta aquesta impressora.",
     "ca-ES-valencia": "Ara mateix cap agent d’impressió detecta esta impressora.",
+    "gl-ES": "Agora mesmo ningún axente de impresión detecta esta impresora.",
   },
   "print_job.could_not_connect": {
     en: "Couldn't reach the printer",
     es: "No se pudo conectar con la impresora",
     "ca-ES": "No s’ha pogut connectar amb la impressora",
+    "gl-ES": "Non se puido conectar coa impresora",
   },
   "print_job.connection_refused": {
     en: "The printer refused the connection",
     es: "La impresora rechazó la conexión",
     "ca-ES": "La impressora ha rebutjat la connexió",
+    "gl-ES": "A impresora rexeitou a conexión",
   },
   "print_job.stopped_answering": {
     en: "The printer stopped answering",
     es: "La impresora dejó de responder",
     "ca-ES": "La impressora ha deixat de respondre",
+    "gl-ES": "A impresora deixou de responder",
   },
   "print_job.delivery_failed": {
     en: "Printing failed",
     es: "No se ha podido imprimir",
     "ca-ES": "No s’ha pogut imprimir",
+    "gl-ES": "Non se puido imprimir",
   },
   "print_job.drawer_expired": {
     en: "The drawer command expired before it was sent.",
     es: "La orden del cajón caducó antes de enviarse.",
     "ca-ES": "L’ordre d’obrir el calaix ha caducat abans d’enviar-se.",
+    "gl-ES": "A orde de abrir o caixón caducou antes de enviarse.",
   },
   "print_job.drawer_outcome_unknown": {
     en: "No result was reported. The drawer may have opened. This command will not be retried.",
@@ -578,16 +587,19 @@ export const CODE_MESSAGES: Readonly<
       "No s’ha rebut cap resultat. Pot ser que el calaix s’hagi obert. L’ordre no es repetirà.",
     "ca-ES-valencia":
       "No s’ha rebut cap resultat. Pot ser que el calaix s’haja obert. L’ordre no es repetirà.",
+    "gl-ES": "Non chegou o resultado. É posible que o caixón abrise. A orde non se repetirá.",
   },
   "printer.deleted": {
     en: "The printer was deleted, so this job will not be retried.",
     es: "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
     "ca-ES": "S’ha eliminat la impressora. El treball d’impressió no es tornarà a enviar.",
+    "gl-ES": "Eliminouse a impresora e non se volverá tentar imprimir este traballo.",
   },
   "print_job.moved": {
     en: "Reprinted on another printer, so this job will not be retried.",
     es: "Se reimprimió en otra impresora, así que este trabajo no se volverá a intentar.",
     "ca-ES": "S’ha tornat a imprimir en una altra impressora. El treball no es tornarà a enviar.",
+    "gl-ES": "O documento xa se imprimiu noutra impresora.",
   },
   "receipt.out_of_date": {
     en: "A later payment could not be added to this receipt, so it was not printed. Reprint it to list every payment.",
@@ -595,6 +607,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "No s’ha pogut afegir un pagament posterior al rebut i el rebut no s’ha imprès.",
     "ca-ES-valencia":
       "No s’ha pogut afegir un pagament posterior al rebut i el rebut no s’ha imprés.",
+    "gl-ES": "Non se puido engadir un pagamento posterior ao tícket e o tícket non se imprimiu.",
   },
   "content.language_invalid": {
     en: "Choose a recognised language.",
@@ -1196,23 +1209,27 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese perfil de dispositivo ya no existe",
     "ca-ES": "Aquest perfil de dispositiu ja no existeix",
     "ca-ES-valencia": "Este perfil de dispositiu ja no existix",
+    "gl-ES": "Ese perfil de dispositivo xa non existe",
   },
   "device_profile.name_taken": {
     en: "A device profile with that name already exists",
     es: "Ya existe un perfil de dispositivo con ese nombre",
     "ca-ES": "Ja hi ha un perfil de dispositiu amb aquest nom",
     "ca-ES-valencia": "Ja hi ha un perfil de dispositiu amb este nom",
+    "gl-ES": "Xa hai un perfil de dispositivo con ese nome",
   },
   "device_profile.in_use": {
     en: "This profile is still assigned to a device.",
     es: "Este perfil todavía está asignado a un dispositivo.",
     "ca-ES": "Aquest perfil encara està assignat a un dispositiu.",
     "ca-ES-valencia": "Este perfil encara està assignat a un dispositiu.",
+    "gl-ES": "Este perfil aínda está asignado a un dispositivo.",
   },
   "device_profile.invalid": {
     en: "The device profile isn't valid",
     es: "El perfil de dispositivo no es válido",
     "ca-ES": "El perfil de dispositiu no és vàlid",
+    "gl-ES": "O perfil de dispositivo non é válido",
   },
   // Client-side pseudo-codes live here, not in `t()`, so one editor banner resolves them and the
   // server's codes through the same `codeMessage` call.
@@ -1377,9 +1394,9 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese dispositivo ya no existe.",
     "ca-ES": "Aquest dispositiu ja no existeix.",
     "ca-ES-valencia": "Este dispositiu ja no existix.",
+    "gl-ES": "Ese dispositivo xa non existe.",
   },
-  // `device.join_mismatch` is terminal: the server has already deleted the request, so the copy
-  // sends the operator back to the device rather than inviting a second tap.
+  // The number mismatch ends the request, so its number choices are no longer valid.
   "device.join_mismatch": {
     en: "That number did not match, so the request was refused — the device has to ask again",
     es: "Ese número no coincide, así que se rechazó la solicitud. El dispositivo debe solicitarlo de nuevo",
@@ -1387,12 +1404,14 @@ export const CODE_MESSAGES: Readonly<
       "El número no coincideix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
     "ca-ES-valencia":
       "El número no coincidix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
+    "gl-ES": "O número non coincidiu e rexeitouse a solicitude.",
   },
   "join_request.not_found": {
     en: "That request is no longer waiting",
     es: "Esa solicitud ya no está esperando",
     "ca-ES": "Aquesta sol·licitud ja no està pendent",
     "ca-ES-valencia": "Esta sol·licitud ja no està pendent",
+    "gl-ES": "Esa solicitude xa non está pendente",
   },
   "device.pairing_hold_lapsed": {
     en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again.",
@@ -1401,12 +1420,15 @@ export const CODE_MESSAGES: Readonly<
       "Aquest diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagin de tornar a demanar.",
     "ca-ES-valencia":
       "Este diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagen de tornar a demanar.",
+    "gl-ES":
+      "Esta xanela xa non acepta solicitudes. É posible que as solicitudes pendentes caducasen.",
   },
   "join_request.claimed": {
     en: "Another manager is pairing this device",
     es: "Otro responsable está emparejando este dispositivo",
     "ca-ES": "Un altre responsable està aparellant aquest dispositiu",
     "ca-ES-valencia": "Un altre responsable està aparellant este dispositiu",
+    "gl-ES": "Outra persoa responsable está a emparellar este dispositivo",
   },
   // Also the answer for an id that is gone or already approved, such as a repeated submit after success.
   "join_request.unclaimed": {
@@ -1414,18 +1436,21 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta solicitud ya no espera tu aprobación.",
     "ca-ES": "Aquesta sol·licitud ja no espera que l’aprovis.",
     "ca-ES-valencia": "Esta sol·licitud ja no espera que l’aproves.",
+    "gl-ES": "Esta solicitude xa non está pendente da túa aprobación.",
   },
   "kitchen_screen.not_allowed": {
     en: "This device's profile does not offer that screen.",
     es: "El perfil de este dispositivo no ofrece esa pantalla.",
     "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta pantalla.",
     "ca-ES-valencia": "El perfil d’este dispositiu no inclou esta pantalla.",
+    "gl-ES": "O perfil deste dispositivo non ofrece esa pantalla.",
   },
   "kitchen_screen.zone_not_allowed": {
     en: "This device's profile does not list that zone.",
     es: "El perfil de este dispositivo no incluye esa zona.",
     "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta zona.",
     "ca-ES-valencia": "El perfil d’este dispositiu no inclou esta zona.",
+    "gl-ES": "O perfil deste dispositivo non inclúe esa zona.",
   },
   "kitchen_screen.invalid": {
     en: "Something this device's station screens name is no longer available.",
@@ -1433,60 +1458,70 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Alguna opció de les pantalles d’estació d’aquest dispositiu ja no està disponible.",
     "ca-ES-valencia":
       "Alguna opció de les pantalles d’estació d’este dispositiu ja no està disponible.",
+    "gl-ES": "Algunha opción destas pantallas de estación xa non está dispoñible.",
   },
   "device.name_taken": {
     en: "An active device here already has that name.",
     es: "Ya hay un dispositivo activo con ese nombre aquí.",
     "ca-ES": "Ja hi ha un dispositiu actiu amb aquest nom.",
     "ca-ES-valencia": "Ja hi ha un dispositiu actiu amb este nom.",
+    "gl-ES": "Xa hai un dispositivo activo con ese nome.",
   },
   "device.payment_in_progress": {
     en: "A payment on this device is still in progress.",
     es: "Hay un pago en curso en este dispositivo.",
     "ca-ES": "Hi ha un pagament en curs en aquest dispositiu.",
     "ca-ES-valencia": "Hi ha un pagament en curs en este dispositiu.",
+    "gl-ES": "Hai un pagamento en curso neste dispositivo.",
   },
   "device_profile.incompatible": {
     en: "That profile is for another kind of device.",
     es: "Ese perfil es para otro tipo de dispositivo.",
     "ca-ES": "Aquest perfil és per a un altre tipus de dispositiu.",
     "ca-ES-valencia": "Este perfil és per a un altre tipus de dispositiu.",
+    "gl-ES": "Ese perfil é para outro tipo de dispositivo.",
   },
   "station.not_allowed": {
     en: "This device's profile does not list that station.",
     es: "El perfil de este dispositivo no incluye esa estación.",
     "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta estació.",
     "ca-ES-valencia": "El perfil d’este dispositiu no inclou esta estació.",
+    "gl-ES": "O perfil deste dispositivo non inclúe esa estación.",
   },
   "device_profile.access_invalid": {
     en: "Something this profile uses is no longer available.",
     es: "Algo que usa este perfil ya no está disponible.",
     "ca-ES": "Alguna opció d’aquest perfil ja no està disponible.",
     "ca-ES-valencia": "Alguna opció d’este perfil ja no està disponible.",
+    "gl-ES": "Algunha opción que usa este perfil xa non está dispoñible.",
   },
   "device_profile.admission_invalid": {
     en: "The sign-in choices for this profile could not be saved.",
     es: "No se pudieron guardar las opciones de inicio de sesión de este perfil.",
     "ca-ES": "No s’han pogut desar les opcions d’inici de sessió d’aquest perfil.",
     "ca-ES-valencia": "No s’han pogut guardar les opcions d’inici de sessió d’este perfil.",
+    "gl-ES": "Non se puideron gardar as opcións de inicio de sesión deste perfil.",
   },
   "device.equipment_held": {
     en: "Another device has that equipment now.",
     es: "Otro dispositivo tiene ahora ese equipo.",
     "ca-ES": "Un altre dispositiu està fent servir aquest equip.",
     "ca-ES-valencia": "Un altre dispositiu està usant este equip.",
+    "gl-ES": "Outro dispositivo ten agora ese equipamento.",
   },
   "reader.payment_in_progress": {
     en: "A payment is in progress on that card reader.",
     es: "Hay un cobro en curso en ese lector de tarjetas.",
     "ca-ES": "Hi ha un pagament en curs en aquest lector de targetes.",
     "ca-ES-valencia": "Hi ha un pagament en curs en este lector de targetes.",
+    "gl-ES": "Hai un pagamento en curso nese lector de tarxetas.",
   },
   "reader.not_held": {
     en: "This device does not have that card reader.",
     es: "Este dispositivo no tiene ese lector de tarjetas.",
     "ca-ES": "Aquest dispositiu no té aquest lector de targetes.",
     "ca-ES-valencia": "Este dispositiu no té este lector de targetes.",
+    "gl-ES": "Este dispositivo non ten ese lector de tarxetas.",
   },
   "device.binding_invalid": {
     en: "This profile cannot use that printer or card reader, or it has been switched off.",
@@ -1495,6 +1530,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest perfil no pot fer servir la impressora o el lector de targetes triat, o bé s’ha desactivat.",
     "ca-ES-valencia":
       "Este perfil no pot usar la impressora o el lector de targetes triat, o bé s’ha desactivat.",
+    "gl-ES":
+      "Este perfil non pode usar a impresora ou o lector de tarxetas seleccionado, ou o aparello está desactivado.",
   },
   "shared.invalid_id": {
     en: "That identifier isn't valid",
@@ -1504,18 +1541,21 @@ export const CODE_MESSAGES: Readonly<
     en: "The printer's connection settings are invalid.",
     es: "Los ajustes de conexión de la impresora no son válidos.",
     "ca-ES": "La configuració de connexió de la impressora no és vàlida.",
+    "gl-ES": "A configuración de conexión da impresora non é válida.",
   },
   "printer.portable_with_drawer": {
     en: "The printer cannot be portable and have a cash drawer.",
     es: "Una impresora portátil no puede tener un cajón portamonedas.",
     "ca-ES": "Una impressora portàtil no pot tenir un calaix portamonedes.",
     "ca-ES-valencia": "Una impressora portàtil no pot tindre un calaix portamonedes.",
+    "gl-ES": "Unha impresora portátil non pode ter caixón.",
   },
   "printer.not_found": {
     en: "That printer no longer exists",
     es: "Esa impresora ya no existe",
     "ca-ES": "Aquesta impressora ja no existeix",
     "ca-ES-valencia": "Esta impressora ja no existix",
+    "gl-ES": "Esa impresora xa non existe.",
   },
   "drawer.close_not_found": {
     en: "This drawer close is unavailable.",
@@ -1536,6 +1576,7 @@ export const CODE_MESSAGES: Readonly<
     es: "El perfil de este dispositivo no lo permite.",
     "ca-ES": "El perfil d’aquest dispositiu no permet aquesta acció.",
     "ca-ES-valencia": "El perfil d’este dispositiu no permet esta acció.",
+    "gl-ES": "O perfil deste dispositivo non permite esta acción.",
   },
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery.",
@@ -1585,29 +1626,34 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese dispositivo ya está dado de alta como impresora",
     "ca-ES": "Aquest dispositiu ja està donat d’alta com a impressora",
     "ca-ES-valencia": "Este dispositiu ja està donat d’alta com a impressora",
+    "gl-ES": "Ese dispositivo xa está rexistrado como impresora",
   },
   "printer.office_printer": {
     en: "That is an office printer, not a receipt printer",
     es: "Es una impresora de oficina, no una impresora de tickets",
     "ca-ES": "Aquesta és una impressora d’oficina, no de tiquets",
     "ca-ES-valencia": "Esta és una impressora d’oficina, no de tiquets",
+    "gl-ES": "É unha impresora de oficina, non de tíckets",
   },
   "page_printer.not_found": {
     en: "That office printer wasn't found.",
     es: "No se encontró esa impresora de oficina.",
     "ca-ES": "No s’ha trobat la impressora d’oficina",
+    "gl-ES": "Non se atopou esa impresora de oficina.",
   },
   "page_printer.not_printable": {
     en: "That printer can't print Waitron's invoices",
     es: "Esa impresora no puede imprimir las facturas de Waitron",
     "ca-ES": "Aquesta impressora no pot imprimir les factures de Waitron",
     "ca-ES-valencia": "Esta impressora no pot imprimir les factures de Waitron",
+    "gl-ES": "Esa impresora non pode imprimir as facturas de Waitron",
   },
   "page_printer.no_agent": {
     en: "That printer has no print agent.",
     es: "Esa impresora no tiene agente de impresión.",
     "ca-ES": "Aquesta impressora no té cap agent d’impressió",
     "ca-ES-valencia": "Esta impressora no té cap agent d’impressió",
+    "gl-ES": "Esa impresora non ten axente de impresión.",
   },
   "print_job.sale_payload_expired": {
     en: "Saved print data is removed after a week. This receipt or invoice can no longer be reprinted here.",
@@ -1616,6 +1662,8 @@ export const CODE_MESSAGES: Readonly<
       "Les dades d’impressió s’han esborrat al cap d’una setmana. El document ja no es pot tornar a imprimir des d’aquí.",
     "ca-ES-valencia":
       "Les dades d’impressió s’han esborrat al cap d’una setmana. El document ja no es pot tornar a imprimir des d’ací.",
+    "gl-ES":
+      "Os datos de impresión bórranse ao cabo dunha semana. Este tícket ou factura xa non se pode volver imprimir desde aquí.",
   },
   "print_job.payload_expired": {
     en: "Saved print data is removed after a week. This printout can no longer be reprinted, including station tickets, refund receipts, payment slips and reports.",
@@ -1624,18 +1672,22 @@ export const CODE_MESSAGES: Readonly<
       "Les dades d’impressió s’han esborrat al cap d’una setmana. Aquest document ja no es pot tornar a imprimir.",
     "ca-ES-valencia":
       "Les dades d’impressió s’han esborrat al cap d’una setmana. Este document ja no es pot tornar a imprimir.",
+    "gl-ES":
+      "Os datos de impresión bórranse ao cabo dunha semana. Este documento xa non se pode volver imprimir.",
   },
   "print_job.not_resendable": {
     en: "That job is still waiting to print or retry automatically",
     es: "Ese trabajo sigue pendiente de impresión o reintento automático",
     "ca-ES": "Aquest treball encara està pendent d’impressió o de reintent automàtic",
     "ca-ES-valencia": "Este treball encara està pendent d’impressió o de reintent automàtic",
+    "gl-ES": "O traballo aínda está pendente de impresión ou dun reintento automático",
   },
   "print_job.own_printer_only": {
     en: "This printout can only be reprinted on its own printer.",
     es: "Esta impresión solo se puede reimprimir en su propia impresora.",
     "ca-ES": "Aquest document només es pot tornar a imprimir a la impressora original.",
     "ca-ES-valencia": "Este document només es pot tornar a imprimir a la impressora original.",
+    "gl-ES": "Este documento só se pode volver imprimir na súa impresora.",
   },
   "print_job.printer_unsuitable": {
     en: "That printer is disabled, deleted or narrower than this printout.",
@@ -1644,18 +1696,21 @@ export const CODE_MESSAGES: Readonly<
       "Aquesta impressora està desactivada, s’ha eliminat o és massa estreta per al document.",
     "ca-ES-valencia":
       "Esta impressora està desactivada, s’ha eliminat o és massa estreta per al document.",
+    "gl-ES": "A impresora está desactivada, eliminada ou é máis estreita ca o documento.",
   },
   "print_job.not_found": {
     en: "That print job no longer exists",
     es: "Ese trabajo de impresión ya no existe",
     "ca-ES": "Aquest treball d’impressió ja no existeix",
     "ca-ES-valencia": "Este treball d’impressió ja no existix",
+    "gl-ES": "Ese traballo de impresión xa non existe",
   },
   "agent.not_found": {
     en: "That print agent no longer exists.",
     es: "Ese agente de impresión ya no existe.",
     "ca-ES": "Aquest agent d’impressió ja no existeix.",
     "ca-ES-valencia": "Este agent d’impressió ja no existix.",
+    "gl-ES": "Ese axente de impresión xa non existe.",
   },
   "allergen.kinds_required": {
     en: "Choose which cereals",
@@ -3228,6 +3283,7 @@ export function codeMessage(
         en: params.kind === "pair" ? "Pairing" : "Unpairing",
         es: params.kind === "pair" ? "El emparejamiento" : "La desvinculación",
         "ca-ES": params.kind === "pair" ? "L’aparellament" : "El desemparellament",
+        "gl-ES": params.kind === "pair" ? "O emparellamento" : "O desemparellamento",
       },
       locale,
     );
@@ -3239,6 +3295,7 @@ export function codeMessage(
           "{operation} encara està en curs i la sol·licitud caduca d’aquí a uns {seconds} segons.",
         "ca-ES-valencia":
           "{operation} encara està en curs i la sol·licitud caduca d’ací a uns {seconds} segons.",
+        "gl-ES": "{operation} segue en curso. A solicitude caduca nuns {seconds} segundos.",
       },
       locale,
     )
