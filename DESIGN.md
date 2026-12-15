@@ -648,14 +648,17 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
   parked on the Counter, the extras on the basket's rows, unsent and sent, and Last added, its
   dishes (`2 × Paella`, the name alone for one, `0,5 kg Pulpo`) and their extras, use it, as do:
-  - Items Pay's list, picked dishes and priced review, including a set menu's count and breakdown
-    there;
+  - Items Pay's list, picked dishes and priced review, including a set menu's breakdown there: a
+    set menu and its dishes show no count of one (a count above one stays), the empty count keeps
+    its column so the menu's name starts where an à la carte dish's does, and a dish's supplement
+    reads `+€1.50`;
   - the bill's read-only list when the order's portions cannot load (`2 × Burger`, `250 ml Juice`,
     and a single counted dish by its name alone, `Steak`), each extra on its own smaller, muted
     line with its amount for one dish (`2 × Cheese`, `0.25 kg Water`);
   - a sent dish's read-only details, where extras whose list the menu no longer offers sit under an
     **Extras** heading (`Extras` / `Extras`);
-  - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed;
+  - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed, where a set menu
+    shows no count of one and keeps the empty count column;
   - kitchen paper, station tickets and kitchen slips (`2 × Paella`, `0,5 kg Pulpo`, each extra on
     its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one).
     Unlike the screens, a single dish keeps its count there (`1 × Tortilla`), as the kitchen card
@@ -667,8 +670,15 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   takes the width of the widest one, up to 40% of the row, as on the order screen. On a row of
   identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
   Cheese, reads `2 × Cheese`. What still writes its own form and moves to it: the extras on an
-  ordinary set menu's bill, which show the name alone, receipts and invoices (`0,350 kg Pescado`,
-  an extra as `x2`) and the printed bill (A1913, #5993, #6011, #6069, #6079).
+  ordinary set menu's bill, which show the name alone; the plain rows Items Pay's review shows
+  while its prices load, which put `1` before each set menu dish; Paid's supplement on a set menu
+  dish, listed as a dish of its own (`1 Vino €1.50`); receipts and invoices (`0,350 kg Pescado`,
+  an extra as `x2`); and the printed bill (A1913, #5993, #6011, #6069, #6079, #6091).
+
+  **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
+  Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
+  #6091). Each screen's amounts keep the weight its own approved frame draws, or today's weight
+  where no frame shows it (watcher, 15 Dec 2026).
 
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
@@ -1246,9 +1256,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `sm-ab` 2 (a covered dish says "in menu", a supplement or paid extra "+€5.00", an à la carte dish
   its own price) on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6`
   draw it, with no Courses/Bill switch at any width (owner, 9 Dec 2026, A1984 spec §1: "Drop it, pay
-  opens the bill"). Each set menu, with its dishes and its places still to order, is read in Pay's
-  Items review: `sm-ab` 3's lines without the course word under each dish, and `sm-ac` 1's grey
-  "still to order" row, drawn by `till-set-menu-bill-view`. Order shows no count of them (watcher,
+  opens the bill"). Each set menu is read in Pay's Items list and Items review as `sm-ab` 3's
+  lines without the course word under each dish: the menu's name in bold with no count of one, its
+  dishes one step in on the page's grey under it, and a supplement as `+€1.50`. The list draws them
+  with `wt-dish-pick-row`. The review draws them with `till-set-menu-bill-view`, which adds `sm-ac`
+  1's grey "still to order" row and draws the menu's price bold and a dish's price regular, as
+  `sm-ab` 3 does (watcher, 14 and 15 Dec 2026, A1913, #6091). Order shows no count of them (watcher,
   14 Dec 2026, A1984, #5990). Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a.
   Approved 27 Nov. Set aside: `sm-ab` 1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3
   and `sm-ac`; `sm-ad`.
