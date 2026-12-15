@@ -657,7 +657,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     ]);
     const steak = remainingDishes[1]!;
     await steak.updateComplete;
-    expect(text(steak.shadowRoot!.querySelector('[part="description"]'))).toBe("Rare");
+    expect(text(steak.querySelector('[slot="details"]'))).toBe("Rare");
     const firstDish = remainingDishes[0]!;
     await firstDish.updateComplete;
     const row = firstDish.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
@@ -1343,7 +1343,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(payDishRow(dialog(el)!, 5)?.amount).toBe("+" + money("1.50"));
     const rows = [...inDialog(el, "[data-pay-lines]")!.querySelectorAll("wt-dish-pick-row")];
     expect(rows.map(({ label }) => label)).toEqual(["Daily menu", "Tarta", "Vino", "Paella"]);
-    const menus = rows.filter((row) => row.hasAttribute("data-items-menu"));
+    const menus = rows.filter((row) => row.hasAttribute("data-set-menu"));
     expect(
       menus.map(({ label, quantity, amount, displayOnly }) => [
         label,

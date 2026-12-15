@@ -257,8 +257,8 @@ it("A2065: draws a set menu still owed as Items does, its dishes under it, cover
       remaining: {
         due: "66.00",
         lines: [
-          { ...tarta, unitPriceGross: "0.00" },
-          { ...vino, unitPriceGross: "1.50" },
+          { ...tarta, name: "Cake", unitPriceGross: "0.00" },
+          { ...vino, name: "Wine", unitPriceGross: "1.50" },
           line({
             id: "daily",
             lineNo: 6,
@@ -283,32 +283,30 @@ it("A2065: draws a set menu still owed as Items does, its dishes under it, cover
   const rows = [...host.querySelectorAll("wt-dish-pick-row")];
   expect(rows.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
     ["Daily menu", "", money("28.50")],
-    ["Tarta", "", ""],
-    ["Vino", "", `+${money("1.50")}`],
+    ["Cake", "", ""],
+    ["Wine", "", `+${money("1.50")}`],
     ["Beer", "12", money("36.00")],
   ]);
   await Promise.all(rows.map((row) => row.updateComplete));
   const [menu, cake, wine, beer] = rows;
-  const probe = document.createElement("span");
-  probe.style.cssText = "font-weight: var(--wt-font-weight-bold); background: var(--wt-color-bg);";
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "inline-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2); font-weight: var(--wt-font-weight-bold); background: var(--wt-color-bg);";
   host.append(probe);
   const token = getComputedStyle(probe);
+  const step = probe.getBoundingClientRect().width;
+  expect(step).toBeGreaterThan(0);
   const inner = (row: Element) => row.shadowRoot!.querySelector(".row")!;
   const left = (row: Element) =>
     row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
-  expect(getComputedStyle(row(menu)).fontWeight).toBe(token.fontWeight);
-  expect(getComputedStyle(row(beer)).fontWeight).not.toBe(token.fontWeight);
+  expect(getComputedStyle(inner(menu!)).fontWeight).toBe(token.fontWeight);
+  expect(getComputedStyle(inner(beer!)).fontWeight).not.toBe(token.fontWeight);
   for (const dish of [cake!, wine!]) {
-    expect(dish.hasAttribute("data-items-menu-dish")).toBe(true);
+    expect(dish.hasAttribute("data-set-menu-dish")).toBe(true);
     expect(getComputedStyle(inner(dish)).backgroundColor).toBe(token.backgroundColor);
-    expect(left(dish)).toBeGreaterThan(left(menu!) + 1);
+    expect(left(dish)).toBeCloseTo(left(menu!) + step, 1);
   }
-  expect(left(cake!)).toBeCloseTo(left(wine!), 1);
   expect(left(menu!)).toBeCloseTo(left(beer!), 1);
-  expect(menu!.hasAttribute("data-items-menu")).toBe(true);
+  expect(menu!.hasAttribute("data-set-menu")).toBe(true);
   expect(getComputedStyle(inner(beer!)).backgroundColor).not.toBe(token.backgroundColor);
-
-  function row(element: Element | undefined) {
-    return inner(element!);
-  }
 });

@@ -22,8 +22,13 @@ import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import "./set-menu-bill-view.js";
-import { coursePriceText } from "./set-menu-presentation.js";
-import { setMenuHeadingRow, setMenuPayRowStyles, underSetMenus } from "./set-menu-pay-rows.js";
+import {
+  setMenuDishAmount,
+  setMenuHeadingCount,
+  setMenuHeadingRow,
+  setMenuPayRowStyles,
+  underSetMenus,
+} from "./set-menu-pay-rows.js";
 
 export interface PayLine {
   lineNo: number;
@@ -223,9 +228,7 @@ export function itemsField(field: ItemsField): TemplateResult {
         group.length > 1 ? group.length : pickableUnits(line),
       );
       const menu = line.setMenu;
-      return menu === undefined
-        ? [quantity]
-        : [setMenuCount(quantity), setMenuCount(quantityText(menu.quantity))];
+      return menu === undefined ? [quantity] : [setMenuCount(quantity), setMenuHeadingCount(menu)];
     }
     const units =
       group.length > 1
@@ -259,12 +262,7 @@ export function itemsField(field: ItemsField): TemplateResult {
           : underSetMenus(groups).map((entry) =>
               entry.kind === "line"
                 ? lineRow(entry.group, rows)
-                : html`${setMenuHeadingRow({
-                    label: entry.menu.name,
-                    quantity: setMenuCount(quantityText(entry.menu.quantity)),
-                    amount: money(entry.menu.total),
-                    keepQuantityColumn: keepCounts,
-                  })}
+                : html`${setMenuHeadingRow(entry.menu, { keepQuantityColumn: keepCounts })}
                   ${entry.dishes.map((dish) => lineRow(dish, field, keepCounts))}`,
             )
         : html`<till-set-menu-bill-view
@@ -352,7 +350,7 @@ function lineRow(
   return html`<wt-dish-pick-row
     name="line"
     data-pay-line=${line.lineNo}
-    ?data-items-menu-dish=${!review && line.setMenu !== undefined}
+    ?data-set-menu-dish=${!review && line.setMenu !== undefined}
     .displayOnly=${(review ?? false) || free}
     .keepQuantityColumn=${keepCount}
     .label=${line.name}
@@ -363,7 +361,7 @@ function lineRow(
         : free
           ? t("comp.free")
           : !review && line.setMenu !== undefined
-            ? coursePriceText({ amount: total, covered: true })
+            ? setMenuDishAmount(total)
             : money(total)
     }
     .checked=${units > 0}

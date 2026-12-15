@@ -1,17 +1,11 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import {
-  decimal,
-  formatMoney,
-  sumDecimals,
-  type BillSetMenuState,
-  type Decimal,
-} from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
-import { payLines, setMenuPayLines } from "../state/bill-payment.js";
+import { setMenuOfRow, setMenuPayLines } from "../state/bill-payment.js";
 import { payPortionGroups, type PaidDishes, type PaidItems } from "../state/items-paid.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { HandOverRefusal } from "../state/counter-hand-over.js";
@@ -19,11 +13,17 @@ import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settl
 import { counterHandOverButton } from "./counter-waiting.js";
 import { dishSummaryLabel, quantityText } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
-import type { PayLine } from "./items-pay.js";
+import type { PayLine } from "./bill-pay-dialog.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
-import { setMenuHeadingRow, setMenuPayRowStyles, underSetMenus } from "./set-menu-pay-rows.js";
-import { coursePriceText } from "./set-menu-presentation.js";
+import {
+  setMenuDishAmount,
+  setMenuHeadingCount,
+  setMenuHeadingRow,
+  setMenuPayRowStyles,
+  underSetMenus,
+  type SetMenuPayEntry,
+} from "./set-menu-pay-rows.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
@@ -102,11 +102,6 @@ export const itemsPaidStyles = css`
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
   }
-  .items-paid-remaining wt-dish-pick-row[data-items-menu-dish]::part(row) {
-    padding-inline-start: calc(
-      var(--wt-space-3) + var(--wt-space-1) / 2 + var(--set-menu-dish-step)
-    );
-  }
   [data-counter-paid] .items-paid-remaining h2 {
     font-size: var(--wt-font-size-md);
   }
@@ -146,28 +141,26 @@ function remainingDishes(
   setMenus: BillSetMenuState | undefined,
   addedLines?: ReadonlySet<string>,
 ) {
-  const name = (line: TabLine) => line.name ?? "";
-  const tagged =
-    setMenus === undefined
-      ? payLines(lines, name, undefined)
-      : setMenuPayLines(lines, name, setMenus);
+  const tagged = setMenuPayLines(lines, (line) => line.name ?? "", setMenus);
   const withDishes = new Set(tagged.flatMap(({ setMenu }) => (setMenu ? [setMenu.lineId] : [])));
   const menuIds = new Set(setMenus?.setMenus.map(({ lineId }) => lineId));
   const entries = underSetMenus(
     payPortionGroups(tagged.filter(({ lineId }) => !withDishes.has(lineId))),
-  );
+  ).map((entry): SetMenuPayEntry => {
+    const line = entry.kind === "line" ? entry.group[0]! : undefined;
+    return line !== undefined && menuIds.has(line.lineId)
+      ? { kind: "menu", menu: setMenuOfRow(line), dishes: [] }
+      : entry;
+  });
   const shownQuantity = (group: PayLine[]) => {
-    const { lineId, quantity, unitName, setMenu } = group[0]!;
+    const { quantity, unitName, setMenu } = group[0]!;
     const shown = quantityText(group.length > 1 ? String(group.length) : quantity, unitName);
-    return menuIds.has(lineId) || setMenu !== undefined ? setMenuCount(shown) : shown;
+    return setMenu === undefined ? shown : setMenuCount(shown);
   };
   const counts = entries.flatMap((entry) =>
     entry.kind === "line"
       ? [shownQuantity(entry.group)]
-      : [
-          setMenuCount(quantityText(entry.menu.quantity)),
-          ...entry.dishes.map((dish) => shownQuantity(dish)),
-        ],
+      : [setMenuHeadingCount(entry.menu), ...entry.dishes.map(shownQuantity)],
   );
   const keepCounts = counts.some((count) => count !== "");
   const quantities = tagged.some(({ unitName }) => unitName !== undefined)
@@ -175,41 +168,22 @@ function remainingDishes(
     : undefined;
   const added = (group: readonly { lineId: string }[]) =>
     group.some(({ lineId }) => addedLines?.has(lineId) === true);
-  const groupTotal = (group: PayLine[]): Decimal =>
-    group.length > 1
-      ? sumDecimals(group.map((line) => decimal(line.total)))
-      : decimal(group[0]!.total);
   const row = (group: PayLine[]) => {
-    const { name, description, setMenu } = group[0]!;
-    if (menuIds.has(group[0]!.lineId))
-      return setMenuHeadingRow({
-        label: name,
-        quantity: shownQuantity(group),
-        amount: money(groupTotal(group)),
-        keepQuantityColumn: keepCounts,
-        highlighted: added(group),
-      });
-    if (setMenu === undefined)
-      return html`<wt-dish-pick-row
-        .displayOnly=${true}
-        ?highlighted=${added(group)}
-        .keepQuantityColumn=${keepCounts}
-        .label=${name}
-        .description=${(description ?? []).join(" · ")}
-        .quantity=${shownQuantity(group)}
-        .amount=${money(groupTotal(group))}
-      ></wt-dish-pick-row>`;
-    const total = groupTotal(group);
+    const { name, description = [], setMenu } = group[0]!;
+    const total =
+      group.length > 1
+        ? sumDecimals(group.map((line) => decimal(line.total)))
+        : decimal(group[0]!.total);
     return html`<wt-dish-pick-row
-      data-items-menu-dish
+      ?data-set-menu-dish=${setMenu !== undefined}
       .displayOnly=${true}
       ?highlighted=${added(group)}
       .keepQuantityColumn=${keepCounts}
       .label=${name}
       .quantity=${shownQuantity(group)}
-      .amount=${Number(total) === 0 ? "" : coursePriceText({ amount: total, covered: true })}
+      .amount=${setMenu === undefined ? money(total) : setMenuDishAmount(total)}
       >${
-        description === undefined || description.length === 0
+        description.length === 0
           ? nothing
           : html`<span slot="details">${dotParts(description)}</span>`
       }</wt-dish-pick-row
@@ -217,18 +191,16 @@ function remainingDishes(
   };
   return html`<section
     class="items-paid-remaining"
+    data-set-menu-unmarked
     style=${styleMap({ "--row-quantities": quantities })}
   >
     <h2>${label}</h2>
     ${entries.map((entry) =>
       entry.kind === "line"
         ? row(entry.group)
-        : html`${setMenuHeadingRow({
-            label: entry.menu.name,
-            quantity: setMenuCount(quantityText(entry.menu.quantity)),
-            amount: money(entry.menu.total),
+        : html`${setMenuHeadingRow(entry.menu, {
             keepQuantityColumn: keepCounts,
-            highlighted: addedLines?.has(entry.menu.lineId) === true,
+            highlighted: added([entry.menu]),
           })}
           ${entry.dishes.map(row)}`,
     )}
