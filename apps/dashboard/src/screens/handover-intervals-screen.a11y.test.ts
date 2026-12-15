@@ -290,7 +290,7 @@ describe.each(["light", "dark"] as const)("lists kept under the page's one panel
       ).toBeNull();
       expect(tables().map((table) => table?.readError)).toEqual([undefined, undefined]);
       expect(tables().map((table) => table?.rows.length)).toEqual([1, 1]);
-      expect(list.shadowRoot!.querySelector("wt-data-table")!.loading).toBe(false);
+      expect(list.shadowRoot!.querySelector("wt-button")!.disabled).toBe(false);
     });
     await expectNoA11yViolations(host);
   });

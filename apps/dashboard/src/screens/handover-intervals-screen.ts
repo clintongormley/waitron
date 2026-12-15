@@ -121,25 +121,33 @@ export class HandoverIntervalsScreen extends LitElement {
       this.invoiceError = { error };
     },
   );
+  #invoiceRead?: Promise<void>;
   readonly #pages = new TableRequestController<Omit<ReturnedInvoicesQuery, "page">>(
     this,
-    async (query, page) => {
-      try {
-        await this.#queries.watch("listReturnedInvoices", [{ ...query, page }], (value) => {
-          this.invoiceRows = value.rows;
-          this.invoicePaging = { page: value.page, pageSize: value.pageSize, total: value.total };
-          this.invoiceZone = value.timeZone;
-          this.#shownInvoiceQuery = query;
-          this.invoiceLoading = false;
-          this.invoiceError = null;
-          if (this.#pages.query === query) this.#pages.move(value.page);
-        });
-      } catch {
-        if (this.#pages.query === query && this.#shownInvoiceQuery === query)
-          this.#pages.page = this.invoicePaging.page;
-      }
-    },
+    (query, page) => (this.#invoiceRead = this.#readInvoices(query, page)),
   );
+  async #readInvoices(query: Omit<ReturnedInvoicesQuery, "page">, page: number): Promise<void> {
+    try {
+      await this.#queries.watch("listReturnedInvoices", [{ ...query, page }], (value) => {
+        this.invoiceRows = value.rows;
+        this.invoicePaging = { page: value.page, pageSize: value.pageSize, total: value.total };
+        this.invoiceZone = value.timeZone;
+        this.#shownInvoiceQuery = query;
+        this.invoiceLoading = false;
+        this.invoiceError = null;
+        if (this.#pages.query === query) this.#pages.move(value.page);
+      });
+    } catch {
+      if (this.#pages.query === query && this.#shownInvoiceQuery === query)
+        this.#pages.page = this.invoicePaging.page;
+    }
+  }
+  /** A read replaced by a newer one resolves at once, so this waits until none has replaced it. */
+  async #retryInvoices(): Promise<void> {
+    void this.#pages.reload();
+    let read: Promise<void> | undefined;
+    while (read !== this.#invoiceRead) await (read = this.#invoiceRead);
+  }
   #invoiceQuery(event: CustomEvent<Omit<ReturnedInvoicesQuery, "page">>): void {
     event.stopPropagation();
     const { search, sortKey, sortDirection } = event.detail;
@@ -288,8 +296,8 @@ export class HandoverIntervalsScreen extends LitElement {
     if (invoices && this.invoiceRows.length === 0) this.invoiceLoading = true;
     try {
       await Promise.all([
-        this.#intervalsUnreachable() && this.#load(true),
-        invoices && this.#pages.reload(),
+        this.#intervalsUnreachable() && this.#load(),
+        invoices && this.#retryInvoices(),
         bills.retryConnectionRead(),
       ]);
     } finally {
@@ -339,14 +347,14 @@ export class HandoverIntervalsScreen extends LitElement {
               .rows=${this.rows}
               .columns=${this.#columns()}
               .rowKey=${(row: HandoverInterval) => row.operationId}
-              .loading=${this.loading && !(intervalsUnreachable && this.rows.length > 0)}
+              .loading=${this.loading && this.rows.length === 0}
               .loadingMessage=${t("handover_intervals.loading")}
               .emptyMessage=${t("handover_intervals.empty")}
               .readError=${
                 this.error && !intervalsUnreachable
                   ? {
                       ...dashboardReadError(this.error.error, t("handover_intervals.load_failed")),
-                      retry: () => this.#load(),
+                      retry: () => this.#load(true),
                     }
                   : undefined
               }
@@ -417,7 +425,7 @@ export class HandoverIntervalsScreen extends LitElement {
                           this.invoiceError.error,
                           t("returned_invoices.load_failed"),
                         ),
-                        retry: () => this.#pages.reload(),
+                        retry: () => this.#retryInvoices(),
                       }
                     : undefined
                 }
@@ -427,7 +435,9 @@ export class HandoverIntervalsScreen extends LitElement {
       <dashboard-copied-bills-list
         .api=${this.api}
         .canExport=${this.canExport}
-        @unreachable-change=${(event: CustomEvent<boolean>) => (this.billsUnreachable = event.detail)}
+        .onConnectionFailure=${(failed: boolean) => {
+          this.billsUnreachable = failed;
+        }}
       ></dashboard-copied-bills-list>`;
   }
 }
