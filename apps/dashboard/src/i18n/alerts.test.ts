@@ -1801,7 +1801,7 @@ it.each([
 });
 
 const catalanReaderAlerts = [
-  "Queda poca bateria al lector de targetes «Terrace reader» (12\u00a0%). Carrega’l per evitar interrupcions al punt de venda.",
+  "Queda poca bateria al lector de targetes «Terrace reader» (12\u00a0%). Carrega’l per evitar interrupcions a la caixa.",
   "Waitron no ha pogut comprovar el lector de targetes «Terrace reader».",
   "«Terrace reader» està sense connexió.",
 ];
@@ -1824,7 +1824,13 @@ it.each([
     ],
   ],
   ["ca-ES", catalanReaderAlerts],
-  ["ca-ES-valencia", catalanReaderAlerts],
+  [
+    "ca-ES-valencia",
+    [
+      "Queda poca bateria al lector de targetes «Terrace reader» (12\u00a0%). Carrega’l per a evitar interrupcions en la caixa.",
+      ...catalanReaderAlerts.slice(1),
+    ],
+  ],
 ])(
   "names the reader and distinguishes low battery, failed checks and offline in %s",
   (locale, expected) => {

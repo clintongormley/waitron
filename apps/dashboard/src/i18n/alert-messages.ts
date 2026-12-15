@@ -923,7 +923,9 @@ export const ALERT_MESSAGES: Readonly<
     en: "Card reader “{reader}” battery is low ({percent:percent}). Charge it to avoid interruptions at the till.",
     es: "La batería del lector de tarjetas «{reader}» está baja ({percent:percent}). Cárgalo para evitar interrupciones en la caja.",
     "ca-ES":
-      "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per evitar interrupcions al punt de venda.",
+      "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per evitar interrupcions a la caixa.",
+    "ca-ES-valencia":
+      "Queda poca bateria al lector de targetes «{reader}» ({percent:percent}). Carrega’l per a evitar interrupcions en la caixa.",
   },
   "reader.status_unavailable": {
     en: "Waitron could not check card reader “{reader}”.",
