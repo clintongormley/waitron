@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { countButton, countShown } from "../widgets/count-row.test-helpers.js";
 import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
@@ -760,12 +761,13 @@ const inSheet = (el: TillTableOrderScreen, selector: string) =>
   el
     .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
     .shadowRoot!.querySelector<HTMLElement>(`li[data-open] [data-sent-more] ${selector}`);
-const sheetOpen = (el: TillTableOrderScreen) =>
-  el
+const sheetOpen = (el: TillTableOrderScreen) => {
+  const popup = el
     .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
     .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!
-    .shadowRoot!.querySelector("[popover]")!
-    .matches(":popover-open:not([data-leaving])");
+    .shadowRoot!.querySelector("[popover]")!;
+  return popup.matches(":popover-open") && !layerLeaving(popup);
+};
 const parts = (el: TillTableOrderScreen) =>
   [
     ...el

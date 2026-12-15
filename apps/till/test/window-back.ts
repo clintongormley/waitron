@@ -1,5 +1,6 @@
 import { expect, onTestFinished, vi, type MockInstance } from "vitest";
 import { navigationGuardFor } from "@waitron/ui";
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import type { TillApp } from "../src/till-app.js";
 import { flush } from "./allergy-app-fixture.js";
 
@@ -12,7 +13,8 @@ export function drawn(root: Document | ShadowRoot, selector: string): HTMLElemen
 }
 export const openDialogs = (root: Document | ShadowRoot = document) => drawn(root, "dialog[open]");
 /** The open popovers: one sliding away is closed, though its layer still is one. */
-export const openPopovers = () => drawn(document, ":popover-open:not([data-leaving])");
+export const openPopovers = () =>
+  drawn(document, ":popover-open").filter((layer) => !layerLeaving(layer));
 
 /** The addresses `pushState` was called with, without the test page's query. */
 export function pushedPaths(push: MockInstance<History["pushState"]>): string[] {
