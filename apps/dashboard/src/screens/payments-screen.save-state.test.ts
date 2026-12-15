@@ -255,7 +255,7 @@ describe("the Edit reader dialog's content", () => {
     expect(field).toHaveProperty("label", "Imprimix el seu justificant");
     expect(field).toHaveProperty(
       "description",
-      "El lector imprimix el justificant de la targeta i el punt de venda no l’imprimix.",
+      "El lector imprimix el justificant de la targeta i la caixa no l’imprimix.",
     );
   });
 
