@@ -1,0 +1,257 @@
+import { afterLeaving, type LeftBill } from "./foot-amounts.js";
+import {
+  barBillToOpen,
+  barTables,
+  localBill,
+  NO_BAR_TABLES,
+  type BarLocal,
+  type BarTable,
+  type HeldBill,
+  type LocalBill,
+} from "./bar-tables.js";
+import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
+import type { SwitchBillDetail, TillTableOrderScreen } from "../screens/till-table-order-screen.js";
+import type { MenuPick } from "../widgets/menu-browser.js";
+import type { TillTableOpening, TillTableOpeningHost } from "./till-table-opening.js";
+import type { WorkingOrderStore } from "./working-order.js";
+
+export interface TableBillNavigationHost extends TillTableOpeningHost {
+  openingTableId(): string | undefined;
+  releasedBills(): LocalBill[];
+  tableDraft(): WorkingOrderStore | null;
+  drilling(): boolean;
+  requestLeave(proceed: () => void | Promise<void>): void;
+  openTable(event: Event): Promise<void>;
+  orderScreen(): TillTableOrderScreen | null;
+  partyBills(): PartyBill[];
+  showBills(bills: PartyBill[]): void;
+  rereadBills(): Promise<void>;
+  partyBillsRead(): number;
+  newBillsOut(): ReadonlySet<string>;
+  setNewBillsOut(value: ReadonlySet<string>): void;
+  onTableRefusal(error: unknown, live: () => boolean): Promise<void>;
+  notePartyRevision(id: string, revision: number): void;
+}
+
+export class TableBillNavigation {
+  constructor(
+    private readonly host: TableBillNavigationHost,
+    private readonly opener: TillTableOpening,
+  ) {}
+
+  /** Kept while its contents are unchanged: a new array makes the shell step back and refit. */
+  #barTableList: readonly BarTable[] = NO_BAR_TABLES;
+  #barTableJson = "[]";
+  #barTableFloor?: readonly TableState[];
+  #barTableInputs = "";
+
+  /** The handheld bar's buttons (D4, D13), the same array while they are unchanged. A floor read
+   * replaces `barFloor` rather than changing it in place, so its identity stands for its contents. */
+  barTables(): readonly BarTable[] {
+    if (this.host.formFactor() === "till") return NO_BAR_TABLES;
+    const opening = this.host.openingTableId();
+    const local: BarLocal = {
+      held: this.#heldBill(),
+      released: this.host.releasedBills(),
+      opening:
+        opening === undefined
+          ? undefined
+          : { tableId: opening, onScreen: this.host.orderScreenShown() },
+    };
+    const inputs = JSON.stringify([this.host.sessionPersonId(), local]);
+    if (this.host.barFloor() === this.#barTableFloor && inputs === this.#barTableInputs)
+      return this.#barTableList;
+    this.#barTableFloor = this.host.barFloor();
+    this.#barTableInputs = inputs;
+    const next = barTables(this.host.barFloor(), this.host.sessionPersonId(), local);
+    const json = JSON.stringify(next);
+    if (json !== this.#barTableJson) {
+      this.#barTableJson = json;
+      this.#barTableList = next;
+    }
+    return this.#barTableList;
+  }
+
+  /** D4: the held table's bill, judged by its store's lines and whether another person took it. */
+  #heldBill(): HeldBill | null {
+    const tableId = this.host.activeTableId();
+    if (tableId === undefined) return null;
+    const party = this.host.orderParty();
+    const sync =
+      party !== null && this.host.draftSync()?.partyId === party.id
+        ? this.host.draftSync()
+        : undefined;
+    const store = this.host.tableDraft();
+    // Until its draft is read, the bill has no answer of its own and the floor read decides for it.
+    const known = store !== null || (sync?.candidate ?? null) !== null;
+    const billId = party === null || !known ? null : (this.host.activeTabId() ?? null);
+    return {
+      ...localBill({ partyId: party?.id ?? null, tableId, billId }, store, sync),
+      onScreen: this.host.orderScreenShown(),
+    };
+  }
+
+  floorDraftBill(party: TableParty): string | undefined {
+    const held = this.#heldBill();
+    return barBillToOpen(party, this.host.sessionPersonId(), [
+      ...this.host.releasedBills(),
+      ...(held === null ? [] : [held]),
+    ]);
+  }
+
+  readonly hasSavedFloorDraft = (party: TableParty): boolean => {
+    const billId = this.floorDraftBill(party);
+    return party.unsentDrafts.some(
+      (draft) =>
+        draft.billId === billId &&
+        draft.ownerId === this.host.sessionPersonId() &&
+        draft.lineCount > 0,
+    );
+  };
+
+  onOpenBarTable({ tableId, held }: { tableId: string; held: boolean }): void {
+    if (held) {
+      if (this.host.activeTab() === this.host.tableOrderTabKey() && !this.host.drilling()) return;
+      this.host.requestLeave(async () => {
+        this.opener.showOrderScreen();
+        await this.#showHeldBarBill(tableId);
+        this.host.setShownOnVisit(this.host.orderVisit());
+        await this.opener.writeTableAddress(undefined);
+      });
+      return;
+    }
+    const party = this.host.barFloor().find((table) => table.id === tableId)?.party;
+    const billId =
+      party == null
+        ? undefined
+        : barBillToOpen(party, this.host.sessionPersonId(), this.host.releasedBills());
+    this.host.requestLeave(() =>
+      this.host.openTable(
+        new CustomEvent("open-table", {
+          detail: { tableId, seated: true, fromBar: true, billId },
+        }),
+      ),
+    );
+  }
+
+  async #showHeldBarBill(tableId: string): Promise<void> {
+    const party = this.host.barFloor().find((table) => table.id === tableId)?.party;
+    const held = this.#heldBill();
+    if (party == null || held === null) return;
+    const billId = barBillToOpen(party, this.host.sessionPersonId(), [
+      ...this.host.releasedBills(),
+      held,
+    ]);
+    if (billId === undefined || billId === this.host.activeTabId()) return;
+    if (await this.switchToBill(billId))
+      await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+  }
+
+  /** The bill chosen last in the switcher while the draft's save before showing it is out. */
+  #switchTo: { workingOrderId: string; menu: boolean; keepOrder: boolean } | undefined;
+
+  async onSwitchBill(event: Event): Promise<void> {
+    const { workingOrderId, menu, pick, keepOrder } = (event as CustomEvent<SwitchBillDetail>)
+      .detail;
+    const current = this.opener.nextRoundPick(pick);
+    const shown = await this.switchToBill(workingOrderId, menu, keepOrder);
+    if (shown) {
+      await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+      await current?.(workingOrderId);
+    }
+  }
+
+  /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
+   * the table or the bill on screen changed while the save was out. */
+  async switchToBill(workingOrderId: string, menu = false, keepOrder = false): Promise<boolean> {
+    this.#switchTo = { workingOrderId, menu, keepOrder };
+    const left = this.#billLeaving();
+    if (!(await this.#flushBeforeSwitch())) return false;
+    const chosen = this.#switchTo;
+    this.#switchTo = undefined;
+    if (chosen === undefined) return false;
+    if (chosen.keepOrder) this.host.orderScreen()?.keepOrderForBill(chosen.workingOrderId);
+    this.#showBill(chosen.workingOrderId, left, chosen.menu);
+    return true;
+  }
+
+  #billLeaving(): LeftBill {
+    const sync = this.host.draftSync();
+    return {
+      id: this.host.activeTabId(),
+      unsent: !!sync?.ownEditWaiting || !!sync?.store.lines.length,
+    };
+  }
+
+  async #flushBeforeSwitch(): Promise<boolean> {
+    const session = this.host.operatorSession();
+    const visit = this.host.orderVisit();
+    const billId = this.host.activeTabId();
+    if (this.host.draftReady() && !(await this.host.flushDraft(true))) return false;
+    return (
+      session === this.host.operatorSession() &&
+      visit === this.host.orderVisit() &&
+      billId === this.host.activeTabId()
+    );
+  }
+
+  /** The floor read carries the bill just left's unsent dishes into the switcher's marks; `left`,
+   * taken before its save, keeps them in the table's Still to pay ({@link afterLeaving}). */
+  #showBill(workingOrderId: string, left?: LeftBill, menu = false): void {
+    const adds = left && this.host.orderScreen()?.unsentAdds();
+    const { bills, reread } = afterLeaving(this.host.partyBills(), left, adds);
+    this.host.showBills(bills);
+    this.host.chooseBill(workingOrderId);
+    if (this.host.navigation().tableAddress() !== undefined)
+      void this.opener.writeTableAddress(null, menu);
+    if (reread) void this.host.rereadBills();
+    void this.host.refreshFloor();
+  }
+
+  /** + New bill: one empty bill on the party, asked for at the revision the screen shows. A refusal
+   * (another till changed the party first) is said as every party command's is, and the screen
+   * stays on its bill; nothing is asked again by itself, and a tap while one is out does nothing. */
+  async onNewBill(menu = false, pick?: MenuPick): Promise<void> {
+    const party = this.host.orderParty();
+    if (party === null || this.host.newBillsOut().has(party.id)) return;
+    this.host.setNewBillsOut(new Set([...this.host.newBillsOut(), party.id]));
+    try {
+      await this.#askForNewBill(party, menu, this.opener.nextRoundPick(pick));
+    } finally {
+      this.host.setNewBillsOut(
+        new Set([...this.host.newBillsOut()].filter((id) => id !== party.id)),
+      );
+    }
+  }
+
+  /** The new bill is shown only while the bill on screen is still the one + New bill was tapped
+   * on; a bill the waiter chose since stays, and the bills read lists the new one beside it. A
+   * failed bills read leaves the new bill shown and says the table could not be read again. */
+  async #askForNewBill(
+    party: TableParty,
+    menu: boolean,
+    afterOpen?: (id: string) => Promise<void>,
+  ): Promise<void> {
+    const visit = this.host.orderVisit();
+    const live = () => visit === this.host.orderVisit() && this.host.orderParty()?.id === party.id;
+    if (!(await this.#flushBeforeSwitch()) || !live()) return;
+    const tappedOn = this.host.activeTabId();
+    this.host.setErrorKey(undefined);
+    let created: { billId: string; revision: number };
+    try {
+      created = await this.host.api().createPartyBill(party.id, this.host.orderParty()!.revision);
+    } catch (error) {
+      if (live()) await this.host.onTableRefusal(error, live);
+      return;
+    }
+    this.host.notePartyRevision(party.id, created.revision);
+    if (!live()) return;
+    const { read, bills } = await this.host.loadPartyBills(undefined, false);
+    if (!live() || this.host.activeTabId() !== tappedOn) return;
+    this.#showBill(created.billId, undefined, menu);
+    if (bills === null && read === this.host.partyBillsRead())
+      this.host.setErrorKey("table.reread_failed");
+    await this.host.loadTabLines();
+    await afterOpen?.(created.billId);
+  }
+}

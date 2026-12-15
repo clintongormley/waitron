@@ -38,7 +38,7 @@ import type { Drill, OpenedDraft } from "./till-app-types.js";
 import type { TillMenuOffers } from "./till-menu-offers.js";
 import type { OrderLine, WorkingOrderStore } from "./working-order.js";
 
-interface TillTableOpeningHost {
+export interface TillTableOpeningHost {
   api(): TillApi;
   updated(): Promise<unknown>;
   isConnected(): boolean;
@@ -78,7 +78,7 @@ interface TillTableOpeningHost {
   setActiveTabId(value: string | undefined): void;
   setOrderParty(value: TableParty | null): void;
   setShownOnVisit(value: number): void;
-  setErrorKey(value: CounterError): void;
+  setErrorKey(value: CounterError | undefined): void;
   clearRefusals(): void;
   tableOrderTabKey(): "order" | undefined;
   resolveScreen(requested: string | null): BuiltInScreen | undefined;

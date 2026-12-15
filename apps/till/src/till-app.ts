@@ -18,6 +18,10 @@ import {
 import { queuedLiveRefresh } from "./state/live-gate.js";
 import { PageSignInRestore, type SignInRead } from "./page-sign-in-restore.js";
 import { watchPendingCard } from "./state/pending-card-watch.js";
+import {
+  TableBillNavigation,
+  type TableBillNavigationHost,
+} from "./state/till-table-bill-navigation.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
@@ -28,7 +32,7 @@ import "./widgets/party-allergy-dialog.js";
 import type { BookingKeep, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent } from "./state/bill-unsent.js";
-import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
+
 import type { CounterError } from "./state/counter-error.js";
 import {
   billPaymentsNotice,
@@ -463,7 +467,6 @@ import type {
   MealEndDeclinedDetail,
   TableRelocationOpenDetail,
   SplitRefusal,
-  SwitchBillDetail,
   TakeOverDraftDetail,
   TillTableOrderScreen,
 } from "./screens/till-table-order-screen.js";
@@ -491,15 +494,6 @@ import {
 } from "./state/bill-state.js";
 import { foldRetrievedPortions, portionWireLines } from "./state/counter-portion-rows.js";
 import { describePartyChange, partyOf } from "./state/party-change.js";
-import {
-  barBillToOpen,
-  barTables,
-  localBill,
-  NO_BAR_TABLES,
-  type BarLocal,
-  type BarTable,
-  type HeldBill,
-} from "./state/bar-tables.js";
 import type { CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
 import type {
@@ -1377,11 +1371,6 @@ export class TillApp extends LitElement {
   @state() private floorAllZones = false;
   /** The last floor read that answered: a failed {@link #reloadTables} empties `tables`, not the bar. */
   @state() private barFloor: TableState[] = [];
-  /** Kept while its contents are unchanged: a new array makes the shell step back and refit. */
-  #barTableList: readonly BarTable[] = NO_BAR_TABLES;
-  #barTableJson = "[]";
-  #barTableFloor?: readonly TableState[];
-  #barTableInputs = "";
   /** An enrolled KDS display: no login, boots straight into its queue. Set only by {@link #boot}. */
   @state() private deviceMode = false;
   @state() private handheldMode = false;
@@ -1685,7 +1674,7 @@ export class TillApp extends LitElement {
   /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
   #groupsReadFor: string | null = null;
 
-  readonly #tableOpener = new TillTableOpening({
+  readonly #openingHost: TableBillNavigationHost = {
     api: () => this.api,
     updated: () => this.updateComplete,
     isConnected: () => this.isConnected,
@@ -1747,7 +1736,7 @@ export class TillApp extends LitElement {
     clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
     releaseDraft: (sync) => this.#tableDraftFlow.release(sync),
     flushDraft: (leaving) => this.#tableDraftFlow.flush(leaving),
-    floorDraftBill: (party) => this.#floorDraftBill(party),
+    floorDraftBill: (party) => this.#billNavigation.floorDraftBill(party),
     tableMenuActive: () => this.#tableMenuActive(),
     runFloorOrderAction: (action, tableId, current) =>
       this.#runFloorOrderAction(action, tableId, current),
@@ -1768,7 +1757,29 @@ export class TillApp extends LitElement {
     tableBillDining: (billId) => this.#tableBillDining(billId),
     switchTableDining: (dining) => this.#switchTableDining(dining),
     loadStations: () => this.#loadStations(),
-  });
+    openingTableId: () => this.openingTableId,
+    releasedBills: () => this.#tableDraftFlow.releasedBills(),
+    tableDraft: () => this.#tableDraft(),
+    drilling: () => this.drill !== undefined,
+    requestLeave: (proceed) => this.#requestLeave(proceed),
+    openTable: (event) => this.#onOpenTable(event),
+    orderScreen: () => this.renderRoot.querySelector("till-table-order-screen"),
+    partyBills: () => this.partyBills,
+    showBills: (bills) => {
+      this.partyBills = bills;
+      this.errorKey = undefined;
+      this.finishRefused = false;
+      this.billGone = null;
+    },
+    rereadBills: () => this.#rereadBillsOnTimer(),
+    partyBillsRead: () => this.#partyBillsRead,
+    newBillsOut: () => this.newBillsOut,
+    setNewBillsOut: (value) => (this.newBillsOut = value),
+    onTableRefusal: (error, live) => this.#onTableRefusal(error, live),
+    notePartyRevision: (id, revision) => this.#notePartyRevision(id, revision),
+  };
+  readonly #tableOpener = new TillTableOpening(this.#openingHost);
+  readonly #billNavigation = new TableBillNavigation(this.#openingHost, this.#tableOpener);
 
   // A refusal waits for floor reads, so give them the same deadline as a floor poll.
   readonly #tableSplit = new TillTableSplit(FLOOR_POLL_LIMIT_MS, {
@@ -1972,8 +1983,6 @@ export class TillApp extends LitElement {
   /** Drafts dropped because their bill left the party ({@link #followBillsRead}), and whether their
    * unsaved lines are kept for review on the bill now shown. */
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
-  /** The bill chosen last in the switcher while the draft's save before showing it is out. */
-  #switchTo: { workingOrderId: string; menu: boolean; keepOrder: boolean } | undefined;
   /** Group and printing answers each keep their own sequence, so an older read cannot replace either. */
   #groupsRead = 0;
   #groupsShown = 0;
@@ -2614,7 +2623,7 @@ export class TillApp extends LitElement {
     readBalance: () => this.#loadBillBalance(),
     rereadAmounts: (bill, visit, withLines) =>
       this.#rereadAmounts(bill, visit, undefined, withLines),
-    switchTo: (bill) => this.#switchToBill(bill),
+    switchTo: (bill) => this.#billNavigation.switchToBill(bill),
     showCredited: (bill) => this.#showCredited(bill),
     error: () => this.errorKey,
     setError: (error) => (this.errorKey = error),
@@ -7286,104 +7295,6 @@ export class TillApp extends LitElement {
       : null;
   }
 
-  /** The handheld bar's buttons (D4, D13), the same array while they are unchanged. A floor read
-   * replaces `barFloor` rather than changing it in place, so its identity stands for its contents. */
-  #barTables(): readonly BarTable[] {
-    if (this.formFactor === "till") return NO_BAR_TABLES;
-    const opening = this.openingTableId;
-    const local: BarLocal = {
-      held: this.#heldBill(),
-      released: this.#tableDraftFlow.releasedBills(),
-      opening:
-        opening === undefined
-          ? undefined
-          : { tableId: opening, onScreen: this.#orderScreenShown() },
-    };
-    const inputs = JSON.stringify([this.#sessionPersonId, local]);
-    if (this.barFloor === this.#barTableFloor && inputs === this.#barTableInputs)
-      return this.#barTableList;
-    this.#barTableFloor = this.barFloor;
-    this.#barTableInputs = inputs;
-    const next = barTables(this.barFloor, this.#sessionPersonId, local);
-    const json = JSON.stringify(next);
-    if (json !== this.#barTableJson) {
-      this.#barTableJson = json;
-      this.#barTableList = next;
-    }
-    return this.#barTableList;
-  }
-
-  /** D4: the held table's bill, judged by its store's lines and whether another person took it. */
-  #heldBill(): HeldBill | null {
-    const tableId = this.activeTableId;
-    if (tableId === undefined) return null;
-    const party = this.orderParty;
-    const sync =
-      party !== null && this.#draftSync?.partyId === party.id ? this.#draftSync : undefined;
-    const store = this.#tableDraft();
-    // Until its draft is read, the bill has no answer of its own and the floor read decides for it.
-    const known = store !== null || (sync?.candidate ?? null) !== null;
-    const billId = party === null || !known ? null : (this.activeTabId ?? null);
-    return {
-      ...localBill({ partyId: party?.id ?? null, tableId, billId }, store, sync),
-      onScreen: this.#orderScreenShown(),
-    };
-  }
-
-  #floorDraftBill(party: TableParty): string | undefined {
-    const held = this.#heldBill();
-    return barBillToOpen(party, this.#sessionPersonId, [
-      ...this.#tableDraftFlow.releasedBills(),
-      ...(held === null ? [] : [held]),
-    ]);
-  }
-
-  readonly #hasSavedFloorDraft = (party: TableParty): boolean => {
-    const billId = this.#floorDraftBill(party);
-    return party.unsentDrafts.some(
-      (draft) =>
-        draft.billId === billId && draft.ownerId === this.#sessionPersonId && draft.lineCount > 0,
-    );
-  };
-
-  #onOpenBarTable({ tableId, held }: { tableId: string; held: boolean }): void {
-    if (held) {
-      if (this.#activeTab() === this.#tableOrderTabKey() && this.drill === undefined) return;
-      this.#requestLeave(async () => {
-        this.#tableOpener.showOrderScreen();
-        await this.#showHeldBarBill(tableId);
-        this.#shownOnVisit = this.#orderVisit;
-        await this.#tableOpener.writeTableAddress(undefined);
-      });
-      return;
-    }
-    const party = this.barFloor.find((table) => table.id === tableId)?.party;
-    const billId =
-      party == null
-        ? undefined
-        : barBillToOpen(party, this.#sessionPersonId, this.#tableDraftFlow.releasedBills());
-    this.#requestLeave(() =>
-      this.#onOpenTable(
-        new CustomEvent("open-table", {
-          detail: { tableId, seated: true, fromBar: true, billId },
-        }),
-      ),
-    );
-  }
-
-  async #showHeldBarBill(tableId: string): Promise<void> {
-    const party = this.barFloor.find((table) => table.id === tableId)?.party;
-    const held = this.#heldBill();
-    if (party == null || held === null) return;
-    const billId = barBillToOpen(party, this.#sessionPersonId, [
-      ...this.#tableDraftFlow.releasedBills(),
-      held,
-    ]);
-    if (billId === undefined || billId === this.activeTabId) return;
-    if (await this.#switchToBill(billId))
-      await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
-  }
-
   async #rereadOpenTableOrder(timed = false, printOnly = false): Promise<void> {
     const partyId = this.orderParty?.id;
     const billId = this.activeTabId;
@@ -8528,7 +8439,7 @@ export class TillApp extends LitElement {
         if (app.billPaying?.surface === "table" && app.billPaying.billId === billId)
           app.#closeBillPaying();
       },
-      switchToBill: (...args) => app.#switchToBill(...args),
+      switchToBill: (...args) => app.#billNavigation.switchToBill(...args),
       tableMenuActive: (...args) => app.#tableMenuActive(...args),
       wholePaymentUnanswered: (billId) => app.#unansweredWholePayments.has(billId),
     };
@@ -8812,7 +8723,7 @@ export class TillApp extends LitElement {
       update: () => app.requestUpdate(),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       switchBill: async (id) => {
-        if (await app.#switchToBill(id)) await app.#loadTabLines();
+        if (await app.#billNavigation.switchToBill(id)) await app.#loadTabLines();
       },
       refund: (excess, finish) =>
         app.#openRefund(
@@ -9131,65 +9042,6 @@ export class TillApp extends LitElement {
     return this.orderParty === null ? "" : partyTitle(this.orderParty, this.tables);
   }
 
-  async #onSwitchBill(event: Event): Promise<void> {
-    const { workingOrderId, menu, pick, keepOrder } = (event as CustomEvent<SwitchBillDetail>)
-      .detail;
-    const current = this.#tableOpener.nextRoundPick(pick);
-    const shown = await this.#switchToBill(workingOrderId, menu, keepOrder);
-    if (shown) {
-      await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
-      await current?.(workingOrderId);
-    }
-  }
-
-  /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
-   * the table or the bill on screen changed while the save was out. */
-  async #switchToBill(workingOrderId: string, menu = false, keepOrder = false): Promise<boolean> {
-    this.#switchTo = { workingOrderId, menu, keepOrder };
-    const left = this.#billLeaving();
-    if (!(await this.#flushBeforeSwitch())) return false;
-    const chosen = this.#switchTo;
-    this.#switchTo = undefined;
-    if (chosen === undefined) return false;
-    if (chosen.keepOrder)
-      this.renderRoot
-        .querySelector("till-table-order-screen")
-        ?.keepOrderForBill(chosen.workingOrderId);
-    this.#showBill(chosen.workingOrderId, left, chosen.menu);
-    return true;
-  }
-
-  #billLeaving(): LeftBill {
-    const sync = this.#draftSync;
-    return { id: this.activeTabId, unsent: !!sync?.ownEditWaiting || !!sync?.store.lines.length };
-  }
-
-  async #flushBeforeSwitch(): Promise<boolean> {
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    const billId = this.activeTabId;
-    if (this.#draftReady && !(await this.#tableDraftFlow.flush(true))) return false;
-    return (
-      session === this.#operatorSession && visit === this.#orderVisit && billId === this.activeTabId
-    );
-  }
-
-  /** The floor read carries the bill just left's unsent dishes into the switcher's marks; `left`,
-   * taken before its save, keeps them in the table's Still to pay ({@link afterLeaving}). */
-  #showBill(workingOrderId: string, left?: LeftBill, menu = false): void {
-    const adds = left && this.renderRoot.querySelector("till-table-order-screen")?.unsentAdds();
-    const { bills, reread } = afterLeaving(this.partyBills, left, adds);
-    this.partyBills = bills;
-    this.errorKey = undefined;
-    this.finishRefused = false;
-    this.billGone = null;
-    this.#chooseBill(workingOrderId);
-    if (this.#navigation.tableAddress() !== undefined)
-      void this.#tableOpener.writeTableAddress(null, menu);
-    if (reread) void this.#rereadBillsOnTimer();
-    void this.#floorRead.refresh();
-  }
-
   /** Shows `billId` as this till's own choice. A bill the shown bills list holds came from a read no
    * later than any read still followed; any other (a seat's, a split's, + New bill's, an answer's)
    * is unknown to every bills read sent so far. */
@@ -9200,50 +9052,6 @@ export class TillApp extends LitElement {
     this.#billChosenRead = this.partyBills.some((bill) => bill.workingOrderId === billId)
       ? 0
       : this.#partyBillsRead;
-  }
-
-  /** + New bill: one empty bill on the party, asked for at the revision the screen shows. A refusal
-   * (another till changed the party first) is said as every party command's is, and the screen
-   * stays on its bill; nothing is asked again by itself, and a tap while one is out does nothing. */
-  async #onNewBill(menu = false, pick?: MenuPick): Promise<void> {
-    const party = this.orderParty;
-    if (party === null || this.newBillsOut.has(party.id)) return;
-    this.newBillsOut = new Set([...this.newBillsOut, party.id]);
-    try {
-      await this.#askForNewBill(party, menu, this.#tableOpener.nextRoundPick(pick));
-    } finally {
-      this.newBillsOut = new Set([...this.newBillsOut].filter((id) => id !== party.id));
-    }
-  }
-
-  /** The new bill is shown only while the bill on screen is still the one + New bill was tapped
-   * on; a bill the waiter chose since stays, and the bills read lists the new one beside it. A
-   * failed bills read leaves the new bill shown and says the table could not be read again. */
-  async #askForNewBill(
-    party: TableParty,
-    menu: boolean,
-    afterOpen?: (id: string) => Promise<void>,
-  ): Promise<void> {
-    const visit = this.#orderVisit;
-    const live = () => visit === this.#orderVisit && this.orderParty?.id === party.id;
-    if (!(await this.#flushBeforeSwitch()) || !live()) return;
-    const tappedOn = this.activeTabId;
-    this.errorKey = undefined;
-    let created: { billId: string; revision: number };
-    try {
-      created = await this.api.createPartyBill(party.id, this.orderParty!.revision);
-    } catch (error) {
-      if (live()) await this.#onTableRefusal(error, live);
-      return;
-    }
-    this.#notePartyRevision(party.id, created.revision);
-    if (!live()) return;
-    const { read, bills } = await this.#loadPartyBills(undefined, false);
-    if (!live() || this.activeTabId !== tappedOn) return;
-    this.#showBill(created.billId, undefined, menu);
-    if (bills === null && read === this.#partyBillsRead) this.errorKey = "table.reread_failed";
-    await this.#loadTabLines();
-    await afterOpen?.(created.billId);
   }
 
   #tableBillEdits(): BillEditExpected[] {
@@ -10980,7 +10788,7 @@ export class TillApp extends LitElement {
     const mark = this.#unknownCardOutcome.get(open.billId);
     if (mark !== undefined) this.#unknownCardOutcome.set(reopened.workingOrderId, mark);
     if (this.#hasLeftOrder(open.billId, open.visit)) return;
-    if (!(await this.#switchToBill(reopened.workingOrderId))) return;
+    if (!(await this.#billNavigation.switchToBill(reopened.workingOrderId))) return;
     this.billBalance = reopened;
     await this.#rereadPayingOrder(movedToBill(open, reopened), reopened);
     this.#showCredited(reopened.workingOrderId, open.id);
@@ -11934,7 +11742,7 @@ export class TillApp extends LitElement {
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
         .floorBillRequest=${this.#billRequests.fromFloor}
-        .hasSavedFloorDraft=${this.#hasSavedFloorDraft}
+        .hasSavedFloorDraft=${this.#billNavigation.hasSavedFloorDraft}
         .floorJobSettled=${this.#floorJobSettled}
         .handheld=${this.#handheld()}
         .viewMemory=${this.#floorViewChoices()}
@@ -12778,9 +12586,9 @@ export class TillApp extends LitElement {
         @cancel-credit-bill=${(event: Event) => this.#cancelCredit.open(event, "cancel")}
         @split-after-print-bill=${(event: Event) => this.#cancelCredit.open(event, "split")}
         @request-bill=${(event: Event) => void this.#onRequestBill(event)}
-        @take-payment=${(event: Event) => void this.#onSwitchBill(event)}
-        @switch-bill=${(event: Event) => void this.#onSwitchBill(event)}
-        @new-bill=${(event: CustomEvent<{ menu?: boolean; pick?: MenuPick }>) => void this.#onNewBill(event.detail?.menu, event.detail?.pick)}
+        @take-payment=${(event: Event) => void this.#billNavigation.onSwitchBill(event)}
+        @switch-bill=${(event: Event) => void this.#billNavigation.onSwitchBill(event)}
+        @new-bill=${(event: CustomEvent<{ menu?: boolean; pick?: MenuPick }>) => void this.#billNavigation.onNewBill(event.detail?.menu, event.detail?.pick)}
         @reprint-bill=${(event: Event) => void this.#onReprintBill(event)}
         @reprint-kitchen-tickets=${(event: Event) => void this.#onReprintKitchenTickets(event)}
         @mark-cleared=${(event: Event) => void this.#onMarkCleared(event)}
@@ -13118,11 +12926,11 @@ export class TillApp extends LitElement {
                           .checkTimesCount=${this.#ownTime.checkTimesCount}
                           .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
-                          .barTables=${signingIn ? [] : this.#barTables()}
+                          .barTables=${signingIn ? [] : this.#billNavigation.barTables()}
                           .tableShortcutsDisabled=${staleFloorShown}
                           @open-bar-table=${(
                             event: CustomEvent<{ tableId: string; held: boolean }>,
-                          ) => this.#onOpenBarTable(event.detail)}
+                          ) => this.#billNavigation.onOpenBarTable(event.detail)}
                           .kiosk=${this.deviceMode}
                           .kitchenDeviceHeader=${this.deviceMode && this.#activeTab() === "kitchen" && this.kitchenScreenNotice === undefined}
                           .canChooseDevice=${this.#canChooseKitchenDevice()}

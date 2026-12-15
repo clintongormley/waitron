@@ -568,9 +568,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   New order’s draft dishes, routing warnings, Send and Undo share a file.
   Table Order’s action window holds the draft and draws the table and bill action steps.
   Table Order’s payment amounts and Pay entry share a file. Its naming and guest-count windows
-  have their own file. The Sent list has its own file. The bill menu, switcher and Finish refusal
-  sit with bill documents. The Reprint action sits with the kitchen notice. The set-menu display
-  and first-read timer have moved out of the screen.
+  have their own file. The Sent list has its own file. Bill documents include the bill menu
+  and Finish refusal. The top bar handles the table menu, bill switcher, selection count and
+  next round. Bill switching and handheld table shortcuts share a file.
+  The Reprint action sits with the kitchen notice. The set-menu display and first-read timer
+  have moved out of the screen.
   The Menu pane has its own file. The kitchen note and round controls sit with the draft panels.
   Counter and Table Order share the dish browser binding. Table Order keeps pane changes with
   menu scrolling and measures the bottom bar in the file that draws it.

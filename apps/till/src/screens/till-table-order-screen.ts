@@ -1,8 +1,7 @@
+import { TableOrderTopBar, type TopBarOptions } from "./till-table-order-top-bar.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { TableOrderLines, shownName, type LinesIndex } from "./till-table-order-lines.js";
 import { TableOrderMenuPane } from "./till-table-order-menu-pane.js";
-import { billActionRow } from "./order-bill-sheet.js";
-import { billSwitcher } from "./table-bill-controls.js";
 import { TableOrderBillDocuments } from "./till-table-order-bill-documents.js";
 import { TableOrderSentView } from "./till-table-order-sent-view.js";
 import { TableOrderNaming } from "./till-table-order-naming.js";
@@ -48,13 +47,9 @@ import {
   type DishDestination,
   type TableOrderMoveOptions,
 } from "./till-table-order-move-panel.js";
-import {
-  TableOrderActionWindow,
-  type TableOrderActionWindowOptions,
-  type TableVerb,
-} from "./till-table-order-action-window.js";
+import { TableOrderActionWindow, type TableVerb } from "./till-table-order-action-window.js";
 import { closeHiddenDialogs } from "./close-hidden-dialogs.js";
-import { columnInsets, orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
+import { columnInsets, orderColumn, placeColumnPanels } from "./order-column.js";
 import "../widgets/fired-ago.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
@@ -65,7 +60,7 @@ import {
   type Dining,
 } from "@waitron/shared";
 import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { type MenuFilters, EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { sellsFrom } from "../state/ended-menus.js";
@@ -90,7 +85,7 @@ import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
 import { partyTitle, type SeatedRead } from "../widgets/table-targets.js";
-import { billLabel, overpaidOf, shownBills } from "../state/bill-state.js";
+import { billLabel, shownBills } from "../state/bill-state.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 import {
@@ -125,7 +120,6 @@ import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
 import { draftMoveNames } from "./draft-course-heading.js";
 import type { SubmitGroup } from "../state/draft-layout.js";
-import { billRequestOf } from "../state/table-signals.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
@@ -140,12 +134,7 @@ import type { DishSources } from "./table-order-sources.js";
 
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tableStatusNotice } from "../widgets/table-status.js";
-import {
-  orderShortTableHeading,
-  orderTableHeading,
-  tablePartyMenu,
-  type TablePartyAction,
-} from "./table-party-menu.js";
+import { orderTableHeading } from "./table-party-menu.js";
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
 export interface SubmitDraftDetail {
   intent?: "pay-and-send";
@@ -656,7 +645,7 @@ export class TillTableOrderScreen extends LitElement {
     onMenu: (paid) => {
       if (paid === undefined || this.#shownBill?.status !== "settled")
         this.#viewScroll.requestPane("menu");
-      else this.#openNextRound(paid.emptyBillId);
+      else this.#topBar.openNextRound(paid.emptyBillId);
     },
     dispatch: (type, detail) => this.#dispatch(type, detail),
   });
@@ -724,11 +713,12 @@ export class TillTableOrderScreen extends LitElement {
   readonly #pickerOptions = TillTableOrderScreen.pickerOptions(this);
   readonly #splitPanel = new TableOrderSplitPanel(this.#pickerOptions);
   readonly #moveDishes = new TableOrderMoveDishes(this.#pickerOptions);
+  readonly #topBar = new TableOrderTopBar(this.#pickerOptions);
   readonly #actionWindow = new TableOrderActionWindow(this.#pickerOptions);
 
   private static pickerOptions(
     screen: TillTableOrderScreen,
-  ): TableOrderSplitOptions & TableOrderMoveOptions & TableOrderActionWindowOptions {
+  ): TableOrderSplitOptions & TableOrderMoveOptions & TopBarOptions {
     return {
       host: screen,
       get splitTableId() {
@@ -809,9 +799,22 @@ export class TillTableOrderScreen extends LitElement {
       get moveDishes() {
         return screen.#moveDishes;
       },
+      actionWindow: () => screen.#actionWindow,
+      names: () => screen.#names,
+      pay: () => screen.#pay,
+      draftStore: () => screen.#draftStore,
+      shownBill: () => screen.#shownBill,
+      billDocuments: () => screen.#billDocuments,
+      partyAllergy: () => screen.#allergy(),
+      returnToOrder: () => screen.#viewScroll.returnToOrder(),
+      placeOrderPanels: () => screen.#placeOrderPanels(),
+      back: () => screen.#back(),
+      selecting: () => screen.#selecting.active,
+      selected: () => screen.#selected,
+      draftDishes: () => screen.#draftDishes,
       editorOpen: () =>
         screen.naming !== null || screen.billNaming !== null || screen.counting !== null,
-      focusMenuOpener: () => screen.#focusMenuOpener(),
+      focusMenuOpener: () => screen.#topBar.focusMenuOpener(),
       shownBills: () => screen.#shownBills(),
       get takeOverPending() {
         return screen.takeOverPending;
@@ -1240,11 +1243,12 @@ export class TillTableOrderScreen extends LitElement {
       },
       actionWindow: screen.#actionWindow,
       placeOrderPanels: () => screen.#placeOrderPanels(),
-      fromMenu: (event, choose) => screen.#fromMenu(event, choose),
+      fromMenu: (event, choose) => screen.#topBar.fromMenu(event, choose),
       movable: () => screen.#movable(),
       adjustable: () => screen.#adjustable(),
       openBillNaming: () => screen.#names.openBillNaming(),
-      discount: (target) => screen.#adjust("discount", target, () => screen.#focusMenuOpener()),
+      discount: (target) =>
+        screen.#adjust("discount", target, () => screen.#topBar.focusMenuOpener()),
       setMenusToDiscount: () => screen.#setMenu.discountsAvailable(screen.#draftStore),
       discountSetMenu: (lineId, name) => screen.#compMenu(lineId, name),
       serveRefused: () => screen.#serveRefused(),
@@ -1440,7 +1444,7 @@ export class TillTableOrderScreen extends LitElement {
   override updated(): void {
     this.#viewScroll.reportOpeningMenu();
     this.#placeOrderPanels();
-    this.#refocusMenu();
+    this.#topBar.refocusMenu();
     this.#billDocuments.refocusAfterChoice();
     this.#actionWindow.placeStepFocus();
     focusSheetOverCovered(this.renderRoot as ShadowRoot);
@@ -1450,37 +1454,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#splitPanel.observe();
     this.#splitPanel.tellDeclined();
     void this.#dropRemovedWeigher();
-  }
-
-  /** Return focus to the menu that opened the naming or guests window. */
-  #refocusMenu(): void {
-    const open =
-      this.renderRoot.querySelector(
-        "till-party-name-dialog, till-bill-name-dialog, till-party-guests-dialog",
-      ) !== null;
-    if (this.#menuWindowOpen && !open) this.#focusMenuOpener();
-    this.#menuWindowOpen = open;
-  }
-
-  #menuWindowOpen = false;
-  #menuOpener: "[data-party-menu]" | "[data-table-menu]" | null = null;
-
-  #focusMenuOpener(opener = this.#menuOpener): void {
-    if (opener === null) return;
-    const trigger =
-      this.renderRoot.querySelector<HTMLElement>(opener) ??
-      this.renderRoot.querySelector<HTMLElement>("[data-bill-switcher]") ??
-      this.renderRoot.querySelector<HTMLElement>("[data-party-menu]");
-    const tableRow = trigger?.querySelector<HTMLElement>(":scope > [data-open-table-menu]");
-    const control =
-      tableRow && !tableRow.checkVisibility()
-        ? this.renderRoot.querySelector<HTMLElement>("[data-table-menu]")
-        : (tableRow ?? trigger);
-    if (control instanceof LitElement && !control.hasUpdated) {
-      void control.updateComplete.then(() => {
-        if (control.isConnected) control.focus();
-      });
-    } else control?.focus();
   }
 
   /** The step's buttons draw after the screen does, and only then does the panel have its height. */
@@ -1541,7 +1514,7 @@ export class TillTableOrderScreen extends LitElement {
     notices: () => this.#notices(),
     isWeighing: () => this.weigher !== null,
     readOrderSheetInsets: this.#readOrderSheetInsets,
-    openNextRound: (billId, pick) => this.#openNextRound(billId, pick),
+    openNextRound: (billId, pick) => this.#topBar.openNextRound(billId, pick),
     requestOrder: () => this.#viewScroll.requestPane("order"),
     money: (amount) => this.#money(amount),
   });
@@ -1560,14 +1533,14 @@ export class TillTableOrderScreen extends LitElement {
       orderId: this.orderId,
       label: t("table.title"),
       heading: html`${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
-      ${this.#selectingHeader(draft)}`,
-      top: this.#selecting.active ? nothing : this.#orderTopBar(sheetUp, columns),
+      ${this.#topBar.selectingHeader(draft)}`,
+      top: this.#selecting.active ? nothing : this.#topBar.orderTopBar(sheetUp, columns),
       notices: columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns),
       menu: draft === null ? undefined : (hidden) => this.#menuPane.render(draft, hidden),
       rows:
         draft === null
           ? html`${this.#orderLead()}
-            ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit, this.#focusNoteMenu)}
+            ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit, this.#topBar.focusNoteMenu)}
             ${this.#setMenu.estimateNotice()} ${this.#sentView.render()}
             ${this.#pay.orderSummary(null)} `
           : this.#orderRows(draft),
@@ -1636,7 +1609,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`
       ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
       ${this.#orderLead()} ${separate ? nothing : this.#notices(false)}
-      ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#focusNoteMenu)}
+      ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#topBar.focusNoteMenu)}
       ${this.#setMenu.estimateNotice()}
       <div class="order-dishes">
         ${this.#sentView.render(draft.lineCount > 0)}
@@ -1680,16 +1653,6 @@ export class TillTableOrderScreen extends LitElement {
       false,
       this.#setMenu.quotedDiscounts,
     );
-  }
-
-  #openNextRound(billId: string | undefined, pick?: MenuPick): void {
-    const detail = { menu: pick === undefined, pick };
-    if (billId === undefined) this.#dispatch("new-bill", detail);
-    else
-      this.#dispatch("switch-bill", {
-        workingOrderId: billId,
-        ...detail,
-      } satisfies SwitchBillDetail);
   }
 
   get historyPane(): "order" | "menu" {
@@ -1771,63 +1734,16 @@ export class TillTableOrderScreen extends LitElement {
 
   @state() private relocationRefusal = "";
 
-  #fromMenu(event: Event, choose: () => void): void {
-    if (!this.#actionControlCurrent(event)) return;
-    const opener = (event.currentTarget as HTMLElement).closest("[data-party-menu]")
-      ? "[data-party-menu]"
-      : "[data-table-menu]";
-    this.#actionWindow.leavingActions(() => {
-      this.#menuOpener = opener;
-      this.#viewScroll.returnToOrder();
-      choose();
-    });
+  openFloorPartyAction(action: FloorPartyAction): void {
+    this.#topBar.openFloorPartyAction(action);
   }
 
   keepOrderForBill(workingOrderId: string): void {
     if (workingOrderId !== this.orderId) this.#billPickedOnOrder = workingOrderId;
   }
 
-  #billPicker(): TemplateResult | typeof nothing {
-    const draft = this.#draftStore;
-    const hideAmount =
-      this.#pay.payQuoteOut(draft) ||
-      (this.#pay.billHasUnsent() && overpaidOf(this.#shownBill ?? null) !== null);
-    return billSwitcher({
-      party: this.party,
-      tables: this.tables,
-      bills: this.bills,
-      billId: this.orderId,
-      personId: this.personId,
-      tableName: orderShortTableHeading(
-        this.tables,
-        this.activeTableId,
-        this.party,
-        this.tableHeading,
-      ),
-      shownOwes: hideAmount ? null : this.#pay.payEstimate(draft),
-      newBillBusy: this.newBillBusy,
-      place: () => this.#placeOrderPanels(),
-      onSwitch: (workingOrderId) =>
-        this.#actionWindow.leavingActions(() =>
-          this.#dispatch("switch-bill", {
-            workingOrderId,
-            keepOrder: true,
-          } satisfies SwitchBillDetail),
-        ),
-      onNewBill: () => this.#actionWindow.leavingActions(() => this.#dispatch("new-bill", {})),
-    });
-  }
-
   #placeOrderPanels(): void {
     placeColumnPanels(this.renderRoot, this.wide);
-  }
-
-  #newBillAction(): TemplateResult {
-    return billActionRow(
-      "table.new_bill_menu",
-      (event) => this.#fromMenu(event, () => this.#dispatch("new-bill", {})),
-      { action: "new-bill", disabled: this.newBillBusy },
-    );
   }
 
   get billPanelPartyName(): string {
@@ -1836,102 +1752,6 @@ export class TillTableOrderScreen extends LitElement {
 
   get tableHeading(): string {
     return orderTableHeading(this.tables, this.activeTableId, this.party);
-  }
-
-  readonly #focusNoteMenu = () => this.#focusMenuOpener("[data-party-menu]");
-
-  /** Mounted while the order shows, so its status region exists before the first count. */
-  #selectingHeader(store: WorkingOrderStore | null): TemplateResult {
-    const active = this.#selecting.active && store !== null;
-    const count = active
-      ? this.#selected.counts(
-          store.lines,
-          (line) => this.#draftDishes.canEditDraftLine(store, line),
-          (line) => this.#draftDishes.draftSendable(line),
-        ).selected
-      : 0;
-    return html`<wt-selecting-header
-      ?open=${active}
-      label=${active ? countText(count, "table.selected_count", "table.selected_count_one") : ""}
-      cancel-label=${t("action.cancel")}
-    ></wt-selecting-header>`;
-  }
-
-  #orderTopBar(inert: boolean, columns: boolean): TemplateResult {
-    const party = this.party;
-    const bill =
-      party === null
-        ? undefined
-        : this.#shownBills().find((row) => row.workingOrderId === this.orderId);
-    const tableMenu = tablePartyMenu({
-      heading: this.tableHeading,
-      nested: bill !== undefined,
-      party,
-      allergy: this.#allergy() ?? null,
-      kitchenNote: party === null ? this.#draftStore?.kitchenNote : this.kitchenNote,
-      kitchenNoteBusy: this.busy,
-      requested: party !== null && billRequestOf(this.tables, party.id) !== undefined,
-      commandBusy: this.groupCommandBusy,
-      newBill: party !== null && this.#shownBills().length === 0 ? this.#newBillAction() : nothing,
-      choose: (event, action) => this.#fromMenu(event, () => this.#chooseTableAction(action)),
-      place: () => this.#placeOrderPanels(),
-      requestBill: (requested) => this.#dispatch("request-bill", { requested }),
-      finish: () => {
-        this.renderRoot
-          .querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-table-menu]")
-          ?.hide({ restoreFocus: true });
-        this.#dispatch("finish-table", {});
-      },
-    });
-    const picker = this.#billPicker();
-    return orderTopBar({
-      inert,
-      backLabel: t(this.backLabelKey),
-      back: this.#back,
-      title:
-        picker === nothing
-          ? html`<span slot="title" class="order-table-title">${this.tableHeading}</span>`
-          : picker,
-      actions:
-        bill === undefined
-          ? tableMenu
-          : this.#billDocuments.actions(bill, tableMenu, this.#newBillAction()),
-      notice: columns ? tableStatusNotice(this.tables, party, true) : nothing,
-    });
-  }
-
-  openFloorPartyAction(action: FloorPartyAction): void {
-    if (this.loading || this.busy || this.party === null) return;
-    this.#actionWindow.leavingActions(() => {
-      this.#menuOpener = "[data-party-menu]";
-      this.#viewScroll.returnToOrder();
-      if (action === "finish") this.#dispatch("finish-table", {});
-      else this.#chooseTableAction(action);
-    });
-  }
-
-  #chooseTableAction(action: TablePartyAction): void {
-    switch (action) {
-      case "allergy":
-        this.#actionWindow.closeActions();
-        this.#dispatch("edit-party-allergy", {});
-        break;
-      case "kitchen-note":
-        this.#actionWindow.closeActions();
-        this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu");
-        break;
-      case "name":
-        this.#names.openNaming();
-        break;
-      case "guests":
-        this.#names.openCounting();
-        break;
-      case "split-table":
-        this.#actionWindow.openSplit();
-        break;
-      default:
-        this.#actionWindow.chooseVerb(action);
-    }
   }
 
   /** A bill of the party moves whole unless it is paid or abandoned: the server refuses `bill.paid`
