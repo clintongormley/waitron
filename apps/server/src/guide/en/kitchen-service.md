@@ -225,12 +225,13 @@ has one across its top.
 On a kitchen display, open **☰ → Stations**. When you control more than one station, choose
 **Tabs** to work one station at a time or **Merged** to see all your work together. In **Tabs**, the
 number beside each name is how many dishes are left to make. A red dot warns of late work. A red
-dot with a halo marks forgotten work. Related dishes from your other controlled or watched stations
-appear under **Also on this order**. Printer problems and order changes from your controlled
-stations stay visible on every tab.
+dot with a halo marks forgotten work. The halo flashes unless you use reduced motion. Related
+dishes from your other controlled or watched stations appear under **Also on this order**.
+Printer problems and order changes from your controlled stations stay visible on every tab.
 
-Use **Close for today** or **Open for today** for the selected station. Tap **Columns** to arrange
-that station’s columns. On a till you also see how many cards are late.
+Use the close or open button for the selected station. In **Tabs**, the button names the station,
+as in **Close Kitchen for today**. Tap **Columns** to arrange that station’s columns. On a till
+you also see how many cards are late.
 It lists **Overview**, **Waiting + Held**, **Waiting**, **Held**, **Preparing** and **Ready**: the
 arrows move a column up or down the list, which is the order the screen shows them in, and **Show**
 shows or hides it. At first the screen shows Waiting + Held (headed **Waiting** on the screen),

@@ -1906,21 +1906,24 @@ describe("till-station-screen device mode with several stations (A366 decision 7
 
   describe("a station switched off on its own page (owner 2026-10-09)", () => {
     it("keeps the work and late counts visible with only one drawable station", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date("2026-08-17T10:20:00.000Z"));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-08-17T10:09:59.000Z"));
       onTestFinished(() => {
         vi.useRealTimers();
       });
-      const { el } = await mountDevice({
+      const { el, api } = await mountDevice({
         stations: [switchedOff("st-deli", "Deli", deliQueue)],
       });
       el.deviceHeader = { loadLocales: async () => [], canChooseDevice: false };
       await flush(el);
 
       const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!;
-      expect(header.shadowRoot!.querySelector(".info")?.textContent?.trim()).toBe(
-        "2 dishes to make · 1 late",
-      );
+      const counts = () => header.shadowRoot!.querySelector(".info")?.textContent?.trim();
+      expect(counts()).toBe("2 dishes to make");
+      vi.mocked(api.getDeviceStationScreen).mockImplementation(() => new Promise(() => {}));
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flush(el);
+      expect(counts()).toBe("2 dishes to make · 1 late");
     });
 
     it("the Columns window: a station drawn while unavailable has only today's control in its header row", async () => {
@@ -2215,7 +2218,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(queueWidget(again.el)?.stationId).toBe("st-2");
     });
 
-    it("updates the spoken warning for an inactive station as its card becomes forgotten", async () => {
+    it("updates the dot and spoken warning as an inactive station’s card becomes forgotten", async () => {
       vi.useFakeTimers();
       onTestFinished(() => {
         vi.useRealTimers();
@@ -2223,11 +2226,14 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const queuedAt = olderBarQueue[0]!.items[0]!.queuedAt;
       vi.setSystemTime(new Date(Date.parse(queuedAt) + 14 * 60_000 + 59_000));
       const { el } = await mountFor("dev-1");
+      const dot = () => el.shadowRoot!.querySelector('[slot="leading-st-2"] .station-dot');
       expect(queueWidget(el)?.stationId).toBe("st-1");
       expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*late/i);
+      expect(dot()?.classList.contains("age-overdue")).toBe(true);
       await vi.advanceTimersByTimeAsync(20_000);
       await flush(el);
       expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*forgotten/i);
+      expect(dot()?.classList.contains("age-forgotten")).toBe(true);
     });
 
     async function mountMerged(screen = twoStations) {

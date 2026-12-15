@@ -250,12 +250,14 @@ con una tarjeta con retraso la lleva en su parte superior.
 En una pantalla de cocina, abre **☰ → Estaciones**. Si tienes más de una estación a tu cargo,
 elige **Pestañas** para trabajar en una cada vez o **Todo junto** para ver todo el trabajo en el
 mismo tablero. En **Pestañas**, el número junto al nombre indica cuántos platos quedan por hacer.
-Un punto rojo avisa de retrasos. Un punto rojo con un halo indica pedidos olvidados. Los platos de
-las demás estaciones a tu cargo o en seguimiento aparecen en **También en este pedido**. Los
+Un punto rojo avisa de retrasos. Un punto rojo con un halo indica pedidos olvidados. El halo
+parpadea salvo si tienes activada la opción de reducir el movimiento. Los platos de las demás
+estaciones a tu cargo o en seguimiento aparecen en **También en este pedido**. Los
 problemas de impresión y cambios en los pedidos de tus estaciones se ven en todas las pestañas.
 
-Usa **Cerrar por hoy** o **Abrir por hoy** para la estación seleccionada. Toca **Columnas** para
-ordenar las columnas de esa estación. En la caja también ves cuántas tarjetas van con retraso.
+Pulsa el botón para cerrar o abrir la estación seleccionada. En **Pestañas**, el botón indica
+el nombre de la estación, como **Cerrar Cocina por hoy**. Toca **Columnas** para ordenar las
+columnas de esa estación. En la caja también ves cuántas tarjetas van con retraso.
 Lista **Resumen**, **En cola + En
 espera**, **En cola**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la

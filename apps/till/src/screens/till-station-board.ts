@@ -102,11 +102,7 @@ const drawsQueue = (station: DeviceStation): station is WorkedStation =>
   station.available ||
   (worked(station) && (station.queue.length > 0 || station.notices.length > 0));
 
-function relatedGroups(
-  groups: StationQueueGroup[],
-  host: StationBoardHost,
-  ownStation?: string,
-): StationQueueGroup[] {
+function relatedGroups(groups: StationQueueGroup[], host: StationBoardHost): StationQueueGroup[] {
   const watched = host.relatedStations;
   if (watched === undefined) return groups;
   return groups.map((group) =>
@@ -115,10 +111,7 @@ function relatedGroups(
       : {
           ...group,
           elsewhere: group.elsewhere.filter(
-            (dish) =>
-              dish.stationId !== undefined &&
-              dish.stationId !== ownStation &&
-              watched.has(dish.stationId),
+            (dish) => dish.stationId !== undefined && watched.has(dish.stationId),
           ),
         },
   );
@@ -417,7 +410,7 @@ export function renderStationQueue(
   } = {},
 ): TemplateResult {
   return html`<till-station-queue
-    .groups=${relatedGroups(station.queue, host, station.id)}
+    .groups=${relatedGroups(station.queue, host)}
     .notices=${station.notices}
     .relatedStationColours=${host.relatedStations}
     .stationId=${station.id}

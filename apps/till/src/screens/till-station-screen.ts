@@ -115,10 +115,7 @@ export class TillStationScreen extends LitElement {
   readonly #tabClock = new TickingClock(
     this,
     20_000,
-    () =>
-      this.deviceMode &&
-      this.#stationSettings.layout === "tabs" &&
-      this.#controlledStations().length > 1,
+    () => this.deviceMode && this.#stationSettings.layout === "tabs",
   );
 
   static override styles = [
@@ -156,6 +153,7 @@ export class TillStationScreen extends LitElement {
   #choiceRequest = 0;
   #appliedChoice = 0;
   #chosenIds: ReadonlySet<string> = new Set();
+  // A closed station may send dishes to one outside the displayed choices.
   @state() private allStations: Station[] = [];
   @state() private activeStationId?: string;
   @state() private groups: StationQueueGroup[] = [];
@@ -650,6 +648,7 @@ export class TillStationScreen extends LitElement {
     try {
       await this.api.reprintOrder(orderId);
     } catch (error) {
+      // Reprinting changes no order state, so a refresh cannot show the failure.
       this.reprintErrorCode = (error as { code?: string }).code ?? "server.internal";
     }
   }
