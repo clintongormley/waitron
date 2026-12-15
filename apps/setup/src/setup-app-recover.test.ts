@@ -25,7 +25,9 @@ import {
   wipeFixture,
 } from "../test/wipe-browser.js";
 import {
+  DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
+  RESTORABLE_PREVIEW,
   REVIEWED_CREDENTIALS,
   chooseDriveFile,
   cleanupWidgets,
@@ -573,10 +575,10 @@ it("after setup.start_again_incomplete, a Reconnect that finds the setup claimed
 const FILE_KEY = REVIEWED_CREDENTIALS.nodeRecoverySecret;
 
 /** The shell on the backup file's restore page, its requests answered by `fakeFileRestoreApi`. */
-async function mountFileRestore() {
+async function mountFileRestore(files = [OLDER_DRIVE_BACKUP]) {
   const box = fakeFileRestoreApi();
   const api = Object.assign(box.api, {
-    listRestoreDrives: fakeDriveList(OLDER_DRIVE_BACKUP),
+    listRestoreDrives: fakeDriveList(...files),
     firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
     firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
     getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),
@@ -589,7 +591,7 @@ async function mountFileRestore() {
   await el.updateComplete;
   const form = restoreScreen(el)!;
   await form.updateComplete;
-  chooseDriveFile(form, driveChoice(OLDER_DRIVE_BACKUP));
+  chooseDriveFile(form, driveChoice(files[0]!));
   await typeMasterKey(form, FILE_KEY);
   await form.updateComplete;
   return { app: el, form, api };
@@ -673,6 +675,88 @@ it("a send refused at the minute returns to the check page with its words", asyn
   await again.updateComplete;
   expect(checkTicks(again)).toEqual([false, false, false]);
   expect(await checkBottom(again)).toBe("");
+});
+
+it("a send refused because whether the old box is writing could not be checked returns to the check page with the question", async () => {
+  const { app, form, api } = await mountFileRestore();
+  api.restore.mockRejectedValueOnce({
+    code: "restore.stream_source_unchecked",
+    params: { reason: "bucket" },
+  });
+  await confirmCheckPage(form);
+  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+  await expect
+    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=old-box-heading]") ?? null)
+    .not.toBeNull();
+  const check = checkPage(app)!;
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(check.shadowRoot!.querySelector("[data-test=old-box-reason]")!.textContent!.trim()).toBe(
+    say("old_box.unchecked"),
+  );
+  const heading = check.shadowRoot!.querySelector("[data-test=old-box-heading]");
+  await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
+  check.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!.click();
+  await check.updateComplete;
+  check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, true]);
+  expect(sentEvent(api, 1)).not.toBe(sentEvent(api, 0));
+});
+
+it("another backup reviewed after a send refused because the old box wrote shows no question and sends no old-box answer", async () => {
+  const { app, form, api } = await mountFileRestore([DRIVE_BACKUP, OLDER_DRIVE_BACKUP]);
+  api.previewRestore.mockImplementation(async (file) =>
+    structuredClone(
+      file.path === OLDER_DRIVE_BACKUP.path
+        ? { ...RESTORABLE_PREVIEW, sourceId: "older-copy" }
+        : RESTORABLE_PREVIEW,
+    ),
+  );
+  api.restore.mockRejectedValueOnce({
+    code: "restore.stream_source_live",
+    params: { lastChangeAt: new Date(2026, 9, 18, 12, 41).toISOString() },
+  });
+  await confirmCheckPage(form);
+  await expect
+    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=old-box-heading]") ?? null)
+    .not.toBeNull();
+  checkPage(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+  await expect
+    .poll(() => restoreScreen(app)?.shadowRoot!.querySelector("[data-test=review]") ?? null)
+    .not.toBeNull();
+  const returned = restoreScreen(app)!;
+  chooseDriveFile(returned, driveChoice(OLDER_DRIVE_BACKUP));
+  await returned.updateComplete;
+  returned.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+  await expect.poll(() => checkPage(app)).not.toBeNull();
+  const check = checkPage(app)!;
+  await check.updateComplete;
+  expect(check.preview?.sourceId).toBe("older-copy");
+  expect(check.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
+  for (const id of ["newer", "off", "alone"])
+    check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
+  await check.updateComplete;
+  check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  expect(api.restore.mock.calls[1]![2]).toBe("older-copy");
+  expect(api.restore.mock.calls[1]![3]).toBe(false);
+});
+
+it("a send refused at the minute by the box's clock check returns to the check page with its words", async () => {
+  const { app, form, api } = await mountFileRestore();
+  // As the fiscal module refuses a minute chosen too long ago (hour-setup-clock.ts:147).
+  api.restore.mockRejectedValueOnce({
+    code: "sif.allocation_invalid",
+    params: { reason: "clock_stale" },
+  });
+  await confirmCheckPage(form);
+  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
+  await expect.poll(() => checkPage(app)).not.toBeNull();
+  const check = checkPage(app)!;
+  await expect
+    .poll(() => checkBottom(check))
+    .toBe("The box could not make the new invoice numbers.");
+  expect(checkTicks(check)).toEqual([true, true, true]);
 });
 
 it("a wrong master key returns to the page before with the field marked", async () => {

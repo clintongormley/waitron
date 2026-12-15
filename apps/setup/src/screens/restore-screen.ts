@@ -236,11 +236,6 @@ export class SetupRestoreScreen extends LitElement {
     void copy?.review();
   }
 
-  /** Whether the check page shows the backup the refused send was for. */
-  get #sameSource(): boolean {
-    return this.request !== undefined && this.preview?.sourceId === this.request.selectedSourceId;
-  }
-
   get #copy(): SetupRecoveryCopy | null {
     return this.shadowRoot!.querySelector<SetupRecoveryCopy>("setup-recovery-copy");
   }
@@ -355,8 +350,9 @@ export class SetupRestoreScreen extends LitElement {
         .kept=${this.returned}
         .errorMessage=${this.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
-        .liveSince=${this.#sameSource ? this.liveSince : undefined}
-        .liveUnknown=${this.#sameSource && this.liveUnknown}
+        .liveSince=${this.liveSince}
+        .liveUnknown=${this.liveUnknown}
+        .liveSourceId=${this.request?.selectedSourceId}
         @recovery-preview=${(
           event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
         ) => {

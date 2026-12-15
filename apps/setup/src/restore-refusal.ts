@@ -99,8 +99,10 @@ export function restoreRefusalWords(error: unknown, fieldCheck?: StringKey): Mes
                 ? say("shell.restore.archive_resource_limit")
                 : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
                   ? say("shell.restore.other_version")
-                  : fieldCheck !== undefined
-                    ? say(fieldCheck)
-                    : undefined)
+                  : code === "sif.allocation_invalid"
+                    ? say("restore.allocation_invalid")
+                    : fieldCheck !== undefined
+                      ? say(fieldCheck)
+                      : undefined)
   );
 }

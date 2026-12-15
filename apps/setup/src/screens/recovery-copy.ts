@@ -69,6 +69,8 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) refusal?: unknown;
   @property() liveSince?: string;
   @property({ type: Boolean }) liveUnknown = false;
+  /** The backup `liveSince`/`liveUnknown` are about; the check page asks only for that one. */
+  @property() liveSourceId?: string;
   @state() private preview?: RecoveryBackupPreview;
   @state() private busy = false;
   /** The copy's current master key, named by a preparation refused with the file's key. */
@@ -326,6 +328,14 @@ export class SetupRecoveryCopy extends LitElement {
     this.#invalidate();
   }
 
+  get #asksOldBox(): boolean {
+    return (
+      this.preview !== undefined &&
+      this.preview.sourceId === this.liveSourceId &&
+      (this.liveSince !== undefined || this.liveUnknown)
+    );
+  }
+
   /** Review's refusal not drawn under a field of the host page; "" when there is none. */
   get reviewRefusal(): string {
     return this.preview === undefined ? this.#refusalText() : "";
@@ -333,6 +343,8 @@ export class SetupRecoveryCopy extends LitElement {
 
   override updated(changed: Map<PropertyKey, unknown>): void {
     if (!this.checkStep || !changed.has("preview") || this.preview === undefined) return;
+    // The old-box question takes the focus itself when it shows.
+    if (this.#asksOldBox) return;
     const check = this.shadowRoot!.querySelector("setup-restore-check");
     void check?.updateComplete.then(() =>
       check.shadowRoot!.querySelector<HTMLElement>("h1")?.focus(),
@@ -499,8 +511,8 @@ export class SetupRecoveryCopy extends LitElement {
             .kept=${this.kept}
             .errorMessage=${this.errorMessage}
             .refusal=${this.refusal}
-            .liveSince=${this.liveSince}
-            .liveUnknown=${this.liveUnknown}
+            .liveSince=${this.#asksOldBox ? this.liveSince : undefined}
+            .liveUnknown=${this.#asksOldBox && this.liveUnknown}
             @restore-check-back=${(event: Event) => {
               event.stopPropagation();
               this.back();
