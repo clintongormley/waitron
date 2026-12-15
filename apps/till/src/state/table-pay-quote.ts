@@ -8,7 +8,15 @@ import type * as PayDialog from "../widgets/bill-pay-dialog.js";
 import { t } from "../i18n/t.js";
 import { reopenUnservedText } from "../widgets/dish-format.js";
 import { cashShort, refusalOf } from "./bill-payment.js";
-import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
+import {
+  counterItemsEditFor,
+  itemsAllocatedFrom,
+  itemsRefusal,
+  paysOnNewBill,
+  previewEdit,
+  previewPayment,
+} from "./pay-for-items.js";
+import { changedRefusal } from "./presented-tender.js";
 import type { BillNotice } from "./reopened-bill.js";
 
 /** The order a bill payment dialog pays: the table's bill on screen, whose `visit` is the order
@@ -290,4 +298,26 @@ export function sameAllocation(quote: TablePayQuote, b: AllocationPreview): bool
 
 export function replaceAllocation(quote: TablePayQuote, preview: AllocationPreview): TablePayQuote {
   return { ...quote, preview, cash: quote.cash === null ? null : preview };
+}
+
+/** Pay once the box has refused `asked` because the bill changed, on `preview`, the new amounts the
+ * refusal carries. A card charged on another machine (`manualCard`) is not offered for confirmation
+ * at them. */
+export function afterChangedBill(
+  now: BillPaying,
+  asked: PayDialog.PayRequest,
+  preview: AllocationPreview,
+  manualCard: boolean,
+): BillPaying {
+  const fresh = paysOnNewBill(now.preview) ? itemsAllocatedFrom(preview) : preview;
+  const quote = now.quote?.request.asked === asked ? now.quote : undefined;
+  const confirms = quote === undefined && !manualCard;
+  return {
+    ...now,
+    asked: confirms ? asked : null,
+    preview: confirms ? fresh : null,
+    quote: quote === undefined ? now.quote : replaceAllocation(quote, fresh),
+    refusal: changedRefusal(manualCard),
+    busy: false,
+  };
 }

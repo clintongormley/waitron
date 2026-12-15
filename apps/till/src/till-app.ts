@@ -371,10 +371,8 @@ import { owedChangedRefusal, owedChangedWords } from "./state/counter-owed.js";
 import {
   billPaymentsBannerOutstanding,
   counterItemsEditFor,
-  itemsAllocatedFrom,
   itemsBarredReason,
   itemsRefusal,
-  paysOnNewBill,
   previewEdit,
   previewPayment,
   takePayment,
@@ -383,6 +381,7 @@ import {
   withoutPayInvoices,
 } from "./state/pay-for-items.js";
 import {
+  afterChangedBill,
   counterZeroPay,
   counterZeroTender,
   readCashQuote,
@@ -10129,20 +10128,12 @@ export class TillApp extends LitElement {
     if (unconfirmed || refusal.code === "network") {
       this.billPaying = { ...now, refusal, busy: false };
     } else if (refusal.code === "bill.allocation_changed" && preview !== undefined) {
-      const fresh = paysOnNewBill(now.preview)
-        ? itemsAllocatedFrom(preview as AllocationPreview)
-        : (preview as AllocationPreview);
-      const quote = now.quote?.request.asked === asked ? now.quote : undefined;
-      // A card charged on another machine is not offered for confirmation at the new amount.
-      const confirms = quote === undefined && refusal.manualCard !== true;
-      this.billPaying = {
-        ...now,
-        asked: confirms ? asked : null,
-        preview: confirms ? fresh : null,
-        quote: quote === undefined ? now.quote : replaceAllocation(quote, fresh),
-        refusal: changedRefusal(refusal.manualCard === true),
-        busy: false,
-      };
+      this.billPaying = afterChangedBill(
+        now,
+        asked,
+        preview as AllocationPreview,
+        refusal.manualCard === true,
+      );
     } else {
       this.billPaying = {
         ...now,
