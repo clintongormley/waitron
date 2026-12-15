@@ -52,12 +52,17 @@ function goneFrom(sheet: Element | null): Promise<void> | undefined {
 
 class HeldAsItLeaves extends HeldAsItGoes {
   protected override leave(part: ChildPart) {
-    return goneFrom((part.parentNode as Element).closest("wt-row-actions"));
+    const own = (part.parentNode as Element).closest("wt-row-actions");
+    if (own) return goneFrom(own);
+    let at = part.startNode!.nextSibling;
+    while (at !== part.endNode && !(at instanceof Element)) at = at!.nextSibling;
+    const slot = at instanceof Element ? at.assignedSlot : null;
+    return goneFrom(slot?.closest("wt-row-actions") ?? null);
   }
 }
 
-/** What a `wt-row-actions` sheet holds, for an owner that gives it `nothing` as soon as it closes:
- * the last content stays until the sheet has slid away. */
+/** What a `wt-row-actions` sheet holds, directly or through a slot it passes on, for an owner that
+ * gives it `nothing` as soon as it closes: the last content stays until the sheet has slid away. */
 export const heldAsItLeaves = directive(HeldAsItLeaves);
 
 class LeavingSheet extends HeldAsItGoes {

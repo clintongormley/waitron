@@ -19,6 +19,7 @@ import type { OrderSelection } from "../state/order-selection.js";
 import type { TableSetMenuBill } from "../state/table-set-menu-bill.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { heldAsItLeaves } from "../widgets/leaving-sheet.js";
 import { draftDishSheet } from "../widgets/draft-dish-sheet.js";
 import { splitDraftLine } from "../widgets/draft-portions.js";
 import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
@@ -462,35 +463,38 @@ export class TableOrderDraftDishes {
               if (insets) placeOrderSheet(sheet, insets);
             },
           },
-          row.controls(
-            store,
-            first,
-            index,
-            {
-              allowed: current(),
-              run: () => {
-                if (current()) void this.removeDraftLines(store, family);
+          heldAsItLeaves(
+            row.controls(
+              store,
+              first,
+              index,
+              {
+                allowed: current(),
+                run: () => {
+                  if (current()) void this.removeDraftLines(store, family);
+                },
               },
-            },
-            false,
-            {
-              lines: family,
-              count,
-              price: sumDecimals(family.map((line) => draftLinePrice(line))),
-              step: (next) => {
-                if (!current()) return;
-                if (next > Number(count)) store.addPortionOf(last);
-                else if (Number(last.quantity) > 1)
-                  store.setLineQuantity(
-                    store.lines.indexOf(last),
-                    String(Number(last.quantity) - 1),
-                  );
-                else {
-                  void this.removeDraftLines(store, [last], false);
-                  if (next === 1 && !store.lines.includes(last)) row.open(store, first, () => true);
-                }
+              false,
+              {
+                lines: family,
+                count,
+                price: sumDecimals(family.map((line) => draftLinePrice(line))),
+                step: (next) => {
+                  if (!current()) return;
+                  if (next > Number(count)) store.addPortionOf(last);
+                  else if (Number(last.quantity) > 1)
+                    store.setLineQuantity(
+                      store.lines.indexOf(last),
+                      String(Number(last.quantity) - 1),
+                    );
+                  else {
+                    void this.removeDraftLines(store, [last], false);
+                    if (next === 1 && !store.lines.includes(last))
+                      row.open(store, first, () => true);
+                  }
+                },
               },
-            },
+            ),
           ),
         ),
     };

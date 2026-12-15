@@ -82,9 +82,10 @@ async function showDishSheet(button: HTMLButtonElement) {
   const sheet = button.closest("wt-row-actions")!;
   await sheet.updateComplete;
   const popup = sheet.shadowRoot!.querySelector("[popover]")!;
-  if (!popup.matches(":popover-open")) await userEvent.click(button);
+  const open = () => popup.matches(":popover-open") && !popup.hasAttribute("data-leaving");
+  if (!open()) await userEvent.click(button);
   await ((button.getRootNode() as ShadowRoot).host as LitElement).updateComplete;
-  expect(popup.matches(":popover-open"), "the dish sheet opened").toBe(true);
+  expect(open(), "the dish sheet opened").toBe(true);
   return sheet;
 }
 

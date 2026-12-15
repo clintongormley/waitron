@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
-import { actionSheetPart, frames, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { WtRowActions } from "@waitron/ui";

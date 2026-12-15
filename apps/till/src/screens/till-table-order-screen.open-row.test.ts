@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { commands, page, userEvent } from "vitest/browser";
+import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtDishFacts, WtStepper } from "@waitron/ui";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -108,6 +108,39 @@ it("opens a draft dish in a sheet when staff tap the row", async () => {
   expect(sheet?.shadowRoot?.querySelector("[popover]")?.matches(":popover-open")).toBe(true);
   expect(sheet?.contains(row(el, 0))).toBe(true);
   expect(row(el, 0).closest(".entry")?.hasAttribute("data-open")).toBe(false);
+});
+
+it("keeps a draft dish's sheet as it was while it slides away, then empties it", async () => {
+  const { el } = await open();
+  await tapRow(el, 0);
+  const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const shown = controls(el, 0);
+  const text = shown!.textContent;
+  sheet(el, 0).style.setProperty("--wt-duration-move", "9s");
+  sheet(el, 0).hide();
+  await settled(el);
+  await frames(2);
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(controls(el, 0)).toBe(shown);
+  expect(shown!.textContent).toBe(text);
+  await endSlide(popup, actionSheetPart(popup));
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(controls(el, 0)).toBeNull();
+});
+
+it("closes a draft dish's sheet at once under reduced motion", async () => {
+  const { el } = await open();
+  await commands.emulateReducedMotion(true);
+  try {
+    await tapRow(el, 0);
+    const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    sheet(el, 0).hide();
+    await settled(el);
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(controls(el, 0)).toBeNull();
+  } finally {
+    await commands.emulateReducedMotion(false);
+  }
 });
 
 it("lines up a draft dish’s title and stepper with its action rows", async () => {
@@ -554,6 +587,9 @@ it("a step, Options or Note pressed after an order goes in flight, before the ro
   await settled(el);
   expect(draft.lines[0]!.quantity).toBe("2");
   expect(picker(el, 0)).toBeNull();
+  const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);
+  await endSlide(popup, actionSheetPart(popup));
   expect(controls(el, 0)).toBeNull();
 });
 

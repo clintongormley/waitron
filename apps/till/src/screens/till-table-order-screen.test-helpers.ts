@@ -234,7 +234,8 @@ export async function openRowControls(
   const sheet = row.closest("wt-row-actions")!;
   await sheet.updateComplete;
   const popup = sheet.shadowRoot!.querySelector("[popover]")!;
-  if (!popup.matches(":popover-open")) await userEvent.click(row);
+  if (!popup.matches(":popover-open") || popup.hasAttribute("data-leaving"))
+    await userEvent.click(row);
   await el.updateComplete;
   await basket.updateComplete;
   await slidIn(actionSheetPart(sheet.shadowRoot!));

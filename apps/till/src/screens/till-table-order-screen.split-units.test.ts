@@ -1,4 +1,5 @@
-import type { WtStepper } from "@waitron/ui";
+import type { WtRowActions, WtStepper } from "@waitron/ui";
+import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
@@ -447,6 +448,35 @@ it("keeps the quantity sheet with the remaining dish when a folded group drops t
   await expect.poll(() => basket.renderRoot.querySelector("wt-row-actions[data-open]")).toBeNull();
   await userEvent.click(basket.renderRoot.querySelector<HTMLElement>("[data-draft-row]")!);
   expect(basket.querySelector("[data-draft-open-options]")).toBeVisible();
+});
+
+it("keeps a folded group's sheet as it was while it slides away, then empties it", async () => {
+  const { el } = await mount();
+  const draft = store(el);
+  draft.loadFrom(draft.id, [{ product: beer, quantity: "2" }]);
+  draft.splitLine(0);
+  await el.updateComplete;
+  await showView(el, "order");
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-family]")!);
+  const sheet = basket.querySelector<WtRowActions>("wt-row-actions[data-draft-dish-sheet]")!;
+  const popup = sheet.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await slidIn(actionSheetPart(popup));
+  const shown = basket.querySelector("[data-draft-open]");
+  expect(shown).not.toBeNull();
+  const text = shown!.textContent;
+  sheet.style.setProperty("--wt-duration-move", "9s");
+  sheet.hide();
+  await el.updateComplete;
+  await basket.updateComplete;
+  await frames(2);
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(basket.querySelector("[data-draft-open]")).toBe(shown);
+  expect(shown!.textContent).toBe(text);
+  await endSlide(popup, actionSheetPart(popup));
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(basket.querySelector("[data-draft-open]")).toBeNull();
 });
 
 it("highlights a matching addition on its folded group", async () => {

@@ -14,6 +14,7 @@ import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
 import { draftNewCourse } from "./draft-lift.js";
 import { draftTitle } from "./draft-title.js";
+import { heldAsItLeaves } from "../widgets/leaving-sheet.js";
 import type { tableDraftPortionRows } from "./table-draft-portions.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -253,7 +254,8 @@ export function draftLine({
   const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
   if (editsLocked) return marked;
   return html`${payFirst || selecting ? nothing : draftGrip(index)} ${tick()} ${marked}
-  ${selecting ? nothing : draftSplitArrow(line, index, current, onSplit)} ${controls()}
+  ${selecting ? nothing : draftSplitArrow(line, index, current, onSplit)}
+  ${heldAsItLeaves(controls())}
   ${
     tools.length === 0
       ? nothing

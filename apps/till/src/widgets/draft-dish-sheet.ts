@@ -1,4 +1,4 @@
-import { html, type TemplateResult, type nothing } from "lit";
+import { html, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { TillBasket } from "./basket.js";
 
@@ -11,7 +11,7 @@ export function draftDishSheet(
   index: number,
   name: string,
   { place }: DraftDishSheetPlacement,
-  rows: TemplateResult | typeof nothing = html`<slot name=${`opened-${index}`}></slot>`,
+  rows: unknown = html`<slot name=${`opened-${index}`}></slot>`,
 ): TemplateResult {
   return html`<wt-row-actions
     data-draft-dish-sheet=${index}
