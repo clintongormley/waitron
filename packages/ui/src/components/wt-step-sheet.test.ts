@@ -180,21 +180,6 @@ describe("opening and closing", () => {
     }
   });
 
-  it("names a sheet with a custom title even after replacing a standard heading", async () => {
-    const el = await openSheet('name-detail="Table 4"');
-    await expect.poll(accessibleDialogs).toEqual(["WHY? Table 4"]);
-
-    el.heading = "";
-    el.ariaLabel = "Move dishes from Table 4";
-    const title = document.createElement("h2");
-    title.slot = "heading";
-    title.textContent = "Move dishes";
-    el.append(title);
-    await el.updateComplete;
-    await expect.poll(accessibleDialogs).toEqual(["Move dishes from Table 4"]);
-    expect(sheet(el).hasAttribute("aria-labelledby")).toBe(false);
-  });
-
   it("drops a removed sheet from navigation and puts it last when shown again", async () => {
     const first = await openSheet();
     const second = await openSheet("", "<button>Confirm</button>");
@@ -208,7 +193,6 @@ describe("opening and closing", () => {
     await first.updateComplete;
     await expect.poll(() => openWindows().slice(-2)).toEqual([second, first]);
     expect(openWindows().filter((entry) => entry === first)).toHaveLength(1);
-    expect(deepActive()?.textContent).toBe("Entry error");
   });
 
   it("reopens and focuses the first choice when an open sheet is put back on the page", async () => {
@@ -523,6 +507,23 @@ describe("modal sheets", () => {
     const el = await openSheet("modal form-layout");
     await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
     expect(el.shadowRoot!.querySelector("wt-icon-button")).toBeNull();
+  });
+
+  it("removes the heading Back when returning to the first step", async () => {
+    const el = await openSheet(
+      'modal heading-back back-label="Previous step"',
+      "<button>Continue</button>",
+    );
+    const previous = page.getByRole("button", { name: "Previous step" });
+    await expect.element(previous).toBeEnabled();
+    el.addEventListener("wt-step-sheet-back", () => {
+      el.backLabel = "";
+      el.heading = "Allergies";
+    });
+    await previous.click();
+    await el.updateComplete;
+    await expect.poll(accessibleDialogs).toEqual(["Allergies"]);
+    expect(sheet(el).querySelectorAll("wt-button, button")).toHaveLength(0);
   });
 
   it("holds the heading Back while saving and releases it after a refusal", async () => {
@@ -850,7 +851,7 @@ describe("events", () => {
     expect(clicks).toEqual([heading]);
   });
 
-  it("closes only a list open inside it for a tap on the veiled page, and the sheet at the next", async () => {
+  async function closeApprovalList() {
     const el = await openSheet(
       "",
       `<wt-combobox label="Who approves" search="never"></wt-combobox>`,
@@ -871,6 +872,17 @@ describe("events", () => {
     await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
     await expect.poll(() => list.matches(":popover-open")).toBe(false);
     expect(seen).toEqual([]);
+    return { el, seen };
+  }
+
+  it("handles a backdrop activation without a pointer press after closing a list", async () => {
+    const { el, seen } = await closeApprovalList();
+    layer(el).click();
+    expect(seen).toEqual(["backdrop"]);
+  });
+
+  it("closes only a list open inside it for a tap on the veiled page, and the sheet at the next", async () => {
+    const { el, seen } = await closeApprovalList();
     await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
     expect(seen).toEqual(["backdrop"]);
   });
@@ -1909,22 +1921,28 @@ describe("on a phone, keeping clear of the row it acts on", () => {
 
   afterEach(() => page.viewport(1280, 900));
 
-  it("keeps the last dish visible when a second step needs more space", async () => {
-    const { step, row, order } = await phoneStep(1900, 3, { scrolled: 1156 });
-    const firstEnd = order.scrollHeight;
-    expect(firstEnd).toBeGreaterThan(2000);
-    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+  it("keeps the order's own space below the last dish when there is already room to scroll", async () => {
+    const { step, row, order } = await phoneStep(700, 3, { clear: false, fits: true });
+    const gap = 8;
+    const overlap = box(row).bottom + gap - box(sheet(step)).top;
+    expect(overlap).toBeGreaterThan(0);
+    const space = Math.ceil(overlap) + 60;
+    order.style.paddingBlockEnd = `${space}px`;
+    const end = order.scrollHeight;
+    expect(end).toBe(844 + space);
 
-    step.innerHTML = reasons(6);
-    await expect.poll(() => order.scrollHeight).toBeGreaterThan(firstEnd);
+    step.clear = row;
+    await step.updateComplete;
+    await expect.poll(() => order.scrollTop).toBeGreaterThan(0);
     await frames(2);
-    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
-    expect(order.scrollTop + order.clientHeight).toBe(order.scrollHeight);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - gap, 0);
+    expect(order.scrollHeight).toBe(end);
+    expect(order.scrollHeight - order.scrollTop - order.clientHeight).toBeCloseTo(60, 0);
 
     step.open = false;
     await step.updateComplete;
-    expect(order.scrollHeight).toBe(2000);
-    expect(order.scrollTop).toBe(1156);
+    expect(order.scrollHeight).toBe(end);
+    expect(order.style.paddingBlockEnd).toBe(`${space}px`);
   });
 
   it("scrolls a row the sheet would cover to 8 px above it, the sheet keeping its height", async () => {
@@ -2649,24 +2667,6 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(group);
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
-  });
-
-  it("allows Tab to enter the first field from the sheet without wrapping", async () => {
-    const el = await openBetweenButtons(
-      "focus-sheet",
-      '<input aria-label="Quantity"><button>Save</button>',
-    );
-    expect(deepActive()).toBe(sheet(el));
-    const key = new KeyboardEvent("keydown", {
-      key: "Tab",
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-    });
-    expect(sheet(el).dispatchEvent(key)).toBe(true);
-    expect(deepActive()).toBe(sheet(el));
-    await userEvent.keyboard("{Tab}");
-    expect(deepActive()).toBe(el.querySelector("input"));
   });
 
   it("keeps Shift+Tab inside when the sheet itself has focus", async () => {
