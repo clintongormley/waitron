@@ -407,7 +407,7 @@ describe("till-basket: a stored counter order", () => {
     expect(compact.filter((row) => row.querySelector("[data-cancel-dish]") !== null)).toEqual([]);
   });
 
-  it("offers Discount… on a saved compact row of the Counter's basket only while that row is opened", async () => {
+  it("offers Discount on a saved compact row of the Counter's basket only while that row is opened", async () => {
     const store = storedOrder();
     const { el } = await mountWidget<TillBasket>("till-basket", {
       store,
@@ -431,7 +431,7 @@ describe("till-basket: a stored counter order", () => {
     expect(basket.querySelectorAll("[data-comp-line]")).toHaveLength(1);
     expect(controls.querySelector("[data-cancel-dish]")).toBeNull();
     const discount = controls.querySelector<HTMLElement>("[data-comp-line]")!;
-    expect(discount.getAttribute("aria-label")).toBe(`${t("comp.title")} · Hamburguesa`);
+    expect(discount.getAttribute("aria-label")).toBe("Discount · Hamburguesa");
     const heard = adjustments(screen);
     discount.click();
     expect(
