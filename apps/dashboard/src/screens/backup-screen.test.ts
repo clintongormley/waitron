@@ -2736,6 +2736,25 @@ describe("configuration export at phone width", () => {
     await page.viewport(viewport.width, viewport.height);
   });
 
+  it("fits both Galician export passphrase labels at 390 px", async () => {
+    setLocale("gl-ES");
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi(),
+      onboardingIntent: "prepare",
+    });
+    await flush(el);
+    await document.fonts.ready;
+
+    for (const id of ["configuration-passphrase", "configuration-confirm"]) {
+      const field = q(el, `[data-test=${id}]`) as WtInput;
+      await field.updateComplete;
+      const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.clientWidth, id).toBeGreaterThan(0);
+      expect(label.scrollWidth, id).toBeLessThanOrEqual(label.clientWidth);
+    }
+  });
+
   it.each(["en-GB", "es-ES"])(
     "keeps each passphrase label clear of its show button at 390 px (%s)",
     async (locale) => {

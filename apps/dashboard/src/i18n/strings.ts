@@ -40,6 +40,7 @@ import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl
 import { galicianDevices } from "./strings/devices-gl.js";
 import { galicianPrinters } from "./strings/printers-gl.js";
 import { galicianServers } from "./strings/servers-gl.js";
+import { galicianBoxStatus } from "./strings/box-status-gl.js";
 import { galicianHandoverIntervals } from "./strings/handover-intervals-gl.js";
 import { galicianBackups } from "./strings/backups-gl.js";
 import { galicianBackupRecovery } from "./strings/backup-recovery-gl.js";
@@ -10984,6 +10985,7 @@ export const regionalDashboardCatalogues = {
     ...galicianDevices,
     ...galicianPrinters,
     ...galicianServers,
+    ...galicianBoxStatus,
     ...galicianHandoverIntervals,
     ...galicianBackups,
     ...galicianBackupRecovery,

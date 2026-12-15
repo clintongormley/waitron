@@ -43,16 +43,16 @@ export const galicianBackups = {
   "backup.configuration.title": "Exportación da configuración",
   "backup.configuration.explanation":
     "Descarga unha copia cifrada das cartas, dos planos, dos perfís do persoal e da configuración para configurar un local novo. As vendas, os rexistros fiscais e as credenciais quedan no local actual.",
-  "backup.configuration.passphrase": "Frase de acceso á exportación (obrigatoria)",
-  "backup.configuration.confirm": "Confirma a frase de acceso á exportación (obrigatorio)",
+  "backup.configuration.passphrase": "Frase de acceso (obrigatoria)",
+  "backup.configuration.confirm": "Confirma a frase (obrigatorio)",
   "backup.configuration.download": "Descarga a configuración",
   "backup.configuration.passphrase_error": "Usa polo menos 12 caracteres.",
   "backup.configuration.match_error": "As frases de acceso deben coincidir.",
   "backup.configuration.request_error": "Non se puido crear a exportación da configuración.",
   "backup.status.state": galicianSignInAndShell["nav.backup"],
   "backup.run_now": "Fai unha copia agora",
-  "backup.status.manual_running": "Copia manual en curso (comezou ás {time})",
-  "backup.status.scheduled_running": "Copia programada en curso (comezou ás {time})",
+  "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
+  "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
   "backup.status.stopped_space_low":
     "A última copia de seguridade detívose por falta de espazo no disco do servidor.",
   "backup.status.stopped_settings_changed":

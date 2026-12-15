@@ -69,9 +69,8 @@ export const galicianEmail = {
   "email.cloud.unsupported":
     "Cloud non ofrece a aprobación do correo do persoal para este servidor.",
   "email.cloud.failed": "Non se puido contactar con Cloud ou confirmar o correo do persoal.",
-  "email.daily_report.heading": "Correo diario de Vendas e cobramentos",
-  "email.daily_report.hint":
-    "Tras o peche automático, o correo mostra os totais do día e unha ligazón ao informe completo en Vendas e cobramentos.",
+  "email.daily_report.heading": `Correo diario de ${galicianSignInAndShell["nav.sales"]}`,
+  "email.daily_report.hint": `Tras o peche automático, o correo mostra os totais do día e unha ligazón ao informe completo en ${galicianSignInAndShell["nav.sales"]}.`,
   "email.daily_report.enabled": "Envía o informe diario por correo",
   "email.daily_report.recipients": "Destinatarios (obrigatorio)",
   "email.daily_report.pick_recipient":

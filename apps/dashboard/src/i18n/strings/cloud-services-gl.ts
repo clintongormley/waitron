@@ -1,3 +1,5 @@
+import { galicianUsersAndAccessRoles } from "./users-and-access-roles-gl.js";
+
 export const galicianCloudServices = {
   "cloud.intro":
     "Conecta este local á túa conta de Waitron Cloud. Se restauraches unha copia de seguridade anterior á conexión, volve conectalo.",
@@ -15,7 +17,7 @@ export const galicianCloudServices = {
   "cloud.replacement_old": "Instalación anterior",
   "cloud.replacement_warning":
     "Mantén fóra de servizo o servidor anterior. Tras a aprobación, o acceso a Cloud e as copias de seguridade requiren comprobacións por separado.",
-  "cloud.recovery_title": "Recupera unha conta de propietario en Cloud",
+  "cloud.recovery_title": "Recupera a conta da persoa propietaria en Cloud",
   "cloud.recovery_help":
     "Tras verificar o teu correo en Cloud, carga aquí a solicitude de recuperación. Revisa a conta e o local antes de decidir.",
   "cloud.recovery_local":
@@ -136,8 +138,7 @@ export const galicianCloudServices = {
     "Estas persoas teñen permiso, pero aínda deben configurar a autenticación de dous factores:",
   "cloud.emergency_nobody": "Ninguén",
   "cloud.emergency_people_unavailable": "Non se puido saber quen pode arrancar o local.",
-  "cloud.emergency_permission":
-    "Para consultar quen pode arrancar este local cómpre o permiso Xestionar servidores.",
+  "cloud.emergency_permission": `Para consultar quen pode arrancar este local cómpre o permiso «${galicianUsersAndAccessRoles["permission.node.manage"]}».`,
   "cloud.emergency_sign_in": "Inicia sesión como administrador",
   "cloud.emergency_open": "Cloud indica que o arranque de emerxencia está dispoñible.",
   "cloud.emergency_setting_off": "O arranque de emerxencia está desactivado.",

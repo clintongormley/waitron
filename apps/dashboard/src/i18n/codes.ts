@@ -10,6 +10,7 @@ import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
 import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
 import { galicianCloudServices } from "./strings/cloud-services-gl.js";
+import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
 import { vatRateText } from "./domain.js";
 
 // Add new codes with BOTH columns.
@@ -240,7 +241,7 @@ export const CODE_MESSAGES: Readonly<
   "cloud.owner_recovery_not_available": {
     en: "Owner recovery is not available in Cloud yet.",
     es: "La recuperación de propietarios aún no está disponible en Cloud.",
-    "gl-ES": "A recuperación da conta propietaria aínda non está dispoñible en Cloud.",
+    "gl-ES": "A recuperación da conta da persoa propietaria aínda non está dispoñible en Cloud.",
   },
   "cloud.unavailable": {
     en: "Waitron could not reach Cloud or verify its reply.",
@@ -969,6 +970,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquesta operació necessita una connexió xifrada (HTTPS) des de la pàgina del mateix servidor.",
     "ca-ES-valencia":
       "Esta operació necessita una connexió xifrada (HTTPS) des de la pàgina del mateix servidor.",
+    "gl-ES":
+      "Esta operación require unha conexión cifrada (HTTPS) desde a páxina do propio servidor.",
   },
   "authorization.not_permitted": {
     en: "You don't have permission to do that.",
@@ -1193,7 +1196,7 @@ export const CODE_MESSAGES: Readonly<
   "email.test_refused": {
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
-    "gl-ES": "Non se puido completar a solicitude. Volve tentalo.",
+    "gl-ES": "Non se puido completar a solicitude. Téntao de novo.",
   },
   "mail.relay_refused": {
     en: "Waitron Cloud could not accept this email.",
@@ -2648,7 +2651,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Aún no se ha elegido Unirse en el servidor nuevo.",
     "ca-ES": "Encara no s’ha triat «Uneix-te» al servidor nou.",
     "ca-ES-valencia": "Encara no s’ha triat «Unix-te» en el servidor nou.",
-    "gl-ES": "No novo servidor aínda non se escolleu Incorporarse.",
+    "gl-ES": "No novo servidor aínda non se escolleu «Incorpórate».",
   },
   "mirror.join_in_progress": {
     en: "This box's copy is already being prepared.",
@@ -3184,8 +3187,7 @@ export const CODE_MESSAGES: Readonly<
   "handover.authoriser_not_permitted": {
     en: "The person who authorised this handover lacks Manage boxes permission in this copy.",
     es: "La persona que autorizó este traspaso no tiene permiso de Gestionar servidores en esta copia.",
-    "gl-ES":
-      "Nesta copia, a persoa que autorizou o traspaso non ten permiso para xestionar os servidores.",
+    "gl-ES": `Nesta copia, a persoa que autorizou o traspaso non ten o permiso «${galicianUsersAndAccessRoles["permission.node.manage"]}».`,
   },
   "handover.preparation_state_unusable": {
     en: "This box cannot read or add to its module preparation file, so it has not placed the accepted copy. This is a fault in Waitron or this box’s disk.",

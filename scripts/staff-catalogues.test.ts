@@ -2566,15 +2566,16 @@ function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl
 function dashboardBoxAndCloudWords(strings: Strings): Strings {
   const sections =
     /^(servers|handover_intervals|returned_invoices|copied_bills|backup|recovery_pack|stream|backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|recovery_pack_dialog|cloud|members|email)\./;
-  const controls = new Set(["action.decrease", "action.increase", "problem_report.title"]);
+  const sharedKeys =
+    /^(action\.(decrease|increase)|problem_report\.title|box_status\.bucket\.ok)$|^box_status\.spare\./;
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) => sections.test(key) || controls.has(key)),
+    Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.test(key)),
   );
 }
 
 function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
   const sections =
-    /^(handover|membership|mirror|backup|cloud|email)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
+    /^(handover|membership|mirror|backup|cloud|email)\.|^recovery\.pack_|^(management\.(origin_refused|request_invalid)|node\.operation_page_required)$/;
   return localizedCodeText(
     Object.fromEntries(Object.entries(dashboardCodes).filter(([key]) => sections.test(key))),
     locale,

@@ -36,7 +36,7 @@ export const galicianServers = {
   "servers.join_match_prompt": "O novo servidor mostra este código?",
   "servers.join_no": "Non",
   "servers.join_add": "Engade como reserva",
-  "servers.join_waiting": "Agora escolle Incorporarse no novo servidor.",
+  "servers.join_waiting": "Agora escolle «Incorpórate» no novo servidor.",
   "servers.join_approved":
     "Engadido. O novo servidor rematará de incorporarse mentres a súa páxina de incorporación estea aberta.",
   "servers.join_recovery_key_missing":
