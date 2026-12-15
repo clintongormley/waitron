@@ -137,8 +137,10 @@ card reader. Choose the machine and type the amount shown in Pay on that card ma
 accepts the charge, enter the operation number from its slip if you have one and press **It went
 through**. If it declines the charge, press **It was declined** to return to Pay. If a charge went
 through and Waitron could not record it, keep the card machine's slip and do not charge the
-customer again. If the bill changes and you need to choose whether the payer gets their own
-receipt, go back to Pay and answer that question before recording the charge.
+customer again. If the bill changed meanwhile, Waitron records nothing and says so; a charge
+already made on the card machine still stands. If the bill changes and you need to choose whether
+the payer gets their own receipt, go back to Pay and answer that question before recording the
+charge.
 
 If your venue takes tips, enter the tip in Table or Counter **Pay** before choosing the machine
 so the amount you type includes it.
@@ -1741,7 +1743,9 @@ keep the choices you made before choosing the method. On a bill already presente
 the same screen for the whole bill, and its one press takes the payment. **Back**, your browser's
 Back or Escape returns to **Pay** at once and takes nothing. In **Find a bill**, **Pay** on a bill
 still owed opens **Pay** for what it still owes, with the same ways to pay as a bill already
-presented. **Back** there, or your browser's Back, goes back one screen at a time to the bill and takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
+presented. **Back** there, or your browser's Back, goes back one screen at a time to the bill and takes nothing.
+If a bill opened either of these ways was paid on another device meanwhile, **Cash** takes nothing:
+**Pay** closes and says the payment was not recorded. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
 opens the same screen for what the order still owes. **Back**, your browser's Back or Escape
 returns to the order at once and takes nothing.
 

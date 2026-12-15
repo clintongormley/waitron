@@ -78,6 +78,14 @@ interface RefusalWording {
   owed?: string;
 }
 
+/** The bill changed once another machine had charged the card for what it owed: that charge's
+ * operation number is never recorded against the new amount. */
+export const chargedOldAmount = (refusal: PayRefusal | null): boolean =>
+  refusal?.code === "bill.allocation_changed" && refusal.manualCard === true;
+
+export const cardNotTaken = (refusal: PayRefusal | null): boolean =>
+  refusal?.code === "declined" || refusal?.code === "payment_failed";
+
 /** The refused card was for another amount than Pay shows as `owed`. */
 export const owedChanged = (refusal: PayRefusal | null, owed: string): boolean =>
   refusal?.owedWas !== undefined && refusal.owedWas !== owed;
@@ -128,6 +136,9 @@ function causeText(
       break;
     case "invoice.choice_changed":
       if (refusal.manualCard) return t("sale.invoice_changed_manual_card");
+      break;
+    case "bill.allocation_changed":
+      if (refusal.manualCard) return t("tender.owed_changed_manual_card");
       break;
   }
   if (refusal.code === "clock.unusable") {

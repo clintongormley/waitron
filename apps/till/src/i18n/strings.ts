@@ -707,10 +707,9 @@ export const en = {
   "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken.",
   "tender.nothing_owed":
     "This order is not waiting to be paid here: it may have been paid or changed on another device. Nothing was taken.",
-  "tender.owed_changed":
-    "Payment not recorded: what is still owed on this order changed before it was sent.",
+  "tender.owed_changed": "Payment not recorded: the bill changed while you were paying.",
   "tender.owed_changed_manual_card":
-    "Payment not recorded: what is still owed on this order changed before it was sent. Any charge made on the card terminal still stands.",
+    "Payment not recorded: the bill changed while you were paying. Any charge made on the card terminal still stands.",
   "tender.card": "Card",
   "invoice.full": "Full invoice",
   "invoice.retry_original": "Retry original",
@@ -3810,10 +3809,9 @@ export const es: Record<StringKey, string> = {
   "tender.owed_read_failed": "No se pudo comprobar el importe pendiente. No se ha cobrado nada.",
   "tender.nothing_owed":
     "Este pedido no está pendiente de cobro aquí: puede que se haya cobrado o cambiado en otro dispositivo. No se ha cobrado nada.",
-  "tender.owed_changed":
-    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo.",
+  "tender.owed_changed": "Pago no registrado: la cuenta ha cambiado mientras cobrabas.",
   "tender.owed_changed_manual_card":
-    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
+    "Pago no registrado: la cuenta ha cambiado mientras cobrabas. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "tender.card": "Tarjeta",
   "invoice.full": "Factura completa",
   "invoice.retry_original": "Reintentar original",

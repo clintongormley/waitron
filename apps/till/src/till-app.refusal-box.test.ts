@@ -795,6 +795,8 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       "sale.chain_handed_over_manual_card",
       "sale.invoice_changed_manual_card",
       "tender.tip_not_recorded",
+      "tender.owed_changed",
+      "tender.owed_changed_manual_card",
       "bill_pay.unconfirmed_elsewhere",
       "bill_pay.unconfirmed_elsewhere_handheld",
       "bill_pay.ticket_unread",

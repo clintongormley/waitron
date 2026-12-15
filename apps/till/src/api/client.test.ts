@@ -1807,6 +1807,150 @@ describe("TillApi", () => {
     expect(postedBodies(fetchStub)).toHaveLength(1);
   });
 
+  const owedCash = (amount: string) => ({ method: "cash", amount, owed: "1.50" }) as const;
+  const changedBill = { code: "bill.allocation_changed", workingOrderId: "wo1" };
+  const refusedPayment = (code: string) => () =>
+    jsonResponse({ error: { code, params: { workingOrderId: "wo1" } } }, 409);
+  const settledBill = (ticket: object) => async (url: string) =>
+    url === "/api/working-orders/wo1/payments"
+      ? jsonResponse({ status: "settled", payments: [] })
+      : jsonResponse(ticket);
+
+  describe.each(["working_order.not_open", "bill.nothing_outstanding"])(
+    "a payment carrying what was owed that the box refuses %s",
+    (code) => {
+      it("is refused as a changed bill, and the next one is a new submission", async () => {
+        const fetchStub = wholeBillReplies("placed", "1.50", undefined, refusedPayment(code));
+        const api = new TillApi("", fetchStub);
+        const send = () => api.collectOrder("wo1", owedCash("2.00"), undefined, null, null);
+        await expect(send()).rejects.toEqual(changedBill);
+        await send();
+        const [first, next] = postedBodies(fetchStub);
+        expect(next.submissionId).not.toBe(first.submissionId);
+      });
+
+      it("is refused as a changed bill when it is an unanswered one sent again", async () => {
+        const fetchStub = wholeBillReplies("placed", "1.50", undefined, () => {
+          throw new TypeError("Failed to fetch");
+        });
+        const api = new TillApi("", fetchStub);
+        const send = () => api.collectOrder("wo1", owedCash("2.00"), undefined, null, null);
+        await expect(send()).rejects.toThrow(TypeError);
+        fetchStub.mockImplementationOnce(async () => refusedPayment(code)());
+        await expect(send()).rejects.toEqual(changedBill);
+        const [first, resent] = postedBodies(fetchStub);
+        expect(resent).toEqual(first);
+        expect(fetchStub).toHaveBeenCalledTimes(3);
+      });
+
+      it("is refused as a changed bill when it is a reader card", async () => {
+        const fetchStub = wholeBillReplies("placed", "1.50", undefined, refusedPayment(code));
+        await expect(
+          new TillApi("", fetchStub).pay(
+            { id: "wo1", lines: [], expectedEdit: null, shownInvoice: null },
+            { owed: "1.50" },
+          ),
+        ).rejects.toEqual(changedBill);
+      });
+    },
+  );
+
+  it("a payment carrying nothing owed keeps the box's refusal of a bill no longer open", async () => {
+    const fetchStub = wholeBillReplies(
+      "placed",
+      "1.50",
+      undefined,
+      refusedPayment("working_order.not_open"),
+    );
+    await expect(
+      new TillApi("", fetchStub).collectOrder(
+        "wo1",
+        { method: "cash", amount: "2.00" },
+        undefined,
+        null,
+        null,
+      ),
+    ).rejects.toMatchObject({ code: "working_order.not_open", status: 409 });
+  });
+
+  /** €2 sent with no answer, then €5, which the box refuses because the bill is no longer open. */
+  async function otherSendRefused() {
+    const fetchStub = wholeBillReplies("placed", "1.50", undefined, () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const api = new TillApi("", fetchStub);
+    const send = (amount: string) =>
+      api.collectOrder("wo1", owedCash(amount), undefined, null, null);
+    await expect(send("2.00")).rejects.toThrow(TypeError);
+    const placed = { status: "placed", total: "1.50", outstanding: "1.50", payments: [] };
+    fetchStub
+      .mockImplementationOnce(async () => jsonResponse(placed))
+      .mockImplementationOnce(async () => refusedPayment("working_order.not_open")());
+    return { fetchStub, again: () => send("5.00") };
+  }
+
+  it("looks up the ticket of a bill the box refuses as settled, which another unanswered send of its own may have settled", async () => {
+    const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.50" } };
+    const { fetchStub, again } = await otherSendRefused();
+    fetchStub.mockImplementation(settledBill(ticket));
+
+    await expect(again()).resolves.toEqual(ticket);
+    expect(postedBodies(fetchStub)).toHaveLength(2);
+  });
+
+  it("still looks up that ticket on the next press when reading the bill again got no answer", async () => {
+    const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.50" } };
+    const { fetchStub, again } = await otherSendRefused();
+    fetchStub.mockImplementation(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(again()).rejects.toThrow(TypeError);
+
+    fetchStub.mockImplementation(settledBill(ticket));
+    await expect(again()).resolves.toEqual(ticket);
+    expect(postedBodies(fetchStub)).toHaveLength(2);
+  });
+
+  it.each([
+    ["pressed again", 1],
+    ["pressed again, once more with no answer before that", 2],
+  ])(
+    "looks up the ticket of a settled bill when the payment refused, %s, had replaced another unanswered one that may have settled it",
+    async (_how, lost) => {
+      const noAnswer = () => {
+        throw new TypeError("Failed to fetch");
+      };
+      const fetchStub = wholeBillReplies("placed", "1.50", undefined, noAnswer);
+      const api = new TillApi("", fetchStub);
+      const send = (amount: string) =>
+        api.collectOrder("wo1", owedCash(amount), undefined, null, null);
+      await expect(send("2.00")).rejects.toThrow(TypeError);
+      const placed = { status: "placed", total: "1.50", outstanding: "1.50", payments: [] };
+      fetchStub.mockImplementationOnce(async () => jsonResponse(placed));
+      for (let sends = 0; sends < lost; sends++) {
+        fetchStub.mockImplementationOnce(noAnswer);
+        await expect(send("5.00")).rejects.toThrow(TypeError);
+      }
+      const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.50" } };
+      fetchStub
+        .mockImplementationOnce(async () => refusedPayment("working_order.not_open")())
+        .mockImplementation(settledBill(ticket));
+
+      await expect(send("5.00")).resolves.toEqual(ticket);
+      const [first, ...replacing] = postedBodies(fetchStub);
+      expect(replacing).toHaveLength(lost + 1);
+      for (const resent of replacing) expect(resent).toEqual(replacing[0]);
+      expect(replacing[0].submissionId).not.toBe(first.submissionId);
+    },
+  );
+
+  it("refuses as a changed bill one that another unanswered send of its own did not settle", async () => {
+    const { fetchStub, again } = await otherSendRefused();
+    fetchStub.mockImplementation(async () => jsonResponse({ status: "abandoned", payments: [] }));
+
+    await expect(again()).rejects.toEqual(changedBill);
+  });
+
   it("sends a new payment once the unanswered one is dropped, and not when another is named", async () => {
     const fetchStub = wholeBillReplies("placed", "1.50", undefined, () => {
       throw new TypeError("Failed to fetch");

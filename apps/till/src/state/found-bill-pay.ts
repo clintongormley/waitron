@@ -21,7 +21,7 @@ import {
   settleCardMark,
   unansweredCard,
 } from "./presented-reader.js";
-import { machineRefused, wholeTender } from "./presented-tender.js";
+import { CHANGED, changedRefusal, machineRefused, wholeTender } from "./presented-tender.js";
 import {
   profileRefusalOf,
   saleRefusalOf,
@@ -60,11 +60,10 @@ interface Observation {
 
 type ReaderRequest = Parameters<TillApi["pay"]>[0];
 
-/** How Pay's reader card ended; a `reread` with the amount Pay sent it for and the reader's refusal
- * Pay showed, null when the box refused the card. */
-type FoundEnd = ReaderEnd | { end: "reread"; owed: string; said: PayRefusal | null };
-
-const CHANGED = { code: "bill.allocation_changed" };
+/** How Pay's payment ended; a `reread` with the amount it was sent for, the refusal Pay showed, null
+ * when the box refused a reader card, and cash or a hand-keyed card that was not recorded. */
+type FoundEnd =
+  ReaderEnd | { end: "reread"; owed: string; said: PayRefusal | null; notRecorded?: Tender };
 
 /** Cash or a hand-keyed card, from the window or from Pay (`payId`); or Pay's reader card. */
 type FoundWay =
@@ -89,6 +88,8 @@ export interface FoundBillPayHost {
   send(api: TillApi, billId: string, payment: WholePayment): Promise<TillSaleResult>;
   paid(billId: string, result: TillSaleResult, invoiced: boolean, paid: SettlementDocument): void;
   paidLate(billId: string): void;
+  /** Says, once the window has closed, that the payment it was given was not recorded. */
+  notRecorded(tender: Tender): void;
   rereadInvoice(billId: string): void;
   copiedRefused(error: unknown, billId: string): boolean;
   refreshAfterWrite(session: number): void;
@@ -289,13 +290,23 @@ export class FoundBillPay {
         return;
       }
       if (payId !== undefined && machineRefused(error, payId, host)) return;
-      refuse(
-        unknownAfterRefusalBeforeRoute(error, unanswered !== undefined)
-          ? "sale.unconfirmed"
-          : (saleRefusalOf(error, { manualCard: payment?.tender.method === "card" }) ??
-              profileRefusalOf(error) ??
-              settlingErrorOf(error)),
-      );
+      const tender = payment?.tender;
+      if (
+        payId !== undefined &&
+        tender?.owed !== undefined &&
+        (error as { code?: unknown }).code === CHANGED.code
+      ) {
+        const said = changedRefusal(tender.method === "card");
+        ended = { end: "reread", owed: tender.owed, said, notRecorded: tender };
+        host.showRefusal(payId, said);
+      } else
+        refuse(
+          unknownAfterRefusalBeforeRoute(error, unanswered !== undefined)
+            ? "sale.unconfirmed"
+            : (saleRefusalOf(error, { manualCard: payment?.tender.method === "card" }) ??
+                profileRefusalOf(error) ??
+                settlingErrorOf(error)),
+        );
     } finally {
       host.setSubmitting(false);
       if (current()) host.setWindowBusy(false);
@@ -316,7 +327,16 @@ export class FoundBillPay {
     const before = host.collectionBill();
     const session = host.session();
     await withinLimit(host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
-    if (host.collectionBill() === before) host.paidLate(billId);
+    if (host.collectionBill() === before) {
+      host.paidLate(billId);
+      if (
+        ended !== null &&
+        "notRecorded" in ended &&
+        ended.notRecorded &&
+        session === host.session()
+      )
+        host.notRecorded(ended.notRecorded);
+    }
     if (ended !== null && "owed" in ended && session === host.session())
       this.#sayChangedOnPart(billId, ended.owed, ended.said);
   }

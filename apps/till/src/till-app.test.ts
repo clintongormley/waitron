@@ -14008,7 +14008,7 @@ describe("till-app", () => {
       await flush(el);
       expect(currentApi.collectOrder).toHaveBeenCalledExactlyOnceWith(
         "wo-debt",
-        { method: "cash", amount: "30.00" },
+        { method: "cash", amount: "30.00", owed: "30.00" },
         undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
         null,
@@ -14128,14 +14128,14 @@ describe("till-app", () => {
       expect(collect.mock.calls).toEqual([
         [
           "wo-debt",
-          { method: "card", amount: "30.00", externalRef: "terminal-original" },
+          { method: "card", amount: "30.00", externalRef: "terminal-original", owed: "30.00" },
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
         ],
         [
           "wo-debt",
-          { method: "card", amount: "30.00", externalRef: "terminal-original" },
+          { method: "card", amount: "30.00", externalRef: "terminal-original", owed: "30.00" },
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
@@ -14270,7 +14270,7 @@ describe("till-app", () => {
         await flush(el);
         expect(collect.mock.calls[1]).toEqual([
           "wo-debt",
-          { method: "card", amount: "30.00", externalRef: "fresh-choice" },
+          { method: "card", amount: "30.00", externalRef: "fresh-choice", owed: "30.00" },
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
@@ -14301,7 +14301,7 @@ describe("till-app", () => {
       for (const call of collect.mock.calls)
         expect(call).toEqual([
           "wo-debt",
-          { method: "card", amount: "30.00", externalRef: "original" },
+          { method: "card", amount: "30.00", externalRef: "original", owed: "30.00" },
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
@@ -14370,7 +14370,7 @@ describe("till-app", () => {
       await flush(el);
       expect(collect.mock.calls[1]).toEqual([
         "wo-debt",
-        { method: "card", amount: "30.00", externalRef: "original" },
+        { method: "card", amount: "30.00", externalRef: "original", owed: "30.00" },
         undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
         null,
@@ -14392,7 +14392,7 @@ describe("till-app", () => {
       await flush(el);
       expect(retry).toHaveBeenCalledExactlyOnceWith(
         "wo-debt",
-        { method: "card", amount: "30.00", externalRef: "original" },
+        { method: "card", amount: "30.00", externalRef: "original", owed: "30.00" },
         undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
         null,
@@ -14441,6 +14441,7 @@ describe("till-app", () => {
         {
           method: "cash",
           amount: "30.00",
+          owed: "30.00",
         },
         undefined,
         null,
@@ -14483,6 +14484,7 @@ describe("till-app", () => {
           {
             method: "cash",
             amount: "30.00",
+            owed: "30.00",
           },
           undefined,
           null,
@@ -14518,7 +14520,7 @@ describe("till-app", () => {
       await pressCashFoot(pay);
       await flush(el);
       expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
-        ["wo-debt", { method: "cash", amount: sent }, undefined, null, null],
+        ["wo-debt", { method: "cash", amount: sent, owed: "80.52" }, undefined, null, null],
       ]);
     });
 
@@ -14565,6 +14567,7 @@ describe("till-app", () => {
         {
           method: "cash",
           amount: "40.00",
+          owed: "30.00",
         },
         undefined,
         null,

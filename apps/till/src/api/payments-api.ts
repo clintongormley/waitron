@@ -114,7 +114,7 @@ export interface AdjustmentPreview {
 }
 /** A cash tender: the full amount the operator keyed in (the server computes the change). `owed`,
  * here and on {@link CardTender}, is the amount still owed the operator was shown: for a bill that
- * then owes another amount, or is no longer placed, the client sends nothing and refuses
+ * then owes another amount, or is no longer placed, nothing is recorded and the client refuses
  * `bill.allocation_changed`, unless an earlier send of its own got no answer and may have settled
  * it. */
 export interface CashTender {

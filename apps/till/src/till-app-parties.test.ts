@@ -5541,6 +5541,7 @@ describe("till-app: paying a bill by its state", () => {
     const sent = {
       method: "card",
       amount: "30.00",
+      owed: "30.00",
       externalRef: "OP-7",
       otherCardMachineId: "bank",
     };

@@ -443,6 +443,7 @@ it("reopens a presented bill's unanswered whole-card confirmation at its new tab
   expect(original!.tender).toEqual({
     method: "card",
     amount: "120.00",
+    owed: "120.00",
     externalRef: "operation-17",
   });
   const sends = collectOrder.mock.calls.length;

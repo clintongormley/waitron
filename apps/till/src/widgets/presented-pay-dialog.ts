@@ -50,7 +50,7 @@ import type { RetainedTender } from "./tender-pay.js";
 import { trackDialog } from "./track-dialog.js";
 import { UnansweredSend } from "./unanswered-send.js";
 import { focusIn } from "./focus-in.js";
-import { owedChanged, refusalText, type PayRefusal } from "./pay-refusal.js";
+import { chargedOldAmount, owedChanged, refusalText, type PayRefusal } from "./pay-refusal.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import { typedAmount } from "../state/bill-payment.js";
@@ -363,6 +363,15 @@ export class TillPresentedPayDialog extends LitElement {
         this.externalRef = sent.externalRef ?? "";
         this.manualOpen = true;
       }
+    }
+    if (
+      this.manualOpen &&
+      !this.busy &&
+      (changed.has("busy") || changed.has("refusal")) &&
+      chargedOldAmount(this.shownRefusal)
+    ) {
+      this.#leaveManual();
+      void focusIn(this, "[data-quiet-pay-manual]");
     }
     if (!this.busy && !this.#cash.shown && !this.manualOpen && this.confirmation === undefined) {
       const wanted = this.open && !this.autoPicking && payNeedsReader(this);

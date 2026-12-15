@@ -51,7 +51,11 @@ import {
   deepActive,
   openFoundCash,
   openFoundPay,
+  openOtherCard,
+  operationField,
+  payMessage,
   pressCashFoot,
+  recordOtherCard,
 } from "../test/cash-pay.js";
 import {
   cleanupWidgets,
@@ -1060,6 +1064,254 @@ it("Charge on a bill that owes less at the box than Pay shows sends no payment, 
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(posts).toHaveLength(1);
   expect(posts[0]!.body).toMatchObject({ entry: "reader", applied: "32.00" });
+});
+
+it("Cash on a bill another till has part paid since Pay opened sends no payment, says the bill changed, shows what it owes now, and the next Cash sends that", async () => {
+  let row = found;
+  const { el, posts } = await findBill(
+    [receivedCash],
+    {},
+    {
+      getFindBill: vi.fn(async () => row),
+      boxBalance: { ...owing, received: "20.00", outstanding: "32.00" },
+    },
+  );
+  const shown = await openPay(el);
+  expect(amountOn(shown)).toBe(money("52.00"));
+  row = { ...found, state: "part-paid", paid: "20.00", stillOwed: "32.00" };
+
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("bill.allocation_changed"));
+  await vi.waitFor(() => expect(amountOn(shown)).toBe(money("32.00")));
+  expect(posts).toEqual([]);
+  expect(ticket(el)).toBeNull();
+  expect(pay(el)).toBe(shown);
+
+  emit(shown, "presented-pay", { method: "cash", tendered: "40.00" });
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.body).toMatchObject({ method: "cash", tendered: "40.00", applied: "32.00" });
+});
+
+it("Cash on a bill another till has settled since Pay opened sends no payment, shows no Paid, closes the window and says the cash was not recorded", async () => {
+  let row = found;
+  const { el, posts } = await findBill(
+    [],
+    {},
+    { getFindBill: vi.fn(async () => row), boxBalance: settled },
+  );
+  const shown = await openPay(el);
+  row = {
+    ...found,
+    orderStatus: "settled",
+    collectionStatus: null,
+    state: "paid-not-handed-over",
+    paid: "52.00",
+    stillOwed: "0.00",
+  };
+
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+
+  await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+  expect(windowOf(el)).toBeNull();
+  expect(pay(el)).toBeNull();
+  expect(posts).toEqual([]);
+  expect(ticket(el)).toBeNull();
+});
+
+const otherMachine = { method: "manual", otherCardMachineId: "m-1", externalRef: "op-7" };
+
+it("Other card machine on a bill another till has part paid since Pay opened sends no payment, says the bill changed, shows what it owes now, and the next one sends that", async () => {
+  let row = found;
+  const { el, posts } = await findBill(
+    [() => receivedCard("manual")],
+    {},
+    {
+      getFindBill: vi.fn(async () => row),
+      boxBalance: { ...owing, received: "20.00", outstanding: "32.00" },
+    },
+  );
+  const shown = await openPay(el);
+  row = { ...found, state: "part-paid", paid: "20.00", stillOwed: "32.00" };
+
+  emit(shown, "presented-pay", otherMachine);
+
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("bill.allocation_changed"));
+  await vi.waitFor(() => expect(amountOn(shown)).toBe(money("32.00")));
+  expect(posts).toEqual([]);
+  expect(ticket(el)).toBeNull();
+  expect(pay(el)).toBe(shown);
+
+  emit(shown, "presented-pay", otherMachine);
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.body).toMatchObject({ method: "card", entry: "manual", applied: "32.00" });
+});
+
+it("Other card machine on a bill another till has settled since Pay opened sends no payment, shows no Paid, closes the window and says the payment was not recorded", async () => {
+  let row = found;
+  const { el, posts } = await findBill(
+    [],
+    {},
+    { getFindBill: vi.fn(async () => row), boxBalance: settled },
+  );
+  const shown = await openPay(el);
+  row = {
+    ...found,
+    orderStatus: "settled",
+    collectionStatus: null,
+    state: "paid-not-handed-over",
+    paid: "52.00",
+    stillOwed: "0.00",
+  };
+
+  emit(shown, "presented-pay", otherMachine);
+
+  await expect.element(page.getByText(t("tender.owed_changed_manual_card"))).toBeVisible();
+  expect(windowOf(el)).toBeNull();
+  expect(pay(el)).toBeNull();
+  expect(posts).toEqual([]);
+  expect(ticket(el)).toBeNull();
+});
+
+const settledElsewhere = {
+  ...found,
+  orderStatus: "settled",
+  collectionStatus: null,
+  state: "paid-not-handed-over",
+  paid: "52.00",
+  stillOwed: "0.00",
+};
+
+it.each([
+  ["Cash", { method: "cash", tendered: "60.00" }, "tender.owed_changed"],
+  ["Other card machine", otherMachine, "tender.owed_changed_manual_card"],
+] as const)(
+  "%s that the box refuses because another till has just settled the bill shows no Paid, closes the window and says the payment was not recorded",
+  async (_way, detail, words) => {
+    const getFindBill = vi.fn().mockResolvedValue(found);
+    const { el, posts } = await findBill(
+      [refusal("working_order.not_open", 409, { workingOrderId: "wo-52" })],
+      {},
+      { getFindBill },
+    );
+    const shown = await openPay(el);
+    getFindBill.mockResolvedValue(settledElsewhere);
+
+    emit(shown, "presented-pay", detail);
+
+    await expect.element(page.getByText(t(words))).toBeVisible();
+    expect([pay(el), windowOf(el), ticket(el)]).toEqual([null, null, null]);
+    expect(posts).toHaveLength(1);
+  },
+);
+
+it("Other card machine pressed for an amount S/101 no longer owes returns to Pay's ways, says a charge on the terminal still stands, and forgets the operation number", async () => {
+  const getFindBill = vi.fn().mockResolvedValue(found);
+  const { el, posts } = await findBill(
+    [],
+    {},
+    { getFindBill, boxBalance: { ...owing, received: "20.00", outstanding: "32.00" } },
+  );
+  const shown = await openPay(el);
+  getFindBill.mockResolvedValue({
+    ...found,
+    state: "part-paid",
+    paid: "20.00",
+    stillOwed: "32.00",
+  });
+
+  await recordOtherCard(shown, "op-7");
+
+  await vi.waitFor(() => expect(amountOn(shown)).toBe(money("32.00")));
+  expect(pay(el)).toBe(shown);
+  expect(posts).toEqual([]);
+  expect(operationField(shown)).toBeNull();
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
+  expect(payMessage(shown)).toBe(t("tender.owed_changed_manual_card"));
+
+  await openOtherCard(shown);
+  expect(operationField(shown)!.value).toBe("");
+});
+
+it("Cash refused twice because the bill changed again says so each time", async () => {
+  const balance = { ...owing, received: "20.00", outstanding: "32.00" };
+  const getFindBill = vi.fn().mockResolvedValue(found);
+  const { el, posts } = await findBill([], {}, { getFindBill, boxBalance: balance });
+  const shown = await openPay(el);
+  getFindBill.mockResolvedValue({ ...found, state: "part-paid", stillOwed: "32.00" });
+  const payCash = async () => {
+    shown.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-cash]")?.click();
+    await shown.updateComplete;
+    await chooseCash(shown, t("bill_pay.cash_exact"));
+    await pressCashFoot(shown);
+  };
+
+  await payCash();
+  await vi.waitFor(() => expect(amountOn(shown)).toBe(money("32.00")));
+  expect(payMessage(shown)).toBe(codeMessage("bill.allocation_changed"));
+  balance.outstanding = "12.00";
+  getFindBill.mockResolvedValue({ ...found, state: "part-paid", stillOwed: "12.00" });
+
+  await payCash();
+  await vi.waitFor(() => expect(amountOn(shown)).toBe(money("12.00")));
+  expect(payMessage(shown)).toBe(codeMessage("bill.allocation_changed"));
+  expect(posts).toEqual([]);
+});
+
+it("Other card machine for an amount S/101 no longer owes, the bill read again back at its table, says a charge on the terminal still stands on the part payment that opens", async () => {
+  const getFindBill = vi.fn().mockResolvedValue(found);
+  const { el } = await findBill(
+    [],
+    {},
+    { getFindBill, boxBalance: { ...owing, received: "20.00", outstanding: "32.00" } },
+  );
+  const shown = await openPay(el);
+  getFindBill.mockResolvedValue(partPaid("32.00"));
+
+  emit(shown, "presented-pay", otherMachine);
+
+  await expect.poll(() => contribution(el)?.amount).toBe("32.00");
+  await expect.poll(() => contributionLine(el)).toBe(t("tender.owed_changed_manual_card"));
+});
+
+it("a payment not recorded is not said to the next person when the first signs out while the bill is read again", async () => {
+  const getFindBill = vi.fn().mockResolvedValue(found);
+  const { el } = await findBill([], {}, { getFindBill, boxBalance: settled });
+  const shown = await openPay(el);
+  let answer!: (row: typeof settledElsewhere) => void;
+  getFindBill.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  const reads = getFindBill.mock.calls.length;
+
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+  await vi.waitFor(() => expect(getFindBill.mock.calls.length).toBeGreaterThan(reads));
+  await signInAgain(el);
+  answer(settledElsewhere);
+  await flush(el, 10);
+
+  expect(lock(el)).toBeNull();
+  expect(page.getByText(t("tender.owed_changed")).query()).toBeNull();
+});
+
+it("Cash on a phone for a Counter bill another till has settled since Pay opened sends no payment and says the payment was not recorded", async () => {
+  const counterBill = { ...found, partyId: null, collectionStatus: null };
+  const getFindBill = vi.fn().mockResolvedValue(counterBill);
+  const { el, posts } = await findBill(
+    [],
+    {},
+    { smallScreen: true, getFindBill, boxBalance: settled },
+  );
+  const shown = await openPay(el);
+  getFindBill.mockResolvedValue({ ...settledElsewhere, partyId: null });
+
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+
+  await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+  expect([pay(el), windowOf(el)]).toEqual([null, null]);
+  expect(posts).toEqual([]);
 });
 
 /** Card, Cash and Other card machine on Pay: offered, greyed out, or not shown. */

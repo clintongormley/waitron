@@ -189,3 +189,33 @@ export async function payFoundTableBill(el: TillApp, api: object, bill: Partial<
   await flush(el);
   return pay;
 }
+
+/** Types `reference` as Other card machine's operation number, on the Pay that shows it. */
+async function typeOperation(pay: TillPresentedPayDialog, reference: string): Promise<void> {
+  const input = operationField(pay)!.shadowRoot!.querySelector("input")!;
+  input.value = reference;
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(pay);
+}
+
+/** Other card machine's operation number on Pay, or null while Pay shows another screen. */
+export const operationField = (pay: LitElement) =>
+  root(pay).querySelector<HTMLElement & { value: string }>("[name=externalRef]");
+
+/** Presses Other card machine on Pay. */
+export async function openOtherCard(pay: TillPresentedPayDialog): Promise<void> {
+  root(pay).querySelector<HTMLElement>("[data-quiet-pay-manual]")!.click();
+  await settle(pay);
+}
+
+/** Presses Other card machine, types the operation number and presses It went through. */
+export async function recordOtherCard(pay: TillPresentedPayDialog, reference: string) {
+  await openOtherCard(pay);
+  await typeOperation(pay, reference);
+  root(pay).querySelector<HTMLElement>("[data-quiet-pay-record]")!.click();
+  await settle(pay);
+}
+
+/** What Pay says above its buttons. */
+export const payMessage = (pay: LitElement) =>
+  root(pay).querySelector("wt-form-actions")?.error ?? "";
