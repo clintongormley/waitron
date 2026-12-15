@@ -842,7 +842,8 @@ export class TillBasket extends LitElement {
                 event.stopPropagation();
                 const line = this.modifierLine;
                 this.#closeModifierPicker();
-                // Until the details have gone their window is modal, so the sheet cannot take focus.
+                // The details' window stays modal until the basket's redraw takes it out or starts its slide,
+                // so the sheet cannot take focus before then.
                 void this.updateComplete.then(() => {
                   if (line && this.draftDishSheets && this.openedLine === line)
                     reopenDraftDishSheet(this, this.store.lines.indexOf(line));

@@ -123,10 +123,7 @@ async function expectSlidAwayAsItWas(
   { popup, shown, text }: ReturnType<typeof slowedSheet>,
 ) {
   await frames(2);
-  expect([popup.matches(":popover-open"), popup.hasAttribute("data-leaving")]).toEqual([
-    true,
-    true,
-  ]);
+  expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([true, true]);
   expect(controls(el, 0)).toBe(shown);
   expect(shown.textContent).toBe(text);
   await endSlide(popup, actionSheetPart(popup));
@@ -652,7 +649,7 @@ it("a step, Options or Note pressed after an order goes in flight, before the ro
   expect(draft.lines[0]!.quantity).toBe("2");
   expect(picker(el, 0)).toBeNull();
   const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-  expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);
+  expect([popup.inert, layerLeaving(popup)]).toEqual([true, true]);
   await endSlide(popup, actionSheetPart(popup));
   expect(controls(el, 0)).toBeNull();
 });
@@ -666,7 +663,7 @@ it("a step, Options or Note pressed on a sheet sliding away after an order goes 
   el.groupCommandBusy = true;
   await settled(el);
   await frames(2);
-  expect(popup.hasAttribute("data-leaving")).toBe(true);
+  expect(layerLeaving(popup)).toBe(true);
   step(el, 0, 1).click();
   for (const button of [options(el, 0), note(el, 0)]) button.click();
   await settled(el);

@@ -80,7 +80,7 @@ class HeldAsItLeaves extends HeldAsItGoes {
 
 /** What a `wt-row-actions` sheet holds, directly or through a slot it passes on, for an owner that
  * gives it `nothing` as soon as it closes: the last content stays until the sheet has slid away.
- * With `closes`, content going while its sheet is still open starts that sheet's slide, for an
+ * With `closes`, content going while its sheet is still open closes that sheet, for an
  * owner whose content goes when the order's state changes, before anything closes the sheet. */
 export const heldAsItLeaves = directive(HeldAsItLeaves);
 

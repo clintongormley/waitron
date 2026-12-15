@@ -1,4 +1,5 @@
 import type { WtRowActions, WtStepper } from "@waitron/ui";
+import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -476,10 +477,7 @@ it.each(["closed", "sending", "locked", "in flight"] as const)(
     await el.updateComplete;
     await basket.updateComplete;
     await frames(2);
-    expect([popup.matches(":popover-open"), popup.hasAttribute("data-leaving")]).toEqual([
-      true,
-      true,
-    ]);
+    expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([true, true]);
     expect(basket.querySelector("[data-draft-open]")).toBe(shown);
     expect(shown!.textContent).toBe(text);
     await endSlide(popup, actionSheetPart(popup));
