@@ -8,7 +8,7 @@ export type OperatorWords = Readonly<
     {
       /** What is wrong, in the operator's terms. */
       title: string;
-      /** What they should do about it. */
+      /** The detail shown above the available controls. */
       action: string;
     }
   >
@@ -133,7 +133,7 @@ export function holderStalledText(kind: VenueHolderKind | undefined): OperatorWo
     "en-GB": {
       title: `The box's database is held by ${name["en-GB"]}, which appears to have stopped responding.`,
       action:
-        "Waitron normally ends one of its own programs that stops responding within two minutes. Turning off the box ends any program holding the database.",
+        "When one of Waitron's own programs stops responding, Waitron normally ends it within two minutes. Turning off the box ends any program holding the database.",
     },
     "es-ES": {
       title: `La base de datos de este servidor está ocupada por ${name["es-ES"]}, que parece haber dejado de responder.`,

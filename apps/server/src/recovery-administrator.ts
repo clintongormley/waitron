@@ -28,6 +28,7 @@ export interface AdministratorChoiceDeps {
   onFinished: () => Promise<void>;
   completedPage?: (locale: SupportedLocale, folder: string) => Promise<string>;
   eventPrefix?: string;
+  unexpectedFailure?: "failed" | "notFinished";
 }
 export type AdministratorView = {
   locale: SupportedLocale;
@@ -134,7 +135,9 @@ export function mountAdministratorChoice(
         return answer(409, { kind: "moveUnavailable" });
       if (isAppError(error) && hasCode(error, "setup.environment_move_unfinished"))
         unfinished = true;
-      return answer(409, { kind: "notFinished" });
+      return answer(409, {
+        kind: unfinished ? "notFinished" : (deps.unexpectedFailure ?? "notFinished"),
+      });
     }
   });
 }
@@ -184,10 +187,9 @@ export function renderEnvironmentSection(input: {
       break;
     case "passwordMissing":
     case "wrongPassword":
-    case undefined:
       break;
     default:
-      error = bottomText(message, locale);
+      if (message !== undefined) error = bottomText(message, locale);
   }
   const explanation = `<p>${escapeHtml(text.detail)}</p>${input.text === undefined ? `<p>${escapeHtml(shared.moveUnsent)}</p>` : ""}`;
   if (!secure)

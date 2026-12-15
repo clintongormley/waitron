@@ -299,6 +299,18 @@ it.each([
   expect(f.exit).not.toHaveBeenCalled();
 });
 
+it("gives a request refusal if the environment recovery cannot read the database", async () => {
+  const f = await recoveryFixture();
+  const app = await f.boot();
+  const saved = join(f.venueDir, "venue.saved");
+  await filesystem.rename(join(f.venueDir, "venue.db"), saved);
+  const response = await post(app, { choice: "move", password: PASSWORD });
+  expect(response.status).toBe(409);
+  expect(await response.text()).toContain("<p>Request unsuccessful, please try again.</p>");
+  expect(await readFile(saved)).toEqual(f.original);
+  expect(f.exit).not.toHaveBeenCalled();
+});
+
 it("offers the password and safe Stop in English and Spanish only over HTTPS", async () => {
   const f = await recoveryFixture();
   const app = await f.boot();
@@ -340,6 +352,9 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
     { incoming: { socket: new TLSSocket(new Socket()).destroy() } },
   );
   expect(duplicate.status).toBe(400);
+  const refused = await duplicate.text();
+  expect(refused).toContain("<p>Request unsuccessful, please try again.</p>");
+  expect(refused).not.toMatch(/<input[^>]* aria-invalid=/);
 });
 
 describe("unstamped non-production history", () => {

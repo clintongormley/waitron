@@ -252,25 +252,6 @@ describe("renderStartAgainSection", () => {
     expect(radios[1]).toContain("checked");
   });
 
-  it.each([
-    [
-      "en-GB",
-      "filesChanged",
-      "The files on the box have changed since this page was opened. Nothing was changed.",
-    ],
-    ["en-GB", "notOffered", "This choice is no longer offered. Nothing was changed."],
-    [
-      "es-ES",
-      "filesChanged",
-      "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada.",
-    ],
-    ["es-ES", "notOffered", "Esta opción ya no está disponible. No se ha cambiado nada."],
-  ] as const)("shows what failed in %s for %s", (locale, kind, expected) => {
-    const html = render({ locale, message: { kind } });
-    expect(html).toContain(`<p id="start-again-message">${escapeHtml(expected)}</p>`);
-    expect(html).toContain('<button type="submit">');
-  });
-
   it("the full-disk and forgotten-password words end with the restore-a-backup clause, in both languages", () => {
     for (const key of ["diskFull", "forgotten"] as const) {
       expect(START_AGAIN_PAGE_WORDS["en-GB"][key], key).toMatch(
@@ -290,8 +271,24 @@ describe("renderStartAgainSection", () => {
     for (const locale of LANGS) {
       const text = START_AGAIN_PAGE_WORDS[locale];
       const bottomOnly: Array<[StartAgainMessage, string]> = [
-        [{ kind: "filesChanged" }, text.filesChanged],
-        [{ kind: "notOffered" }, text.notOffered],
+        [
+          { kind: "filesChanged" },
+          locale === "en-GB"
+            ? "The files on the box have changed since this page was opened. Nothing was changed."
+            : "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada.",
+        ],
+        [
+          { kind: "notOffered" },
+          locale === "en-GB"
+            ? "This choice is no longer offered. Nothing was changed."
+            : "Esta opción ya no está disponible. No se ha cambiado nada.",
+        ],
+        [
+          { kind: "failed" },
+          locale === "en-GB"
+            ? "Request unsuccessful, please try again."
+            : "No se pudo completar la solicitud. Inténtalo de nuevo.",
+        ],
         [{ kind: "insecure" }, text.insecure],
         [{ kind: "otherPage" }, text.otherPage],
         [{ kind: "busy" }, text.busy],
@@ -338,14 +335,6 @@ describe("renderStartAgainSection", () => {
       const wrong = render({ locale, message: { kind: "wrongPassword" } });
       expect(fieldOf(wrong, "start-again-password-error")).toBe(escapeHtml(text.wrongPassword));
       expect(bottomOf(wrong)).toBe(escapeHtml(text.forgotten));
-
-      const failed = render({ locale, message: { kind: "failed" } });
-      expect(bottomOf(failed)).toBe(
-        locale === "en-GB"
-          ? "Request unsuccessful, please try again."
-          : "No se pudo completar la solicitud. Inténtalo de nuevo.",
-      );
-      expect(failed).not.toContain("aria-invalid");
 
       const none = render({ locale });
       expect(bottomOf(none)).toBeUndefined();

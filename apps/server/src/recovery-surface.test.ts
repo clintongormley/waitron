@@ -316,7 +316,7 @@ const LOCALES = [
 const ENGLISH_CHROME = [
   "<title>Waitron did not start</title>",
   "<h1>Waitron did not start</h1>",
-  "Retry a normal boot",
+  '<button type="submit">Retry a normal boot</button>',
   "<h2>Details</h2>",
   "Log tail",
   "Level: recovery. Failed 3 times.",
@@ -325,7 +325,7 @@ const ENGLISH_CHROME = [
 const SPANISH_CHROME = [
   "<title>Waitron no ha arrancado</title>",
   "<h1>Waitron no ha arrancado</h1>",
-  "Reintentar un arranque normal",
+  '<button type="submit">Reintentar un arranque normal</button>',
   "<h2>Detalles</h2>",
   "Final del registro",
   "Nivel: recovery. Intentos fallidos: 3.",
@@ -336,19 +336,6 @@ describe("the page's language", () => {
   const code = "migrations.set_missing";
   const english = OPERATOR_WORDS[code]!["en-GB"];
   const spanish = OPERATOR_WORDS[code]!["es-ES"];
-
-  it("names the missing database updates with Retry still available in both languages", async () => {
-    const english = await pageFor(code);
-    expect(english).toContain("This copy of Waitron is missing its database updates.");
-    expect(english).not.toContain("Reinstall Waitron on this box.");
-    expect(english).toContain('<button type="submit">Retry a normal boot</button>');
-    const spanish = await pageFor(code, undefined, SPANISH);
-    expect(spanish).toContain(
-      "A esta copia de Waitron le faltan las actualizaciones de la base de datos.",
-    );
-    expect(spanish).not.toContain("Reinstala Waitron en este servidor.");
-    expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
-  });
 
   it("switches a recovery card in both directions without signing in", async () => {
     const app = recoveryApp({
@@ -387,7 +374,10 @@ describe("the page's language", () => {
     expect(body).toContain('<html lang="es-ES">');
     for (const line of SPANISH_CHROME) expect(body).toContain(line);
     expect(body).toContain(escapeHtml(spanish.title));
-    expect(body).toContain(escapeHtml(spanish.action));
+    expect(body).toContain(
+      "<p>A esta copia de Waitron le faltan las actualizaciones de la base de datos.</p>",
+    );
+    expect(body).not.toContain("Reinstala Waitron en este servidor.");
     for (const line of ENGLISH_CHROME) expect(body).not.toContain(line);
     expect(body).not.toContain(escapeHtml(english.title));
     expect(body).not.toContain(escapeHtml(english.action));
@@ -407,7 +397,8 @@ describe("the page's language", () => {
       expect(body).toContain('<html lang="en-GB">');
       for (const line of ENGLISH_CHROME) expect(body).toContain(line);
       expect(body).toContain(escapeHtml(english.title));
-      expect(body).toContain(escapeHtml(english.action));
+      expect(body).toContain("<p>This copy of Waitron is missing its database updates.</p>");
+      expect(body).not.toContain("Reinstall Waitron on this box.");
       for (const line of SPANISH_CHROME) expect(body).not.toContain(line);
       expect(body).not.toContain(escapeHtml(spanish.title));
       expect(body).not.toContain(escapeHtml(spanish.action));
@@ -859,8 +850,9 @@ describe("curated operator text", () => {
     );
   });
 
-  it("does not tell the operator to press Retry in the Spanish failed-start text", () => {
+  it("keeps instructions to press Retry out of failed-start text in both languages", () => {
     for (const [code, text] of Object.entries(OPERATOR_WORDS)) {
+      expect(text["en-GB"].action, code).not.toMatch(/\bpress\b/i);
       expect(text["es-ES"].action, code).not.toMatch(/\bpulsa\b/i);
     }
   });
@@ -970,7 +962,7 @@ describe("a start refused by a holder that stopped", () => {
 
   it("explains the two-minute limit and what turning off the box does", async () => {
     const body = await pageFor(code, "restore");
-    expect(body).toContain("within two minutes");
+    expect(body).toContain("Waitron normally ends it within two minutes.");
     expect(body).toContain("Turning off the box ends any program holding the database.");
     expect(body).not.toMatch(/wait two minutes|press Retry|switch the box off and on/i);
     expect(body).not.toMatch(/\bwipe\b|\berase\b|\bdelete the database\b/i);
