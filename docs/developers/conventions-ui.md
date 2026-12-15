@@ -2673,7 +2673,7 @@ Cost: cash change returned as zero on a retry, because displaying change was tre
 
 Cost: a quantity-only held-order edit deleted every line and re-priced the dish.
 
-### A one-off reload beside a live subscription keeps a snapshot delivered after the reload began, and both paths apply the same replacement checks
+### A one-off reload beside a live subscription never replaces a snapshot whose read was sent after the reload's, and both paths apply the same replacement checks
 
 Cost: A413's reopening read hid a newer ask and left its replaced Pair dialog open.
 

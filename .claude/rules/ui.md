@@ -138,10 +138,12 @@ are relative to this file.
   failed clears only a read's message, and a read's failure does not replace an action's**. Nothing
   guards it across screens. See
   [dashboard-live-updates.md](../../docs/developers/dashboard-live-updates.md).
-- **A one-off reload beside a live subscription keeps a snapshot delivered after the reload began,
-  and both paths apply the same replacement checks.** Covered in
-  `apps/dashboard/src/screens/devices-screen.test.ts`; the receipt is in
-  [conventions-ui.md](../../docs/developers/conventions-ui.md).
+- **A one-off reload beside a live subscription never replaces a snapshot whose read was sent after
+  the reload's, and both paths apply the same replacement checks. A screen that does not number its
+  reads keeps any snapshot delivered after the reload began.** Covered in
+  `apps/dashboard/src/screens/devices-screen.test.ts` and, for numbered reads,
+  `apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts`; the receipt is in
+  [conventions-ui.md](../../docs/developers/conventions-ui.md#a-one-off-reload-beside-a-live-subscription-keeps-the-newer-snapshot).
 - **A value the till takes from its start read either refreshes through `setupRevision` or is listed
   as fixed until reload**, with why, in [conventions-ui.md](../../docs/developers/conventions-ui.md).
   Nothing guards it.
