@@ -447,7 +447,7 @@ describe("POST /api/transactions/:saleId/full-invoice/preview", () => {
 });
 
 describe("POST /api/transactions/:saleId/full-invoice", () => {
-  it("releases a waiting collection number when the receipt becomes a full invoice", async () => {
+  async function waitingNumber() {
     const { saleId } = await receipt();
     await inTx(venue, (tx) =>
       enqueuePrintJob(tx, receiptPrinterId(), Uint8Array.of(1), "collection_ticket", {
@@ -455,6 +455,29 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
         nextAttemptAt: new Date(Date.now() + PRINT_RETRY_MAX_WAIT_MS).toISOString(),
       }),
     );
+    return saleId;
+  }
+
+  it("reports a failed number release separately from invoice delivery", async () => {
+    const saleId = await waitingNumber();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    venue.db.run(sql`create temp trigger refuse_number_release before update on print_jobs
+      when old.printout_kind = 'collection_ticket'
+      begin select raise(abort, 'number release refused'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger if exists temp.refuse_number_release`);
+    });
+    const made = await write(saleId, request({ medium: "receipt" }));
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    expect(warned).toHaveBeenCalledWith(
+      "receipt.optional_document_failed",
+      expect.objectContaining({ operation: "releaseCollectionNumber", saleId }),
+    );
+  });
+
+  it("releases a waiting collection number when the receipt becomes a full invoice", async () => {
+    const saleId = await waitingNumber();
     const made = await write(saleId, request({ medium: "receipt" }));
     expect(made.status, JSON.stringify(made.json)).toBe(200);
     expect(

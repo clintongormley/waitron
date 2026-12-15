@@ -46,7 +46,7 @@ describe("Counter payments through the bill window", () => {
     return { venue, id };
   }
 
-  it("releases the number for chosen items when the till cannot print", async () => {
+  it("keeps the number ready when a till retries an item payment with printing enabled", async () => {
     const { venue, id } = await numberedOrder("2");
     const [line] = await suite.db
       .select()

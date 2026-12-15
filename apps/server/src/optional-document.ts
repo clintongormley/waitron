@@ -11,6 +11,7 @@ type SaleDocument =
   | "sendFiledReplacement"
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"
+  | "releaseCollectionNumber"
   | "deliverReissue"
   | "deliverReissueCredit";
 
