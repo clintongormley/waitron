@@ -62,11 +62,13 @@ import type { OriginConfig, TradingContext } from "./trading-context.js";
 const ownOriginal = alias(printJobs, "owed_own_original");
 const laterOriginal = alias(printJobs, "owed_later_original");
 const reissuedReplacement = alias(sales, "owed_reissued_replacement");
+const reissueCredit = alias(sales, "owed_reissue_credit");
 
 /**
  * Neither voided nor made a full invoice, whose customer gets the full invoice instead: a receipt
- * made one, or that receipt's replacement. A void of the receipt does not count for its
- * replacement. `saleId` names `sales.id` or a column equal to it.
+ * made one, or that receipt's replacement filed before it was, which the full invoice's credit
+ * cancelled. A replacement filed afterwards is a document of its own, still owed. A void of the
+ * receipt does not count for its replacement. `saleId` names `sales.id` or a column equal to it.
  */
 export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
@@ -90,8 +92,14 @@ export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): 
           saleReissues,
           eq(saleReissues.originalSaleId, reissuedReplacement.correctsSaleId),
         )
+        .innerJoin(reissueCredit, eq(reissueCredit.id, saleReissues.creditSaleId))
         .where(
-          and(eq(reissuedReplacement.id, saleId), eq(reissuedReplacement.replacesOriginal, true)),
+          and(
+            eq(reissuedReplacement.id, saleId),
+            eq(reissuedReplacement.replacesOriginal, true),
+            // Filing order, which the box's clock does not reorder.
+            sql`${reissuedReplacement}.rowid < ${reissueCredit}.rowid`,
+          ),
         ),
     ),
   )!;

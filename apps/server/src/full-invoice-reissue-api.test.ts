@@ -878,6 +878,21 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(await alertOf(creditSaleId!)).toMatchObject({ params: { receiptCredit: true } });
   });
 
+  it("lists a receipt's replacement whose email failed when it is filed after the receipt was made a full invoice", async () => {
+    const { saleId } = await receipt();
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+
+    const replacement = await replacementOf(saleId);
+    await fixture.markDelivered(
+      venue,
+      replacement,
+      { medium: "email", recipient: "ana@example.com" },
+      "failed",
+    );
+    expect(await alertOf(replacement)).toMatchObject({ params: { receiptReplacement: true } });
+  });
+
   it("lists the credit on the dashboard as a receipt's credit, linking nowhere, once its email fails", async () => {
     const answer = await write(
       (await receipt()).saleId,
