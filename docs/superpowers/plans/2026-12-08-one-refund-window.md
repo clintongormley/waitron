@@ -2284,7 +2284,7 @@ own receipt by what goes back; spec §2.5). This PR only puts the advance in the
   `bill-refund-dialog.ts` (an advance row: the receipt icon (§3, new icon), **Paid in advance**, muted
   "€20.00 · receipt T-0398 · 19 Nov 2026"; its ⋮ step has Refund only; Waitron's default pick stays
   cash first, then the newest card, then an advance); delete `bill_refund.excess_on_advance`
-- Stays: refunding an advance on a reopened bill is refused `bill.reopened` (O19, §0): its
+- Stays: refunding an advance on a reopened bill is refused `advance.taken_off_final_invoice` (O19, §0): its
   correction takes the advance off the bill's receipt, which the reopening holds.
 - Test: `apps/server/src/advance-corrections.test.ts` (or lane F's PR 3 file), `bill-refunds.card.test.ts`,
   `bill-payments-sheet.test.ts`, `bill-refund-dialog.test.ts`
