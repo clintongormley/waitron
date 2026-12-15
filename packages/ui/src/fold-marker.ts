@@ -21,4 +21,11 @@ export const foldMarkerStyles = css`
     border-inline: var(--fold-marker-half-base) solid transparent;
     border-block-start: var(--fold-marker-depth) solid currentColor;
   }
+  @media (forced-colors: active) {
+    .fold-marker::before {
+      /* Keep the sides transparent so the contrast theme still draws a triangle. */
+      forced-color-adjust: none;
+      color: ButtonText;
+    }
+  }
 `;
