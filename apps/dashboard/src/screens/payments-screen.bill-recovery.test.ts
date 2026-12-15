@@ -1372,6 +1372,48 @@ describe("a failed read of one of the lists on Check card payments", () => {
     },
   );
 
+  const gapBelow = (above: Element, below: Element) =>
+    below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+
+  it.each([
+    ["listStuckBillRefunds", ["listStuckTenderRefunds", "listHeldPayments"]],
+    ["listHeldPayments", []],
+  ] as const)(
+    "leaves only the section's own padding under %s's panel when it comes last",
+    async (read, empty) => {
+      const api = listsApi({ [read]: [OWN] });
+      for (const other of empty) vi.mocked(api[other]).mockReset().mockResolvedValue([]);
+      const el = await mount(api);
+      const section = q(el, "[data-test=bill-recovery]")!;
+      const { paddingBottom, borderBottomWidth } = getComputedStyle(section);
+      const inner = section.getBoundingClientRect().bottom - parseFloat(borderBottomWidth);
+      const panel = ownPanel(el, read)!.querySelector("[data-first-read-failed]")!;
+      expect(paddingBottom).toBe("16px");
+      expect(inner - panel.getBoundingClientRect().bottom).toBeCloseTo(16, 1);
+    },
+  );
+
+  it("keeps a gap between a panel and the rows, section or disclosure below it", async () => {
+    const api = listsApi({
+      listStuckBillPayments: [UNREACHABLE],
+      listStuckBillRefunds: [null, OWN],
+      listAbandonedRefunds: [OWN, OWN],
+    });
+    const el = await mount(api);
+    expect(
+      gapBelow(q(el, "[data-test=bill-load-error]")!, q(el, "[data-test=bill-recovery]")!),
+    ).toBeCloseTo(12, 1);
+    expect(gapBelow(ownPanel(el, "listAbandonedRefunds")!, q(el, "wt-disclosure")!)).toBeCloseTo(
+      12,
+      1,
+    );
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(ownPanel(el, "listStuckBillRefunds")).not.toBeNull());
+    expect(
+      gapBelow(ownPanel(el, "listStuckBillRefunds")!, q(el, "[data-test=bill-refund-br-1]")!),
+    ).toBeCloseTo(12, 1);
+  });
+
   it.each(LISTS)(
     "keeps $read's rows under its heading when a later read cannot reach the box",
     async ({ read, heading, shown }) => {

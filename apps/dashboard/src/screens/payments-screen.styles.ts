@@ -47,6 +47,10 @@ export const paymentsScreenStyles = css`
   .stuck-section h2 {
     margin-top: 0;
   }
+  .stuck-section .load-error:last-child,
+  .stuck-section .load-error:last-child > .first-read-notice {
+    margin-block-end: 0;
+  }
   .stuck-list {
     list-style: none;
     margin: 0;
