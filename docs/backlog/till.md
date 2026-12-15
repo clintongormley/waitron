@@ -713,7 +713,9 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   [Plan](../superpowers/plans/2026-12-15-a2043-3-all-zones-phone-map.md).
 
 - **Leaving a Counter order (A2043, owner, 13 December 2026).** The house and Back
-  park an unpaid, unsent basket without a prompt, even on the first page.
+  park an unpaid, unsent basket without a prompt, even on the first page. Leave unchanged
+  dishes as saved. Save edits to unsent bills with payments too, keeping the payments
+  (watcher, 15 December 2026 at 15:35).
   The owner said “i think maybe we remove the Park button and make it something which happens automatically
   if you click Counter or the back button when the basket isn't empty” and “in fact let's remove names
   from Parked bills. Parking is temporary, when your basket isn't empty. it's not for things that have

@@ -540,12 +540,13 @@ describe("note save inverse controls", () => {
       if (action === "pay")
         emit(counter(el), "confirm-payment", { method: "cash", amount: "10.00" });
       if (action === "card") emit(counter(el), "collect-card", {});
-      if (action === "hold") emit(counter(el), "park-order", {});
+      if (action === "hold") counter(el).backToCounter();
       if (action === "place") emit(counter(el), "place-order");
       await flush(el);
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.pay).not.toHaveBeenCalled();
       expect(api.placeOrder).not.toHaveBeenCalled();
+      if (action === "hold") expect(counter(el).store.id).toBe("wo-9");
       pending.resolve({
         scope: { workingOrderId: "wo-9" },
         note: "Together",
@@ -555,7 +556,7 @@ describe("note save inverse controls", () => {
       await flush(el);
       if (action === "pay") expect(api.recordSale).toHaveBeenCalledOnce();
       if (action === "card") expect(api.pay).toHaveBeenCalledOnce();
-      if (action === "hold") expect(basket(el).store.id).not.toBe("wo-9");
+      if (action === "hold") expect(counter(el).store.id).not.toBe("wo-9");
       if (action === "place") expect(api.placeOrder).toHaveBeenCalledWith("wo-9", null);
       expect(api.updateWorkingOrder).not.toHaveBeenCalled();
     },

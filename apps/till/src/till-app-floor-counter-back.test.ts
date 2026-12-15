@@ -684,12 +684,8 @@ it.each(["house", "Back"])(
     const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
     const placeOrder = vi.fn();
     const payment = vi.fn();
-    const { el } = await onPhone("counter", 390, 844, {
-      parkOrder,
-      placeOrder,
-      takeBillPayment: payment,
-      pay: payment,
-    });
+    const api = { parkOrder, placeOrder, takeBillPayment: payment, pay: payment };
+    const { el } = await onPhone("counter", 390, 844, api);
     const here = await settled();
     await startCounterBasket(el);
     const screen = counter(el)!;
@@ -726,7 +722,7 @@ it("leaves an unchanged parked dish without asking about its ended menu", async 
   screen.store.loadFrom("saved", [{ product: screen.products[0]!, quantity: "1" }], undefined, 5);
   await settledAt(here.index + 1, here.pathname + "/pane/basket");
   screen.store.setEndedPeriods([{ menuId: "breakfast", periodName: "Breakfast" }], false);
-  screen.backToCounter();
+  await pressBack(el);
   await flush(el);
   expect(openDialogs()).toEqual([]);
   await settledAt(here.index, here.pathname);

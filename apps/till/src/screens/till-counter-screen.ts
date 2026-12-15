@@ -1,4 +1,4 @@
-import { leaveCounterBasket, counterBasketOpen } from "../till-tab-switch.js";
+import { leaveCounterBasket, parksOnLeave } from "../till-tab-switch.js";
 import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
@@ -345,7 +345,9 @@ export class TillCounterScreen extends LitElement {
       if (this.customItemOpen) this.#closeCustomItem();
       if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
     }
-    if (this.counterFloor && !this.floorBasket && counterBasketOpen(this)) this.#openBasket();
+    const reopened = this.store.persisted && !this.orderInFlight;
+    if (this.counterFloor && !this.floorBasket && reopened && parksOnLeave(this))
+      this.#openBasket();
     const list = this.#showsQueue();
     const live = !this.paidPane && !list;
     const listChanged = list !== this.hasAttribute("data-counter-floor");

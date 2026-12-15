@@ -834,12 +834,14 @@ export class TillCounterPlacement {
     if (options.parking() || options.refuseOverLimit(true)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.hold(event, false, joinedAgreement(lateSend, confirmed), zoneId);
-    if (customRates.askBasketRates(options.store, options.rates.ask, retry)) return;
-    if (
-      options.counterService()?.zoneOpen !== false &&
-      options.askLateSendAtCounter(lateSend, retry, "save")
-    )
-      return;
+    if (!options.store.persisted || options.store.dirty) {
+      if (customRates.askBasketRates(options.store, options.rates.ask, retry)) return;
+      if (
+        options.counterService()?.zoneOpen !== false &&
+        options.askLateSendAtCounter(lateSend, retry, "save")
+      )
+        return;
+    }
     options.setParking(true);
     options.noteSend();
     const session = options.operatorSession();

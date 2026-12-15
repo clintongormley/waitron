@@ -124,7 +124,7 @@ export function dockedPaid(host: HTMLElement): boolean {
   return receipt?.counterPaid !== undefined && (receipt.panelInset ?? 0) > 0;
 }
 
-export function counterBasketOpen(counter: TillCounterScreen): boolean {
+export function parksOnLeave(counter: TillCounterScreen): boolean {
   return (
     counter.stage === "order" &&
     counter.store.lineCount > 0 &&
@@ -134,8 +134,7 @@ export function counterBasketOpen(counter: TillCounterScreen): boolean {
 }
 
 export function leaveCounterBasket(counter: TillCounterScreen): void {
-  const save = counterBasketOpen(counter) && (!counter.store.persisted || counter.store.dirty);
-  const name = save ? "park-order" : "new-sale";
+  const name = parksOnLeave(counter) ? "park-order" : "new-sale";
   counter.dispatchEvent(
     new CustomEvent(name, {
       bubbles: true,
