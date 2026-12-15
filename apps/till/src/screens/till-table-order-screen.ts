@@ -1,3 +1,4 @@
+import { TableOrderDraftControls } from "./till-table-order-draft-controls.js";
 import { TableOrderTopBar, type TopBarOptions } from "./till-table-order-top-bar.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { TableOrderLines, shownName, type LinesIndex } from "./till-table-order-lines.js";
@@ -65,13 +66,7 @@ import { type MenuFilters, EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { sellsFrom } from "../state/ended-menus.js";
 import "../widgets/basket.js";
-import { OpenDraftRow } from "../widgets/draft-row-open.js";
-import { scrollAreaOf } from "../widgets/row-text.js";
-import { DraftDrag } from "./draft-drag.js";
-import { DraftSelecting } from "./draft-selecting.js";
-import { DraftMove } from "./draft-move.js";
 import { draftTitle } from "./draft-title.js";
-import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
@@ -118,7 +113,6 @@ import type { SaleLine } from "../api/order-types.js";
 import type { RetainedTender } from "../widgets/tender-pay.js";
 import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
-import { draftMoveNames } from "./draft-course-heading.js";
 import type { SubmitGroup } from "../state/draft-layout.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
@@ -604,7 +598,7 @@ export class TillTableOrderScreen extends LitElement {
       requestUnserve: (row, shown, members) =>
         screen.#serviceDialogs.requestUnserve(row, shown, members),
       openRecalled: (store, line) =>
-        screen.#openRow.open(store, line, () => focusWithSent(screen.renderRoot)),
+        screen.#controls.openRow.open(store, line, () => focusWithSent(screen.renderRoot)),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
   }
@@ -638,10 +632,10 @@ export class TillTableOrderScreen extends LitElement {
   readonly #dock = new TableOrderDock(this, {
     pay: () => this.#pay,
     dishes: () => this.#draftDishes,
-    dragging: () => this.#drag.dragging,
-    selecting: () => this.#selecting.active,
-    selected: (line) => this.#selected.has(line),
-    reveal: () => this.#openRow.reveal(),
+    dragging: () => this.#controls.drag.dragging,
+    selecting: () => this.#controls.selecting.active,
+    selected: (line) => this.#controls.selected.has(line),
+    reveal: () => this.#controls.openRow.reveal(),
     onMenu: (paid) => {
       if (paid === undefined || this.#shownBill?.status !== "settled")
         this.#viewScroll.requestPane("menu");
@@ -809,8 +803,8 @@ export class TillTableOrderScreen extends LitElement {
       returnToOrder: () => screen.#viewScroll.returnToOrder(),
       placeOrderPanels: () => screen.#placeOrderPanels(),
       back: () => screen.#back(),
-      selecting: () => screen.#selecting.active,
-      selected: () => screen.#selected,
+      selecting: () => screen.#controls.selecting.active,
+      selected: () => screen.#controls.selected,
       draftDishes: () => screen.#draftDishes,
       editorOpen: () =>
         screen.naming !== null || screen.billNaming !== null || screen.counting !== null,
@@ -988,60 +982,6 @@ export class TillTableOrderScreen extends LitElement {
     return store;
   }
 
-  /** The draft this screen re-renders on. */
-  #watchedDraft?: { store: WorkingOrderStore | null; stop: () => void };
-
-  #watchDraft(): void {
-    const store = this.#draftStore;
-    if (this.#watchedDraft !== undefined && this.#watchedDraft.store === store) return;
-    this.#watchedDraft?.stop();
-    this.#draftEpoch++;
-    this.#drag.end();
-    this.#draftDishes.resetAutomaticRouting();
-    this.#selecting.end();
-    this.#draftDishes.clearRows();
-    this.#move.close();
-    if (store === null) {
-      this.#watchedDraft = { store, stop: () => {} };
-      return;
-    }
-    this.#noteDraftStart(store);
-    this.#watchedDraft = {
-      store,
-      stop: store.subscribe(() => {
-        this.#draftEpoch++;
-        this.#drag.end();
-        this.#draftDishes.cancelAutomaticRouting();
-        if (store.sending) this.#move.close();
-        if (store.editsLocked) {
-          this.#move.close();
-          this.#selecting.end();
-        }
-        this.#noteDraftStart(store);
-        this.requestUpdate();
-      }),
-    };
-  }
-
-  readonly #drafts = new WeakMap<WorkingOrderStore, Draft>();
-
-  #draftOf(store: WorkingOrderStore): Draft {
-    let draft = this.#drafts.get(store);
-    if (draft === undefined) {
-      draft = { laterAddition: this.groups.length > 0 };
-      this.#drafts.set(store, draft);
-    }
-    return draft;
-  }
-
-  #noteDraftStart(store: WorkingOrderStore): void {
-    if (store.lineCount === 0) {
-      this.#drafts.delete(store);
-    } else {
-      this.#draftOf(store);
-    }
-  }
-
   #stopCoveredReturns?: () => void;
   /** The order's pay keypad also says it is not weighing, which must not end the menu's entry. */
   #onWeighing = (event: Event) => {
@@ -1065,7 +1005,7 @@ export class TillTableOrderScreen extends LitElement {
     this.addEventListener("weighing-change", this.#onWeighing);
     this.#dock.connect();
     this.requestUpdate();
-    this.#watchDraft();
+    this.#controls.watchDraft();
     this.#viewScroll.measure(this.#wideWindow.matches);
     if (this.hasUpdated) this.#orderRead.watch(this.loading);
   }
@@ -1075,13 +1015,12 @@ export class TillTableOrderScreen extends LitElement {
     this.#orderRead.stop();
     this.#stopCoveredReturns?.();
     this.removeEventListener("weighing-change", this.#onWeighing);
-    this.#move.close();
+    this.#controls.move.close();
     super.disconnectedCallback();
     this.#serviceDialogs.disconnect();
     this.#actionWindow.disconnect();
     this.#draftDishes.resetAutomaticRouting();
-    this.#watchedDraft?.stop();
-    this.#watchedDraft = undefined;
+    this.#controls.stop();
     this.#dock.disconnect();
   }
 
@@ -1092,115 +1031,14 @@ export class TillTableOrderScreen extends LitElement {
     void this.#dock.revealOpenRowAgain();
   }
 
-  /** The draft lines the waiter checked, by the line's object identity, which a store keeps until the
-   * line leaves it. */
-  readonly #selected = new OrderSelection();
-  readonly #openRow = new OpenDraftRow(
-    this,
-    () => this.groupCommandBusy,
-    () => this.#draftStore,
-    () => (this.wide && this.renderRoot.querySelector("[data-draft-pane]")) || scrollAreaOf(this),
-    true,
-  );
-  #draftEpoch = 0;
-  readonly #drag = new DraftDrag(this, {
+  readonly #controls = new TableOrderDraftControls(this, {
     store: () => this.#draftStore,
-    layout: (store) => this.#draftDishes.draftLayout(store),
-    selected: (line) => this.#selected.has(line),
-    api: () => this.api,
-    canDrag: (store) => this.#canDragDraft(store),
-    scope: () => this.#draftArrangementScope(),
-    groups: () => this.#draftDragGroups(),
-    heldGroup: (id) => this.groups.some((group) => group.id === id && group.state === "held"),
-    remove: (store, lines) => void this.#draftDishes.removeDraftLines(store, lines, false),
+    dishes: () => this.#draftDishes,
+    view: () => this.view,
+    heldGroupIds: () => this.#heldGroupIds,
+    heldInOrder: () => this.#heldInOrder,
+    sheetInsets: this.#readOrderSheetInsets,
   });
-  readonly #selecting = new DraftSelecting(
-    this,
-    {
-      store: () => this.#draftStore,
-      canStart: (store) =>
-        this.isConnected &&
-        store === this.#draftStore &&
-        !store.editsLocked &&
-        !store.sending &&
-        !this.groupCommandBusy &&
-        !this.tablePayFirst,
-      closeOpenRow: () => this.#openRow.close(),
-    },
-    this.#selected,
-  );
-  readonly #move = new DraftMove(
-    this,
-    {
-      canDrag: (store) => this.#canDragDraft(store),
-      scope: () => this.#draftArrangementScope(),
-      groups: () => this.#draftDragGroups(),
-      api: () => this.api,
-      epoch: () => this.#draftEpoch,
-      layout: (store) => this.#draftDishes.draftLayout(store),
-      names: (store, layout) => draftMoveNames(store, layout, this.#heldInOrder, this),
-      heldGroupIds: () => this.#heldGroupIds,
-      heldInOrder: () => this.#heldInOrder,
-      endSelecting: () => {
-        if (this.#selecting.active) this.#selecting.end();
-      },
-      sheetInsets: this.#readOrderSheetInsets,
-      moveButton: () => this.renderRoot.querySelector("[data-selection-foot] [data-draft-move]"),
-    },
-    this.#selected,
-  );
-
-  /** Selecting ends when dishes are locked, hidden by Menu or no longer present. */
-  #endSelectingIfShut(): void {
-    if (!this.#selecting.active) {
-      this.#selectionSent = false;
-      return;
-    }
-    const store = this.#draftStore;
-    if (store !== null) this.#selected.prune(store.lines);
-    if (
-      store === null ||
-      store.editsLocked ||
-      (!this.wide && this.view === "menu") ||
-      this.#selected.size === 0
-    ) {
-      const sent = this.#selectionSent && this.#selected.size === 0;
-      this.#selecting.end();
-      this.#selectionSent = false;
-      if (sent) void this.#focusDraftTitle();
-    }
-  }
-
-  #draftArrangementScope(): string {
-    const edit = this.billEdit;
-    return JSON.stringify([
-      this.orderId,
-      this.party?.id,
-      this.serviceVisit,
-      edit === null ? null : [edit.billId, edit.editorVersion, edit.draftId, edit.draftRevision],
-    ]);
-  }
-
-  #draftDragGroups(): string {
-    return JSON.stringify([
-      this.currentOrders?.revision,
-      this.groups.map(({ id, state, position }) => [id, state, position]),
-    ]);
-  }
-
-  #canDragDraft(store: WorkingOrderStore): boolean {
-    return (
-      this.isConnected &&
-      !this.tablePayFirst &&
-      store === this.#draftStore &&
-      !store.editsLocked &&
-      !store.sending &&
-      !this.busy &&
-      !this.groupCommandBusy &&
-      !this.currentOrdersUnread &&
-      (this.draftActionsAllowed ?? this.orderingAllowed)
-    );
-  }
 
   readonly #names = TillTableOrderScreen.naming(this);
 
@@ -1270,7 +1108,7 @@ export class TillTableOrderScreen extends LitElement {
         return screen.#setMenus;
       },
       get selecting() {
-        return screen.#selecting.active;
+        return screen.#controls.selecting.active;
       },
       get payPending() {
         return screen.#setMenu.payPending;
@@ -1357,12 +1195,7 @@ export class TillTableOrderScreen extends LitElement {
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
     this.#draftDishes.endStaleUndo();
     this.#sent.prepare(changed.has("changeRefusal"));
-    this.#watchDraft();
-    if (changed.has("orderId") && this.#selecting.active) this.#selecting.end();
-    this.#endSelectingIfShut();
-    this.#draftDishes.refreshKept();
-    if (this.#drag.press !== undefined && !this.#drag.current()) this.#drag.end();
-    this.#move.closeIfStale();
+    this.#controls.prepare(changed.has("orderId"));
     this.#takeOver.watchReply();
     // The gross map is filled BEFORE the total is summed from it below.
     if (changed.has("lines") || this.#pay.store === undefined) this.#lookups.rebuildGross();
@@ -1534,7 +1367,7 @@ export class TillTableOrderScreen extends LitElement {
       label: t("table.title"),
       heading: html`${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
       ${this.#topBar.selectingHeader(draft)}`,
-      top: this.#selecting.active ? nothing : this.#topBar.orderTopBar(sheetUp, columns),
+      top: this.#controls.selecting.active ? nothing : this.#topBar.orderTopBar(sheetUp, columns),
       notices: columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns),
       menu: draft === null ? undefined : (hidden) => this.#menuPane.render(draft, hidden),
       rows:
@@ -1560,7 +1393,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#headBox.inert = sheetUp;
     render(
       html`${
-        this.#selecting.active
+        this.#controls.selecting.active
           ? nothing
           : html`<till-table-warning-band
                 .tables=${this.tables}
@@ -1600,7 +1433,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderLead(): TemplateResult | typeof nothing {
     const dining = diningShown(this.dining, this.diningChoice, this.diningStart);
-    if (this.#selecting.active || dining === null) return nothing;
+    if (this.#controls.selecting.active || dining === null) return nothing;
     return html`<div class="order-lead">${diningControl(dining, this)}</div>`;
   }
 
@@ -1628,7 +1461,7 @@ export class TillTableOrderScreen extends LitElement {
           sendingWords: () => this.#sent.sendingWords(),
           onRevealAdded: this.#dock.beforeReveal,
           draftSections: () => this.#draftDishes.draftSections(draft),
-          moveDialog: () => this.#move.dialog(draft),
+          moveDialog: () => this.#controls.move.dialog(draft),
         })}
         ${this.#takeOver.panels(draft)}
         ${retainedDraftPanel(
@@ -1640,9 +1473,6 @@ export class TillTableOrderScreen extends LitElement {
       ${this.#pay.orderSummary(draft)}
     `;
   }
-
-  /** Set by Send these: when its ticked dishes leave the draft, focus goes to the order's heading. */
-  #selectionSent = false;
 
   readonly #discountsView = billDiscountsViews();
   #discounts() {
@@ -1679,21 +1509,21 @@ export class TillTableOrderScreen extends LitElement {
   readonly #undo = new DraftUndo(this);
   readonly #draftDishes = new TableOrderDraftDishes({
     host: this,
-    drag: this.#drag,
-    move: this.#move,
-    openRow: this.#openRow,
-    selected: this.#selected,
-    selecting: this.#selecting,
+    drag: this.#controls.drag,
+    move: this.#controls.move,
+    openRow: this.#controls.openRow,
+    selected: this.#controls.selected,
+    selecting: this.#controls.selecting,
     undo: this.#undo,
     allergy: () => this.#allergy()?.snapshot ?? null,
-    canDragDraft: (store) => this.#canDragDraft(store),
+    canDragDraft: (store) => this.#controls.canDragDraft(store),
     coursePrices: () => this.#setMenu.bill?.draft,
-    draftArrangementScope: () => this.#draftArrangementScope(),
-    draftOf: (store) => this.#draftOf(store),
+    draftArrangementScope: () => this.#controls.draftArrangementScope(),
+    draftOf: (store) => this.#controls.draftOf(store),
     draftStore: () => this.#draftStore,
     heldInOrder: () => this.#heldInOrder,
     onSelectionSent: () => {
-      this.#selectionSent = true;
+      this.#controls.selectionSent = true;
     },
     payOffered: () => this.#pay.payOffered(),
     readOrderSheetInsets: this.#readOrderSheetInsets,
@@ -1704,11 +1534,6 @@ export class TillTableOrderScreen extends LitElement {
     takingOver: () => this.takeOverSent !== null,
     view: () => this.view,
   });
-
-  async #focusDraftTitle(): Promise<void> {
-    await this.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>("#draft-title")?.focus();
-  }
 
   #shownBills(): PartyBill[] {
     return shownBills(this.bills);
