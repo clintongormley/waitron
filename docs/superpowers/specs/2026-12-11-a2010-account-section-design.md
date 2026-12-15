@@ -173,10 +173,13 @@ send a temporary password then force the user to change it when they log in?” 
   the sign-in form. The person enters the emailed digits in **Password**, then sets their new
   password (`d4`). The old password works until Save. After Save, they sign in with the new one and
   the authenticator code if they use one. Wrong or expired digits get the ordinary sign-in refusal.
-- **Paired till, planned:** the emailed digits go in the sign-in step (`s4`). **Forgot PIN?**
-  (“¿Has olvidado el PIN?”, `s5`) sends the digits, then asks for the new PIN twice. The owner's
-  decision on the first-time credential fields is still open. Keep **Set someone's PIN**
-  (decision 2) for setup when email cannot get through.
+- **Paired till, planned:** choose your name and enter the six digits from your invitation in the
+  sign-in step (`s4`). Set a PIN by entering it twice, then sign in with it. If you later need a
+  Dashboard password, choose **I’ve forgotten my password** on the Dashboard and keep your PIN.
+  The owner chose “PIN only (Recommended)” on 15 December at 11:03 in
+  `desk/done/20261215-0448-d-a2010-till-first-signin.md`.
+- **Forgot PIN?** (“¿Has olvidado el PIN?”, `s5`) emails the six digits, then asks you to enter
+  your new PIN twice. **Set someone's PIN** (decision 2) is available when email cannot get through.
 
 ### 7. PIN pads
 

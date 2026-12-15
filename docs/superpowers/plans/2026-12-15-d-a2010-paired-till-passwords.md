@@ -1,0 +1,23 @@
+# A2010 5b · First PIN on a paired till
+
+## Reuse search
+
+- `rg -n 'findRecoveryCode|queueAccountRecovery|replacePersonPin|setManagerPin' packages/identity/src` found the shared proof, attempt count, mail queue and first PIN write. Extend those. Reuse the Dashboard invitation across both surfaces.
+- `rg -n 'TillPinRecoveryScreen|NewPinStep|listStaffAdmittedTo|visit/staff' apps packages/identity/src` found the two sign-in rosters, the recovery steps and the shared new PIN check. Extend those entry points. Reuse the existing mail payload and paired Cloud proof from cut 4.
+
+## Current design and pieces used
+
+[Spec §6][spec] and [DESIGN.md](../../../DESIGN.md#pin-and-approval-steps-till) use the owner’s 11 December frames `s1`, `s2`, `s4` and `s5`, the 12 December square keypad and the 13 December `e1b` wrong-PIN line. The owner chose temporary passwords on 14 December and “PIN only (Recommended)” on 15 December at 11:03 (`desk/done/20261215-0448-d-a2010-till-first-signin.md`).
+
+Reuse the lock screen’s `operatorRoster` and the existing Find yourself picker. `TillPinRecoveryScreen` supplies `wt-top-bar`, `wt-initials`, `numeric-pad.ts`, `till-email-code-dots.ts`, `pin-dots.ts`, the refusal line, resend countdown and `till-new-pin-step.ts`. Design rule change: the emailed temporary password uses `s4`’s six boxes, and a refusal uses the ordinary wrong-PIN words. The new PIN steps use typed dots.
+
+## Build and prove the slice
+
+1. **Find your name.** In `till-session-routes.ts`, add an opt-in to `/api/staff` for the lock screen. Require proof of pairing and keep its existing role admission through `profile-admission.ts`. In `till-account-routes.ts`, extend the proven Find yourself picker for eligible invitees. Return only the name, id and an optional invitation marker in those paired views. Check the current device and form factor on both reads, and keep the public and other roster consumers on the existing response.
+2. **Type the six digits and choose a PIN twice.** Extend the request/check/complete calls in `till-pin-recovery-routes.ts` and `device-session-api.ts`. Check pairing, primary and roster eligibility at the request, check and Save. The main entry keeps its role checks. Find yourself only permits the normal account visit after setup. In `account-action.ts`, check invitation and active PIN-recovery proofs by purpose with the existing real or dummy PIN check. Use the same invitation attempt count as Dashboard and commit a refusal before returning `pin.invalid`. Save rechecks and spends the newest proof, verifies the invited address and activates the new PIN through the first PIN write in `staff.ts`, all in one transaction. Keep the existing PIN until a recovery Save. Check and Save issue no session. Sign in with the new PIN through the entry the person used.
+3. **Reuse the recovery view.** Add an invitation mode to `till-pin-recovery-screen.ts`. Selecting an invitee opens the emailed-digits step. Only the explicit resend queues a replacement. Keep view state and resend in the recovery screen. `till-lock-screen.ts` only chooses and closes the flow. It measures 819 lines on `bf2b6e3c5b` after the earlier layout extraction, under its 1,000-line limit. Leave the existing manager fallback and Dashboard journey available.
+4. **Send and verify mail.** Change the invitation and Forgot PIN directions in `account-email.ts` and `i18n/account-email.ts`. Invitation gives the paired-till path alongside Dashboard Password. Forgot PIN directs staff to Forgot PIN on the till. Keep the expiry, roles, privacy text and relay payload. The watcher queues the matching Cloud copy. Reuse the SMTP tests and `receipts/a2010/forgot-pin/cloud-paired-probe.mjs` for delivery and on-box redemption of both emails against the matching Cloud commit before landing. Update the English and Spanish staff and email guides and the A2010 backlog. Kitchen access and retiring the old token column are later work.
+
+Start with failing cases in `account-action.test.ts` (shared invitation attempts, one Save, superseded proof), `till-api.sign-in.test.ts` (paired rosters, normal and visit sign-in), `till-api.session-pin.test.ts` (current proof and eligibility at Save, no session on check or Save), and `till-lock-screen.test.ts` (both pickers, opening keeps the issued mail, matching PINs return to sign-in). Run the affected files, then use two Claude finish reviews and current-head CI. Send Lane P before and after pictures at 390 px and wide in English and Spanish, light and dark. Estimated additions are 240–330 production lines and 180–260 test lines.
+
+[spec]: ../specs/2026-12-11-a2010-account-section-design.md#6-emailed-temporary-passwords
