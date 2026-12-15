@@ -3,9 +3,13 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, focusFirstInvalid, printerDetail } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { readDocumentPrinter, rememberDocumentPrinter } from "../document-printer-preference.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
@@ -19,12 +23,27 @@ import { FirstListRead } from "./first-list-read.js";
 export class OrderReprintDialog extends LitElement {
   static override styles = [
     baseStyles,
-    FirstListRead.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
     css`
       p {
         margin-block: var(--wt-space-3);
+      }
+      [data-test="printers-read-error"] + wt-combobox {
+        margin-block-start: var(--wt-space-3);
+      }
+      [data-test="no-printers"] {
+        margin-block: var(--wt-space-3);
+      }
+      /* The notice shares the shape's cell, so it covers the shape and widens the window to fit. */
+      [data-test="printers-loading"] {
+        display: grid;
+      }
+      [data-test="printers-loading"] > * {
+        grid-area: 1 / 1;
+      }
+      wt-placeholder {
+        block-size: var(--wt-field-height);
       }
     `,
   ];
@@ -153,6 +172,14 @@ export class OrderReprintDialog extends LitElement {
       .catch(() => undefined);
   }
 
+  #renderLoading() {
+    const view = this.#printersRead.view;
+    return html`<div data-test="printers-loading">
+      ${view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+      ${firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)}
+    </div>`;
+  }
+
   /** After a failed read, a list an earlier read delivered stays usable: a printer gone since then
    * is refused by the print itself, under the chooser. */
   #renderPrinters() {
@@ -163,10 +190,10 @@ export class OrderReprintDialog extends LitElement {
       </p>`;
     if (printers === null || printers.length === 0) {
       if (this.readFailure) return nothing;
-      if (printers === null) return this.#printersRead.render("printers-loading");
-      return html`<div data-test="no-printers">
-        ${emptyReadMessage(t("orders.reprint.no_printers"))}
-      </div>`;
+      if (printers === null) return this.#renderLoading();
+      return html`<wt-card data-test="no-printers"
+        >${emptyReadMessage(t("orders.reprint.no_printers"))}</wt-card
+      >`;
     }
     return html`<wt-combobox
       name="printerId"

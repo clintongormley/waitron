@@ -399,11 +399,11 @@ it("keeps Print blue while its copy is being sent, even if the printers vanish m
 
 const texts = {
   "en-GB": {
-    none: "No printer is available for this document",
+    none: "No printer is available for this document.",
     refresh: "Refresh printers",
   },
   "es-ES": {
-    none: "No hay ninguna impresora disponible para este documento",
+    none: "No hay ninguna impresora disponible para este documento.",
     refresh: "Actualizar impresoras",
   },
 } as const;
@@ -710,6 +710,113 @@ it("draws grey shapes, not that there is none, when reopened after an empty list
   expect(el.shadowRoot!.textContent).not.toContain(texts["en-GB"].none);
 });
 
+const boxOf = (el: Element) => el.getBoundingClientRect();
+const windowBox = (el: OrderReprintDialog) =>
+  boxOf(el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!);
+const billLine = (el: OrderReprintDialog) => el.shadowRoot!.querySelector("wt-dialog > p")!;
+
+it("leaves the same gap under a failed load's panel as above it when the printer list stays", async () => {
+  const liveData = new LiveData();
+  const getOrderPrinters = vi
+    .fn()
+    .mockResolvedValueOnce([{ id: "printer-1", name: "Bar printer" }])
+    .mockRejectedValue({ code: "server.internal" });
+  const api = { getOrderPrinters, liveData } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-combobox")).not.toBeNull());
+  liveData.refresh();
+  await vi.waitFor(() => expect(readPanel(el)).not.toBeNull());
+  const panel = boxOf(readPanel(el)!);
+  const above = panel.top - boxOf(billLine(el)).bottom;
+  expect(above).toBeGreaterThan(0);
+  expect(boxOf(el.shadowRoot!.querySelector("wt-combobox")!).top - panel.bottom).toBeCloseTo(
+    above,
+    1,
+  );
+});
+
+it("draws one grey shape as tall as the printer field, so the window keeps its height when the read ends", async () => {
+  setLocale("en-GB");
+  let arrive!: (printers: { id: string; name: string }[]) => void;
+  const held = new Promise<{ id: string; name: string }[]>((resolve) => (arrive = resolve));
+  const api = {
+    getOrderPrinters: vi.fn().mockReturnValue(held),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
+  expect(loadingLine(el)!.querySelectorAll("wt-placeholder")).toHaveLength(1);
+  const shape = boxOf(loadingShape(el)!);
+  const loading = windowBox(el);
+  arrive([{ id: "printer-1", name: "Bar printer" }]);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-combobox")).not.toBeNull());
+  const field = el.shadowRoot!.querySelector("wt-combobox")!;
+  await field.updateComplete;
+  expect(shape.height).toBeCloseTo(boxOf(field).height, 1);
+  expect(shape.width).toBeGreaterThan(0);
+  expect(loading.height).toBeCloseTo(windowBox(el).height, 1);
+});
+
+it.each([...locales, "ca-ES"] as const)(
+  "shows the whole waiting sentence over the printer field's shape, inside the window (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const api = {
+      getOrderPrinters: vi.fn().mockReturnValue(new Promise(() => undefined)),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+      api,
+      row,
+    });
+    await vi.waitFor(() => expect(loadingShape(el)).toBeTruthy());
+    const before = windowBox(el);
+    const notice = () => loadingLine(el)!.querySelector("[data-stage=waiting]");
+    await vi.waitFor(() => expect(notice()).toBeTruthy(), { timeout: 9_000 });
+    expect(notice()!.textContent).toContain(readStateCopy(locale).waiting);
+    const sentence = document.createRange();
+    sentence.selectNodeContents(notice()!.querySelector("[role=status]")!);
+    expect(sentence.getClientRects()).toHaveLength(1);
+    const words = sentence.getBoundingClientRect();
+    const panel = boxOf(notice()!);
+    expect(words.top).toBeGreaterThan(panel.top);
+    expect(words.bottom).toBeLessThan(panel.bottom);
+    const shape = boxOf(loadingShape(el)!);
+    expect([panel.top, panel.bottom]).toEqual([shape.top, shape.bottom]);
+    expect(panel.left).toBeGreaterThan(windowBox(el).left);
+    expect(panel.right).toBeLessThan(windowBox(el).right);
+    expect(windowBox(el).height).toBeCloseTo(before.height, 1);
+  },
+  15_000,
+);
+
+it("frames the sentence that no printer is available, clear of Refresh printers", async () => {
+  const api = {
+    getOrderPrinters: vi.fn().mockResolvedValue([]),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  await vi.waitFor(() => expect(refreshButton(el)).not.toBeNull());
+  const sentence = el.shadowRoot!.querySelector(".empty-read-message")!;
+  const card = sentence.closest("wt-card");
+  expect(card).not.toBeNull();
+  await card!.updateComplete;
+  const frame = card!.shadowRoot!.querySelector(".card")!;
+  expect(getComputedStyle(frame).borderTopWidth).toBe("1px");
+  const gap = boxOf(frame).top - boxOf(billLine(el)).bottom;
+  expect(gap).toBeGreaterThan(0);
+  expect(boxOf(refreshButton(el)!).top - boxOf(frame).bottom).toBeCloseTo(gap, 1);
+});
+
 describe("printing a full invoice", () => {
   const printNotice = (el: OrderReprintDialog) => {
     const queued = vi.fn<(message: string) => void>();
@@ -867,7 +974,7 @@ describe("printing a full invoice", () => {
     api.getOrder.mockResolvedValue(invoiceDetail([OFFICE_PRINTER], null));
     api.liveData.refresh();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain("No printer is available for this document"),
+      expect(el.shadowRoot!.textContent).toContain("No printer is available for this document."),
     );
     expect(chooser(el)).toBeNull();
   });
@@ -1099,7 +1206,7 @@ describe("printing a full invoice", () => {
     expect(el.shadowRoot!.textContent).not.toContain(
       "Your previous printer is no longer available",
     );
-    expect(el.shadowRoot!.textContent).not.toContain("No printer is available for this document");
+    expect(el.shadowRoot!.textContent).not.toContain("No printer is available for this document.");
     expect(el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading")).toBe(
       "Print the invoice",
     );
@@ -1189,9 +1296,9 @@ describe("printing a full invoice", () => {
   );
 
   it.each([
-    ["en-GB", null, "No printer is available for this document"],
-    ["en-GB", "sent", "No printer is available for this document"],
-    ["es-ES", "failed", "No hay ninguna impresora disponible para este documento"],
+    ["en-GB", null, "No printer is available for this document."],
+    ["en-GB", "sent", "No printer is available for this document."],
+    ["es-ES", "failed", "No hay ninguna impresora disponible para este documento."],
   ] as const)(
     "says no printer is available for the document when no delivery is on its way (%s, current %s)",
     async (locale, current, words) => {

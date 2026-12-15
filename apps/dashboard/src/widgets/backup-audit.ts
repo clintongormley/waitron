@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, ChangeObserver, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -300,7 +301,7 @@ export class BackupAudit extends LitElement {
                       </li>`,
                   )}
                 </ul>
-                ${audit.backupMatches.length + audit.backupUnmatched.length === 0 ? emptyReadMessage(t("payments.backup.empty")) : nothing}
+                ${audit.backupMatches.length + audit.backupUnmatched.length === 0 ? html`<wt-card>${emptyReadMessage(t("payments.backup.empty"))}</wt-card>` : nothing}
               `,
             )
           : this.readFailure

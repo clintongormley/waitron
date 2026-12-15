@@ -273,6 +273,37 @@ it("keeps a failed read visible and lets the manager retry", async () => {
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 
+it.each(["light", "dark"] as const)(
+  "frames the sentence for a day with no payments like the empty paired-reader list above it (%s)",
+  async (theme) => {
+    const empty = {
+      ...result,
+      pairedAudit: { complete: true, matched: 0, toCheck: 0, rows: [] },
+      backupMatches: [],
+      backupUnmatched: [],
+    };
+    const { el } = await mountWidget<LitElement>(
+      "dashboard-backup-audit",
+      { api: { getBackupAudit: async () => empty } } as never,
+      theme,
+    );
+    await expect.poll(() => el.shadowRoot!.querySelector(".empty-read-message")).toBeTruthy();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const neighbour = () => table.shadowRoot!.querySelector(".empty");
+    await expect.poll(neighbour).toBeTruthy();
+    const card = el.shadowRoot!.querySelector(".empty-read-message")!.closest("wt-card");
+    expect(card).not.toBeNull();
+    const frame = card!.shadowRoot!.querySelector(".card")!;
+    const drawn = (of: Element) => {
+      const { borderTopWidth, borderTopStyle, borderTopColor, backgroundColor } =
+        getComputedStyle(of);
+      const { left, width } = of.getBoundingClientRect();
+      return { borderTopWidth, borderTopStyle, borderTopColor, backgroundColor, left, width };
+    };
+    expect(drawn(frame)).toEqual(drawn(neighbour()!));
+  },
+);
+
 it("draws grey shapes until the day's comparison is read, also after picking another day that follows a failed one", async () => {
   let fail!: (error: unknown) => void;
   const getBackupAudit = vi
