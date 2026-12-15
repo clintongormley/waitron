@@ -1362,7 +1362,7 @@ export class TillBillPayDialog extends LitElement {
       this.balance === null && this.#shownRefusal?.code !== "zero_close.unread"
         ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>`
         : nothing;
-    const foot = this.#messages.fullScreenFeedback(errors, this.#late, {
+    const feedback = this.#messages.fullScreenFeedback(this.#late, {
       way: !reviewingAmount,
       tip: this.quietTip && (!this.#itemsOnScreen || reviewItems),
     });
@@ -1380,7 +1380,7 @@ export class TillBillPayDialog extends LitElement {
         close: () => this.#backFromChild("items"),
         body: html`<p class="items-question">${t("bill_pay.items_question")}</p>
           ${reading} ${this.#notices(this.#held())} ${this.#wayFields(errors, itemsUnpriced)}`,
-        actions: html`<wt-form-actions .error=${foot.error} ?message-as-line=${foot.line}
+        actions: html`<wt-form-actions .error=${feedback}
             >${recoveryLink(this.#shownRefusal)}</wt-form-actions
           >${itemsContinue(pickedCount, base, this.busy || !quoted, () => {
             if (this.busy || this.#openingQuote() !== quote || !quoted) return;
@@ -1488,7 +1488,7 @@ export class TillBillPayDialog extends LitElement {
       ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
       ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
-      actions: html`<wt-form-actions .error=${foot.error} ?message-as-line=${foot.line}
+      actions: html`<wt-form-actions .error=${feedback}
           >${recoveryLink(this.#shownRefusal)}</wt-form-actions
         >
         ${quietTenderActions(amount, this.busy, this.#landscape.matches, {

@@ -32,7 +32,7 @@ export const catalanPay = {
   "bill.pay_with_bill_payments": "Ja s’ha pagat una part del compte.",
   "bill_pay.amount": "Import",
   "bill_pay.amount_add_tip": "Afegeix una propina",
-  "bill_pay.amount_invalid": "Introdueix un import superior a zero, com ara 20 o 20,50",
+  "bill_pay.amount_invalid": "Introdueix un import superior a zero, com ara 20 o 20,50.",
   "bill_pay.amount_part_payment": "Pagament parcial",
   "bill_pay.amount_question": "Quant paga aquest comensal?",
   "bill_pay.amount_remainder": "Pendent després d’aquest pagament",
@@ -136,7 +136,7 @@ export const catalanPay = {
   "bill_pay.payment_ticket": "{kind} {number}, {date}: {total}",
   "bill_pay.payments": "Pagaments del compte",
   "bill_pay.people": "Persones que encara han de pagar",
-  "bill_pay.people_invalid": "Introdueix un nombre enter de persones, com a mínim 1",
+  "bill_pay.people_invalid": "Introdueix un nombre enter de persones, com a mínim 1.",
   "bill_pay.quiet_amount": "Per pagar",
   "bill_pay.quiet_breakdown": "Compte {amount} + propina {tip}",
   "bill_pay.quiet_breakdown_share": "Part {amount} + propina {tip}",
@@ -537,7 +537,7 @@ export const valencianPay = {
   "meal_end.unserved_full_invoice":
     "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
   "bill_pay.amount_add_tip": "Afig una propina",
-  "bill_pay.amount_invalid": "Introduïx un import superior a zero, com ara 20 o 20,50",
+  "bill_pay.amount_invalid": "Introduïx un import superior a zero, com ara 20 o 20,50.",
   "bill_pay.amount_question": "Quant paga este comensal?",
   "bill_pay.amount_remainder": "Pendent després d’este pagament",
   "bill_pay.balance": "Este compte",
@@ -565,7 +565,7 @@ export const valencianPay = {
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
   "bill_pay.unconfirmed": "No s’ha pogut confirmar el pagament. És possible que s’haja fet.",
-  "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1",
+  "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1.",
   "bill_pay.receipt_for_amount": "Tiquet d’este import",
   "bill_pay.reader_not_held":
     "El dispositiu ja no té eixe lector. No s’ha fet cap cobrament amb targeta.",

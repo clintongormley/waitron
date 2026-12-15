@@ -210,6 +210,7 @@ it.each([
     { identifierType: "passport", taxId: "X1" },
     labels.documentCountryRequired,
   ],
+  ["identifierCountryCode", { identifierType: "passport" }, labels.documentCountryRequired],
   ["locality", { locality: "Madrid, Centro" }, labels.localityComma],
   ["province", { province: "Balears, Illes" }, labels.provinceComma],
   ["email", { delivery: "email", email: "ana" }, labels.emailInvalid],

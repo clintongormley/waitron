@@ -1,5 +1,4 @@
-import { bottomMessage } from "@waitron/ui";
-import { invalidFieldsMessage, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { PayWay } from "./bill-pay-dialog.js";
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
@@ -45,7 +44,7 @@ export class PayMessages {
     return errors;
   }
 
-  bottom(refusalHasVisibleField = this.field() !== null): string {
+  bottom(refusalHasVisibleField = false): string {
     const { refusal } = this.#facts();
     if (refusal === null || refusalHasVisibleField) return "";
     const field = this.field();
@@ -56,32 +55,24 @@ export class PayMessages {
     const field = this.field();
     if (field === "tendered") return this.bottom(entryFields);
     if (field === "cardTip") return this.bottom(entryFields && tipsEnabled);
-    return this.bottom();
+    return this.bottom(field !== null);
   }
 
-  fullScreenFeedback(
-    errors: ReadonlyMap<Field, string>,
-    lateRefusal: string,
-    shown: { way: boolean; tip: boolean },
-  ) {
+  fullScreenFeedback(lateRefusal: string, shown: { way: boolean; tip: boolean }): string {
     const { way, splitsOnScreen } = this.#facts();
-    const wayField = wayFields[way];
-    const fields: Field[] = [];
-    if (shown.way && wayField !== undefined && (wayField !== "people" || !splitsOnScreen))
-      fields.push(wayField);
-    if (shown.tip) fields.push("cardTip");
-
-    const summary = invalidFieldsMessage(fields.filter((field) => errors.has(field)).length);
-    const refused = this.field();
-    const message = this.bottom(refused !== null && fields.includes(refused)) || lateRefusal;
-    return { error: bottomMessage(summary, message), line: summary !== "" };
+    const field = this.field();
+    const visible =
+      field === "cardTip"
+        ? shown.tip
+        : shown.way && field === wayFields[way] && (field !== "people" || !splitsOnScreen);
+    return this.bottom(visible) || lateRefusal;
   }
 
   /** The confirmation's foot line, with the owner's words for a manager once Check again has left
    * the card payment unsettled. */
   confirmation(): string {
     const pressed = this.#facts().refusal?.checkedAgain === true;
-    return orManagerFinalises(this.bottom(false), pressed ? "pressed" : null);
+    return orManagerFinalises(this.bottom(), pressed ? "pressed" : null);
   }
 
   /** Cash shows only its own field, so any other refusal stays above the foot, in Cash's words for

@@ -17,7 +17,7 @@ import {
   tokenColour,
 } from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { currentLocale, fill, invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { rememberOtherCardMachine } from "../state/local-storage.js";
 import "./bill-pay-dialog.js";
@@ -394,7 +394,7 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
   const tip = field(el, "cardTip")!;
   expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
   expect(tip.error).toBe(t("bill_pay.tip_invalid"));
-  expect(actions(el).error).toBe(invalidFieldsMessage(1));
+  expect(actions(el).error).toBe("");
   expect(tip.error).toMatch(/\.$/);
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
   expect(button(el, "[data-quiet-pay-tip]").disabled).toBe(true);
@@ -439,6 +439,11 @@ it("takes the tip chosen in Pay to Other card machine and keeps it after a decli
   expect(amount()).toBe(money("130.00"));
   expect(text(root(el).querySelector('[slot="breakdown"]'))).toContain(money("10.00"));
   expect(field(el, "cardTip")).toBeNull();
+  el.refusal = { code: "management.request_invalid", field: "addedTip" };
+  await el.updateComplete;
+  expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
+  el.refusal = null;
+  await el.updateComplete;
   await click(el, "[data-other-card-declined]");
   expect(amount()).toBe(money("130.00"));
 });
@@ -1587,6 +1592,7 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     await click(el, "[data-pay-continue]");
     expect(asked).toEqual([]);
     expect(text(people.nextElementSibling)).toBe(t("bill_pay.people_invalid"));
+    expect(text(people.nextElementSibling)).toMatch(/\.$/);
     await expect.poll(() => people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
     expect(people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
@@ -1627,6 +1633,7 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     const el = await mount({ way: "contribution", amount: "25" });
     await type(el, "amount", "0");
     expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+    expect(field(el, "amount")!.error).toMatch(/\.$/);
 
     el.balance = balanceOf({ workingOrderId: "wo-next" });
     el.amount = "";
