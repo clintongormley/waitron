@@ -185,8 +185,8 @@ The box and Cloud use these directions for the till:
 
 | Email | English | Spanish |
 | --- | --- | --- |
-| Invitation, alongside the Dashboard Password directions | On a paired till, choose your name, enter the six digits and set your PIN. | En una caja vinculada, elige tu nombre, introduce los seis dígitos y configura tu PIN. |
-| Forgot PIN | On the till, use “Forgot PIN?” to enter these six digits. | En la caja, usa «¿Has olvidado el PIN?» para introducir estos seis dígitos. |
+| Invitation, alongside the Dashboard Password directions | Enter these six digits on your till. | Introduce estos seis dígitos en tu caja. |
+| Forgot PIN | Use these six digits in 'Forgot PIN?' on your till. | Usa estos seis dígitos en «¿Has olvidado el PIN?» en tu caja. |
 
 ### 7. PIN pads
 
