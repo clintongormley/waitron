@@ -460,6 +460,29 @@ describe("disposable server routing", () => {
     expect(shard.needs).toBe("choose");
     expect(choose["runs-on"]).toBe("ubuntu-latest");
     expect(choose["timeout-minutes"]).toBe(2);
+    const place = choose.steps.find((step) => step.id === "place");
+    const context = routingContext();
+    expect(runInNewContext(place.if, context)).toBe(true);
+    context.vars.DISPOSABLE_TESTS_HEAD = "other";
+    expect(runInNewContext(place.if, context)).toBe(false);
+    context.vars.DISPOSABLE_TESTS_HEAD = context.github.sha;
+    expect(runInNewContext(place.if, context)).toBe(true);
+    context.vars.DISPOSABLE_TESTS_MODE = "hosted";
+    expect(runInNewContext(place.if, context)).toBe(false);
+    for (const [outcome, route] of [
+      ["success", "server"],
+      ["failure", "hosted"],
+      ["skipped", "hosted"],
+    ]) {
+      const steps = { place: { outcome, outputs: { server_route: "server" } } };
+      expect(expressionValue(choose.outputs.route, { steps })).toBe(route);
+    }
+    for (const step of shard.steps.filter((step) => step.uses?.startsWith("actions/setup-node"))) {
+      expect(expressionValue(step.with.cache, { runner: { environment: "self-hosted" } })).toBe("");
+      expect(expressionValue(step.with.cache, { runner: { environment: "github-hosted" } })).toBe(
+        "pnpm",
+      );
+    }
     for (const job of [choose, shard])
       expect(job.concurrency).toMatchObject({ queue: "max", "cancel-in-progress": false });
     const groups = root.select.steps.find((step) => step.id === "groups");
@@ -489,7 +512,7 @@ describe("disposable server routing", () => {
       context.inputs = { ...inputs, groups: expressionValue(inputs.groups, context) };
       expect(expressionValue(call.strategy["max-parallel"], context)).toBe(released);
       const numbers = expressionValue(call.strategy.matrix.shard, context);
-      expect(numbers).toHaveLength(count);
+      expect(numbers).toEqual(Array.from({ length: count }, (_, i) => i + 1));
       for (const number of numbers) {
         context.matrix.shard = number;
         context.strategy = { "job-total": count };

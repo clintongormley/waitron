@@ -1270,7 +1270,8 @@ the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
 For db, Shared, ui-core and ui mutation packing, use their
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
-A2061 owns the UI mutation score gap.
+For A2069, check the first [nightly run using both pools](developers/ci-and-gates.md#mutation-testing-runs-nightly-at-0500-utc)
+for all 109 shard reports and three scores. A2061 owns the UI mutation score gap.
 
 
 For browser storage checks, inspect the operation's own entry and every write, comparing complete

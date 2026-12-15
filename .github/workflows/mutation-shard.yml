@@ -37,7 +37,7 @@ jobs:
       queue: max
       cancel-in-progress: false
     outputs:
-      route: hosted
+      route: ${{ steps.place.outcome == 'success' && steps.place.outputs.server_route || 'hosted' }}
     steps:
       - id: place
         if: github.run_attempt == 1 && vars.DISPOSABLE_TESTS_MODE == 'server' && (vars.DISPOSABLE_TESTS_HEAD == '' || vars.DISPOSABLE_TESTS_HEAD == github.sha)
