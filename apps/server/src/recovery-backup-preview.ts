@@ -23,6 +23,7 @@ import {
   type ValidatedArtifact,
 } from "./restore.js";
 import { prepareStreamRestore, type PrepareStreamDeps } from "./restore-stream.js";
+import { restoreHandover } from "./restore-handover.js";
 import "./errors.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { readModuleRecoveryEvidence } from "./backup-sources.js";
@@ -32,6 +33,7 @@ import {
 } from "./recovery-fiscal-selection.js";
 
 export interface RecoveryBackupPreview {
+  readonly successorNodeId?: string | null;
   readonly moduleEvidence?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly fiscalSelection?: RecoveryFiscalSelection;
   readonly sourceId: string;
@@ -50,7 +52,10 @@ export interface RecoveryBackupPreview {
 export async function readRecoveryCopyPreview(
   copy: ValidatedArtifact,
   sourceId: string,
-  deps: Pick<ValidationDeps, "modules" | "migrationsRoot">,
+  deps: Pick<ValidationDeps, "modules" | "migrationsRoot"> & {
+    stateDir?: string;
+    venueDir?: string;
+  },
 ): Promise<RecoveryBackupPreview> {
   await assertArchiveNotAhead(copy, deps);
   const node = await readArtifactNode(copy);
@@ -106,6 +111,9 @@ export async function readRecoveryCopyPreview(
       createdAt: copy.manifest.createdAt,
       environment: copy.manifest.environment,
       nodeId: node.nodeId,
+      ...(deps.stateDir &&
+        deps.venueDir &&
+        (await restoreHandover({ stateDir: deps.stateDir, venueDir: deps.venueDir }, node.nodeId))),
       nodeRecoveryKeyName: (await readCurrentMasterKey(store.venue))?.name ?? null,
       taxpayer: { legalName: taxpayer.legalName, taxId: taxpayer.taxId },
       venueName: venue.name,
@@ -116,7 +124,7 @@ export async function readRecoveryCopyPreview(
 }
 
 export async function previewRecoveryArchive(
-  deps: CopyTargeted<ValidationDeps> | CopyTargeted<ValidationFileDeps>,
+  deps: (CopyTargeted<ValidationDeps> | CopyTargeted<ValidationFileDeps>) & { venueDir?: string },
 ): Promise<RecoveryBackupPreview> {
   const copy =
     "artifactPath" in deps ? await validateArtifactFile(deps) : await validateArtifact(deps);
@@ -128,7 +136,7 @@ export async function previewRecoveryArchive(
 }
 
 export async function previewRecoveryStream(
-  deps: PrepareStreamDeps & CopyTargeted<EntryValidationDeps>,
+  deps: PrepareStreamDeps & CopyTargeted<EntryValidationDeps> & { venueDir?: string },
 ): Promise<RecoveryBackupPreview> {
   const prepared = await prepareStreamRestore({ ...deps, readLastWrite: true });
   try {

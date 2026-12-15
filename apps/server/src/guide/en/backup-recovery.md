@@ -26,6 +26,8 @@ If the restore command is interrupted, run it again before starting the service.
 
 Before adding `--confirm-old-box-gone`, make sure the replacement is off. A running replacement with no recent uploads to your backup location can pass the restore check.
 
+If you only have a backup from before the handover, you lose all later work. When this box can still read a record of the handover, setup asks you to confirm that the replacement is switched off for good. That record can remain after a restore, so you may be asked again. On the command line, you need both a recovery operation authorised with the master key and `--confirm-successor-gone`. A new or reset disk may have no record of the handover.
+
 The replacement’s backup leaves out sales this box made between the replacement taking over and this box stopping. After you restore here, those sales survive only in the old database copy that Waitron sets aside. Keep that copy if this box might have taken sales during that time. Discarding the set-aside copy deletes them.
 
 ## When first setup was interrupted {#interrupted-setup}

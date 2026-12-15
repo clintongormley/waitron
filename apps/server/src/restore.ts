@@ -12,6 +12,7 @@ import {
 } from "@waitron/store";
 
 import { assertVenueFirstSetupAllowed, isFirstSetupHostPath } from "@waitron/provisioning";
+import { requireSuccessorGone } from "./restore-handover.js";
 import { lstatSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { access, copyFile, lstat, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
@@ -117,8 +118,6 @@ const IDENTITY_KEYS = ["WAITRON_NODE_ID"] as const;
 /** Where the incoming database sits while it is still incoming — same directory, so the rename is atomic. */
 export { INCOMING_SUFFIX } from "@waitron/store";
 
-/** `RestoreDeps` has no seam for {@link restoreDatabase}: a fake would hide the two failures named
- * in its own comment. */
 export interface RestoreDeps extends ValidationDeps {
   readonly snapshotVerification?: SnapshotRecoveryVerification;
   readonly snapshotRequestKey?: string;
@@ -136,6 +135,7 @@ export interface RestoreDeps extends ValidationDeps {
   readonly migrate?: typeof applyMigrations;
   /** Holds the venue folder for the whole write. Default {@link lockRestoreTarget}. */
   readonly lockVenue?: (directory: string) => Promise<VenueLock>;
+  readonly successorGone?: boolean;
   readonly rebuildSource?: RebuildSource;
   readonly recordFirstStart?: (source: RebuildSource) => Promise<void>;
   readonly clearFirstStart?: () => Promise<void>;
@@ -514,12 +514,6 @@ async function placeValidated(
     });
 }
 
-/**
- * Writes a validated artifact ({@link placeValidated}) holding the venue folder, so a restore
- * started while another process holds the folder is refused `provisioning.database_in_use` before
- * it changes the venue folder, the box's identity or its secrets. The hook's own open and the
- * migrate inside share the hold.
- */
 export async function writeValidated(
   validated: ValidatedArtifact,
   deps: PlacementDeps,
@@ -532,10 +526,15 @@ export async function writeValidated(
     await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
     await assertArchiveNotAhead(validated, deps);
     const check = deps.withModuleOperations?.checkBeforePlacement;
+    if (!deps.skipSecrets)
+      await requireSuccessorGone(
+        deps,
+        readArtifactIdentity(validated.secretEntries).node.nodeId,
+        deps.successorGone === true && check !== undefined,
+      );
     if (!deps.skipSecrets && check !== undefined) {
-      let directory = deps.venueDir;
-      admissionDirectory = await mkdtemp(join(deps.stagingDir, RESTORE_ADMISSION_PREFIX));
-      directory = admissionDirectory;
+      const directory = await mkdtemp(join(deps.stagingDir, RESTORE_ADMISSION_PREFIX));
+      admissionDirectory = directory;
       admitted = {
         ...validated,
         databasePath: await copyStagedCopy(validated, directory),

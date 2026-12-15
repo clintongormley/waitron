@@ -48,12 +48,14 @@ import { packArchive, unpackArchive, type ArchiveEntry } from "./backup-archive.
 import type { DeploymentEnvironment } from "./config.js";
 import type { RestoreTarget } from "./restore-gate.js";
 import { syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
+import { requireSuccessorGone } from "./restore-handover.js";
 import type { Logger } from "./logger.js";
 import { ALL_MODULES } from "./modules.js";
 import type { ModuleOperationHost } from "@waitron/module";
 import { RESTORE_ENTRY_PREFIX, RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
 import { MAX_MASTER_KEY_BYTES } from "./setup-request-fields.js";
 import {
+  readArtifactIdentity,
   assertArchiveNotAhead,
   lockRestoreTarget,
   INCOMING_SUFFIX,
@@ -418,6 +420,7 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
 export async function stageStreamRestore(
   deps: PrepareStreamDeps &
     CopyTargeted<Omit<EntryValidationDeps, "skipSecrets">> & {
+      venueDir?: string;
       /** The tax id the owner confirmed; null until they have seen one. */
       venueConfirmed: string | null;
       selectedSourceId?: string;
@@ -453,6 +456,12 @@ export async function stageStreamRestore(
           deps,
         );
         try {
+          if (deps.venueDir !== undefined)
+            await requireSuccessorGone(
+              { ...deps, venueDir: deps.venueDir },
+              readArtifactIdentity(validated.secretEntries).node.nodeId,
+              request.recoveryContext?.successorGone === true,
+            );
           const checks = await readStagingChecks(validated.databasePath);
           deps.signal?.throwIfAborted();
           const diskRoot = await deps.enrolRestoreDiskKey?.(validated);
@@ -715,6 +724,7 @@ async function runHeld(
     }
   }
   const common = {
+    successorGone: context?.successorGone,
     useStagedDiskRoot: !marker.managedCloud,
     venueDir: deps.venueDir,
     stateDir: deps.stateDir,
@@ -859,7 +869,7 @@ export async function validateArchiveForStaging(
   candidate: ArchiveRequest<RestoreTarget>,
   deps: Pick<ValidationDeps, "stateDir" | "migrationsRoot" | "modules"> &
     Omit<Parameters<typeof refuseIfArchiveSourceLive>[0], "validated"> &
-    Pick<PlacementDeps, "enrolRestoreDiskKey">,
+    Pick<PlacementDeps, "enrolRestoreDiskKey"> & { venueDir?: string },
   authority: Buffer | undefined,
 ): Promise<StagingChecks & { environment: DeploymentEnvironment }> {
   const validation = {
@@ -885,6 +895,12 @@ export async function validateArchiveForStaging(
     await assertArchiveNotAhead(validated, deps);
     await refuseIfArchiveSourceLive({ ...deps, validated });
     const checks = await readStagingChecks(validated.databasePath, authority);
+    if (deps.venueDir !== undefined)
+      await requireSuccessorGone(
+        { ...deps, venueDir: deps.venueDir },
+        readArtifactIdentity(validated.secretEntries).node.nodeId,
+        candidate.recoveryContext?.successorGone === true,
+      );
     if (candidate.kind === "archive-file") candidate.signal?.throwIfAborted();
     const diskRoot = candidate.managedCloud
       ? undefined

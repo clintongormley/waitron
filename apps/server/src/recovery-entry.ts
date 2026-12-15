@@ -3,7 +3,10 @@ import { assertNoStartAgainDeletion, createFirstSetupCoordinator } from "@waitro
 import type { ModuleOperationHost, WaitronModule } from "@waitron/module";
 import { readRecoveryCopyPreview } from "./recovery-backup-preview.js";
 import { createSelectedRecoveryPreparation } from "./recovery-preparation.js";
-import type { RecoveryOperationInput } from "./recovery-module-operation.js";
+import {
+  createRecoveryRestoreRunner,
+  type RecoveryOperationInput,
+} from "./recovery-module-operation.js";
 import {
   readArtifactNode,
   type RestoreOperationRunner,
@@ -16,13 +19,16 @@ export interface RecoveryEntryContext {
   readonly selectedSourceId: string;
   readonly oldBoxGone: boolean;
   readonly soleRecovery: boolean;
+  readonly successorGone?: boolean;
 }
 
 export function parseRecoveryEntryContext(value: unknown): RecoveryEntryContext | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const context = value as Record<string, unknown>;
+  const hasSuccessorAnswer = Object.hasOwn(context, "successorGone");
   if (
-    Object.keys(context).length !== 3 ||
+    Object.keys(context).length !== (hasSuccessorAnswer ? 4 : 3) ||
+    (hasSuccessorAnswer && typeof context.successorGone !== "boolean") ||
     !Object.hasOwn(context, "selectedSourceId") ||
     !Object.hasOwn(context, "oldBoxGone") ||
     !Object.hasOwn(context, "soleRecovery") ||
@@ -37,6 +43,7 @@ export function parseRecoveryEntryContext(value: unknown): RecoveryEntryContext 
     selectedSourceId: context.selectedSourceId,
     oldBoxGone: context.oldBoxGone,
     soleRecovery: context.soleRecovery,
+    ...(hasSuccessorAnswer && { successorGone: context.successorGone === true }),
   };
 }
 
@@ -57,6 +64,16 @@ export async function createRecoveryEntryRunner(options: {
   await assertNoStartAgainDeletion(options.venueDir);
   const { operation, copy, context } = options;
   const preview = await readRecoveryCopyPreview(copy, context.selectedSourceId, options);
+  // A manual recovery has no module to resume. Its supplied operation still authenticates
+  // against the selected database before placement.
+  if (
+    preview.fiscalSelection === undefined &&
+    context.successorGone &&
+    context.oldBoxGone &&
+    context.soleRecovery &&
+    operation.binding.sourceId === copy.sourceId
+  )
+    return createRecoveryRestoreRunner(options.modules, operation, options.secret);
   const selected = { ...preview, activationSourceId: copy.sourceId };
   const node = await readArtifactNode(copy);
   const service = createSelectedRecoveryPreparation({

@@ -1378,12 +1378,12 @@ async function bootServer(
         : { wall: () => testClock.wall(), monotonic: () => testClock.monotonic() }),
     });
     setupClockSet = setupClock;
+    const recoveryRoots = { stateDir: config.stateDir, venueDir: config.venueDir };
     const recoveryPreparation = createSetupRecoveryPreparation({
       testClock: seams.testClock,
       setBoxClock: setupClock,
       timeServiceSynchronised,
-      stateDir: config.stateDir,
-      venueDir: config.venueDir,
+      ...recoveryRoots,
       stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
       migrationsRoot: config.migrationsRoot,
       // Recovery configures its own host; first setup's instances are already bound.
@@ -1467,7 +1467,7 @@ async function bootServer(
         previewRestore: (request) =>
           previewRecoveryArchive({
             ...request,
-            stateDir: config.stateDir,
+            ...recoveryRoots,
             stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
             migrationsRoot: config.migrationsRoot,
             modules: availableModules,
@@ -1481,7 +1481,7 @@ async function bootServer(
                     previewRecoveryArchive({
                       ...request,
                       masterKey,
-                      stateDir: config.stateDir,
+                      ...recoveryRoots,
                       stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
                       migrationsRoot: config.migrationsRoot,
                       modules: availableModules,
@@ -1491,7 +1491,7 @@ async function bootServer(
         previewBucketRestore: async (source, signal) =>
           previewRecoveryStream({
             ...source,
-            stateDir: config.stateDir,
+            ...recoveryRoots,
             stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
             migrationsRoot: config.migrationsRoot,
             modules: availableModules,
@@ -1506,7 +1506,7 @@ async function bootServer(
             validateArchiveForStaging(
               candidate,
               {
-                stateDir: config.stateDir,
+                ...recoveryRoots,
                 migrationsRoot: config.migrationsRoot,
                 modules: availableModules,
                 oldBoxGone,
@@ -1521,7 +1521,7 @@ async function bootServer(
         stageBucketRestore: async (input, signal) =>
           stageStreamRestore({
             ...input,
-            stateDir: config.stateDir,
+            ...recoveryRoots,
             stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
             migrationsRoot: config.migrationsRoot,
             modules: availableModules,

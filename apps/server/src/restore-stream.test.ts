@@ -47,6 +47,7 @@ import {
   restoreFromStream,
   type PrepareStreamDeps,
 } from "./restore-stream.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
 import { runRestore } from "./restore-command.js";
 import { runStagedRestore, stageStreamRestore } from "./restore-request.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
@@ -1874,6 +1875,15 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
       JSON.parse(await readFile(join(deps.stateDir, "flows/restore/record.json"), "utf8")).request,
     ).toEqual({ version: 1, environment: "preproduction", kind: "stream" });
     expect((await leftovers(deps.stateDir)).sort()).toEqual(STAGED);
+  });
+
+  it("does not stage a stream without the replacement confirmation", async () => {
+    const deps = await stageDeps();
+    await writeRelinquishmentMark(deps.stateDir, T.nodeId);
+    await expect(
+      stageStreamRestore({ ...deps, venueDir: join(deps.stateDir, "venue") }),
+    ).rejects.toMatchObject({ code: "restore.successor_unconfirmed" });
+    expect(await leftovers(deps.stateDir)).toEqual([]);
   });
 
   it("shows whose copy it is and stages nothing until the owner names its tax id", async () => {

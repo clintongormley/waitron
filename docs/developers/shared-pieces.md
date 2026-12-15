@@ -169,6 +169,8 @@ see [Primitives](design-system.md#primitives).
 
 ## Confirmations and recovery
 
+- Setup’s restore pages use [`oldBoxQuestion`](../../apps/setup/src/screens/old-box-question.ts) for the old box and separately for the box that took over. Each has its own required tick.
+
 - `wt-box-time-dialog` draws **Check the time** in the till, during a restore and when Setup asks you to compare two clocks. It shows two readings and asks Yes/No when they agree or which clock is right when they differ. The app supplies the readings and agreement decision and handles the answer. On restore, a timeout leaves the clock choices available with the refusal. [Source](../../packages/ui/src/components/wt-box-time-dialog.ts)
 
 - `wt-delete-dialog` explains what deleting an item affects, shows any choices and lets the screen keep Delete disabled when a choice or refusal blocks it, or replace the refusal list with its own words and Try again. A failed preview uses the shared panel in the dialog body. Its Try again asks for the preview again while Cancel stays in the footer. Set `nameInHeading` to name the item in the question. It draws its `irreversible` sentence bold, and an optional `note` draws any other closing line plain, just before it. A close-only refusal can name a primary action with `blockedPrimary`, while the safe button gets focus. Use `confirmDescription` to give the native Delete button the same explanation that appears beside an unfinished choice. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)

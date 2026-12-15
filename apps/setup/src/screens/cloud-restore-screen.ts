@@ -21,7 +21,7 @@ import type { ApiError } from "../api/client.js";
 import { SetupApi } from "../api/client.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
-import type { CloudRecoveryView } from "../api/client.js";
+import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
 import { errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
@@ -213,7 +213,8 @@ export class SetupCloudRestoreScreen extends LitElement {
       !this.acknowledged ||
       this.masterKey === "" ||
       this.recoveryInvalid ||
-      (oldBoxCounts && this.#oldBoxUnanswered)
+      (oldBoxCounts && this.#oldBoxUnanswered) ||
+      this.#oldBoxPrompt.successorInvalid
     );
   }
 
@@ -258,7 +259,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     return credentials
       ? {
           action: "restore",
-          ...credentials,
+          ...this.#oldBoxPrompt.credentials(credentials),
           pointId: this.view!.point!.id,
           masterKey: this.masterKey,
           oldBoxGone: this.#askingOldBox && this.oldBoxGone,
@@ -297,6 +298,7 @@ export class SetupCloudRestoreScreen extends LitElement {
               keyError,
               acknowledgeInvalid,
               refused === "oldBoxGone" || this.#oldBoxMarked,
+              this.#oldBoxPrompt.successorInvalid,
               refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
             ].filter(Boolean).length + this.recoveryInvalidCount,
           )
@@ -434,8 +436,12 @@ export class SetupCloudRestoreScreen extends LitElement {
                             this.reviewNeeded = event.detail.needed;
                           }}
                           @recovery-preview=${(
-                            event: CustomEvent<{ preview?: unknown; reviewing: boolean }>,
+                            event: CustomEvent<{
+                              preview?: RecoveryBackupPreview;
+                              reviewing: boolean;
+                            }>,
                           ) => {
+                            this.#oldBoxPrompt.review(event.detail.preview);
                             this.reviewing = event.detail.reviewing;
                             if (event.detail.preview !== undefined) this.reviewed = true;
                           }}
@@ -484,6 +490,7 @@ export class SetupCloudRestoreScreen extends LitElement {
                             if (this.invalidField === "oldBoxGone") this.feedback.dismiss("field");
                           },
                         })}
+                        ${this.#oldBoxPrompt.successorQuestion(() => this.requestUpdate())}
                       `
                     : nothing
                 }

@@ -201,6 +201,10 @@ export const startEn = {
   "admin.back": "Back",
   "admin.next": "Next",
 
+  "successor.heading": "Another box may have taken over",
+  "successor.reason": "This box recorded a handover. Restoring this backup loses all later work.",
+  "successor.gone": "The replacement box{id} is switched off for good.",
+  "successor.problem": "Confirm that the replacement box is switched off for good.",
   "old_box.heading": "The old box may still be working",
   "old_box.problem": "Confirm that the old box is switched off for good.",
   "old_box.wrote_at": "The old box wrote to its backup location at {time}.",
@@ -429,6 +433,11 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.back": "Volver",
   "admin.next": "Siguiente",
 
+  "successor.heading": "Puede que otro servidor haya tomado el relevo",
+  "successor.reason":
+    "Este servidor registró un traspaso. Al restaurar esta copia se pierde todo el trabajo posterior.",
+  "successor.gone": "El servidor de sustitución{id} está apagado para siempre.",
+  "successor.problem": "Confirma que el servidor de sustitución está apagado para siempre.",
   "old_box.heading": "Puede que el servidor anterior siga funcionando",
   "old_box.problem": "Confirma que el servidor anterior está apagado para siempre.",
   "old_box.wrote_at":
@@ -665,6 +674,11 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.back": "Enrere",
   "admin.next": "Següent",
 
+  "successor.heading": "Pot ser que un altre servidor hagi pres el relleu",
+  "successor.reason":
+    "Aquest servidor ha registrat un traspàs. En restaurar aquesta còpia es perd tota la feina posterior.",
+  "successor.gone": "El servidor de substitució{id} està apagat definitivament.",
+  "successor.problem": "Confirma que el servidor de substitució està apagat definitivament.",
   "old_box.heading": "Pot ser que el servidor anterior encara funcioni",
   "old_box.problem": "Confirma que el servidor anterior està apagat definitivament.",
   "old_box.wrote_at":

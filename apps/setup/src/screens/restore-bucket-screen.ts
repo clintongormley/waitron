@@ -299,6 +299,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       !this.acknowledged ||
       this.recoveryInvalid ||
       (oldBoxCounts && this.#oldBoxUnanswered) ||
+      this.#oldBoxPrompt.successorInvalid ||
       this.#venueUnconfirmed
     );
   }
@@ -319,7 +320,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     });
     if (!credentials || this.preview === undefined) return;
     dispatchBucketRestoreRequested(this, {
-      ...credentials,
+      ...this.#oldBoxPrompt.credentials(credentials),
       ...this.#form(),
       selectedSourceId: this.preview.sourceId,
       oldBoxGone: this.#askingOldBox && this.oldBoxGone,
@@ -425,6 +426,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       keyError ?? (this.feedback.attempted && this.masterKey === ""),
       acknowledgeInvalid,
       refused === "oldBoxGone" || this.#oldBoxMarked,
+      this.#oldBoxPrompt.successorInvalid,
       refused === "venueConfirmed" || (this.feedback.attempted && this.#venueUnconfirmed),
       refused !== undefined &&
         refused !== "masterKey" &&
@@ -470,6 +472,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         @recovery-preview=${(event: CustomEvent<{ preview?: RecoveryBackupPreview }>) => {
           event.stopPropagation();
           if (event.detail.preview === this.preview) return;
+          this.#oldBoxPrompt.review(event.detail.preview);
           this.preview = event.detail.preview;
           this.venueConfirmed = false;
         }}
@@ -548,6 +551,7 @@ export class SetupRestoreBucketScreen extends LitElement {
           this.#edited("oldBoxGone");
         },
       })}
+      ${this.#oldBoxPrompt.successorQuestion(() => this.requestUpdate())}
       <wt-form-actions .error=${bottom}>
         <wt-button
           variant="ghost"
