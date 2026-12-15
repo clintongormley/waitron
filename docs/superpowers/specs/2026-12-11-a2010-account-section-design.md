@@ -181,6 +181,13 @@ send a temporary password then force the user to change it when they log in?” 
 - **Forgot PIN?** (“¿Has olvidado el PIN?”, `s5`) emails the six digits, then asks you to enter
   your new PIN twice. **Set someone's PIN** (decision 2) is available when email cannot get through.
 
+The box and Cloud use these directions for the till:
+
+| Email | English | Spanish |
+| --- | --- | --- |
+| Invitation, alongside the Dashboard Password directions | On a paired till, choose your name, enter the six digits and set your PIN. | En una caja vinculada, elige tu nombre, introduce los seis dígitos y configura tu PIN. |
+| Forgot PIN | On the till, use “Forgot PIN?” to enter these six digits. | En la caja, usa «¿Has olvidado el PIN?» para introducir estos seis dígitos. |
+
 ### 7. PIN pads
 
 Every PIN pad shows one dot per digit typed and nothing before the first: the till's sign-in already
