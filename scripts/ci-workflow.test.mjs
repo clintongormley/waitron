@@ -451,7 +451,7 @@ describe("remaining disposable jobs", () => {
 });
 
 describe("disposable server routing", () => {
-  it("chooses each released mutation shard separately and counts choices against hosted places", () => {
+  it("gives all choices one place per run independent of the hosted shard limits", () => {
     const root = parse(readFileSync(join(workflowsDir, "mutation.yml"), "utf8")).jobs;
     const call = parse(readFileSync(join(workflowsDir, "mutation-sharded.yml"), "utf8")).jobs
       .mutation;
@@ -537,7 +537,7 @@ describe("disposable server routing", () => {
         const child = { ...context, inputs: args };
         const group = (job) => expressionValue(job.concurrency.group, child);
         const hosted = `mutation-1234-${pkg}-${number % cap}`;
-        expect(group(choose)).toBe(hosted);
+        expect(group(choose)).toBe("mutation-choice-1234");
         expect(group(shard)).toBe(`server-1234-${pkg}-${number}`);
         expect(expressionValue(shard["runs-on"], child)).toEqual([
           "self-hosted",

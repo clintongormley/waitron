@@ -200,12 +200,15 @@ async function readInventory(read, unavailable) {
 export async function serverHealth(options, unavailable, staleQueuedCount, plannerShortfall) {
   const { repository, repositoryId, now = Date.now(), prefix = "dt" } = options;
   const workflow = options.mutationOnly ? "mutation.yml" : "ci.yml";
+  const statuses = options.mutationOnly
+    ? ["queued", "in_progress", "pending"]
+    : ["queued", "in_progress"];
   // Exclude the whole start second so a job reported within it cannot establish prior occupancy.
   const firstScanSecond = Math.floor(now / 1000) * 1000;
   const busyRunnerStarts = new Map();
   assert.match(repository, /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/);
   const runs = new Map();
-  for (const status of ["queued", "in_progress"]) {
+  for (const status of statuses) {
     for (const run of await readInventory(
       () =>
         inventory(

@@ -122,6 +122,8 @@ function sibling(f, fields, after = 0) {
 describe("server health recovery", () => {
   it.each([
     ["finished sibling", true],
+    ["pending run", true],
+    ["pending run with a running sibling", false],
     ["scheduled", true],
     ["expired share observation", true],
     ["share exhausted", false],
@@ -150,9 +152,20 @@ describe("server health recovery", () => {
             : ".github/workflows/mutation.yml",
       });
       f.job.name = "mutation-db / mutation (2) / shard";
+      if (scenario.startsWith("pending run")) {
+        f.run.status = "pending";
+        f.options.request = async (path, options) => {
+          const reply = await f.request(path, options);
+          if (!path.includes("/runs?")) return reply;
+          const runs = path.includes("status=pending") ? [f.run] : [];
+          return { total_count: runs.length, workflow_runs: runs };
+        };
+      }
       if (scenario !== "different label") f.job.labels[1] = "dt-42-12-1-mutation-db-2";
       if (scenario === "under five minutes") f.job.started_at = date(4);
-      const active = scenario === "hosted sibling started on reread";
+      const active =
+        scenario === "hosted sibling started on reread" ||
+        scenario === "pending run with a running sibling";
       sibling(
         f,
         {

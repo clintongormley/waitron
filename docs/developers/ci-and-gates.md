@@ -1329,15 +1329,16 @@ the choice log and compare it with the shard's assigned runner.
 Two choices can see the same space. The [controller](https://github.com/waitron-io/waitron-cloud/blob/de15d694d4ec2845ce8402a8168ae78644c8dce4/scripts/disposable-tests/leases.mjs)
 limits new mutation starts across runs to half the usable pool, rounded down (owner, 15 December 2026).
 That leaves room for pull requests even at 05:00 UTC. A shard already sent to the server
-may wait for its share. On GitHub, the choices and overflow shards share 7 groups for ui,
+may wait for its share. On GitHub, overflow shards use 7 groups for ui,
 2 for db and 1 for ui-core per run (A2049). The shard number modulo the caller's
-`max_parallel` selects the group. A choice can wait behind a GitHub shard in its group
-even when the server has room. In the [GitHub-only trial](https://github.com/clintongormley/waitron/actions/runs/49488246564),
-ui-core 3's choice was created at 07:37:01 UTC and started at 07:45:50, after ui-core 2
-finished at 07:44:40. Each server shard gets its own group. Selection, the two unsharded
+`max_parallel` selects the group. The short choices share one separate group per run.
+This can use one extra GitHub runner while all ten overflow groups are busy.
+Sharing a group with a long shard delayed [db 14's choice](https://github.com/clintongormley/waitron/pull/6142#issuecomment-7735675954)
+by 283 seconds while the server reported free slots. Each server shard gets its own group. Selection, the two unsharded
 jobs and scoring run separately on GitHub.
 
 Server health checks scheduled and manually started mutation runs separately from PRs.
+It includes pending runs because GitHub can mark the run pending while a server shard is queued.
 If a first-attempt server shard has waited five minutes without a runner, `recover-mutation`
 checks the run and its jobs again. It waits while a job is running or assigned a runner,
 or a current reading says mutation has reached its share. A queued GitHub job without a
