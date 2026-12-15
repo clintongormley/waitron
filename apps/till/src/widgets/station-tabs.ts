@@ -47,7 +47,7 @@ export const stationTabsStyles = css`
     padding: calc(var(--wt-space-3) / 4);
     background:
       linear-gradient(var(--wt-color-danger), var(--wt-color-danger)) content-box,
-      color-mix(in srgb, var(--wt-color-bg) 85%, var(--wt-color-danger)) padding-box;
+      var(--wt-color-tab-danger-tint) padding-box;
   }
   ${forgottenFlashStyles}
 `;

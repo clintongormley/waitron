@@ -52,6 +52,11 @@ export const tillStationScreenStyles = css`
     gap: var(--wt-space-3);
   }
 
+  [slot="status"] :is(.stale[data-stale], .printer-down, .unavailable, .error),
+  .printer-down[slot="status"] {
+    margin-block-end: var(--wt-space-2);
+  }
+
   .station-name {
     margin: 0;
     font-size: var(--wt-font-size-lg);

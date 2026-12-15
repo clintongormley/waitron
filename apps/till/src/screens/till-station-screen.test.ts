@@ -2213,6 +2213,25 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       return { el, api };
     }
 
+    it("separates station warnings from each other and the order changes below", async () => {
+      const { el } = await mountFor(
+        "dev-1",
+        {
+          stations: [twoStations.stations[0]!, switchedOff("st-deli", "Deli", deliQueue)],
+        },
+        true,
+      );
+      const printer = el.shadowRoot!.querySelector("[data-printer-down]")!.getBoundingClientRect();
+      const lost = el
+        .shadowRoot!.querySelector("[data-station-unavailable]")!
+        .getBoundingClientRect();
+      const changes = queueWidget(el)!
+        .shadowRoot!.querySelector(".notices")!
+        .getBoundingClientRect();
+      expect.soft(lost.top - printer.bottom).toBe(8);
+      expect.soft(changes.top - lost.bottom).toBe(8);
+    });
+
     it("opens one controlled station at a time and remembers the selected tab", async () => {
       const first = await mountFor("dev-1");
       expect(tabsOf(first.el)).not.toBeNull();
