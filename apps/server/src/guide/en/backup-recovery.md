@@ -242,7 +242,7 @@ this snapshot**.
 
 A key that opens the backup does not bypass the history and clock checks. If the clock check
 refuses, resolve its cause and choose **Compare the clocks again**. If the box cannot check its time over the internet and the
-clocks differ, after **Proceed** the page shows the box's time and this device's and asks which is correct: **The
+clocks differ, the page shows the box's time and this device's and asks which is correct: **The
 box**, **This device** or **Both times are wrong**. **This device** sets the box's time from
 the device you are using, and the page carries on by itself. After either of the other two, correct
 this device's time, reconnect to the box, then choose **Compare the clocks again**.
@@ -269,9 +269,9 @@ Changing the file, backup location details or key discards what it checked, and 
 first screen; from there choose **Join or recover**, or on "Set up this box" **Join or recover a
 restaurant** (**Recover a restaurant** when that page has found another Waitron box), and start the
 restore again. If the box refuses the
-restore, the page returns to the form, or to "Restore this backup?" for a backup file. The page keeps the key you used to open a backup file or continuous copy. Enter the key again when the recovery details ask for it.
+restore, the page returns to the form or to "Restore this backup?". The page keeps the key you used to open a backup file or continuous copy. Enter the key again when the recovery details ask for it.
 
-Once you choose the restore button, the page says "Provisioning this box" and asks you to keep it
+Once the restore starts, the page says "Provisioning this box" and asks you to keep it
 open. The box saves the request and restarts. If it stops after saving the request, the next start
 runs it; if it stops while writing the backup into place, every later start runs it again.
 

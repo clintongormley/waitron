@@ -68,7 +68,7 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) refusal?: unknown;
   @property({ attribute: false }) api: SetupApi = new SetupApi();
   @property({ attribute: false }) boxAddress?: string;
-  /** The field `errorMessage` is about; the message then shows under it, not above Restore. */
+  /** The field `errorMessage` is about. */
   @property() invalidField?: RestoreField;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;

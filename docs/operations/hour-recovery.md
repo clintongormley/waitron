@@ -86,8 +86,9 @@ that checked copy for the clock steps that follow (`restore-screen.test.ts`, "on
 file once"). **Restore backup** pressed again after **Cancel** is a new restore, so the box checks the
 file again (`restore-check.test.ts`, "Restore after Cancel is a new restore event with its own
 countdown"). If a newer restore page names the file again and it passes its
-check, that copy replaces the first, and the older page stops working until the box restarts
-(after a restart, each open page names its file again once and the later one holds the copy): open restores in one page only
+check, that copy replaces the first, and the older page's restore cannot finish. **Cancel** and then
+**Restore backup** on the older page starts a new restore, whose copy replaces the newer page's in
+turn: open restores in one page only
 (`apps/server/src/hour-recovery-staged.test.ts`, "lets the newest restore event's checked file
 replace the copy"). If the box restarts while the page is open, or the copy goes unused for an
 hour, the page's next clock step has the box read the file from the USB drive again by itself,
@@ -130,7 +131,7 @@ a tick missing the page marks it and sends nothing (`apps/setup/src/screens/rest
 
 When the box recorded a handover, the page also says "Another box may have taken over" and asks for
 its own tick that the replacement box is switched off for good (the same file's "Restore waits for
-the replacement's own tick when it is named, then sends the answer").
+the replacement's own tick when it is %s, then sends the answer").
 
 The box first checks whether the old box still writes to its backup location (the same file's
 "checks the old box when Restore is pressed, before the countdown"). If it does, or the box cannot
@@ -157,7 +158,7 @@ page reviews the file again by itself and shows the refusal. The three ticks sta
 still the same backup (`apps/setup/src/setup-app-recover.test.ts`, "a send refused at the minute
 returns to the check page with its words" and "a send refused because the file changed opens the
 swapped backup's check page with no ticks"). The replacement box's tick is asked for again at every
-review (the same file's "a send refused because a replacement that it names was not confirmed off
+review (the same file's "a send refused because a replacement %s was not confirmed off
 returns to the check page with the question, unanswered at every review").
 
 ### From your backup location or Waitron Cloud
@@ -212,7 +213,7 @@ name needs a second clock within 30 seconds of the box").
 
 The new series are named from the box's clock: five symbols for the UTC minute. The box also reads
 the selected backup and any database still on the disk. If a name there already holds the minute
-the box would take, the page says so, counts down to the next free minute and checks again by itself (see the list below;
+the box would take, the page counts down to the next free minute and checks again by itself (see the list below;
 `packages/fiscal-verifactu/src/minute-selection-unknown-name.test.ts`, "D1: a name at the settle
 target in the surviving database"). A later name, or invoices dated after the box's time, no
 longer stop the restore (the same file's "selected although a later name is known" cases;

@@ -266,7 +266,7 @@ ubicación de la copia de seguridad** o **Restaurar esta instantánea**.
 
 Una clave que abre la copia no evita las comprobaciones del historial y del reloj. Si la comprobación
 del reloj lo impide, resuelve la causa y elige **Volver a comparar los relojes**. Si el servidor no puede comprobar su
-hora por internet y los relojes no coinciden, después de **Continuar** la página muestra la hora del servidor y la de este dispositivo y
+hora por internet y los relojes no coinciden, la página muestra la hora del servidor y la de este dispositivo y
 pregunta cuál es la correcta: **El servidor**, **Este dispositivo** o **Las dos horas están mal**.
 **Este dispositivo** pone la hora del servidor con la del dispositivo que estás usando, y la página
 sigue sola. Después de cualquiera de las otras dos, corrige la hora de este dispositivo, vuelve a
@@ -294,9 +294,9 @@ Hasta que eliges el botón de restaurar, la página conserva lo que introdujiste
 abierta. Cambiar el archivo, los datos de la ubicación de la copia de seguridad o la clave descarta lo que comprobó, y al recargar se abre
 la primera pantalla de la página; desde ahí elige **Unirse o recuperar**, o en «Configura este
 servidor» **Unirse a un restaurante o recuperarlo** (**Recuperar un restaurante** cuando esa página
-ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario, o a «¿Restaurar esta copia de seguridad?» para un archivo de copia. La página conserva la clave que usaste para abrir el archivo o la copia continua. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
+ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario o a «¿Restaurar esta copia de seguridad?». La página conserva la clave que usaste para abrir el archivo o la copia continua. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
 
-Cuando eliges el botón de restaurar, la página dice «Configurando este servidor» y te pide que la
+Cuando empieza la restauración, la página dice «Configurando este servidor» y te pide que la
 mantengas abierta. El servidor guarda la solicitud y se reinicia. Si se detiene después de guardar la
 solicitud, el siguiente arranque la ejecuta; si se detiene mientras escribe la copia en su sitio,
 cada arranque siguiente la vuelve a ejecutar.

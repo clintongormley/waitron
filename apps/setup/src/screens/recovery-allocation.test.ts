@@ -33,7 +33,7 @@ afterEach(() => {
   setLocale("en-GB");
 });
 
-/** Reviews a copy on the backup location screen, the one page that still draws the allocation. */
+/** Reviews a copy on the backup location screen. */
 async function selected(extra: Record<string, unknown> = {}) {
   const api = new SetupApi("", async () => new Response(JSON.stringify({ ...preview, ...extra })));
   const { el, host } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
