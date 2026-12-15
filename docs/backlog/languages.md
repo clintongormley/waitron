@@ -23,9 +23,8 @@ their full text.
   labels. Match the names of the Customer menu and Style controls to Appearance’s help in batch 8,
   and the names of the fiscal filing and card-payment controls to the alert sentences in batch 9.
   Before release, show content-language names in Galician in the Venue languages list and Translations.
-  Check receipt copies too. Chromium showed “French” in English for a venue that offers French.
-  Setup comes in
-  the final batch before release checks in the
+  Check the language names in the receipt copy hint too. Chromium showed “French” in English
+  for a venue that offers French. Setup comes in the final batch before release checks in the
   [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
 
 - **Galician for Point of Sale (A1998 release checks).** In the release build, check Counter

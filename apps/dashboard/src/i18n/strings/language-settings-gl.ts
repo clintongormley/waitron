@@ -45,7 +45,7 @@ export const galicianLanguageSettings = {
   "venue_languages.removed":
     "deixa de estar dispoñible para a clientela. Os seus nomes consérvanse se o volves engadir.",
   "venue_languages.title": "Idiomas",
-  "venue_languages.required_in": "Obrigatorio en {area}",
+  "venue_languages.required_in": "Obrigatorio ({area})",
   "venue_languages.guide": "Idiomas na guía",
   "venue_languages.inherits": "os nomes en branco amósanse en {language}",
   "venue_languages.main": "Idioma principal",
@@ -81,9 +81,9 @@ export const galicianLanguageSettings = {
   "content_languages.settings_hint": "Para ofrecer outro idioma ou cambiar o principal, vai a",
   "content_languages.settings_link": "Axustes do local → Idiomas",
   "content_gaps.area_warning_one":
-    "{language} é obrigatorio en {area} e aínda hai 1 nome sen tradución ao {language}. Quen escolla {language} verá ese nome en {main}.",
+    "{language} é obrigatorio ({area}) e aínda hai 1 nome sen tradución ao {language}. Quen escolla {language} verá ese nome en {main}.",
   "content_gaps.area_warning":
-    "{language} é obrigatorio en {area} e aínda hai {count} nomes sen tradución ao {language}. Quen escolla {language} verá eses nomes en {main}.",
+    "{language} é obrigatorio ({area}) e aínda hai {count} nomes sen tradución ao {language}. Quen escolla {language} verá eses nomes en {main}.",
   "content_languages.language": "Idioma",
   "content_languages.required": "Obrigatorio",
   "content_languages.official_group": "Idiomas oficiais",

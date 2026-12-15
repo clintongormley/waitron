@@ -3080,7 +3080,9 @@ it("uses the same Galician terms in Venue settings and the till", () => {
   expect(dashboardGalician["venue.time_zone_confirm"]).toBe(
     tillText("venue.time_zone_confirm", "gl-ES"),
   );
-  expect(dashboardGalician["venue_languages.kitchen"]).toBe("Tíckets de cociña");
+  expect(dashboardGalician["venue_languages.kitchen"]).toBe(
+    dashboardGalician["printers.purpose_kitchen"],
+  );
   expect(dashboardGalician["action.remove"]).toBe("Retira");
   expect(dashboardGalician["venue_details.legal_name"]).toBe("Nome ou razón social");
   expect(dashboardGalician["translations.language_title"]).toBe("Traducións ao {language}");
