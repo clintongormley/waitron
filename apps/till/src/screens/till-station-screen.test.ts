@@ -2245,6 +2245,50 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(queueWidget(again.el)?.stationId).toBe("st-2");
     });
 
+    it("shows hidden station warnings at the edge until their dots are visible", async () => {
+      await page.viewport(390, 844);
+      vi.setSystemTime(new Date("2026-08-17T10:16:00Z"));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const { el } = await mountFor("dev-1", {
+        stations: [
+          available("st-1", "Kitchen", kitchenQueue),
+          available("middle", "Downstairs drinks counter", []),
+          available("grill", "Grill", barQueue),
+          available("end", "Upstairs drinks counter", []),
+        ],
+      });
+      const tabs = tabsOf(el)!;
+      const strip = tabs.shadowRoot!.querySelector<HTMLElement>('[role="tablist"]')!;
+      const widths = () =>
+        [...tabs.querySelectorAll(".tab-edge .station-dot")]
+          .map((dot) => dot.getBoundingClientRect().width)
+          .filter(Boolean);
+      expect(stationTab(el, "grill")!.getBoundingClientRect().left).toBeGreaterThan(
+        strip.getBoundingClientRect().right,
+      );
+      await expect.poll(widths).toEqual([12]);
+      expect(
+        tabs.querySelector(".tab-edge.right .age-overdue")!.getBoundingClientRect().right,
+      ).toBeCloseTo(tabs.getBoundingClientRect().right - 9);
+      const warning = tabs.querySelector(".tab-edge.right .age-overdue")!;
+      const visible = tabs.querySelector('[slot="leading-st-1"] .station-dot')!;
+      const centre = (dot: Element) => {
+        const box = dot.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      expect(centre(warning)).toBeCloseTo(centre(visible));
+      strip.scrollLeft = strip.scrollWidth;
+      await expect.poll(widths).toEqual([22]);
+      expect(
+        tabs.querySelector(".tab-edge.left .age-forgotten")!.getBoundingClientRect().left,
+      ).toBeCloseTo(strip.getBoundingClientRect().left + 4);
+      expect(queueWidget(el)?.stationId).toBe("st-1");
+      await page.viewport(1200, 844);
+      await expect.poll(widths).toEqual([]);
+    });
+
     it("updates the dot and spoken warning as an inactive station’s card becomes forgotten", async () => {
       vi.useFakeTimers();
       onTestFinished(async () => {

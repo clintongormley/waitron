@@ -382,6 +382,19 @@ export class WtTabs extends LitElement {
     const overflow = start && end ? "both" : start ? "start" : end ? "end" : undefined;
     if (overflow) this.dataset.overflow = overflow;
     else delete this.dataset.overflow;
+
+    const markers = this.querySelectorAll<HTMLElement>(':scope > [slot^="leading-"]');
+    if (!markers.length) return;
+    const bounds = bar.getBoundingClientRect();
+    const fade = parseFloat(style.getPropertyValue("--fade-width"));
+    const rtl = style.direction === "rtl";
+    for (const leading of markers) {
+      const box = leading.getBoundingClientRect();
+      if ((rtl ? end : start) && box.left < bounds.left + fade) leading.dataset.edge = "left";
+      else if ((rtl ? start : end) && box.right > bounds.right - fade)
+        leading.dataset.edge = "right";
+      else delete leading.dataset.edge;
+    }
   }
 
   #placeBadges(): void {

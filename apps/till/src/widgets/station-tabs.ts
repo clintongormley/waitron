@@ -49,6 +49,40 @@ export const stationTabsStyles = css`
       linear-gradient(var(--wt-color-danger), var(--wt-color-danger)) content-box,
       var(--wt-color-tab-danger-tint) padding-box;
   }
+  .tab-edge {
+    position: absolute;
+    top: calc(50% - var(--wt-space-1));
+    transform: translateY(-50%);
+    margin: 0;
+    pointer-events: none;
+  }
+  .tab-edge.left {
+    left: var(--wt-space-1);
+  }
+  .tab-edge.right {
+    right: var(--wt-space-1);
+  }
+  .tab-dot-slot[data-edge] :is(.age-overdue, .age-forgotten) {
+    visibility: hidden;
+  }
+  .station-tabs:has([data-edge="left"] :is(.age-overdue, .age-forgotten)) .tab-edge.left,
+  .station-tabs:has([data-edge="right"] :is(.age-overdue, .age-forgotten)) .tab-edge.right {
+    background: var(--wt-color-bg);
+    box-shadow: 0 0 0 var(--wt-space-1) var(--wt-color-bg);
+  }
+  .tab-edge .station-dot {
+    display: none;
+  }
+  .station-tabs:has([data-edge="left"] .age-forgotten) .tab-edge.left .age-forgotten,
+  .station-tabs:has([data-edge="right"] .age-forgotten) .tab-edge.right .age-forgotten,
+  .station-tabs:has([data-edge="left"] .age-overdue):not(:has([data-edge="left"] .age-forgotten))
+    .tab-edge.left
+    .age-overdue,
+  .station-tabs:has([data-edge="right"] .age-overdue):not(:has([data-edge="right"] .age-forgotten))
+    .tab-edge.right
+    .age-overdue {
+    display: block;
+  }
   ${forgottenFlashStyles}
 `;
 
@@ -106,6 +140,13 @@ export function stationTabs(
       select(event.detail.value);
     }}
     >${tabs.map(({ dot }) => dot)}
+    ${["left", "right"].map(
+      (edge) =>
+        html`<span slot="actions" aria-hidden="true" class=${`tab-dot-slot tab-edge ${edge}`}>
+          <span class="station-dot age-overdue"></span>
+          <span class=${`station-dot ${ageAccentClasses("forgotten")}`}></span>
+        </span>`,
+    )}
     <div slot=${tab.station.id}>${queue}</div></wt-tabs
   >`;
 }

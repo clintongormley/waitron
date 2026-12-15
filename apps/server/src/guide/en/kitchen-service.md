@@ -225,7 +225,7 @@ has one across its top.
 On a kitchen display, open **☰ → Stations**. When you control more than one station, choose
 **Tabs** to work one station at a time or **Merged** to see all your work together. In **Tabs**, the
 number beside each name is how many dishes are left to make. A red dot warns of late work. A red
-dot with a halo marks forgotten work. The halo flashes unless you use reduced motion. Related
+dot with a halo marks forgotten work. The halo flashes unless you use reduced motion. If tabs run off the screen, the most urgent warning on each side appears at that edge. Related
 dishes from your other controlled or watched stations appear under **Also on this order**.
 Printer problems and order changes from your controlled stations stay visible on every tab.
 

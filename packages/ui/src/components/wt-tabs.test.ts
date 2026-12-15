@@ -103,6 +103,24 @@ test("tabs announce optional details and keep their leading content and width on
   expect(menu.getBoundingClientRect().width).toBe(width);
 });
 
+test.each(["ltr", "rtl"])("marks the physical edge hiding leading content in %s", async (dir) => {
+  const tabs = await setup();
+  host.dir = dir;
+  host.style.width = "160px";
+  tabs.items = items.map((item) => ({ ...item, leading: true }));
+  tabs.insertAdjacentHTML(
+    "beforeend",
+    '<span slot="leading-status">●</span><span slot="leading-routes">●</span>',
+  );
+  const edges = () =>
+    [...tabs.querySelectorAll<HTMLElement>("[slot^=leading-]")].map((dot) => dot.dataset.edge);
+  await frames();
+  expect(edges()).toEqual([undefined, dir === "ltr" ? "right" : "left"]);
+  tabs.value = "routes";
+  await frames();
+  expect(edges()).toEqual([dir === "ltr" ? "left" : "right", undefined]);
+});
+
 test("selects one associated panel and removes hidden content from layout", async () => {
   const el = await setup();
   const tabs = buttons(el);

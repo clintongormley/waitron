@@ -251,7 +251,7 @@ En una pantalla de cocina, abre **☰ → Estaciones**. Si tienes más de una es
 elige **Pestañas** para trabajar en una cada vez o **Todo junto** para ver todo el trabajo en el
 mismo tablero. En **Pestañas**, el número junto al nombre indica cuántos platos quedan por hacer.
 Un punto rojo avisa de retrasos. Un punto rojo con un halo indica pedidos olvidados. El halo
-parpadea salvo si tienes activada la opción de reducir el movimiento. Los platos de las demás
+parpadea salvo si tienes activada la opción de reducir el movimiento. Si hay pestañas fuera de la pantalla, en cada extremo verás el aviso más urgente de ese lado. Los platos de las demás
 estaciones a tu cargo o en seguimiento aparecen en **También en este pedido**. Los
 problemas de impresión y cambios en los pedidos de tus estaciones se ven en todas las pestañas.
 
