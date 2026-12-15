@@ -16,6 +16,7 @@ import {
   capturedPendingPayment,
   fiscalRecordCount,
   inTx,
+  partyRevisionOf,
   refundAsManager,
   seatedWith,
   send,
@@ -24,6 +25,7 @@ import {
   tendersOfBill,
 } from "./testing/bill-venue.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
 import {
@@ -34,7 +36,12 @@ import {
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { resumeTenderRefund } from "./tender-refund-sends.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { billRevisionOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  billRevisionOf,
+  dishesOf,
+  printed,
+  reopenInPlace,
+} from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 // One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once it is
@@ -207,6 +214,32 @@ describe("a reopened bill closes by itself once it is settled", () => {
     ]);
     expect(fiscalRecordCount(venue())).toBe(filed + 1);
     expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("closes the bill a dish is moved onto, once that makes its money right", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    const moveCroquettes = async (from: string, to: string | null) => {
+      const croquettes = (await dishesOf(venue(), from)).find(({ name }) => name === "Croquettes")!;
+      const path = `/api/bills/${from}/move-dishes`;
+      const body = await observedBillActionBody(venue().db, path, {
+        lineIds: [croquettes.id],
+        toBillId: to,
+        partyId,
+        expectedPartyRevision: await partyRevisionOf(venue(), tabId),
+      });
+      const moved = await send(venue().app, venue().cookie, "POST", path, body);
+      ok(moved);
+      return moved.json.billId as string;
+    };
+    const newBill = await moveCroquettes(tabId, null);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+
+    expect(await moveCroquettes(newBill, tabId)).toBe(tabId);
+
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
+    expect(correctivesOf(saleId)).toEqual([]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    expect(await statusOf(venue(), newBill)).toBe("open");
   });
 
   it("closes nothing at the reopening alone", async () => {
