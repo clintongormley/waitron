@@ -78,7 +78,6 @@ import {
 import { type BillBalance, readBillBalance } from "./bill-balance.js";
 import {
   payableFunds,
-  refuseTenderRefundInProgress,
   settledBillOwing,
   tenderRefundBySubmission,
 } from "./settled-bill-payable.js";
@@ -309,7 +308,6 @@ async function requireReadyForPayment(
   });
   await assertBillHasNoUnsent(tx, workingOrderId);
   await refuseRefundInProgress(tx, [workingOrderId]);
-  if (payable.status === "settled") await refuseTenderRefundInProgress(tx, workingOrderId);
 }
 
 /** Close a zero bill through Pay using the same issuance transaction as a money payment. */

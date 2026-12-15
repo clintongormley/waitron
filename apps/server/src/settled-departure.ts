@@ -5,7 +5,7 @@ import { clearBillRequestIfPaid } from "./bill-request.js";
 import type { Logger } from "./logger.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
-import { refuseTenderRefundInProgress, settledBillOwing } from "./settled-bill-payable.js";
+import { settledBillOwing } from "./settled-bill-payable.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
@@ -36,7 +36,6 @@ export async function leaveSettledUnpaid(
   await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
   await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "any");
   await refuseBillPaymentInFlight(tx, req.billId, "settled");
-  await refuseTenderRefundInProgress(tx, req.billId);
   const [sale] = await tx
     .select({ id: sales.id })
     .from(sales)

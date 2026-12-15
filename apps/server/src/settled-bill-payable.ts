@@ -54,22 +54,6 @@ export async function tenderRefundBySubmission(
   return found?.refund;
 }
 
-/** Refuses `bill.refund_in_progress` while a refund through the tender one of the bill's payments
- * became is pending: until it settles, what the closed bill owes or overpaid is not known. */
-export async function refuseTenderRefundInProgress(
-  tx: Transaction,
-  workingOrderId: string,
-): Promise<void> {
-  const [pending] = await tx
-    .select({ id: refunds.id })
-    .from(billPayments)
-    .innerJoin(tenders, eq(tenders.billPaymentId, billPayments.id))
-    .innerJoin(refunds, and(eq(refunds.saleId, tenders.saleId), eq(refunds.tenderId, tenders.id)))
-    .where(and(eq(billPayments.workingOrderId, workingOrderId), eq(refunds.state, "pending")))
-    .limit(1);
-  if (pending !== undefined) throw new AppError("bill.refund_in_progress", { workingOrderId });
-}
-
 /** A tender's refusal of a refund of the bill payment `paymentId` it became, as the bill's refund
  * route answers the same refusal for a payment no tender names; any other error as it came. */
 export function asBillRefundRefusal(

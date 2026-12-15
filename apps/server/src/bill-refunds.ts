@@ -28,7 +28,7 @@ import {
   resumeTenderRefund,
 } from "./tender-refund-sends.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
-import { asBillRefundRefusal, refuseTenderRefundInProgress } from "./settled-bill-payable.js";
+import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
 import { withCheck } from "./pin-check-ahead.js";
@@ -360,7 +360,6 @@ export async function refundPayment(
         const status = await requireRefundableBill(tx, workingOrderId, { closed: true });
         if (status !== "open") {
           await refuseRefundInProgress(tx, [workingOrderId]);
-          await refuseTenderRefundInProgress(tx, workingOrderId);
           await refusePendingPartPayment(tx, [workingOrderId], "any");
         } else {
           await refusePaymentInFlight(tx, [workingOrderId]);

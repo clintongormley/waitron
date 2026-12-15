@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { billPayments, refunds, tenders, type Transaction } from "@waitron/db";
+import { billPayments, type Transaction } from "@waitron/db";
 import { carryProviderRows } from "@waitron/payments";
 import { AppError } from "@waitron/shared";
 import { paidNoAdvance } from "./bill-advances.js";
@@ -18,14 +18,6 @@ export async function refuseSplitMoney(tx: Transaction, id: string): Promise<voi
     throw new AppError("order.payment_in_flight", { workingOrderId: id });
   }
   await refuseRefundInProgress(tx, [id]);
-  const [pending] = await tx
-    .select({ id: refunds.id })
-    .from(refunds)
-    .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
-    .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
-    .where(and(eq(billPayments.workingOrderId, id), eq(refunds.state, "pending")))
-    .limit(1);
-  if (pending !== undefined) throw new AppError("bill.refund_in_progress", { workingOrderId: id });
 }
 
 /**
