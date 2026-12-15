@@ -21,6 +21,7 @@ import { FULL_DISK_BYTES } from "./boot-failure.js";
 import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import {
   mountStartAgainChoice,
@@ -320,7 +321,9 @@ describe("renderStartAgainSection", () => {
       }
 
       const missing = render({ locale, message: { kind: "passwordMissing" } });
-      expect(fieldOf(missing, "start-again-password-error")).toBe(escapeHtml(text.passwordMissing));
+      expect(fieldOf(missing, "start-again-password-error")).toBe(
+        escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.passwordMissing),
+      );
       expect(missing.indexOf('id="start-again-password-error"')).toBeGreaterThan(
         missing.indexOf('type="password"'),
       );

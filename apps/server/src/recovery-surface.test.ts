@@ -25,6 +25,7 @@ import { NO_SECRETS } from "./testing/no-secrets.js";
 import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 
 const state = afterFailure(
@@ -1673,6 +1674,7 @@ describe("a start refused before it began", () => {
     const checked = { "en-GB": NEVER_DELETE_EN, "es-ES": NEVER_DELETE_ES } as const;
     for (const lang of ["en-GB", "es-ES"] as const) {
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
+      entries.push(["passwordMissing", WAITING_PAGE_WORDS[lang].carryOn.passwordMissing]);
       expect(entries.length, lang).toBe(26);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
@@ -1823,7 +1825,11 @@ describe("recoveryApp's Start again choice", () => {
     const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
     await page.getByRole("button", { name: spanish.continue }).click();
     expect
-      .soft(await page.getByText(spanish.passwordMissing, { exact: true }).isVisible())
+      .soft(
+        await page
+          .getByText(WAITING_PAGE_WORDS["es-ES"].carryOn.passwordMissing, { exact: true })
+          .isVisible(),
+      )
       .toBe(true);
     expect
       .soft(await page.getByText(spanish.choiceMissing, { exact: true }).isVisible())

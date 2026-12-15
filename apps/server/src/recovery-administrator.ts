@@ -2,6 +2,7 @@ import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
 import { ENVIRONMENT_RECOVERY_WORDS, GENERIC_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import type { Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
 import { beginStartAgainGuess } from "@waitron/provisioning";
@@ -171,7 +172,7 @@ export function renderEnvironmentSection(input: {
     message?.kind === "wrongPassword"
       ? text.wrong
       : message?.kind === "passwordMissing"
-        ? shared.passwordMissing
+        ? WAITING_PAGE_WORDS[locale].carryOn.passwordMissing
         : "";
   let error = "";
   switch (message?.kind) {

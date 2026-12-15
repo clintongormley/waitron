@@ -1,5 +1,6 @@
 import { GENERIC_WORDS, OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS, type StartAgainPageWords } from "./i18n/start-again-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { isSecure } from "./encrypted-connection.js";
 import type { Context, Hono } from "hono";
 import {
@@ -112,7 +113,7 @@ export function renderStartAgainSection(input: {
 
   const passwordError =
     message?.kind === "passwordMissing"
-      ? text.passwordMissing
+      ? WAITING_PAGE_WORDS[locale].carryOn.passwordMissing
       : message?.kind === "wrongPassword"
         ? text.wrongPassword
         : null;
