@@ -451,6 +451,80 @@ describe("remaining disposable jobs", () => {
 });
 
 describe("disposable server routing", () => {
+  it("chooses each released mutation shard separately and counts choices against hosted places", () => {
+    const root = parse(readFileSync(join(workflowsDir, "mutation.yml"), "utf8")).jobs;
+    const call = parse(readFileSync(join(workflowsDir, "mutation-sharded.yml"), "utf8")).jobs
+      .mutation;
+    expect(call.uses).toBe("./.github/workflows/mutation-shard.yml");
+    const { choose, shard } = parse(readFileSync(join(repoRoot, call.uses), "utf8")).jobs;
+    expect(shard.needs).toBe("choose");
+    expect(choose["runs-on"]).toBe("ubuntu-latest");
+    expect(choose["timeout-minutes"]).toBe(2);
+    for (const job of [choose, shard])
+      expect(job.concurrency).toMatchObject({ queue: "max", "cancel-in-progress": false });
+    const groups = root.select.steps.find((step) => step.id === "groups");
+    const dir = mkdtempSync(join(tmpdir(), "mutation-groups-"));
+    let table;
+    try {
+      const output = join(dir, "output");
+      const result = spawnSync("bash", ["-ec", groups.run], {
+        encoding: "utf8",
+        timeout: 10_000,
+        env: { ...process.env, GITHUB_OUTPUT: output },
+      });
+      expect(result.status, result.stderr).toBe(0);
+      table = readFileSync(output, "utf8").trim().split("=")[1];
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    for (const [pkg, count, released, cap] of [
+      ["ui", 75, 11, 7],
+      ["db", 28, 3, 2],
+      ["ui-core", 6, 2, 1],
+    ]) {
+      const inputs = root[`mutation-${pkg}`].with;
+      const context = routingContext();
+      context.needs.choose = { outputs: { route: "server" } };
+      context.needs.select = { outputs: { groups: table } };
+      context.inputs = { ...inputs, groups: expressionValue(inputs.groups, context) };
+      expect(expressionValue(call.strategy["max-parallel"], context)).toBe(released);
+      const numbers = expressionValue(call.strategy.matrix.shard, context);
+      expect(numbers).toHaveLength(count);
+      for (const number of numbers) {
+        context.matrix.shard = number;
+        context.strategy = { "job-total": count };
+        const args = Object.fromEntries(
+          Object.entries(call.with).map(([key, value]) => [key, expressionValue(value, context)]),
+        );
+        expect(args).toEqual({
+          package: pkg,
+          shard: number,
+          total: count,
+          hosted_group: number % cap,
+          browser: inputs.browser,
+          minutes: inputs.minutes,
+        });
+        const child = { ...context, inputs: args };
+        const group = (job) => expressionValue(job.concurrency.group, child);
+        const hosted = `mutation-1234-${pkg}-${number % cap}`;
+        expect(group(choose)).toBe(hosted);
+        expect(group(shard)).toBe(`server-1234-${pkg}-${number}`);
+        expect(expressionValue(shard["runs-on"], child)).toEqual([
+          "self-hosted",
+          `dt-42-1234-1-mutation-${pkg}-${number}`,
+        ]);
+        child.github.run_attempt = 2;
+        expect(expressionValue(shard["runs-on"], child)).toBe("ubuntu-latest");
+        expect(group(shard)).toBe(hosted);
+        child.github.run_attempt = 1;
+        child.needs.choose.outputs.route = "hosted";
+        expect(expressionValue(shard["runs-on"], child)).toBe("ubuntu-latest");
+        expect(group(shard)).toBe(hosted);
+        child.needs.choose.outputs.route = "server";
+      }
+    }
+  });
+
   it("gives every server job the name and label its runner accepts", () => {
     // Keep these pairs in step with Waitron Cloud's ci-canary.mjs, ci-identity.mjs and session.py.
     const singleJobs = (
@@ -3529,32 +3603,33 @@ describe("the test shards", () => {
     const common = readFileSync(join(repoRoot, ".github/workflows/mutation-sharded.yml"), "utf8");
     expect(common).toContain("shard: ${{ fromJSON(inputs.shards) }}");
     expect(common).toContain("fail-fast: false");
-    expect(parse(common).jobs.mutation.strategy["max-parallel"]).toBe("${{ inputs.max_parallel }}");
+    const shard = readFileSync(join(repoRoot, ".github/workflows/mutation-shard.yml"), "utf8");
+    expect(parse(shard).jobs.shard["timeout-minutes"]).toBe("${{ inputs.minutes }}");
+    expect(shard).toContain("PACKAGE: ${{ inputs.package }}");
+    expect(shard).toContain("SHARD: ${{ inputs.shard }}");
+    expect(shard).toContain("TOTAL: ${{ inputs.total }}");
     expect(common).toContain("PACKAGE: ${{ inputs.package }}");
     expect(common).toContain("SHARDS: ${{ inputs.shards }}");
-    expect(common).toContain(
+    expect(shard).toContain(
       'FILES=$(node scripts/mutation-shard.mjs "$PACKAGE" "$SHARD" "$TOTAL")',
     );
-    expect(common).toContain('if [ -z "$FILES" ]; then');
-    expect(common).toContain(
-      'pnpm --filter "@waitron/$PACKAGE" exec stryker run --mutate "$FILES"',
+    expect(shard).toContain('if [ -z "$FILES" ]; then');
+    expect(shard).toContain('pnpm --filter "@waitron/$PACKAGE" exec stryker run --mutate "$FILES"');
+    expect(shard).toContain(
+      "name: mutation-report-${{ inputs.package }}-shard-${{ inputs.shard }}",
     );
-    expect(common).toContain(
-      "name: mutation-report-${{ inputs.package }}-shard-${{ matrix.shard }}",
-    );
-    expect(common).toContain("path: packages/${{ inputs.package }}/reports/mutation/");
+    expect(shard).toContain("path: packages/${{ inputs.package }}/reports/mutation/");
     expect(common).toContain("pattern: mutation-report-${{ inputs.package }}-shard-*");
     const aggregate = jobBlocks(common).find((job) => job.id === "aggregate");
     expect(aggregate.lines).toContain("    needs: mutation");
     expect(aggregate.lines).toContain("    if: always()");
-    const steps = workflowSteps(common);
-    for (const name of [
-      "Resolve installed Playwright version",
-      "Cache Playwright browsers",
-      "Install Chromium",
-    ])
-      expect(steps.find((step) => step.step === name).if).toBe("inputs.browser");
-    expect(common).toContain('pnpm --filter "@waitron/$PACKAGE" exec playwright install chromium');
+    const steps = [...workflowSteps(shard), ...workflowSteps(common)];
+    for (const name of ["Resolve installed Playwright version", "Cache Playwright browsers"])
+      expect(steps.find((step) => step.step === name).if).toBe(
+        "inputs.browser && runner.environment == 'github-hosted'",
+      );
+    expect(steps.find((step) => step.step === "Install Chromium").if).toBe("inputs.browser");
+    expect(shard).toContain('pnpm --filter "@waitron/$PACKAGE" exec playwright install chromium');
     const score = steps.find((step) => step.step === "Score the package");
     expect(score.command.split("\n").map((line) => line.trim())).toContain(
       `TOTAL=$(node -e 'console.log(JSON.parse(process.env.SHARDS).length)')`,
@@ -5343,7 +5418,7 @@ const workflowFiles = readdirSync(workflowsDir)
 
 function workflowTexts(name) {
   const text = readFileSync(join(workflowsDir, name), "utf8");
-  if (name !== "mutation-sharded.yml") return [text];
+  if (name !== "mutation-shard.yml") return [text];
   const callers = mutationCallers(readFileSync(join(workflowsDir, "mutation.yml"), "utf8"));
   expect(callers.length).toBeGreaterThan(0);
   return callers.map(({ minutes }) => text.replaceAll("${{ inputs.minutes }}", String(minutes)));

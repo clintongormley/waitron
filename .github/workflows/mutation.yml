@@ -35,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      groups: ${{ steps.groups.outputs.groups }}
       ui_core: ${{ steps.pick.outputs.ui_core }}
       ui: ${{ steps.pick.outputs.ui }}
       db: ${{ steps.pick.outputs.db }}
@@ -68,11 +69,20 @@ jobs:
             echo "$(printf '%s' "$name" | tr '-' '_')=$value" >> "$GITHUB_OUTPUT"
           done
 
+      # The chooser needs its GitHub place before it starts. Index by hosted cap, then shard.
+      - id: groups
+        run: |
+          groups=$(jq -cn '[[], (range(1;8) as $cap | [range(0;256) % $cap])]')
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
+
   mutation-ui-core:
     needs: select
     if: needs.select.outputs.ui_core == 'true'
     uses: ./.github/workflows/mutation-sharded.yml
+    secrets:
+      DISPOSABLE_CAPACITY_READ_TOKEN: ${{ secrets.DISPOSABLE_CAPACITY_READ_TOKEN }}
     with:
+      groups: ${{ needs.select.outputs.groups }}
       package: ui-core
       shards: "[1, 2, 3, 4, 5, 6]"
       browser: true
@@ -84,7 +94,10 @@ jobs:
     needs: select
     if: needs.select.outputs.ui == 'true'
     uses: ./.github/workflows/mutation-sharded.yml
+    secrets:
+      DISPOSABLE_CAPACITY_READ_TOKEN: ${{ secrets.DISPOSABLE_CAPACITY_READ_TOKEN }}
     with:
+      groups: ${{ needs.select.outputs.groups }}
       package: ui
       shards: "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75]"
       browser: true
@@ -96,7 +109,10 @@ jobs:
     needs: select
     if: needs.select.outputs.db == 'true'
     uses: ./.github/workflows/mutation-sharded.yml
+    secrets:
+      DISPOSABLE_CAPACITY_READ_TOKEN: ${{ secrets.DISPOSABLE_CAPACITY_READ_TOKEN }}
     with:
+      groups: ${{ needs.select.outputs.groups }}
       package: db
       shards: "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]"
       browser: false

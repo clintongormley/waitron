@@ -789,7 +789,22 @@ export async function needsServerProbe(options) {
 export async function healthCommand(command, requestOptions, { report, output, refreshCapacity }) {
   const options = { ...requestOptions, healthInventory: command !== "route" };
   try {
-    if (command === "route") {
+    if (command === "mutation-route") {
+      const { live, read } = await refreshCapacity();
+      const capacity = live && read();
+      const age = (options.now ?? Date.now()) - capacity.observedAt;
+      const server =
+        live &&
+        age >= 0 &&
+        age < 300_000 &&
+        capacity.serverWaiting === 0 &&
+        capacity.serverRunning < capacity.slots &&
+        Number.isSafeInteger(capacity.mutationFree) &&
+        capacity.mutationFree > 0;
+      const route = server ? "server" : "hosted";
+      output(`server_route=${route}`);
+      report(`Mutation route: ${route}. Capacity: ${JSON.stringify(capacity)}`);
+    } else if (command === "route") {
       let answer;
       try {
         answer = await serverRoute({ ...options, report });
