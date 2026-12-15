@@ -3,6 +3,7 @@ import { invoiceDeliveries, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { optionalDocument } from "./optional-document.js";
+import { UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
 import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
 import { readSettledTicket } from "./till-sale.js";
@@ -22,7 +23,7 @@ export async function recordReceiptUndelivered(
     // A key of its own: `issuance:<saleId>` would stop the bill's settlement reserving a staged
     // delivery its issuance could not.
     await recordUnsentInvoiceDelivery(tx, saleId, {
-      requestKey: `undelivered:${saleId}`,
+      requestKey: `${UNDELIVERED_KEY}${saleId}`,
       personId,
       medium: "receipt",
       failureCode: null,

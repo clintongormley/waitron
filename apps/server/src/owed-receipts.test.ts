@@ -907,6 +907,14 @@ describe("printOwedTickets", () => {
     expect(await shape(sale.saleId)).toEqual([{ printerId, receiptCopy: false, status: "queued" }]);
   });
 
+  it("prints the original after a failed email, though a copy has printed", async () => {
+    const { cfg, printerId, operatorId, ring } = await till();
+    const sale = await ring();
+    await delivery(sale.saleId, { medium: "email", status: "failed", personId: operatorId });
+    await receiptJob(sale.saleId, printerId!, { status: "done" }, true);
+    expect((await pass(cfg, after(sale, 10))).queued).toEqual([sale.saleId]);
+  });
+
   it.each(["queued", "sending", "sent", "unknown"] as const)(
     "prints nothing while an original email is %s",
     async (status) => {

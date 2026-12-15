@@ -38,6 +38,7 @@ import {
 import { codeOf } from "@waitron/server-kit";
 import { deviceOrigin } from "@waitron/shared";
 import { resendInvoicePrintJob } from "./invoice-print.js";
+import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
 import {
@@ -56,8 +57,14 @@ import type { OriginConfig, TradingContext } from "./trading-context.js";
 
 const ownOriginal = alias(printJobs, "owed_own_original");
 const laterOriginal = alias(printJobs, "owed_later_original");
+const undeliveredRecord = alias(invoiceDeliveries, "owed_undelivered_record");
+const completedPrint = alias(printJobs, "owed_completed_print");
+const completedPrinter = alias(printers, "owed_completed_printer");
 const reissuedReplacement = alias(sales, "owed_reissued_replacement");
 const reissueCredit = alias(sales, "owed_reissue_credit");
+
+/** With the sale's id, the request key of the delivery recording that its receipt went out no way. */
+export const UNDELIVERED_KEY = "undelivered:";
 
 /**
  * Neither voided nor made a full invoice, whose customer gets the full invoice instead: a receipt
@@ -115,6 +122,33 @@ export function leftUnpaid(q: Transaction, saleId: SQLiteColumn): SQL {
         and(
           eq(unpaidDepartures.workingOrderId, sales.workingOrderId),
           eq(unpaidDepartures.saleId, saleId),
+        ),
+      ),
+  );
+}
+
+/**
+ * No receipt printer has printed the sale in the caller's FROM. A printed copy counts too for a
+ * sale naming no customer: Reprint can queue a copy where no original exists.
+ */
+export function noCompletedPrint(q: Transaction): SQL {
+  return notExists(
+    q
+      .select({ one: sql`1` })
+      .from(completedPrint)
+      .innerJoin(
+        completedPrinter,
+        and(
+          eq(completedPrinter.id, completedPrint.printerId),
+          eq(completedPrinter.kind, "receipt"),
+        ),
+      )
+      .where(
+        and(
+          eq(completedPrint.saleId, sales.id),
+          eq(completedPrint.kind, "document"),
+          or(eq(completedPrint.receiptCopy, false), not(deliversAsFullInvoiceSql())),
+          eq(completedPrint.status, "done"),
         ),
       ),
   );
@@ -261,6 +295,20 @@ export async function startFreshRounds(
   return { resent, nextDueAt: next === null ? null : new Date(next) };
 }
 
+function recordedUndelivered(q: Transaction, saleId: SQLiteColumn): SQL {
+  return exists(
+    q
+      .select({ one: sql`1` })
+      .from(undeliveredRecord)
+      .where(
+        and(
+          eq(undeliveredRecord.saleId, saleId),
+          eq(undeliveredRecord.requestKey, sql`${UNDELIVERED_KEY} || ${saleId}`),
+        ),
+      ),
+  );
+}
+
 const originalJob = alias(printJobs, "owed_original_job");
 
 /** Whether the sale has an original receipt job, on any printer, in any state. */
@@ -301,6 +349,9 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
       thisInstallation(nodeId),
       not(hasOriginalJob(q, sales.id)),
       stillOwed(q, sales.id),
+      // A printed copy settles only a receipt recorded as not delivered, whose alert it clears; any
+      // other may have been printed for somebody else.
+      or(not(recordedUndelivered(q, sales.id)), noCompletedPrint(q)),
     ),
   );
 }
