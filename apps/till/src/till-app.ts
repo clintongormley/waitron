@@ -1,3 +1,4 @@
+import { BillPaymentResults } from "./state/bill-payment-results.js";
 import { FoundBillOpening, type GivingBack } from "./screens/found-bill-opening.js";
 import { TillTableReads } from "./state/till-table-reads.js";
 import {
@@ -17,7 +18,6 @@ import {
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
 import { PageSignInRestore, type SignInRead } from "./page-sign-in-restore.js";
-import { watchPendingCard } from "./state/pending-card-watch.js";
 import {
   TableBillNavigation,
   type TableBillNavigationHost,
@@ -126,7 +126,6 @@ import {
   DEFAULT_TIP_RATES,
   compareDecimal,
   decimal,
-  formatMoney,
   resolveActiveLocale,
   type Dining,
   type PendingDiscountView,
@@ -251,14 +250,7 @@ import {
 } from "./state/counter-round.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
-import {
-  paidDishes,
-  paymentTaken,
-  readItemsSource,
-  readPendingTicket,
-  receivedContribution,
-  settledTaken,
-} from "./state/items-paid.js";
+import { paidDishes, readItemsSource } from "./state/items-paid.js";
 import {
   settlementFlow,
   settlementForPaidBill,
@@ -320,7 +312,6 @@ import type {
   TillBillPayDialog,
   PayLine,
   PayRequest,
-  PayTaken,
   PayWay,
 } from "./widgets/bill-pay-dialog.js";
 import { payRefusalOf, type PayRefusal } from "./widgets/pay-refusal.js";
@@ -367,7 +358,6 @@ import {
   takePayment,
   withItems,
   withoutItemsInvoice,
-  withoutPayInvoices,
 } from "./state/pay-for-items.js";
 import {
   afterChangedBill,
@@ -388,13 +378,8 @@ import {
 import { guestBills, pastGuestBill } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import {
-  billAfterItems,
   billNoticeText,
-  creditedNotice,
-  keptOnOwnBill,
-  movedToBill,
   noticeAfterGone,
-  reopenOf,
   reopenedTo,
   type BillNotice,
 } from "./state/reopened-bill.js";
@@ -499,7 +484,6 @@ import type {
   AllocationPreview,
   BillBalance,
   BillParty,
-  BillPaymentResult,
   BillPaymentView,
   BillRefundResult,
   ShownInvoice,
@@ -599,7 +583,6 @@ import type {
   MealEndAnswer,
   MergeInvoiceAsk,
   PendingBillPayment,
-  PendingReread,
   PresentedPaying,
   RefreshList,
   Screen,
@@ -1099,7 +1082,7 @@ export class TillApp extends LitElement {
     this.#reloadAsked = false;
     this.#documentDelivery.stopDeliveryReread();
     this.#customerChange.close();
-    this.#stopPendingReread();
+    this.#payResults.stopPendingReread();
     this.#transfers.stop();
     this.#partylessScope?.dispose();
     this.#partylessScope = undefined;
@@ -1669,7 +1652,7 @@ export class TillApp extends LitElement {
     draftSync: () => this.#draftSync,
     draftReady: () => this.#draftReady,
     tableZoneId: () => this.#tableZoneId,
-    reopenedByItems: () => this.#reopenedByItems,
+    reopenedByItems: () => this.#payResults.reopenedByItems,
     navigation: () => this.#navigation,
     menuOffers: () => this.#menuOffers,
     menuPoll: () => this.#menuPoll,
@@ -1936,8 +1919,6 @@ export class TillApp extends LitElement {
   /** Failed split follow-up reads leave the shown bill's fate unknown until a successful read on
    * this visit. An explicit bill choice ends that wait. */
   #billAfterSplit?: { partyId: string; visit: number; billId?: string };
-  /** The printed bill the last Pay for items answer credited, and the bill it reopened as. */
-  #reopenedByItems?: ReturnType<typeof reopenOf>;
   /** Drafts dropped because their bill left the party ({@link #followBillsRead}), and whether their
    * unsaved lines are kept for review on the bill now shown. */
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
@@ -2548,7 +2529,7 @@ export class TillApp extends LitElement {
     rereadAmounts: (bill, visit, withLines) =>
       this.#tableReads.rereadAmounts(bill, visit, undefined, withLines),
     switchTo: (bill) => this.#billNavigation.switchToBill(bill),
-    showCredited: (bill) => this.#showCredited(bill),
+    showCredited: (bill) => this.#payResults.showCredited(bill),
     error: () => this.errorKey,
     setError: (error) => (this.errorKey = error),
     hasOwnEditWaiting: () => this.#draftSync?.ownEditWaiting === true,
@@ -2579,13 +2560,46 @@ export class TillApp extends LitElement {
     string,
     { dialogId: number; shown: PendingBillPayment["shown"]; readerStop?: BillReaderStop }
   >();
-  /** One count for both balance reads sent and payment sends ended, so a read can tell whether it
-   * was sent after the bill's last send ended. */
-  #payTicks = 0;
-  #sendEndedAt = new Map<string, number>();
-  /** The tick of the newest balance read shown in the payment dialog. */
-  #shownBalanceAt = 0;
-  #pendingReread: PendingReread | null = null;
+  readonly #payResults = this.#makePaymentResults();
+  #makePaymentResults() {
+    const app = this;
+    return new BillPaymentResults({
+      api: () => this.api,
+      live: () => this.#live,
+      shadowRoot: () => this.shadowRoot,
+      handheldMode: () => this.handheldMode,
+      activeTabId: () => this.activeTabId,
+      partyBills: () => this.partyBills,
+      paymentsOut: this.#paymentsOut,
+      unansweredPayments: this.#unansweredPayments,
+      unknownCardOutcome: this.#unknownCardOutcome,
+      get billPaying() {
+        return app.billPaying;
+      },
+      set billPaying(value) {
+        app.billPaying = value;
+      },
+      get billGone() {
+        return app.billGone;
+      },
+      set billGone(value) {
+        app.billGone = value;
+      },
+      setBillBalance: (value) => (this.billBalance = value),
+      setCaptureWarning: (value) => (this.captureWarning = value),
+      setNfcNotice: (value) => (this.nfcNotice = value),
+      billPayingNow: (...args) => this.#billPayingNow(...args),
+      hasLeftOrder: (...args) => this.#hasLeftOrder(...args),
+      rereadPayingOrder: (...args) => this.#rereadPayingOrder(...args),
+      rereadWaitingFor: (...args) => this.#rereadWaitingFor(...args),
+      showCounterPaid: (...args) => this.#showCounterPaid(...args),
+      showPaidTicket: (...args) => this.#showPaidTicket(...args),
+      showSettledTicket: (...args) => this.#showSettledTicket(...args),
+      seen: (...args) => this.#tableTip.seen(...args),
+      printOwedReceipt: (...args) => this.#documentDelivery.printOwedReceipt(...args),
+      switchToBill: (...args) => this.#billNavigation.switchToBill(...args),
+    });
+  }
 
   #billPaymentHeld(billId: string): boolean {
     return (
@@ -2839,7 +2853,7 @@ export class TillApp extends LitElement {
         const pay = this.billPaying;
         return pay?.surface === "table" &&
           pay.visit === this.#orderVisit &&
-          pay.billId === this.#reopenedByItems?.to
+          pay.billId === this.#payResults.reopenedByItems?.to
           ? pay.billId
           : undefined;
       },
@@ -5649,6 +5663,7 @@ export class TillApp extends LitElement {
       languages: this.receiptLanguages,
       language: this.#receiptLanguage.tableLanguage(open.billId) || this.invoiceLocale,
     };
+    const results = this.#payResults;
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
@@ -5682,11 +5697,11 @@ export class TillApp extends LitElement {
           if (this.billPaying?.id === open.id)
             this.billPaying = { ...this.billPaying, guestHandedBack: true };
         }}
-        .keep=${{ approvers: () => this.api.listApprovers("sale.rectify"), unsentRound: this.#unsentOnScreen(open.billId), reread: () => this.#rereadBillPaying(open.id, open.billId) }}
+        .keep=${{ approvers: () => this.api.listApprovers("sale.rectify"), unsentRound: this.#unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
           const key = crypto.randomUUID();
           const taken = await this.api.takeOffBookingPayment(open.billId, key, saleId, keep);
-          await this.#showBillPayingBalance(open.id, open.billId, taken, ++this.#payTicks);
+          await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
         }}
         .zeroClose=${counterZeroPay(
           open,
@@ -5702,7 +5717,7 @@ export class TillApp extends LitElement {
               receiptLanguage: this.#receiptLanguage.chosen(open.billId),
             }),
           (receipt) => this.#showPaidTicket(open, receipt, null, {}),
-          () => this.#rereadBillPaying(open.id, open.billId),
+          () => results.rereadBillPaying(open.id, open.billId),
         )}
         .paymentSlip=${this.#paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
         .refunded=${open.refunded}
@@ -6462,11 +6477,11 @@ export class TillApp extends LitElement {
           paying.billId === gone &&
           (paying.busy ||
             paying.taken?.pending !== undefined ||
-            this.#pendingReread?.dialogId === paying.id ||
+            this.#payResults.pendingReread?.dialogId === paying.id ||
             (this.billRefunding?.payId === paying.id && this.billRefunding.busy))))
     )
       return;
-    const reopened = this.#reopenedByItems;
+    const reopened = this.#payResults.reopenedByItems;
     const next =
       reopenedTo(reopened, gone, bills) ?? billToShow(paidAfterSplit ? undefined : gone, bills);
     if (afterSplit || gone === undefined) this.#billAfterSplit = undefined;
@@ -6480,7 +6495,7 @@ export class TillApp extends LitElement {
         paying.billId === gone &&
         !paying.busy &&
         paying.taken?.pending === undefined &&
-        this.#pendingReread?.dialogId !== paying.id &&
+        this.#payResults.pendingReread?.dialogId !== paying.id &&
         !(this.billRefunding?.payId === paying.id && this.billRefunding.busy) &&
         !this.#billPaymentHeld(gone)
       )
@@ -6532,7 +6547,7 @@ export class TillApp extends LitElement {
       this.billBalance = known;
       return true;
     }
-    const pending = this.#pendingReread;
+    const pending = this.#payResults.pendingReread;
     // Drop a competing background answer while the pending watch reads this balance.
     if (
       background &&
@@ -6542,11 +6557,11 @@ export class TillApp extends LitElement {
       pending.billId === undefined
     )
       return true;
-    const sentAt = ++this.#payTicks;
+    const sentAt = this.#payResults.nextTick();
     try {
       const balance = await this.api.getBillBalance(billId);
       if (read === this.#billBalanceRead) {
-        if (open) await this.#showBillPayingBalance(paying.id, billId, balance, sentAt);
+        if (open) await this.#payResults.showBillPayingBalance(paying.id, billId, balance, sentAt);
         else this.billBalance = balance;
         return true;
       }
@@ -8889,7 +8904,7 @@ export class TillApp extends LitElement {
       const now = this.#billPayingNow(open.id);
       return now !== null && !now.busy && !this.#billPayLocked(now);
     });
-    await this.#rereadBillPaying(open.id, billId, order, liveRefund);
+    await this.#payResults.rereadBillPaying(open.id, billId, order, liveRefund);
     return open;
   }
 
@@ -8920,313 +8935,54 @@ export class TillApp extends LitElement {
   #billPayingNow(id: number): BillPaying | null {
     return this.billPaying?.id === id ? this.billPaying : null;
   }
-  /** A balance that releases a held payment also refreshes the order. */
-  async #rereadBillPaying(
-    id: number,
+  async #showSettledTicket(
     billId: string,
-    order?: PayingOrder,
-    current?: () => boolean,
-  ): Promise<BillBalance | undefined> {
-    const sentAt = ++this.#payTicks;
-    let balance: BillBalance;
-    try {
-      balance =
-        current === undefined
-          ? await this.api.getBillBalance(billId)
-          : (await readRefundBalance(this.api, billId))!;
-      if (balance === undefined) throw new Error("Unread bill balance");
-    } catch {
-      const now = this.#billPayingNow(id);
-      if (now !== null && now.refusal === null)
-        this.billPaying = { ...now, refusal: { code: "unread" } };
-      return undefined;
-    }
-    if (current?.() === false) return undefined;
-    await this.#showBillPayingBalance(id, billId, balance, sentAt, order);
-    return balance;
-  }
-  async #showBillPayingBalance(
-    id: number,
-    billId: string,
-    balance: BillBalance,
-    sentAt: number,
-    order?: PayingOrder,
-  ): Promise<void> {
-    if (this.activeTabId === billId) this.billBalance = balance;
-    const now = this.#billPayingNow(id);
-    if (now !== null) {
-      let taken = now.taken;
-      if (
-        !this.handheldMode &&
-        now.surface === "table" &&
-        taken?.pending !== undefined &&
-        balance.status !== "settled" &&
-        sentAt >= this.#shownBalanceAt &&
-        sentAt > (this.#sendEndedAt.get(billId) ?? 0)
-      ) {
-        // A timeout ends the equal split, so Pay shows a received share from its row without opening An amount’s Paid screen.
-        const payment = receivedContribution(balance, taken);
-        if (payment) taken = settledTaken(payment, taken);
-      }
-      this.billPaying = { ...now, balance, taken };
-      this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
-    }
-    const freed =
-      sentAt > (this.#sendEndedAt.get(billId) ?? 0) &&
-      (await this.#freeShownPayment(billId, balance));
-    if (freed && order !== undefined) await this.#rereadPayingOrder(order, balance);
-  }
-
-  #startPendingReread(dialogId: number, paymentId: string, taken: PayTaken, billId?: string): void {
-    if (!this.handheldMode) return;
-    const running = this.#pendingReread;
-    if (running?.dialogId === dialogId && running.billId === billId) {
-      running.pending.set(paymentId, taken);
-      return;
-    }
-    this.#stopPendingReread();
-    const reread: PendingReread = {
-      dialogId,
-      ...(billId === undefined ? {} : { billId }),
-      pending: new Map([[paymentId, taken]]),
-      out: false,
-      retry: false,
-      stop: watchPendingCard(this.#live, {
-        retry: () => reread.retry,
-        run: () => this.#refreshPendingPayment(reread),
-      }),
-    };
-    this.#pendingReread = reread;
-  }
-
-  #stopPendingReread(): void {
-    this.#pendingReread?.stop();
-    this.#pendingReread = null;
-  }
-
-  async #refreshPendingPayment(reread: PendingReread): Promise<void> {
-    if (this.#pendingReread !== reread) return;
-    const open = this.#billPayingNow(reread.dialogId);
-    if (open === null) {
-      this.#stopPendingReread();
-      return;
-    }
-    reread.out = true;
-    try {
-      await this.#pendingRead(reread, reread.billId ?? open.billId);
-    } finally {
-      reread.out = false;
-    }
-    if (this.#pendingReread === reread && reread.pending.size === 0) this.#stopPendingReread();
-  }
-
-  async #pendingRead(reread: PendingReread, billId: string): Promise<void> {
-    // A reply that cannot be used leaves the timer armed even while the feed is ready.
-    reread.retry = true;
-    const sentAt = ++this.#payTicks;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    let balance: BillBalance;
-    try {
-      balance = await this.api.getBillBalance(billId, { signal: limit.signal });
-    } catch {
-      return;
-    } finally {
-      limit.done();
-    }
-    if (
-      this.#pendingReread !== reread ||
-      sentAt < this.#shownBalanceAt ||
-      sentAt <= (this.#sendEndedAt.get(billId) ?? 0)
-    )
-      return;
-    this.#tableTip.seen(balance.payments);
-    reread.retry = false;
-    if (reread.billId === undefined)
-      await this.#showBillPayingBalance(reread.dialogId, billId, balance, sentAt);
-    let ended = false;
-    let notCharged = false;
-    for (const [id, taken] of [...reread.pending]) {
-      const payment = balance.payments.find((shown) => shown.id === id);
-      if (payment?.state === "pending") continue;
-      if (payment === undefined || (await this.#onPendingEnded(reread, taken, payment, balance))) {
-        reread.pending.delete(id);
-        ended = true;
-        notCharged ||= payment?.state === "failed";
-      } else reread.retry = true;
-    }
-    const open = this.#billPayingNow(reread.dialogId);
-    if (!ended || reread.billId === undefined || open === null) return;
-    const reopen = this.#reopenedByItems;
-    if (reopen?.to === open.billId && keptOnOwnBill(balance, reread.billId, notCharged)) {
-      this.#reopenedByItems = { ...reopen, to: balance.workingOrderId };
-      await this.#moveToReopened(open, balance);
-    } else await this.#rereadAfterPaid(open);
-    this.#rereadWaitingFor(open);
-  }
-
-  /**
-   * A card the dialog sent, no longer pending, which `taken` showed in progress. While the dialog
-   * still shows that `taken`, it shows this outcome in its place: taken, refused, or for a card
-   * that settled the bill the ticket, as an answer at once would. Once the dialog has moved on —
-   * another send, or the next guest's form started — what it shows stays, and its notice says what
-   * became of the card. An unreadable whole-bill ticket is retried. An Items payment requests
-   * its owed receipt if Paid cannot open.
-   */
-  async #onPendingEnded(
-    reread: PendingReread,
-    taken: PayTaken,
+    open: BillPaying,
     payment: BillPaymentView,
-    balance: BillBalance,
+    entry: PendingBillPayment,
   ): Promise<boolean> {
-    const dialog = () => this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
-    const own = () => {
-      const now = this.#billPayingNow(reread.dialogId);
-      return now?.taken === taken && dialog()?.showsTaken !== false ? now : null;
-    };
-    const before = own();
-    const paidOn = reread.billId;
-    const settled = payment.state === "received" && balance.status === "settled";
+    const api = this.api;
+    const session = this.#operatorSession;
+    this.billPaying = { ...open, busy: true };
+    // The native dialog's queued open must run while its host is still connected.
+    await this.updateComplete;
+    const dialog = this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
+    await dialog?.updateComplete;
+    await dialog?.shadowRoot?.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
+      "wt-dialog",
+    )?.updateComplete;
     if (
-      settled &&
-      before !== null &&
-      (paidOn === undefined ||
-        before.surface === "table" ||
-        this.#showCounterPaid(before, paidOn !== undefined))
-    ) {
-      const ticket = await readPendingTicket(this.api, paidOn ?? before.billId);
-      if (ticket === null && paidOn === undefined) return false;
-      const now = own();
-      if (ticket !== null && now !== null) {
-        dialog()?.paymentAccepted();
-        await this.#showPaidTicket(now, ticket, payment, {
-          ...settledTaken(payment, taken),
-          paidOn,
-          reader: taken.reader,
+      this.api !== api ||
+      this.#operatorSession !== session ||
+      this.#billPayingNow(open.id) === null
+    )
+      return true;
+    dialog?.paymentAccepted();
+    this.#closeBillPaying();
+    const current = () =>
+      this.api === api &&
+      this.#operatorSession === session &&
+      this.billPaying === null &&
+      (open.found !== undefined ||
+        (open.surface === "counter"
+          ? !this.#hasLeftCounterOrder(billId, open.visit)
+          : !this.#hasLeftOrder(billId, open.visit)));
+    try {
+      const ticket = await api.getFiledTicket(billId);
+      if (current())
+        await this.#showPaidTicket(open, ticket, payment, {
+          slipPaymentId: entry.readerMakesSlip ? undefined : payment.id,
+          reader: entry.readerName,
         });
-        return true;
+    } catch {
+      if (!current()) return true;
+      this.errorKey = "bill_pay.ticket_unread";
+      // The payment settled the order, so the basket lets it go.
+      if (open.surface === "counter") {
+        this.#releaseCounterOrder(billId);
+        await this.#refreshAfterWrite("held", "refresh.held_after_sale");
       }
     }
-    if (settled && paidOn !== undefined) void this.#documentDelivery.printOwedReceipt(paidOn);
-    const now = own();
-    if (now !== null) {
-      this.billPaying = {
-        ...now,
-        asked: null,
-        preview: null,
-        ...(payment.state === "received"
-          ? {
-              taken: settledTaken(payment, taken),
-              refusal: null,
-            }
-          : {
-              taken: null,
-              refusal: { code: payment.state === "declined" ? "declined" : "payment_failed" },
-            }),
-      };
-      return true;
-    }
-    const shown = this.#billPayingNow(reread.dialogId);
-    if (shown === null) return true;
-    if (shown.taken === taken) this.billPaying = { ...shown, taken: null };
-    const amount = formatMoney(payment.applied, currentLocale());
-    this.nfcNotice =
-      payment.state === "received"
-        ? { message: t("bill_pay.late_received").replace("{amount}", () => amount), tone: "info" }
-        : {
-            message: t("bill_pay.late_not_charged").replace("{amount}", () => amount),
-            tone: "error",
-          };
-    dialog()?.cardEnded(taken, payment.state === "received");
-    return true;
-  }
-
-  // Only reads sent after the last send ended can resolve its retained confirmation.
-  async #freeShownPayment(billId: string, balance: BillBalance): Promise<boolean> {
-    const entry = this.#unansweredPayments.get(billId);
-    if (entry === undefined || this.#paymentsOut.has(billId)) return false;
-    const payment = balance.payments.find(
-      (shown) => shown.submissionId === entry.request.submissionId,
-    );
-    if (payment === undefined) return false;
-    if (payment.state === "received" && balance.status === "settled") {
-      this.#unansweredPayments.delete(billId);
-      const open = this.billPaying;
-      if (open === null || open.billId !== billId) return true;
-      const api = this.api;
-      const session = this.#operatorSession;
-      this.billPaying = { ...open, busy: true };
-      // The native dialog's queued open must run while its host is still connected.
-      await this.updateComplete;
-      const dialog = this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
-      await dialog?.updateComplete;
-      await dialog?.shadowRoot?.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
-        "wt-dialog",
-      )?.updateComplete;
-      if (
-        this.api !== api ||
-        this.#operatorSession !== session ||
-        this.#billPayingNow(open.id) === null
-      )
-        return true;
-      dialog?.paymentAccepted();
-      this.#closeBillPaying();
-      const current = () =>
-        this.api === api &&
-        this.#operatorSession === session &&
-        this.billPaying === null &&
-        (open.found !== undefined ||
-          (open.surface === "counter"
-            ? !this.#hasLeftCounterOrder(billId, open.visit)
-            : !this.#hasLeftOrder(billId, open.visit)));
-      try {
-        const ticket = await api.getFiledTicket(billId);
-        if (current())
-          await this.#showPaidTicket(open, ticket, payment, {
-            slipPaymentId: entry.readerMakesSlip ? undefined : payment.id,
-            reader: entry.readerName,
-          });
-      } catch {
-        if (!current()) return true;
-        this.errorKey = "bill_pay.ticket_unread";
-        // The payment settled the order, so the basket lets it go.
-        if (open.surface === "counter") {
-          this.#releaseCounterOrder(billId);
-          await this.#refreshAfterWrite("held", "refresh.held_after_sale");
-        }
-      }
-      return true;
-    }
-    if (
-      payment.state === "pending" &&
-      (entry.pendingRefusal !== undefined || entry.unconfirmed !== true)
-    ) {
-      const refusal: PayRefusal = entry.pendingRefusal ?? { code: "network" };
-      const held = {
-        ...entry,
-        unconfirmed: true,
-        pendingRefusal: refusal,
-      };
-      this.#unansweredPayments.set(billId, held);
-      const open = this.billPaying;
-      if (open?.billId === billId)
-        this.billPaying = { ...open, ...held.shown, taken: null, refusal: held.pendingRefusal };
-      return false;
-    }
-    this.#unansweredPayments.delete(billId);
-    const open = this.billPaying;
-    if (open === null || open.billId !== billId) return true;
-    const pending = { change: null, paymentId: payment.id, pending: payment.applied };
-    if (payment.state === "pending") this.#startPendingReread(open.id, payment.id, pending);
-    const outcome: Pick<BillPaying, "taken" | "refusal"> =
-      payment.state === "received"
-        ? { taken: { change: payment.change, paymentId: payment.id }, refusal: null }
-        : payment.state === "pending"
-          ? { taken: pending, refusal: null }
-          : {
-              taken: null,
-              refusal: { code: payment.state === "declined" ? "declined" : "payment_failed" },
-            };
-    this.billPaying = { ...open, asked: null, preview: null, ...outcome };
     return true;
   }
 
@@ -9506,12 +9262,12 @@ export class TillApp extends LitElement {
     // releases.
     const release = () => {
       if (!isLatestSend(this.#paymentSends, key, turn) || !this.#paymentsOut.delete(key)) return;
-      void this.#afterPaymentOut(open.id, key);
+      void this.#payResults.afterPaymentOut(open.id, key);
     };
     let noAnswer = false;
     const settle = (error?: unknown, pending = false) => {
       if (!isLatestSend(this.#paymentSends, key, turn)) return;
-      this.#sendEndedAt.set(key, ++this.#payTicks);
+      this.#payResults.sendEnded(key);
       let unanswered =
         pending && submission.pendingRefusal !== undefined
           ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
@@ -9578,7 +9334,7 @@ export class TillApp extends LitElement {
         this.#tableTip.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
-        await this.#onBillPaid(open, result, submission, cancelled);
+        await this.#payResults.onBillPaid(open, result, submission, cancelled);
       } catch (error) {
         const notChecked =
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
@@ -9598,158 +9354,10 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** A dialog another one's send held on the bill follows that send's end: still unanswered, it is
-   * the locked confirmation of that payment; otherwise the form, on the balance read again. */
-  async #afterPaymentOut(senderId: number, billId: string): Promise<void> {
-    const that = this.billPaying;
-    if (that === null || that.id === senderId || that.billId !== billId) return;
-    const entry = this.#unansweredPayments.get(billId);
-    if (entry?.unconfirmed === true) {
-      this.billPaying = {
-        ...that,
-        ...entry.shown,
-        busy: false,
-        refusal: entry.pendingRefusal ?? { code: "network" },
-      };
-      return;
-    }
-    this.billPaying = { ...that, busy: false, asked: null, preview: null, refusal: null };
-    await this.#rereadBillPaying(that.id, billId);
-  }
-
-  async #onBillPaid(
-    open: BillPaying,
-    result: BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance },
-    { readerName, readerMakesSlip, dishes }: PendingBillPayment,
-    cancelled: boolean,
-  ): Promise<void> {
-    const now = this.#billPayingNow(open.id);
-    if (now === null) return;
-    // Pay for items answers the new bill's balance, never the table's.
-    const own = result.paidOn === undefined ? result.balance : undefined;
-    const shown = own === undefined ? {} : { balance: own };
-    const notCharged = NOT_CHARGED_OUTCOMES.has(result.outcome);
-    const to = own === undefined ? billAfterItems(open.billId, result, notCharged) : undefined;
-    this.#reopenedByItems = to && reopenOf(this.partyBills, open.billId, to.workingOrderId);
-    const reread = () =>
-      to === undefined
-        ? this.#rereadAfterPaid(open, own, result.sourceBalance)
-        : this.#moveToReopened(open, to);
-    if (this.activeTabId === open.billId && own !== undefined) this.billBalance = own;
-    const held = this.#unansweredPayments.get(open.billId);
-    if (result.payment.state === "pending" && held?.pendingRefusal !== undefined) {
-      this.billPaying = {
-        ...now,
-        ...held.shown,
-        ...shown,
-        refusal: held.pendingRefusal,
-        taken: null,
-        busy: false,
-      };
-      await reread();
-      return;
-    }
-    if (notCharged) {
-      // The put-back moved the table's bill's revisions, so its confirmation could only be refused.
-      this.billPaying = {
-        ...withoutItemsInvoice(now),
-        ...shown,
-        ...(own === undefined || now.quote?.request.asked === now.asked
-          ? { asked: null, preview: null }
-          : {}),
-        refusal: cancelled
-          ? { code: "payment_failed", text: t("bill_pay.no_payment_taken") }
-          : {
-              code:
-                result.outcome === "network_unavailable"
-                  ? "card_network"
-                  : result.outcome === "failed"
-                    ? "payment_failed"
-                    : "declined",
-            },
-        busy: false,
-      };
-      if (own === undefined) await reread();
-      return;
-    }
-    this.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog")?.paymentAccepted();
-    const taken = paymentTaken(result.payment, result.paidOn, readerName, readerMakesSlip, dishes);
-    if (result.invoice !== undefined) this.captureWarning = result.balance.captureWarning ?? null;
-    if (
-      result.invoice !== undefined &&
-      (own !== undefined ||
-        open.surface === "table" ||
-        this.#showCounterPaid(open, result.paidOn !== undefined))
-    ) {
-      await this.#showPaidTicket(open, result.invoice, result.payment, {
-        slipPaymentId: taken.slipPaymentId,
-        paidOn: result.paidOn,
-        returnTo: result.sourceBalance?.workingOrderId,
-        reader: readerName,
-        items: result.payment.state === "received" ? taken.items : undefined,
-      });
-      return;
-    }
-    if (result.invoice !== undefined && result.paidOn !== undefined)
-      void this.#documentDelivery.printOwedReceipt(result.paidOn);
-    this.billPaying = {
-      ...withoutPayInvoices(now),
-      ...shown,
-      asked: null,
-      preview: null,
-      refusal: null,
-      taken,
-      busy: false,
-    };
-    if (result.payment.state === "pending")
-      this.#startPendingReread(open.id, result.payment.id, taken, result.paidOn);
-    await reread();
-    this.#rereadWaitingFor(open);
-  }
-
   /** A Counter order's `visit` supplies the operator session for this refresh. */
   #rereadWaitingFor(open: PayingOrder): void {
     if (open.surface === "counter" && this.counterWaiting.some((row) => row.id === open.billId))
       void this.#refreshListsAfterWrite(open.visit, [["waiting", "refresh.waiting_after_sale"]]);
-  }
-
-  /** The order read again after an answer, on `balance` when it is the bill's own; else on `answered`,
-   * the table's bill as Pay for items answered it; otherwise the dialog's bill is read first. */
-  async #rereadAfterPaid(
-    open: BillPaying,
-    balance?: BillBalance,
-    answered?: BillBalance,
-  ): Promise<void> {
-    if (balance === undefined && answered !== undefined)
-      await this.#showBillPayingBalance(open.id, open.billId, answered, ++this.#payTicks);
-    await this.#rereadPayingOrder(
-      open,
-      balance ?? answered ?? (await this.#rereadBillPaying(open.id, open.billId)),
-    );
-  }
-
-  /** The Pay window and the screen on the bill a printed bill was reopened as (PR4-D7, D8). */
-  async #moveToReopened(open: BillPaying, reopened: BillBalance): Promise<void> {
-    const now = this.#billPayingNow(open.id);
-    if (now !== null) this.billPaying = movedToBill(now, reopened);
-    const mark = this.#unknownCardOutcome.get(open.billId);
-    if (mark !== undefined) this.#unknownCardOutcome.set(reopened.workingOrderId, mark);
-    if (this.#hasLeftOrder(open.billId, open.visit)) return;
-    if (!(await this.#billNavigation.switchToBill(reopened.workingOrderId))) return;
-    this.billBalance = reopened;
-    await this.#rereadPayingOrder(movedToBill(open, reopened), reopened);
-    this.#showCredited(reopened.workingOrderId, open.id);
-  }
-
-  /** On bill `to`, once Pay for items reopened a printed bill as it, says its receipt or invoice was
-   * cancelled, on the screen and in a Pay window `id` still open on it. */
-  #showCredited(to: string, id?: number): void {
-    const reopen = this.#reopenedByItems;
-    if (reopen?.to !== to || this.activeTabId !== to) return;
-    this.billGone = creditedNotice(this.partyBills, reopen);
-    const now = id === undefined ? null : this.#billPayingNow(id);
-    if (now?.billId === to && this.billGone !== null)
-      this.billPaying = { ...now, credited: this.billGone };
   }
 
   #showCounterPaid(open: BillPaying, split: boolean): boolean {
@@ -9852,7 +9460,7 @@ export class TillApp extends LitElement {
       TYPED_FIELDS.has(refusal.field ?? "")
     )
       return;
-    const balance = await this.#rereadBillPaying(id, now.billId);
+    const balance = await this.#payResults.rereadBillPaying(id, now.billId);
     await this.#rereadPayingOrder(now, balance);
     await equipmentRead;
   }
@@ -9989,7 +9597,7 @@ export class TillApp extends LitElement {
 
   #closeBillPaying(): void {
     void this.#closeBillRefundAcknowledgment();
-    this.#stopPendingReread();
+    this.#payResults.stopPendingReread();
     this.billPaying = null;
     this.payEquipmentErrors = {};
     this.#closeBillRefunding();
@@ -10224,7 +9832,7 @@ export class TillApp extends LitElement {
     const balance =
       open.payId === undefined
         ? await readRefundBalance(this.api, open.billId)
-        : await this.#rereadBillPaying(open.payId, open.billId);
+        : await this.#payResults.rereadBillPaying(open.payId, open.billId);
     const latest = this.#billRefundingNow(open.id);
     if (latest?.live && balance?.workingOrderId === open.billId)
       this.billRefunding = { ...latest, live: { ...latest.live, balance } };
