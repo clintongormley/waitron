@@ -1,13 +1,10 @@
+import { TillTableReads } from "./state/till-table-reads.js";
 import {
   TillCounterOrderLoading,
   type CounterBillEdit,
 } from "./screens/till-counter-order-loading.js";
 import { TillDiningSwitch } from "./screens/till-dining-switch.js";
-import {
-  TablePrintStatus,
-  emptyPrintStatus,
-  noticesWithTablePrint,
-} from "./state/table-print-status.js";
+import { TablePrintStatus, noticesWithTablePrint } from "./state/table-print-status.js";
 import { listedMachineName } from "./widgets/outside-card.js";
 import type { TableWarningAnswer } from "./widgets/step-chip.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
@@ -129,13 +126,10 @@ import {
 } from "@waitron/ui";
 import {
   DEFAULT_TIP_RATES,
-  MONEY_SCALE,
   compareDecimal,
   decimal,
   formatMoney,
   resolveActiveLocale,
-  sumDecimals,
-  toScale,
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
@@ -403,7 +397,7 @@ import {
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
-import { guestBills, pastGuestBill, type GuestBillLinesRead } from "./state/guest-bill.js";
+import { guestBills, pastGuestBill } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import {
   billAfterItems,
@@ -477,7 +471,6 @@ import {
   billToShow,
   canCloseRefundedZeroBill,
   issuedTableBill,
-  outstandingAmountsSeen,
   overpaidOf,
   owing,
   paidInPart,
@@ -530,7 +523,6 @@ import type {
   CurrentOrders,
   OrderGroup,
   PrintProblem,
-  PrintProblemRead,
   Station,
   TabLine,
 } from "./api/kitchen-api.js";
@@ -618,7 +610,6 @@ import type {
   Drill,
   MealEndAnswer,
   MergeInvoiceAsk,
-  OwnBillsHold,
   PendingBillPayment,
   PendingReread,
   PresentedPaying,
@@ -1021,15 +1012,15 @@ export class TillApp extends LitElement {
 
   readonly #onDraftFocus = (): void => {
     void this.#tableDraftFlow.refresh();
-    void this.#rereadBillsOnTimer();
-    void this.#rereadOpenTableOrder();
+    void this.#tableReads.rereadBillsOnTimer();
+    void this.#tableReads.rereadOpenTableOrder();
     void this.#tableAllergy.refresh();
   };
 
   readonly #onVisibility = (): void => {
     void this.#tableDraftFlow.refresh();
-    void this.#rereadBillsOnTimer();
-    void this.#rereadOpenTableOrder();
+    void this.#tableReads.rereadBillsOnTimer();
+    void this.#tableReads.rereadOpenTableOrder();
     this.sessionActivity.reacquire();
     this.#equipmentFlow.syncNfc();
     this.#restore.stamp();
@@ -1399,7 +1390,7 @@ export class TillApp extends LitElement {
     orderSheetInsets: (billId, surface) => this.#payOrderPanePlacement({ billId, surface }),
     reread: async (billId, surface, outcome) => {
       if (surface === "found") this.findingBill &&= outcome === "normal";
-      else if (surface === "table") await this.#loadPartyBills();
+      else if (surface === "table") await this.#tableReads.loadPartyBills();
       else await this.#loading.reloadCounterOrder(billId, this.#operatorSession);
     },
     showing: (billId, surface) =>
@@ -1464,7 +1455,7 @@ export class TillApp extends LitElement {
     const [session, visit] = [this.#operatorSession, this.#orderVisit];
     const current = () => session === this.#operatorSession && !this.#hasLeftOrder(orderId, visit);
     const reread = () =>
-      this.#rereadAmounts(orderId, visit).then(() => this.#tableDraftFlow.refresh());
+      this.#tableReads.rereadAmounts(orderId, visit).then(() => this.#tableDraftFlow.refresh());
     const expectedEdit = bill?.expectedEdits[0] ?? null;
     return { api: this.api, orderId, revision: this.tabRevision, expectedEdit, current, reread };
   }
@@ -1566,8 +1557,8 @@ export class TillApp extends LitElement {
       pollWithoutDraft: () =>
         app.#tableSplit.panel !== undefined ||
         (app.billPaying?.surface === "table" && app.billPaying.billId === app.activeTabId),
-      rereadBillsOnTimer: () => app.#rereadBillsOnTimer(true),
-      rereadOpenTableOrder: () => app.#rereadOpenTableOrder(true),
+      rereadBillsOnTimer: () => app.#tableReads.rereadBillsOnTimer(true),
+      rereadOpenTableOrder: () => app.#tableReads.rereadOpenTableOrder(true),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       draftReadBounds: (splitRead) => app.#tableSplit.draftReadBounds(splitRead),
       observeSplitTakeover: (prompt, billId) => app.#tableSplit.observeAnew(prompt, billId),
@@ -1594,8 +1585,8 @@ export class TillApp extends LitElement {
       recoverSettlingEdit: (billId, error, current) =>
         app.#recoverSettlingEdit(billId, error, "table", current),
       discountQuestionOpen: () => app.#billDiscounts.asking,
-      readBillsToFollow: () => app.#loadPartyBills(undefined, true, true),
-      ownBillsChanges: () => app.#ownBillsChanges,
+      readBillsToFollow: () => app.#tableReads.loadPartyBills(undefined, true, true),
+      ownBillsChanges: () => app.#tableReads.ownBillsChanges,
       leftBillRetained: (sync) => app.#leftBillDrafts.get(sync),
       latestTablesRead: () => app.#floorRead.latestStarted,
       refreshTables: () => app.#floorRead.refresh(),
@@ -1666,8 +1657,6 @@ export class TillApp extends LitElement {
     this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
-  /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
-  #groupsReadFor: string | null = null;
 
   readonly #openingHost: TableBillNavigationHost = {
     api: () => this.api,
@@ -1738,9 +1727,9 @@ export class TillApp extends LitElement {
     lateChangeShown: () => this.#lateChangeShown(),
     rememberFloorReturnZone: () => this.#rememberFloorReturnZone(),
     savesOutFor: (partyId) => this.#tableDraftFlow.savesOutFor(partyId),
-    loadPartyBills: (balance, follow) => this.#loadPartyBills(balance, follow),
-    loadLinesAndBills: (balance, follow) => this.#loadLinesAndBills(balance, follow),
-    loadTabLines: () => this.#loadTabLines(),
+    loadPartyBills: (balance, follow) => this.#tableReads.loadPartyBills(balance, follow),
+    loadLinesAndBills: (balance, follow) => this.#tableReads.loadLinesAndBills(balance, follow),
+    loadTabLines: () => this.#tableReads.loadTabLines(),
     loadBillBalance: () => this.#loadBillBalance(),
     openDraft: (session) => this.#tableDraftFlow.open(session),
     showDraft: (opened) => this.#tableDraftFlow.show(opened),
@@ -1748,7 +1737,7 @@ export class TillApp extends LitElement {
     presentLateSend: (prompt) => this.#presentLateSend(prompt),
     chooseBill: (billId) => this.#chooseBill(billId),
     refreshFloor: () => this.#floorRead.refresh(),
-    reloadOrder: () => this.#reloadOrder(),
+    reloadOrder: () => this.#tableReads.reloadOrder(),
     tableBillDining: (billId) => this.#dining.tableBillDining(billId),
     switchTableDining: (dining) => this.#dining.switchTableDining(dining),
     loadStations: () => this.#loadStations(),
@@ -1766,8 +1755,8 @@ export class TillApp extends LitElement {
       this.finishRefused = false;
       this.billGone = null;
     },
-    rereadBills: () => this.#rereadBillsOnTimer(),
-    partyBillsRead: () => this.#partyBillsRead,
+    rereadBills: () => this.#tableReads.rereadBillsOnTimer(),
+    partyBillsRead: () => this.#tableReads.partyBillsRead,
     newBillsOut: () => this.newBillsOut,
     setNewBillsOut: (value) => (this.newBillsOut = value),
     onTableRefusal: (error, live) => this.#onTableRefusal(error, live),
@@ -1808,15 +1797,15 @@ export class TillApp extends LitElement {
     billCompositionUnchanged: (...args) => this.#billCompositionUnchanged(...args),
     billEditIfReady: (...args) => this.#billEditIfReady(...args),
     billChoiceMatches: (...args) => this.#billChoiceMatches(...args),
-    ownBillsChange: (...args) => this.#ownBillsChange(...args),
+    ownBillsChange: (...args) => this.#tableReads.ownBillsChange(...args),
     askDifferentPeople: (...args) => this.#differentPeople.ask(...args),
     hasLeftParty: (...args) => this.#hasLeftParty(...args),
     refusedBill: (...args) => this.#refusedBill(...args),
     onPartyOutOfDate: (...args) => this.#onPartyOutOfDate(...args),
     reloadTables: (...args) => this.#reloadTables(...args),
-    rememberOrderParty: (...args) => this.#rememberOrderParty(...args),
-    loadPartyBills: (...args) => this.#loadPartyBills(...args),
-    loadLinesAndBills: (...args) => this.#loadLinesAndBills(...args),
+    rememberOrderParty: (...args) => this.#tableReads.rememberOrderParty(...args),
+    loadPartyBills: (...args) => this.#tableReads.loadPartyBills(...args),
+    loadLinesAndBills: (...args) => this.#tableReads.loadLinesAndBills(...args),
     followBillsRead: (...args) => this.#followBillsRead(...args),
     refreshBillDraft: (...args) => this.#tableDraftFlow.refresh(...args),
     scheduleBillDraftRefresh: (...args) => this.#tableDraftFlow.scheduleRefresh(...args),
@@ -1852,7 +1841,7 @@ export class TillApp extends LitElement {
     heldPlaceEditLocked: () => this.#counterPlacement.hasPlaceEditLock(),
     requestsOut: () => this.#requestsOut(),
     noteSetupRevision: (revision) => this.#noteSetupRevision(revision),
-    refreshTableLines: () => this.#refreshTableLines(),
+    refreshTableLines: () => this.#tableReads.refreshTableLines(),
     requestUpdate: () => this.requestUpdate(),
     menus: () => this.menus,
     tableMenus: () => this.tableMenus,
@@ -1955,12 +1944,6 @@ export class TillApp extends LitElement {
   /** The {@link #orderVisit} on which the order in {@link activeTabId} was last shown by opening its
    * table or selecting the tab that holds it. */
   #shownOnVisit = 0;
-  #tabLinesRead = 0;
-  #tabLinesLoad = 0;
-  /** A foreground read supersedes earlier reads on start. A background read does so on success. */
-  #tabLinesCurrent = 0;
-  /** Only the latest requested list of bills may replace the one shown. */
-  #partyBillsRead = 0;
   /** Bills reads numbered up to this were sent before this till learned of the bill it chose to
    * show ({@link #chooseBill}), so a bill missing from one of them has not gone. */
   #billChosenRead = 0;
@@ -1969,23 +1952,9 @@ export class TillApp extends LitElement {
   #billAfterSplit?: { partyId: string; visit: number; billId?: string };
   /** The printed bill the last Pay for items answer credited, and the bill it reopened as. */
   #reopenedByItems?: ReturnType<typeof reopenOf>;
-  /** This till's own merges, moves and splits holding the window ({@link #ownBillsChange}), and how
-   * many times one has taken it: a background bills read neither starts while one holds it nor
-   * counts if one took it while the read was out, so it cannot say the bill this till itself moved
-   * has gone. */
-  #ownBillsChanges = 0;
-  #ownBillsStarted = 0;
   /** Drafts dropped because their bill left the party ({@link #followBillsRead}), and whether their
    * unsaved lines are kept for review on the bill now shown. */
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
-  /** Group and printing answers each keep their own sequence, so an older read cannot replace either. */
-  #groupsRead = 0;
-  #groupsShown = 0;
-  /** Identifies the latest {@link #rereadAmounts} or {@link #readSettlementBills}, so once a
-   * newer one has started, an older one works out no "Still to pay" from its bills and says nothing. */
-  #amountsReread = 0;
-  /** The last read of the party's groups failed, so {@link tabGroups} is empty for want of an answer. */
-  #groupsUnread = false;
   /** Lets a late reply detect a logout or server switch. */
   #operatorSession = 0;
   @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
@@ -2219,10 +2188,9 @@ export class TillApp extends LitElement {
   /** The tab's lines at their locked add-time prices; a tab does not re-price. */
   @state() private tabLines: TabLine[] = [];
   @state() private tabRevision = 0;
-  #linesRead: GuestBillLinesRead | null = null;
   #billLinesState(): TillTableOrderScreen["billLinesState"] {
-    if (this.#linesRead?.billId !== this.activeTabId) return "pending";
-    return this.#linesRead?.failed ? "failed" : "ready";
+    if (this.#tableReads.linesRead?.billId !== this.activeTabId) return "pending";
+    return this.#tableReads.linesRead?.failed ? "failed" : "ready";
   }
   readonly #guestBill = guestBills();
   /** The order groups of {@link orderParty}, read with {@link tabLines}; empty with no party. */
@@ -2235,7 +2203,7 @@ export class TillApp extends LitElement {
   @state() private currentOrdersUnread = false;
   readonly #tablePrint = new TablePrintStatus(
     (problems) => (this.printProblems = problems),
-    () => this.#rereadOpenTableOrder(false, true),
+    () => this.#tableReads.rereadOpenTableOrder(false, true),
   );
   #reprinting = false;
   /** Every bill of the party at {@link activeTableId}, read when the table opens and after it changes. */
@@ -2328,7 +2296,7 @@ export class TillApp extends LitElement {
     resend: (write, signal, live) => this.#resend(write, signal, live),
     reloadCounterOrder: (id, session, owner) =>
       this.#loading.reloadCounterOrder(id, session, owner),
-    loadTabLines: () => this.#loadTabLines(),
+    loadTabLines: () => this.#tableReads.loadTabLines(),
     refreshBillDraft: () => this.#tableDraftFlow.refresh(),
     refreshAfterWrite: (list, message) => this.#refreshAfterWrite(list, message),
   });
@@ -2398,7 +2366,7 @@ export class TillApp extends LitElement {
     activeTabId: () => this.activeTabId,
     tabRevision: () => this.tabRevision,
     setTabRevision: (revision) => (this.tabRevision = revision),
-    loadPartyBills: () => this.#loadPartyBills(),
+    loadPartyBills: () => this.#tableReads.loadPartyBills(),
     billPaying: () => this.billPaying,
     setBillPaying: (open) => (this.billPaying = open),
     billPayingNow: (id) => this.#billPayingNow(id),
@@ -2562,7 +2530,7 @@ export class TillApp extends LitElement {
     openPresented: (...args) => this.#openPresented(...args),
     closePresented: (...args) => this.#closePresented(...args),
     flushDraft: () => this.#tableDraftFlow.flush(),
-    loadPartyBills: () => this.#loadPartyBills(),
+    loadPartyBills: () => this.#tableReads.loadPartyBills(),
     onTableClosed: (...args) => this.#onTableClosed(...args),
     releaseCounterOrder: (...args) => this.#releaseCounterOrder(...args),
     releaseFoundCounterBill: (...args) => this.#releaseFoundCounterBill(...args),
@@ -2598,16 +2566,16 @@ export class TillApp extends LitElement {
     bills: () => this.partyBills,
     tableTitle: () => this.#activeTableTitle(),
     followItemsSource: () => this.handheldMode && this.result?.invoiceType !== "F1",
-    readNumber: () => this.#partyBillsRead,
-    invalidateAmountRead: () => this.#amountsReread++,
+    readNumber: () => this.#tableReads.partyBillsRead,
+    invalidateAmountRead: () => this.#tableReads.amountsReread++,
     readBills: (follow, passive, retain) =>
-      this.#loadPartyBills(undefined, follow, passive, false, retain),
+      this.#tableReads.loadPartyBills(undefined, follow, passive, false, retain),
     readItemsSource: (bill) => readItemsSource(this.api, bill),
-    readLines: () => this.#loadTabLines(),
-    linesSettled: () => this.#linesRead?.settled === true,
+    readLines: () => this.#tableReads.loadTabLines(),
+    linesSettled: () => this.#tableReads.linesRead?.settled === true,
     readBalance: () => this.#loadBillBalance(),
     rereadAmounts: (bill, visit, withLines) =>
-      this.#rereadAmounts(bill, visit, undefined, withLines),
+      this.#tableReads.rereadAmounts(bill, visit, undefined, withLines),
     switchTo: (bill) => this.#billNavigation.switchToBill(bill),
     showCredited: (bill) => this.#showCredited(bill),
     error: () => this.errorKey,
@@ -2834,8 +2802,8 @@ export class TillApp extends LitElement {
     counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
     partyBills: () => this.partyBills,
     orderParty: () => this.orderParty,
-    partyBillsRead: () => this.#partyBillsRead,
-    loadPartyBills: () => this.#loadPartyBills(),
+    partyBillsRead: () => this.#tableReads.partyBillsRead,
+    loadPartyBills: () => this.#tableReads.loadPartyBills(),
     billChoiceEdit: (id) => this.#billChoiceEdit(id),
     billChoiceCurrent: (expected) => this.#billChoiceCurrent(expected),
     billChoiceMatches: (expected) => this.#billChoiceMatches(expected),
@@ -3122,7 +3090,7 @@ export class TillApp extends LitElement {
     if (view.snapshot.revision === this.orderParty.revision) return;
     if (view.snapshot.revision < this.orderParty.revision) throw { code: "party.out_of_date" };
     const tablesRead = this.#floorRead.startTablesRead();
-    const groupsRead = ++this.#groupsRead;
+    const groupsRead = ++this.#tableReads.groupsRead;
     const [tables, groups, orders] = await this.#tableAllergy.request((signal) =>
       Promise.all([
         api.getTablesState({ signal }),
@@ -3142,9 +3110,9 @@ export class TillApp extends LitElement {
     if (party.revision < this.orderParty!.revision) return;
     this.#floorRead.applyTables(tablesRead, tables);
     this.orderParty = party;
-    if (this.#showGroups(groupsRead, groups.groups, orders)) {
-      this.#groupsUnread = false;
-      this.#groupsReadFor = view.partyId;
+    if (this.#tableReads.showGroups(groupsRead, groups.groups, orders)) {
+      this.#tableReads.groupsUnread = false;
+      this.#tableReads.groupsReadFor = view.partyId;
       this.currentOrdersUnread = false;
     }
     this.#tablePrint.show(groupsRead, groups);
@@ -3473,13 +3441,16 @@ export class TillApp extends LitElement {
             beforeRun: () => this.#tableDraftFlow.readDone,
             run: async () => {
               if (this.isConnected && this.#live === live)
-                await Promise.all([this.#tableDraftFlow.refresh(), this.#rereadBillsOnTimer()]);
+                await Promise.all([
+                  this.#tableDraftFlow.refresh(),
+                  this.#tableReads.rereadBillsOnTimer(),
+                ]);
             },
           });
           this.#tableOrderLive = queuedLiveRefresh(live, {
             types: TILL_LIVE_TYPES.tableOrder!,
             run: async () => {
-              if (this.#live === live) await this.#rereadOpenTableOrder();
+              if (this.#live === live) await this.#tableReads.rereadOpenTableOrder();
             },
           });
           this.#tablePrint.watch(live);
@@ -4898,7 +4869,7 @@ export class TillApp extends LitElement {
     billChoiceEdit: (id) => this.#billChoiceEdit(id),
     onTableRefusal: (error, live) => this.#onTableRefusal(error, live),
     refreshDraft: () => this.#tableDraftFlow.refresh(),
-    loadPartyBills: () => this.#loadPartyBills(),
+    loadPartyBills: () => this.#tableReads.loadPartyBills(),
     requestUpdate: () => this.requestUpdate(),
   });
 
@@ -5975,7 +5946,7 @@ export class TillApp extends LitElement {
     const choice = this.#payInvoiceChoice(open);
     const printedTableBill = issuedTableBill(open, this.partyBills);
     const guestFacts = {
-      read: this.#linesRead,
+      read: this.#tableReads.linesRead,
       lines: this.tabLines,
       revision: this.tabRevision,
       legalName: this.issuer?.venueName ?? "",
@@ -6269,10 +6240,10 @@ export class TillApp extends LitElement {
 
   async #rereadPartyBills(): Promise<boolean> {
     for (let tries = 0; tries < 2; tries++) {
-      const read = this.#loadPartyBills(undefined, true, false, false, true);
+      const read = this.#tableReads.loadPartyBills(undefined, true, false, false, true);
       const answer = await withinLimit(read, TABLE_REQUEST_LIMIT_MS);
       if (answer?.bills == null) return false;
-      if (answer.read === this.#partyBillsRead) return true;
+      if (answer.read === this.#tableReads.partyBillsRead) return true;
     }
     return false;
   }
@@ -6565,6 +6536,32 @@ export class TillApp extends LitElement {
     setOrderParty: (party) => (this.orderParty = party),
   });
 
+  readonly #tableReads = new TillTableReads(this.#openingHost, {
+    tableSplit: this.#tableSplit,
+    tablePrint: this.#tablePrint,
+    floorRead: this.#floorRead,
+    tableDraftFlow: this.#tableDraftFlow,
+    settlement: this.#settlement,
+    billPaying: () => this.billPaying,
+    settlementDocument: () => this.settlementDocument,
+    operatorName: () => this.operatorName,
+    hasError: () => this.errorKey !== undefined,
+    requestUpdate: () => this.requestUpdate(),
+    setLines: (lines) => (this.tabLines = lines),
+    setRevision: (revision) => (this.tabRevision = revision),
+    setGroups: (groups) => (this.tabGroups = groups),
+    setOrders: (orders) => (this.currentOrders = orders),
+    setOrdersUnread: (unread) => (this.currentOrdersUnread = unread),
+    setBills: (bills) => (this.partyBills = bills),
+    refreshOpenPayLines: (billId) => this.#refreshOpenPayLines(billId),
+    hasLeftOrder: (...args) => this.#hasLeftOrder(...args),
+    hasLeftParty: (...args) => this.#hasLeftParty(...args),
+    sentNow: () => this.#sentNow(),
+    followBillsRead: (...args) => this.#followBillsRead(...args),
+    loadBillBalance: (...args) => this.#loadBillBalance(...args),
+    reloadTables: () => this.#reloadTables(),
+  });
+
   readonly #warningAnswers = new TableWarningAnswers({
     api: () => this.api,
     setError: (error) => (this.errorKey = error),
@@ -6621,8 +6618,8 @@ export class TillApp extends LitElement {
     if (action.kind === "fire") {
       const due = () =>
         current() &&
-        this.#groupsReadFor === action.partyId &&
-        !this.#groupsUnread &&
+        this.#tableReads.groupsReadFor === action.partyId &&
+        !this.#tableReads.groupsUnread &&
         floorFireDue(this.tables, tableId, action, this.tabGroups);
       if ((await this.#tableServiceActions.fireGroup(action.groupId, due)) && current())
         this.#returnToFloor();
@@ -6642,7 +6639,7 @@ export class TillApp extends LitElement {
   }
 
   #draftPlacementContext(lines: readonly OrderLine[]) {
-    const here = this.#groupsReadFor === this.orderParty?.id;
+    const here = this.#tableReads.groupsReadFor === this.orderParty?.id;
     return draftPlacementContext(
       lines,
       this.courses,
@@ -6650,112 +6647,6 @@ export class TillApp extends LitElement {
       here ? this.currentOrders : null,
       here ? this.tabGroups : [],
     );
-  }
-
-  async #refreshTableLines(isCurrent?: () => boolean): Promise<void> {
-    const billId = this.activeTabId;
-    if (billId === undefined) return;
-    const read = ++this.#tabLinesRead;
-    try {
-      const tab = await this.api.getTabLines(billId);
-      if (read < this.#tabLinesCurrent || billId !== this.activeTabId || isCurrent?.() === false)
-        return;
-      this.#tabLinesCurrent = read;
-      const { receiptTradingName, settled } = tab;
-      ({ lines: this.tabLines, revision: this.tabRevision } = tab);
-      this.#linesRead = { billId, receiptTradingName, settled };
-      this.#refreshOpenPayLines(billId);
-    } catch {
-      if (isCurrent === undefined && read === this.#tabLinesRead && billId === this.activeTabId)
-        this.#menuOffers.forgetTableLiveFields();
-    }
-  }
-
-  /** A failed read, or no tab id, leaves an empty tab rather than blocking the operator. */
-  async #loadTabLines(splitRead = false): Promise<boolean> {
-    await this.#tableDraftFlow.followParty(splitRead);
-    const read = ++this.#tabLinesRead;
-    this.#tabLinesLoad = read;
-    this.#tabLinesCurrent = read;
-    const refusal = this.#tableSplit.splitRefusalReading;
-    const partyId = this.orderParty?.id ?? null;
-    const groupsRead = ++this.#groupsRead;
-    if (this.activeTabId === undefined) {
-      this.tabLines = [];
-      this.#linesRead = null;
-      this.#showGroups(groupsRead, [], null);
-      this.#tablePrint.show(groupsRead, emptyPrintStatus);
-      this.currentOrdersUnread = false;
-      this.#groupsUnread = false;
-      this.#groupsReadFor = partyId;
-      return true;
-    }
-    let readLines = false;
-    const groups = this.#readGroups(splitRead);
-    const orders = this.#readCurrentOrders(splitRead);
-    const billId = this.activeTabId;
-    try {
-      const tab = await this.#tableSplit.splitRefusalRead(
-        () => this.api.getTabLines(billId),
-        undefined,
-        splitRead,
-      );
-      if (read === this.#tabLinesCurrent) {
-        readLines = true;
-        const { receiptTradingName, settled } = tab;
-        ({ lines: this.tabLines, revision: this.tabRevision } = tab);
-        this.#linesRead = { billId, receiptTradingName, settled };
-        this.#refreshOpenPayLines(billId);
-      }
-    } catch {
-      if (read === this.#tabLinesCurrent && !refusal?.ended.signal.aborted) {
-        this.tabLines = [];
-        this.#linesRead = { billId, receiptTradingName: null, failed: true };
-      }
-    }
-    const groupAnswer = await groups;
-    const partyOrders = await orders;
-    if (read !== this.#tabLinesLoad || refusal?.ended.signal.aborted) return false;
-    this.requestUpdate();
-    this.#applyTabGroups(groupsRead, partyId, groupAnswer, partyOrders);
-    return readLines;
-  }
-
-  #applyTabGroups(
-    read: number,
-    partyId: string | null,
-    answer: { groups: OrderGroup[] | null } & PrintProblemRead,
-    orders: CurrentOrders | null,
-  ): void {
-    const { groups } = answer;
-    this.#tablePrint.show(read, answer);
-    if (!this.#showGroups(read, groups ?? [], orders)) return;
-    this.#groupsUnread = groups === null;
-    this.#groupsReadFor = partyId;
-    this.currentOrdersUnread = partyId !== null && orders === null;
-  }
-
-  #showGroups(read: number, groups: OrderGroup[], orders: CurrentOrders | null): boolean {
-    if (read <= this.#groupsShown) return false;
-    this.#groupsShown = read;
-    this.tabGroups = groups;
-    this.currentOrders = orders;
-    return true;
-  }
-
-  /** A failed read answers null: the screen then offers nothing to mark served. */
-  async #readCurrentOrders(splitRead = false): Promise<CurrentOrders | null> {
-    const party = this.orderParty;
-    if (party === null) return null;
-    try {
-      return await this.#tableSplit.splitRefusalRead(
-        () => this.api.readCurrentOrders(party.id),
-        undefined,
-        splitRead,
-      );
-    } catch {
-      return null;
-    }
   }
 
   /** Each bill's kitchen tickets are printed again in turn; the first refusal stops the rest and is
@@ -6772,34 +6663,16 @@ export class TillApp extends LitElement {
     } finally {
       this.#reprinting = false;
     }
-    await this.#loadTabLines();
-  }
-
-  /** The groups' revision is not kept: a command sends the revision the party was shown at. A failed
-   * read answers null groups and no printing problem. */
-  async #readGroups(
-    splitRead = false,
-  ): Promise<{ groups: OrderGroup[] | null } & PrintProblemRead> {
-    const party = this.orderParty;
-    if (party === null) return { groups: [], ...emptyPrintStatus };
-    try {
-      return await this.#tableSplit.splitRefusalRead(
-        () => this.api.listGroups(party.id),
-        undefined,
-        splitRead,
-      );
-    } catch {
-      return { groups: null, ...emptyPrintStatus };
-    }
+    await this.#tableReads.loadTabLines();
   }
 
   /** A command naming a held group, and a draft's Add to held group, act on the groups the read
    * found, so with the groups unread they send nothing: the refusal is said and the order read again
    * for the next press. */
   async #refuseWithGroupsUnread(): Promise<boolean> {
-    if (!this.#groupsUnread) return false;
+    if (!this.#tableReads.groupsUnread) return false;
     this.errorKey = "table.error";
-    await this.#loadTabLines();
+    await this.#tableReads.loadTabLines();
     return true;
   }
 
@@ -6809,55 +6682,6 @@ export class TillApp extends LitElement {
     const party = this.orderParty;
     if (party?.id === partyId && revision > party.revision)
       this.orderParty = { ...party, revision };
-  }
-
-  /** After a command that moved the party on, or may have: the floor is read again, and its party
-   * taken while the open table still holds that party and the floor's revision is not lower than
-   * the one held. A failed read leaves the last floor, which can be older. */
-  async #retakePartyFromFloor(): Promise<boolean> {
-    const partyId = this.orderParty?.id;
-    const read = await this.#floorRead.refresh();
-    const row = this.tables.find((table) => table.id === this.activeTableId);
-    const held = this.orderParty;
-    if (
-      partyId !== undefined &&
-      row?.party?.id === partyId &&
-      held?.id === partyId &&
-      row.party.revision >= held.revision
-    )
-      this.orderParty = row.party;
-    return read;
-  }
-
-  async #rereadAmounts(
-    orderId: string,
-    visit: number,
-    balance?: BillBalance,
-    readLines = true,
-  ): Promise<void> {
-    const reread = ++this.#amountsReread;
-    const floorRead = await this.#retakePartyFromFloor();
-    if (this.activeTabId !== orderId || reread !== this.#amountsReread) return;
-    const bills = readLines
-      ? (await this.#loadLinesAndBills(balance))[1]
-      : await this.#loadPartyBills(balance);
-    if (this.#hasLeftOrder(orderId, visit) || reread !== this.#amountsReread) return;
-    if (
-      !floorRead &&
-      bills.read === this.#partyBillsRead &&
-      bills.bills !== null &&
-      this.orderParty?.id === bills.partyId
-    ) {
-      const outstanding = sumDecimals(
-        bills.bills.filter((bill) => !bill.leftUnpaid).map((bill) => decimal(bill.outstanding)),
-      );
-      this.orderParty = {
-        ...this.orderParty,
-        outstanding: toScale(outstanding, MONEY_SCALE),
-      };
-    }
-    if ((!floorRead || bills.bills === null) && this.errorKey === undefined)
-      this.errorKey = "table.reread_failed";
   }
 
   /** The order `orderId` is no longer the open one, or {@link #orderVisit} has moved on from `visit`
@@ -6894,18 +6718,6 @@ export class TillApp extends LitElement {
     if (party !== null) this.#notePartyRevision(party.id, party.revision);
   }
 
-  /** Takes the order's party from the floor just read, before the order's lines and bills are read
-   * after it. A floor that does not list the table keeps the party known, and so does one listing
-   * the same party at a lower revision, as a Tables snapshot kept after a failed read can. */
-  #rememberOrderParty(): void {
-    const row = this.tables.find((table) => table.id === this.activeTableId);
-    const floor = row?.party ?? null;
-    const held = this.orderParty;
-    const older = floor !== null && floor.id === held?.id && floor.revision < held.revision;
-    if (row !== undefined && !older) this.orderParty = floor;
-    void this.#tableDraftFlow.followParty();
-  }
-
   /** The draft the open order shows belongs to the bill on screen. It waits for the party's own
    * groups, since the screen decides from them whether its first line is a later addition. */
   #tableDraft(): WorkingOrderStore | null {
@@ -6915,196 +6727,9 @@ export class TillApp extends LitElement {
     return this.#draftReady &&
       sync?.partyId === party &&
       sync.billId === this.activeTabId &&
-      this.#groupsReadFor === party
+      this.#tableReads.groupsReadFor === party
       ? sync.store
       : null;
-  }
-
-  async #rereadOpenTableOrder(timed = false, printOnly = false): Promise<void> {
-    const partyId = this.orderParty?.id;
-    const billId = this.activeTabId;
-    if (
-      partyId === undefined ||
-      billId === undefined ||
-      !this.isConnected ||
-      !(printOnly ? this.#orderScreenShown() : this.#tableMenuActive()) ||
-      this.operatorName === "" ||
-      document.hidden ||
-      (timed &&
-        this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen")
-          ?.dishActionOpen === true)
-    )
-      return;
-    const visit = this.#orderVisit;
-    const sent = this.#sentNow();
-    const current = () =>
-      this.isConnected && !this.#hasLeftOrder(billId, visit) && !this.#hasLeftParty(partyId, sent);
-    const read = ++this.#groupsRead;
-    if (printOnly) {
-      const answer = await this.#readGroups();
-      if (current()) {
-        if (answer.groups === null) this.#tablePrint.missed(read);
-        else this.#tablePrint.show(read, answer);
-      }
-      return;
-    }
-    const floor = timed ? undefined : this.#floorRead.poll();
-    const paying = this.billPaying?.surface === "table" && this.billPaying.billId === billId;
-    const lines = paying ? undefined : this.#refreshTableLines(current);
-    const [groups, orders] = await Promise.all([this.#readGroups(), this.#readCurrentOrders()]);
-    if (current() && groups.groups !== null && orders !== null)
-      this.#applyTabGroups(read, partyId, groups, orders);
-    await Promise.all([floor, lines]);
-  }
-
-  async #rereadBillsOnTimer(checkFloor = false): Promise<void> {
-    const paying = this.billPaying;
-    const partyId =
-      this.#draftSync?.partyId ??
-      this.#tableSplit.panel?.partyId ??
-      (paying?.surface === "table" && paying.billId === this.activeTabId
-        ? this.orderParty?.id
-        : undefined);
-    if (
-      partyId === undefined ||
-      partyId !== this.orderParty?.id ||
-      !this.#tableMenuActive() ||
-      this.operatorName === "" ||
-      document.hidden
-    )
-      return;
-    const before = this.partyBills;
-    const { read, bills } = await this.#loadPartyBills(undefined, true, true);
-    const amountsChanged =
-      checkFloor &&
-      bills !== null &&
-      read === this.#partyBillsRead &&
-      outstandingAmountsSeen(before) !== outstandingAmountsSeen(bills);
-    const floor =
-      checkFloor &&
-      this.orderParty?.id === partyId &&
-      this.#tableMenuActive() &&
-      this.#tableSplit.panel?.reloading !== true &&
-      (amountsChanged || this.#floorRead.failed)
-        ? this.#floorRead.poll()
-        : undefined;
-    if (this.billPaying?.surface === "table" && this.billPaying.billId === this.activeTabId)
-      await this.#refreshTableLines();
-    await floor;
-  }
-
-  /** Holds the window for this till's own change to the bills while `run` is under way. Move this
-   * bill lets go of it around its dead-end check, question included (`release`, then `take`), and
-   * the hold lapses {@link TABLE_REQUEST_LIMIT_MS} after it is taken, so neither a question left on
-   * screen nor a request with no answer keeps the background bills read away for good. */
-  async #ownBillsChange(run: (hold: OwnBillsHold) => Promise<void>): Promise<void> {
-    let held = false;
-    let lapse: ReturnType<typeof setTimeout> | undefined;
-    const release = () => {
-      if (!held) return;
-      held = false;
-      clearTimeout(lapse);
-      if (--this.#ownBillsChanges === 0) this.#tableDraftFlow.followWaitingLeftBill();
-    };
-    const take = () => {
-      if (held) return;
-      held = true;
-      this.#ownBillsChanges++;
-      this.#ownBillsStarted++;
-      lapse = setTimeout(release, TABLE_REQUEST_LIMIT_MS);
-    };
-    take();
-    try {
-      await run({ take, release });
-    } finally {
-      release();
-    }
-  }
-
-  async #reloadOrder(): Promise<void> {
-    const refusal = this.#tableSplit.splitRefusalReading;
-    await this.#reloadTables();
-    if (refusal?.ended.signal.aborted) return;
-    this.#rememberOrderParty();
-    await this.#loadLinesAndBills();
-  }
-
-  async #loadLinesAndBills(
-    balance?: BillBalance,
-    follow = true,
-    splitRead = false,
-  ): Promise<[boolean, ReadBills]> {
-    return Promise.all([
-      this.#loadTabLines(splitRead),
-      this.#loadPartyBills(balance, follow, false, splitRead),
-    ]);
-  }
-
-  /** A read overtaken by a later one leaves the list alone, and only its generation,
-   * compared with {@link #partyBillsRead},
-   * tells a caller so. Unless `follow` is false, a read that no longer shows the bill on screen
-   * moves the screen off it ({@link #followBillsRead}); a caller choosing the bill itself passes
-   * false. */
-  async #loadPartyBills(
-    balance?: BillBalance,
-    follow = true,
-    background = false,
-    splitRead = false,
-    retainOnFailure = background,
-  ): Promise<ReadBills> {
-    const party = this.orderParty;
-    const settlement = this.settlementDocument;
-    if (background && this.#ownBillsChanges > 0)
-      return {
-        read: -1,
-        partyId: party?.id ?? null,
-        bills: null,
-        setAside: true,
-      };
-    const read = ++this.#partyBillsRead;
-    const started = this.#ownBillsStarted;
-    if (party === null) {
-      this.partyBills = [];
-      return { read, partyId: null, bills: [] };
-    }
-    const refusal = this.#tableSplit.splitRefusalReading;
-    try {
-      const bills = await this.#tableSplit.splitRefusalRead(
-        () => this.api.getPartyBills(party.id),
-        undefined,
-        splitRead,
-      );
-      if (background && started !== this.#ownBillsStarted)
-        return { read, partyId: party.id, bills: null, setAside: true };
-      const answer: ReadBills = { read, partyId: party.id, bills };
-      if (read === this.#partyBillsRead) {
-        const before = this.partyBills;
-        this.partyBills = bills;
-        this.#settlement.billsRead(settlement, "ready");
-        if (this.activeTabId !== undefined) this.#refreshOpenPayLines(this.activeTabId);
-        this.#tableSplit.followSplitBills(bills);
-        this.#tableDraftFlow.syncBillStatus();
-        if (this.#draftSync?.store.lines.some((line) => line.setMenuId !== undefined)) {
-          this.#menuOffers.reshowDraftOffers();
-          this.#menuOffers.refreshDraftDeclarations();
-          this.#menuOffers.markDraft("bill");
-        }
-        answer.balance = this.#loadBillBalance(balance, background);
-        if (follow) await this.#followBillsRead(answer, before, false, splitRead);
-      }
-      return answer;
-    } catch {
-      if (read === this.#partyBillsRead) this.#settlement.billsRead(settlement, "failed");
-      if (
-        read === this.#partyBillsRead &&
-        !retainOnFailure &&
-        this.#tableSplit.panel === undefined &&
-        refusal === undefined &&
-        this.#tableSplit.splitRefusalReading === undefined
-      )
-        this.partyBills = [];
-      return { read, partyId: party.id, bills: null };
-    }
   }
 
   /** A vanished bill's unsent lines are kept for review on the replacement, never sent to it. */
@@ -7117,7 +6742,7 @@ export class TillApp extends LitElement {
     const { read, partyId, bills } = answer;
     if (
       bills === null ||
-      read !== this.#partyBillsRead ||
+      read !== this.#tableReads.partyBillsRead ||
       read <= this.#billChosenRead ||
       partyId === null ||
       partyId !== this.orderParty?.id
@@ -7183,7 +6808,7 @@ export class TillApp extends LitElement {
         );
       }
     }
-    await this.#loadTabLines(splitRead);
+    await this.#tableReads.loadTabLines(splitRead);
     if (
       next === undefined ||
       session !== this.#operatorSession ||
@@ -7261,7 +6886,7 @@ export class TillApp extends LitElement {
       typeof named === "string" && named !== shown?.id
         ? partyOf(before, named)
         : (shown ?? undefined);
-    if (this.#tableMenuActive()) await this.#reloadOrder();
+    if (this.#tableMenuActive()) await this.#tableReads.reloadOrder();
     else await this.#reloadTables();
     if (!live()) return;
     say(
@@ -7447,11 +7072,11 @@ export class TillApp extends LitElement {
     try {
       await this.#billRequests.send(party, requested, live);
       if (this.#hasLeftParty(party.id, sent)) return;
-      await this.#retakePartyFromFloor();
+      await this.#tableReads.retakePartyFromFloor();
     } catch (error) {
       if (this.#hasLeftParty(party.id, sent)) return;
       if (isNetworkFailure(error)) {
-        await this.#retakePartyFromFloor();
+        await this.#tableReads.retakePartyFromFloor();
         if (this.#hasLeftParty(party.id, sent)) return;
       }
       await this.#onTableRefusal(error, live);
@@ -7470,7 +7095,7 @@ export class TillApp extends LitElement {
     this.#notePartyRevision(partyId, answer.revision);
     if (answer.items !== null)
       this.#printBill.takeServed(partyId, answer.items, answer.sent, answer.revision);
-    await Promise.all([read, showing() ? this.#loadTabLines() : undefined]);
+    await Promise.all([read, showing() ? this.#tableReads.loadTabLines() : undefined]);
   };
 
   /** Once the basket shows the order as it now is, focus goes back to the Cancel of the dish the
@@ -7523,7 +7148,7 @@ export class TillApp extends LitElement {
         reread: () =>
           surface === "counter"
             ? this.#loading.reloadCounterOrder(billId, this.#operatorSession)
-            : this.#rereadAmounts(billId, this.#orderVisit),
+            : this.#tableReads.rereadAmounts(billId, this.#orderVisit),
       });
     if (checking) return checking;
     const code = (error as { code?: string } | undefined)?.code;
@@ -7573,7 +7198,7 @@ export class TillApp extends LitElement {
               this.tabRevision = revision;
             this.#notePartyRevision(sync.partyId, partyRevision);
           },
-          reread: () => this.#loadLinesAndBills(),
+          reread: () => this.#tableReads.loadLinesAndBills(),
         },
         detail,
       );
@@ -7876,7 +7501,7 @@ export class TillApp extends LitElement {
         app.nameRefusal = value;
       },
       get partyBillsRead() {
-        return app.#partyBillsRead;
+        return app.#tableReads.partyBillsRead;
       },
       get result() {
         return app.result;
@@ -7908,19 +7533,19 @@ export class TillApp extends LitElement {
       finishCurrent: (...args) => app.#finishCurrent(...args),
       hasLeftOrder: (...args) => app.#hasLeftOrder(...args),
       leaveTable: (...args) => app.#leaveTable(...args),
-      loadLinesAndBills: (...args) => app.#loadLinesAndBills(...args),
+      loadLinesAndBills: (...args) => app.#tableReads.loadLinesAndBills(...args),
       notePartyRevision: (...args) => app.#notePartyRevision(...args),
       payPanelInset: (billId) => app.#payOrderPanePlacement({ billId }).start,
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
-      ownBillsChange: (...args) => app.#ownBillsChange(...args),
+      ownBillsChange: (...args) => app.#tableReads.ownBillsChange(...args),
       presentLateSend: (prompt) => app.#presentLateSend(prompt),
       recoverSettlingEdit: (...args) => app.#recoverSettlingEdit(...args),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       refreshFloor: (...args) => app.#floorRead.refresh(...args),
       refusedBill: (...args) => app.#refusedBill(...args),
-      reloadOrder: (...args) => app.#reloadOrder(...args),
+      reloadOrder: (...args) => app.#tableReads.reloadOrder(...args),
       reloadTables: (...args) => app.#reloadTables(...args),
-      rememberOrderParty: (...args) => app.#rememberOrderParty(...args),
+      rememberOrderParty: (...args) => app.#tableReads.rememberOrderParty(...args),
       writeTableAddress: () => void app.#tableOpener.writeTableAddress(null),
       savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
       showTicket: (...args) => app.#showTicket(...args),
@@ -7955,7 +7580,7 @@ export class TillApp extends LitElement {
         return app.permissions;
       },
       get tabLinesSettled() {
-        return app.#linesRead?.settled === true;
+        return app.#tableReads.linesRead?.settled === true;
       },
       get tabLines() {
         return app.tabLines;
@@ -8045,8 +7670,8 @@ export class TillApp extends LitElement {
       hasLeftParty: (...args) => app.#hasLeftParty(...args),
       holdRefusal: (...args) => app.#holdRefusal(...args),
       loadBillBalance: (...args) => app.#loadBillBalance(...args),
-      loadPartyBills: app.#loadPartyBills.bind(app),
-      loadTabLines: (...args) => app.#loadTabLines(...args),
+      loadPartyBills: app.#tableReads.loadPartyBills.bind(app.#tableReads),
+      loadTabLines: (...args) => app.#tableReads.loadTabLines(...args),
       onPartyOutOfDate: (...args) => app.#onPartyOutOfDate(...args),
       onTableClosed: (...args) => app.#onTableClosed(...args),
       onTableRefusal: (...args: Parameters<TableBillActionsHost["onTableRefusal"]>) =>
@@ -8055,9 +7680,9 @@ export class TillApp extends LitElement {
       payInvoiceFacts: (...args) => app.#payInvoiceFacts(...args),
       refreshBillDraft: (...args) => app.#tableDraftFlow.refresh(...args),
       rereadAmounts: (...args: Parameters<TableBillActionsHost["rereadAmounts"]>) =>
-        app.#rereadAmounts(...args),
+        app.#tableReads.rereadAmounts(...args),
       resend: app.#resend.bind(app),
-      retakePartyFromFloor: (...args) => app.#retakePartyFromFloor(...args),
+      retakePartyFromFloor: (...args) => app.#tableReads.retakePartyFromFloor(...args),
       sentNow: (...args) => app.#sentNow(...args),
       closePayForBill: (billId) => {
         if (app.billPaying?.surface === "table" && app.billPaying.billId === billId)
@@ -8157,10 +7782,10 @@ export class TillApp extends LitElement {
         app.result = value;
       },
       setGroupsUnread: (value) => {
-        app.#groupsUnread = value;
+        app.#tableReads.groupsUnread = value;
       },
       setGroupsReadFor: (value) => {
-        app.#groupsReadFor = value;
+        app.#tableReads.groupsReadFor = value;
       },
       setCurrentOrdersUnread: (value) => {
         app.currentOrdersUnread = value;
@@ -8176,7 +7801,7 @@ export class TillApp extends LitElement {
       },
       startTablesRead: () => app.#floorRead.startTablesRead(),
       applyTables: (read, tables) => app.#floorRead.applyTables(read, tables),
-      showGroups: (read, groups, orders) => app.#showGroups(read, groups, orders),
+      showGroups: (read, groups, orders) => app.#tableReads.showGroups(read, groups, orders),
       refuseWithGroupsUnread: () => app.#refuseWithGroupsUnread(),
       presentLateSend: (prompt) => app.#presentLateSend(prompt),
       askLateSendApproval: (lateSend, pinError, retry, current) =>
@@ -8186,30 +7811,30 @@ export class TillApp extends LitElement {
       removeDraftLines: (store, listed) => app.#removeDraftLines(store, listed),
       hasLeftOrder: (orderId, visit) => app.#hasLeftOrder(orderId, visit),
       reloadTables: () => app.#reloadTables(),
-      retakePartyFromFloor: () => app.#retakePartyFromFloor(),
-      loadTabLines: () => app.#loadTabLines(),
-      loadPartyBills: () => app.#loadPartyBills(),
+      retakePartyFromFloor: () => app.#tableReads.retakePartyFromFloor(),
+      loadTabLines: () => app.#tableReads.loadTabLines(),
+      loadPartyBills: () => app.#tableReads.loadPartyBills(),
       openBillPaying: (way, lines) => app.#openBillPaying(way, lines),
       payLinesOnScreen: () => app.#payLinesOnScreen(),
       returnToFloor: () => app.#returnToFloor(),
       draftRefusal: (refusal) => app.#tableDraftFlow.refusal(refusal),
       tableBillDining: (billId) => app.#dining.tableBillDining(billId),
-      rereadAmounts: (orderId, visit) => app.#rereadAmounts(orderId, visit),
+      rereadAmounts: (orderId, visit) => app.#tableReads.rereadAmounts(orderId, visit),
       onPartyOutOfDate: (error, live) => app.#onPartyOutOfDate(error, live),
       lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
       notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
       chooseBill: (billId) => app.#chooseBill(billId),
-      rememberOrderParty: () => app.#rememberOrderParty(),
+      rememberOrderParty: () => app.#tableReads.rememberOrderParty(),
       billChoiceCurrent: (expected) => app.#billChoiceCurrent(expected),
       billComposition: (billIds) => app.#billComposition(billIds),
       discountsOn: (billId, counter) => app.#discountsOn(billId, counter),
-      loadLinesAndBills: () => app.#loadLinesAndBills(),
+      loadLinesAndBills: () => app.#tableReads.loadLinesAndBills(),
       noteBillParty: (party) => app.#noteBillParty(party),
       recoverSettlingEdit: (billId, error, surface, current, wording) =>
         app.#recoverSettlingEdit(billId, error, surface, current, wording),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
-      nextGroupsRead: () => ++app.#groupsRead,
+      nextGroupsRead: () => ++app.#tableReads.groupsRead,
       orderScreen: () =>
         app.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen"),
     };
@@ -8268,8 +7893,8 @@ export class TillApp extends LitElement {
         app.servedCommand = value;
       },
       onPartyOutOfDate: (error) => app.#onPartyOutOfDate(error),
-      retakePartyFromFloor: () => app.#retakePartyFromFloor(),
-      loadTabLines: () => app.#loadTabLines(),
+      retakePartyFromFloor: () => app.#tableReads.retakePartyFromFloor(),
+      loadTabLines: () => app.#tableReads.loadTabLines(),
       lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
       refuseWithGroupsUnread: () => app.#refuseWithGroupsUnread(),
       notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
@@ -8347,7 +7972,7 @@ export class TillApp extends LitElement {
       update: () => app.requestUpdate(),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       switchBill: async (id) => {
-        if (await app.#billNavigation.switchToBill(id)) await app.#loadTabLines();
+        if (await app.#billNavigation.switchToBill(id)) await app.#tableReads.loadTabLines();
       },
       refund: (excess, finish) =>
         app.#openRefund(
@@ -8358,7 +7983,7 @@ export class TillApp extends LitElement {
           finish,
         ),
       keepTip: (ask) => app.#onKeepAsTip(ask),
-      rereadParty: () => app.#retakePartyFromFloor(),
+      rereadParty: () => app.#tableReads.retakePartyFromFloor(),
       set errorKey(value: CounterError | undefined) {
         app.errorKey = value;
       },
@@ -8369,8 +7994,8 @@ export class TillApp extends LitElement {
       onTableRefusal: (error, live) => app.#onTableRefusal(error, live),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
       onTableClosed: (partyId, visit, sent) => app.#onTableClosed(partyId, visit, sent),
-      rereadAmounts: (orderId, visit) => app.#rereadAmounts(orderId, visit),
-      loadPartyBills: () => app.#loadPartyBills(),
+      rereadAmounts: (orderId, visit) => app.#tableReads.rereadAmounts(orderId, visit),
+      loadPartyBills: () => app.#tableReads.loadPartyBills(),
       paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       resend: (send, signal, live) => app.#resend(send, signal, live),
@@ -8482,14 +8107,14 @@ export class TillApp extends LitElement {
       hasLeftCounterOrder: (id, session) => app.#hasLeftCounterOrder(id, session),
       hasLeftOrder: (id, visit) => app.#hasLeftOrder(id, visit),
       reloadCounterOrder: (id, visit) => app.#loading.reloadCounterOrder(id, visit),
-      rereadAmounts: (id, visit) => app.#rereadAmounts(id, visit),
+      rereadAmounts: (id, visit) => app.#tableReads.rereadAmounts(id, visit),
       counterExpectedEdit: (id) => app.#counterExpectedEdit(id),
       resend: (send, signal, live) => app.#resend(send, signal, live),
       noteBillParty: (party) => app.#noteBillParty(party),
       showTicket: (id, issued, settlement) => app.#showTicket(id, issued, settlement),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
-      retakePartyFromFloor: () => app.#retakePartyFromFloor(),
+      retakePartyFromFloor: () => app.#tableReads.retakePartyFromFloor(),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
     });
   }
@@ -8602,7 +8227,7 @@ export class TillApp extends LitElement {
           app.#counterSetMenuBill?.id === billId ? app.#counterSetMenuBill.setMenus : undefined,
       }),
       returnCounterFocus: (open) => app.#returnCounterFocus(open),
-      rereadAmounts: (billId, visit) => app.#rereadAmounts(billId, visit),
+      rereadAmounts: (billId, visit) => app.#tableReads.rereadAmounts(billId, visit),
       releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
       printOwedReceipt: (billId) => app.#documentDelivery.printOwedReceipt(billId),
@@ -8625,18 +8250,7 @@ export class TillApp extends LitElement {
     this.activeTabId = undefined;
     this.activeTableId = undefined;
     this.orderParty = null;
-    this.#tabLinesLoad = ++this.#tabLinesRead;
-    this.#tabLinesCurrent = this.#tabLinesLoad;
-    this.#partyBillsRead++;
-    this.#groupsShown = ++this.#groupsRead;
-    this.#tablePrint.show(this.#groupsShown, emptyPrintStatus);
-    this.tabLines = [];
-    this.#linesRead = null;
-    this.tabGroups = [];
-    this.currentOrders = null;
-    this.currentOrdersUnread = false;
-    this.#groupsUnread = false;
-    this.partyBills = [];
+    this.#tableReads.reset();
   }
 
   #returnToFloor(fromButton = false): void {
@@ -8675,7 +8289,7 @@ export class TillApp extends LitElement {
     this.activeTabId = billId;
     this.#billChosenRead = this.partyBills.some((bill) => bill.workingOrderId === billId)
       ? 0
-      : this.#partyBillsRead;
+      : this.#tableReads.partyBillsRead;
   }
 
   #tableBillEdits(): BillEditExpected[] {
@@ -8956,7 +8570,7 @@ export class TillApp extends LitElement {
     }
     // Another device took a payment on the bill first, or changed its invoice: read again. The bill
     // then offers to take the rest as a bill payment, or shows its invoice as the box holds it.
-    if (paidMeanwhile && this.activeTabId === id) await this.#loadPartyBills();
+    if (paidMeanwhile && this.activeTabId === id) await this.#tableReads.loadPartyBills();
     return paid;
   }
 
@@ -9122,12 +8736,12 @@ export class TillApp extends LitElement {
       );
       if (ended?.end === "partial") {
         this.billBalance = ended.balance;
-        await this.#loadPartyBills();
+        await this.#tableReads.loadPartyBills();
         if (!left()) {
           const open = await this.#openBillPaying("whole", this.#payLinesOnScreen());
           this.#offerShortCaptureSlip(open, ended.slipPaymentId);
         }
-      } else if (ended?.end === "reread") await this.#loadPartyBills();
+      } else if (ended?.end === "reread") await this.#tableReads.loadPartyBills();
       else if (ended?.end === "paid") {
         this.result = ended.ticket;
         this.#showTicket(
@@ -9205,7 +8819,8 @@ export class TillApp extends LitElement {
       this.overpaidBusy = false;
     }
     if (kept?.status === "settled") void this.#documentDelivery.printOwedReceipt(billId);
-    if (!this.#hasLeftOrder(billId, visit)) await this.#rereadAmounts(billId, visit, kept);
+    if (!this.#hasLeftOrder(billId, visit))
+      await this.#tableReads.rereadAmounts(billId, visit, kept);
   }
 
   async #onCounterKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
@@ -9472,7 +9087,7 @@ export class TillApp extends LitElement {
           this.#sayBillPayments(outstanding);
       }
     } else if (!this.#hasLeftOrder(open.billId, open.visit)) {
-      await this.#rereadAmounts(open.billId, open.visit, balance);
+      await this.#tableReads.rereadAmounts(open.billId, open.visit, balance);
     }
   }
 
@@ -11403,7 +11018,7 @@ export class TillApp extends LitElement {
       .retryMenuRead=${this.#tableOpener.retryMenuRead}
       embedded
       .lines=${this.tabLines}
-      .linesRead=${this.#linesRead}
+      .linesRead=${this.#tableReads.linesRead}
       .billLinesState=${this.#billLinesState()}
       .billDraftReady=${draft !== null}
       .groups=${this.tabGroups}
@@ -11597,7 +11212,7 @@ export class TillApp extends LitElement {
           .backLabelKey=${this.activeTabKey === "counter" ? "tab.counter" : "tab.floor"}
           slot="drill"
           .lines=${this.tabLines}
-          .linesRead=${this.#linesRead}
+          .linesRead=${this.#tableReads.linesRead}
           .billLinesState=${this.#billLinesState()}
           .billDraftReady=${draft !== null}
           .groups=${this.tabGroups}
@@ -12165,9 +11780,11 @@ export class TillApp extends LitElement {
           if (!event.detail.shown) this.errorKey = { sentDishRefused: refusal.banner };
         }}
         @table-relocation-open=${(event: CustomEvent<TableRelocationOpenDetail>) => void this.#tableBillActions.onRelocationOpen(event)}
-        @move-guests=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onMoveGuests(event))}
+        @move-guests=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMoveGuests(event))}
         @move-bill=${(event: Event) =>
-          void this.#ownBillsChange((hold) => this.#tableBillActions.onMoveBill(event, hold))}
+          void this.#tableReads.ownBillsChange((hold) =>
+            this.#tableBillActions.onMoveBill(event, hold),
+          )}
         @held-relocation-open=${(event: Event) => void this.#heldOrderMove.open(event)}
         @move-held-order-open=${() => {
           void this.#onFloorRefresh();
@@ -12185,7 +11802,7 @@ export class TillApp extends LitElement {
             );
           } else void this.#heldOrderMove.move(event, held);
         }}
-        @join-tables=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onJoinTables(event))}
+        @join-tables=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onJoinTables(event))}
         @split-table-open=${(event: Event) => this.#tableSplit.onSplitTableOpen(event)}
         @split-table-observe=${(event: Event) => this.#tableSplit.onSplitTableObserve(event)}
         @split-table-stopped=${(event: Event) => {
@@ -12194,14 +11811,14 @@ export class TillApp extends LitElement {
           this.#tableSplit.observeAnew(prompt, billId);
         }}
         @split-table-leave=${() => this.#tableSplit.leaveSplitRead()}
-        @split-table=${(event: Event) => void this.#ownBillsChange(() => this.#tableSplit.onSplitTable(event))}
+        @split-table=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableSplit.onSplitTable(event))}
         @split-refusal-declined=${(event: Event) => this.#tableSplit.onSplitRefusalDeclined(event)}
         @name-party=${(event: Event) => void this.#tableBillActions.onNameParty(event)}
         @name-bill=${(event: Event) => void this.#tableBillActions.onNameBill(event)}
         @guests-party=${(event: Event) => void this.#tableBillActions.onGuestsParty(event)}
-        @merge-bills=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onMergeBills(event))}
+        @merge-bills=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMergeBills(event))}
         @move-dishes-open=${(event: Event) => void this.#tableBillActions.onMoveDishesOpen(event)}
-        @move-dishes=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onMoveDishes(event))}
+        @move-dishes=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMoveDishes(event))}
         @finish-table=${() => void this.#finishTable.onFinishTable()}
         @close-bill=${(event: Event) => void this.#tableBillActions.onCloseBill(event)}
         @record-unpaid-departure=${(event: Event) => this.#unpaidDeparture.open(event)}
