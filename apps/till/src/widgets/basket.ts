@@ -103,7 +103,10 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, attribute: "counter-round", reflect: true }) counterRound = false;
   @property({ type: Boolean }) allowPickRemoval = false;
   @property({ attribute: false }) draftParent?: object;
-  @property({ attribute: false }) removeDraftLines?: (lines: readonly OrderLine[]) => void;
+  @property({ attribute: false }) draftRemoval?: {
+    allows: (line: OrderLine) => boolean;
+    run: (lines: readonly OrderLine[]) => void;
+  };
 
   /** The stored order the basket holds, as the server last listed it; null when not known. While it
    * is known, a dish the kitchen has shows no × and no `−`, and the adjustments are offered only
@@ -272,27 +275,21 @@ export class TillBasket extends LitElement {
     if (this.modifierLine === line) this.#modifierRemoval = removal;
   }
 
-  #editableModifierLines() {
+  #editableModifierLines(allows?: (line: OrderLine) => boolean) {
     const line = this.modifierLine;
-    if (
-      line === null ||
-      !this.isConnected ||
-      this.store.sending ||
-      this.store.editsLocked ||
-      this.orderInFlight
-    )
-      return;
+    if (line === null || !this.isConnected) return;
+    if (this.store.sending || this.store.editsLocked || this.orderInFlight) return;
     const lines = this.#modifierGroup ?? [line];
-    if (lines.every((member) => this.store.lines.includes(member) && !this.#lineReadOnly(member)))
-      return lines;
+    const editable = (member: OrderLine) =>
+      this.store.lines.includes(member) && !this.#lineReadOnly(member);
+    if (lines.every(editable) && (allows === undefined || lines.every(allows))) return lines;
   }
 
   #confirmModifiers(detail: ModifierConfirmDetail): boolean {
     const lines = this.#editableModifierLines();
     if (lines === undefined) return false;
-    const group = this.#modifierGroup;
-    const applied = this.store.setLineDetails(group ?? this.store.lines.indexOf(lines[0]!), {
-      quantity: group === undefined ? detail.quantity : undefined,
+    const applied = this.store.setLineDetails(lines, {
+      quantity: this.#modifierGroup === undefined ? detail.quantity : undefined,
       note: detail.note ?? "",
       selection: detail,
       product: detail.product,
@@ -594,6 +591,7 @@ export class TillBasket extends LitElement {
       };
     });
     const { ordered, sentRows } = counterBasketRows(rows, this.counterRound);
+    const removal = this.draftRemoval;
     return html`
       ${beforeLines} ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
@@ -786,14 +784,15 @@ export class TillBasket extends LitElement {
               .product=${this.#modifierProduct}
               .lineDetails=${true}
               .removeDraft=${
-                this.removeDraftLines === undefined
-                  ? undefined
-                  : () => {
-                      const lines = this.#editableModifierLines();
-                      if (lines === undefined) return;
-                      this.#closeModifierPicker();
-                      this.removeDraftLines?.(lines);
-                    }
+                removal && {
+                  disabled: this.#editableModifierLines(removal.allows) === undefined,
+                  run: () => {
+                    const lines = this.#editableModifierLines(removal.allows);
+                    if (lines === undefined) return;
+                    this.#closeModifierPicker();
+                    removal.run(lines);
+                  },
+                }
               }
               .orderSheetInsets=${this.readOrderSheetInsets?.()}
               .withNote=${true}

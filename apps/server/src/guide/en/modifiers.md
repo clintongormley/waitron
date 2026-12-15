@@ -156,17 +156,16 @@ option is available, the screen says the dish cannot be added.
 
 Under the lists is a **Note for the kitchen** field. At the foot, **Add** shows what the dish
 comes to with its choices, such as **Add · €23.50**, and stays greyed until every list's rule is
-met. Before it, − and + set how many of the dish to add at once, and the amount on **Add** follows;
-a weighed dish and a dish in a set menu have no count. The × at the top asks before it drops
-choices you made.
+met. The − and + beside **Add** set how many portions to add and update the amount. Weighed
+dishes and dishes in a set menu skip the portion count. The Back arrow asks before discarding
+your changes.
 
-To change a dish not yet sent, open its row and choose **Options**, or **Note** to start at its
-note. At the Counter, tap **ⓘ** beside the dish. The same screen opens with the dish's choices made, and **Save** shows what the dish now comes
-to, such as **Save · €23.50**. On a dish that counts in a set menu, the top shows what it adds to
-the bill and **Save** shows no amount. **Save** stays greyed until you change something. Near the foot,
-**Contains** lists the dish's allergens together with those of the extras picked. A sent dish taken
-back to **New order** with **Change…** is changed there the same way, and **Change dish** shows a
-started dish's lists with the same buttons.
+To change an unsent dish at a table or at the Counter, tap its row and choose **Options**. Choose
+**Note** to start at its note. Use − and + beside the dish name to change the portion count, then
+choose **Done** to return to the order with your changes. **Remove** takes the dish out of the
+order. Use **Undo** on the order to put it back. **Contains** lists the dish’s allergens together
+with those of the extras you choose. A sent dish taken back to **New order** is edited the same way.
+**Change dish** shows the choices for a dish the kitchen has started.
 
 The operator reads the staff name throughout. The till is a staff screen: the diner's wording is
 what the receipt prints, and the station's is what the ticket prints.

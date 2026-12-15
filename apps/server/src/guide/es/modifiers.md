@@ -167,17 +167,17 @@ ninguna opción disponible, la pantalla dice que no se puede añadir el plato.
 
 Bajo las listas hay un campo **Nota para la cocina**. Al pie, **Añadir** muestra lo que
 cuesta el plato con lo elegido, como **Añadir · 23,50 €**, y sigue en gris hasta que se cumple la
-regla de cada lista. Antes, − y + fijan cuántos platos añadir a la vez, y el importe de **Añadir**
-lo sigue; un plato pesado y un plato de un menú no tienen cantidad. La × de arriba pregunta antes de
-descartar lo que elegiste.
+regla de cada lista. Los botones − y + junto a **Añadir** fijan cuántas porciones vas a añadir y
+actualizan el importe. Los platos al peso y los platos de un menú omiten el contador de porciones.
+La flecha Atrás pide confirmación antes de descartar los cambios.
 
-Para cambiar un plato aún no enviado, abre su fila y elige **Opciones**, o **Nota** para empezar por
-su nota. En el mostrador, toca **ⓘ** junto al plato. Se abre la misma pantalla con lo que ya se eligió, y **Guardar** muestra lo que cuesta ahora
-el plato, como **Guardar · 23,50 €**. En un plato que cuenta en un menú, arriba se ve lo que añade
-a la cuenta y **Guardar** no muestra importe. **Guardar** sigue en gris hasta que cambias algo. Cerca del pie,
-**Contiene** reúne los alérgenos del plato y los de los extras elegidos. Un plato enviado que
-**Cambiar…** devuelve a **Nuevo pedido** se cambia allí igual, y **Cambiar plato** muestra las
-listas de un plato empezado con los mismos botones.
+Para cambiar un plato aún no enviado en una mesa o en el mostrador, toca su fila y elige
+**Opciones**. Elige **Nota** para empezar por su nota. Usa − y + junto al nombre del plato para
+cambiar la cantidad de porciones y toca **Listo** para volver al pedido con tus cambios.
+**Quitar** saca el plato del pedido. Toca **Deshacer** en el pedido para recuperarlo. **Contiene**
+reúne los alérgenos del plato y los de los extras que elijas. Puedes editar del mismo modo un plato
+enviado que has devuelto a **Nuevo pedido**. **Cambiar plato** muestra las opciones de un plato
+que la cocina ya ha empezado.
 
 El operador lee siempre el nombre del personal. La caja es una pantalla para el personal: el texto del
 comensal es lo que imprime el ticket, y el de la estación es lo que imprime la comanda de estación.

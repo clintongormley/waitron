@@ -860,7 +860,10 @@ export class TillCounterScreen extends LitElement {
             .stationMoveLines=${this.stationMoveLines}
             .makeAtStations=${this.makeAtStations}
             .orderInFlight=${this.orderInFlight}
-            .removeDraftLines=${(lines: readonly OrderLine[]) => void this.#removeFromBasket(lines)}
+            .draftRemoval=${{
+              allows: () => !this.busy,
+              run: (lines: readonly OrderLine[]) => void this.#removeFromBasket(lines),
+            }}
             .discounts=${this.discounts}
             .cancellingLineId=${this.cancellingLineId}
             @remove-draft-line=${(event: CustomEvent<{ line: OrderLine }>) => {

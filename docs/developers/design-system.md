@@ -655,8 +655,8 @@ Set `back-disabled` while the editor is saving. The `action` slot holds a named 
 `focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 The till’s `renderDishOptionsPanel` uses `wt-top-bar`’s icon-only Back with the dialog’s leave
-check. Pass `onRemove` for editable Table and Counter drafts to put Remove and Done in the foot
-and the stepper beside the dish name and price in a rising sheet.
+check. Pass `remove` with its state and action for editable Table and Counter drafts. Remove and
+Done go in the foot, and the stepper goes beside the dish name and price in a rising sheet.
 `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
 

@@ -42,6 +42,7 @@ import {
 } from "./dish-choice-groups.js";
 import {
   dishOptionsPanelStyles,
+  type DishOptionsPanelProps,
   noteOnOneLine,
   renderDishOptionsPanel,
   renderPortionStepper,
@@ -133,7 +134,7 @@ export class TillModifierPicker extends LitElement {
 
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) lineDetails = false;
-  @property({ attribute: false }) removeDraft?: () => void;
+  @property({ attribute: false }) removeDraft?: DishOptionsPanelProps["remove"];
   @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
   /** With {@link lineDetails}, the line's quantity is neither drawn nor sent. */
   @property({ type: Boolean }) quantityReadOnly = false;
@@ -725,7 +726,7 @@ export class TillModifierPicker extends LitElement {
             },
           })
         : nothing,
-      onRemove: editingDraft ? this.removeDraft : undefined,
+      remove: editingDraft ? this.removeDraft : undefined,
       addLabel: this.readOnly
         ? undefined
         : editingDraft

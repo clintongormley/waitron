@@ -44,7 +44,7 @@ export interface DishOptionsPanelProps {
   inert?: boolean;
   /** What the foot shows before Add, such as a quantity stepper. */
   beforeAdd?: unknown;
-  onRemove?: () => void;
+  remove?: { disabled: boolean; run: () => void };
   /** When absent, the foot is left out. */
   addLabel?: string;
   addDisabled: boolean;
@@ -202,7 +202,7 @@ export const noteOnOneLine = (note: string) => note.replace(/\s*[\r\n]+\s*/g, "/
 /** The note's `maxlength` matches the server's 200-character note limit. */
 export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
   const { start, end } = props.orderSheetInsets ?? { start: 0, end: 0 };
-  const editingDraft = props.onRemove !== undefined;
+  const editingDraft = props.remove !== undefined;
   const rising = start > 0 || editingDraft;
   return html`<wt-dialog
     ${trackDialog()}
@@ -271,8 +271,8 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
                     ? html`<wt-button
                         data-remove-draft
                         variant="secondary"
-                        ?disabled=${props.inert}
-                        @click=${props.onRemove}
+                        ?disabled=${props.remove?.disabled}
+                        @click=${props.remove?.run}
                         >${t("action.remove")}</wt-button
                       >`
                     : (props.beforeAdd ?? nothing)

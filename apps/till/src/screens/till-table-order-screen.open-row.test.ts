@@ -368,6 +368,15 @@ describe("removing a draft dish from its sheet", () => {
     expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
     expect(controls(el, 1)!.querySelector("[data-draft-open-remove]")).toBeNull();
     expect(step(el, 1, -1).disabled).toBe(true);
+    await userEvent.click(options(el, 1));
+    const editor = picker(el, 1)!;
+    await editor.updateComplete;
+    const remove =
+      editor.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-remove-draft]")!;
+    expect(remove.disabled).toBe(true);
+    await userEvent.click(remove);
+    expect(picker(el, 1)).toBe(editor);
+    expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
   });
 });
 
