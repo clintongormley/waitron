@@ -327,8 +327,8 @@ Board 5.
   documents as **one job** so another till’s ticket cannot come out between them. Full invoices
   stay separate.
   - The owner chose “Partial cut on every printer (Recommended)” on 15 December. Send the
-    partial-cut command between the tickets on every receipt printer. If the printer ignores
-    it, the tickets stay joined. There is no printer setting or model list.
+    partial-cut command between the tickets on every receipt printer. The owner accepted that the tickets
+    may stay joined. Do not add a printer setting, model list or fallback cut.
   - **the number always prints**: if the receipt goes to an office (A4) printer, or no paper receipt
     is asked for, the slip prints alone on the receipt printer as today.
 - **The slip prints alone** where there is no paper receipt to join it to:

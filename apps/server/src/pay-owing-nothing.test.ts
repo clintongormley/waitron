@@ -11,6 +11,7 @@ import {
   billPayments,
   categories,
   drawerOpens,
+  floorZones,
   saleSettlements,
   sales,
   ticketItems,
@@ -70,6 +71,10 @@ useVenueDb({
       freeWaterId = water.id;
       return offerProducts(tx, { zone: "counter", orderStart: "counter" });
     });
+    await db
+      .update(floorZones)
+      .set({ collectionNumber: "numbered" })
+      .where(eq(floorZones.id, counter.zoneId));
   },
 });
 
@@ -364,6 +369,12 @@ async function presentedGivenAway(): Promise<string> {
   return id;
 }
 
+function readyNumberCount(): number {
+  return venue.db.all<{ count: number }>(
+    sql`select count(*) as count from print_jobs where printout_kind = 'collection_ticket' and next_attempt_at is null`,
+  )[0]!.count;
+}
+
 describe("other ways a bill owing nothing is paid", () => {
   it("settles a free bill through the bill payment route without taking a card or opening a drawer", async () => {
     const { tabId } = await givenAwayBill();
@@ -438,12 +449,14 @@ describe("other ways a bill owing nothing is paid", () => {
     async (method) => {
       const id = await presentedGivenAway();
 
+      const numbers = readyNumberCount();
       const answer = await send(
         venue.app,
         venue.cookie,
         "POST",
         `/api/working-orders/${id}/payments`,
         {
+          noReceiptRequest: true,
           submissionId: randomUUID(),
           kind: "contribution",
           amount: "0.00",
@@ -458,6 +471,7 @@ describe("other ways a bill owing nothing is paid", () => {
       expect(answer.json).toMatchObject({
         invoice: { total: "0.00", tender: { method: "unpaid" } },
       });
+      expect(readyNumberCount()).toBe(numbers + 1);
       await expectClosedOwingNothing(id);
     },
   );
@@ -486,6 +500,7 @@ describe("other ways a bill owing nothing is paid", () => {
     const [portion] = held.json.lines as { workingOrderLineId: string }[];
     const drawerJobs = drawerJobCount();
     const close = {
+      noReceiptRequest: true,
       submissionId: randomUUID(),
       kind: "share",
       shareOf: 1,
@@ -497,6 +512,7 @@ describe("other ways a bill owing nothing is paid", () => {
         lines: [{ workingOrderLineId: portion!.workingOrderLineId, menuItemId, quantity: "1" }],
       },
     };
+    const numbers = readyNumberCount();
     const answer = await send(venue.app, venue.cookie, "POST", path, close);
     expect(answer).toMatchObject({
       status: 200,
@@ -520,6 +536,7 @@ describe("other ways a bill owing nothing is paid", () => {
             where s.working_order_id = ${id} and t.bill_payment_id = ${partId}`,
       ),
     ).toEqual([{ method: "cash", amount: 300 }]);
+    expect(readyNumberCount()).toBe(numbers + 1);
     expect(await send(venue.app, venue.cookie, "POST", path, close)).toMatchObject({
       status: 409,
       json: { code: "working_order.not_open" },

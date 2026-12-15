@@ -2793,6 +2793,7 @@ describe("till-app: Print the bill on a device that may not print receipts", () 
     async (_device, device) => {
       const { el, endMeal } = await openBill(device, noReceipts);
 
+      expect(el.api.mayRequestReceipt?.()).toBe(false);
       expect(printInMenu(el)).toBeNull();
       await printBill(el);
 

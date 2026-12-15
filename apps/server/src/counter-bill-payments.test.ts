@@ -78,10 +78,11 @@ describe("Counter payments through the bill window", () => {
     expect(slips).toEqual([{ due: null }]);
   });
 
-  it.each(["print", "no paper", "captured replay"])(
+  it.each(["print", "no paper", "captured replay", "captured replay without paper"])(
     "finishes a partly paid numbered order at the reader (%s)",
     async (scenario) => {
-      const noReceiptRequest = scenario === "no paper";
+      const noReceiptRequest =
+        scenario === "no paper" || scenario === "captured replay without paper";
       const { venue, id } = await numberedOrder("1");
       const url = `/api/working-orders/${id}/payments`;
       const part = async (amount: string, reader: boolean) => ({
@@ -98,7 +99,7 @@ describe("Counter payments through the bill window", () => {
         (await send(venue.app, venue.cookie, "POST", url, await part("10.00", false))).status,
       ).toBe(200);
       const last = await part("20.00", true);
-      if (scenario === "captured replay") {
+      if (scenario.startsWith("captured replay")) {
         venue.card.crashNextCollect("captured");
         expect((await send(venue.app, venue.cookie, "POST", url, last)).status).toBe(500);
       }
@@ -292,6 +293,10 @@ describe("Counter full invoice through the bill window", () => {
     "issues one %s sale on the last part, with the emailed original an F1 chose before payment",
     async (invoiceType) => {
       const venue = await provisionBillVenue(suite.db);
+      await suite.db
+        .update(floorZones)
+        .set({ orderStart: "counter", paidWhen: "prepay", collectionNumber: "numbered" })
+        .where(eq(floorZones.id, venue.zoneId));
       await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
       await suite.db
         .update(departments)
@@ -379,6 +384,11 @@ describe("Counter full invoice through the bill window", () => {
         status: 200,
         json: { balance: { outstanding: "0.00" }, invoice: { total: "30.00" } },
       });
+      const slips = await suite.db
+        .select({ due: printJobs.nextAttemptAt })
+        .from(printJobs)
+        .where(eq(printJobs.printoutKind, "collection_ticket"));
+      expect(slips).toEqual([{ due: invoiceType === "F1" ? null : expect.any(String) }]);
       const sold = await suite.db
         .select({
           id: sales.id,
