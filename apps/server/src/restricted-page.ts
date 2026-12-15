@@ -330,6 +330,7 @@ const PASSKEY_SCRIPT = `(() => {
   };
   button.addEventListener("click", async () => {
     button.disabled = true;
+    clear();
     try {
       const reply = await fetch("/old-box-data/passkey-options", { method: "POST", cache: "no-store" });
       if (reply.status === 409) {
@@ -356,7 +357,6 @@ const PASSKEY_SCRIPT = `(() => {
         },
         clientExtensionResults: {},
       });
-      clear();
       form.submit();
     } catch {
       say(button.dataset.failed);

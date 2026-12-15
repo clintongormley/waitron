@@ -4,7 +4,7 @@ import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { withNodeTransaction, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -254,6 +254,27 @@ it("shows its one failure line above the button, in place of the page's refusal 
     ),
   ).toBe(true);
   expect(await page.getByRole("button", { name: words.passkeyAction }).isEnabled()).toBe(true);
+});
+
+it("clears the page's field marks and the last attempt's line as soon as the button is pressed", async () => {
+  await drawCodeRefusal();
+  const refusals = page.locator("[role=alert], [id$=-error], [aria-invalid]");
+  const line = page.locator("#old-box-data-passkey-message");
+  const held: Route[] = [];
+  await page.route("**/old-box-data/passkey-options", (route) => void held.push(route));
+  const shownWhileWaiting: string[][] = [];
+  for (const attempt of [1, 2]) {
+    await page.getByRole("button", { name: words.passkeyAction }).click();
+    await expect.poll(() => held.length).toBe(attempt);
+    shownWhileWaiting.push(await refusals.evaluateAll((all) => all.map((shown) => shown.id)));
+    await held[attempt - 1]!.fulfill({ status: 500 });
+    await expect
+      .poll(() => page.getByRole("button", { name: words.passkeyAction }).isEnabled())
+      .toBe(true);
+    expect(await line.allTextContents()).toEqual([words.passkeyCancelled]);
+    expect(await refusals.count()).toBe(1);
+  }
+  expect(shownWhileWaiting).toEqual([[], []]);
 });
 
 it("fetches the page again when a wipe began after it was drawn, without posting a form again", async () => {
