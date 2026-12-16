@@ -35,7 +35,7 @@ obrir **Sistema → Servidors**.
 
 Connecta el servidor nou a la xarxa del local i encén-lo. No li cal internet.
 Com que `waitron.local` obri el principal, obri l’adreça que mostra la pantalla del nou després
-de **Fes servir l’adreça pròpia d’este servidor**. No cal instal·lar-ne el certificat.
+de **Use this box's own address**. No cal instal·lar-ne el certificat.
 Accepta l’avís del navegador una vegada, tria **Unix-te o recupera** a la primera pantalla
 i després **Afig un node rèplica**. Si tries **Continua amb la configuració**, la pantalla
 **Configura este servidor** t’avisa si detecta un altre servidor Waitron amb un restaurant
@@ -133,7 +133,7 @@ Des d’un altre dispositiu, obri l’adreça HTTPS del servidor de reserva acab
 [codi QR](servers.md#switch-label).
 
 La pàgina comprova si el principal respon al dispositiu. Si veus **El servidor principal respon**,
-tria **Torna a Punt de venda** (**Torna arrere** si no hi venies del punt de venda) i continua.
+tria **Torna a Punt de venda** (**Torna arrere** si no venies del punt de venda) i continua.
 Si encara cal traslladar el local, obri **Encara necessite traslladar el local a este servidor**
 i seguix l’enllaç a Servidors del principal per [fer el traspàs](servers.md#hand-over).
 Si el principal està avariat, apaga’l i tria **Torna-ho a comprovar**.
@@ -141,7 +141,7 @@ Si el principal està avariat, apaga’l i tria **Torna-ho a comprovar**.
 Si no respon, la pàgina explica què implica el canvi i, si el servidor de reserva ho sap,
 quant fa que no respon. Comprova l’alimentació i el cable de xarxa del principal. Si torna a
 funcionar, continua fent-lo servir. Fins que tries **Passa a este servidor**, pots eixir sense
-canviar amb **Torna a Punt de venda** (**Torna arrere** si no hi venies del punt de venda).
+canviar amb **Torna a Punt de venda** (**Torna arrere** si no venies del punt de venda).
 
 Tria **Inicia el canvi**, escriu l’adreça electrònica d’un administrador i tria **Continua**,
 o selecciona una clau d’accés desada al camp del correu. Si has escrit l’adreça, tria
@@ -174,7 +174,7 @@ A **Preparat per al canvi**, marca les tres declaracions i escriu el motiu. Tria
 i obri el local automàticament. Deixa la pàgina oberta durant el reinici. Només si no pot
 comprovar l’hora per internet veuràs **Comprova l’hora** amb l’hora del servidor i la del dispositiu.
 Si totes dos són correctes, tria **Confirma l’hora**. Si només ho és la del dispositiu, tria
-**L’hora del teu dispositiu és correcta**. Si tampoc ho és, corregix-la i tria **Torna-ho a comprovar**.
+**El teu dispositiu té l’hora correcta**. Si tampoc ho és, corregix-la i tria **Torna-ho a comprovar**.
 
 Només cal escriure la contrasenya i el codi una vegada. Si el codi caduca, introduïx el nou
 quan t’ho demane i repetix el pas. Si fas servir una clau d’accés, te la demanarà quan tries
@@ -303,7 +303,7 @@ mentre ho tornen a provar. Si la comprovació de la còpia continua fallant, con
 
 ## Després del traspàs {#after-hand-over}
 
-Fes servir l’adreça del nou servidor. Si la pàgina de l’antic oferix **Progrés**, seguix
+Fes servir l’adreça del nou servidor. Si la pàgina de l’antic oferix **Progress** o **Progreso**, seguix
 l’enllaç per reprendre el traspàs al de reserva. Mantén l’antic encès, connectat i amb les dades.
 Retorna automàticament els registres de facturació i les hores treballades. Fins que arriben
 al nou no pots tornar a traspassar el local ([més informació](servers.md#old-box-returns)).
@@ -317,7 +317,7 @@ gestiona el local, ja no accepta vendes ni envia registres a Hisenda. Si apareix
 obrir el tauler del nou principal, seguix-lo.
 
 Si cal que faces alguna cosa, la pàgina t’ho indica. Si hi ha un [traspàs](servers.md#hand-over)
-pendent, tria **Progrés** quan aparega per acabar-lo al servidor de reserva.
+pendent, tria **Progress** o **Progreso** quan aparega per acabar-lo al servidor de reserva.
 
 Deixa el servidor encès mentre retorna els registres de facturació i les hores treballades al
 principal. El principal continua enviant registres a Hisenda.
@@ -325,7 +325,7 @@ principal. El principal continua enviant registres a Hisenda.
 Abans que el principal esborre este servidor, descarrega’n les dades. A l’apartat de descàrrega,
 escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
 que foren vigents quan este servidor gestionava el local. Afig el codi d’autenticació si el
-compte en fa servir i tria **Descarrega**. També pots iniciar sessió amb una clau d’accés que
+compte en fa servir i tria **Download** o **Descargar**. També pots iniciar sessió amb una clau d’accés que
 el compte ja tinguera llavors. El fitxer es descarrega de seguida. Ací no pots entrar amb Google.
 
 La pestanya de factures mostra els registres de facturació. La primera línia indica si hi són
@@ -485,17 +485,17 @@ nom i l’adreça desats a **Local** i les dades fiscals a **Empresa**. Torna-ho
 
 Vincula el servidor de prova amb Waitron Cloud i inicia la prova gratuïta del local a
 **Facturació** per obrir l’adreça assignada al personal. **Serveis al núvol** indica quan cal
-la prova per accedir-hi a distància. Una vegada iniciada, tria **Actualitza l’estat** per comprovar
+la prova per accedir-hi a distància. Una vegada iniciada, actualitza l’estat per comprovar
 la connexió.
 
 Per activar l’accés remot cal [confirmar l’inici de sessió](staff.md#account-access).
 Per desactivar-lo no cal tornar-lo a confirmar.
 
 Si restaures una còpia anterior a la connexió amb Cloud, obri **Serveis al núvol** a **Sistema**
-i torna a triar **Connecta’t a Cloud**.
+i torna a connectar el local a Cloud.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
-indica que l’accés ha acabat. Quan aparega **Torna a connectar** al principal, esta opció
+indica que l’accés ha acabat. Quan aparega l’opció de tornar a connectar al principal, esta opció
 afegirà el local a Waitron Cloud com a local nou.
 
 Si ha caducat la demostració de Cloud, encara pots fer servir la demostració al servidor.
@@ -504,21 +504,21 @@ Si Cloud diu que un altre servidor ha pres el relleu i este no ho ha pogut confi
 comprova quin gestiona el local abans de tornar a connectar-t’hi.
 
 Per impedir que el personal entre al tauler des de fora del local, obri **Serveis al núvol**
-a **Sistema** del principal i tria **Desactiva l’accés remot**. Si fas servir l’adreça del
-personal, confirma **Desactiva l’accés remot** per desconnectar-te també o tria **Para**
+a **Sistema** del principal i desactiva l’accés remot. Si fas servir l’adreça del
+personal, confirma la desactivació per desconnectar-te també o para el canvi
 per mantenir l’accés. Tingues a mà l’adreça local del servidor. Es mantenen la vinculació
 i els altres serveis de Cloud. Si comparteixes menús públics, mantén l’accés remot activat.
-Tria **Activa l’accés remot** perquè el servidor es puga tornar a connectar.
+Activa l’accés remot perquè el servidor es puga tornar a connectar.
 
 L’estat al costat del botó indica la tria desada. Obri l’adreça del personal per comprovar la
-connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i prem
-**Actualitza l’estat** per tornar a provar la connexió. **Para l’accés a Cloud** atura tots
+connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i actualitza
+l’estat per tornar a provar la connexió. Si pares l’accés a Cloud, pares tots
 els serveis de Cloud.
 
 ## Envia informes d’errors automàticament {#error-reports}
 
 Durant la configuració, a la pantalla de revisió i preparació, o a **Sistema → Serveis al núvol**,
-tria **Activa els informes d’errors** per ajudar Waitron a detectar errors d’una versió.
+activa els informes d’errors per ajudar Waitron a detectar errors d’una versió.
 La tria només afecta este servidor. En un servidor nou o de substitució, l’enviament comença
 desactivat. Les dos pàgines mostren un exemple al costat de l’opció o indiquen que la versió
 no en té cap. La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
@@ -527,19 +527,18 @@ línies del registre.
 Quan el servidor està connectat a Waitron Cloud, envia els codis d’error, l’origen, la versió
 de Waitron, les hores i el nombre d’incidències amb el registre de Cloud del servidor.
 Si una incidència oberta es repetix, només compta una vegada. El servidor conserva els informes
-mentre no pot contactar amb Cloud. **Desactiva els informes d’errors** descarta els pendents.
+mentre no pot contactar amb Cloud. Si desactives els informes d’errors, es descarten els pendents.
 
 ## Aprova la recuperació del compte del propietari a Cloud {#cloud-owner-recovery}
 
 Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obri
-**Sistema → Serveis al núvol** al principal vinculat i tria **Carrega les sol·licituds de recuperació**.
-Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, tria
-**Inicia sessió com a administrador**.
+**Sistema → Serveis al núvol** al principal vinculat i carrega les sol·licituds de recuperació.
+Cal tenir la sessió iniciada com a administrador del servidor.
 
-Comprova el correu, el compte, l’organització i l’identificador del local. Amb
-**Aprova la recuperació** pots acabar a la mateixa pàgina de Cloud i tornar a configurar
-l’inici de sessió. **Rebutja la recuperació** tanca definitivament la sol·licitud.
-**Cancel·la** no envia cap decisió. Quan conste l’aprovació, torna a la mateixa pàgina
+Comprova el correu, el compte, l’organització i l’identificador del local. Si aproves
+la recuperació, pots acabar a la mateixa pàgina de Cloud i tornar a configurar
+l’inici de sessió. Si rebutges la recuperació, la sol·licitud es tanca definitivament.
+Si cancel·les, no envies cap decisió. Quan conste l’aprovació, torna a la mateixa pàgina
 de recuperació de Cloud per acabar.
 
 ## Comprova l’inici d’emergència a Cloud {#cloud-emergency}

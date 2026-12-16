@@ -1,5 +1,9 @@
 # C125-4a · Shared Catalan Servers guide
 
+**16 December 2026, 22:58.** The watcher cleared both pages together before A1552.
+Apply the steps below to both `ca` and `ca-ES-valencia`, with the same estimate per page.
+This supersedes the proposed wait and separate later cut. Recheck both guides when the screens change.
+
 ## Reuse search
 
 - I compared headings and links with `rg` and `diff` in `apps/server/src/guide/{en,es}/servers.md`. Both have the same 19 section IDs and 32 link destinations in order. Translate the whole English page, checking the Spanish alongside it.
