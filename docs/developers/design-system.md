@@ -530,7 +530,7 @@ notice sits above the content and greys nothing, unless `greyUnderInline`, the t
 `true`, as on the SumUp comparison. Set `--wt-floating-refusal-offset` on a parent to
 start the floating panel lower, such as below a table's headings. If the content's elements were
 spaced by their parent's `gap`, move that rule to `.read-kept-content`. For a connection failure, `connectionDetail` appears below the bold
-title. On Schedule, Purchases, Check card payments, the windows that print or reprint a receipt or
+title. On Schedule, Purchases, Check card payments, Approvals, Email, the windows that print or reprint a receipt or
 invoice, and the till's Department transfers, use the in-page panel for a reload so the retained content's
 actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls

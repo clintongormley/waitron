@@ -242,7 +242,7 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   liveData.refresh();
   await vi.waitFor(() => {
     expect(panelWords(el, "failures-read-error")).toBe(
-      "Failed deliveries could not be loaded. Waitron could not reach Cloud or verify its reply.",
+      "Delivery failures could not be loaded. Waitron could not reach Cloud or verify its reply.",
     );
     expect(addressText.query()).toBeNull();
   });
@@ -810,7 +810,7 @@ describe("email-screen failed loads", () => {
     const el = await mountApi(client);
     await vi.waitFor(() =>
       expect(panelWords(el, "failures-read-error")).toBe(
-        "Failed deliveries could not be loaded. Waitron could not reach Cloud or verify its reply.",
+        "Delivery failures could not be loaded. Waitron could not reach Cloud or verify its reply.",
       ),
     );
     expect(panels(el)).toHaveLength(1);

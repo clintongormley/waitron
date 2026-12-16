@@ -1797,7 +1797,7 @@ export const en = {
   "email.failures.title": "Couldn't deliver",
   "email.failures.no_address": "Address unavailable",
   "email.failures.empty": "No delivery failures in the last 31 days.",
-  "email.failures.load_failed": "Failed deliveries could not be loaded.",
+  "email.failures.load_failed": "Delivery failures could not be loaded.",
   "email.failures.more": "{count} more in the last 31 days.",
   "email.failures.invoice": "Invoice",
   "email.failures.daily_report": "Daily sales report",

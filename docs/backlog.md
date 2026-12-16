@@ -1351,7 +1351,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Sales and its drawer close history, card-reader discovery, other card machines, Purchases,
   My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
   show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
-  Venue settings, department receipt settings, Appearance, Email, Departments and zones, the
+  Venue settings, department receipt settings, Appearance, Departments and zones, the
   special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
   sentence after the selected day has loaded. The Image library, Adjustment report, Rota, Staffing
   month and painters, Hours approvals and Fiscal filing use the shared loading shapes. The Image

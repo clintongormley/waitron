@@ -102,7 +102,7 @@ export class EmailScreen extends LitElement {
         color: var(--wt-color-text-muted);
       }
       article,
-      .message-error {
+      .load-error {
         margin-top: var(--wt-space-4);
       }
       article pre {
@@ -491,7 +491,7 @@ export class EmailScreen extends LitElement {
       }
       ${
         messageFailure
-          ? html`<div class="message-error" data-test="message-read-error">
+          ? html`<div class="load-error" data-test="message-read-error">
               ${dashboardReadNotice(
                 messageFailure.error,
                 () => this.#open(messageFailure.id),

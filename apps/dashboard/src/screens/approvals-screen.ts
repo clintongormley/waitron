@@ -51,7 +51,7 @@ export class ApprovalsScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text);
       }
-      .page-panel {
+      .load-error {
         margin-block-end: var(--wt-space-4);
       }
       .queues {
@@ -207,7 +207,7 @@ export class ApprovalsScreen extends LitElement {
     });
     if (failed.length === 0) return nothing;
     const shown = failed.find(({ error }) => isUnreachableReadError(error)) ?? failed[0]!;
-    return html`<div class="page-panel" data-test="read-error">
+    return html`<div class="load-error" data-test="read-error">
       ${dashboardReadNotice(
         shown.error,
         () => this.#read(failed.map(({ name }) => name)),
