@@ -1666,11 +1666,11 @@ range is the `MENU_ICONS` record's own, as in the earlier layout. On 14 December
 101 to 117 seconds per mutation (jobs 33 and 34 measured, 32 and 36 by elapsed plus remaining time;
 job 35's two took 163 each), so 14 mutations is about 24 to 27 minutes, and about 38 at job 35's rate.
 
-The matrix has 75 jobs: 50 ranges and 25 whole-file jobs. Twenty-five is the fewest whole-file
+The 14 December layout had 75 jobs, with 50 ranges and 25 whole-file jobs. Twenty-five is the fewest whole-file
 jobs at which every one except `navigation-guard.ts`'s weighs at most 4,200 seconds: the heaviest
 weighs 4,199, and 24 jobs would give 4,381. In run 49284598011 the whole-file jobs that held 3,971
 to 4,503 recorded seconds took 29.5 to 36.1 minutes from start to finish.
-`navigation-guard.ts` (6,127) runs alone in job 51 and `page-language.ts` in job 63. Data-table
+`navigation-guard.ts` (6,127) ran alone in job 51 and `page-language.ts` ran in job 63. Data-table
 lines 1001 to 1250 took 43.9 minutes as job 11 on 14 December, close to the manual run's 45-minute
 pass line, so the data table now has 16 ranges, with that one cut before `#refreshPhoneRows`. That
 night's report put 3,854 of the range's 7,819 recorded seconds before the cut and 3,965 after, and
@@ -1683,6 +1683,16 @@ matrix order and can wait for a runner, which adds to that. This is an estimate.
 [49270729226](https://github.com/clintongormley/waitron/actions/runs/49270729226), on 2cecc9eb,
 before the icon file's split into two calls, checks the elapsed times of every job except the seven
 icon ranges (jobs 33 to 39).
+
+**16 December 2026 (A2061).** [UI job 41](https://github.com/clintongormley/waitron/actions/runs/49721403576/job/153272885486)
+last reported 329 of 334 mutations before it timed out. Jobs 41 and 42 now divide
+`wt-row-actions.ts` before `onToggle` (lines 1–351 and 352–511). Job 43 keeps lines 512–824.
+In [the earlier report](https://github.com/clintongormley/waitron/actions/runs/49662863198/artifacts/16949953279),
+125 mutations fell before the cut and 209 after it. None crossed it. Recorded durations totalled
+4,353 and 4,280 seconds across workers. Two runtime errors had no duration. At 2.105 seconds
+of work per elapsed second plus 5.5 minutes for setup, that suggests 40.0 and 39.4 minutes.
+The report predates #6145's tests. The 76 jobs include 51 ranges and the same 25 whole-file
+groups, with `navigation-guard.ts` in job 52 and `page-language.ts` in job 64.
 
 Manual UI-only run [49284598011](https://github.com/clintongormley/waitron/actions/runs/49284598011),
 on the then 73-job layout, finished all 73 jobs, but two kinds of job ran too long. Combobox lines

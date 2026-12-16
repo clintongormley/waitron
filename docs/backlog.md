@@ -1292,7 +1292,8 @@ the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
 For db, Shared, ui-core and ui mutation packing, use their
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
-A2061 owns the UI mutation score gap.
+A2061 owns the UI mutation score gap. Run [49721403576](https://github.com/clintongormley/waitron/actions/runs/49721403576)
+lacked job 41’s report. Check the split jobs’ times and the 90% floor in a full UI run on main.
 
 
 For browser storage checks, inspect the operation's own entry and every write, comparing complete
