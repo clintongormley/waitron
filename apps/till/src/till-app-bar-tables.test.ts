@@ -566,21 +566,19 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(tableOrder(el)?.checkVisibility()).toBe(true);
   });
 
-  it("keeps ✎ T4 after Floor, and its button returns to the same draft without a re-read", async () => {
+  it("tapping T4 on the floor returns to the same draft without a re-read", async () => {
     const { el } = await mountApp();
     await openTable(el);
     await tap(el, "Beer");
     const store = draft(el);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
 
     const reads = api.getTablesState!.mock.calls.length;
-    barButton(el, "t4").click();
+    await unsentRow("T4").click({ timeout: 1500 });
     await flush(el);
     expect(tableOrder(el)?.checkVisibility()).toBe(true);
     expect(draft(el)).toBe(store);
     expect(api.getTablesState).toHaveBeenCalledTimes(reads);
-    expect(shortcuts(el)).toEqual(["[✎ T4]"]);
   });
 
   it("leaves no Floor shortcut when the order has nothing of this person’s unsent", async () => {
@@ -699,7 +697,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(shortcuts(el)).toEqual(["[T4]"]);
   });
 
-  it("keeps the ✎ T4 shortcut on Floor after a failed save", async () => {
+  it("shows T4 as Not sent on Floor after a failed save", async () => {
     const { el } = await mountApp({
       saveDraft: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
@@ -714,7 +712,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(shortcuts(el)).toEqual(["[✎ T4]"]);
     await toFloor(el);
     await flush(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
+    await expect.element(unsentRow("T4")).toBeVisible();
   });
 
   it("hands the shell the same array when a redraw changes no button", async () => {
@@ -830,20 +828,23 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
   it.each([
     ["unsaved", vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))],
     ["saved", undefined],
-  ])("keeps ✎ T4 for the same person after signing in again (%s draft)", async (_, saveDraft) => {
-    const { el } = await mountApp(saveDraft === undefined ? {} : { saveDraft });
-    await openTable(el);
-    await tap(el, "Beer");
-    await waitForSave();
-    await flush(el);
-    await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
-    emit(shell(el), "logout");
-    await flush(el);
-    await signIn(el);
-    await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
-  });
+  ])(
+    "shows T4 as Not sent for the same person after signing in again (%s draft)",
+    async (_, saveDraft) => {
+      const { el } = await mountApp(saveDraft === undefined ? {} : { saveDraft });
+      await openTable(el);
+      await tap(el, "Beer");
+      await waitForSave();
+      await flush(el);
+      await toFloor(el);
+      await expect.element(unsentRow("T4")).toBeVisible();
+      emit(shell(el), "logout");
+      await flush(el);
+      await signIn(el);
+      await toFloor(el);
+      await expect.element(unsentRow("T4")).toBeVisible();
+    },
+  );
 
   it("rebuilds the buttons for the next person", async () => {
     const { el } = await mountApp({
@@ -1062,6 +1063,31 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     },
   );
 
+  it.each(["clearing", "moving"])("still opens a draft on a table awaiting %s", async (job) => {
+    server.bills.add("wo-5");
+    const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
+    if (job === "clearing") t4.condition = "needs_clearing";
+    else
+      t4.today = {
+        placement: null,
+        seats: 4,
+        fixed: false,
+        takenOff: false,
+        joinId: null,
+        joinSeats: null,
+        zoneRevision: 0,
+        needsMoving: true,
+      };
+    const { el } = await mountApp({ ...twoBills, getTablesState: vi.fn().mockResolvedValue([t4]) });
+    await signIn(el);
+    await toFloor(el);
+    await page
+      .elementLocator(floor(el)!)
+      .getByRole("button", { name: /^T4\b/ })
+      .click({ timeout: 1500 });
+    await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-5"));
+  });
+
   it("opens T4 from another table on the bill this person saved last, not the floor's opening bill", async () => {
     server.bills.add("wo-5");
     const t4 = t4Unsent(
@@ -1082,7 +1108,7 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     expect(tableOrder(el)?.orderId).toBe("wo-5");
   });
 
-  it("goes back to the held table from the wide Floor’s shortcut and switches to the other bill holding this person's unsent dishes", async () => {
+  it("goes back to the held table from the wide floor list and switches to the other bill holding this person's unsent dishes", async () => {
     await pageAt(900, 844);
     server.bills.add("wo-5");
     const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
@@ -1094,11 +1120,9 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     await openTable(el);
     expect(tableOrder(el)?.orderId).toBe("wo-4");
     await toFloor(el);
-    expect(bar(el)).toContain("✎ T4");
 
-    barButton(el, "t4").click();
+    await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
-    expect(selected(el)).toEqual(["T4"]);
     expect(tableOrder(el)?.orderId).toBe("wo-5");
   });
 
@@ -1110,9 +1134,8 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     await tap(el, "Beer");
     const store = draft(el);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
 
-    barButton(el, "t4").click();
+    await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
     expect(tableOrder(el)?.orderId).toBe("wo-4");
     expect(draft(el)).toBe(store);

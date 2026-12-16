@@ -99,15 +99,35 @@ export class TableBillNavigation {
     ]);
   }
 
-  readonly hasSavedFloorDraft = (party: TableParty): boolean => {
-    const billId = this.floorDraftBill(party);
-    return party.unsentDrafts.some(
-      (draft) =>
-        draft.billId === billId &&
-        draft.ownerId === this.host.sessionPersonId() &&
-        draft.lineCount > 0,
-    );
-  };
+  floorTables(tables: TableState[]): TableState[] {
+    if (this.host.formFactor() === "till") return tables;
+    const held = this.#heldBill();
+    const local = this.host.releasedBills();
+    if (held !== null) local.push(held);
+    if (!local.length) return tables;
+    const person = this.host.sessionPersonId();
+    return tables.map((table) => {
+      const party = table.party;
+      if (!party || !local.some((bill) => bill.partyId === party.id)) return table;
+      // Only this person's bills can be superseded by edits on this device.
+      const unsent =
+        party.unsentDrafts.some((draft) => draft.ownerId !== person) ||
+        barBillToOpen(party, person, local) !== undefined;
+      return unsent === party.unsentDrafts.length > 0 ? table : { ...table, unsent };
+    });
+  }
+
+  resumeDraft(tableId: string): boolean {
+    if (this.host.activeTableId() !== tableId || this.host.openingTableId() !== undefined)
+      return false;
+    const party = this.host.tables().find((table) => table.id === tableId)?.party;
+    if (!party || party.id !== this.host.orderParty()?.id || !this.floorDraftBill(party))
+      return false;
+    this.onOpenBarTable({ tableId, held: true });
+    return true;
+  }
+
+  readonly hasFloorDraft = (party: TableParty): boolean => this.floorDraftBill(party) !== undefined;
 
   onOpenBarTable({ tableId, held }: { tableId: string; held: boolean }): void {
     if (held) {

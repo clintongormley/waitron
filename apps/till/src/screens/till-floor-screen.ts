@@ -155,7 +155,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
   @property({ attribute: false }) floorJobSettled?: FloorJobSettled;
   @property({ attribute: false }) canPayFloorJobs = false;
-  @property({ attribute: false }) hasSavedFloorDraft?: (
+  @property({ attribute: false }) hasFloorDraft?: (
     party: NonNullable<TableState["party"]>,
   ) => boolean;
   readonly #jobActions = new FloorJobActions(this, (cause) => {
@@ -625,7 +625,7 @@ export class TillFloorScreen extends LitElement {
       table?.party != null &&
       !needsMovingToday(table) &&
       !needsClearing(table) &&
-      this.hasSavedFloorDraft?.(table.party) === true
+      this.hasFloorDraft?.(table.party) === true
     );
   }
 

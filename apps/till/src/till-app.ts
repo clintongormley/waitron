@@ -5910,6 +5910,8 @@ export class TillApp extends LitElement {
 
   async #onOpenTable(event: Event): Promise<void> {
     const detail = (event as CustomEvent<OpenTableDetail>).detail;
+    if (detail.draft && !detail.floorAction && this.#billNavigation.resumeDraft(detail.tableId))
+      return;
     const seatingDraft =
       !detail.seated && detail.tableId === this.activeTableId && this.orderParty === null;
     if (!seatingDraft && this.#partylessScope?.isDirty()) {
@@ -9052,7 +9054,7 @@ export class TillApp extends LitElement {
             ? startingZoneId
             : undefined
         }
-        .tables=${signingIn ? [] : offlineAt === undefined ? this.tables : this.barFloor}
+        .tables=${signingIn ? [] : offlineAt === undefined ? this.#billNavigation.floorTables(this.tables) : this.barFloor}
         .tablesReadAt=${this.#floorRead.tablesReadAt}
         .tablesAnswered=${!signingIn && (this.#floorRead.tablesAnswered || offlineAt !== undefined)}
         .floorReadFailed=${!signingIn && this.#floorRead.failed}
@@ -9076,7 +9078,7 @@ export class TillApp extends LitElement {
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
         .floorBillRequest=${this.#billRequests.fromFloor}
-        .hasSavedFloorDraft=${this.#billNavigation.hasSavedFloorDraft}
+        .hasFloorDraft=${this.#billNavigation.hasFloorDraft}
         .floorJobSettled=${this.#floorJobSettled}
         .handheld=${this.#handheld()}
         .viewMemory=${this.#floorViewChoices()}
