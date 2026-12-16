@@ -1,101 +1,161 @@
 import "./errors.js";
-import { and, eq } from "drizzle-orm";
-import { invoiceDeliveries, sales, type Transaction } from "@waitron/db";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import {
+  invoiceDeliveries,
+  isReceiptPrinter,
+  printers,
+  printJobs,
+  sales,
+  type InvoiceCorrectionDelivery,
+  type Transaction,
+} from "@waitron/db";
 import type { ReplacementDelivery } from "@waitron/module";
-import { saleId as brandSaleId } from "@waitron/shared";
-import { readEmailNow, readWayOf } from "./corrective-delivery.js";
+import { originalPrintDoneOrTrying } from "@waitron/printing";
+import { deviceOrigin, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
+import { readWayOf, sendFiledInvoice } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
-import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
-import { optionalDocument, reportOptionalDocumentFailure } from "./optional-document.js";
+import { optionalDocument } from "./optional-document.js";
+import { noCompletedPrint } from "./owed-receipts.js";
 import { emailCorrectiveReceipt } from "./partial-corrective.js";
+import { resolveReceiptPrinter } from "./receipt-print.js";
+import type { TradingContext } from "./trading-context.js";
 
 const replacementRequestKey = (saleId: string) => `replacement:${saleId}`;
 
 /**
- * Emails the replacement `saleId` of `replacedSaleId`, filed by Fix's Send the replacement under
- * `personId` (request key `replacement:<saleId>`), when this box can email it now: a full invoice's
- * when the way {@link readWayOf} reads for `replacedSaleId` is email, a receipt's where
- * {@link emailCorrectiveReceipt} finds an address. Otherwise, or when that threw, it records a
- * failed attempt, so the replacement shows as undelivered. An error its own reads or writes raise
- * is reported, not thrown, unless the engine ended the whole transaction.
+ * Where the replacement of receipt `saleId` prints: of the receipt printers it was queued on, a
+ * switched-on one first, then one it printed on, then an original's before a copy's, then the
+ * newest; when all of those are off or deleted, the issuing device's receipt printer now.
+ * `paperOnly` when the receipt printed and no email of it is recorded as sent. Undefined with no
+ * such printer.
+ */
+async function replacementPrinter(tx: Transaction, saleId: string) {
+  const [job] = await tx
+    .select({
+      printerId: printers.id,
+      active: printers.active,
+      deviceId: sales.deviceId,
+      paperOnly: sql<boolean>`not ${noCompletedPrint(tx)} and not exists (
+        select 1 from ${invoiceDeliveries} d
+        where d.sale_id = ${sales.id} and d.medium = 'email' and d.status = 'sent')`.mapWith(
+        Boolean,
+      ),
+    })
+    .from(printJobs)
+    .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
+    .innerJoin(sales, eq(sales.id, printJobs.saleId))
+    .where(and(eq(printJobs.saleId, saleId), eq(printJobs.kind, "document")))
+    .orderBy(
+      desc(printers.active),
+      desc(eq(printJobs.status, "done")),
+      printJobs.receiptCopy,
+      desc(sql`${printJobs}.rowid`),
+    )
+    .limit(1);
+  if (job === undefined || job.active) return job;
+  if (job.deviceId === null) return undefined;
+  const own = await resolveReceiptPrinter(tx, deviceOrigin(job.deviceId));
+  return own && { printerId: own.id, paperOnly: job.paperOnly };
+}
+
+/** The way the replacement of full invoice `saleId` goes: the one {@link readWayOf} reads. */
+async function fullInvoiceWay(
+  tx: Transaction,
+  saleId: string,
+): Promise<InvoiceCorrectionDelivery | undefined> {
+  const { way } = await readWayOf(tx, saleId);
+  if (way === null) return undefined;
+  if (way.printerId !== null) return { medium: "print", printerId: way.printerId };
+  return way.recipient === null ? undefined : { medium: "email", recipient: way.recipient };
+}
+
+/**
+ * Sends the replacement `saleId` of `replacedSaleId`, filed by Fix's Send the replacement under
+ * `personId` (request key `replacement:<saleId>`). A full invoice's goes by
+ * {@link fullInvoiceWay}. A receipt's is emailed where {@link emailCorrectiveReceipt} finds an
+ * address, unless the receipt went on paper only and the replacement can print; otherwise it prints
+ * ({@link replacementPrinter}). One sent no way is recorded as undelivered, as
+ * {@link sendFiledInvoice} records it.
  */
 export async function sendFiledReplacement(
   tx: Transaction,
-  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
+  cfg: TradingContext,
   {
     saleId,
     replacedSaleId,
     personId,
   }: { saleId: string; replacedSaleId: string; personId: string },
 ): Promise<void> {
-  const requestKey = replacementRequestKey(saleId);
-  let recipient: string | null = null;
-  const outcome = await optionalDocument(tx, "sendFiledReplacement", saleId, async () => {
+  const operation = "sendFiledReplacement" as const;
+  const request = { requestKey: replacementRequestKey(saleId), personId };
+  const chosen = await optionalDocument(tx, operation, saleId, async () => {
     const [sale] = await tx
       .select({ counterpartyTaxId: sales.counterpartyTaxId })
       .from(sales)
       .where(eq(sales.id, saleId));
-    if (!deliversAsFullInvoice(sale!)) {
-      const emailed = await emailCorrectiveReceipt(tx, deps, brandSaleId(saleId), {
-        requestKey,
-        personId,
-      });
-      return emailed ? ("sent" as const) : ("not_emailed" as const);
+    if (deliversAsFullInvoice(sale!)) return fullInvoiceWay(tx, replacedSaleId);
+    const printer = await replacementPrinter(tx, replacedSaleId);
+    if (printer?.paperOnly !== true) {
+      // Its own savepoint, so an email that cannot be queued still leaves the print to try.
+      const emailed = await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
+        emailCorrectiveReceipt(tx, deps, brandSaleId(saleId), request),
+      );
+      if (emailed === true) return "emailed" as const;
     }
-    const { way } = await readWayOf(tx, replacedSaleId);
-    if (way?.medium !== "email" || way.recipient === null) return "not_emailed" as const;
-    recipient = way.recipient;
-    if (!(await readEmailNow(tx, deps, saleId)).emailAvailable)
-      return "invoice_delivery.email_unavailable" as const;
-    await reserveInvoiceDelivery(tx, saleId, {
-      requestKey,
-      personId,
-      medium: "email",
-      recipient,
-    });
-    return "sent" as const;
+    return printer && { medium: "print" as const, printerId: printer.printerId };
   });
-  if (outcome === "sent") return;
-  // `optionalDocument` answers undefined when the send threw; it has already reported that.
-  await optionalDocument(tx, "sendFiledReplacement", saleId, () =>
-    recordUnsentInvoiceDelivery(tx, saleId, {
-      requestKey,
-      personId,
-      failureCode: outcome === "invoice_delivery.email_unavailable" ? "transport_failed" : null,
-      // With no address read from a full invoice's way, a receipt attempt stands: it names no
-      // destination.
-      ...(recipient === null
-        ? { medium: "receipt" as const }
-        : { medium: "email" as const, recipient }),
-    }),
+  if (chosen === "emailed") return;
+  await sendFiledInvoice(
+    tx,
+    deps,
+    { ...cfg, origin: jobOrigin("operator_script") },
+    { operation, ...request },
+    saleId,
+    chosen,
   );
-  if (outcome === "invoice_delivery.email_unavailable")
-    reportOptionalDocumentFailure({ operation: "sendFiledReplacement", saleId, code: outcome });
 }
 
+/** `"email"` unless the email this box sent it by has failed; `"print"` while any original of it is
+ * printing or once one printed, whoever asked for it, an office print unless it failed. */
 export async function readSentReplacement(
   tx: Transaction,
   saleId: string,
-): Promise<"email" | null> {
-  const [row] = await tx
-    .select({ medium: invoiceDeliveries.medium, status: invoiceDeliveries.status })
+): Promise<"email" | "print" | null> {
+  const sent = await tx
+    .select({ medium: invoiceDeliveries.medium })
     .from(invoiceDeliveries)
     .where(
       and(
         eq(invoiceDeliveries.saleId, saleId),
-        eq(invoiceDeliveries.requestKey, replacementRequestKey(saleId)),
+        ne(invoiceDeliveries.status, "failed"),
+        or(
+          and(
+            eq(invoiceDeliveries.medium, "email"),
+            eq(invoiceDeliveries.requestKey, replacementRequestKey(saleId)),
+          ),
+          and(eq(invoiceDeliveries.medium, "a4"), eq(invoiceDeliveries.designation, "original")),
+        ),
       ),
     );
-  return row?.medium === "email" && row.status !== "failed" ? "email" : null;
+  if (sent.some(({ medium }) => medium === "email")) return "email";
+  if (sent.length > 0) return "print";
+  const [print] = await tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(originalPrintDoneOrTrying(saleId))
+    .limit(1);
+  return print === undefined ? null : "print";
 }
 
 /** The module route context's seats for the replacement that Fix's Send the replacement files. */
 export function replacementDelivery(
-  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
+  cfg: TradingContext,
 ): ReplacementDelivery {
   return {
-    sendReplacement: (tx, input) => sendFiledReplacement(tx, deps, input),
+    sendReplacement: (tx, input) => sendFiledReplacement(tx, deps, cfg, input),
     replacementSent: readSentReplacement,
   };
 }

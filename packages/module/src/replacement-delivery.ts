@@ -15,6 +15,6 @@ export interface ReplacementDelivery {
     },
   ): Promise<void>;
   /** How the replacement is being or was sent, read now from the host's own record: null once its
-   * email has failed. */
-  replacementSent(tx: Transaction, saleId: string): Promise<"email" | null>;
+   * email has failed or its print has given up. */
+  replacementSent(tx: Transaction, saleId: string): Promise<"email" | "print" | null>;
 }

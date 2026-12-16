@@ -629,6 +629,17 @@ describe("invoiceDeliveryAlertSource", () => {
       expect(await alerts()).toEqual(listed(saleId, "replacement"));
     });
 
+    it("says a full invoice's replacement may have printed when its printer, since switched off, never answered", async () => {
+      const v = await venue();
+      const saleId = await replacementOf((await invoice(v)).saleId);
+      const sent = await attempt(v, saleId, "receipt", "unknown");
+      await setPrinter(await printerOf(sent.printJobId!), false);
+
+      expect(await alerts()).toEqual([
+        expect.objectContaining({ code: "invoice_delivery.uncertain" }),
+      ]);
+    });
+
     it("raises for a full invoice's replacement waiting on an office printer that is switched off", async () => {
       const v = await venue();
       const saleId = await replacementOf((await invoice(v)).saleId);

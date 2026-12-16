@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
@@ -8,6 +8,8 @@ import {
   invoiceDeliveries,
   outgoingMail,
   printJobs,
+  printers,
+  sales,
   taxpayer,
   withTransaction,
 } from "@waitron/db";
@@ -19,16 +21,23 @@ import { FULL_INVOICE_REPLACEMENT } from "@waitron/fiscal-verifactu/src/record-r
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
 import {
+  acceptedByAeat,
   caseEventOutcome,
   refusedWithCaseOpen,
 } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { enqueuePrintJob } from "@waitron/printing";
+import {
+  createPrinter,
+  enqueueA4PrintJob,
+  enqueuePrintJob,
+  MAX_DELIVERY_ATTEMPTS,
+} from "@waitron/printing";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { Hono } from "hono";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { readWayOf } from "./corrective-delivery.js";
+import { deletePrinter } from "./printer-delete.js";
 import { replacementDelivery } from "./replacement-delivery.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -109,7 +118,10 @@ async function putRight(
         requireClockConfirmed: () => {},
         requireWritable: () => {},
       },
-      replacementDelivery: replacementDelivery({ invoiceEmailAvailable: mail }),
+      replacementDelivery: replacementDelivery(
+        { backend: venue.backend, invoiceEmailAvailable: mail },
+        venue.cfg,
+      ),
     },
     () => {},
     new Set(["replacement-invoice", FULL_INVOICE_REPLACEMENT]),
@@ -131,7 +143,7 @@ async function putRight(
     },
   );
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-  return answer.json as { saleId: string; sent: "email" | null };
+  return answer.json as { saleId: string; sent: "email" | "print" | null };
 }
 
 const mailWorks = () => Promise.resolve(true);
@@ -236,6 +248,97 @@ async function emailedThenCorrectedTo(recipient: string) {
   return saleId;
 }
 
+const tillPrinter = async () =>
+  (await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId)))[0]!
+    .receiptPrinterId!;
+
+const newPrinter = async () =>
+  (
+    await inTx(venue, (tx) =>
+      createPrinter(tx, { name: randomUUID(), transport: "cloud_poll", pollId: randomUUID() }),
+    )
+  ).id;
+
+/** Switches `printerId` off, or on; one switched off is on again after the test. */
+async function switchPrinter(printerId: string, active: boolean) {
+  await venue.db.update(printers).set({ active }).where(eq(printers.id, printerId));
+  if (!active) onTestFinished(() => switchPrinter(printerId, true));
+}
+
+/** An original of `saleId`, or a copy, queued on `printerId` and ended as `status`. */
+async function printJob(
+  saleId: string,
+  printerId: string,
+  status: "done" | "failed" | "queued",
+  receiptCopy = false,
+) {
+  const job = await inTx(venue, (tx) =>
+    enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, { saleId, receiptCopy }),
+  );
+  if (status !== "queued")
+    await venue.db
+      .update(printJobs)
+      .set({ status, attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.id, job.jobId));
+}
+
+const email = (saleId: string, outcome: "sent" | "failed" = "sent") =>
+  fixture.markDelivered(venue, saleId, { medium: "email", recipient: "ana@example.com" }, outcome);
+
+/** An email of `saleId` still waiting to go out. */
+async function waitingEmail(saleId: string) {
+  await email(saleId);
+  await venue.db
+    .update(invoiceDeliveries)
+    .set({ status: "queued" })
+    .where(eq(invoiceDeliveries.saleId, saleId));
+}
+
+/** What became of the replacement `saleId`: its printers (a copy's marked), its delivery rows and
+ * whether it is listed as undelivered; with what the request answered was `sent`. */
+async function wentOut({ saleId, sent }: { saleId: string; sent: string | null }) {
+  const jobs = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, saleId));
+  return {
+    sent,
+    on: jobs.map((job) => (job.receiptCopy === true ? `copy:${job.printerId}` : job.printerId)),
+    deliveries: (await deliveriesOf(saleId)).map(({ medium, status }) => `${medium}:${status}`),
+    listed: (await alertOf(saleId)) !== undefined,
+  };
+}
+
+const drawerJobs = () => venue.db.select().from(printJobs).where(eq(printJobs.kind, "drawer"));
+
+/** Sends the replacement of `saleId`, and answers what became of it. */
+async function replace(saleId: string, mail: (() => Promise<boolean>) | undefined = mailWorks) {
+  return wentOut(await putRight(await refused(saleId), mail));
+}
+
+const printedOn = (printerId: string) => ({
+  sent: "print",
+  on: [printerId],
+  deliveries: [],
+  listed: false,
+});
+const emailed = { sent: "email", on: [], deliveries: ["email:queued"], listed: false };
+const listed = { sent: null, on: [], deliveries: ["receipt:failed"], listed: true };
+
+/** Rewrites `saleId` as a receipt the day close issued, which names no till. */
+async function issuedByTheDayClose(saleId: string) {
+  const triggers = venue.db.all<{ name: string; sql: string }>(
+    sql`select name, sql from sqlite_master
+      where type = 'trigger' and tbl_name = 'sales' and sql like '%update%'`,
+  );
+  for (const { name } of triggers) venue.db.run(sql.raw(`drop trigger "${name}"`));
+  try {
+    await venue.db
+      .update(sales)
+      .set({ source: "business_day_close", deviceId: null })
+      .where(eq(sales.id, saleId));
+  } finally {
+    for (const trigger of triggers) venue.db.run(sql.raw(trigger.sql));
+  }
+}
+
 describe("a full invoice's replacement sent by Fix's Send the replacement", () => {
   it("is emailed to the address the full invoice went to", async () => {
     const saleId = await fullInvoice();
@@ -304,13 +407,11 @@ describe("a full invoice's replacement sent by Fix's Send the replacement", () =
     ]);
   });
 
-  it("is recorded and listed as undelivered when the full invoice went on A4, which a later corrective of it still goes by", async () => {
+  it("prints on the office printer when the full invoice went on A4, which a later corrective of it still goes by", async () => {
     const saleId = await fullInvoice();
     await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     const answer = await putRight(await refused(saleId), mailWorks);
-    expect(answer.sent).toBeNull();
-    expect(await deliveriesOf(answer.saleId)).toEqual(undelivered(`replacement:${answer.saleId}`));
-    expect(await alertOf(answer.saleId)).toEqual(listedAs("replacement"));
+    expect(await wentOut(answer)).toEqual({ ...printedOn(officeId), deliveries: ["a4:queued"] });
     expect((await inTx(venue, (tx) => readWayOf(tx, answer.saleId))).way).toEqual({
       medium: "a4",
       recipient: null,
@@ -318,19 +419,22 @@ describe("a full invoice's replacement sent by Fix's Send the replacement", () =
     });
   });
 
-  it("is recorded as undelivered when the full invoice was printed on a receipt printer", async () => {
+  it("prints on the till's receipt printer when the full invoice was printed there", async () => {
     const saleId = await fullInvoice();
     await printOriginal(saleId);
     const answer = await putRight(await refused(saleId), mailWorks);
-    expect(answer.sent).toBeNull();
-    expect(await deliveriesOf(answer.saleId)).toEqual(undelivered(`replacement:${answer.saleId}`));
+    expect(await wentOut(answer)).toEqual({
+      ...printedOn(await tillPrinter()),
+      deliveries: ["receipt:queued"],
+    });
   });
 
-  it("is recorded as undelivered when the full invoice was never delivered", async () => {
+  it("is recorded and listed as undelivered when the full invoice was never delivered", async () => {
     const saleId = await fullInvoice();
     const answer = await putRight(await refused(saleId), mailWorks);
     expect(answer.sent).toBeNull();
     expect(await deliveriesOf(answer.saleId)).toEqual(undelivered(`replacement:${answer.saleId}`));
+    expect(await alertOf(answer.saleId)).toEqual(listedAs("replacement"));
   });
 
   it("recorded as sent no way, gives a later corrective of it the way of the full invoice's own corrective", async () => {
@@ -485,5 +589,366 @@ describe("a receipt's replacement sent by Fix's Send the replacement", () => {
       .set({ status: "failed", failureCode: "transport_failed" })
       .where(eq(invoiceDeliveries.saleId, first.saleId));
     expect(await putRight(record, mailWorks, actionKey)).toEqual({ ...first, sent: null });
+  });
+});
+
+describe("the printer a receipt's replacement prints on", () => {
+  it("is the one the receipt came out of, once, opening no drawer", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    const drawers = (await drawerJobs()).length;
+    const answer = await putRight(await refused(saleId), mailWorks);
+    expect(await wentOut(answer)).toEqual(printedOn(x));
+    expect(
+      await venue.db
+        .select({ kind: printJobs.kind, receiptCopy: printJobs.receiptCopy })
+        .from(printJobs)
+        .where(eq(printJobs.saleId, answer.saleId)),
+    ).toEqual([{ kind: "document", receiptCopy: false }]);
+    expect(await drawerJobs()).toHaveLength(drawers);
+  });
+
+  it("is the one a copy came out of, when only a copy was printed", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done", true);
+    expect(await replace(saleId)).toEqual(printedOn(x));
+  });
+
+  it("is one a copy came out of before one the original gave up on", async () => {
+    const saleId = await receipt();
+    const [x, y] = [await newPrinter(), await newPrinter()];
+    await printJob(saleId, y, "done", true);
+    await printJob(saleId, x, "failed");
+    expect(await replace(saleId)).toEqual(printedOn(y));
+  });
+
+  it("is the original's before a later copy's", async () => {
+    const saleId = await receipt();
+    const [x, y] = [await newPrinter(), await newPrinter()];
+    await printJob(saleId, x, "done");
+    await printJob(saleId, y, "done", true);
+    expect(await replace(saleId)).toEqual(printedOn(x));
+  });
+
+  it.each(["done", "queued"] as const)(
+    "is the one the receipt was moved to, its print there %s",
+    async (status) => {
+      const saleId = await receipt();
+      const [x, y] = [await newPrinter(), await newPrinter()];
+      await printJob(saleId, x, "failed");
+      await printJob(saleId, y, status);
+      expect(await replace(saleId)).toEqual(printedOn(y));
+    },
+  );
+
+  it("is a switched-on one before the switched-off one the original came out of", async () => {
+    const saleId = await receipt();
+    const [x, y] = [await newPrinter(), await newPrinter()];
+    await printJob(saleId, x, "done");
+    await printJob(saleId, y, "done", true);
+    await switchPrinter(x, false);
+    expect(await replace(saleId)).toEqual(printedOn(y));
+  });
+
+  it("is the issuing till's when the receipt's own is deleted", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await inTx(venue, (tx) => deletePrinter(tx, x));
+    expect(await replace(saleId)).toEqual(printedOn(await tillPrinter()));
+  });
+
+  it("is none, so it is listed, when the issuing till's is switched off too", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await switchPrinter(x, false);
+    await switchPrinter(await tillPrinter(), false);
+    expect(await replace(saleId)).toEqual(listed);
+  });
+
+  it("is none, so it is listed, when it is switched off and no till issued the receipt", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await switchPrinter(x, false);
+    const record = await refused(saleId);
+    await issuedByTheDayClose(saleId);
+    expect(await wentOut(await putRight(record, mailWorks))).toEqual(listed);
+  });
+
+  it("is never an office printer", async () => {
+    const saleId = await receipt();
+    await inTx(venue, (tx) => enqueueA4PrintJob(tx, officeId, saleId, new Date().toISOString()));
+    expect(await replace(saleId)).toEqual(listed);
+  });
+
+  it("is the receipt printer a copy waited on when an office printer printed it since", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "queued", true);
+    const a4 = await inTx(venue, (tx) =>
+      enqueueA4PrintJob(tx, officeId, saleId, new Date().toISOString()),
+    );
+    await venue.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, a4.jobId));
+    expect(await replace(saleId)).toEqual(printedOn(x));
+  });
+});
+
+describe("whether a receipt's replacement is printed or emailed", () => {
+  it("is printed when the receipt was printed and its only email failed", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await email(saleId, "failed");
+    expect(await replace(saleId)).toEqual(printedOn(x));
+  });
+
+  it("is printed when the receipt was printed and its email is still waiting", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await waitingEmail(saleId);
+    expect(await replace(saleId)).toEqual(printedOn(x));
+  });
+
+  it("is emailed only, when the receipt was printed and its email was sent", async () => {
+    const saleId = await receipt();
+    await printJob(saleId, await newPrinter(), "done");
+    await email(saleId);
+    expect(await replace(saleId)).toEqual(emailed);
+  });
+
+  it("is emailed when the receipt never printed and its email is still waiting", async () => {
+    const saleId = await receipt();
+    await waitingEmail(saleId);
+    expect(await replace(saleId)).toEqual(emailed);
+  });
+
+  it("is emailed when the receipt's print gave up and its email failed", async () => {
+    const saleId = await receipt();
+    await printJob(saleId, await newPrinter(), "failed");
+    await email(saleId, "failed");
+    expect(await replace(saleId)).toEqual(emailed);
+  });
+
+  it("is printed when the receipt went both ways and this box cannot send invoice email", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await email(saleId);
+    expect(await wentOut(await putRight(await refused(saleId)))).toEqual(printedOn(x));
+  });
+
+  it("is printed when the receipt went both ways and the box fails to queue the email", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await email(saleId);
+    const record = await refused(saleId);
+    venue.db.run(sql`create trigger no_email_row before insert on invoice_deliveries
+      when new.medium = 'email' begin select raise(abort, 'injected email fault'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger no_email_row`);
+    });
+    expect(await wentOut(await putRight(record, mailWorks))).toEqual(printedOn(x));
+  });
+
+  it("is listed, not printed, once its own email has failed", async () => {
+    const saleId = await receipt();
+    await printJob(saleId, await newPrinter(), "done");
+    await email(saleId);
+    const { saleId: replacementId } = await putRight(await refused(saleId), mailWorks);
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({ status: "failed", failureCode: "transport_failed" })
+      .where(eq(invoiceDeliveries.saleId, replacementId));
+    expect(await wentOut({ saleId: replacementId, sent: null })).toEqual({
+      sent: null,
+      on: [],
+      deliveries: ["email:failed"],
+      listed: true,
+    });
+  });
+
+  it.each(["printed", "emailed"] as const)(
+    "goes the way a receipt's credit was %s, for that credit's replacement",
+    async (way) => {
+      const saleId = await receipt();
+      const x = await newPrinter();
+      const { creditSaleId, invoiceSaleId } = await fixture.makeFullInvoice(
+        venue.app,
+        adminTill,
+        saleId,
+      );
+      await venue.db.delete(printJobs).where(eq(printJobs.saleId, creditSaleId));
+      if (way === "printed") await printJob(creditSaleId, x, "done");
+      else await email(creditSaleId);
+      const record = await refused(creditSaleId);
+      await acceptedByAeat(venue.db, saleId);
+      await acceptedByAeat(venue.db, invoiceSaleId);
+      expect(await wentOut(await putRight(record, mailWorks))).toEqual(
+        way === "printed" ? printedOn(x) : emailed,
+      );
+    },
+  );
+
+  it("answers a repeated request from its print, queuing no other, and lists it once it gives up", async () => {
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    const record = await refused(saleId);
+    const actionKey = randomUUID();
+    const first = await putRight(record, mailWorks, actionKey);
+    const again = async (status: "queued" | "failed" | "done", attempts: number) => {
+      await venue.db
+        .update(printJobs)
+        .set({ status, attempts })
+        .where(eq(printJobs.saleId, first.saleId));
+      return wentOut(await putRight(record, mailWorks, actionKey));
+    };
+    expect(await again("queued", 0)).toEqual(printedOn(x));
+    expect(await again("failed", 1)).toEqual(printedOn(x));
+    expect(await again("failed", MAX_DELIVERY_ATTEMPTS)).toEqual({
+      ...printedOn(x),
+      sent: null,
+      listed: true,
+    });
+    expect(await again("done", 1)).toEqual(printedOn(x));
+  });
+});
+
+describe("a printed full invoice's replacement", () => {
+  const printedInvoice = (printerId: string) => ({
+    ...printedOn(printerId),
+    deliveries: ["receipt:queued"],
+  });
+
+  it("prints once where the full invoice did, under the person who sent it, opening no drawer", async () => {
+    const saleId = await fullInvoice();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    const drawers = (await drawerJobs()).length;
+    const answer = await putRight(await refused(saleId), mailWorks);
+    expect(await wentOut(answer)).toEqual(printedInvoice(x));
+    expect(await deliveriesOf(answer.saleId)).toEqual([
+      {
+        requestKey: `replacement:${answer.saleId}`,
+        personId: venue.adminId,
+        medium: "receipt",
+        designation: "original",
+        status: "queued",
+        recipient: null,
+        failureCode: null,
+      },
+    ]);
+    expect(await drawerJobs()).toHaveLength(drawers);
+  });
+
+  it("prints when a copy of the printed full invoice was emailed later", async () => {
+    const saleId = await fullInvoice();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await email(saleId);
+    expect(await replace(saleId)).toEqual(printedInvoice(x));
+  });
+
+  it("is recorded and listed as undelivered when its receipt printer is switched off", async () => {
+    const saleId = await fullInvoice();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await switchPrinter(x, false);
+    const answer = await putRight(await refused(saleId), mailWorks);
+    expect(await wentOut(answer)).toEqual(listed);
+    expect(await deliveriesOf(answer.saleId)).toMatchObject([{ failureCode: "printer_disabled" }]);
+  });
+
+  it("is recorded and listed as undelivered when its receipt printer is deleted", async () => {
+    const saleId = await fullInvoice();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await inTx(venue, (tx) => deletePrinter(tx, x));
+    expect(await replace(saleId)).toEqual(listed);
+  });
+
+  it("is recorded and listed as undelivered when its office printer is switched off", async () => {
+    const saleId = await fullInvoice();
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
+    await switchPrinter(officeId, false);
+    const answer = await putRight(await refused(saleId), mailWorks);
+    expect(await wentOut(answer)).toEqual({ ...listed, deliveries: ["a4:failed"] });
+    expect(await deliveriesOf(answer.saleId)).toMatchObject([{ failureCode: "printer_disabled" }]);
+  });
+
+  it("is listed once the receipt printer it waits on is switched off", async () => {
+    const saleId = await fullInvoice();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    const answer = await putRight(await refused(saleId), mailWorks);
+    await switchPrinter(x, false);
+    expect(await wentOut(answer)).toEqual({ ...printedInvoice(x), listed: true });
+  });
+
+  it("answers a repeated request from its receipt print, queuing no other", async () => {
+    const saleId = await fullInvoice();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    const record = await refused(saleId);
+    const actionKey = randomUUID();
+    const first = await putRight(record, mailWorks, actionKey);
+    const again = async (
+      job: "queued" | "failed" | "done",
+      attempts: number,
+      delivery: "queued" | "failed" | "sent",
+    ) => {
+      await venue.db
+        .update(printJobs)
+        .set({ status: job, attempts })
+        .where(eq(printJobs.saleId, first.saleId));
+      await venue.db
+        .update(invoiceDeliveries)
+        .set({ status: delivery })
+        .where(eq(invoiceDeliveries.saleId, first.saleId));
+      const { sent, on, listed } = await wentOut(await putRight(record, mailWorks, actionKey));
+      return { sent, on, listed };
+    };
+    expect(await again("queued", 0, "queued")).toEqual({ sent: "print", on: [x], listed: false });
+    expect(await again("failed", MAX_DELIVERY_ATTEMPTS, "failed")).toEqual({
+      sent: null,
+      on: [x],
+      listed: true,
+    });
+    expect(await again("done", 1, "sent")).toEqual({ sent: "print", on: [x], listed: false });
+  });
+
+  it("answers a repeated request from its office print, queuing no other", async () => {
+    const saleId = await fullInvoice();
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
+    const record = await refused(saleId);
+    const actionKey = randomUUID();
+    const first = await putRight(record, mailWorks, actionKey);
+    const again = async (status: "queued" | "failed" | "sent") => {
+      await venue.db
+        .update(invoiceDeliveries)
+        .set({ status })
+        .where(eq(invoiceDeliveries.saleId, first.saleId));
+      const { sent, deliveries } = await wentOut(await putRight(record, mailWorks, actionKey));
+      return { sent, deliveries };
+    };
+    expect(await again("queued")).toEqual({ sent: "print", deliveries: ["a4:queued"] });
+    expect(await again("failed")).toEqual({ sent: null, deliveries: ["a4:failed"] });
+    expect(await again("sent")).toEqual({ sent: "print", deliveries: ["a4:sent"] });
+  });
+
+  it("answers a repeated request that it printed, once one sent no way has been printed since", async () => {
+    const saleId = await fullInvoice();
+    const record = await refused(saleId);
+    const actionKey = randomUUID();
+    const first = await putRight(record, mailWorks, actionKey);
+    expect(first.sent).toBeNull();
+    await printJob(first.saleId, await newPrinter(), "done");
+    expect((await putRight(record, mailWorks, actionKey)).sent).toBe("print");
   });
 });

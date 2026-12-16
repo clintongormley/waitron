@@ -3418,9 +3418,10 @@ async function bootServer(
       awaitingCertificate: () => awaitingFiscalCert.current,
       wake: wakeFiscalDrain,
     },
-    replacementDelivery: replacementDelivery({
-      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
-    }),
+    replacementDelivery: replacementDelivery(
+      { backend: nodeBackend, invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn },
+      tradingContext,
+    ),
   };
   mountReturnRecordsApi(
     app,
