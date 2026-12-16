@@ -7226,7 +7226,7 @@ export const es: Record<StringKey, string> = {
   "email.failures.title": "No se pudo entregar",
   "email.failures.no_address": "Dirección no disponible",
   "email.failures.empty": "No hay fallos de entrega en los últimos 31 días.",
-  "email.failures.load_failed": "No se pudieron cargar los envíos fallidos.",
+  "email.failures.load_failed": "No se pudieron cargar los fallos de entrega.",
   "email.failures.more": "{count} más en los últimos 31 días.",
   "email.failures.invoice": "Factura",
   "email.failures.daily_report": "Informe diario de ventas",
