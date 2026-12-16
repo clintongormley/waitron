@@ -51,13 +51,13 @@ export const helpLinkStyles = css`
 `;
 
 export const backupChoiceStyles = css`
-  fieldset {
+  fieldset:where(.backup-choices) {
     margin: 0;
     padding: 0;
     border: 0;
     min-inline-size: 0;
   }
-  legend {
+  :where(.backup-choices) legend {
     display: flex;
     align-items: center;
     gap: var(--wt-space-1);
@@ -66,17 +66,17 @@ export const backupChoiceStyles = css`
     font-weight: var(--wt-font-weight-bold);
     color: var(--wt-color-text);
   }
-  ul {
+  :where(.backup-choices) ul {
     list-style: none;
     margin: 0 0 var(--wt-space-2);
     padding: 0;
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
   }
-  li + li {
+  :where(.backup-choices) li + li {
     border-top: 1px solid var(--wt-color-border);
   }
-  label {
+  :where(.backup-choices) label {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
@@ -87,7 +87,7 @@ export const backupChoiceStyles = css`
     color: var(--wt-color-text);
     cursor: pointer;
   }
-  input {
+  :where(.backup-choices) input {
     margin: 0;
     accent-color: var(--wt-color-primary);
   }

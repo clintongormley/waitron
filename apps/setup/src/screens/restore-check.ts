@@ -145,7 +145,7 @@ export class SetupRestoreCheck extends LitElement {
   ) => Promise<void>;
   /** When the old box last wrote to its backup location, from the box's refusal. */
   @property() liveSince?: string;
-  /** The date shown even after the person has answered Review’s old-box question. */
+  /** The last write reported when the box refused Review or the restore itself. */
   @property() lastWriteAt?: string;
   /** Whether the old box still writes could not be checked. */
   @property({ type: Boolean }) liveUnknown = false;

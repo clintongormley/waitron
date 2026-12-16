@@ -1694,6 +1694,8 @@ scrolling body sets `--wt-tabs-sticky-height` on its host to that row's height p
 and, with `back-label`, the back arrow.
 The restore time check uses that part to place the language links at the trailing edge.
 
+For the drive and Cloud backup lists, Setup’s `backupChoiceStyles` styles a `fieldset.backup-choices` with a legend and a `ul` of radio labels. Each label is at least `--wt-tap-min` tall.
+
 Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick list. Include
 `baseStyles` in the component for the shared keyboard focus ring and row sizing. **Select all
 listed** changes only visible choices that can be ticked. Keep the selection in the caller's draft. Set `--tick-list-footer-height` on the host to leave room for a sticky footer when a row

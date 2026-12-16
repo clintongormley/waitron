@@ -128,7 +128,7 @@ export const shellEn = {
   "shell.bucket.unopenable": "The continuous copy could not be opened.",
   "shell.bucket.other_version":
     "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
-  "shell.bucket.copy_changed": "The backup changed after you reviewed it.",
+  "shell.remote.copy_changed": "The backup changed after you reviewed it.",
   "shell.bucket.key_or_access": "The backup location refused this copy.",
   "shell.bucket.pointer_missing": "No copy was found at the selected backup location.",
   "shell.bucket.pointer_unverified": "The copy’s signature could not be verified.",
@@ -329,7 +329,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable": "No se ha podido abrir la copia continua.",
   "shell.bucket.other_version":
     "La copia de la ubicación de la copia de seguridad se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
-  "shell.bucket.copy_changed": "La copia ha cambiado después de revisarla.",
+  "shell.remote.copy_changed": "La copia ha cambiado después de revisarla.",
   "shell.bucket.key_or_access":
     "La ubicación de la copia de seguridad rechazó el acceso a esta copia.",
   "shell.bucket.pointer_missing": "No se ha encontrado ninguna copia en la ubicación seleccionada.",
@@ -536,7 +536,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable": "No s’ha pogut obrir la còpia contínua.",
   "shell.bucket.other_version":
     "La còpia de la ubicació de la còpia de seguretat prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
-  "shell.bucket.copy_changed": "La còpia ha canviat després de revisar-la.",
+  "shell.remote.copy_changed": "La còpia ha canviat després de revisar-la.",
   "shell.bucket.key_or_access": "La ubicació de la còpia de seguretat ha rebutjat la còpia.",
   "shell.bucket.pointer_missing": "No s’ha trobat cap còpia a la ubicació seleccionada.",
   "shell.bucket.pointer_unverified": "No s’ha pogut verificar la signatura de la còpia.",

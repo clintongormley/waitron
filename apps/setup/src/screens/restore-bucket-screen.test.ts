@@ -568,10 +568,12 @@ describe("when the location was last written", () => {
     await answer(el);
     press(el);
     const check = await checkShown(el);
-
     await check.updateComplete;
     const details = [...check.shadowRoot!.querySelectorAll("dl.details dd")].map(text);
     expect(details.join(" ")).toContain("Unknown");
+    expect(check.shadowRoot!.querySelector(".loss")?.textContent).toBe(
+      "Recent sales and changes may be missing.",
+    );
     expect(text(check.shadowRoot)).not.toContain(
       localTime(RESTORABLE_PREVIEW.createdAt, "absolute"),
     );

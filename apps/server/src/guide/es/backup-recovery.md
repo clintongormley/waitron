@@ -159,8 +159,8 @@ copia completa. Si el formato no es compatible, instala una versión de Waitron 
 de volver a intentarlo.
 
 En «¿Restaurar esta copia de seguridad?», comprueba la fecha de la copia. Si aparece
-**Desconocida**, no tienes la fecha del último cambio en la ubicación de la copia de seguridad.
-Pueden faltar ventas y cambios recientes. La restauración sustituye la base de datos
+**Desconocida**, el servidor no tiene la fecha de la última escritura en la ubicación de la
+copia de seguridad. Pueden faltar ventas y cambios recientes. La restauración sustituye la base de datos
 de este servidor. Se pierden las ventas y los cambios posteriores a la copia.
 
 En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que se cumple.

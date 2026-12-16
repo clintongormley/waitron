@@ -368,8 +368,8 @@ export class SetupRecoveryCopy extends LitElement {
   get #fileSource(): boolean {
     return this.bucket === undefined && this.cloudPointId === undefined;
   }
-  get #changedKey(): "shell.bucket.copy_changed" | "shell.restore.copy_changed" {
-    return this.#fileSource ? "shell.restore.copy_changed" : "shell.bucket.copy_changed";
+  get #changedKey(): "shell.remote.copy_changed" | "shell.restore.copy_changed" {
+    return this.#fileSource ? "shell.restore.copy_changed" : "shell.remote.copy_changed";
   }
   get #canReview(): boolean {
     return this.bucket !== undefined

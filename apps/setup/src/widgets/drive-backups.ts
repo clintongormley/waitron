@@ -249,6 +249,7 @@ export class SetupDriveBackups extends LitElement {
   override render(): TemplateResult {
     const rows = this.rows ?? [];
     return html`<fieldset
+      class="backup-choices"
       tabindex="-1"
       aria-invalid=${this.error === "" ? "false" : "true"}
       aria-describedby=${this.error === "" ? nothing : this.#errorId}

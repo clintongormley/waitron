@@ -584,7 +584,7 @@ const CLOUD_FIELD_CHECKS: Record<CloudField, StringKey> = {
 /** The owner's words for each refusal a rebuild from the bucket can meet whose params add nothing. */
 const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   ...FIRST_SETUP_ERROR_MESSAGES,
-  "restore.copy_changed": "shell.bucket.copy_changed",
+  "restore.copy_changed": "shell.remote.copy_changed",
   "restore.stream_folder_required": "restore_bucket.folder_required",
   "restore.stream_pointer_missing": "shell.bucket.pointer_missing",
   "restore.stream_pointer_unverified": "shell.bucket.pointer_unverified",
@@ -623,7 +623,7 @@ const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
   "backup.archive_invalid": "shell.cloud.unopenable",
   "backup.archive_key_invalid": "shell.cloud.unopenable",
   "restore.environment_mismatch": "shell.cloud.environment_mismatch",
-  "restore.copy_changed": "shell.bucket.copy_changed",
+  "restore.copy_changed": "shell.remote.copy_changed",
   "setup.request_invalid": "shell.cloud.request_invalid",
 };
 
@@ -640,7 +640,7 @@ function describeBucketRefusal(
     return say("shell.bucket.key_or_access");
   // The page sends the tax number it reviewed, so another one means the copy changed since.
   if (code === "restore.stream_venue_unconfirmed")
-    return say(params?.taxId ? "shell.bucket.copy_changed" : "shell.bucket.venue_unconfirmed");
+    return say(params?.taxId ? "shell.remote.copy_changed" : "shell.bucket.venue_unconfirmed");
   const key = BUCKET_ERROR_MESSAGES[code];
   return key === undefined ? sayWith("shell.bucket.refused_code", { code }) : say(key);
 }

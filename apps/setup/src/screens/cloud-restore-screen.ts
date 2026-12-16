@@ -340,7 +340,11 @@ export class SetupCloudRestoreScreen extends LitElement {
                 >
                 ${
                   choices?.length
-                    ? html`<fieldset ?disabled=${selectionLocked} aria-describedby="review-choice">
+                    ? html`<fieldset
+                          class="backup-choices"
+                          ?disabled=${selectionLocked}
+                          aria-describedby="review-choice"
+                        >
                           <legend>${t("cloud_restore.choose_copy")}</legend>
                           <ul>
                             ${choices.map(

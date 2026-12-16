@@ -147,8 +147,8 @@ preproduction separate. If the manifest is damaged or incomplete, choose another
 If the format is unsupported, install a Waitron version that supports it before trying again.
 
 On "Restore this backup?", check how recent the copy is. For your backup location, **Unknown**
-means you have no date for the last change. Recent sales and changes may be missing. Restoring replaces the database
-on this box. You lose any sales and changes made since the backup.
+means the box has no date for the last write to that location. Recent sales and changes may
+be missing. Restoring replaces the database on this box. You lose any sales and changes made since the backup.
 
 Under **Before you restore**, tick each statement only when you know it is true.
 

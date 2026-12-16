@@ -1311,9 +1311,9 @@ it.each([
       code: "restore.stream_venue_unconfirmed",
       params: { taxId: "B12345674", legalName: "Casa Delgado S.L.", venueName: "Casa Delgado" },
     },
-    "shell.bucket.copy_changed",
+    "shell.remote.copy_changed",
   ],
-  ["changed after Review", { code: "restore.copy_changed" }, "shell.bucket.copy_changed"],
+  ["changed after Review", { code: "restore.copy_changed" }, "shell.remote.copy_changed"],
   ["is gone", { code: "restore.stream_pointer_missing" }, "shell.bucket.pointer_missing"],
 ] as const)(
   "a location copy that %s is refused on the page before, which reviews nothing by itself",
@@ -1704,7 +1704,7 @@ it.each([
 );
 
 it.each([
-  [{ code: "restore.copy_changed" }, "shell.bucket.copy_changed"],
+  [{ code: "restore.copy_changed" }, "shell.remote.copy_changed"],
   [{ code: "backup.archive_invalid" }, "shell.cloud.unopenable"],
   [{ code: "server.internal" }, "shell.cloud.restore_unavailable"],
   [
@@ -1725,26 +1725,39 @@ it.each([
   },
 );
 
-it("a second Cloud send refused for another reason, the old-box question answered, goes back to the page before", async () => {
-  const { app, form, api } = await mountCloudRestore();
-  api.restoreFromCloud.mockRejectedValueOnce({
-    code: "restore.stream_source_live",
-    params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
-  });
-  await confirmCheckPage(form);
-  const check = await returnedCloudCheck(app, form);
-  const second = cloudScreen(app)!;
-  api.restoreFromCloud.mockRejectedValueOnce({ code: "server.internal" });
-  inPage(check, "old-box-gone")!.click();
-  await check.updateComplete;
-  inPage(check, "restore")!.click();
-  const returned = await returnedCloudPage(app, second);
-  expect(await pageBottom(returned)).toBe(say("shell.cloud.restore_unavailable"));
-  expect(api.previewCloudRestore).toHaveBeenCalledTimes(2);
-  returned.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
-  await expect.poll(() => cloudCheck(app)).not.toBeNull();
-  await cloudCheck(app)!.updateComplete;
-  expect(checkTicks(cloudCheck(app)!)).toEqual([false, false, false]);
-  expect(inPage(cloudCheck(app)!, "old-box-heading")).not.toBeNull();
-  expect(inPage<HTMLInputElement>(cloudCheck(app)!, "old-box-gone")!.checked).toBe(false);
-});
+it.each([
+  [{ code: "server.internal" }, "shell.cloud.restore_unavailable"],
+  [
+    { code: "setup.request_invalid", params: { field: "oldBoxGone" } },
+    "cloud_restore.check.old_box",
+  ],
+] as const)(
+  "a second Cloud send refused with %o returns to the page before",
+  async (refusal, key) => {
+    const { app, form, api } = await mountCloudRestore();
+    api.restoreFromCloud.mockRejectedValueOnce({
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
+    });
+    await confirmCheckPage(form);
+    const check = await returnedCloudCheck(app, form);
+    const second = cloudScreen(app)!;
+    api.restoreFromCloud.mockRejectedValueOnce(refusal);
+    inPage(check, "old-box-gone")!.click();
+    await check.updateComplete;
+    inPage(check, "restore")!.click();
+    const returned = await returnedCloudPage(app, second);
+    expect(await pageBottom(returned)).toBe(say(key));
+    expect(returned.shadowRoot!.querySelector("[data-test=old-box-gone]")).toBeNull();
+    expect(
+      returned.shadowRoot!.querySelector<HTMLButtonElement>("[data-test=review]")!.disabled,
+    ).toBe(false);
+    expect(api.previewCloudRestore).toHaveBeenCalledTimes(2);
+    returned.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+    await expect.poll(() => cloudCheck(app)).not.toBeNull();
+    await cloudCheck(app)!.updateComplete;
+    expect(checkTicks(cloudCheck(app)!)).toEqual([false, false, false]);
+    expect(inPage(cloudCheck(app)!, "old-box-heading")).not.toBeNull();
+    expect(inPage<HTMLInputElement>(cloudCheck(app)!, "old-box-gone")!.checked).toBe(false);
+  },
+);
