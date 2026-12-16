@@ -164,6 +164,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { PanelRetry } from "./panel-retry.js";
 import { printersScreenStyles } from "./printers-screen.styles.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 import { pageSize, printerDetailsStyles, renderPrinterDetails } from "./printer-details-view.js";
@@ -340,11 +341,9 @@ export class PrintersScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
+    () => {},
     (error) => {
-      this.refreshErrorKey = codeOf(error);
-    },
-    (error) => {
-      if (this.refreshErrorKey === codeOf(error)) this.refreshErrorKey = null;
+      if (!this.#retry.out && this.refreshErrorKey === codeOf(error)) this.refreshErrorKey = null;
       if (this.#loadFailed) void this.#watchLists();
     },
   );
@@ -965,10 +964,15 @@ export class PrintersScreen extends LitElement {
   @state() private testPagesPrinting: ReadonlySet<string> = new Set();
   /** The printer a test page was last sent to, while its notice shows. */
   @state() private testPageSent: string | null = null;
+  /** The last failure of a read made outside `#queries`, which holds its own reads' failures. */
   @state() private refreshErrorKey: string | null = null;
   /** Add an agent's own failed poll, apart from `refreshErrorKey` so that its recovery never clears
    * another read's failure, even one with the same code. */
   @state() private agentPollError: string | null = null;
+  /** Counts the join request reads sent, the poll's and the live ones. */
+  #joinReads = 0;
+  /** `#joinReads` at the failed poll: only a read sent since may clear its failure. */
+  #agentPollFailedRead = 0;
   @state() private addedPrinterName: string | null = null;
   /** The portable printer whose QR label or NFC sticker window is open. */
   @state() private labelPrinterId: string | null = null;
@@ -1014,7 +1018,7 @@ export class PrintersScreen extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("view") && this.view !== "queue") this.queuePrinter = null;
     // A new A4 list supersedes a failed test-page read's message, as a fresh read of the rows.
-    if (changed.has("pagePrinters") && !this.#testPageRetrying) this.#testPages.readError = null;
+    if (changed.has("pagePrinters") && !this.#retry.out) this.#testPages.readError = null;
     this.#preview.refresh(this.jobs);
     if (changed.has("jobs") && this.reprintJob !== null) {
       const id = this.reprintJob.id;
@@ -1077,79 +1081,89 @@ export class PrintersScreen extends LitElement {
     await this.#watchLists();
   }
 
-  /** The failed-load panel stays, its Try again busy, until the reads answer. */
-  readonly #retryReads = async (): Promise<void> => {
-    this.armedDenyId = null;
-    const testPage = this.#testPages.readAgain();
-    this.#testPageRetrying = testPage !== undefined;
-    await Promise.all([this.#watchLists(true), testPage]);
-    await this.updateComplete;
-    this.#testPageRetrying = false;
-  };
-  #testPageRetrying = false;
+  /** What the panel said at Try again, which it says until the retry ends if nothing else fails. */
+  #retriedError: string | null = null;
+  readonly #retry = new PanelRetry(
+    this,
+    "wt-data-table, [data-test=printer-refresh-error]",
+    async () => {
+      this.armedDenyId = null;
+      // The found printers' table can draw the panel with no code to show.
+      this.#retriedError = this.#shownRefreshError ?? codeOf(undefined);
+      this.refreshErrorKey = null;
+      const reads = this.#startReads(this.#jobsPageAsked);
+      await Promise.allSettled([this.#watchLists(reads), ...reads, this.#testPages.readAgain()]);
+      this.#retriedError = null;
+    },
+  );
 
-  async #watchLists(retrying = false): Promise<void> {
-    let failed = false;
-    this.#loadFailed = false;
-    const discovery = this.#queries
-      .watch("listDiscoveredPrinters", [], (devices) => {
+  /** The found printers' read, then the rest. */
+  #startReads(jobsPage: number): Promise<void>[] {
+    return [
+      this.#queries.watch("listDiscoveredPrinters", [], (devices) => {
         this.#setDiscovered(devices);
         this.#liveReadFloor = ++this.#readCount;
-      })
-      .catch((error) => {
-        failed = true;
-        this.refreshErrorKey = codeOf(error);
-      });
-    try {
-      await Promise.all([
-        this.#queries.watch("listAgents", [], (agents) => {
-          this.agents = agents;
-          this.#agentsReady = true;
-          this.#restoreAgentTarget();
-        }),
-        this.#queries.watch("listPrinters", [], (printers) => {
-          const listed = new Set(printers.map(({ id }) => id));
-          const gone = this.printers.filter(({ id }) => !listed.has(id));
-          this.printers = printers;
-          this.#printersReady = true;
-          for (const { id } of gone) this.#printerGone(id, true);
-          this.#restorePrinterTarget();
-        }),
-        this.#watchJobs(retrying ? this.#jobsPageAsked : this.completedJobsPage),
-        this.#queries.watch("listPrinterProfiles", [], (printerProfiles) => {
-          this.printerProfiles = printerProfiles;
-          this.usageRead = new Set([...this.usageRead, "profiles"]);
-        }),
-        this.#queries.watch("listPrinterStationNames", [], (printerStations) => {
-          this.printerStations = printerStations;
-          this.usageRead = new Set([...this.usageRead, "stations"]);
-        }),
-        this.#queries.watch("listPagePrinters", [], (pagePrinters) => {
-          this.pagePrinters = pagePrinters;
-          this.#pagePrintersReady = true;
-          this.#restorePrinterTarget();
-          this.#pagePrinterLiveAt = ++this.#pagePrinterReads;
-        }),
-        this.#queries.watch("listPagePrinterSummaries", [], (rows) => {
-          this.pagePrinterSummaries = new Map(rows.map((row) => [row.id, row]));
-        }),
-        this.#queries.watch("pairingMode", [], (pairing) => {
-          this.pairing = pairing;
-        }),
-        this.#queries.watch("joinRequests", ["print_agent"], (pendingJoins) => {
+      }),
+      this.#queries.watch("listAgents", [], (agents) => {
+        this.agents = agents;
+        this.#agentsReady = true;
+        this.#restoreAgentTarget();
+      }),
+      this.#queries.watch("listPrinters", [], (printers) => {
+        const listed = new Set(printers.map(({ id }) => id));
+        const gone = this.printers.filter(({ id }) => !listed.has(id));
+        this.printers = printers;
+        this.#printersReady = true;
+        for (const { id } of gone) this.#printerGone(id, true);
+        this.#restorePrinterTarget();
+      }),
+      this.#watchJobs(jobsPage),
+      this.#queries.watch("listPrinterProfiles", [], (printerProfiles) => {
+        this.printerProfiles = printerProfiles;
+        this.usageRead = new Set([...this.usageRead, "profiles"]);
+      }),
+      this.#queries.watch("listPrinterStationNames", [], (printerStations) => {
+        this.printerStations = printerStations;
+        this.usageRead = new Set([...this.usageRead, "stations"]);
+      }),
+      this.#queries.watch("listPagePrinters", [], (pagePrinters) => {
+        this.pagePrinters = pagePrinters;
+        this.#pagePrintersReady = true;
+        this.#restorePrinterTarget();
+        this.#pagePrinterLiveAt = ++this.#pagePrinterReads;
+      }),
+      this.#queries.watch("listPagePrinterSummaries", [], (rows) => {
+        this.pagePrinterSummaries = new Map(rows.map((row) => [row.id, row]));
+      }),
+      this.#queries.watch("pairingMode", [], (pairing) => {
+        this.pairing = pairing;
+      }),
+      this.#queries.watchSent(
+        "joinRequests",
+        ["print_agent"],
+        async (read) => ({ sent: ++this.#joinReads, pendingJoins: await read() }),
+        ({ sent, pendingJoins }) => {
           this.#setPendingJoins(pendingJoins);
-          this.agentPollError = null;
-        }),
-      ]);
+          if (sent > this.#agentPollFailedRead) this.agentPollError = null;
+        },
+      ),
+    ];
+  }
+
+  async #watchLists(reads = this.#startReads(this.completedJobsPage)): Promise<void> {
+    this.#loadFailed = false;
+    const [found, ...lists] = reads;
+    // The page opens on the other lists whether or not the found printers could be read.
+    const foundSettled = found!.catch(() => {});
+    try {
+      await Promise.all(lists);
       if (!this.view) {
         this.view = this.#defaultView();
         if (this.#url.read("dashboard") === "printers") this.#url.write({ view: this.view }, true);
       }
-      await discovery;
-      if (retrying && !failed) this.refreshErrorKey = null;
-    } catch (error) {
+      await foundSettled;
+    } catch {
       this.#loadFailed = true;
-      this.refreshErrorKey = codeOf(error);
     } finally {
       this.loading = false;
     }
@@ -1173,8 +1187,8 @@ export class PrintersScreen extends LitElement {
     this.readingCompletedJobs = true;
     try {
       await this.#watchJobs(page);
-    } catch (error) {
-      this.refreshErrorKey = codeOf(error);
+    } catch {
+      // `#queries` holds the failure, which the panel shows.
     } finally {
       this.readingCompletedJobs = false;
       await this.updateComplete;
@@ -1255,6 +1269,7 @@ export class PrintersScreen extends LitElement {
     if (!this.addingAgent || this.#agentReadInFlight) return;
     this.#agentReadInFlight = true;
     const epoch = this.#agentEpoch;
+    const sent = ++this.#joinReads;
     try {
       const api = this.api.background ?? this.api;
       const pending = await api.joinRequests("print_agent");
@@ -1265,6 +1280,7 @@ export class PrintersScreen extends LitElement {
     } catch (error) {
       if (epoch !== this.#agentEpoch) return;
       this.agentPollError = codeOf(error);
+      this.#agentPollFailedRead = sent;
       this.scanningAgents = false;
     } finally {
       if (epoch === this.#agentEpoch) {
@@ -4211,7 +4227,7 @@ export class PrintersScreen extends LitElement {
     if (toldElsewhere) return nothing;
     return table({
       ...dashboardReadError(unread.error, t("printers.refresh_failed")),
-      retry: this.#retryReads,
+      retry: this.#retry.start,
     });
   }
 
@@ -4246,18 +4262,25 @@ export class PrintersScreen extends LitElement {
   #renderTabRefreshError(tab: string, unread: unknown): TemplateResult | typeof nothing {
     if (tab !== this.#shownTab || this.#windowShowsRefreshError || unread !== undefined)
       return nothing;
-    const own = this.#tabFailure(tab);
-    return this.#renderRefreshError(this.#shownRefreshError ?? (own ? codeOf(own.error) : null));
+    return this.#renderRefreshError();
   }
 
   get #shownRefreshError(): string | null {
-    return this.agentPollError ?? this.refreshErrorKey ?? this.#testPages.readError;
+    const read = this.#queries.anyFailure;
+    return (
+      this.agentPollError ??
+      this.refreshErrorKey ??
+      (read ? codeOf(read.error) : null) ??
+      this.#testPages.readError ??
+      this.#retriedError
+    );
   }
 
-  #renderRefreshError(code = this.#shownRefreshError): TemplateResult | typeof nothing {
+  #renderRefreshError(): TemplateResult | typeof nothing {
+    const code = this.#shownRefreshError;
     if (!code) return nothing;
     return html`<div data-test="printer-refresh-error">
-      ${dashboardReadNotice({ code }, this.#retryReads, t("printers.refresh_failed"))}
+      ${dashboardReadNotice({ code }, this.#retry.start, t("printers.refresh_failed"))}
     </div>`;
   }
 

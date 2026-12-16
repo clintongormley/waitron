@@ -506,6 +506,8 @@ const tablePanel = (el: PrintersScreen, table: string) =>
 /** The failed-load panel at the top of the tab a person sees. */
 const tabPanel = (el: PrintersScreen) =>
   q(el, "wt-tabs [data-test=printer-refresh-error] [data-first-read-failed]");
+const retryIn = (panel: Element | null | undefined) =>
+  panel?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]") ?? null;
 const unreachable = (locale = currentLocale()) => readStateCopy(locale).unreachable;
 /** A table words an unreachable box in the document's language, which these tests leave unset. */
 const tableUnreachable = () => unreachable(document.documentElement.lang);
@@ -3490,6 +3492,50 @@ describe("printers-screen", () => {
       await flush(el);
 
       expect(readPanels(el.shadowRoot!)).toEqual([]);
+    });
+
+    describe("while the page's first read of the same requests is still out", () => {
+      async function openWithReadOut() {
+        let answerFirst!: (rows: JoinRequestRow[]) => void;
+        const api = Object.assign(
+          stubApi({
+            joinRequests: vi
+              .fn()
+              .mockReturnValueOnce(
+                new Promise((resolve) => {
+                  answerFirst = resolve;
+                }),
+              )
+              .mockRejectedValue({ code: "connection.failed" }),
+          }),
+          { liveData: new LiveData() },
+        );
+        const el = await openPolledAgentModal(api);
+        expect(refreshError(el)).toBe(failure("connection.failed"));
+        return { el, api, answerFirst };
+      }
+
+      it("keeps its failure when that earlier read answers, until a live read sent since does", async () => {
+        const { el, api, answerFirst } = await openWithReadOut();
+        answerFirst(pending);
+        await flush(el);
+        expect(q(el, "[data-test=join-review-j1]")).not.toBeNull();
+        expect(refreshError(el)).toBe(failure("connection.failed"));
+        expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+
+        vi.mocked(api.joinRequests).mockResolvedValue(pending);
+        api.liveData.invalidate([{ type: "join_requests" }]);
+        await flush(el);
+        expect(readPanels(el.shadowRoot!)).toEqual([]);
+      });
+
+      it("takes its failure back when Try again's read answers", async () => {
+        const { el, api } = await openWithReadOut();
+        vi.mocked(api.joinRequests).mockResolvedValue(pending);
+        retryIn(q(el, "[data-test=new-agent-modal]"))!.click();
+        await flush(el);
+        expect(readPanels(el.shadowRoot!)).toEqual([]);
+      });
     });
   });
 
@@ -10300,6 +10346,371 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
     await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(2));
     expect(q(el, "[data-test=printer-row-p1]")).not.toBeNull();
+  });
+
+  describe("while Try again reads again", () => {
+    const later = <T>() => {
+      let answer!: (value: T) => void;
+      let fail!: (error: unknown) => void;
+      const read = new Promise<T>((resolve, reject) => {
+        answer = resolve;
+        fail = reject;
+      });
+      return { read, answer, fail };
+    };
+    const mounted = async (overrides: Partial<DashboardApi>, tab = "printers") => {
+      history.replaceState(null, "", `/printers/view/${tab}`);
+      const api = Object.assign(stubApi(overrides), { liveData: new LiveData() });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      return { el, api };
+    };
+    const onlyRetry = (el: PrintersScreen) => {
+      const panels = readPanels(el.shadowRoot!);
+      expect(panels).toHaveLength(1);
+      return retryIn(panels[0])!;
+    };
+
+    it.each(["server.internal", "connection.failed"])(
+      "keeps a read's newer %s failure when the retry's other reads answer",
+      async (code) => {
+        const stations = later<PrinterStationName[]>();
+        const { el, api } = await mounted({
+          listPrinterProfiles: vi
+            .fn()
+            .mockRejectedValueOnce({ code: "connection.failed" })
+            .mockResolvedValueOnce(printerProfiles)
+            .mockRejectedValue({ code }),
+          listPrinterStationNames: vi
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockReturnValueOnce(stations.read)
+            .mockResolvedValue([]),
+        });
+        onlyRetry(el).click();
+        await flush(el);
+        expect(api.listPrinterProfiles).toHaveBeenCalledTimes(2);
+        api.liveData.invalidate([{ type: "device_profiles" }]);
+        await vi.waitFor(() => expect(api.listPrinterProfiles).toHaveBeenCalledTimes(3));
+        stations.answer([]);
+        await flush(el);
+        await flush(el);
+
+        expect(readPanels(el.shadowRoot!)).toEqual([tabPanel(el)]);
+        expect(panelWords(tabPanel(el))).toBe(
+          code === "connection.failed" ? unreachable() : t("printers.refresh_failed"),
+        );
+        expect(retryIn(tabPanel(el))!.loading).toBe(false);
+        vi.mocked(api.listPrinterProfiles).mockResolvedValue(printerProfiles);
+        api.liveData.invalidate([{ type: "device_profiles" }]);
+        await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+      },
+    );
+
+    it("keeps the failure of a search for printers made since the press when the retry's reads answer", async () => {
+      const profiles = later<PrinterProfileOffer[]>();
+      const stations = later<PrinterStationName[]>();
+      const passive = vi.fn().mockResolvedValueOnce([]);
+      const { el, api } = await mounted({
+        listPrinterProfiles: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockReturnValueOnce(profiles.read),
+        listPrinterStationNames: vi
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockReturnValueOnce(stations.read),
+        background: stubApi({ listDiscoveredPrinters: passive }) as DashboardApi["background"],
+      });
+      Object.assign(api.background!, {
+        listPrinterProfiles: api.listPrinterProfiles,
+        listPrinterStationNames: api.listPrinterStationNames,
+      });
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => {
+        el.remove();
+        vi.useRealTimers();
+      });
+      await openDiscovery(el);
+      onlyRetry(el).click();
+      await flush(el);
+      expect(passive).toHaveBeenCalledOnce();
+      passive.mockRejectedValueOnce({ code: "connection.failed" });
+      await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
+      expect(passive).toHaveBeenCalledTimes(2);
+      await flush(el);
+      profiles.answer(printerProfiles);
+      await flush(el);
+      stations.answer([]);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([
+        q(
+          el,
+          "[data-test=new-printer-modal] [data-test=printer-refresh-error] [data-first-read-failed]",
+        ),
+      ]);
+      expect(onlyRetry(el).loading).toBe(false);
+    });
+
+    it("holds the panel that the found printers' own table drew, with the keyboard on it, until the last read answers", async () => {
+      const stations = later<PrinterStationName[]>();
+      const passive = vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
+      const profiles = vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
+      const background = stubApi({
+        listDiscoveredPrinters: passive,
+        listPrinterProfiles: profiles,
+        listPrinterStationNames: vi.fn().mockReturnValue(stations.read),
+      }) as DashboardApi["background"];
+      const { el, api } = await mounted({ background });
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => {
+        el.remove();
+        vi.useRealTimers();
+      });
+      await openDiscovery(el);
+      api.liveData.invalidate([{ type: "device_profiles" }]);
+      await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
+      await flush(el);
+      expect(passive).toHaveBeenCalledOnce();
+      profiles.mockResolvedValue(printerProfiles);
+      passive.mockResolvedValue([]);
+      api.liveData.invalidate([{ type: "device_profiles" }]);
+      await vi.waitFor(() => expect(tablePanel(el, "discovered-table")).toBeTruthy());
+
+      onlyRetry(el).focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      expect(passive).toHaveBeenCalledTimes(2);
+      expect(onlyRetry(el).loading).toBe(true);
+      expect(onlyRetry(el).matches(":focus-within")).toBe(true);
+      stations.answer([]);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
+      expect(q(el, "[data-test=new-printer-modal]")!.shadowRoot!.activeElement?.textContent).toBe(
+        t("printers.add_printer"),
+      );
+    });
+
+    const tabs = [
+      { tab: "printers", own: "listPrinters", other: "listRecentJobs", table: "printers-table" },
+      { tab: "queue", own: "listRecentJobs", other: "listPrinters", table: "jobs-table" },
+      { tab: "agents", own: "listAgents", other: "listPrinters", table: "agents-table" },
+    ] as const;
+
+    it.each(tabs.flatMap((tab) => [true, false].map((ownFirst) => ({ ...tab, ownFirst }))))(
+      "keeps one busy panel with the keyboard on it on $tab, its own list answering first: $ownFirst",
+      async ({ tab, own, other, table, ownFirst }) => {
+        const reads = { own: later<never[]>(), other: later<never[]>() };
+        const { el, api } = await mounted(
+          {
+            [own]: vi
+              .fn()
+              .mockRejectedValueOnce({ code: "connection.failed" })
+              .mockReturnValueOnce(reads.own.read),
+            [other]: vi
+              .fn()
+              .mockRejectedValueOnce({ code: "server.internal" })
+              .mockReturnValueOnce(reads.other.read),
+          },
+          tab,
+        );
+        expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, table)]);
+        retryIn(tablePanel(el, table))!.focus();
+        await userEvent.keyboard("{Enter}");
+        await flush(el);
+        reads[ownFirst ? "own" : "other"].answer([]);
+        await flush(el);
+
+        expect(readPanels(el.shadowRoot!)).toEqual([
+          ownFirst ? tabPanel(el) : tablePanel(el, table),
+        ]);
+        expect(onlyRetry(el).loading).toBe(true);
+        expect(onlyRetry(el).matches(":focus-within")).toBe(true);
+        onlyRetry(el).click();
+        await flush(el);
+        expect(api[own]).toHaveBeenCalledTimes(2);
+
+        reads[ownFirst ? "other" : "own"].answer([]);
+        await flush(el);
+        await flush(el);
+        expect(readPanels(el.shadowRoot!)).toEqual([]);
+        expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+      },
+    );
+
+    it("holds the panel and its busy Try again, with the keyboard on it, until the last read answers", async () => {
+      const stations = later<PrinterStationName[]>();
+      const { el } = await mounted({
+        listPrinterProfiles: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockResolvedValue(printerProfiles),
+        listPrinterStationNames: vi
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockReturnValueOnce(stations.read),
+      });
+      onlyRetry(el).focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([tabPanel(el)]);
+      expect(onlyRetry(el).loading).toBe(true);
+      expect(onlyRetry(el).matches(":focus-within")).toBe(true);
+      stations.answer([]);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+    });
+
+    it("stays busy after one read fails again until the others answer", async () => {
+      const second = later<PrintJobRow[]>();
+      const { el } = await mounted({
+        listPrinters: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+        listRecentJobs: vi.fn().mockResolvedValueOnce(jobs).mockReturnValueOnce(second.read),
+      });
+      onlyRetry(el).focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      expect(onlyRetry(el).loading).toBe(true);
+      second.answer(jobs);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, "printers-table")]);
+      expect(onlyRetry(el).loading).toBe(false);
+      expect(onlyRetry(el).matches(":focus-within")).toBe(true);
+    });
+
+    it("leaves the keyboard on Try again at the top of the tab when only another list fails again", async () => {
+      const { el } = await mounted({
+        listPrinters: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockResolvedValue(printers),
+        listRecentJobs: vi
+          .fn()
+          .mockResolvedValueOnce(jobs)
+          .mockRejectedValue({ code: "server.internal" }),
+      });
+      retryIn(tablePanel(el, "printers-table"))!.focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([tabPanel(el)]);
+      expect(onlyRetry(el).loading).toBe(false);
+      expect(onlyRetry(el).matches(":focus-within")).toBe(true);
+    });
+
+    it("draws the panel busy in another tab's table, starts no second retry there, and frees it at the end", async () => {
+      const own = later<Printer[]>();
+      const { el, api } = await mounted({
+        listPrinters: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockReturnValueOnce(own.read)
+          .mockResolvedValue(printers),
+        listRecentJobs: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      });
+      onlyRetry(el).click();
+      await flush(el);
+      await selectTab(el, "queue");
+      expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, "jobs-table")]);
+      expect(onlyRetry(el).loading).toBe(true);
+      onlyRetry(el).click();
+      await flush(el);
+      expect(api.listRecentJobs).toHaveBeenCalledTimes(2);
+
+      own.answer(printers);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, "jobs-table")]);
+      expect(onlyRetry(el).loading).toBe(false);
+      vi.mocked(api.listRecentJobs).mockResolvedValue(jobs);
+      onlyRetry(el).click();
+      await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+    });
+
+    it.each([
+      { who: "a person who never had the keyboard on Try again", to: null },
+      { who: "a person who went on to another control", to: "open-add-printer" },
+    ])("does not move the focus of $who when the panel moves", async ({ to }) => {
+      const own = later<Printer[]>();
+      const other = later<PrintJobRow[]>();
+      const { el } = await mounted({
+        listPrinters: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockReturnValueOnce(own.read),
+        listRecentJobs: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockReturnValueOnce(other.read),
+      });
+      if (to) {
+        onlyRetry(el).focus();
+        await userEvent.keyboard("{Enter}");
+        q(el, `[data-test=${to}]`)!.focus();
+      } else onlyRetry(el).click();
+      const expectUnmoved = () =>
+        to
+          ? expect(q(el, `[data-test=${to}]`)!.matches(":focus-within")).toBe(true)
+          : expect(document.activeElement).toBe(document.body);
+      await flush(el);
+      own.answer([]);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([tabPanel(el)]);
+      expectUnmoved();
+      other.answer([]);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
+      expectUnmoved();
+    });
+  });
+
+  it("draws one panel, in Add a printer, while an action's reload is out and neither the found printers nor the list behind it could be read", async () => {
+    history.replaceState(null, "", "/printers/view/printers");
+    let sent!: (answer: { jobId: string }) => void;
+    const api = Object.assign(
+      stubApi({
+        listDiscoveredPrinters: vi.fn().mockResolvedValue([]),
+        printTestPage: vi.fn().mockReturnValue(
+          new Promise((resolve) => {
+            sent = resolve;
+          }),
+        ),
+      }),
+      { liveData: new LiveData() },
+    );
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=print-test-page-p1]")!.click();
+    vi.mocked(api.listPrinters).mockResolvedValue([]);
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-test=printer-row-p1]")).toBeNull());
+    await openDiscovery(el);
+    vi.mocked(api.listPrinters).mockRejectedValue({ code: "connection.failed" });
+    vi.mocked(api.listDiscoveredPrinters).mockRejectedValue({ code: "connection.failed" });
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toHaveLength(1));
+
+    vi.mocked(api.listPrinters).mockReturnValue(new Promise(() => {}));
+    vi.mocked(api.listDiscoveredPrinters).mockReturnValue(new Promise(() => {}));
+    const reads = vi.mocked(api.listPrinters).mock.calls.length;
+    sent({ jobId: "j9" });
+    await vi.waitFor(() =>
+      expect(vi.mocked(api.listPrinters).mock.calls.length).toBeGreaterThan(reads),
+    );
+    await flush(el);
+    expect(
+      readPanels(el.shadowRoot!).map((panel) => {
+        const root = panel.getRootNode() as ShadowRoot;
+        return (root === el.shadowRoot ? panel : root.host).closest<HTMLElement>("wt-modal")
+          ?.dataset.test;
+      }),
+    ).toEqual(["new-printer-modal"]);
   });
 
   it("shows a failed list load once, on the page, while no printer's details are open", async () => {
@@ -17983,6 +18394,42 @@ describe("an A4 printer's details", () => {
       )!;
     expect(retry.loading).toBe(false);
     expect(retry.matches(":focus-within")).toBe(true);
+  });
+
+  it("repeats a test page's read once when Try again is pressed in the window and then on the tab, and keeps its second failure", async () => {
+    const { el, api, background } = await openA4();
+    let fail!: (error: unknown) => void;
+    background.readPagePrinterTestPage
+      .mockImplementationOnce(() => {
+        el.testPagePollMs = 60_000;
+        return Promise.reject({ code: "connection.failed" });
+      })
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+      );
+    inDetails(el, "[data-test=print-page-test-pp1]")!.click();
+    await vi.waitFor(() => expect(windowPanel(el)).not.toBeNull());
+    await flush(el);
+    const lists = vi.mocked(api.listPagePrinters).mock.calls.length;
+    retryIn(windowPanel(el))!.click();
+    await vi.waitFor(() => expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(2));
+    pressCloseDetails(el);
+    await vi.waitFor(() => expect(tabPanel(el)).not.toBeNull());
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([tabPanel(el)]);
+    expect(retryIn(tabPanel(el))!.loading).toBe(true);
+
+    retryIn(tabPanel(el))!.click();
+    await flush(el);
+    expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(2);
+    expect(api.listPagePrinters).toHaveBeenCalledTimes(lists + 1);
+    fail({ code: "connection.failed" });
+    await flush(el);
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([tabPanel(el)]);
+    expect(retryIn(tabPanel(el))!.loading).toBe(false);
   });
 
   it("a later list clears the load failure", async () => {
