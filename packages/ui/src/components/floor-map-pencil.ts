@@ -21,6 +21,7 @@ export function pencilPosition(
   members: readonly { placement: PlanPlacement }[],
   box: PlanRect,
   scale: number,
+  named: boolean,
 ) {
   const first = members[0]!.placement;
   if (members.length === 1 && (first.shape === "round" || first.rotation % 90 === 0)) return {};
@@ -33,6 +34,7 @@ export function pencilPosition(
   if (Math.abs(top) < 1e-9 && Math.abs(right) < 1e-9) return {};
   return {
     top: top + "px",
-    right: (box.height * scale) / 2 - top < 19 ? `min(${right}px, 50% - 26px)` : right + "px",
+    right:
+      named && (box.height * scale) / 2 - top < 19 ? `min(${right}px, 50% - 26px)` : right + "px",
   };
 }

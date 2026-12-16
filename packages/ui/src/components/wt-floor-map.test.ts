@@ -111,6 +111,18 @@ it("centres the pencil on the top point of a diamond", async () => {
   expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
 });
 
+it.each([14, 26])("centres a %i px pencil on a diamond too small for a name", async (size) => {
+  const el = await map([t("a", "A", { rotation: 45 }, { unsent: true }), t("b", "B", { y: 128 })]);
+  el.style.setProperty("--wt-floor-pencil-size", size + "px");
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(box.width).toBeCloseTo(24, 0);
+  expect(within(el, "name", "a")).toBeNull();
+  expect(mark.width).toBe(size);
+  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+});
+
 it("A669 draws an allergy mark beside the existing pulse and removes it on refresh", async () => {
   const allergic = t("t1", "T1", {}, { allergy: true, fill: "seated", pulse: "forgotten" });
   const el = await map([allergic, t("t2", "T2", { x: 12 })], {
