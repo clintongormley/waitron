@@ -1,8 +1,7 @@
 export const galicianVenueSettings = {
   "venue.time_zone_wait": "O servizo está a iniciarse.",
   "venue.time_zone_confirm": "O servizo está parado ata que se confirme o fuso horario do local.",
-  "venue.time_zone_restart":
-    "Gardouse o fuso horario. Agarda a que se reinicie e volve cargar a páxina.",
+  "venue.time_zone_restart": "Gardouse o fuso horario. Volve cargar a páxina despois do reinicio.",
   "venue_settings.required": "Introduce a descrición da operación para as facturas.",
   "venue_settings.invalid":
     "Non se aceptou a descrición. O máximo é de 500 caracteres e non se admiten caracteres de control.",
@@ -17,8 +16,7 @@ export const galicianVenueSettings = {
   "business_day.new_start": "Novo inicio",
   "business_day.new_start_value": "{time}, desde {when}",
   "business_day.day_length": "A xornada comercial do {day} dura {duration}.",
-  "business_day.changed":
-    "Cambiou a hora de inicio da xornada comercial. Pecha e volve abrir para revisala.",
+  "business_day.changed": "Cambiou o inicio da xornada comercial.",
   "business_day.takes_effect": "Aplícase no seguinte cambio de xornada: {when}.",
   "business_day.today_runs":
     "A xornada comercial de hoxe ({day}) vai de {start} a {end}: {duration}.",
@@ -37,7 +35,8 @@ export const galicianVenueSettings = {
   "business_day.conflict_on_special_day": "{name}: {line}",
   "business_day.open_hours": "Revisa o horario de apertura",
   "business_day.changeover_passed": "Ese cambio de xornada acaba de pasar.",
-  "business_day.clock_transition": "A hora cambia o {date}. Poderás gardar desde {when}.",
+  "business_day.clock_transition":
+    "A hora cambia o {date}. O novo inicio pódese gardar desde {when}.",
   "business_day.change": "Cambia o inicio",
   "venue_details.name": "Nome do local",
   "venue_details.addressLine1": "Rúa e número",
@@ -99,36 +98,11 @@ export const galicianVenueSettings = {
   "venue_details.required": "Introduce un valor.",
   "venue_details.length": "Usa como máximo 200 caracteres.",
   "venue_details.cutover": "Introduce unha hora entre as 00:00 e as 23:59.",
-  "venue_details.time_zone": "Escolle un fuso horario do país do local.",
-  "venue_details.time_zone_current": "{zone} (actual)",
-  "venue_details.review": "Revisa estes cambios antes de gardar.",
-  "venue_details.acknowledge": "Revisei estes cambios",
-  "venue_details.postcode_invalid": "Comproba o código postal deste enderezo.",
+  "venue_details.postcode_invalid": "Este código postal non é válido.",
+  "venue_details.postcode_province": "Este código postal está noutra provincia.",
   "venue_details.province_help": "Aquí non se pode cambiar a provincia.",
-  "venue_details.current_clock": "Agora",
-  "venue_details.proposed_clock": "Despois de gardar",
-  "venue_details.local_time": "Data e hora locais",
-  "venue_details.business_day": "Xornada comercial",
-  "venue_details.transitions": "Próximos cambios de hora (nos próximos 400 días)",
-  "venue_details.clock_change": "Cambio de hora",
-  "venue_details.resolved_cutover": "Inicio da xornada comercial",
-  "venue_details.no_transitions": "Non se atopou ningún cambio de hora nos próximos 400 días.",
-  "venue_details.clock_unavailable": "Non se puido previsualizar o reloxo gardado.",
-  "venue_details.preview_at": "Vista previa ás:",
-  "venue_details.times_in_utc": "Horas en UTC",
-  "venue_details.cutover_mapping":
-    "Se o inicio da xornada comercial coincide cun cambio de hora, esa noite pode comezar a outra hora. Comproba as horas de arriba.",
-  "venue_details.archive_deadline": "Copia de seguridade de arquivo programada",
-  "venue_details.cloud_deadline": "Copia na nube programada",
-  "venue_details.no_deadline": "Ningunha programada",
   "venue_details.retry_preview": "Volve tentar a vista previa do reloxo",
-  "venue_details.clock_warning":
-    "Os horarios de apertura, as datas especiais, as reservas e as excepcións de horario conservan as súas datas e horas. Os informes anteriores e as horas traballadas rexistradas non cambian. A seguinte copia de seguridade conserva a súa hora. As copias posteriores e os correos de conta seguen o novo reloxo.",
   "venue_details.geography_context": "Aquí non se poden cambiar estes datos xeográficos.",
-  "venue_details.sales": "Bloqueado: o local xa ten vendas rexistradas.",
-  "venue_details.orders": "Bloqueado: o local xa ten pedidos no historial.",
-  "venue_details.business_day_history":
-    "Bloqueado: o local xa ten rexistrado un cambio no inicio da xornada comercial.",
   "venue_details.changed": "Este valor cambiou noutra sesión.",
   "venue_details.invalid": "Este valor non é válido.",
   "venue_details.read_only": "Este valor é de só lectura.",
