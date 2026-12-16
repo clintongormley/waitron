@@ -212,6 +212,23 @@ it("sends the same submission id again when a press gets no answer", async () =>
   await expect.poll(() => screen(el)).toBeNull();
 });
 
+it("backs out of approval and dismisses Close without paying without closing the bill", async () => {
+  const { el, api } = await openClose(
+    closeApi({
+      readCloseWithoutPaying: vi.fn().mockResolvedValue({ ...unpaidView, needs: ["sale.void"] }),
+    }),
+  );
+  await press(el);
+  emit(approval(el)!, "override-cancel", {});
+  await flush(el, 6);
+  expect(approval(el)).toBeNull();
+  expect(screen(el)!.view).toEqual({ ...unpaidView, needs: ["sale.void"] });
+  await screen(el)!.shadowRoot!.querySelector("wt-dialog")!.requestClose("escape");
+  await vi.waitFor(() => expect(screen(el)).toBeNull());
+  expect(tableOrder(el)).not.toBeNull();
+  expect(api.closeWithoutPaying).not.toHaveBeenCalled();
+});
+
 it("asks for approval naming only what is approved, from people holding what the view needs, and sends the PIN", async () => {
   const { el, api } = await openClose(
     closeApi({
