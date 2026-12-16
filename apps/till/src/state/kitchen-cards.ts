@@ -173,9 +173,11 @@ export function dishesAt(card: KitchenCard, stage: TicketState): string[] {
 export function overviewDishes(cards: readonly KitchenCard[]): OverviewDish[] {
   const dishes: OverviewDish[] = [];
   for (const card of cards) {
+    const stationId = card.orders[0]!.stationId;
     for (const item of card.items) {
       if (fired(item) && item.state === "ready") continue;
       dishes.push({
+        ...(stationId === undefined ? {} : { stationId }),
         name: item.name,
         thousandths: dishThousandths(item.quantity, item.unitName, item.soldInEach),
         stage: fired(item) ? "making" : "held",

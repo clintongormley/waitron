@@ -2,6 +2,7 @@ import { stringToThousandths } from "@waitron/shared";
 
 /** One dish for the Overview, in whatever read it came from. */
 export interface OverviewDish {
+  stationId?: string;
   /** The kitchen name the card shows; rows are one per name. */
   name: string;
   /** How much it counts, in thousandths of a dish: {@link dishThousandths}. */
@@ -15,6 +16,7 @@ export interface OverviewRow {
   name: string;
   making: number;
   held: number;
+  stationIds?: string[];
 }
 
 /** A dish whose unit shows counts as one; otherwise its quantity. */
@@ -37,6 +39,10 @@ export function overviewRows(dishes: Iterable<OverviewDish>): OverviewRow[] {
       byName.set(dish.name, row);
     }
     row[dish.stage] += dish.thousandths;
+    if (dish.stationId !== undefined) {
+      const stations = (row.stationIds ??= []);
+      if (!stations.includes(dish.stationId)) stations.push(dish.stationId);
+    }
   }
   const rows = [...byName.values()];
   return [
