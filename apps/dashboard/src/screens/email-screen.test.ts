@@ -249,7 +249,12 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   expect(el.shadowRoot!.textContent).toContain("2 more in the last 31 days.");
   const panel = q(el, "[data-test=failures-read-error]")!.getBoundingClientRect();
   expect(panel.top).toBeGreaterThanOrEqual(q(el, "section h2")!.getBoundingClientRect().bottom);
-  expect(panel.bottom).toBeLessThanOrEqual(q(el, ".failure-row")!.getBoundingClientRect().top);
+  const gap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
+  expect(gap).toBeGreaterThan(0);
+  expect(q(el, "section .message-list")!.getBoundingClientRect().top - panel.bottom).toBeCloseTo(
+    gap,
+    0,
+  );
   liveData.refresh();
   await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
   await expect.element(addressText).toBeVisible();

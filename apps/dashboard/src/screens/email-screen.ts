@@ -120,6 +120,9 @@ export class EmailScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
+      .failures-error + .message-list {
+        margin-block-start: var(--wt-space-3);
+      }
       .failure-row {
         overflow-wrap: anywhere;
       }
@@ -559,7 +562,7 @@ export class EmailScreen extends LitElement {
       ${feedback && (!pause || feedback !== "failed") ? html`<p><wt-notice duration="0" class=${feedback === "failed" ? "error" : ""}>${t(`email.pause.${feedback}`)}</wt-notice></p>` : nothing}
       ${
         failed && !spokenFor
-          ? html`<div data-test="failures-read-error">
+          ? html`<div class="failures-error" data-test="failures-read-error">
               ${dashboardReadNotice(
                 failed.error,
                 () => this.#observeFailures(),
