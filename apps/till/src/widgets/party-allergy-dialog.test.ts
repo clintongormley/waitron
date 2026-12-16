@@ -1232,7 +1232,8 @@ describe("A931 a clash carried by an extra", () => {
 });
 
 it("keeps the Spanish Counter alert on one line or stacks two full-width actions", async () => {
-  await pageAt(390, 844);
+  await usePhoneFont();
+  await pageAt(440, 844);
   onTestFinished(resetPage);
   setLocale("es-ES");
   const read = view("allergies");
@@ -1245,6 +1246,13 @@ it("keeps the Spanish Counter alert on one line or stacks two full-width actions
   await measured();
   expect.soft(rect("[data-back]").top).toBe(rect("[data-primary]").top);
   expect.soft(rect("[data-back]").left).toBe(rect("[data-clash]").left);
+  const required = rect("[data-back]").width + rect("[data-primary]").width + 8;
+  await page.viewport(390, 844);
+  await measured();
+  expect(rect("[data-back]").top === rect("[data-primary]").top).toBe(
+    required <= rect("[data-clash]").width,
+  );
+  expect(rect("[data-back]").left).toBe(rect("[data-clash]").left);
   await page.viewport(360, 844);
   await measured();
   expect(rect("[data-back]").bottom).toBeLessThan(rect("[data-primary]").top);
