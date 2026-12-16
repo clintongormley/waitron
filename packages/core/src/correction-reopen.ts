@@ -67,7 +67,8 @@ async function dishKeys(tx: Transaction, billId: string): Promise<string[]> {
   );
 }
 
-// The server marks the request filed in the same transaction that records the correction.
+// The caller must check the bill state and mark the request filed in this transaction.
+// Late completion needs no session. The refund's authorizer stands for this amount alone.
 export async function authorizeAdvanceRefund(
   tx: Transaction,
   {

@@ -574,22 +574,30 @@ describe("what closing a reopened bill may file that no other correction may (A1
       const bill = await sell(
         [
           { ...row(1, "Meal", rate === "21.00" ? "13.22" : "14.55", "16.00"), vatRate: rate },
-          row(2, "Extra", "8.18", "9.00"),
+          { ...row(2, "Extra", rate === "21.00" ? "7.44" : "8.18", "9.00"), vatRate: rate },
           deduction,
         ],
         "5.00",
         rate === "21.00"
           ? [
-              ["10.00", "-10.00", "-1.00"],
-              ["21.00", "13.22", "2.78"],
+              ["10.00", "-18.18", "-1.82"],
+              ["21.00", "20.66", "4.34"],
             ]
           : [["10.00", "4.55", "0.45"]],
       );
       const cancel = draft(bill, [[1, "Extra", "-8.18", "-9.00"]], ["-4.54", "-0.46"]);
+      const split = (rate: string, base: string, tax: string) => ({
+        rate: decimal(rate),
+        base: decimal(base),
+        tax: decimal(tax),
+      });
       const change = {
         ...cancel,
+        ...(rate === "21.00" && {
+          partialVatBreakdown: [split("10.00", "3.64", "0.36"), split("21.00", "-7.44", "-1.56")],
+        }),
         lines: [
-          ...cancel.lines,
+          { ...cancel.lines[0]!, vatRate: rate, lineTotal: rate === "21.00" ? "-7.44" : "-8.18" },
           {
             ...deduction,
             lineNo: 2,
@@ -601,18 +609,46 @@ describe("what closing a reopened bill may file that no other correction may (A1
           { ...deduction, unitPrice: "-14.54", lineTotal: "-14.54", lineGross: "-16.00" },
         ],
       };
-      const first = await reopen(bill.billId, bill.saleId);
-      await expect(
+      const reopeningId = await reopen(bill.billId, bill.saleId);
+      const fileChange = (correction: Omit<RecordCorrectionInput, "authz">) =>
         withTransaction(suite.db, (tx) =>
-          recordCorrection(tx, backend, { ...change, authz: { reopeningId: first } }),
-        ),
-      ).rejects.toMatchObject(INVALID);
-
+          recordCorrection(tx, backend, { ...correction, authz: { reopeningId } }),
+        );
+      await expect(fileChange(change)).rejects.toMatchObject(INVALID);
       await fileFromTill(draft(advance, [[0, "Advance", "-3.64", "-4.00"]], ["-3.64", "-0.36"]));
       expect(await refusedFromTill(change)).toMatchObject(INVALID);
-      const { saleId: id } = await withTransaction(suite.db, (tx) =>
-        recordCorrection(tx, backend, { ...change, authz: { reopeningId: first } }),
-      );
+      if (rate === "10.00") {
+        const [dish, reverse, replace] = change.lines;
+        await expect(
+          fileChange({ ...change, lines: [dish!, row(2, "Wine", "18.18", "20.00"), replace!] }),
+        ).rejects.toMatchObject(INVALID);
+        await expect(
+          fileChange({
+            ...change,
+            lines: [dish!, reverse!, { ...replace!, vatRate: "21.00" }],
+            partialVatBreakdown: [
+              split("10.00", "10.00", "1.00"),
+              split("21.00", "-14.54", "-1.46"),
+            ],
+          }),
+        ).rejects.toMatchObject(INVALID);
+        await expect(
+          fileChange({
+            ...change,
+            total: "-4.99",
+            lines: [dish!, reverse!, { ...replace!, lineGross: "-15.99" }],
+            partialVatBreakdown: [split("10.00", "-4.54", "-0.45")],
+          }),
+        ).rejects.toMatchObject(INVALID);
+        await expect(
+          fileChange({
+            ...change,
+            lines: [dish!, reverse!, { ...replace!, unitPrice: "-14.55", lineTotal: "-14.55" }],
+            partialVatBreakdown: [split("10.00", "-4.55", "-0.45")],
+          }),
+        ).rejects.toMatchObject(INVALID);
+      }
+      const { saleId: id } = await fileChange(change);
       expect(await suite.db.select().from(sales).where(eq(sales.id, id))).toMatchObject([
         { total: -500, restatesSaleId: null },
       ]);
