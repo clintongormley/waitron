@@ -1689,9 +1689,9 @@ last reported 329 of 334 mutations before it timed out. Jobs 41 and 42 now divid
 `wt-row-actions.ts` before `onToggle` (lines 1–351 and 352–511). Job 43 keeps lines 512–824.
 In [the earlier report](https://github.com/clintongormley/waitron/actions/runs/49662863198/artifacts/16949953279),
 125 mutations fell before the cut and 209 after it. None crossed it. Recorded durations totalled
-4,353 and 4,280 seconds across workers. Two runtime errors had no duration. At 2.105 seconds
-of work per elapsed second plus 5.5 minutes for setup, that suggests 40.0 and 39.4 minutes.
-The report predates #6145's tests. The 76 jobs include 51 ranges and the same 25 whole-file
+4,353 and 4,280 seconds across workers. Two runtime errors had no duration.
+[The unsplit job](https://github.com/clintongormley/waitron/actions/runs/49662863198/job/153033325594)
+took 45 minutes 49 seconds before #6145 added tests. The 76 jobs include 51 ranges and the same 25 whole-file
 groups, with `navigation-guard.ts` in job 52 and `page-language.ts` in job 64.
 
 Manual UI-only run [49284598011](https://github.com/clintongormley/waitron/actions/runs/49284598011),
