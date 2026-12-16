@@ -2136,7 +2136,14 @@ at 19 px extra bold.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
-muted line above the field, and add `centeredAmountEntryStyles`. The field uses `inputmode="none"` to keep the device
+muted line above the field, and add `centeredAmountEntryStyles`. For a whole screen of one centred amount, as Cash
+in or out, a waiter's float and the drawer close draw it, also add `centeredAmountColumnStyles(layout, entry)`.
+`layout` is the only child of the screen's scrolling column and holds one element of words, then `entry`; `entry`
+holds one element with the label, the field and what goes under it, then the keypad. Upright that is one column with
+the keypad at its foot. On a phone held sideways the words, the amount and the keypad stand side by side, and
+`data-words-above` on `layout` puts the words above the other two below 740 px wide (`NARROW_LANDSCAPE_PHONE`).
+Set `placeholderChosen` when the placeholder is an amount already chosen, such as a quick amount, which the first
+key replaces: it is drawn in the text colour. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`
 keeps the key's resting border on touchscreens without hover. A window holding it takes
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
