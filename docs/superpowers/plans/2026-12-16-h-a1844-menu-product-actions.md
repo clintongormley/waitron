@@ -21,6 +21,8 @@
 
 ## Pieces used
 
+- Use `itemEditLink` from `packages/ui/src/item-edit-link.ts` with `icon: "menu-open"` for
+  Open in Menus and Set menus. Keep its default pencil (`menu-edit`) for Edit in Products.
 - Keep `wt-data-table.ts` and `wt-data-table-phone-row.ts` in `packages/ui/src/components/`
   for rows and pinned actions, `wt-row-actions.ts` for ⋮ and `rowActionTail`, and `wt-button.ts`
   for commands. Keep names, formats, dividers and one row link outside the popup.
