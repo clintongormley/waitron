@@ -34,10 +34,16 @@ export const pairNumberStyles = css`
   .choices wt-placeholder {
     block-size: calc(var(--wt-space-5) * 4);
   }
+  /* A sending number's spinner goes above the digits where the button is too narrow for both, so
+     they must fit one above the other in the button's height. */
   .choices wt-button::part(button) {
     min-height: calc(var(--wt-space-5) * 4);
-    padding-inline: var(--wt-space-2);
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+    padding: 0 var(--wt-space-2);
     font-size: calc(var(--wt-font-size-xl) * 2);
+    line-height: 1;
     font-variant-numeric: tabular-nums;
   }
   /* The waiting notice takes the shapes' cell, so it adds no height. */

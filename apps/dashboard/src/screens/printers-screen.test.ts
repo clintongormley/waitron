@@ -33,6 +33,7 @@ import {
   rowBlankSpot,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
+import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -2963,42 +2964,90 @@ describe("printers-screen", () => {
     expect(api.joinRequests).toHaveBeenCalledTimes(3);
   });
 
-  it("shows the tapped number as sending, and holds the other numbers, until the accept answers", async () => {
-    let answer!: () => void;
-    const api = stubApi({
-      acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
-        new Promise<void>((resolve) => {
-          answer = resolve;
-        }),
-      ),
-    });
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
-    q(el, "[data-test=open-add-agent]")!.click();
-    await flush(el);
-    q(el, "[data-test=join-review-j1]")!.click();
-    await flush(el);
-
-    const choice = (number: string) =>
-      q(el, `[data-choice="${number}"]`) as import("@waitron/ui").WtButton;
-    const boxes = () =>
-      CHOICES.map((number) => {
-        const { left, top, width, height } = choice(number).getBoundingClientRect();
-        return { left, top, width, height };
+  it.each([
+    [320, "default"],
+    [320, "130%"],
+    [390, "default"],
+    [390, "130%"],
+  ] as const)(
+    "shows the tapped number as sending, and holds the other numbers, until the accept answers, at %i px with %s text",
+    async (width, textSize) => {
+      const text130 = textSize === "130%";
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(async () => {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+          (sheet) => sheet !== TEXT_130_SHEET,
+        );
+        await page.viewport(innerWidth, innerHeight);
       });
-    const before = boxes();
-    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
-    await flush(el);
-    expect(choice(REAL_NUMBER).loading).toBe(true);
-    expect(boxes()).toEqual(before);
-    for (const other of CHOICES.filter((number) => number !== REAL_NUMBER)) {
-      expect(choice(other).loading).toBe(false);
-      expect(choice(other).disabled).toBe(true);
-    }
-    answer();
-    await flush(el);
-    expect(q(el, "[data-test=join-dialog]")).toBeNull();
-  });
+      await page.viewport(width, 844);
+      if (text130) document.adoptedStyleSheets = [...document.adoptedStyleSheets, TEXT_130_SHEET];
+      let answer!: () => void;
+      const api = stubApi({
+        acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
+          new Promise<void>((resolve) => {
+            answer = resolve;
+          }),
+        ),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await flush(el);
+
+      const choice = (number: string) =>
+        q(el, `[data-choice="${number}"]`) as import("@waitron/ui").WtButton;
+      const boxes = () =>
+        CHOICES.map((number) => {
+          const { left, top, width, height } = choice(number).getBoundingClientRect();
+          return { left, top, width, height };
+        });
+      const before = boxes();
+      // The digits' ink: the text's own box is taller than the line it is drawn on.
+      const digits = () => {
+        const range = document.createRange();
+        range.selectNodeContents(choice(REAL_NUMBER));
+        const { left, right, top } = range.getBoundingClientRect();
+        const { fontWeight, fontSize, fontFamily } = getComputedStyle(
+          choice(REAL_NUMBER).shadowRoot!.querySelector("button")!,
+        );
+        const pen = document.createElement("canvas").getContext("2d")!;
+        pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        const ink = pen.measureText(REAL_NUMBER);
+        const baseline = top + ink.fontBoundingBoxAscent;
+        return {
+          left,
+          right,
+          top: baseline - ink.actualBoundingBoxAscent,
+          bottom: baseline + ink.actualBoundingBoxDescent,
+        };
+      };
+      q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+      await flush(el);
+      expect(choice(REAL_NUMBER).loading).toBe(true);
+      const spinner = choice(REAL_NUMBER)
+        .shadowRoot!.querySelector("wt-spinner")!
+        .getBoundingClientRect();
+      expect(boxes()).toEqual(before);
+      const button = choice(REAL_NUMBER).getBoundingClientRect();
+      const clear = 6;
+      for (const [name, part] of Object.entries({ spinner, digits: digits() })) {
+        expect(part.left, name).toBeGreaterThanOrEqual(button.left + clear);
+        expect(part.right, name).toBeLessThanOrEqual(button.right - clear);
+        expect(part.top, name).toBeGreaterThanOrEqual(button.top + clear);
+        expect(part.bottom, name).toBeLessThanOrEqual(button.bottom - clear);
+      }
+      for (const other of CHOICES.filter((number) => number !== REAL_NUMBER)) {
+        expect(choice(other).loading).toBe(false);
+        expect(choice(other).disabled).toBe(true);
+      }
+      answer();
+      await flush(el);
+      expect(q(el, "[data-test=join-dialog]")).toBeNull();
+    },
+  );
 
   it.each(["approval", "denial"])(
     "lets an in-flight agent %s finish before releasing the pairing hold",
