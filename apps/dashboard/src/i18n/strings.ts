@@ -2503,7 +2503,7 @@ export const en = {
   "printers.join_previously_denied": "Previously denied",
   "printers.join_deny_confirm": "Confirm deny?",
   "printers.join_dialog_title": "Pair this print agent",
-  "printers.join_match_prompt": "Tap the number the print agent is showing",
+  "printers.join_match_prompt": "Tap the number the print agent is showing.",
   "printers.join_choice_label": "Number {number}",
   "printers.list_title": "Printers",
   "printers.list_lead":
@@ -7941,7 +7941,7 @@ export const es: Record<StringKey, string> = {
   "printers.join_previously_denied": "Rechazado anteriormente",
   "printers.join_deny_confirm": "¿Confirmar rechazo?",
   "printers.join_dialog_title": "Emparejar este agente de impresión",
-  "printers.join_match_prompt": "Pulsa el número que muestra el agente de impresión",
+  "printers.join_match_prompt": "Pulsa el número que muestra el agente de impresión.",
   "printers.join_choice_label": "Número {number}",
   "printers.list_title": "Impresoras",
   "printers.list_lead":

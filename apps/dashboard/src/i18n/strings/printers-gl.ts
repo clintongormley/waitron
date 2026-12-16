@@ -345,7 +345,7 @@ export const galicianPrinters = {
     "Aquí aparecen os tíckets impresos, os tíckets das estacións de preparación e as aperturas do caixón.",
   "demo_printer.refresh": "Actualiza as impresións",
   "demo_printer.empty": "Aínda non se imprimiu nada.",
-  "demo_printer.load_failed": "Non se puideron cargar os documentos impresos.",
+  "demo_printer.load_failed": "Non se puideron cargar as impresións.",
   "demo_printer.drawer_opened": "Abriuse o caixón.",
   "printers.agent_setup_hint":
     "Usa un axente de impresión adicional para acceder ás impresoras conectadas a outro ordenador.",
@@ -434,7 +434,7 @@ export const galicianPrinters = {
   "printers.join_previously_denied": "Rexeitado anteriormente",
   "printers.join_deny_confirm": "Confirmas que queres rexeitalo?",
   "printers.join_dialog_title": "Emparella este axente de impresión",
-  "printers.join_match_prompt": "Toca o número que amosa o axente de impresión",
+  "printers.join_match_prompt": "Toca o número que amosa o axente de impresión.",
   "printers.join_choice_label": "Número {number}",
   "printers.measure_paper": "Tes dúbidas? Mide o papel cunha impresión de proba",
   "printers.measure_print_instruction": "Imprime a proba de largura.",

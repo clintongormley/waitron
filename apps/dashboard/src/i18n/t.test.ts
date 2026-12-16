@@ -200,6 +200,21 @@ it.each([
 });
 
 it.each([
+  ["en", "Tap the number the print agent is showing."],
+  ["es", "Pulsa el número que muestra el agente de impresión."],
+  ["ca-ES", "Toca el número que es mostra a l’agent d’impressió."],
+  ["ca-ES-valencia", "Toca el número que es mostra a l’agent d’impressió."],
+  ["gl-ES", "Toca o número que amosa o axente de impresión."],
+])("ends the print agent's number prompt with a full stop in %s", (locale, prompt) => {
+  expect(t("printers.join_match_prompt", locale)).toBe(prompt);
+});
+
+it("calls what the Demo printer printed the same in its failed load as in its button in Galician", () => {
+  expect(t("demo_printer.refresh", "gl-ES")).toBe("Actualiza as impresións");
+  expect(t("demo_printer.load_failed", "gl-ES")).toBe("Non se puideron cargar as impresións.");
+});
+
+it.each([
   ["ca-ES", "El perfil d’aquest dispositiu no permet aquesta acció."],
   ["ca-ES-valencia", "El perfil d’este dispositiu no permet esta acció."],
 ])("states what the current profile disallows in %s", (locale, message) => {
