@@ -31,10 +31,6 @@ const figuresBelowDish = css`
     grid-template-columns: min-content 1fr repeat(2, auto);
   }
 
-  .item-table tr {
-    padding-block-end: var(--wt-space-1);
-  }
-
   .item-table :is(td, th):nth-child(-n + 2) {
     padding-block-end: 0;
   }
@@ -48,7 +44,7 @@ const figuresBelowDish = css`
   }
 
   .item-table :is(td, th):nth-child(n + 3) {
-    padding-block-start: 0;
+    padding-block: 0 var(--wt-space-2);
   }
 
   /* Wide figures need the room below the quantity too. */

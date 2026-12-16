@@ -384,8 +384,9 @@ describe.each(
       const inset = (card.width - contentWidth(article)) / 2;
       // A browser's own table cell has 1 px of padding.
       expect(Math.abs(columns[0]!.left - card.left - inset)).toBeLessThan(1.5);
-      if (stacked && withRate)
-        expect(columns[3]!.left - columns[2]!.right).toBeGreaterThanOrEqual(12);
+      if (stacked)
+        for (const [at, { left }] of columns.entries())
+          if (at > 1) expect(left - columns[at - 1]!.right).toBeGreaterThanOrEqual(12);
 
       for (const line of lines) {
         const heading = line.querySelector("[data-label], [scope=row]")!;
@@ -480,6 +481,10 @@ describe.each(
       historical,
     );
     expectTextInside(article);
+    // At 320 px and 130% text this row of figures is wider than a found receipt's card.
+    if (!(width === 320 && scale === 130 && historical))
+      for (const figure of article.querySelectorAll("table:first-child td:nth-child(n + 3)"))
+        expect(textRects(figure), figure.textContent!).toHaveLength(1);
     const units = article.querySelector("td")!;
     const price = article.querySelector("td:nth-child(3)")!;
     const nameLines = textRects(article.querySelector("tbody th")!);
@@ -638,7 +643,7 @@ describe("the receipt's tax table, as its room changes", () => {
   });
 });
 
-describe("where the receipt's dishes move to lines of their own", () => {
+describe("where the receipt's figures move below their dishes", () => {
   afterEach(closeTillPage);
 
   it("keeps the columns after a sale on a 390 px phone with 10 px to spare", async () => {
@@ -649,8 +654,8 @@ describe("where the receipt's dishes move to lines of their own", () => {
     ]);
     article.style.marginInlineEnd = "10px";
     expect(article.getBoundingClientRect().width).toBe(390 - 48 - 10);
-    const [units, name] = [...article.querySelectorAll("tbody :is(td, th)")].map(textRects);
-    expect(name![0]!.top).toBeCloseTo(units![0]!.top, 0);
+    const [, name, price] = [...article.querySelectorAll("tbody :is(td, th)")].map(textRects);
+    expect(price![0]!.top).toBeCloseTo(name![0]!.top, 0);
   });
 
   it("keeps a dish's words whole beside a VAT column, found again on a 344 px phone", async () => {
