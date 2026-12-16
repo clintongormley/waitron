@@ -2,7 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const galicianCataloguePages = {
   "courses.address_unavailable": "Esta quenda de pratos xa non está dispoñible.",
-  "courses.address_forbidden": "Non tes permiso para editar a orde dos pratos.",
+  "courses.address_forbidden": "Non tes permiso para editar as quendas de pratos.",
   "courses.load_error": "Non se puideron cargar as quendas de pratos.",
   "courses.description":
     "A orde na que se serven os pratos e as quendas que agardan na mesa ata que o persoal as envía á cociña.",

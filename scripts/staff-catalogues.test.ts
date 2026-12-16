@@ -3114,11 +3114,12 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
 });
 
-it("names Courses consistently in the Galician menu, page and help", () => {
+it("names Courses consistently in the Galician menu, page, help and refusal", () => {
   const title = dashboardGalician["kitchen.courses_title"];
   expect(dashboardGalician["nav.courses"]).toBe(title);
   expect(dashboardGalician["courses.help_guide"]).toContain(title.toLowerCase());
   expect(dashboardGalician["courses.help_label"]).toContain(title.toLowerCase());
+  expect(dashboardGalician["courses.address_forbidden"]).toContain(title.toLowerCase());
 });
 
 it("keeps the Galician wording used across Venue settings, Receipts and Appearance", () => {
