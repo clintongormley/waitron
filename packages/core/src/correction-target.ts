@@ -128,7 +128,14 @@ export interface EarlierCorrections {
   >[];
   lines: Pick<
     typeof saleLines.$inferSelect,
-    "saleId" | "correctsLineId" | "quantity" | "vatRate" | "lineTotal" | "lineGross" | "setMenuPart"
+    | "id"
+    | "saleId"
+    | "correctsLineId"
+    | "quantity"
+    | "vatRate"
+    | "lineTotal"
+    | "lineGross"
+    | "setMenuPart"
   >[];
 }
 
@@ -153,6 +160,7 @@ export async function earlierCorrectionsOf(
     .where(ofTarget);
   const lines = await tx
     .select({
+      id: saleLines.id,
       saleId: saleLines.saleId,
       correctsLineId: saleLines.correctsLineId,
       quantity: saleLines.quantity,

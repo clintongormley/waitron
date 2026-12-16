@@ -6,6 +6,7 @@ import { insertInChunks, allocateInvoiceNumber, saleLines, saleVoids, sales } fr
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
+  basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
   decimal,
@@ -56,7 +57,7 @@ import {
   type Figures,
   type StoredSplit,
 } from "./restatement-figures.js";
-import { refuseMovedFigures, type StoredHistory } from "./correction-history.js";
+import { refuseMovedFigures, withAdded, type StoredHistory } from "./correction-history.js";
 import { restatesWithinLines } from "./restatement-lines.js";
 import {
   checkPartialCorrectionBreakdown,
@@ -407,17 +408,29 @@ export async function recordCorrection(
     }
   }
   if (partial !== undefined) {
+    const closesReopening = "reopeningId" in input.authz;
+    // As the preview reads them, the rows corrections added are the invoice's, not those corrections'.
+    // A close's split is not compared with the preview's share-out, so it keeps them as theirs.
+    const charged = closesReopening ? [] : added;
+    const chargedIds = new Set(charged.map((row) => row.id));
     checkPartialCorrectionHistory(
       input.lines,
       partial,
       {
-        invoiceBreakdown: original.vatBreakdown,
+        invoiceBreakdown: withAdded(original.vatBreakdown, charged),
         // Read above whenever a split is supplied.
         invoiceLines: onInvoice!,
-        earlierBreakdowns: earlier.corrections.map((row) => row.vatBreakdown),
-        earlierLines: earlier.lines,
+        earlierBreakdowns: [
+          ...earlier.corrections.map((row) => row.vatBreakdown),
+          charged.map((row) => ({
+            rate: basisPointsToDecimal(row.vatRate),
+            base: centsToDecimal(-row.lineTotal),
+            tax: centsToDecimal(row.lineTotal - row.lineGross!),
+          })),
+        ],
+        earlierLines: earlier.lines.filter((line) => !chargedIds.has(line.id)),
       },
-      { closesReopening: "reopeningId" in input.authz },
+      { closesReopening },
     );
   }
 

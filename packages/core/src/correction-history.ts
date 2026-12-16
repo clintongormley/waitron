@@ -464,9 +464,10 @@ export async function readCorrectionHistorySources(
   };
 }
 
-/** The split `stored` with the rows corrections added counted at their rates. A group at 0.00 stays:
- * an advance can cover a rate whole whose dishes the split must still hold. */
-function withAdded(stored: StoredSplit, added: readonly InvoiceLine[]): StoredSplit {
+/** The split `stored` with the rows corrections added counted at their rates, once each. A group at
+ * 0.00 stays: an advance can cover a rate whole whose dishes the split must still hold. Shared by
+ * the calculator's history and the correction writer's check, which must agree. */
+export function withAdded(stored: StoredSplit, added: readonly InvoiceLine[]): StoredSplit {
   if (added.length === 0) return stored;
   const rateOf = (group: StoredSplit[number]) => decimalToBasisPoints(decimal(group.rate));
   const newRates = new Set(added.map((line) => line.vatRate));
@@ -476,8 +477,10 @@ function withAdded(stored: StoredSplit, added: readonly InvoiceLine[]): StoredSp
     base: "0.00",
     tax: "0.00",
   }));
-  return [...stored, ...nothing].map((group) => {
-    const atRate = added.filter((line) => line.vatRate === rateOf(group));
+  return [...stored, ...nothing].map((group, index, groups) => {
+    const rate = rateOf(group);
+    const first = groups.findIndex((other) => rateOf(other) === rate) === index;
+    const atRate = first ? added.filter((line) => line.vatRate === rate) : [];
     const base = atRate.reduce((sum, line) => sum + line.lineTotal, 0);
     const tax = atRate.reduce((sum, line) => sum + line.lineGross! - line.lineTotal, 0);
     return {

@@ -187,9 +187,10 @@ export function checkDeductionReversals(
  * invoice breakdown without exactly one group at a deduction's rate or at a rate where every line
  * names an invoice line; or, at such a rate, earlier corrections and what deduction lines take from
  * the meal together took more base or VAT than the invoice holds there with its advances added
- * back. The invoice's lines here include those earlier corrections added. With
- * `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing from
- * the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
+ * back. The invoice's lines here include those earlier corrections added; unless this one closes a
+ * reopened bill, so does its split (`withAdded`), and they are no line of an earlier correction.
+ * With `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing
+ * from the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
