@@ -247,7 +247,7 @@ describe("POST /old-box-data on the old box", () => {
     expect(response.status).toBe(400);
     const html = await response.text();
     expect(html).toContain(
-      '<p id="old-box-data-message" role="alert">Request unsuccessful, please try again.</p>',
+      formLine("Request unsuccessful, please try again.", "old-box-data-message"),
     );
     expect(html).not.toMatch(/<input[^>]* aria-invalid=/);
   });

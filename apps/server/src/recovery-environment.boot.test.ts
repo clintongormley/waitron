@@ -40,6 +40,7 @@ import { runEntry } from "./node-entry.js";
 import { loadBoxEnv } from "./box-env.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { withRecoveryLock } from "./recovery-lock.js";
+import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { mountEnvironmentChoice, type EnvironmentView } from "./recovery-environment.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -306,7 +307,7 @@ it("gives a request refusal if the environment recovery cannot read the database
   await filesystem.rename(join(f.venueDir, "venue.db"), saved);
   const response = await post(app, { choice: "move", password: PASSWORD });
   expect(response.status).toBe(409);
-  expect(await response.text()).toContain("<p>Request unsuccessful, please try again.</p>");
+  expect(await response.text()).toContain(formLine("Request unsuccessful, please try again."));
   expect(await readFile(saved)).toEqual(f.original);
   expect(f.exit).not.toHaveBeenCalled();
 });
@@ -353,7 +354,7 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
   );
   expect(duplicate.status).toBe(400);
   const refused = await duplicate.text();
-  expect(refused).toContain("<p>Request unsuccessful, please try again.</p>");
+  expect(refused).toContain(formLine("Request unsuccessful, please try again."));
   expect(refused).not.toMatch(/<input[^>]* aria-invalid=/);
 });
 

@@ -128,7 +128,9 @@ it("shows only the lockout and retains Stop on a short administrator form", () =
     message: { kind: "throttled", minutes: 2 },
   });
   expect(section).toContain(
-    "<p>Too many wrong passwords. Recovery actions that need the administrator password are blocked for 2 minutes. Nothing was changed.</p>",
+    formLine(
+      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 2 minutes. Nothing was changed.",
+    ),
   );
   expect(section).not.toContain("these files included");
   expect(section).toContain('value="keep" formnovalidate');
