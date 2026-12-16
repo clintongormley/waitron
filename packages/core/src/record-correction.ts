@@ -41,7 +41,7 @@ import {
 } from "./correction-eligibility.js";
 import { customerOfVersion, storedCounterparty } from "./counterparty.js";
 import { authorizeCorrectionApproval } from "./correction-approval.js";
-import { authorizeReopenedCredit } from "./correction-reopen.js";
+import { authorizeAdvanceRefund, authorizeReopenedCredit } from "./correction-reopen.js";
 import { authorizeReopening } from "./correction-reopening.js";
 import {
   correctionTargetFor,
@@ -52,12 +52,18 @@ import {
 } from "./correction-target.js";
 import {
   latestVersionFigures,
+  storedFigures,
   restate,
   versionFigureColumns,
   type Figures,
   type StoredSplit,
 } from "./restatement-figures.js";
-import { refuseMovedFigures, withAdded, type StoredHistory } from "./correction-history.js";
+import {
+  readStored,
+  refuseMovedFigures,
+  withAdded,
+  type StoredHistory,
+} from "./correction-history.js";
 import { restatesWithinLines } from "./restatement-lines.js";
 import {
   checkPartialCorrectionBreakdown,
@@ -151,11 +157,13 @@ export interface RecordCorrectionInput {
    * approver must still hold it (`authorizeCorrectionApproval`), with nobody signed in. A
    * `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
    * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
-   * with nobody signed in (`authorizeReopening`). */
+   * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` requires the exact
+   * completed refund of the named advance payment. */
   authz:
     | AuthzInput
     | { managementSessionId: string }
     | { invoiceCorrectionId: string }
+    | { advanceCorrectionId: string; billPaymentId: string }
     | { reopenedBillId: string; tillSessionId: string }
     | { reopeningId: string };
   clock: TrustedClock;
@@ -229,6 +237,7 @@ export async function recordCorrection(
           input.lines,
           input.partialVatBreakdown,
           input.wholeInvoice === true,
+          "reopeningId" in input.authz,
         );
   const derived =
     partial ??
@@ -274,31 +283,33 @@ export async function recordCorrection(
   );
 
   const authorization =
-    "reopeningId" in input.authz
-      ? await authorizeReopening(tx, { reopeningId: input.authz.reopeningId, correctsSaleId })
-      : "reopenedBillId" in input.authz
-        ? await authorizeReopenedCredit(tx, {
-            saleId: correctsSaleId,
-            reopenedBillId: input.authz.reopenedBillId,
-            sessionId: input.authz.tillSessionId,
-            wholeInvoice: input.wholeInvoice === true,
-          })
-        : "invoiceCorrectionId" in input.authz
-          ? await authorizeCorrectionApproval(tx, {
-              invoiceCorrectionId: input.authz.invoiceCorrectionId,
-              correctsSaleId,
-              total: input.total,
+    "advanceCorrectionId" in input.authz
+      ? await authorizeAdvanceRefund(tx, input.authz, correctsSaleId, input.total)
+      : "reopeningId" in input.authz
+        ? await authorizeReopening(tx, { reopeningId: input.authz.reopeningId, correctsSaleId })
+        : "reopenedBillId" in input.authz
+          ? await authorizeReopenedCredit(tx, {
+              saleId: correctsSaleId,
+              reopenedBillId: input.authz.reopenedBillId,
+              sessionId: input.authz.tillSessionId,
+              wholeInvoice: input.wholeInvoice === true,
             })
-          : "managementSessionId" in input.authz
-            ? await authorizeManager(tx, {
-                managementSessionId: input.authz.managementSessionId,
-                permission: "sale.rectify",
+          : "invoiceCorrectionId" in input.authz
+            ? await authorizeCorrectionApproval(tx, {
+                invoiceCorrectionId: input.authz.invoiceCorrectionId,
+                correctsSaleId,
+                total: input.total,
               })
-            : await authorize(tx, {
-                sessionId: input.authz.sessionId,
-                permission: "sale.rectify",
-                override: input.authz.override,
-              });
+            : "managementSessionId" in input.authz
+              ? await authorizeManager(tx, {
+                  managementSessionId: input.authz.managementSessionId,
+                  permission: "sale.rectify",
+                })
+              : await authorize(tx, {
+                  sessionId: input.authz.sessionId,
+                  permission: "sale.rectify",
+                  override: input.authz.override,
+                });
 
   let taxpayerDomicile: string | null = null;
   if (fullInvoice) {
@@ -410,9 +421,11 @@ export async function recordCorrection(
   if (partial !== undefined) {
     const closesReopening = "reopeningId" in input.authz;
     // As the preview reads them, the rows corrections added are the invoice's, not those corrections'.
-    // A close keeps them as theirs: counted as the invoice's, a close after others that took more VAT
+    // A close keeps added dishes as theirs: counted as the invoice's, a close after others that took more VAT
     // or base at a rate than it holds would be refused.
-    const charged = closesReopening ? [] : added;
+    const charged = closesReopening
+      ? added.filter((row) => row.advanceRole === "deduction")
+      : added;
     const chargedIds = new Set(charged.map((row) => row.id));
     checkPartialCorrectionHistory(
       input.lines,
@@ -433,6 +446,28 @@ export async function recordCorrection(
       },
       { closesReopening },
     );
+  }
+
+  for (const line of lines) {
+    if (line.advanceRole !== "deduction" || line.correctsLineId != null) continue;
+    if (!partial || !line.deductsSaleId)
+      throw new AppError("sale.correction_breakdown_invalid", {});
+    const { sale, corrections } = await readStored(
+      tx,
+      await correctionTargetFor(tx, line.deductsSaleId as SaleId),
+    );
+    const standing = corrections.reduce(
+      (sum, row) => restate(sum, storedFigures(row)),
+      storedFigures(sale),
+    );
+    const [group] = standing.vatBreakdown;
+    if (
+      standing.vatBreakdown.length !== 1 ||
+      compareDecimal(group!.rate, decimal(line.vatRate)) !== 0 ||
+      decimalToCents(group!.base) !== -stringToCents(line.lineTotal) ||
+      decimalToCents(standing.total) !== -stringToCents(line.lineGross!)
+    )
+      throw new AppError("sale.correction_breakdown_invalid", {});
   }
 
   // A correction of the invoice a replacement replaced is not a version of the replacement, which
