@@ -38,8 +38,6 @@ import {
   fakeDriveList,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
-  reviewBackup,
-  reviewRefusalOf,
   typeMasterKey,
   confirmCheckPage,
   fakeFileRestoreApi,
@@ -224,6 +222,17 @@ function cloudRecoveryAction(
     }),
   );
 }
+
+/** The box's answers to a Cloud restore's Review, old-box check and clock steps. */
+function cloudBox() {
+  const { previewCloudRestore, checkRecoverySource, prepareRecovery } = fakeFileRestoreApi();
+  return { previewCloudRestore, checkRecoverySource, prepareRecovery };
+}
+const cloudCheckOf = (el: SetupApp) =>
+  el
+    .shadowRoot!.querySelector("setup-cloud-restore-screen")
+    ?.shadowRoot!.querySelector("setup-recovery-copy")
+    ?.shadowRoot!.querySelector<LitElement>("setup-restore-check") ?? null;
 
 function configurationRequest(el: SetupApp, artifact: File, passphrase: string): void {
   wizard(el).dispatchEvent(
@@ -1354,14 +1363,12 @@ describe("setup-app", () => {
     const [first, second] = root.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(selectCloudRecoveryPoint).toHaveBeenCalledExactlyOnceWith(newest.id, newest.venueId);
     expect(first?.checked).toBe(true);
-    root.querySelector<HTMLInputElement>("[data-test=acknowledge]")!.click();
+    const cloud = (await screenHost(el, "cloud-restore")) as SetupCloudRestoreScreen;
+    await typeMasterKey(cloud, REVIEWED_CREDENTIALS.nodeRecoverySecret);
     second!.click();
     await flush(el);
     const copy = root.querySelector("setup-recovery-copy")!;
-    await copy.updateComplete;
-    expect(copy.shadowRoot!.querySelector("[data-test=preview]")?.hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(root.querySelector("[data-test=review]")!.hasAttribute("disabled")).toBe(true);
     finishSelection({ ...base, selectionNotice: "approve_again" });
     await flush(el);
     expect(first?.checked).toBe(true);
@@ -1369,6 +1376,7 @@ describe("setup-app", () => {
       "The Waitron Cloud sign-in that approved this request no longer authorises it.",
     );
     expect(root.querySelector("setup-recovery-copy")).toBe(copy);
+    expect(cloud.readConfirmation().masterKey).toBe(REVIEWED_CREDENTIALS.nodeRecoverySecret);
     second!.click();
     await flush(el);
     expect(root.querySelector("setup-recovery-copy")).toBeNull();
@@ -1382,7 +1390,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(selectCloudRecoveryPoint).toHaveBeenLastCalledWith(older.id, older.venueId);
     expect(refreshed?.checked).toBe(true);
-    expect(root.querySelector<HTMLInputElement>("[data-test=acknowledge]")!.checked).toBe(false);
+    expect(cloud.readConfirmation().masterKey).toBe("");
     cloudRecoveryAction(el, "status");
     await flush(el);
     expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(4);
@@ -1423,28 +1431,48 @@ describe("setup-app", () => {
     });
     const restoreFromCloud = vi.fn().mockReturnValue(restorePending);
     const el = await mountSetupApp(
-      stubApi({ cloudRecoveryStatus: vi.fn().mockResolvedValue(approved), restoreFromCloud }),
+      stubApi({
+        ...cloudBox(),
+        cloudRecoveryStatus: vi.fn().mockResolvedValue(approved),
+        restoreFromCloud,
+      }),
     );
     goto(el, "cloud-restore");
     await flush(el);
     cloudRecoveryAction(el, "status");
     await flush(el);
     const screen = (await screenHost(el, "cloud-restore")) as SetupCloudRestoreScreen;
-    const checkbox = screen.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event("change"));
+    await typeMasterKey(screen, REVIEWED_CREDENTIALS.nodeRecoverySecret);
     await screen.updateComplete;
-    await reviewBackup(screen);
-    const restore = screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!;
-    restore.click();
-    restore.click();
-    expect(restoreFromCloud).toHaveBeenCalledTimes(1);
-    expect(restoreFromCloud).toHaveBeenCalledWith(
-      pointId,
-      REVIEWED_CREDENTIALS.nodeRecoverySecret,
-      false,
-      REVIEWED_CREDENTIALS,
-    );
+    await confirmCheckPage(screen);
+    cloudCheckOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(restoreFromCloud).toHaveBeenCalled());
+    await flush(el);
+    expect(restoreFromCloud.mock.calls).toEqual([
+      [
+        pointId,
+        REVIEWED_CREDENTIALS.nodeRecoverySecret,
+        false,
+        {
+          recoveryOperation: {
+            binding: {
+              module: "fiscal-verifactu",
+              action: "restore",
+              eventId: expect.any(String),
+              sourceId: RESTORABLE_PREVIEW.sourceId,
+              targetNodeId: RESTORABLE_PREVIEW.nodeId,
+            },
+            input: expect.anything(),
+          },
+          nodeRecoverySecret: REVIEWED_CREDENTIALS.nodeRecoverySecret,
+          recoveryContext: {
+            selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+            oldBoxGone: true,
+            soleRecovery: true,
+          },
+        },
+      ],
+    ]);
     finishRestore({ restoreStaged: true, restarting: true });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
@@ -5526,9 +5554,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
 
   it.each([
     [{ masterKeyId: "13b5f8e1798205df" }, "masterKey"],
-    [{ keyName: "2026-11-02 · QZJV" }, "nodeRecoverySecret"],
+    [{ keyName: "2026-11-02 · QZJV" }, "masterKey"],
   ] as const)(
-    "shows a Cloud key refusal under the field that supplied the key (%j)",
+    "shows a Cloud key refusal under the page's one key field (%j)",
     async (params, field) => {
       const el = await approvedCloudApp({
         restoreFromCloud: vi
@@ -5553,7 +5581,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     },
   );
 
-  it("explains above Restore that a replacement was not confirmed off, marking no Cloud field", async () => {
+  it("explains above Review backup that a replacement was not confirmed off, marking no Cloud field", async () => {
     const el = await approvedCloudApp({
       restoreFromCloud: vi.fn().mockRejectedValue({
         code: "restore.successor_unconfirmed",
@@ -5570,7 +5598,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     );
   });
 
-  it("shows a second Cloud refusal after the first was pressed away by an incomplete Restore", async () => {
+  it("shows a second Cloud refusal after the first was pressed away by an incomplete Review", async () => {
     const unavailable = "Cloud recovery is unavailable.";
     const el = await approvedCloudApp({
       cloudRecoveryStatus: vi
@@ -5582,7 +5610,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     await flush(el);
     const screen = await cloudScreen(el);
     expect(await bottomOf(screen)).toBe(unavailable);
-    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await flush(el);
     expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     cloudRecoveryAction(el, "status");
@@ -5591,7 +5619,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     expect(await bottomOf(screen)).toContain(unavailable);
   });
 
-  it("keeps a Cloud refusal pressed away by an incomplete Restore gone when the language changes", async () => {
+  it("keeps a Cloud refusal pressed away by an incomplete Review gone when the language changes", async () => {
     const before = currentLocale();
     try {
       setLocale("en-GB");
@@ -5606,7 +5634,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       const screen = await cloudScreen(el);
       expect(await bottomOf(screen)).not.toBe("");
       expect(await bottomOf(screen)).not.toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
-      screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+      screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
       await flush(el);
       expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       setLocale("es-ES");
@@ -5641,9 +5669,37 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     pending.resolve({ restoreStaged: true, restarting: true });
   });
 
-  it.each(["server.internal", "restore.stream_source_unchecked", "setup.request_invalid"])(
-    "retains the native Cloud safety confirmations after a deferred %s refusal",
-    async (code) => {
+  /** Types the key and confirms the check page, as the person does, up to the send. */
+  async function sendCloud(el: SetupApp): Promise<SetupCloudRestoreScreen> {
+    const screen = await cloudScreen(el);
+    await typeMasterKey(screen, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await screen.updateComplete;
+    await confirmCheckPage(screen);
+    return screen;
+  }
+  async function cloudBack(
+    el: SetupApp,
+    sent: SetupCloudRestoreScreen,
+  ): Promise<SetupCloudRestoreScreen> {
+    await vi.waitFor(() => {
+      const now = el.shadowRoot!.querySelector("setup-cloud-restore-screen");
+      expect(now).not.toBeNull();
+      expect(now).not.toBe(sent);
+    });
+    return cloudScreen(el);
+  }
+  const inCloudCheck = (el: SetupApp, selector: string) =>
+    cloudCheckOf(el)!.shadowRoot!.querySelector<HTMLInputElement>(selector)!;
+  const cloudTicks = (el: SetupApp) =>
+    ["newer", "off", "alone"].map((id) => inCloudCheck(el, `#restore-before-${id}`).checked);
+
+  it.each([
+    ["server.internal", false],
+    ["restore.stream_source_unchecked", true],
+    ["setup.request_invalid", false],
+  ] as const)(
+    "asks for the native Cloud safety confirmations again after a deferred %s refusal, unless it returns to the check page (%s)",
+    async (code, toCheckPage) => {
       let refuse!: (reason: unknown) => void;
       const restoreFromCloud = vi
         .fn()
@@ -5655,47 +5711,45 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
             }),
         )
         .mockResolvedValueOnce({ restoreStaged: true, restarting: true });
-      const el = await approvedCloudApp({ restoreFromCloud });
-      cloudRecoveryAction(el, "restore", pointId, false);
-      await flush(el);
-      const original = await cloudScreen(el);
-      for (const name of ["acknowledge", "old-box-gone"]) {
-        await userEvent.click(
-          original.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${name}]`)!,
-        );
-      }
-      await reviewBackup(original);
-      await userEvent.click(
-        original.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!,
-      );
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).not.toBeNull(),
-      );
+      const el = await approvedCloudApp({ ...cloudBox(), restoreFromCloud });
+      const first = await sendCloud(el);
+      const second = await cloudBack(el, first);
+      const answerAndRestore = async () => {
+        await vi.waitFor(() => expect(inCloudCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
+        expect(inCloudCheck(el, "[data-test=old-box-gone]").checked).toBe(false);
+        await userEvent.click(inCloudCheck(el, "[data-test=old-box-gone]"));
+        await userEvent.click(inCloudCheck(el, "[data-test=restore]"));
+      };
+      await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
+      expect(cloudTicks(el)).toEqual([true, true, true]);
+      await answerAndRestore();
+      await vi.waitFor(() => expect(restoreFromCloud).toHaveBeenCalledTimes(2));
       refuse({
         code,
         status: 409,
         params: code === "setup.request_invalid" ? { field: "oldBoxGone" } : {},
       });
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("setup-cloud-restore-screen")).not.toBeNull(),
-      );
-      const returned = await cloudScreen(el);
-      for (const name of ["acknowledge", "old-box-gone"]) {
-        expect(
-          returned.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${name}]`)!.checked,
-        ).toBe(true);
+      const returned = await cloudBack(el, second);
+      expect(returned.readConfirmation().masterKey).toBe(REVIEWED_CREDENTIALS.nodeRecoverySecret);
+      if (!toCheckPage) {
+        expect(cloudCheckOf(el)).toBeNull();
+        await userEvent.click(
+          returned.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!,
+        );
       }
-      await reviewBackup(returned);
-      await userEvent.click(
-        returned.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!,
-      );
+      await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
+      expect(cloudTicks(el)).toEqual([toCheckPage, toCheckPage, toCheckPage]);
+      if (!toCheckPage)
+        for (const id of ["newer", "off", "alone"])
+          await userEvent.click(inCloudCheck(el, `#restore-before-${id}`));
+      await answerAndRestore();
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull(),
       );
-      expect(restoreFromCloud.mock.calls).toEqual([
-        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false, REVIEWED_CREDENTIALS],
-        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true, REVIEWED_CREDENTIALS],
-        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true, REVIEWED_CREDENTIALS],
+      expect(restoreFromCloud.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false],
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true],
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true],
       ]);
     },
   );
@@ -5703,41 +5757,18 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
   it.each([false, true])(
     "clears the returned Cloud confirmation after leaving (refresh=%s)",
     async (refresh) => {
-      let refuse!: (reason: unknown) => void;
       const el = await approvedCloudApp({
-        restoreFromCloud: vi.fn().mockImplementation(
-          () =>
-            new Promise((_, reject) => {
-              refuse = reject;
-            }),
-        ),
+        ...cloudBox(),
+        restoreFromCloud: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
       });
-      const original = await cloudScreen(el);
-      await userEvent.click(
-        original.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!,
-      );
-      await reviewBackup(original);
-      await userEvent.click(
-        original.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!,
-      );
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).not.toBeNull(),
-      );
-      refuse({ code: "server.internal", status: 500 });
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("setup-cloud-restore-screen")).not.toBeNull(),
-      );
+      await cloudBack(el, await sendCloud(el));
       if (refresh) {
         cloudRecoveryAction(el, "status");
         await flush(el);
       }
       const retained = await cloudScreen(el);
-      expect(
-        retained.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!.checked,
-      ).toBe(true);
-      await userEvent.click(
-        retained.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!,
-      );
+      expect(retained.readConfirmation().masterKey).toBe(REVIEWED_CREDENTIALS.nodeRecoverySecret);
+      await userEvent.click(retained.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!);
       const warning = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
         "wt-unsaved-changes",
       )!;
@@ -5755,10 +5786,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       goto(el, "cloud-restore");
       await flush(el);
       const returned = await cloudScreen(el);
-      expect(returned.shadowRoot!.querySelector("setup-recovery-copy")!.masterKey).toBe("");
-      expect(
-        returned.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!.checked,
-      ).toBe(false);
+      expect(returned.readConfirmation()).toMatchObject({ masterKey: "", sourceId: undefined });
+      expect(returned.retryConfirmation).toBeUndefined();
+      expect(cloudCheckOf(el)).toBeNull();
     },
   );
 
@@ -5767,6 +5797,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     async (lifetime) => {
       let refuse!: (reason: unknown) => void;
       const el = await approvedCloudApp({
+        ...cloudBox(),
         restoreFromCloud: vi.fn().mockImplementation(
           () =>
             new Promise((_, reject) => {
@@ -5774,14 +5805,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
             }),
         ),
       });
-      const original = await cloudScreen(el);
-      await userEvent.click(
-        original.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!,
-      );
-      await reviewBackup(original);
-      await userEvent.click(
-        original.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!,
-      );
+      await sendCloud(el);
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).not.toBeNull(),
       );
@@ -5792,7 +5816,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         parent.append(el);
       }
       await flush(el);
-      refuse({ code: "server.internal", status: 500 });
+      refuse(live);
       await flush(el);
       expect(
         el.shadowRoot!.querySelector(
@@ -5804,10 +5828,10 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       goto(el, "cloud-restore");
       await flush(el);
       const returned = await cloudScreen(el);
-      expect(returned.shadowRoot!.querySelector("setup-recovery-copy")!.masterKey).toBe("");
-      expect(
-        returned.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!.checked,
-      ).toBe(false);
+      expect(returned.readConfirmation().masterKey).toBe("");
+      expect(returned.retryConfirmation).toBeUndefined();
+      expect(returned.liveSince).toBeUndefined();
+      expect(cloudCheckOf(el)).toBeNull();
       expect(returned.errorMessage).toBeUndefined();
     },
   );
@@ -5824,20 +5848,21 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       .fn()
       .mockRejectedValueOnce(refusal)
       .mockResolvedValueOnce({ restoreStaged: true, restarting: true });
-    const el = await approvedCloudApp({ restoreFromCloud });
-    cloudRecoveryAction(el, "restore", pointId, false);
-    await flush(el);
-    const screen = await cloudScreen(el);
+    const el = await approvedCloudApp({ ...cloudBox(), restoreFromCloud });
+    const screen = await cloudBack(el, await sendCloud(el));
     expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual(expected);
     expect(screen.errorMessage).toBeUndefined();
-    expect(screen.shadowRoot!.querySelector("[data-test=old-box-heading]")).not.toBeNull();
-    cloudRecoveryAction(el, "restore", pointId, true);
-    await flush(el);
-    expect(restoreFromCloud.mock.calls).toEqual([
-      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false, REVIEWED_CREDENTIALS],
-      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true, REVIEWED_CREDENTIALS],
+    await vi.waitFor(() => expect(inCloudCheck(el, "[data-test=old-box-heading]")).not.toBeNull());
+    inCloudCheck(el, "[data-test=old-box-gone]").click();
+    await cloudCheckOf(el)!.updateComplete;
+    inCloudCheck(el, "[data-test=restore]").click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull(),
+    );
+    expect(restoreFromCloud.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false],
+      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true],
     ]);
-    expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
   });
 
   it.each([[{ code: "server.internal", status: 500 }], [undefined]])(
@@ -5914,7 +5939,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
 
   const unavailable = "Cloud recovery is unavailable.";
 
-  it("explains the refused old-box answer under its tick box", async () => {
+  it("explains the refused old-box answer above Review backup after the question was asked", async () => {
     const restoreFromCloud = vi
       .fn()
       .mockRejectedValueOnce(live)
@@ -5930,21 +5955,16 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     await flush(el);
     const screen = await cloudScreen(el);
     await screen.updateComplete;
-    const input = screen.shadowRoot!.querySelector("[data-test=old-box-gone]")!;
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
-      "Your answer about the old box was not accepted.",
-    );
-    expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
+    expect(await bottomOf(screen)).toBe("Your answer about the old box was not accepted.");
+    expect(screen.shadowRoot!.querySelector("[data-test=old-box-gone]")).toBeNull();
     expect(screen.shadowRoot!.textContent).not.toContain(unavailable);
-    const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
+    const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
       disabled: boolean;
     };
     expect(button.disabled).toBe(false);
-    await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
   });
 
-  it("explains the refused old-box answer above Restore when its tick box is absent", async () => {
+  it("explains the refused old-box answer above Review backup when the question was never asked", async () => {
     const el = await approvedCloudApp({
       restoreFromCloud: vi.fn().mockRejectedValue({
         code: "setup.request_invalid",
@@ -5959,7 +5979,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
   });
 
-  it("explains the refused snapshot above Restore when the server names the point", async () => {
+  it("explains the refused snapshot above Review backup when the server names the point", async () => {
     const el = await approvedCloudApp({
       restoreFromCloud: vi.fn().mockRejectedValue({
         code: "setup.request_invalid",
@@ -5974,7 +5994,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
     expect(screen.shadowRoot!.querySelector("p.error[id$='-error']")).toBeNull();
     expect(screen.shadowRoot!.textContent).not.toContain(unavailable);
-    const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
+    const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
       disabled: boolean;
     };
     expect(button.disabled).toBe(false);
@@ -5998,28 +6018,15 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     await flush(el);
     let screen = await cloudScreen(el);
     const sentence = "Your answer about the old box was not accepted.";
-    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(sentence);
-    for (const box of ["acknowledge", "old-box-gone"]) {
-      const input = screen.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${box}]`)!;
-      input.checked = true;
-      input.dispatchEvent(new Event("change"));
-      await screen.updateComplete;
-    }
-    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")).toBeNull();
-    await reviewBackup(screen);
-    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    expect(await bottomOf(screen)).toBe(sentence);
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await flush(el);
-    expect(restoreFromCloud).toHaveBeenLastCalledWith(
-      pointId,
-      REVIEWED_CREDENTIALS.nodeRecoverySecret,
-      true,
-      REVIEWED_CREDENTIALS,
-    );
+    expect(await bottomOf(screen)).toBe("1 field is not valid.");
+    cloudRecoveryAction(el, "restore", pointId, true);
+    await flush(el);
+    expect(restoreFromCloud).toHaveBeenCalledTimes(3);
     screen = await cloudScreen(el);
-    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(sentence);
-    expect(
-      screen.shadowRoot!.querySelector("[data-test=old-box-gone]")!.getAttribute("aria-invalid"),
-    ).toBe("true");
+    expect(await bottomOf(screen)).toBe(sentence);
   });
 
   it("leaves no old-server refusal behind once the server accepts the next Restore", async () => {
@@ -6037,7 +6044,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     await flush(el);
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
-    expect((await cloudScreen(el)).shadowRoot!.querySelector("#old-box-gone-error")).not.toBeNull();
+    expect(await bottomOf(await cloudScreen(el))).toBe(
+      "Your answer about the old box was not accepted.",
+    );
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
@@ -6988,56 +6997,18 @@ describe("a recovery request refused because another setup holds the server", ()
     return { el, host, copy, calls };
   }
 
-  /**
-   * Fills the fiscal module's recovery form and presses Proceed, which stages and prepares. The
-   * form asks for the master key only where the restore screen does not.
-   */
-  async function fillRecoveryHour(copy: LitElement) {
-    await vi.waitFor(() =>
-      expect(copy.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull(),
-    );
-    const allocation = copy.shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")!;
-    await allocation.updateComplete;
-    const entry = allocation.shadowRoot!.querySelector<LitElement>("vf-recovery-hour")!;
-    await entry.updateComplete;
-    if (entry.shadowRoot!.querySelector("wt-master-key-input"))
-      await typeMasterKey(entry, MASTER_KEY.replaceAll(" ", "").toLowerCase());
-    for (const name of [
-      "recovery-old-box-stopped",
-      "recovery-sole-operation",
-      "recovery-details-confirmed",
-    ]) {
-      const box = entry.shadowRoot!.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-      box.checked = true;
-      box.dispatchEvent(new Event("change"));
-    }
-    const proceed = () =>
-      entry.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-test=compare]")!;
-    await vi.waitFor(() => expect(proceed().disabled).toBe(false));
-    proceed().click();
-  }
-
-  /** A backup file's or location's check page, drawn once Review backup answers. */
+  /** The check page, drawn once Review backup answers. */
   const checkOf = (copy: LitElement) =>
     copy.shadowRoot!.querySelector<LitElement>("setup-restore-check");
 
-  /**
-   * Starts a recovery until the `refused` request: a backup file or location presses Review backup,
-   * then Restore backup on its check page; Cloud presses Review backup, then fills the fiscal form
-   * and presses Proceed.
-   */
-  async function pressUntil(source: Source, host: HTMLElement, copy: LitElement, refused: Refused) {
-    if (source !== "cloud") {
-      if (refused === "preview")
-        host.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
-      else await confirmCheckPage(host);
-      return;
-    }
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    if (refused !== "preview") await fillRecoveryHour(copy);
+  /** Presses Review backup, then, unless that is refused, Restore backup on the check page. */
+  async function pressUntil(host: HTMLElement, refused: Refused) {
+    if (refused === "preview")
+      host.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+    else await confirmCheckPage(host);
   }
 
-  /** Confirms a backup file's or location's check page and returns the fiscal module's entry it waits on. */
+  /** Confirms the check page and returns the fiscal module's entry it waits on. */
   async function checkEntry(host: HTMLElement, copy: LitElement) {
     await confirmCheckPage(host);
     await vi.waitFor(() =>
@@ -7050,6 +7021,9 @@ describe("a recovery request refused because another setup holds the server", ()
 
   it("keeps the existing fiscal restore step when changing from Catalan to Valencian", async () => {
     const { copy } = await recoveryApp("cloud", "preparation");
+    // No screen draws this step any more; it is the copy's own without the check page.
+    Object.assign(copy, { checkStep: false });
+    await copy.updateComplete;
     const previous = currentLocale();
     try {
       setLocale("ca-ES");
@@ -7072,26 +7046,6 @@ describe("a recovery request refused because another setup holds the server", ()
     }
   });
 
-  it.each(["cloud"] as const)(
-    "reports only marked fiscal recovery fields in the %s Restore footer",
-    async (source) => {
-      const { host, copy } = await recoveryApp(source, "preparation");
-      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-      const entry = () =>
-        copy
-          .shadowRoot!.querySelector("setup-recovery-allocation")
-          ?.shadowRoot?.querySelector("vf-recovery-hour");
-      await vi.waitFor(() => expect(entry()).toBeTruthy());
-      await entry()!.updateComplete;
-      expect(await bottomOf(host)).toBe("");
-      expect(entry()!.readCredentials()).toBeNull();
-      await entry()!.updateComplete;
-      expect(entry()!.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-      expect(await bottomOf(host)).toBe("3 fields are not valid.");
-      expect(entry()!.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
-    },
-  );
-
   it.each([
     ["archive", ["https://192.168.10.10", "https://10.0.0.5"], "https://192.168.10.10"],
     ["bucket", ["https://192.168.10.10"], "https://192.168.10.10"],
@@ -7108,26 +7062,9 @@ describe("a recovery request refused because another setup holds the server", ()
       // The check page's entry starts preparing at once; an answer that never comes keeps it on screen.
       const { host, copy } = await recoveryApp(source, "preparation", undefined, {
         getDiscovery,
-        ...(source !== "cloud" ? { prepareRecovery: vi.fn(() => new Promise(() => {})) } : {}),
+        prepareRecovery: vi.fn(() => new Promise(() => {})),
       });
-      if (source !== "cloud") {
-        expect((await checkEntry(host, copy)).context.boxAddress).toBe(address);
-        return;
-      }
-      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-      await vi.waitFor(() =>
-        expect(
-          copy
-            .shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")
-            ?.shadowRoot?.querySelector("vf-recovery-hour"),
-        ).toBeTruthy(),
-      );
-      const entry = copy
-        .shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")!
-        .shadowRoot!.querySelector<LitElement & { context: { boxAddress?: string } }>(
-          "vf-recovery-hour",
-        )!;
-      expect(entry.context.boxAddress).toBe(address);
+      expect((await checkEntry(host, copy)).context.boxAddress).toBe(address);
     },
   );
   it.each([
@@ -7143,9 +7080,9 @@ describe("a recovery request refused because another setup holds the server", ()
     async (source, refused) => {
       for (const locale of ["en-GB", "es-ES"]) {
         try {
-          const { el, host, copy, calls } = await recoveryApp(source, refused);
+          const { el, host, calls } = await recoveryApp(source, refused);
           setLocale(locale);
-          await pressUntil(source, host, copy, refused);
+          await pressUntil(host, refused);
           const route =
             refused === "preview"
               ? "/preview"
@@ -7179,11 +7116,7 @@ describe("a recovery request refused because another setup holds the server", ()
       ...(node.localName === "wt-master-key-input" ? [node] : []),
       ...(node.shadowRoot ? keyFields(node.shadowRoot) : []),
     ]);
-  const fiscalEntry = (copy: LitElement) =>
-    copy
-      .shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")!
-      .shadowRoot!.querySelector<LitElement>("vf-recovery-hour")!;
-  it.each(["archive", "bucket"] as const)(
+  it.each(["archive", "bucket", "cloud"] as const)(
     "a filing backup's %s restore asks for the master key once, on the page before, and the check page sends that key as nodeRecoverySecret",
     async (source) => {
       const prepareRecovery = vi.fn().mockRejectedValue({ code: "server.internal" });
@@ -7200,28 +7133,12 @@ describe("a recovery request refused because another setup holds the server", ()
       await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
       expect(entry.shadowRoot!.querySelectorAll("wt-master-key-input")).toHaveLength(0);
       expect(keyFields(host.shadowRoot!)).toEqual([]);
-      for (const [, request] of prepareRecovery.mock.calls)
+      for (const [preparedSource, request] of prepareRecovery.mock.calls) {
+        if (source !== "archive") expect(preparedSource).toMatchObject({ masterKey: MASTER_KEY });
         expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
+      }
     },
   );
-  it("a filing backup's cloud restore asks for the master key once, and the fiscal form sends that key as nodeRecoverySecret", async () => {
-    const prepareRecovery = vi.fn().mockRejectedValue({ code: "server.internal" });
-    const { host, copy } = await recoveryApp("cloud", "preparation", "server.internal", {
-      prepareRecovery,
-    });
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await fillRecoveryHour(copy);
-    await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
-    const entryFields = fiscalEntry(copy).shadowRoot!.querySelectorAll("wt-master-key-input");
-    expect(entryFields).toHaveLength(0);
-    expect(keyFields(host.shadowRoot!)).toEqual([
-      host.shadowRoot!.querySelector("[data-test=master-key]"),
-    ]);
-    for (const [preparedSource, request] of prepareRecovery.mock.calls) {
-      expect(preparedSource).toMatchObject({ masterKey: MASTER_KEY });
-      expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
-    }
-  });
   it.each([
     [
       "en-GB",
@@ -7417,18 +7334,13 @@ describe("a recovery request refused because another setup holds the server", ()
   ] as const)(
     "a %s recovery whose %s request is refused for another reason keeps the screen and its words",
     async (source, refused, words) => {
-      const { el, host, copy, calls } = await recoveryApp(source, refused, "server.internal");
-      await pressUntil(source, host, copy, refused);
+      const { el, host, calls } = await recoveryApp(source, refused, "server.internal");
+      await pressUntil(host, refused);
       const errors = (root: ParentNode): string[] =>
         [...root.querySelectorAll("*")].flatMap((node) => [
           ...(node.shadowRoot ? errors(node.shadowRoot) : []),
           ...(node.localName === "wt-form-actions"
             ? [(node as HTMLElement & { error: string }).error]
-            : []),
-          // A backup file's page draws Review's refusal above its own Review backup.
-          ...(node.localName === "setup-recovery-copy" &&
-          node.shadowRoot!.querySelector("[data-test=preview]")
-            ? [reviewRefusalOf(node as HTMLElement)]
             : []),
         ]);
       await vi.waitFor(() => expect(errors(host.shadowRoot!)).toContain(words));
@@ -7448,25 +7360,6 @@ describe("a recovery request refused because another setup holds the server", ()
     },
   );
 });
-
-it.each(["setup-cloud-restore-screen"])(
-  "%s warns that restoring replaces the server's existing database",
-  async (tag) => {
-    setLocale("en-GB");
-    const screen = document.createElement(tag) as LitElement;
-    const host = document.createElement("div");
-    applyTokens(host);
-    mounted.push(host);
-    document.body.appendChild(host);
-    host.appendChild(screen);
-    await screen.updateComplete;
-    expect(
-      [...screen.shadowRoot!.querySelectorAll("p")].some(
-        (p) => p.textContent?.trim() === "Restoring replaces the database already on this box.",
-      ),
-    ).toBe(true);
-  },
-);
 
 describe("a finish refused while a clock step's note is unsaved", () => {
   const unsaved = { code: "setup.clock_step_unsaved", params: {}, status: 500 };

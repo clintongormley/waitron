@@ -38,7 +38,7 @@ const q = <T extends HTMLElement>(el: SetupRestoreScreen, selector: string): T |
 const BACKUP = driveChoice(DRIVE_BACKUP);
 const OTHER = driveChoice(OLDER_DRIVE_BACKUP);
 
-/** A whole master key, as the field prints it; the recovery details `reviewBackup` enters use it too. */
+/** A whole master key, as the field prints it. */
 const KEY = REVIEWED_CREDENTIALS.nodeRecoverySecret;
 const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(3));
 

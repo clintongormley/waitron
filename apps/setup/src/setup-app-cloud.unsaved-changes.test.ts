@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { LitElement } from "lit";
 import { leaveCoordinatorFor } from "@waitron/ui";
 import { SetupApp, type Screen } from "./setup-app.js";
 import type { CloudRecoveryView, SetupApi } from "./api/client.js";
@@ -6,9 +7,11 @@ import type { SetupCloudRestoreScreen } from "./screens/cloud-restore-screen.js"
 import type { WtUnsavedChanges } from "@waitron/ui/src/components/wt-unsaved-changes.js";
 import {
   cleanupWidgets,
+  confirmCheckPage,
+  fakeFileRestoreApi,
   mountWidget,
   REVIEWED_CREDENTIALS,
-  reviewBackup,
+  typeMasterKey,
 } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 
@@ -43,7 +46,11 @@ function unload() {
   return event.defaultPrevented;
 }
 async function mount() {
+  const { previewCloudRestore, checkRecoverySource, prepareRecovery } = fakeFileRestoreApi();
   const api = {
+    previewCloudRestore,
+    checkRecoverySource,
+    prepareRecovery,
     firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
     firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
     getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),
@@ -96,16 +103,9 @@ async function settle() {
 }
 
 describe("setup Cloud restore leave lifecycle", () => {
-  it("safety acknowledgements leave directly while retaining the root draft", async () => {
+  it("the approved Cloud page leaves directly while retaining the root draft", async () => {
     const { el, form } = await mount();
     await load(el, form);
-    Object.assign(form, { liveUnknown: true });
-    await form.updateComplete;
-    for (const name of ["acknowledge", "old-box-gone"]) {
-      const input = q<HTMLInputElement>(form, `[data-test=${name}]`);
-      input.checked = true;
-      input.dispatchEvent(new Event("change"));
-    }
     expect(unload()).toBe(false);
     form.dispatchEvent(
       new CustomEvent("setup-patch", {
@@ -133,21 +133,34 @@ describe("setup Cloud restore leave lifecycle", () => {
       .toBe(t("shell.restore.archive_resource_limit"));
     expect(screen(el)).toBe("cloud-restore");
   });
-  it("acknowledged Restore submits directly and leaves no child warning", async () => {
+  it("ticks on the check page ask before leaving, and a typed key does on the page before", async () => {
+    const { el, form } = await mount();
+    await load(el, form);
+    await typeMasterKey(form, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await form.updateComplete;
+    expect(unload()).toBe(true);
+    q(form, "[data-test=review]").click();
+    const check = () =>
+      q(form, "setup-recovery-copy").shadowRoot!.querySelector<LitElement>("setup-restore-check");
+    await expect.poll(check).not.toBeNull();
+    await check()!.updateComplete;
+    const tick = check()!.shadowRoot!.querySelector<HTMLInputElement>("#restore-before-newer")!;
+    tick.click();
+    await check()!.updateComplete;
+    expect(unload()).toBe(true);
+  });
+  it("a confirmed check submits directly and leaves no child warning", async () => {
     const { el, form, api } = await mount();
     await load(el, form);
-    const ack = q<HTMLInputElement>(form, "[data-test=acknowledge]");
-    ack.checked = true;
-    ack.dispatchEvent(new Event("change"));
+    await typeMasterKey(form, REVIEWED_CREDENTIALS.nodeRecoverySecret);
     await form.updateComplete;
-    await reviewBackup(form);
-    q(form, "[data-test=restore]").click();
+    await confirmCheckPage(form);
     await expect.poll(() => screen(el)).toBe("done");
     expect(api.restoreFromCloud).toHaveBeenCalledExactlyOnceWith(
       "f553b743-a56e-4c2d-9b15-11ae89130500",
       REVIEWED_CREDENTIALS.nodeRecoverySecret,
       false,
-      REVIEWED_CREDENTIALS,
+      expect.objectContaining({ nodeRecoverySecret: REVIEWED_CREDENTIALS.nodeRecoverySecret }),
     );
     expect(unload()).toBe(false);
     expect(warning(el).open).toBe(false);

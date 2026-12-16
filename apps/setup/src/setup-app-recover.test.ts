@@ -4,6 +4,7 @@ import type { LitElement } from "lit";
 import type { LeaveController, WtButton, WtChoiceRow, WtMasterKeyInput } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
+import type { SetupCloudRestoreScreen } from "./screens/cloud-restore-screen.js";
 import type { SetupRestoreBucketScreen } from "./screens/restore-bucket-screen.js";
 import type { SetupRestoreCheck } from "./screens/restore-check.js";
 import type { SetupApp } from "./setup-app.js";
@@ -1378,4 +1379,264 @@ it("an old-box answer given before Review outlives a send refused for another re
   expect(bucketSends(api).map(({ oldBoxGone }) => oldBoxGone)).toEqual([true, true]);
   for (const [body] of api.restoreFromBucket.mock.calls)
     expect(body).not.toHaveProperty("answered");
+});
+
+const CLOUD_VIEW = {
+  requestId: "be9c200d-d6ae-4dad-8895-e5eb50fa8ea3",
+  code: "12345678",
+  openCloudUrl: "https://cloud.example.test/recover",
+  expiresAt: "2026-12-13T22:10:00.000Z",
+  state: "approved" as const,
+  point: {
+    id: "e8722eb0-3f02-4f35-920b-9b5f6bfb05e8",
+    venueId: "fe78bc70-b66f-4b2f-970d-7acbd3739977",
+    capturedAt: "2026-12-12T10:00:00.000Z",
+    modules: { core: 1 },
+  },
+};
+const cloudScreen = (app: SetupApp) =>
+  app.shadowRoot!.querySelector<SetupCloudRestoreScreen>("setup-cloud-restore-screen");
+const cloudCheck = (app: SetupApp) =>
+  cloudScreen(app)
+    ?.shadowRoot!.querySelector("setup-recovery-copy")
+    ?.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check") ?? null;
+/** The shell on the Cloud page, its copy approved and key typed, the fake box answering it. */
+async function mountCloudRestore() {
+  const box = fakeFileRestoreApi();
+  const api = Object.assign(box.api, {
+    firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
+    firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
+    getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),
+    getStatus: vi.fn().mockResolvedValue({ environment: "preproduction", needs: ["venue"] }),
+    cloudRecoveryStatus: vi.fn().mockResolvedValue(CLOUD_VIEW),
+    restoreFromCloud: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
+  });
+  const { el: app } = await mountWidget<SetupApp>("setup-app", { api });
+  await vi.waitFor(() => expect((app as unknown as { screen: string }).screen).toBe("mode"));
+  Object.assign(app, { screen: "cloud-restore", cloudRecoveryView: structuredClone(CLOUD_VIEW) });
+  await app.updateComplete;
+  const form = cloudScreen(app)!;
+  await form.updateComplete;
+  await typeMasterKey(form, FILE_KEY);
+  await form.updateComplete;
+  return { app, form, api };
+}
+/** The check page a refused send came back to, once drawn in a new screen. */
+async function returnedCloudCheck(
+  app: SetupApp,
+  form: SetupCloudRestoreScreen,
+): Promise<SetupRestoreCheck> {
+  await expect.poll(() => cloudCheck(app) !== null && cloudScreen(app) !== form).toBe(true);
+  const check = cloudCheck(app)!;
+  await check.updateComplete;
+  return check;
+}
+/** The page before a refused send came back to, having reviewed nothing by itself. */
+async function returnedCloudPage(
+  app: SetupApp,
+  form: SetupCloudRestoreScreen,
+): Promise<SetupCloudRestoreScreen> {
+  await expect.poll(() => cloudScreen(app) !== null && cloudScreen(app) !== form).toBe(true);
+  const returned = cloudScreen(app)!;
+  await returned.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(cloudCheck(app)).toBeNull();
+  return returned;
+}
+interface CloudSend {
+  nodeRecoverySecret: string;
+  recoveryContext: { oldBoxGone: boolean; successorGone?: boolean };
+  recoveryOperation: { binding: { eventId: string } };
+}
+const cloudCredentials = (api: { restoreFromCloud: ReturnType<typeof vi.fn> }) =>
+  api.restoreFromCloud.mock.calls.map(([, , , credentials]) => credentials as CloudSend);
+const cloudKeyError = (page: SetupCloudRestoreScreen) =>
+  page.shadowRoot!.querySelector<WtMasterKeyInput>("[data-test=master-key]")!.error;
+
+it.each([
+  [
+    "the old box wrote meanwhile",
+    { code: "restore.stream_source_live", params: { lastChangeAt: "2026-12-12T20:14:00.000Z" } },
+  ],
+  [
+    "whether the old box writes could not be checked",
+    { code: "restore.stream_source_unchecked", params: { reason: "clock" } },
+  ],
+])(
+  "a Cloud send refused because %s returns to the check page with the question",
+  async (_, refusal) => {
+    const { app, form, api } = await mountCloudRestore();
+    api.restoreFromCloud.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    const check = await returnedCloudCheck(app, form);
+    expect(api.previewCloudRestore.mock.calls).toEqual([
+      [CLOUD_VIEW.point.id, FILE_KEY],
+      [CLOUD_VIEW.point.id, FILE_KEY],
+    ]);
+    expect(checkTicks(check)).toEqual([true, true, true]);
+    expect(await checkBottom(check)).toBe("");
+    const heading = inPage(check, "old-box-heading");
+    expect(heading).not.toBeNull();
+    await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(check.shadowRoot!.activeElement).toBe(heading);
+    expect(inPage<HTMLInputElement>(check, "old-box-gone")!.checked).toBe(false);
+    inPage(check, "restore")!.click();
+    await check.updateComplete;
+    expect(await checkBottom(check)).toBe("1 field is not valid.");
+    expect(api.restoreFromCloud).toHaveBeenCalledOnce();
+
+    inPage(check, "old-box-gone")!.click();
+    await check.updateComplete;
+    inPage(check, "restore")!.click();
+    await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
+    expect(api.restoreFromCloud.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [CLOUD_VIEW.point.id, FILE_KEY, false],
+      [CLOUD_VIEW.point.id, FILE_KEY, true],
+    ]);
+    const [first, second] = cloudCredentials(api);
+    expect([first!.recoveryContext.oldBoxGone, second!.recoveryContext.oldBoxGone]).toEqual([
+      true,
+      true,
+    ]);
+    expect(second!.recoveryOperation.binding.eventId).not.toBe(
+      first!.recoveryOperation.binding.eventId,
+    );
+    await expect
+      .poll(() => app.shadowRoot!.querySelector("[data-test=screen-done]"))
+      .not.toBeNull();
+  },
+);
+
+it("a Cloud send refused because a replacement was not confirmed off returns to the check page with its question", async () => {
+  const { app, form, api } = await mountCloudRestore();
+  api.restoreFromCloud.mockRejectedValueOnce({
+    code: "restore.successor_unconfirmed",
+    params: { successorNodeId: null },
+  });
+  await confirmCheckPage(form);
+  api.previewCloudRestore.mockImplementation(async () =>
+    structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
+  );
+  const check = await returnedCloudCheck(app, form);
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(await checkBottom(check)).toBe(
+    "The replacement box is not confirmed as switched off for good.",
+  );
+  await expect.poll(() => check.shadowRoot!.activeElement).toBe(inPage(check, "successor-heading"));
+  inPage(check, "successor-gone")!.click();
+  await check.updateComplete;
+  inPage(check, "restore")!.click();
+  await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
+  expect(cloudCredentials(api)[1]!.recoveryContext.successorGone).toBe(true);
+  expect(api.restoreFromCloud.mock.calls[1]![2]).toBe(false);
+});
+
+it.each([
+  { code: "sif.allocation_invalid", params: { reason: "clock_stale" } },
+  { code: "setup.request_invalid", params: { field: "recoveryOperation" } },
+])("a Cloud send refused with %o returns to the check page with its words", async (refusal) => {
+  const { app, form, api } = await mountCloudRestore();
+  api.restoreFromCloud.mockRejectedValueOnce(refusal);
+  await confirmCheckPage(form);
+  const check = await returnedCloudCheck(app, form);
+  expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(inPage(check, "old-box-heading")).toBeNull();
+  inPage(check, "restore")!.click();
+  await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
+});
+
+it("a Cloud send refused because the old box wrote, its copy then another, opens that copy with no ticks", async () => {
+  const { app, form, api } = await mountCloudRestore();
+  api.restoreFromCloud.mockRejectedValueOnce({
+    code: "restore.stream_source_live",
+    params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
+  });
+  await confirmCheckPage(form);
+  api.previewCloudRestore.mockImplementation(async () =>
+    structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
+  );
+  const check = await returnedCloudCheck(app, form);
+  expect(checkTicks(check)).toEqual([false, false, false]);
+  expect(inPage(check, "old-box-heading")).toBeNull();
+  expect(await checkBottom(check)).toBe("The backup file changed after you reviewed it.");
+});
+
+it.each([
+  [
+    "the key that opens the copy",
+    { code: "promotion.break_glass_invalid", params: { masterKeyId: "13b5f8e1798205df" } },
+    () => say("restore.check.master_key"),
+  ],
+  [
+    "the copy's current key",
+    { code: "promotion.break_glass_invalid", params: { keyName: NAMED_KEY } },
+    () => masterKeyFieldWords().wrongKey(NAMED_KEY),
+  ],
+  [
+    "the field it sent",
+    { code: "setup.request_invalid", params: { field: "nodeRecoverySecret" } },
+    () => say("restore.check.master_key"),
+  ],
+])(
+  "a Cloud send refusing %s goes back to the page before with the master key marked",
+  async (_, refusal, line) => {
+    const { app, form, api } = await mountCloudRestore();
+    api.restoreFromCloud.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    const returned = await returnedCloudPage(app, form);
+    expect(cloudKeyError(returned)).toBe(line());
+    expect(await pageBottom(returned)).toBe("1 field is not valid.");
+    expect(returned.shadowRoot!.activeElement).toBe(
+      returned.shadowRoot!.querySelector("[data-test=master-key]"),
+    );
+    expect(returned.readConfirmation().masterKey).toBe(FILE_KEY);
+    expect(api.previewCloudRestore).toHaveBeenCalledOnce();
+  },
+);
+
+it.each([
+  [{ code: "restore.copy_changed" }, "shell.restore.copy_changed"],
+  [{ code: "backup.archive_invalid" }, "shell.cloud.unopenable"],
+  [{ code: "server.internal" }, "shell.cloud.restore_unavailable"],
+  [
+    { code: "setup.request_invalid", params: { field: "oldBoxGone" } },
+    "cloud_restore.check.old_box",
+  ],
+] as const)(
+  "a Cloud send refused with %o goes back to the page before with its words",
+  async (refusal, key) => {
+    const { app, form, api } = await mountCloudRestore();
+    api.restoreFromCloud.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    const returned = await returnedCloudPage(app, form);
+    expect(await pageBottom(returned)).toBe(say(key));
+    expect(cloudKeyError(returned)).toBe("");
+    expect(api.previewCloudRestore).toHaveBeenCalledOnce();
+  },
+);
+
+it("a second Cloud send refused for another reason, the old-box question answered, goes back to the page before", async () => {
+  const { app, form, api } = await mountCloudRestore();
+  api.restoreFromCloud.mockRejectedValueOnce({
+    code: "restore.stream_source_live",
+    params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
+  });
+  await confirmCheckPage(form);
+  const check = await returnedCloudCheck(app, form);
+  const second = cloudScreen(app)!;
+  api.restoreFromCloud.mockRejectedValueOnce({ code: "server.internal" });
+  inPage(check, "old-box-gone")!.click();
+  await check.updateComplete;
+  inPage(check, "restore")!.click();
+  const returned = await returnedCloudPage(app, second);
+  expect(await pageBottom(returned)).toBe(say("shell.cloud.restore_unavailable"));
+  expect(api.previewCloudRestore).toHaveBeenCalledTimes(2);
+  returned.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+  await expect.poll(() => cloudCheck(app)).not.toBeNull();
+  await cloudCheck(app)!.updateComplete;
+  expect(checkTicks(cloudCheck(app)!)).toEqual([false, false, false]);
+  expect(inPage(cloudCheck(app)!, "old-box-heading")).not.toBeNull();
+  expect(inPage<HTMLInputElement>(cloudCheck(app)!, "old-box-gone")!.checked).toBe(false);
 });

@@ -21,6 +21,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
+import { dispatchSetupGoto } from "../events.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
@@ -460,6 +461,8 @@ export class SetupRestoreCheck extends LitElement {
   }
 
   #cannotRestore(preview: RecoveryBackupPreview): TemplateResult {
+    // Cloud's approved copy is fixed, so its page before has no other backup to choose.
+    const cloud = this.source === "cloud";
     const reason =
       preview.fiscalSelection && !preview.nodeRecoveryKeyName
         ? "restore.preview_no_master_key"
@@ -469,8 +472,11 @@ export class SetupRestoreCheck extends LitElement {
       <div class="cannot-foot">
         ${redLine(t(reason), { test: "cannot-reason" })}
         <wt-form-actions>
-          <wt-button variant="primary" data-test="another" @click=${() => this.#back()}
-            >${this.source === "cloud" ? t("cloud_restore.back") : t("restore.cannot.another")}</wt-button
+          <wt-button
+            variant="primary"
+            data-test="another"
+            @click=${() => (cloud ? dispatchSetupGoto(this, "restore") : this.#back())}
+            >${t(cloud ? "restore.cannot.back_to_file" : "restore.cannot.another")}</wt-button
           >
         </wt-form-actions>
       </div>`;

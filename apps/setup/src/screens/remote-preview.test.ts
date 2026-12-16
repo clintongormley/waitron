@@ -49,17 +49,12 @@ const approved = {
 type Screen = SetupRestoreBucketScreen | SetupCloudRestoreScreen;
 const child = (screen: Screen) =>
   screen.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
-/** Presses Review backup: the location page's own button, or the one in Cloud's copy. */
 const click = (screen: Screen) =>
-  (
-    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]") ??
-    child(screen).shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!
-  ).click();
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
 const checkPage = (screen: Screen) =>
   child(screen).shadowRoot!.querySelector<LitElement>("setup-restore-check");
-/** What the review drew: in Cloud's copy, or on the location's check page. */
-const shown = (screen: Screen) =>
-  `${child(screen).shadowRoot!.textContent} ${checkPage(screen)?.shadowRoot!.textContent ?? ""}`;
+/** What the review drew. */
+const shown = (screen: Screen) => checkPage(screen)?.shadowRoot!.textContent ?? "";
 async function backFromCheckPage(screen: Screen) {
   checkPage(screen)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
   await vi.waitFor(() =>
@@ -133,10 +128,8 @@ it.each(["bucket", "cloud"])("refuses a %s copy that holds no master key", async
     expect(shown(el)).toContain("This backup holds no master key, so it cannot be restored."),
   );
   expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
-  // A location's refusal takes the page's place; Cloud's stays beside its review button.
-  expect(checkPage(el) !== null).toBe(kind === "bucket");
-  expect(checkPage(el)?.shadowRoot!.querySelector("[data-test=restore]") ?? null).toBeNull();
-  expect(checkPage(el)?.shadowRoot!.querySelector("input[type=checkbox]") ?? null).toBeNull();
+  expect(checkPage(el)!.shadowRoot!.querySelector("[data-test=restore]")).toBeNull();
+  expect(checkPage(el)!.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
 });
 it.each(["bucket-folder", "cloud-point", "cloud-request"])(
   "drops a late preview when %s changes",

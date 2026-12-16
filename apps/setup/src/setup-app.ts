@@ -82,7 +82,7 @@ import type {
   KeptRestoreRequest,
   RestoreRequestDetail,
 } from "./events.js";
-import type { CloudField, CloudRestoreConfirmation } from "./screens/cloud-restore-screen.js";
+import type { CloudField, CloudRestoreRetry } from "./screens/cloud-restore-screen.js";
 import type { BucketField } from "./screens/restore-bucket-screen.js";
 import type { RestoreField } from "./screens/restore-screen.js";
 import type { ResetScreenOutcome } from "./screens/reset-screen.js";
@@ -542,10 +542,16 @@ const BUCKET_FIELD_PATHS: Record<string, BucketField> = {
   oldBoxGone: "oldBoxGone",
 };
 
+/** The Cloud page asks for one master key, so a refusal of either key is about it. */
+const CLOUD_FIELD_CODES: Record<string, CloudField> = {
+  "promotion.break_glass_invalid": "masterKey",
+  "sif.allocation_invalid": "recoveryOperation",
+};
+
 const CLOUD_FIELD_PATHS: Record<string, CloudField> = {
   masterKey: "masterKey",
   recoveryOperation: "recoveryOperation",
-  nodeRecoverySecret: "nodeRecoverySecret",
+  nodeRecoverySecret: "masterKey",
   oldBoxGone: "oldBoxGone",
 };
 
@@ -569,12 +575,9 @@ const BUCKET_FIELD_CHECKS: Record<BucketField, StringKey> = {
   oldBoxGone: "restore_bucket.check.old_box",
 };
 
-/** Keyed by the field the refusal names; `pointId` is not a field the screen shows. */
-const CLOUD_FIELD_CHECKS: Record<CloudField | "pointId", StringKey> = {
+const CLOUD_FIELD_CHECKS: Record<CloudField, StringKey> = {
   masterKey: "restore.check.master_key",
   recoveryOperation: "restore.allocation_invalid",
-  nodeRecoverySecret: "restore.allocation_key_missing",
-  pointId: "cloud_restore.check.point",
   oldBoxGone: "cloud_restore.check.old_box",
 };
 
@@ -608,12 +611,6 @@ const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   "setup.request_invalid": "shell.bucket.request_invalid",
 };
 
-/**
- * Cloud restore refusals that pressing Restore again cannot fix. The recovery key comes from the
- * Cloud grant, not from the owner, and the environment is always preproduction
- * (`createCloudRecoveryClient`, apps/server/src/cloud-recovery.ts), so the owner can correct
- * neither here.
- */
 const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
   "restore.archive_resource_limit": "shell.restore.archive_resource_limit",
   ...FIRST_SETUP_ERROR_MESSAGES,
@@ -626,6 +623,8 @@ const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
   "backup.archive_invalid": "shell.cloud.unopenable",
   "backup.archive_key_invalid": "shell.cloud.unopenable",
   "restore.environment_mismatch": "shell.cloud.environment_mismatch",
+  "restore.copy_changed": "shell.restore.copy_changed",
+  "setup.request_invalid": "shell.cloud.request_invalid",
 };
 
 function describeBucketRefusal(
@@ -1261,7 +1260,7 @@ export class SetupApp extends LitElement {
   @state() private cloudRecoveryError?: Message;
   @state() private cloudInvalidField?: CloudField;
   @state() private cloudRecoveryBusy = false;
-  @state() private cloudRetryConfirmation?: CloudRestoreConfirmation;
+  @state() private cloudRetryConfirmation?: CloudRestoreRetry;
   #cloudRecoveryAttempt = 0;
   /** Set from `restore.stream_source_live`/`restore.stream_source_unchecked` on the Cloud path. */
   @state() private cloudLiveSince?: string;
@@ -2573,6 +2572,7 @@ export class SetupApp extends LitElement {
     this.cloudRecoveryError = undefined;
     this.cloudInvalidField = undefined;
     this.cloudRetryConfirmation = undefined;
+    this.restoreSuccessorRefused = false;
     try {
       const detail = event.detail;
       if (detail.action === "restore") {
@@ -2653,35 +2653,34 @@ export class SetupApp extends LitElement {
           this.#endAtReload(held);
           return;
         }
-        if (phase === "provisioning") this.cloudRetryConfirmation = confirmation;
-        if (code === "restore.stream_source_live" && typeof params?.lastChangeAt === "string") {
-          this.cloudLiveSince = params.lastChangeAt;
-          this.cloudLiveUnknown = false;
-        } else if (
-          code === "restore.stream_source_live" ||
-          code === "restore.stream_source_unchecked"
-        ) {
-          this.cloudLiveSince = undefined;
-          this.cloudLiveUnknown = true;
-        } else if (code === "promotion.break_glass_invalid") {
-          const field = params?.masterKeyId === undefined ? "nodeRecoverySecret" : "masterKey";
+        const live = oldBoxLiveAnswer(error);
+        const field = refusedField(code, params, CLOUD_FIELD_CODES, CLOUD_FIELD_PATHS);
+        this.restoreSuccessorRefused = code === "restore.successor_unconfirmed";
+        if (phase === "provisioning" && confirmation)
+          this.cloudRetryConfirmation = {
+            ...confirmation,
+            reviewAgain:
+              live !== undefined || this.restoreSuccessorRefused || field === "recoveryOperation",
+          };
+        if (live !== undefined) {
+          this.cloudLiveSince = live.liveSince;
+          this.cloudLiveUnknown = live.liveUnknown;
+        } else {
           this.cloudInvalidField = field;
           this.cloudRecoveryError =
-            keyNamedInRefusal(code, params) ?? say(CLOUD_FIELD_CHECKS[field]);
-        } else if (code === "setup.request_invalid") {
-          this.cloudInvalidField = refusedField(code, params, {}, CLOUD_FIELD_PATHS);
-          this.cloudRecoveryError = say(
-            refusedField(code, params, {}, CLOUD_FIELD_CHECKS) ?? "shell.cloud.request_invalid",
-          );
-        } else {
-          this.cloudRecoveryError = say(
-            manifestRefusalKey(code, params) ??
-              finishRefusalKey(error, "shell.clock_step_unsaved") ??
-              (typeof code === "string" ? CLOUD_ERROR_MESSAGES[code] : undefined) ??
-              (event.detail.action === "restore"
-                ? "shell.cloud.restore_unavailable"
-                : "shell.cloud.unavailable"),
-          );
+            keyNamedInRefusal(code, params) ??
+            say(
+              (field === undefined ? undefined : CLOUD_FIELD_CHECKS[field]) ??
+                (code === "setup.request_invalid" && params?.field === "pointId"
+                  ? "cloud_restore.check.point"
+                  : undefined) ??
+                manifestRefusalKey(code, params) ??
+                finishRefusalKey(error, "shell.clock_step_unsaved") ??
+                (typeof code === "string" ? CLOUD_ERROR_MESSAGES[code] : undefined) ??
+                (event.detail.action === "restore"
+                  ? "shell.cloud.restore_unavailable"
+                  : "shell.cloud.unavailable"),
+            );
         }
         this.screen = "cloud-restore";
       }
@@ -3283,6 +3282,7 @@ export class SetupApp extends LitElement {
           .busy=${this.cloudRecoveryBusy}
           .liveSince=${this.cloudLiveSince}
           .liveUnknown=${this.cloudLiveUnknown}
+          .successorRefused=${this.restoreSuccessorRefused}
         ></setup-cloud-restore-screen>`;
       case "cloud-sign-in":
         return html`<setup-cloud-sign-in-screen

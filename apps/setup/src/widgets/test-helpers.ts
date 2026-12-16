@@ -201,7 +201,7 @@ export async function expectNoA11yViolations(context: Element): Promise<void> {
   expect(colourReadings, colourReadings.join("\n\n")).toEqual([]);
 }
 
-/** What Review backup answers in `reviewBackup`, and the recovery details it then enters. */
+/** A reviewed backup, and the recovery details a pasted record for it holds. */
 export const REVIEWED_PREVIEW = {
   sourceId: "reviewed-copy",
   createdAt: "2026-10-01T08:00:00.000Z",
@@ -253,49 +253,6 @@ export const REVIEWED_CREDENTIALS = {
 
 type Updating = HTMLElement & { updateComplete: Promise<unknown> };
 
-/**
- * Presses the restore screen's Review backup, then enters the recovery details it asks for, so a
- * later Restore sends `REVIEWED_CREDENTIALS`. The screen's own fields must already let Review run.
- * Review is answered with `preview` by replacing the preview reads on the screen's `api`; its other
- * requests are left alone. The record entered names `preview`'s copy and node.
- */
-export async function reviewBackup(
-  screen: HTMLElement,
-  preview: { sourceId: string; nodeId: string } = REVIEWED_PREVIEW,
-): Promise<void> {
-  const copy = () => screen.shadowRoot!.querySelector("setup-recovery-copy")!;
-  if (screen.localName === "setup-cloud-restore-screen" && copy().masterKey === "") {
-    await typeMasterKey(screen, REVIEWED_CREDENTIALS.nodeRecoverySecret);
-    await (screen as Updating).updateComplete;
-  }
-  const answer = async () => structuredClone(preview);
-  Object.assign((copy() as Updating & { api: object }).api, {
-    previewRestore: answer,
-    previewBucketRestore: answer,
-    previewCloudRestore: answer,
-  });
-  await copy().updateComplete;
-  const answered = new Promise<void>((resolve) => {
-    const seen = (event: Event) => {
-      if (!(event as CustomEvent<{ preview?: unknown }>).detail.preview) return;
-      copy().removeEventListener("recovery-preview", seen);
-      resolve();
-    };
-    copy().addEventListener("recovery-preview", seen);
-  });
-  copy().shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await answered;
-  await copy().updateComplete;
-  const entry = copy().shadowRoot!.querySelector<Updating>("setup-recovery-allocation")!;
-  await entry.updateComplete;
-  const { binding, input } = REVIEWED_CREDENTIALS.recoveryOperation;
-  await enterRecoveryDetails(entry, {
-    binding: { ...binding, sourceId: preview.sourceId, targetNodeId: preview.nodeId },
-    input,
-  });
-  await (screen as Updating).updateComplete;
-}
-
 /** Types `text` into the master-key field drawn in `host`'s shadow root, as a person would. */
 export async function typeMasterKey(host: HTMLElement, text: string): Promise<void> {
   const key = host.shadowRoot!.querySelector<Updating>("wt-master-key-input")!;
@@ -333,29 +290,6 @@ export async function enterRecoveryDetails(
   tick("retained");
   await (entry as Updating).updateComplete;
 }
-
-/**
- * The restore page's confirmation part in page order: the Review backup copy, the "Before you
- * restore" heading, the I confirm tick, the old-box heading, its reason and tick, the button row.
- */
-export function confirmationOrder(root: ShadowRoot): string[] {
-  return [
-    ...root.querySelectorAll(
-      "setup-recovery-copy, [data-test=before-restore], [data-test=acknowledge], [data-test=old-box-heading], [data-test=old-box-reason], [data-test=old-box-gone], wt-form-actions",
-    ),
-  ].map((node) => node.getAttribute("data-test") ?? node.localName);
-}
-
-/** The order `confirmationOrder` reads while the old-box question shows. */
-export const CONFIRMATION_ORDER = [
-  "setup-recovery-copy",
-  "before-restore",
-  "acknowledge",
-  "old-box-heading",
-  "old-box-reason",
-  "old-box-gone",
-  "wt-form-actions",
-];
 
 /** How many times `sentence` appears in the text drawn under `root`, shadow roots included. */
 export function timesShown(root: Node, sentence: string): number {
@@ -458,8 +392,7 @@ export function fakeRecoveryBox(
 }
 
 /**
- * A `SetupApi` whose backup-file and location restore requests answer as a box would: Review with `preview`,
- * staging with an id named after the event, a clear old-box check, and the clock steps of
+ * A `SetupApi` whose restore requests answer as a box would: Review with `preview`, staging with an id named after the event, a clear old-box check, and the clock steps of
  * `fakeRecoveryBox(answers)`.
  */
 export function fakeFileRestoreApi(
@@ -473,6 +406,9 @@ export function fakeFileRestoreApi(
     ),
     previewBucketRestore: vi.fn<(source: BucketCopy, oldBoxGone: boolean) => Promise<unknown>>(
       async () => structuredClone(preview),
+    ),
+    previewCloudRestore: vi.fn<(pointId: string, masterKey: string) => Promise<unknown>>(async () =>
+      structuredClone(preview),
     ),
     stageRecovery: vi.fn<
       (file: DriveFileChoice, masterKey: string, eventId: string) => Promise<{ stagedId: string }>

@@ -24,6 +24,16 @@ interface StagedCopy {
   id: Promise<string>;
 }
 
+/** A refusal of either master key a restore sends: the copy's own, or the one that opens it. */
+function refusesKey(cause: unknown): boolean {
+  const { code, params } = (cause ?? {}) as Partial<ApiError>;
+  return (
+    code === "promotion.break_glass_invalid" ||
+    params?.field === "nodeRecoverySecret" ||
+    params?.field === "masterKey"
+  );
+}
+
 @customElement("setup-recovery-copy")
 export class SetupRecoveryCopy extends LitElement {
   static override styles = [
@@ -209,6 +219,13 @@ export class SetupRecoveryCopy extends LitElement {
       }
       return true;
     }
+    // Cloud's check page asks for no other key.
+    if (this.cloudPointId !== undefined && refusesKey(cause)) {
+      this.back();
+      this.error = "key";
+      this.#notifyRefusal(cause as ApiError);
+      return true;
+    }
     const refused = fileRefusal(cause);
     if (refused === undefined) return false;
     this.back();
@@ -348,6 +365,9 @@ export class SetupRecoveryCopy extends LitElement {
   }
   get #fileSource(): boolean {
     return this.bucket === undefined && this.cloudPointId === undefined;
+  }
+  get #changedKey(): "shell.bucket.copy_changed" | "shell.restore.copy_changed" {
+    return this.bucket === undefined ? "shell.restore.copy_changed" : "shell.bucket.copy_changed";
   }
   get #canReview(): boolean {
     return this.bucket !== undefined
@@ -523,7 +543,7 @@ export class SetupRecoveryCopy extends LitElement {
       file: "restore.preview_file_error",
       failed: "shell.provision.failed",
       noMasterKey: "restore.preview_no_master_key",
-      changed: "shell.bucket.copy_changed",
+      changed: this.#changedKey,
       capacity: "shell.restore.archive_resource_limit",
       interrupted: "shell.restore.connection_interrupted",
       unreadable: "shell.restore.drive_file_unreadable",
@@ -565,11 +585,7 @@ export class SetupRecoveryCopy extends LitElement {
             .otherKey=${otherKey}
             .successorRefused=${kept && this.successorRefused}
             .errorMessage=${
-              changed
-                ? t(this.#fileSource ? "shell.restore.copy_changed" : "shell.bucket.copy_changed")
-                : otherKey === undefined
-                  ? this.errorMessage
-                  : undefined
+              changed ? t(this.#changedKey) : otherKey === undefined ? this.errorMessage : undefined
             }
             .refusal=${this.refusal}
             .lastWriteAt=${
