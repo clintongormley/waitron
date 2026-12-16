@@ -340,7 +340,7 @@ export const en = {
 
   "venue.time_zone_wait": "Trading is starting.",
   "venue.time_zone_confirm": "Trading is stopped until the venue's time zone is confirmed.",
-  "venue.time_zone_restart": "The time zone was saved. Wait for restart, then reload.",
+  "venue.time_zone_restart": "The time zone was saved. Reload after the restart.",
 
   "attendance_export.heading": "Export working-time record",
   "attendance_export.from": "From",
@@ -5705,8 +5705,7 @@ export const es: Record<StringKey, string> = {
   "venue.time_zone_wait": "El servicio se está iniciando.",
   "venue.time_zone_confirm":
     "El servicio está detenido hasta que se confirme la zona horaria del local.",
-  "venue.time_zone_restart":
-    "La zona horaria se ha guardado. Espera al reinicio y vuelve a cargar.",
+  "venue.time_zone_restart": "La zona horaria se ha guardado. Recarga después del reinicio.",
 
   "attendance_export.heading": "Exportar el registro de jornada",
   "attendance_export.from": "Desde",
