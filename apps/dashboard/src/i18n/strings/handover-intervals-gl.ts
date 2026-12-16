@@ -7,6 +7,7 @@ export const galicianHandoverIntervals = {
   "handover_intervals.zone": "Fuso horario: {zone}",
   "handover_intervals.guide": "Le a guía do traspaso",
   "handover_intervals.empty": "Non hai intervalos de traspasos de emerxencia.",
+  "handover_intervals.load_failed": "Non se puideron cargar os intervalos do traspaso.",
   "handover_intervals.loading": "Cargando os intervalos do traspaso…",
   "handover_intervals.refresh": "Actualiza os intervalos",
   "handover_intervals.source": "Servidor principal anterior",
@@ -47,6 +48,7 @@ export const galicianHandoverIntervals = {
   "returned_invoices.refresh": "Actualiza as facturas",
   "returned_invoices.search": "Busca facturas devoltas",
   "returned_invoices.empty": "Non hai facturas devoltas en seguimento.",
+  "returned_invoices.load_failed": "Non se puideron cargar as facturas devoltas.",
   "returned_invoices.loading": "Cargando as facturas devoltas…",
   "copied_bills.title": "Contas anteriores a un traspaso ou a unha restauración",
   "copied_bills.intro":
@@ -54,6 +56,8 @@ export const galicianHandoverIntervals = {
   "copied_bills.refresh": "Actualiza as contas",
   "copied_bills.download": "Descarga a folla de cálculo",
   "copied_bills.empty": "Non había contas abertas nunha copia da que arrancou este servidor.",
+  "copied_bills.load_failed":
+    "Non se puideron cargar as contas anteriores a un traspaso ou a unha restauración.",
   "copied_bills.loading": "Cargando as contas…",
   "copied_bills.marked_by": "Marcada por",
   "copied_bills.ended": "Como rematou",
