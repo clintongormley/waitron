@@ -220,6 +220,7 @@ export {
   type TableWarningMinutes,
 } from "./table-signals.js";
 export {
+  formatNameWithQuantity,
   formatQuantityName,
   perDishExtraPicks,
   perDishOptionQuantity,

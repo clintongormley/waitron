@@ -884,9 +884,9 @@ it("clears a failed load's message once the server answers again", async () => {
 });
 
 it.each([
-  ["en-GB", "0.35 kg Hake"],
-  ["es-ES", "0,35 kg Hake"],
-])("puts counts and measured quantities before the item name in %s", async (locale, measured) => {
+  ["en-GB", "Hake\u00a00.35\u00a0kg"],
+  ["es-ES", "Hake\u00a00,35\u00a0kg"],
+])("puts counts and measured quantities after the item name in %s", async (locale, measured) => {
   setLocale(locale);
   const first = detail.lines[0]!;
   const fish = { ...first, name: "Hake", variantName: null, unitName: { es: "kg" } };
@@ -907,7 +907,7 @@ it.each([
     const labels = [...el.shadowRoot!.querySelectorAll("section:first-of-type li")].map(
       (line) => line.textContent!.split(" — ")[0],
     );
-    expect(labels).toEqual(["2 × Soup (Large)", measured, "1 kg Hake"]);
+    expect(labels).toEqual(["Soup (Large)\u00a0×\u00a02", measured, "Hake\u00a01\u00a0kg"]);
   });
 });
 
