@@ -5,6 +5,7 @@ import {
   profileAction,
   profileKitchenChoice,
   profilePrinterControl,
+  profileNoPrinters,
   profilePrinterTable,
 } from "../testing/profile-table.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -905,7 +906,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     },
   );
 
-  it("renders the line asking for a printer first accessibly", async () => {
+  it("renders the no-printers sentence accessibly", async () => {
     const { el, host } = await mountWidget<DeviceProfilesScreen>(
       "dashboard-device-profiles-screen",
       { api: stubApi([]) },
@@ -915,7 +916,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await openNewProfile(el);
     await flush(el);
     await selectProfileTab(el, "equipment");
-    expect(el.shadowRoot!.querySelector("[data-test=no-printers]")).not.toBeNull();
+    await vi.waitFor(() => expect(profileNoPrinters(el)).toBeInstanceOf(HTMLElement));
     await expectNoA11yViolations(host);
   });
 });

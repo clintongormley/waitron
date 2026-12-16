@@ -1,4 +1,4 @@
-import { type TemplateResult, css, html, nothing } from "lit";
+import { type ReactiveControllerHost, type TemplateResult, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { createLabelComparator } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
@@ -7,6 +7,8 @@ import { printerChoiceDetail } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { renderSwitchGroup } from "./device-profile-switch-group.js";
+import type { DashboardQueries } from "../api/query-controller.js";
+import type { PagePrinterRow, Printer } from "../api/printing-api.js";
 
 export type PrinterListKey =
   "receiptPrinterIds" | "paymentSlipPrinterIds" | "cashDrawerPrinterIds" | "invoicePrinterIds";
@@ -55,6 +57,70 @@ interface PrinterListEntry<L extends PrinterList> {
   listed: readonly string[];
   error: string | undefined;
   defaultValue: string;
+}
+
+type PrinterRead = "printers" | "pages";
+
+/** Both printer reads must answer before the lists are drawn. */
+export class PrinterListReads {
+  readonly #answered = new Set<PrinterRead>();
+  readonly #sending = new Set<PrinterRead>();
+
+  constructor(private readonly host: ReactiveControllerHost) {}
+
+  get loading(): boolean {
+    return this.#answered.size < 2;
+  }
+
+  get reading(): boolean {
+    return this.#sending.size > 0;
+  }
+
+  /** Both printer reads, each only where `again` says so. */
+  watch(
+    queries: DashboardQueries,
+    again: (name: "listPrinters" | "listPagePrinters") => boolean,
+    apply: { printers: (value: Printer[]) => void; pages: (value: PagePrinterRow[]) => void },
+  ) {
+    return [
+      again("listPrinters") &&
+        queries.watchSent(
+          "listPrinters",
+          [],
+          (read) => this.#send("printers", read),
+          (value) => {
+            apply.printers(value);
+            this.#answer("printers");
+          },
+        ),
+      again("listPagePrinters") &&
+        queries.watchSent(
+          "listPagePrinters",
+          [],
+          (read) => this.#send("pages", read),
+          (value) => {
+            apply.pages(value);
+            this.#answer("pages");
+          },
+        ),
+    ];
+  }
+
+  #answer(read: PrinterRead): void {
+    this.#answered.add(read);
+    this.host.requestUpdate();
+  }
+
+  async #send<T>(read: PrinterRead, send: () => Promise<T>): Promise<T> {
+    this.#sending.add(read);
+    this.host.requestUpdate();
+    try {
+      return await send();
+    } finally {
+      this.#sending.delete(read);
+      this.host.requestUpdate();
+    }
+  }
 }
 
 interface PrinterListsProps<L extends PrinterList> {
@@ -127,7 +193,8 @@ export const profileEquipmentStyles = css`
   [data-test="no-profile-readers"] a {
     color: var(--wt-color-primary-text);
   }
-  [data-test="printer-assignments"] {
+  [data-test="printer-assignments"],
+  [data-test="no-profile-readers"] {
     inline-size: max-content;
     min-inline-size: min(100%, var(--wt-modal-standard-width));
     max-inline-size: 100%;
@@ -259,10 +326,6 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
   const unread = rows.length === 0 && readFailed;
   // The failed read is the form's bottom message.
   if (unread && !reading) return nothing;
-  if (loading || unread)
-    return html`<p class="field" role="status" data-test="printers-loading">
-      <wt-spinner decorative size="sm"></wt-spinner> ${t("device_profiles.printers_loading")}
-    </p>`;
   const title = t("nav.printers");
   const compare = createLabelComparator(currentLocale());
   const byName = [...rows].sort((a, b) => compare(a.name, b.name));
@@ -281,23 +344,27 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
     },
     ...lists.map((entry) => printerColumn(entry, props)),
   ];
+  const waiting = loading || unread;
   return html`<h2 class="equipment-heading">${title}</h2>
     ${
-      rows.length === 0
-        ? html`<p class="field" data-test="no-printers">${t("device_profiles.no_printers")}</p>`
+      waiting || rows.length === 0
+        ? nothing
         : html`<p class="hint" data-test="printer-jobs-hint">
-              ${t("device_profiles.printer_jobs_hint")}
-            </p>
-            <wt-data-table
-              data-test="printer-assignments"
-              aria-label=${title}
-              sortKey="name"
-              .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
-              .rowCellParts=${() => "printer-job-cell"}
-              .rows=${byName}
-              .columns=${columns}
-            ></wt-data-table>`
+            ${t("device_profiles.printer_jobs_hint")}
+          </p>`
     }
+    <wt-data-table
+      data-test="printer-assignments"
+      aria-label=${title}
+      sortKey="name"
+      .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
+      .rowCellParts=${() => "printer-job-cell"}
+      .rows=${byName}
+      .columns=${columns}
+      .loading=${waiting}
+      .loadingMessage=${t("device_profiles.printers_loading")}
+      .emptyMessage=${t("printers.no_printers")}
+    ></wt-data-table>
     ${lists.map(({ list, error }) =>
       error
         ? html`<p
@@ -314,10 +381,20 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
 
 export function renderEmptyProfileReaders(canOpen: boolean): TemplateResult {
   return html`<h2 class="equipment-heading">${t("device_profiles.card_readers")}</h2>
-    <p class="hint" data-test="no-profile-readers">
-      ${t("device_profiles.readers_empty")}
-      ${canOpen ? html`<a href="/payments">${t("device_profiles.readers_empty_link")}</a>` : nothing}
-    </p>`;
+    <wt-data-table
+      data-test="no-profile-readers"
+      aria-label=${t("device_profiles.card_readers")}
+      .rows=${[]}
+      .columns=${[]}
+      .emptyMessage=${t("device_profiles.readers_empty")}
+      >${
+        canOpen
+          ? html`<a slot="empty-action" href="/payments"
+              >${t("device_profiles.readers_empty_link")}</a
+            >`
+          : nothing
+      }</wt-data-table
+    >`;
 }
 
 export function renderDeviceProfileReaders({

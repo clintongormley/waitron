@@ -1,7 +1,7 @@
 import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import { compareLabels } from "@waitron/shared";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
-import { dashboardQuery } from "../api/live-queries.js";
+import { dashboardQuery, type DashboardQueryName } from "../api/live-queries.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -57,6 +57,7 @@ import {
 } from "../widgets/device-profile-kitchen.js";
 import {
   availableForPrinterJob,
+  PrinterListReads,
   profileEquipmentStyles,
   renderDeviceProfilePrinterLists,
   renderEmptyProfileReaders,
@@ -65,6 +66,7 @@ import {
   type PrinterList,
   type PrinterListKey,
 } from "../widgets/device-profile-equipment.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -75,7 +77,6 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
-import "@waitron/ui/src/components/wt-spinner.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -115,7 +116,6 @@ import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
 /** Every printer list and default a profile holds; the save sends the drawer, invoice list and
  * defaults apart. */
 type PrinterDraft = ProfilePrinterLists & ProfileEquipmentDefaults;
-type PrinterRead = "printers" | "pages";
 
 function equipmentInOrder<T extends { id: string; active: boolean }>(
   pool: readonly T[],
@@ -713,10 +713,7 @@ export class DeviceProfilesScreen extends LitElement {
 
   @state() private printers: Printer[] = [];
   @state() private pagePrinters: PagePrinterRow[] = [];
-  @state() private printersState: "loading" | "ready" = "loading";
-  /** Both printer reads must answer before the lists are drawn. */
-  #printerReads = new Set<PrinterRead>();
-  @state() private printerReading: ReadonlySet<PrinterRead> = new Set();
+  readonly #printerReads = new PrinterListReads(this);
 
   @state() private stations: Station[] = [];
   @state() private stationsRead = false;
@@ -730,7 +727,7 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private jobRolesRead = false;
 
   @state() private errorKey: string | null = null;
-  #listErrorOwner: "main" | "scope" | "profiles" | "address" | null = null;
+  #listErrorOwner: "main" | "scope" | "address" | null = null;
   readonly #listRefusals = new ListRefusalActions(this, "[data-profile-list]", () => {
     if (this.#listRefusal) this.#clearErrorOnOpen();
   });
@@ -906,78 +903,60 @@ export class DeviceProfilesScreen extends LitElement {
 
   #jobRolesReady: Promise<void> = Promise.resolve();
 
-  async #load(): Promise<void> {
-    this.#showError(null);
-    this.listScopeError = null;
-    this.jobRolesRead = false;
+  /** With `onlyFailing`, Try again: re-reads only the reads that failed, keeping an action's message. */
+  async #load(onlyFailing = false): Promise<void> {
+    const again = (name: DashboardQueryName) => !onlyFailing || this.#queries.failing(name);
+    const scopeAgain = !onlyFailing || this.listScopeError !== null;
+    if (!onlyFailing) this.#showError(null);
+    if (scopeAgain) this.listScopeError = null;
     try {
-      this.#jobRolesReady = this.#queries.watch("listJobRoles", [], (value) => {
-        this.jobRoles = value;
-        this.jobRolesRead = true;
-      });
+      if (again("listJobRoles")) {
+        this.jobRolesRead = false;
+        this.#jobRolesReady = this.#queries.watch("listJobRoles", [], (value) => {
+          this.jobRoles = value;
+          this.jobRolesRead = true;
+        });
+      }
       await Promise.all([
-        this.#listScopeQueries
-          .watch(
-            "names",
-            dashboardQuery(this.api.background ?? this.api, "getProfileScopeChoices", []),
-            (value) => {
-              this.listScopeChoices = value;
-              this.listScopeError = null;
-            },
-          )
-          .catch(() => {}),
+        scopeAgain &&
+          this.#listScopeQueries
+            .watch(
+              "names",
+              dashboardQuery(this.api.background ?? this.api, "getProfileScopeChoices", []),
+              (value) => {
+                this.listScopeChoices = value;
+                this.listScopeError = null;
+              },
+            )
+            .catch(() => {}),
         this.#jobRolesReady,
-        this.#queries.watch("listDeviceProfiles", [], (value) => {
-          this.profiles = value;
-          if (this.#listErrorOwner === "profiles") this.#showError(null);
-          this.#profilesRead = true;
-          this.#openLinkedProfile();
+        again("listDeviceProfiles") && this.#watchProfiles(),
+        ...this.#printerReads.watch(this.#queries, again, {
+          printers: (value) => (this.printers = value),
+          pages: (value) => (this.pagePrinters = value),
         }),
-        this.#queries.watchSent(
-          "listPrinters",
-          [],
-          (read) => this.#sendPrinterRead("printers", read),
-          (value) => {
-            this.printers = value;
-            this.#printersRead("printers");
-          },
-        ),
-        this.#queries.watchSent(
-          "listPagePrinters",
-          [],
-          (read) => this.#sendPrinterRead("pages", read),
-          (value) => {
-            this.pagePrinters = value;
-            this.#printersRead("pages");
-          },
-        ),
-        this.#queries.watch("listStations", [], (value) => {
-          this.stations = value;
-          this.stationsRead = true;
-        }),
-        this.#queries.watch("listProfileKitchenScreens", [], (value) => {
-          this.kitchenScreens = value;
-          this.kitchenScreensRead = true;
-        }),
+        again("listStations") &&
+          this.#queries.watch("listStations", [], (value) => {
+            this.stations = value;
+            this.stationsRead = true;
+          }),
+        again("listProfileKitchenScreens") &&
+          this.#queries.watch("listProfileKitchenScreens", [], (value) => {
+            this.kitchenScreens = value;
+            this.kitchenScreensRead = true;
+          }),
       ]);
     } catch (error) {
       this.#showReadError(error);
     }
   }
 
-  #printersRead(read: PrinterRead): void {
-    this.#printerReads.add(read);
-    if (this.#printerReads.size === 2) this.printersState = "ready";
-  }
-
-  async #sendPrinterRead<T>(read: PrinterRead, send: () => Promise<T>): Promise<T> {
-    const others = (from: ReadonlySet<PrinterRead>) => new Set([...from].filter((r) => r !== read));
-    this.printerReading = new Set([...this.printerReading, read]);
-    try {
-      return await send();
-    } finally {
-      this.printerReading = others(this.printerReading);
-    }
+  #watchProfiles(): Promise<void> {
+    return this.#queries.watch("listDeviceProfiles", [], (value) => {
+      this.profiles = value;
+      this.#profilesRead = true;
+      this.#openLinkedProfile();
+    });
   }
 
   #clearErrorOnOpen(): void {
@@ -985,16 +964,13 @@ export class DeviceProfilesScreen extends LitElement {
     if (this.#standingReadError !== null) this.#showReadError(this.#standingReadError.error);
   }
 
-  #showError(
-    code: string | null,
-    owner: "main" | "scope" | "profiles" | "address" | null = null,
-  ): void {
+  #showError(code: string | null, owner: "main" | "scope" | "address" | null = null): void {
     this.errorKey = code;
     this.#listErrorOwner = owner;
   }
 
   /** A read's failure never replaces an action's message. */
-  #showReadError(error: unknown, owner: "main" | "scope" | "profiles" = "main"): void {
+  #showReadError(error: unknown, owner: "main" | "scope" = "main"): void {
     if (
       this.errorKey === null ||
       (this.#listErrorOwner !== null && this.#listErrorOwner !== "address")
@@ -1004,15 +980,14 @@ export class DeviceProfilesScreen extends LitElement {
 
   async #mutate(action: () => Promise<unknown>): Promise<void> {
     this.#showError(null);
-    let written = false;
     try {
       await action();
-      written = true;
-      this.profiles = await this.api.listDeviceProfiles();
     } catch (error) {
-      if (written) this.#showReadError(error, "profiles");
-      else this.#showError(codeOf(error));
+      this.#showError(codeOf(error));
+      return;
     }
+    // The list's own read reports a failure, so its panel's Try again can repeat it.
+    await this.#watchProfiles().catch(() => {});
   }
 
   /** The field a refusal is about and what to say there, by what the error carries. */
@@ -1644,9 +1619,10 @@ export class DeviceProfilesScreen extends LitElement {
       await (root.host as WtDataTable<PrinterAssignmentRow>).updateComplete;
       // The focused tick can move or disappear when an assignment changes.
       if (this.ownerDocument.activeElement === this.ownerDocument.body) {
-        const fallback = root.host.isConnected
-          ? root.querySelector<HTMLElement>(`[data-sort=${list.key}]`)
-          : this.renderRoot.querySelector<HTMLElement>("[data-test=profile-save]");
+        const fallback =
+          (root.host.isConnected
+            ? root.querySelector<HTMLElement>(`[data-sort=${list.key}]`)
+            : null) ?? this.renderRoot.querySelector<HTMLElement>("[data-test=profile-save]");
         (checkbox.isConnected ? checkbox : fallback)?.focus();
       }
     }
@@ -1929,9 +1905,7 @@ export class DeviceProfilesScreen extends LitElement {
     const opened = this.#opened;
     const active = () => this.isConnected && opened === this.#opened;
     const turn = ++this.#saveTurn;
-    let resultTurn = turn;
     this.saving = true;
-    let written = false;
     try {
       const saved =
         id !== null
@@ -1952,29 +1926,19 @@ export class DeviceProfilesScreen extends LitElement {
               printerLists,
               ...extrasArg,
             );
-      written = true;
       if (!active()) return;
       scope?.commit(submitted);
       if (!(await this.#saveReaders(saved, submitted, readers, readerScope, active, turn))) return;
       if (scope?.isDirty() || readerScope?.isDirty()) this.#keepEditing(saved, submitted);
       else this.#closeEditor();
-      resultTurn = this.#saveTurn;
-      const profiles = await this.api.listDeviceProfiles();
-      if (this.isConnected && resultTurn === this.#saveTurn && (this.mode === "list" || active()))
-        this.profiles = profiles;
+      // A failure shows as the list's own panel, with Try again.
+      await this.#watchProfiles().catch(() => {});
     } catch (error) {
-      if (
-        !this.isConnected ||
-        resultTurn !== this.#saveTurn ||
-        (this.mode === "editor" && !active())
-      )
+      if (!this.isConnected || turn !== this.#saveTurn || (this.mode === "editor" && !active()))
         return;
-      if (written) this.#showReadError(error);
-      else {
-        const refused = this.#refusedField(error);
-        if (refused === null) this.#showError(codeOf(error));
-        else this.#showFieldRefusal(refused);
-      }
+      const refused = this.#refusedField(error);
+      if (refused === null) this.#showError(codeOf(error));
+      else this.#showFieldRefusal(refused);
     } finally {
       if (turn === this.#saveTurn) this.saving = false;
     }
@@ -2083,9 +2047,8 @@ export class DeviceProfilesScreen extends LitElement {
     }
     this.deleteTarget = null;
     try {
-      this.profiles = await this.api.listDeviceProfiles();
-    } catch (error) {
-      this.#showReadError(error, "profiles");
+      await this.#watchProfiles();
+    } catch {
       return;
     }
     if (this.profiles.some((profile) => profile.id === target.id)) return;
@@ -2151,7 +2114,9 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderList(): TemplateResult {
-    const error = this.#listRefusal ? null : (this.errorKey ?? this.listScopeError);
+    const profilesFailure = this.#queries.failure("listDeviceProfiles");
+    const error =
+      this.#listRefusal || profilesFailure ? null : (this.errorKey ?? this.listScopeError);
     return html`
       <div class="list-heading">
         <h1 class="title">${t("device_profiles.title")}</h1>
@@ -2179,7 +2144,13 @@ export class DeviceProfilesScreen extends LitElement {
             : (this.profileUsage ?? "loading")
           : undefined,
         tillCapabilityOrder: TILL_CAPABILITY_ORDER,
-        loading: !this.#profilesRead,
+        loading: !this.#profilesRead && !this.#queries.failing("listDeviceProfiles"),
+        readError: profilesFailure
+          ? {
+              ...dashboardReadError(profilesFailure.error, t("device_profiles.load_failed")),
+              retry: () => this.#load(true),
+            }
+          : undefined,
         search: this.listSearch,
         refusal: this.#listRefusals.render(this.#listRefusal, t("action.close"), "row-refusal"),
         onSearch: (value) => {
@@ -2203,8 +2174,8 @@ export class DeviceProfilesScreen extends LitElement {
     const assigned = PRINTER_LISTS.flatMap(({ key }) => this.draftPrinterLists[key]);
     const visible = rows.filter(({ id, active }) => active || assigned.includes(id));
     return renderDeviceProfilePrinterLists({
-      loading: this.printersState === "loading",
-      reading: this.printerReading.size > 0,
+      loading: this.#printerReads.loading,
+      reading: this.#printerReads.reading,
       readFailed:
         this.#queries.failing("listPrinters") || this.#queries.failing("listPagePrinters"),
       rows: visible,

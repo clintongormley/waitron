@@ -29,6 +29,10 @@ export class DashboardQueries {
     return this.#queries.failing(name);
   }
 
+  failure(name: DashboardQueryName): { error: unknown } | undefined {
+    return this.#queries.failure(name);
+  }
+
   settled(name: DashboardQueryName): Promise<void> {
     return this.#queries.settled(name);
   }

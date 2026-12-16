@@ -1,6 +1,7 @@
 import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { baseStyles, saveFile, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -53,6 +54,7 @@ export class CopiedBillsList extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canExport = false;
+  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
   @state() private rows: CopiedBillRow[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
@@ -64,18 +66,32 @@ export class CopiedBillsList extends LitElement {
     super.connectedCallback();
     void this.#load();
   }
-  async #load(): Promise<void> {
+  async #load(keepFailure = false): Promise<void> {
     this.loading = true;
-    this.error = null;
+    if (!keepFailure) this.#setError(null);
     try {
       const result = await this.api.listCopiedBills();
       this.rows = result.rows;
       this.timeZone = result.timeZone;
+      this.#setError(null);
     } catch (error) {
-      this.error = { error };
+      this.#setError({ error });
     } finally {
       this.loading = false;
     }
+  }
+  #setError(error: { error: unknown } | null): void {
+    this.error = error;
+    this.onConnectionFailure?.(this.#unreachable());
+  }
+  #unreachable(): boolean {
+    return isUnreachableReadError(this.error?.error);
+  }
+  get hasRows(): boolean {
+    return this.rows.length > 0;
+  }
+  retryConnectionRead(): Promise<void> | undefined {
+    if (this.#unreachable()) return this.#load();
   }
   async #download(): Promise<void> {
     this.downloading = true;
@@ -188,6 +204,7 @@ export class CopiedBillsList extends LitElement {
     ];
   }
   override render() {
+    const shownByPage = this.onConnectionFailure !== undefined && this.#unreachable();
     return html`<h2>${t("copied_bills.title")}</h2>
       <p>${t("copied_bills.intro")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
@@ -210,31 +227,38 @@ export class CopiedBillsList extends LitElement {
           ? nothing
           : html`<p class="refusal" role="alert">${codeMessage(this.downloadError)}</p>`
       }
-      <wt-data-table
-        aria-label=${t("copied_bills.title")}
-        viewKey="waitron.copied-bills.table"
-        customiseColumnsLabel=${t("table.customise_columns")}
-        customiseLabel=${t("table.customise")}
-        restoreColumnsLabel=${t("table.restore_columns")}
-        doneLabel=${t("table.done")}
-        moveColumnLabel=${t("table.move_column")}
-        showColumnLabel=${t("table.show_column")}
-        hideColumnLabel=${t("table.hide_column")}
-        alwaysShownColumnLabel=${t("table.column_always_shown")}
-        lastShownColumnLabel=${t("table.column_last_shown")}
-        columnPositionLabel=${t("table.column_position")}
-        .rows=${this.rows}
-        .columns=${this.#columns()}
-        .rowKey=${(row: CopiedBillRow) => row.billId}
-        .loading=${this.loading}
-        .loadingMessage=${t("copied_bills.loading")}
-        .emptyMessage=${t("copied_bills.empty")}
-        .readError=${
-          this.error === null
-            ? undefined
-            : { ...dashboardReadError(this.error.error), retry: () => this.#load() }
-        }
-      ></wt-data-table>`;
+      ${
+        shownByPage && !this.hasRows && !this.loading
+          ? nothing
+          : html`<wt-data-table
+              aria-label=${t("copied_bills.title")}
+              viewKey="waitron.copied-bills.table"
+              customiseColumnsLabel=${t("table.customise_columns")}
+              customiseLabel=${t("table.customise")}
+              restoreColumnsLabel=${t("table.restore_columns")}
+              doneLabel=${t("table.done")}
+              moveColumnLabel=${t("table.move_column")}
+              showColumnLabel=${t("table.show_column")}
+              hideColumnLabel=${t("table.hide_column")}
+              alwaysShownColumnLabel=${t("table.column_always_shown")}
+              lastShownColumnLabel=${t("table.column_last_shown")}
+              columnPositionLabel=${t("table.column_position")}
+              .rows=${this.rows}
+              .columns=${this.#columns()}
+              .rowKey=${(row: CopiedBillRow) => row.billId}
+              .loading=${this.loading && !this.hasRows}
+              .loadingMessage=${t("copied_bills.loading")}
+              .emptyMessage=${t("copied_bills.empty")}
+              .readError=${
+                this.error === null || shownByPage
+                  ? undefined
+                  : {
+                      ...dashboardReadError(this.error.error, t("copied_bills.load_failed")),
+                      retry: () => this.#load(true),
+                    }
+              }
+            ></wt-data-table>`
+      }`;
   }
 }
 declare global {

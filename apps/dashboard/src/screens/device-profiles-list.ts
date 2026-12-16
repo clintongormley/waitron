@@ -1,6 +1,7 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { foldForSearch, textSearch } from "@waitron/shared";
 import { rowActionTail, type DataTableColumn } from "@waitron/ui";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import {
   phoneRowJoined,
   type TablePhoneRow,
@@ -88,6 +89,7 @@ interface DeviceProfilesList {
   usage?: ReadonlyMap<string, string[]> | "loading" | "unavailable";
   tillCapabilityOrder: readonly CapabilityFlag[];
   loading: boolean;
+  readError?: TableReadError;
   search: string;
   refusal: TemplateResult | typeof nothing;
   onSearch: (value: string) => void;
@@ -411,6 +413,7 @@ export function renderDeviceProfilesTable(context: DeviceProfilesList): Template
     .rowClick=${(profile: DeviceProfile) => context.onEdit(profile.id)}
     .rowClickLabel=${(profile: DeviceProfile) => `${t("action.edit")}: ${profile.name}`}
     .loading=${context.loading}
+    .readError=${context.readError}
   >
     <wt-input
       slot="toolbar-search"

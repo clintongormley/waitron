@@ -175,6 +175,7 @@ export const en = {
   "handover_intervals.guide": "Read the handover guide",
   "handover_intervals.empty": "No emergency switch intervals.",
   "handover_intervals.loading": "Loading handover intervals…",
+  "handover_intervals.load_failed": "Handover intervals could not be loaded.",
   "handover_intervals.refresh": "Refresh intervals",
   "handover_intervals.source": "Previous main box",
   "handover_intervals.destination": "New main box",
@@ -216,6 +217,7 @@ export const en = {
   "returned_invoices.search": "Search returned invoices",
   "returned_invoices.empty": "No tracked returned invoices.",
   "returned_invoices.loading": "Loading returned invoices…",
+  "returned_invoices.load_failed": "Returned invoices could not be loaded.",
 
   "copied_bills.title": "Bills from before a switch or restore",
   "copied_bills.intro":
@@ -224,6 +226,7 @@ export const en = {
   "copied_bills.download": "Download spreadsheet",
   "copied_bills.empty": "No bills were open in a copy this box started from.",
   "copied_bills.loading": "Loading bills…",
+  "copied_bills.load_failed": "Bills from before a switch or restore could not be loaded.",
   "copied_bills.marked_by": "Marked by",
   "copied_bills.ended": "How it ended",
   "copied_bills.old_invoice": "Old box's invoice",
@@ -2341,6 +2344,8 @@ export const en = {
   "kitchen.reorder_course": "Drag to reorder",
   "devices.title": "Devices",
   "devices.no_devices": "No devices yet.",
+  "devices.load_failed": "Devices could not be loaded.",
+  "devices.numbers_load_failed": "The numbers could not be loaded.",
   "devices.last_seen_never": "Never",
   "devices.row_no_printer": "no printer",
   "devices.row_prints_to": "prints to {printers}",
@@ -3672,6 +3677,7 @@ export const en = {
   "device_profiles.kind.pos": "Till, phone or tablet",
   "device_profiles.kind.kds": "Kitchen screen",
   "device_profiles.empty": "No device profiles yet",
+  "device_profiles.load_failed": "Device profiles could not be loaded.",
   "device_profiles.duplicate": "Duplicate",
   "device_profiles.copy_suffix": " (copy)",
   "device_profiles.delete_title": "Delete {name}?",
@@ -3727,7 +3733,6 @@ export const en = {
   "device_profiles.capability.hand-over-orders": "Hands orders over",
   "device_profiles.capability.run-the-pass": "Runs the pass",
   "device_profiles.capability.close-deferred": "Closes bills as deferred payments",
-  "device_profiles.no_printers": "Add a printer first.",
   "device_profiles.printers_loading": "Loading printers…",
   "device_profiles.kitchen_question": "Which screen it shows",
   "device_profiles.kitchen_hint.station":
@@ -5550,6 +5555,7 @@ export const es: Record<StringKey, string> = {
   "handover_intervals.guide": "Lee la guía del traspaso",
   "handover_intervals.empty": "No hay intervalos de traspasos de emergencia.",
   "handover_intervals.loading": "Cargando intervalos del traspaso…",
+  "handover_intervals.load_failed": "No se pudieron cargar los intervalos del traspaso.",
   "handover_intervals.refresh": "Actualizar intervalos",
   "handover_intervals.source": "Servidor principal anterior",
   "handover_intervals.destination": "Nuevo servidor principal",
@@ -5591,6 +5597,7 @@ export const es: Record<StringKey, string> = {
   "returned_invoices.search": "Buscar facturas devueltas",
   "returned_invoices.empty": "No hay facturas devueltas registradas en esta lista.",
   "returned_invoices.loading": "Cargando facturas devueltas…",
+  "returned_invoices.load_failed": "No se pudieron cargar las facturas devueltas.",
 
   "copied_bills.title": "Cuentas de antes de un traspaso o una restauración",
   "copied_bills.intro":
@@ -5600,6 +5607,8 @@ export const es: Record<StringKey, string> = {
   "copied_bills.empty":
     "No había cuentas abiertas en ninguna copia con la que arrancó este servidor.",
   "copied_bills.loading": "Cargando cuentas…",
+  "copied_bills.load_failed":
+    "No se pudieron cargar las cuentas de antes de un traspaso o una restauración.",
   "copied_bills.marked_by": "Marcada por",
   "copied_bills.ended": "Cómo terminó",
   "copied_bills.old_invoice": "Factura del servidor anterior",
@@ -7762,6 +7771,8 @@ export const es: Record<StringKey, string> = {
   "kitchen.reorder_course": "Arrastrar para reordenar",
   "devices.title": "Dispositivos",
   "devices.no_devices": "Todavía no hay dispositivos.",
+  "devices.load_failed": "No se pudieron cargar los dispositivos.",
+  "devices.numbers_load_failed": "No se pudieron cargar los números.",
   "devices.last_seen_never": "Nunca",
   "devices.row_no_printer": "sin impresora",
   "devices.row_prints_to": "imprime en {printers}",
@@ -9134,6 +9145,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.kind.pos": "Caja, teléfono o tableta",
   "device_profiles.kind.kds": "Pantalla de cocina",
   "device_profiles.empty": "Todavía no hay perfiles de dispositivo",
+  "device_profiles.load_failed": "No se pudieron cargar los perfiles de dispositivo.",
   "device_profiles.duplicate": "Duplicar",
   "device_profiles.copy_suffix": " (copia)",
   "device_profiles.delete_title": "¿Eliminar {name}?",
@@ -9189,7 +9201,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.capability.hand-over-orders": "Entrega pedidos",
   "device_profiles.capability.run-the-pass": "Lleva el pase",
   "device_profiles.capability.close-deferred": "Cierra cuentas como pago aplazado",
-  "device_profiles.no_printers": "Añade primero una impresora.",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Qué pantalla muestra",
   "device_profiles.kitchen_hint.station":

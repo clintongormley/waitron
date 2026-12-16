@@ -4,11 +4,12 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   ChangeObserver,
+  pageTitleStyles,
   TableRequestController,
   belongsToComposition,
   type DataTableColumn,
@@ -17,10 +18,14 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "../widgets/copied-bills-list.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -49,14 +54,19 @@ export class HandoverIntervalsScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    pageTitleStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
         min-width: 0;
       }
+      h1,
+      h2 {
+        margin: 0 0 var(--wt-space-4);
+      }
       h2 {
         font-size: var(--wt-font-size-lg);
-        margin: 0 0 var(--wt-space-4);
       }
       .returned-invoices,
       dashboard-copied-bills-list {
@@ -75,6 +85,9 @@ export class HandoverIntervalsScreen extends LitElement {
         gap: var(--wt-space-3);
         margin-bottom: var(--wt-space-4);
       }
+      .load-error {
+        margin-block-end: var(--wt-space-3);
+      }
       wt-data-table::part(value) {
         white-space: normal;
         overflow-wrap: anywhere;
@@ -86,43 +99,55 @@ export class HandoverIntervalsScreen extends LitElement {
   @state() private rows: HandoverInterval[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
-  @state() private error: string | null = null;
+  @state() private error: { error: unknown } | null = null;
 
   @state() private invoiceRows: ReturnedInvoiceRecord[] = [];
   @state() private invoiceLoading = true;
-  @state() private invoiceError: string | null = null;
+  @state() private invoiceError: { error: unknown } | null = null;
   @state() private invoicePaging = { page: 0, pageSize: 50, total: 0 };
   @state() private invoiceSearch = "";
   #shownInvoiceQuery?: Omit<ReturnedInvoicesQuery, "page">;
   @state() private invoiceZone = "";
+  @state() private billsUnreachable = false;
+  /** Set while the panel's Try again reads: the panel stays until every list has answered, or gives
+   * way to the loading shapes when no list has a row to keep. */
+  @state() private panelWhileRetrying?: boolean;
 
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
       this.invoiceLoading = false;
-      this.invoiceError = codeOf(error);
+      this.invoiceError = { error };
     },
   );
+  #invoiceRead?: Promise<void>;
   readonly #pages = new TableRequestController<Omit<ReturnedInvoicesQuery, "page">>(
     this,
-    async (query, page) => {
-      try {
-        await this.#queries.watch("listReturnedInvoices", [{ ...query, page }], (value) => {
-          this.invoiceRows = value.rows;
-          this.invoicePaging = { page: value.page, pageSize: value.pageSize, total: value.total };
-          this.invoiceZone = value.timeZone;
-          this.#shownInvoiceQuery = query;
-          this.invoiceLoading = false;
-          this.invoiceError = null;
-          if (this.#pages.query === query) this.#pages.move(value.page);
-        });
-      } catch {
-        if (this.#pages.query === query && this.#shownInvoiceQuery === query)
-          this.#pages.page = this.invoicePaging.page;
-      }
-    },
+    (query, page) => (this.#invoiceRead = this.#readInvoices(query, page)),
   );
+  async #readInvoices(query: Omit<ReturnedInvoicesQuery, "page">, page: number): Promise<void> {
+    try {
+      await this.#queries.watch("listReturnedInvoices", [{ ...query, page }], (value) => {
+        this.invoiceRows = value.rows;
+        this.invoicePaging = { page: value.page, pageSize: value.pageSize, total: value.total };
+        this.invoiceZone = value.timeZone;
+        this.#shownInvoiceQuery = query;
+        this.invoiceLoading = false;
+        this.invoiceError = null;
+        if (this.#pages.query === query) this.#pages.move(value.page);
+      });
+    } catch {
+      if (this.#pages.query === query && this.#shownInvoiceQuery === query)
+        this.#pages.page = this.invoicePaging.page;
+    }
+  }
+  /** A read replaced by a newer one resolves at once, so this waits until none has replaced it. */
+  async #retryInvoices(): Promise<void> {
+    void this.#pages.reload();
+    let read: Promise<void> | undefined;
+    while (read !== this.#invoiceRead) await (read = this.#invoiceRead);
+  }
   #invoiceQuery(event: CustomEvent<Omit<ReturnedInvoicesQuery, "page">>): void {
     event.stopPropagation();
     const { search, sortKey, sortDirection } = event.detail;
@@ -137,15 +162,16 @@ export class HandoverIntervalsScreen extends LitElement {
     super.connectedCallback();
     void this.#load();
   }
-  async #load(): Promise<void> {
+  async #load(keepFailure = false): Promise<void> {
     this.loading = true;
-    this.error = null;
+    if (!keepFailure) this.error = null;
     try {
       const result = await this.api.listHandoverIntervals();
       this.rows = result.intervals;
       this.timeZone = result.timeZone;
+      this.error = null;
     } catch (error) {
-      this.error = codeOf(error);
+      this.error = { error };
     } finally {
       this.loading = false;
     }
@@ -257,8 +283,34 @@ export class HandoverIntervalsScreen extends LitElement {
       },
     ];
   }
+  #intervalsUnreachable(): boolean {
+    return isUnreachableReadError(this.error?.error);
+  }
+  #invoicesUnreachable(): boolean {
+    return isUnreachableReadError(this.invoiceError?.error);
+  }
+  readonly #retryConnection = async () => {
+    const bills = this.renderRoot.querySelector("dashboard-copied-bills-list")!;
+    const invoices = this.#invoicesUnreachable();
+    this.panelWhileRetrying = this.rows.length > 0 || this.invoiceRows.length > 0 || bills.hasRows;
+    if (invoices && this.invoiceRows.length === 0) this.invoiceLoading = true;
+    try {
+      await Promise.all([
+        this.#intervalsUnreachable() && this.#load(),
+        invoices && this.#retryInvoices(),
+        bills.retryConnectionRead(),
+      ]);
+    } finally {
+      this.panelWhileRetrying = undefined;
+    }
+  };
   override render() {
-    return html` <h2>${t("handover_intervals.title")}</h2>
+    const intervalsUnreachable = this.#intervalsUnreachable();
+    const invoicesUnreachable = this.#invoicesUnreachable();
+    const panel =
+      this.panelWhileRetrying ??
+      (intervalsUnreachable || invoicesUnreachable || this.billsUnreachable);
+    return html` <h1>${t("handover_intervals.title")}</h1>
       <p>${t("handover_intervals.unconfirmed")}</p>
       <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
       <div class="controls">
@@ -269,27 +321,45 @@ export class HandoverIntervalsScreen extends LitElement {
           >${t("handover_intervals.guide")}</a
         >
       </div>
-      <wt-data-table
-        aria-label=${t("handover_intervals.title")}
-        viewKey="waitron.handover-intervals.table"
-        customiseColumnsLabel=${t("table.customise_columns")}
-        customiseLabel=${t("table.customise")}
-        restoreColumnsLabel=${t("table.restore_columns")}
-        doneLabel=${t("table.done")}
-        moveColumnLabel=${t("table.move_column")}
-        showColumnLabel=${t("table.show_column")}
-        hideColumnLabel=${t("table.hide_column")}
-        alwaysShownColumnLabel=${t("table.column_always_shown")}
-        lastShownColumnLabel=${t("table.column_last_shown")}
-        columnPositionLabel=${t("table.column_position")}
-        .rows=${this.rows}
-        .columns=${this.#columns()}
-        .rowKey=${(row: HandoverInterval) => row.operationId}
-        .loading=${this.loading}
-        .loadingMessage=${t("handover_intervals.loading")}
-        .emptyMessage=${this.error === null ? t("handover_intervals.empty") : ""}
-        .errorMessage=${this.error === null ? "" : codeMessage(this.error)}
-      ></wt-data-table>
+      ${
+        panel
+          ? html`<div class="load-error" data-test="load-error">
+              ${dashboardReadNotice({ code: "connection.failed" }, this.#retryConnection)}
+            </div>`
+          : nothing
+      }
+      ${
+        intervalsUnreachable && this.rows.length === 0 && !this.loading
+          ? nothing
+          : html`<wt-data-table
+              aria-label=${t("handover_intervals.title")}
+              viewKey="waitron.handover-intervals.table"
+              customiseColumnsLabel=${t("table.customise_columns")}
+              customiseLabel=${t("table.customise")}
+              restoreColumnsLabel=${t("table.restore_columns")}
+              doneLabel=${t("table.done")}
+              moveColumnLabel=${t("table.move_column")}
+              showColumnLabel=${t("table.show_column")}
+              hideColumnLabel=${t("table.hide_column")}
+              alwaysShownColumnLabel=${t("table.column_always_shown")}
+              lastShownColumnLabel=${t("table.column_last_shown")}
+              columnPositionLabel=${t("table.column_position")}
+              .rows=${this.rows}
+              .columns=${this.#columns()}
+              .rowKey=${(row: HandoverInterval) => row.operationId}
+              .loading=${this.loading && this.rows.length === 0}
+              .loadingMessage=${t("handover_intervals.loading")}
+              .emptyMessage=${t("handover_intervals.empty")}
+              .readError=${
+                this.error && !intervalsUnreachable
+                  ? {
+                      ...dashboardReadError(this.error.error, t("handover_intervals.load_failed")),
+                      retry: () => this.#load(true),
+                    }
+                  : undefined
+              }
+            ></wt-data-table>`
+      }
       <section class="returned-invoices">
         <h2 id="returned-invoices-title">${t("returned_invoices.title")}</h2>
         <p>${t("returned_invoices.tracking")}</p>
@@ -304,53 +374,70 @@ export class HandoverIntervalsScreen extends LitElement {
             >${t("returned_invoices.refresh")}</wt-button
           >
         </div>
-        <wt-data-table
-          aria-label=${t("returned_invoices.title")}
-          customiseColumnsLabel=${t("table.customise_columns")}
-          customiseLabel=${t("table.customise")}
-          restoreColumnsLabel=${t("table.restore_columns")}
-          doneLabel=${t("table.done")}
-          moveColumnLabel=${t("table.move_column")}
-          showColumnLabel=${t("table.show_column")}
-          hideColumnLabel=${t("table.hide_column")}
-          alwaysShownColumnLabel=${t("table.column_always_shown")}
-          lastShownColumnLabel=${t("table.column_last_shown")}
-          columnPositionLabel=${t("table.column_position")}
-          viewKey="waitron.returned-invoices.table"
-          searchable
-          searchLabel=${t("returned_invoices.search")}
-          .searchTerm=${this.invoiceSearch}
-          .serverPaging=${this.invoicePaging}
-          .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
-          previousPageLabel=${t("table.previous_page")}
-          nextPageLabel=${t("table.next_page")}
-          noMatchesMessage=${tableNoMatches()}
-          @wt-query-change=${this.#invoiceQuery}
-          @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
-            event.stopPropagation();
-            if (this.#pages.query !== this.#shownInvoiceQuery) void this.#pages.reload();
-            else this.#pages.move(event.detail.page);
-          }}
-          @keydown=${(event: KeyboardEvent) => {
-            if (
-              event.key === "Enter" &&
-              !belongsToComposition(event) &&
-              event.composedPath()[0] instanceof HTMLInputElement
-            )
-              void this.#pages.reload();
-          }}
-          .rows=${this.invoiceRows}
-          .columns=${this.#invoiceColumns()}
-          .rowKey=${(row: ReturnedInvoiceRecord) => row.recordId}
-          .loading=${this.invoiceLoading}
-          .loadingMessage=${t("returned_invoices.loading")}
-          .emptyMessage=${this.invoiceError === null ? t("returned_invoices.empty") : ""}
-          .errorMessage=${this.invoiceError === null ? "" : codeMessage(this.invoiceError)}
-        ></wt-data-table>
+        ${
+          invoicesUnreachable && this.invoiceRows.length === 0 && !this.invoiceLoading
+            ? nothing
+            : html`<wt-data-table
+                aria-label=${t("returned_invoices.title")}
+                customiseColumnsLabel=${t("table.customise_columns")}
+                customiseLabel=${t("table.customise")}
+                restoreColumnsLabel=${t("table.restore_columns")}
+                doneLabel=${t("table.done")}
+                moveColumnLabel=${t("table.move_column")}
+                showColumnLabel=${t("table.show_column")}
+                hideColumnLabel=${t("table.hide_column")}
+                alwaysShownColumnLabel=${t("table.column_always_shown")}
+                lastShownColumnLabel=${t("table.column_last_shown")}
+                columnPositionLabel=${t("table.column_position")}
+                viewKey="waitron.returned-invoices.table"
+                searchable
+                searchLabel=${t("returned_invoices.search")}
+                .searchTerm=${this.invoiceSearch}
+                .serverPaging=${this.invoicePaging}
+                .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
+                previousPageLabel=${t("table.previous_page")}
+                nextPageLabel=${t("table.next_page")}
+                noMatchesMessage=${tableNoMatches()}
+                @wt-query-change=${this.#invoiceQuery}
+                @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
+                  event.stopPropagation();
+                  if (this.#pages.query !== this.#shownInvoiceQuery) void this.#pages.reload();
+                  else this.#pages.move(event.detail.page);
+                }}
+                @keydown=${(event: KeyboardEvent) => {
+                  if (
+                    event.key === "Enter" &&
+                    !belongsToComposition(event) &&
+                    event.composedPath()[0] instanceof HTMLInputElement
+                  )
+                    void this.#pages.reload();
+                }}
+                .rows=${this.invoiceRows}
+                .columns=${this.#invoiceColumns()}
+                .rowKey=${(row: ReturnedInvoiceRecord) => row.recordId}
+                .loading=${this.invoiceLoading}
+                .loadingMessage=${t("returned_invoices.loading")}
+                .emptyMessage=${t("returned_invoices.empty")}
+                .readError=${
+                  this.invoiceError && !invoicesUnreachable
+                    ? {
+                        ...dashboardReadError(
+                          this.invoiceError.error,
+                          t("returned_invoices.load_failed"),
+                        ),
+                        retry: () => this.#retryInvoices(),
+                      }
+                    : undefined
+                }
+              ></wt-data-table>`
+        }
       </section>
       <dashboard-copied-bills-list
         .api=${this.api}
         .canExport=${this.canExport}
+        .onConnectionFailure=${(failed: boolean) => {
+          this.billsUnreachable = failed;
+        }}
       ></dashboard-copied-bills-list>`;
   }
 }

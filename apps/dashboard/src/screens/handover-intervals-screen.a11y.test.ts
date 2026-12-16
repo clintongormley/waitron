@@ -63,13 +63,13 @@ describe.each(["light", "dark"] as const)("handover intervals (%s)", (theme) => 
     await expectNoA11yViolations(host);
     await userEvent.click(button);
     await vi.waitFor(() =>
-      expect(el.shadowRoot?.querySelector("wt-data-table")?.errorMessage).toBeTruthy(),
+      expect(el.shadowRoot?.querySelector("wt-data-table")?.readError).toBeDefined(),
     );
     await expectNoA11yViolations(host);
     button.focus();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() =>
-      expect(el.shadowRoot?.querySelector("wt-data-table")?.errorMessage).toBe(""),
+      expect(el.shadowRoot?.querySelector("wt-data-table")?.readError).toBeUndefined(),
     );
     expect(el.shadowRoot!.querySelector("wt-data-table")!.rows).toEqual([]);
   });
@@ -185,12 +185,135 @@ describe.each(["light", "dark"] as const)("returned invoices (%s)", (theme) => {
       expect(table().shadowRoot!.textContent).toContain("1:30");
       await expectNoA11yViolations(host);
       await userEvent.click(button);
-      await vi.waitFor(() => expect(table().errorMessage).toBeTruthy());
+      await vi.waitFor(() => expect(table().readError).toBeDefined());
       await expectNoA11yViolations(host);
       button.focus();
       await userEvent.keyboard("{Enter}");
-      await vi.waitFor(() => expect(table().errorMessage).toBe(""));
+      await vi.waitFor(() => expect(table().readError).toBeUndefined());
       expect(table().rows).toEqual([]);
     },
   );
+});
+
+describe.each(["light", "dark"] as const)("lists kept under the page's one panel (%s)", (theme) => {
+  const unreachable = { code: "connection.failed" };
+  const page = {
+    rows: [
+      {
+        recordId: "original",
+        saleId: "sale",
+        sourceNodeId: "old",
+        sourceName: "Old box",
+        generationId: "chain",
+        installation: "ABCDE",
+        sequence: 2,
+        invoiceNumber: "A/42",
+        issueDate: "2026-07-20",
+        kind: "F2",
+        category: "simplified",
+        correctsRecordId: null,
+        taxable: "100.00",
+        gross: "121.00",
+        tax: "21.00",
+        receivedAt: "2026-07-21T23:30:00Z",
+      },
+    ],
+    total: 1,
+    page: 0,
+    pageSize: 50,
+    timeZone: "Europe/Madrid",
+  };
+  const bills = {
+    rows: [
+      {
+        billId: "b1",
+        openedAt: "2026-11-30T19:00:00Z",
+        markedBy: "emergency_switch",
+        orderNumber: 41,
+        label: null,
+        tables: ["7"],
+        counter: false,
+        total: "48.50",
+        ending: "not_answered",
+        answer: null,
+        invoices: [],
+        oldInvoice: null,
+        twoInvoices: null,
+      },
+    ],
+    timeZone: "Europe/Madrid",
+  };
+  const interval = {
+    operationId: "op",
+    inventoryReceived: true,
+    sourceName: "Old box",
+    destinationName: "New box",
+    lastChangeAtMs: null,
+    declaredAtMs: 1794304800000,
+    activatedAt: "2026-11-10T10:01:00Z",
+    reason: "Power failure",
+  };
+  const mountKept = async (listHandoverIntervals: DashboardApi["listHandoverIntervals"]) => {
+    setLocale("en-GB");
+    const { el, host } = await mountWidget<HandoverIntervalsScreen>(
+      "dashboard-handover-intervals-screen",
+      {
+        api: {
+          listHandoverIntervals,
+          listReturnedInvoices: vi.fn().mockResolvedValueOnce(page).mockRejectedValue(unreachable),
+          listCopiedBills: vi.fn().mockResolvedValueOnce(bills).mockRejectedValue(unreachable),
+        } as unknown as DashboardApi,
+      },
+      theme,
+    );
+    const list = el.shadowRoot!.querySelector("dashboard-copied-bills-list")!;
+    const tables = () => [
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+        ".returned-invoices wt-data-table",
+      ),
+      list.shadowRoot!.querySelector("wt-data-table"),
+    ];
+    await vi.waitFor(() => expect(tables().map((table) => table?.rows.length)).toEqual([1, 1]));
+    await userEvent.click(el.shadowRoot!.querySelector("[data-invoices=refresh]")!);
+    await userEvent.click(list.shadowRoot!.querySelector("wt-button")!);
+    return { el, host, list, tables };
+  };
+
+  it("keeps loaded rows accessible while the page's panel stands for every list, the intervals without rows", async () => {
+    const { el, host, list, tables } = await mountKept(vi.fn().mockRejectedValue(unreachable));
+    await vi.waitFor(() => {
+      expect(
+        el.shadowRoot!.querySelectorAll('[data-test="load-error"] [data-stage="unreachable"]'),
+      ).toHaveLength(1);
+      expect(
+        el.shadowRoot!.querySelector('wt-data-table[viewKey="waitron.handover-intervals.table"]'),
+      ).toBeNull();
+      expect(tables().map((table) => table?.readError)).toEqual([undefined, undefined]);
+      expect(tables().map((table) => table?.rows.length)).toEqual([1, 1]);
+      expect(list.shadowRoot!.querySelector("wt-button")!.disabled).toBe(false);
+    });
+    await expectNoA11yViolations(host);
+  });
+
+  it("keeps the intervals' own rows accessible under the page's panel", async () => {
+    const { el, host, tables } = await mountKept(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ intervals: [interval], timeZone: "Europe/Madrid" })
+        .mockRejectedValue(unreachable),
+    );
+    const intervals = el.shadowRoot!.querySelector("wt-data-table")!;
+    await vi.waitFor(() => expect(intervals.rows).toHaveLength(1));
+    await userEvent.click(el.shadowRoot!.querySelector("wt-button")!);
+    await vi.waitFor(() => {
+      expect(
+        el.shadowRoot!.querySelectorAll('[data-test="load-error"] [data-stage="unreachable"]'),
+      ).toHaveLength(1);
+      for (const table of [intervals, ...tables()]) {
+        expect(table!.readError).toBeUndefined();
+        expect(table!.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(1);
+      }
+    });
+    await expectNoA11yViolations(host);
+  });
 });
