@@ -45,7 +45,7 @@
 
 ## Questions for the adviser
 
-Each stands alone. Our proposed answer follows each; the Spanish is underneath.
+Each stands alone. Our proposed answer follows each, except question 11, where we propose none; the Spanish is underneath.
 
 1. **Free meal eaten in, for a business reason.** When a restaurant waives a whole bill because of a complaint, or invites a regular or a food writer as goodwill, is that outside VAT? The basis would be LIVA art. 12.3.º and the VAT department's rulings V1496-08, V2330-18 and V1443-21, with V2347-24 (corporate-tax department) as the outlier. Would you let a venue default to "no VAT" for these reasons, provided it records the reason and who authorised it?
    *Proposed:* yes, outside VAT; record reason and authoriser.
@@ -86,6 +86,14 @@ Each stands alone. Our proposed answer follows each; the Spanish is underneath.
 10. **Staff meals at a staff price.** When staff pay a reduced price (say 50%), is the base what they paid, or the normal market price because staff are linked parties (art. 79.Cinco b)?
     *Proposed:* the menu price (79.Cinco), unless you know of an exception for staff meals.
     > Cuando el personal paga un precio reducido (p. ej. 50 %), ¿la base es lo pagado o el valor normal de mercado por existir vinculación (art. 79.Cinco b) LIVA)?
+
+11. **A free dish cooked, then cancelled with its charge kept** (added 16 December 2026). On a bill not yet paid, a takeaway burger (menu price €16.50, VAT 10%) is given free. The kitchen starts it; staff then cancel it and keep its charge, which is €0.00 because it was free. The guest pays €22.00 for the wine (VAT 21%). Does the burger still count as given with the sale, so its share of the price paid stays at 10%? Or should it leave the invoice, with the whole €22.00 at 21%?
+    - *Today:* Waitron files the €22.00 as €9.43 at 10% and €12.57 at 21%, VAT included (the burger's share is 22.00 × 16.50 / 38.50). We found this by running the server's routes. Whether a till screen offers these exact steps was read in the code, not run.
+    - *Our reading:* today's filing follows your answer 1.10 (B4), which shares the price paid over every dish by menu price, the free one included.
+    - *Unknown:* we found no rule for a free dish that is then cancelled.
+
+    *Proposed:* none. Nothing changes until you answer.
+    > En una cuenta aún sin pagar se invita a una hamburguesa para llevar (precio de carta 16,50 €, IVA 10 %). La cocina empieza a prepararla; después el personal la anula y mantiene su cargo, que es de 0,00 € porque era gratuita. El cliente paga 22,00 € por el vino (IVA 21 %). Hoy Waitron registra 9,43 € al 10 % y 12,57 € al 21 %, IVA incluido. ¿Se sigue considerando la hamburguesa entregada con la venta, de modo que su parte se mantiene al 10 %? ¿O debe salir de la factura, con los 22,00 € al 21 %? No hemos encontrado ninguna norma para este caso.
 
 ## Provenance (all fetched 4 Dec 2026; quotations re-checked 5 Dec 2026)
 

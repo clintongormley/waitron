@@ -488,6 +488,7 @@ Our separate note, "A whole bill given free: what to issue and what VAT is due",
 - **Estimating cost** (still open from question 6). One gross margin per department, set to include staff costs (art. 79.Tres 2.ª)? Or ingredients only? *Proposed: one margin per department, including staff costs.*
 - **Input VAT on a free bill outside VAT.** As we understood your answer 1.10, the "no VAT" route would also lose the deduction. Do art. 96.Uno.5.º b) and V1154-09 keep it for the ingredients and drinks of a free meal? *Proposed: the deduction is kept.*
 - **Staff meals at a staff price** (say 50% off). Is the base what staff paid, or the normal market value because they are linked parties (art. 79.Cinco b)? *Proposed: the menu price, unless you know of an exception for staff meals.*
+- **A free dish cooked, then cancelled with its charge kept** (added 16 December). A free takeaway burger (menu price €16.50, 10%) is started, then cancelled keeping its €0.00 charge; the guest pays €22.00 for the wine (21%). Waitron files €9.43 at 10% and €12.57 at 21%, VAT included. Does the burger still count as given with the sale, or should it leave the invoice, with the whole €22.00 at 21%? *Proposed: none; we found no rule for it.*
 
 ## Part 2: Español
 
@@ -835,6 +836,7 @@ Nuestra nota aparte, «A whole bill given free: what to issue and what VAT is du
 - **Estimar el coste** (pendiente de la pregunta 6). ¿Un margen bruto por departamento que incluya los gastos de personal (art. 79.Tres 2.ª)? ¿O solo el coste de ingredientes? *Propuesta: un margen por departamento, con gastos de personal.*
 - **IVA soportado en una cuenta gratuita no sujeta.** Según entendimos su respuesta 1.10, la opción «sin IVA» supondría además perder el derecho a deducir. ¿Lo mantienen el art. 96.Uno.5.º b) y la V1154-09 para los ingredientes y bebidas de una comida gratuita? *Propuesta: se mantiene.*
 - **Comida del personal a precio reducido** (p. ej. 50 %). ¿La base es lo pagado o el valor normal de mercado por existir vinculación (art. 79.Cinco b) LIVA)? *Propuesta: el precio de carta, salvo que conozca una excepción para las comidas del personal.*
+- **Un plato gratuito ya empezado y después anulado manteniendo su cargo** (añadido el 16 de diciembre). Una hamburguesa para llevar gratuita (precio de carta 16,50 €, 10 %) se empieza a preparar y después se anula manteniendo su cargo de 0,00 €; el cliente paga 22,00 € por el vino (21 %). Waitron registra 9,43 € al 10 % y 12,57 € al 21 %, IVA incluido. ¿Se sigue considerando entregada con la venta, o debe salir de la factura, con los 22,00 € al 21 %? *Propuesta: ninguna; no hemos encontrado ninguna norma para este caso.*
 
 Nota: ____
 
@@ -1039,10 +1041,10 @@ Copy it into the shared Google Doc before sending.
 
 Question 18, in both parts, was added on 5 December from the watcher's request of 4 December
 (lane L `questions.md`, "WATCHER 2026-12-04 23:49") to put A1855's adviser points on this list.
-Its ten points are the ten questions of
+Its eleven points (the last added in both parts on 16 December) are the eleven questions of
 [2026-12-04-a1855-free-bill-vat-adviser.md](2026-12-04-a1855-free-bill-vat-adviser.md), shortened;
 that note holds the scenarios, the sources in their own words and the full questions in English and
-Spanish, and goes to the adviser with this question. The proposed answers are lane L's research, not
+Spanish, and goes to the adviser with this question. The proposed answers (the last point has none) are lane L's research, not
 the owner's words; the [A1855 design](../superpowers/specs/2026-12-04-a1855-free-bill-vat-design.md)
 waits for the answers. The note's quotations were re-checked word for word on 5 December (its
 provenance section says how). Copy it into the shared Google Doc before sending.
