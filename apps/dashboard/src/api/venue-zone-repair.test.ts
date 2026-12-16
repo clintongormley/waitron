@@ -9,7 +9,7 @@ it("uses a passive status read and an active exact confirmation body", async () 
   const api = new DashboardApi("", fetchImpl);
   expect(await api.getVenueZoneRepair()).toEqual(view);
   await api.background.confirmVenueZone({
-    timeZone: "Atlantic/Canary",
+    timeZone: "Europe/Madrid",
     expectedClockRevision: 4,
     confirmed: true,
   });
@@ -22,7 +22,7 @@ it("uses a passive status read and an active exact confirmation body", async () 
   expect(new Headers(requests[0]![1].headers).get("x-waitron-live")).toBe("1");
   expect(new Headers(requests[1]![1].headers).get("x-waitron-live")).toBeNull();
   expect(JSON.parse(requests[1]![1].body as string)).toEqual({
-    timeZone: "Atlantic/Canary",
+    timeZone: "Europe/Madrid",
     expectedClockRevision: 4,
     confirmed: true,
   });
