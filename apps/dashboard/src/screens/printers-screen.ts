@@ -2185,7 +2185,7 @@ export class PrintersScreen extends LitElement {
         <wt-spinner decorative size="sm"></wt-spinner>
         ${fill("printers.pair_again_looking", { printer: printer.name })}
       </p>`;
-    else if (this.errorKey === null)
+    else if (this.errorKey === null && !this.discoveredUnread)
       status = html`<p data-test="pair-again-status">
         ${fill("printers.pair_again_missing", { printer: printer.name })}
       </p>`;

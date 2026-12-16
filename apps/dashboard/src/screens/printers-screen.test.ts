@@ -13847,6 +13847,51 @@ describe("printers-screen Bluetooth pairing", () => {
       expect(q(el, sel("pair-printer-modal"))).not.toBeNull();
     });
 
+    describe("when a later read of the search fails", () => {
+      const panel = (el: PrintersScreen) =>
+        q(
+          el,
+          `${sel("pair-again-modal")} ${sel("printer-refresh-error")} [data-first-read-failed]`,
+        );
+      async function failLaterRead() {
+        const mounted = await mountOff([]);
+        const { el, passive } = mounted;
+        await pairAgain(el);
+        expect(text(el, sel("pair-again-status"))).toBe(looking());
+        passive.mockRejectedValue({ code: "connection.failed" });
+        await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
+        await flush(el);
+        expect(panelWords(panel(el))).toBe(unreachable());
+        return mounted;
+      }
+
+      it("does not say the printer was not found until a read answers", async () => {
+        const { el, api, passive } = await failLaterRead();
+        expect(text(el, sel("pair-again-modal"))).not.toContain(missing());
+        expect(q(el, sel("pair-again-status"))).toBeNull();
+        expect(text(el, sel("pair-again-look"))).toBe(t("printers.pair_again_look"));
+
+        passive.mockResolvedValue([]);
+        vi.mocked(api.listDiscoveredPrinters).mockResolvedValue([]);
+        retryIn(panel(el))!.click();
+        await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+        await flush(el);
+        expect(text(el, sel("pair-again-status"))).toBe(missing());
+      });
+
+      it("says the printer was not found in a window opened afterwards, once its own search ends", async () => {
+        const { el, passive } = await failLaterRead();
+        await clickAndAwaitClose(el, "pair-again-modal", "cancel-pair-again");
+        await flush(el);
+        passive.mockResolvedValue([]);
+        await pairAgain(el);
+        expect(text(el, sel("pair-again-status"))).toBe(looking());
+        await vi.advanceTimersByTimeAsync(SCAN_LISTEN_MS + SCAN_POLL_MS);
+        await flush(el);
+        expect(text(el, sel("pair-again-status"))).toBe(missing());
+      });
+    });
+
     it("leaves a gap between the looking spinner and its words", async () => {
       const { el } = await mountOff([]);
       await pairAgain(el);
