@@ -2136,7 +2136,8 @@ at 19 px extra bold.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
-muted line above the field, and add `centeredAmountEntryStyles`. For a whole screen of one centred amount, as Cash
+muted line above the field, and add `centeredAmountEntryStyles`. Its box has no line inside it, and an error turns
+all four sides red. For a whole screen of one centred amount, as Cash
 in or out, a waiter's float and the drawer close draw it, also add `centeredAmountColumnStyles(layout, entry)`.
 `layout` is the only child of the screen's scrolling column and holds one element of words, then `entry`; `entry`
 holds one element with the label, the field and what goes under it, then the keypad. Upright that is one column with

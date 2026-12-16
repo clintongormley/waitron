@@ -56,8 +56,32 @@ export const centeredAmountEntryStyles = css`
     border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
     border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
     background: var(--wt-color-surface);
+    box-shadow: none;
     font-weight: var(--wt-font-weight-bold);
     font-variant-numeric: tabular-nums;
+  }
+
+  wt-price-input[data-centered-amount]::part(field)::after {
+    content: none;
+  }
+
+  wt-price-input[data-centered-amount][disabled]::part(field) {
+    border-style: dashed;
+    border-color: var(--wt-color-border);
+    background: var(--wt-color-field-fill-disabled);
+  }
+
+  wt-price-input[data-centered-amount][data-amount-error]::part(field) {
+    border-color: var(--wt-color-danger);
+  }
+
+  /* A contrast theme repaints the danger colour, so an error's edge is thicker there. Half of it
+     reaches past the box, so nothing moves. */
+  @media (forced-colors: active) {
+    wt-price-input[data-centered-amount][data-amount-error]::part(field) {
+      border-width: calc(2 * var(--wt-field-line-width-active));
+      margin: calc(-1 * var(--wt-field-line-width-active));
+    }
   }
 
   wt-price-input[data-centered-amount]::part(amount) {
@@ -295,6 +319,7 @@ export function amountEntry(options: AmountEntryOptions) {
       fixed-unit
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}
+      ?data-amount-error=${!!options.error}
       ?data-placeholder-chosen=${options.placeholderChosen}
       ?data-typed-amount=${!options.centered}
       ?data-compact-amount=${options.compact && !options.wideField}
