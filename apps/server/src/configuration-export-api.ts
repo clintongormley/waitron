@@ -81,11 +81,14 @@ export function mountConfigurationExportApi(
           (deps.now ?? (() => new Date()))(),
           deps.moduleVersions,
         ).catch(sourceFault);
-        const cloud = deps.prepare && deps.cloudOrigin ? await deps.readCloudStatus?.() : undefined;
+        const cloud =
+          deps.prepare && deps.cloudOrigin?.startsWith("https://")
+            ? await deps.readCloudStatus?.()
+            : undefined;
         if (
           cloud?.state === "complete" &&
-          cloud.environment === "test" &&
           !cloud.demo &&
+          cloud.environment === "test" &&
           cloud.installation?.state === "active" &&
           cloud.registration
         ) {

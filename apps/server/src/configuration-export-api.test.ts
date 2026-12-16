@@ -455,13 +455,19 @@ describe("configuration export API", () => {
         .where(sql`${menus.id} = ${id}`);
       return id;
     });
-    async function download(prepare: boolean, state: "active" | "revoked") {
+    async function download(
+      prepare: boolean,
+      state: "active" | "revoked",
+      origin = cloudOrigin,
+      mode?: "demo" | "production",
+    ) {
       const response = await app({
         prepare,
-        cloudOrigin,
+        cloudOrigin: origin,
         readCloudStatus: async () => ({
           state: "complete",
-          environment: "test",
+          environment: mode === "production" ? "production" : "test",
+          demo: mode === "demo" ? true : undefined,
           code: "private-code",
           remoteAccessEnabled: true,
           registration: {
@@ -489,18 +495,40 @@ describe("configuration export API", () => {
         "a strong passphrase",
       );
     }
+    const ring = loadKeyRing({
+      WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64"),
+      WAITRON_CREDENTIALS_KEY_VERSION: "1",
+    });
+    await withTransaction(suite.db, (tx) =>
+      writeArchiveSettings(
+        tx,
+        ring,
+        {
+          enabled: true,
+          cloud: true,
+          destinations: [],
+          schedule: { kind: "interval", ms: 86400000 },
+          retention: { count: 7, days: 30 },
+          destinationTimeoutMs: 900000,
+        },
+        null,
+      ),
+    );
     const bundle = await download(true, "active");
     expect(bundle.preparation).toEqual({
       origin: cloudOrigin,
       venueId,
       installationId,
       remoteAccess: true,
-      cloudBackups: false,
+      cloudBackups: true,
       menus: [{ id: menuId, address: "lunch", online: true, published: true }],
     });
     expect(JSON.stringify(bundle)).not.toContain("private-code");
     expect((await download(false, "active")).preparation).toBeUndefined();
     expect((await download(true, "revoked")).preparation).toBeUndefined();
+    expect((await download(true, "active", "http://localhost:4000")).preparation).toBeUndefined();
+    expect((await download(true, "active", cloudOrigin, "demo")).preparation).toBeUndefined();
+    expect((await download(true, "active", cloudOrigin, "production")).preparation).toBeUndefined();
     bundle.preparation!.menus[0]!.address = "../invalid";
     const invalid = encodeConfigurationBundle(bundle, "a strong passphrase");
     expect(() => decodeConfigurationBundle(invalid, "a strong passphrase")).toThrowError(

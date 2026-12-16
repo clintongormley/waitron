@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { withFoldedPersonKeys } from "@waitron/db";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { describe, expect, it } from "vitest";
@@ -31,6 +32,37 @@ const doc = {
 
 describe("the venue document", () => {
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+
+  it("keeps the preparation source bound to a node and distinct printed paths", () => {
+    const menu = { id: randomUUID(), address: "lunch", published: true, online: true };
+    const source = {
+      origin: "https://cloud.example.test",
+      venueId: randomUUID(),
+      installationId: randomUUID(),
+      remoteAccess: true,
+      cloudBackups: false,
+      menus: [menu],
+    };
+    const saved = { ...source, nodeId: randomUUID() };
+    expect(api.VENUE_SETTINGS.parse({ ...doc, preparation: saved })).toEqual({
+      ok: true,
+      doc: { ...doc, preparation: saved },
+    });
+    expect(api.VENUE_SETTINGS.parse({ ...doc, preparation: source })).toEqual({
+      ok: false,
+      field: "preparation",
+    });
+    expect(api.isPreparationSource(source)).toBe(true);
+    for (const invalid of [
+      { ...source, origin: "http://cloud.example.test" },
+      { ...source, code: "secret" },
+      { ...source, menus: [menu, { ...menu, address: "dinner" }] },
+      { ...source, menus: [menu, { ...menu, id: randomUUID() }] },
+      { ...source, menus: [{ ...menu, address: null }] },
+      { ...source, menus: [{ ...menu, published: false }] },
+    ])
+      expect(api.isPreparationSource(invalid)).toBe(false);
+  });
 
   it("parses a venue without an operation description", () => {
     const without = doc;

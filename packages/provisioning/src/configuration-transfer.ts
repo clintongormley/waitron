@@ -802,10 +802,7 @@ async function savePreparation(
   for (const menu of source.menus) {
     const id = ids.get(menu.id);
     if (!id) throw new AppError("setup.configuration_unreadable", {});
-    await tx
-      .update(menus)
-      .set({ onlineAddress: menu.address, onlineEnabled: false })
-      .where(eq(menus.id, id));
+    await tx.update(menus).set({ onlineAddress: menu.address }).where(eq(menus.id, id));
     imported.push({ ...menu, id });
   }
   await saveVenueFields(tx, { preparation: { ...source, nodeId, menus: imported } }, null);
