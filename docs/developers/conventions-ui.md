@@ -917,7 +917,7 @@ pnpm --filter @waitron/till exec vitest run \
   -t 'passive read returns|availability on the same|other device saves a newer|unchanged focus refresh'
 ```
 
-For the split suite, use `src/till-app-drafts-bills.test.ts` in the command above.
+Since A2079 (16 Dec 2026) the drafts case is in `src/till-app-drafts-bills.test.ts`.
 
 Restoring row replacement failed the identity checks; omitting the in-place refresh failed availability;
 retaining rows across a newer revision failed the replacement check. These cases cover this draft
