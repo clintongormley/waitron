@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { drawnLines } from "../src/widgets/test-helpers.js";
 
 /** CI's Linux font and Verdana both have wide digits, so a Mac measures close to what CI does. */
 export const WIDE_FONT = '"DejaVu Sans", Verdana';
@@ -78,7 +79,18 @@ export async function expectAmountInView(
   expect(Math.max(...boxes.map((box) => box.bottom))).toBeLessThanOrEqual(footTop + 0.5);
 }
 
-/** At 1024 × 768 the field and each of `under` are as wide as the keypad, in its centred column. */
+/** No choice tile breaks inside a word, or between an amount and its sign. */
+export function expectNoBrokenTileWords(el: HTMLElement) {
+  const tiles = [...el.shadowRoot!.querySelectorAll("wt-choice-tile")];
+  expect(tiles.length).toBeGreaterThan(0);
+  for (const tile of tiles) {
+    const label = tile.shadowRoot!.querySelector('[part="label"]')!;
+    const words = label.textContent!.trim().split(/[ \n]+/);
+    expect(drawnLines(label).length, words.join(" ")).toBeLessThanOrEqual(words.length);
+  }
+}
+
+/** The field and each of `under` are as wide as the keypad, in its centred column. */
 export async function expectOneKeypadColumn(el: HTMLElement, under: string[]) {
   const { entry, field, pad } = await amountScreen(el);
   const column = pad.getBoundingClientRect();

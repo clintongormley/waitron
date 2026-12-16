@@ -14,6 +14,8 @@ interface AmountEntryOptions {
   padValue?: string;
   unit?: string;
   placeholder?: string;
+  /** Draws the placeholder as an entered amount: one already chosen, which the first key replaces. */
+  placeholderChosen?: boolean;
   hint?: string;
   error?: string;
   required?: boolean;
@@ -74,6 +76,10 @@ export const centeredAmountEntryStyles = css`
   wt-price-input[data-centered-amount]::part(currency) {
     font-size: var(--wt-text-control-font-size);
     color: inherit;
+  }
+
+  wt-price-input[data-placeholder-chosen]::part(amount)::placeholder {
+    color: var(--wt-color-text);
   }
 
   wt-price-input[data-centered-amount]::part(error) {
@@ -287,6 +293,7 @@ export function amountEntry(options: AmountEntryOptions) {
       fixed-unit
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}
+      ?data-placeholder-chosen=${options.placeholderChosen}
       ?data-typed-amount=${!options.centered}
       ?data-compact-amount=${options.compact && !options.wideField}
       ?locale-currency-spacing=${options.centered}

@@ -4,6 +4,7 @@ import {
   WIDE_FONT,
   expectAmountInView,
   expectBigCentredAmount,
+  expectNoBrokenTileWords,
   expectOneKeypadColumn,
   shownAmount,
 } from "../../test/amount-screen.js";
@@ -15,7 +16,6 @@ import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
-  drawnLines,
   mountWidget,
   pageAt,
   resetPage,
@@ -492,11 +492,7 @@ it.each(
       await choose(el, 1);
       await userEvent.keyboard("2412.30");
       await expectAmountInView(el, shown, { allKeys: width >= 740 });
-      for (const tile of el.shadowRoot!.querySelectorAll("wt-choice-tile")) {
-        const label = tile.shadowRoot!.querySelector('[part="label"]')!;
-        const words = label.textContent!.trim().split(/\s+/);
-        expect(drawnLines(label).length, "no word is broken").toBeLessThanOrEqual(words.length);
-      }
+      expectNoBrokenTileWords(el);
     } finally {
       await resetPage();
     }

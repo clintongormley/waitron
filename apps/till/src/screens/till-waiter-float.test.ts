@@ -1,7 +1,21 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import {
+  WIDE_FONT,
+  expectAmountInView,
+  expectBigCentredAmount,
+  expectNoBrokenTileWords,
+  expectOneKeypadColumn,
+  shownAmount,
+} from "../../test/amount-screen.js";
 import type { TillWaiterFloat } from "./till-waiter-float.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../till-app.js";
@@ -56,9 +70,11 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
   const amount = panel.shadowRoot!.querySelector('wt-price-input[name="amount"]')!;
   expect(amount.shadowRoot!.querySelector("input")!.placeholder).toBe("100.00");
   const quick = panel.shadowRoot!.querySelector("wt-choice-tile")!;
-  expect(quick.getBoundingClientRect().bottom).toBeLessThan(amount.getBoundingClientRect().top);
+  const belowAmount = quick.getBoundingClientRect().top - amount.getBoundingClientRect().bottom;
+  expect(belowAmount).toBeGreaterThan(0);
+  expect(belowAmount).toBeLessThan(16);
   const pad = panel.shadowRoot!.querySelector("till-numeric-pad")!;
-  expect(pad.getBoundingClientRect().top - amount.getBoundingClientRect().bottom).toBeLessThan(16);
+  expect(pad.getBoundingClientRect().top).toBeGreaterThan(quick.getBoundingClientRect().bottom);
   const tile = quick.shadowRoot!.querySelector("button")!;
   const drawer = panel.shadowRoot!.querySelector("wt-card")!;
   expect(drawer.getBoundingClientRect().height).toBe(48);
@@ -512,26 +528,101 @@ it.each([
   expect(el.shadowRoot!.querySelector(".short")).toBeNull();
 });
 
-it.each([
-  ["Take a float", "withdraw", ".quick"],
-  ["Settle a float's count", "settle", ".note"],
-] as const)(
-  "at 1024 × 768 draws %s's amount as wide as the content above it, not the narrower keypad",
-  async (_screen, mode, above) => {
+const typing = [
+  ["Take a float", "withdraw", "Amount", ".quick"],
+  ["Settle", "settle", "The cash you hold", "#float-hint"],
+] as const;
+
+async function mountTyping(mode: "withdraw" | "settle") {
+  const { el } = await mountFloat(floatApi(), mode);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
+  return el;
+}
+
+it.each(
+  [
+    [390, 844],
+    [1024, 768],
+  ].flatMap(([width, height]) =>
+    typing.map(([screen, ...rest]) => [width!, height!, screen, ...rest] as const),
+  ),
+)(
+  "at %i × %i draws %s's amount big and centred over what goes with it, in one column with the keypad at the foot",
+  async (width, height, _screen, mode, label, under) => {
     try {
-      await pageAt(1024, 768);
+      await pageAt(width, height);
       setLocale("en-GB");
-      const { el } = await mountFloat(floatApi(), mode);
-      const root = el.shadowRoot!;
-      await vi.waitFor(() =>
-        expect(root.querySelector('wt-price-input[name="amount"]')).toBeTruthy(),
-      );
-      const field = root.querySelector('wt-price-input[name="amount"]')!.getBoundingClientRect();
-      const wide = root.querySelector(above)!.getBoundingClientRect();
-      const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-      expect(pad.width).toBeLessThan(wide.width - 100);
-      expect(field.left).toBe(wide.left);
-      expect(field.width).toBe(wide.width);
+      const el = await mountTyping(mode);
+      await expectBigCentredAmount(el, label, [under]);
+      await expectOneKeypadColumn(el, [under]);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it("draws the note under a settlement's count muted and centred", async () => {
+  setLocale("en-GB");
+  const el = await mountTyping("settle");
+  const hint = getComputedStyle(el.shadowRoot!.querySelector("#float-hint")!);
+  expect(hint.textAlign).toBe("center");
+  expect(hint.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text-muted"));
+});
+
+it.each([
+  ["en-GB", "€100.00", "€0.00"],
+  ["es-ES", "100,00€", "0,00€"],
+])(
+  "draws a chosen quick amount in the text colour and an empty amount as a grey zero in %s",
+  async (locale, chosen, zero) => {
+    setLocale(locale);
+    const el = await mountTyping("withdraw");
+    const text = tokenColour(el.shadowRoot!, "--wt-color-text");
+    const muted = tokenColour(el.shadowRoot!, "--wt-color-text-muted");
+    expect(text).not.toBe(muted);
+    expect(await shownAmount(el)).toEqual({ text: chosen, colour: text });
+    await userEvent.keyboard("5{Backspace}");
+    await vi.waitFor(async () =>
+      expect(await shownAmount(el)).toEqual({ text: zero, colour: muted }),
+    );
+  },
+);
+
+it("shows a settlement's empty count as a grey zero", async () => {
+  setLocale("en-GB");
+  const el = await mountTyping("settle");
+  expect(await shownAmount(el)).toEqual({
+    text: "€0.00",
+    colour: tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+  });
+});
+
+it.each(
+  typing.flatMap(([screen, mode]) =>
+    [
+      [844, 390],
+      [740, 360],
+      [667, 375],
+      [568, 320],
+    ].flatMap(([width, height]) =>
+      [
+        ["en-GB", "2412.30"],
+        ["es-ES", "2412,30"],
+        ["gl-ES", "2412,30"],
+      ].map(([locale, shown]) => [screen, width!, height!, locale!, shown!, mode] as const),
+    ),
+  ),
+)(
+  "%s at %i × %i in %s keeps the amount's label and the whole of %s in view in a wide font, clear of the words and the keypad",
+  async (_screen, width, height, locale, shown, mode) => {
+    try {
+      await pageAt(width, height);
+      setLocale(locale);
+      const el = await mountTyping(mode);
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
+      await userEvent.keyboard("2412.30");
+      await expectAmountInView(el, shown, { allKeys: width >= 740 });
+      if (mode === "withdraw") expectNoBrokenTileWords(el);
     } finally {
       await resetPage();
     }
