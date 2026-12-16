@@ -27,3 +27,14 @@ One PR, about 350 production and 330 test lines within three hours. A customer p
 ## Tests first
 
 In printing, `runtime.test.ts` checks the drawer and another document pass a held slip and the slip releases on time. `escpos.test.ts` checks both commands. In the server, `counter-bill-payments.test.ts` covers the last part payment, the receipt flag and recovered card replay. `receipt-print.test.ts` checks Send, cash, one Print/Done original with the exact receipt suffix and late or different-printer delivery. `payment-slip-print.test.ts` checks that failed refresh preserves the number. `print-job-reprint.test.ts` checks moves, retry and copies. `print-api.test.ts` checks wake-up after a lost request. Run existing `owed-receipts.test.ts` for later recovery. Update A1988 in `docs/backlog/till.md` and its index in `docs/backlog.md` with the build.
+
+## Number size on 16 December
+
+The owner reported “the cut worked” and “it printed, but not very big” (watcher, 10:52).
+Keep the caption small. Use the existing raster font for bold digits at up to eight times normal size,
+reducing the scale to fit the roll. Check the image heights in the outgoing bytes and the number
+in the print preview. The owner checks one new labelled NETUM sample against c5 frame 9.
+
+| Source | Evidence | Limit |
+| --- | --- | --- |
+| [Epson character size](https://download4.epson.biz/sec_pubs/pos/reference_en/escpos/gs_exclamation.html) | “Enlargement in horizontal direction: 1–8” | Use this range as a reference for the drawn digits. The printer receives an image. |

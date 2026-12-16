@@ -335,6 +335,8 @@ Board 5.
   - at **Send** on a paid-afterwards counter with numbered tickets (as today, when the order is
     placed); its receipt prints later, at payment, on its own;
   - when the receipt is **emailed** instead of printed.
+- **16 December 2026.** The owner found the printed number too small. Keep the small caption and
+  [enlarge the digits](../plans/2026-12-15-f-a1988-joined-receipt.md#number-size-on-16-december). This supersedes the size below.
 - The number slip's words and size are today's (`apps/server/src/order-number-slip.ts`, "Pedido" in
   Spanish).
 

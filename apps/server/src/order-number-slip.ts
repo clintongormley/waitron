@@ -1,4 +1,4 @@
-import { esc, type EscSetting } from "@waitron/printing";
+import { collectionNumberRaster, esc, type EscSetting } from "@waitron/printing";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 
 export function formatOrderNumberSlip(
@@ -12,7 +12,7 @@ export function formatOrderNumberSlip(
     .printArea(builder.grid.widthDots)
     .align("center")
     .line(kitchenTicketWords(input.language).collectionOrder)
-    .line(String(input.orderNumber))
+    .bitmap(collectionNumberRaster(input.orderNumber, builder.grid.widthDots))
     .feedAndCut(cut)
     .bytes();
 }
