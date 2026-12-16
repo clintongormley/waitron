@@ -8,7 +8,7 @@ Puedes añadir productos antes de crear una carta. Abre **Productos** en el pane
 **Añadir producto** en la parte superior de la página. Ponle un nombre al producto e introduce su precio.
 
 Para comparar dos productos sin perder tu sitio en la lista, mantén pulsada la tecla Ctrl
-(Comando en Mac) al hacer clic en la fila de un producto o variante. El editor se abre en una
+(Comando en Mac) al hacer clic en la fila de un producto o variante o en **Editar** en el menú de la fila. El editor se abre en una
 pestaña nueva. Si lo abres en la misma pestaña, usa el botón **Atrás** del navegador para volver a la lista. Si has hecho cambios, elige **Seguir editando** o **Descartar cambios**. Cuando
 abras una variante desde su producto, **Atrás** te devuelve a ese producto.
 
@@ -387,7 +387,7 @@ alérgenos y la aptitud dietética de los productos los gestionas en **Productos
 ## Pon un producto nuevo en tus cartas {#menus}
 
 Selecciona una fila de **Cartas** o **Menús** para abrir su editor. Para mantener tu sitio, pulsa
-Ctrl (Cmd en Mac) y haz clic en la fila. También puedes hacer clic con el botón derecho para
+Ctrl (Cmd en Mac) y haz clic en la fila o en **Abrir** en el menú de la fila. También puedes hacer clic con el botón derecho para
 abrir el editor en otra pestaña o copiar su dirección desde el menú del navegador.
 
 Si la lista de cartas y la pestaña abierta pierden la conexión con el servidor, pulsa **Reintentar** para volver a cargar ambas.

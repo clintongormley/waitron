@@ -202,6 +202,19 @@ it("retries a failed set menu list read and follows an offering to Structure", a
   expect(route).toHaveBeenCalledOnce();
 });
 
+it("opens the set menu once from the Open link with Enter", async () => {
+  const { table } = await mount([daily]);
+  await page.getByRole("button", { name: "Actions: Daily menu" }).click();
+  const open = table.shadowRoot!.querySelector<HTMLAnchorElement>('a[data-test="edit-daily"]');
+  expect(open?.getAttribute("href")).toBe("/set-menus/menu/daily");
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  open!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("heading", { level: 1, name: "Daily menu" })).toBeVisible();
+  expect(push).toHaveBeenCalledOnce();
+});
+
 it("opens a set menu with Catalan headings, the trail and a named publication problem", async () => {
   setLocale("ca-ES");
   history.replaceState(null, "", "/set-menus");

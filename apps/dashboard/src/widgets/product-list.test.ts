@@ -1064,20 +1064,34 @@ describe("product-list", () => {
     expect(edits).toEqual(["bun", "small"]);
   });
 
-  it("still opens the product after a short mouse move inside the link", async () => {
-    const { el, root } = await mountTree({ reordering: false });
-    const edits: string[] = [];
-    el.addEventListener("edit-product", (event) =>
-      edits.push((event as CustomEvent).detail.productId),
-    );
-    const link = root.querySelector('tr[data-row-key="bread"] a.row-activate')!;
-    const y = link.getBoundingClientRect().height / 2;
-    await userEvent.dragAndDrop(link, link, {
-      sourcePosition: { x: 8, y },
-      targetPosition: { x: 20, y },
-    });
-    expect(edits).toEqual(["bread"]);
-  });
+  it.each([
+    [false, 20],
+    [true, 11],
+  ] as const)(
+    "still opens the product after a short mouse move inside the link (reordering %s)",
+    async (reordering, x) => {
+      const { el, root } = await mountTree({ reordering });
+      const drop = vi.fn();
+      const offered: string[][] = [];
+      el.addEventListener("drop-items", drop);
+      el.addEventListener("drag-items", (event) =>
+        offered.push((event as CustomEvent<{ keys: string[] }>).detail.keys),
+      );
+      const edits: string[] = [];
+      el.addEventListener("edit-product", (event) =>
+        edits.push((event as CustomEvent).detail.productId),
+      );
+      const link = root.querySelector('tr[data-row-key="bread"] a.row-activate')!;
+      const y = link.getBoundingClientRect().height / 2;
+      await userEvent.dragAndDrop(link, link, {
+        sourcePosition: { x: 8, y },
+        targetPosition: { x, y },
+      });
+      expect(offered.flat()).toEqual([]);
+      expect(drop).not.toHaveBeenCalled();
+      expect(edits).toEqual(["bread"]);
+    },
+  );
 
   it.each([".row-activate", ".pinned-row-link"])(
     "moves a product from the %s without opening the editor or selecting text",
@@ -4026,6 +4040,7 @@ describe("the product list as a tree", () => {
     async (_label, button, request, productId) => {
       const removed = { ...bunVariant, id: "large", name: "Large", active: false };
       const { el } = await mountWidget<ProductList>("dashboard-product-list", {
+        addressCategoryId: "c1",
         products: [product({ id: "bun", variants: [bunVariant, removed] })],
       });
 
@@ -4042,6 +4057,9 @@ describe("the product list as a tree", () => {
         `[data-test="actions-${productId}"]`,
       )!;
       menu.show();
+      expect(menu.querySelector('a[data-test="edit-small"]')?.getAttribute("href")).toBe(
+        "/products/product/small/category/c1",
+      );
       const popup = menu.shadowRoot!.querySelector("[popover]")!;
       expect(popup.matches(":popover-open")).toBe(true);
       await userEvent.click(root.querySelector<HTMLElement>(`[data-test="${button}"]`)!);
@@ -4072,6 +4090,9 @@ describe("the product list as a tree", () => {
         `[data-test="actions-${productId}"]`,
       )!;
       menu.show();
+      expect(menu.querySelector('a[data-test="edit-bread"]')?.getAttribute("href")).toBe(
+        "/products/product/bread",
+      );
       const popup = menu.shadowRoot!.querySelector("[popover]")!;
       expect(popup.matches(":popover-open")).toBe(true);
       await userEvent.click(root.querySelector<HTMLElement>(`[data-test="${button}"]`)!);

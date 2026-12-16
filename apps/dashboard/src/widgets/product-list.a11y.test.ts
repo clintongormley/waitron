@@ -674,7 +674,9 @@ describe.each(["light", "dark"] as const)("delete row actions a11y (%s)", (theme
               `[data-test="actions-${id}"]`,
             )!;
             expect(
-              [...menu.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
+              [...menu.querySelectorAll("a[href], wt-button")].map((button) =>
+                button.textContent!.trim(),
+              ),
             ).toEqual(
               width === 390
                 ? [t("action.edit_dialog"), t("product.mark_available"), t("action.delete_dialog")]
@@ -693,7 +695,7 @@ describe.each(["light", "dark"] as const)("delete row actions a11y (%s)", (theme
             expect(bounds.right).toBeLessThanOrEqual(innerWidth);
             expect(bounds.top).toBeGreaterThanOrEqual(0);
             expect(bounds.bottom).toBeLessThanOrEqual(innerHeight);
-            for (const button of menu.querySelectorAll("wt-button")) {
+            for (const button of menu.querySelectorAll("a[href], wt-button")) {
               const actionBounds = button.getBoundingClientRect();
               expect(actionBounds.top).toBeGreaterThanOrEqual(bounds.top);
               expect(actionBounds.bottom).toBeLessThanOrEqual(bounds.bottom);
