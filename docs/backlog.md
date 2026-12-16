@@ -167,6 +167,14 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   that closes by itself prints its correction even on a till whose profile may not print receipts
   (`apps/server/src/bill-reopen-close.ts`).
   Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a and 3f.
+- **A1950: cancelling a discounted dish on a bill reopened in place files its money at the wrong VAT
+  rates** (fiscal; the owner lands it). The total filed is right. Burger 16.50 at 10% and wine 22.00
+  at 21%, 0.50 off the burger, then the burger cancelled after a reopening: -6.57 is filed at 10% and
+  -9.43 at 21%, where -16.00 at 10% is right. `deleteDishes`
+  (`apps/server/src/working-order-removal.ts`) keeps the dish at price 0 with its menu price, so
+  `shareFreeItems` (`packages/menu/src/pricing.ts`) shares the bill's money over it as if it were
+  given free. To fix before the till offers Reopen (part 3-i-a of the
+  [one refund window plan](superpowers/plans/2026-12-08-one-refund-window.md)).
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
   box pays out the cash, the till never hears, and staff close the window before Check again. If the

@@ -963,6 +963,8 @@ _Handed on from there:_
   preview and the press is then refused._
 - _To 3-i-a: on a bill with an advance and goodwill, a dish's cancel can be accepted and the close
   then refused `sale.correction_exceeds_total`._
+- _Before 3-i-a: cancelling a discounted dish on a bill reopened in place files its money at the wrong
+  VAT rates (`docs/backlog.md`, A1950)._
 - _To the refund parts (PRs 4b-i and 4b-ii): Give money back offers neither the **cash** paid for
   the added dish nor the added **dish** itself to tick._
 
