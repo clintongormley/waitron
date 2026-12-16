@@ -346,7 +346,11 @@ export class CalendarDayBox extends LitElement {
             : this.sectioned
               ? this.#sections().map((rows) => {
                   const { name, note, station } = rows[0]!;
-                  return html`<section aria-label=${name} ?data-stations=${station}>
+                  return html`<section
+                    aria-label=${name}
+                    ?data-stations=${station}
+                    aria-busy=${rows[0]!.noteLoading ? "true" : nothing}
+                  >
                     ${this.#rows(rows)}
                     ${rows[0]!.noteLoading ? html`<wt-placeholder></wt-placeholder>` : nothing}
                     ${note ? html`<p class="line">${note}</p>` : nothing}

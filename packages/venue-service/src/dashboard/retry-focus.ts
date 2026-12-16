@@ -8,10 +8,6 @@ const focusLost = () => {
   return focused === null || focused === document.body;
 };
 
-/**
- * Keeps the keyboard on the Try again of a screen whose one failed-load panel is drawn either in
- * the page or by its `wt-data-table`, and takes it to the heading once the panel has gone.
- */
 export class RetryFocus implements ReactiveController {
   /** The keyboard was on Try again as a draw began, and has not been placed since. */
   #owed = false;

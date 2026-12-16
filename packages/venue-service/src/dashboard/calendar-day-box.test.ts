@@ -500,6 +500,7 @@ it("reserves visible space for station times while they load", async () => {
   box.show(anchor);
   const bar = box.shadowRoot!.querySelector("section wt-placeholder")!;
   expect(bar.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(bar.closest("section")!.getAttribute("aria-busy")).toBe("true");
 });
 
 it("shows a zone summary after the differing zone and wraps the times", async () => {

@@ -1515,7 +1515,9 @@ export class OpeningHoursScreen extends LitElement {
       (this.view === "year"
         ? this.yearReadError
         : (this.monthReadError ??
-          (this.shownStation() || this.shownGroup() ? this.stationReadError : null)));
+          (!this.dayBox && (this.shownStation() || this.shownGroup())
+            ? this.stationReadError
+            : null)));
     if (!failure) return nothing;
     return firstReadNotice(
       failure.unreachable ? "unreachable" : { failed: failure.message },

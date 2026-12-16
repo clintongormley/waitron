@@ -284,6 +284,20 @@ it("opens the saved period’s week while its changed station choices are still 
   expect(writes[0]).not.toHaveProperty("lastOrders");
 });
 
+it("shows a Last orders failure from a menu change alone", async () => {
+  const el = await mount((async (url: string) => {
+    if (!url.includes("/last-order-choices?")) return model();
+    if (new URL(url, location.origin).searchParams.get("menuId") === "desserts")
+      throw { code: "connection.failed" };
+    return [];
+  }) as DashboardRequest);
+  const dialog = await edit(el, "p1");
+  await change(dialog, "menuId", "desserts");
+  await expect.poll(() => failedWords(el)).toEqual(["Can't reach the box."]);
+  await change(dialog, "menuId", "lunch");
+  await expect.poll(() => failedWords(el)).toEqual([]);
+});
+
 it("keeps an unsaved offset through a failed refresh without sending an empty second patch", async () => {
   let refused = false;
   const readChoices = vi.fn();

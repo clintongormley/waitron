@@ -1327,7 +1327,8 @@ it.each(["pending", "refused", "outdated"] as const)(
       expect(fold!.textContent).toContain("Could not load Last orders");
       const button = fold!.querySelector<HTMLElement>("[data-first-read-retry]");
       expect(button).not.toBeNull();
-      button!.click();
+      button!.focus();
+      await userEvent.keyboard("{Enter}");
       expect(retry).toHaveBeenCalledOnce();
       expect(fold!.open).toBe(true);
       expect(fold!.hasError).toBe(true);
@@ -1354,6 +1355,8 @@ it.each(["pending", "refused", "outdated"] as const)(
     if (readState === "refused") {
       watches[0]![1](choices);
       await el.updateComplete;
+      const root = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!;
+      await expect.poll(() => root.activeElement?.localName).toBe("h2");
       expect(lastOrders(el)).toBe(fold);
       expect(fold!.open).toBe(true);
       expect(fold!.hasError).toBe(false);

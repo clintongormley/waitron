@@ -140,6 +140,7 @@ interface Answers {
   stationsFail?: unknown;
   /** The station list never answers. */
   holdStations?: boolean;
+  holdBatch?: boolean;
   timesFail?: unknown;
   /** Stations whose times reads never answer. */
   holdTimes?: readonly string[];
@@ -172,6 +173,7 @@ async function mount(
     }
     const batch = /\/stations\/service-times\?from=([\d-]+)&to=([\d-]+)$/.exec(path);
     if (batch) {
+      if (answers.holdBatch) return new Promise(() => {});
       if (answers.timesFail) throw answers.timesFail;
       return Object.fromEntries(
         (answers.stations ?? STATIONS)
@@ -1345,10 +1347,13 @@ it("keeps loaded departments visible when Show all's station times fail, then ad
   await expect.poll(() => boxOpen(el)).toBe(true);
   expect(dayBox(el)!.rows.map((row) => row.name)).toEqual(["Restaurant", "Bar", "Prep stations"]);
   expect(dayBox(el)!.failure?.message).toBe("Prep-station times could not be loaded.");
+  expect(dayBox(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   expect(dayBox(el)!.rows.at(-1)!.text).toBe("");
   expect(dayBox(el)!.rows.at(-1)!.note).toBeUndefined();
   dayBox(el)!.hide();
   await expect.poll(() => boxOpen(el)).toBe(false);
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
   answers.timesFail = undefined;
   el.api.rereadWatches();
   await expect.poll(rows).toEqual(["rest", "bar", "s2", "s1"]);
@@ -1469,6 +1474,21 @@ it.each(["en", "es"])("groups stations with confirmed matching hours in %s", asy
       [t("nav.prep_stations"), ""],
       ["Default · Grill", t("month.no_orders")],
     ]);
+});
+
+it("shows a bar in the day window until station times arrive", async () => {
+  const { el } = await mount("/opening-hours/view/year/year/2026", undefined, false, {
+    readOnly: true,
+    holdBatch: true,
+  });
+  const year = yearView(el)!;
+  await year.updateComplete;
+  await userEvent.click(
+    year.shadowRoot!.querySelector<HTMLElement>('td[data-date="2026-12-09"] button')!,
+  );
+  await expect
+    .poll(() => dayBox(el)?.shadowRoot?.querySelector("section wt-placeholder"))
+    .toBeTruthy();
 });
 
 it("names a failed Year station batch in the day box", async () => {
