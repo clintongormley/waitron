@@ -570,6 +570,7 @@ For a shared table, set `loading` while the read is pending and supply a localiz
 callback that returns the read, so Try again stays busy and keyboard focus moves on as for
 `firstReadNotice`. Set `unreachable: true` when you know the box could not be reached. The notice floats over
 dimmed rows below their sortable headings, inside the table's frame, or takes the place of the empty message.
+With a `row-refusal` showing, the refusal comes first and the notice sits under it, 8 px apart.
 Use `errorMessage` for a plain error that
 takes priority over `readError`. Use `emptyReadMessage` for the empty list sentence.
 

@@ -109,6 +109,23 @@ export const tableMessageStyles = css`
     margin-block-start: var(--wt-refusal-heading-size);
   }
 
+  /* Over kept rows the refusal comes first and the panel directly under it, so neither hides the other. */
+  .table-rows[data-refusal]:has(> [data-first-read-failed]:not(.inline)) {
+    grid-template-rows: auto 1fr;
+  }
+
+  .table-rows[data-refusal]:has(> [data-first-read-failed]:not(.inline)) > .scroll {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .table-rows[data-refusal] > [data-first-read-failed]:not(.inline) {
+    grid-area: 2 / 1;
+  }
+
+  .table-rows[data-refusal] > [data-first-read-failed] {
+    margin-block-start: var(--wt-space-2);
+  }
+
   .table-rows:has(> [data-first-read-failed]:not(.inline)) > .scroll tbody {
     opacity: var(--wt-opacity-disabled);
   }
