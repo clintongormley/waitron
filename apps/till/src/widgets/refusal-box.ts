@@ -46,12 +46,8 @@ export const refusalPartStyles = css`
 
 /** A stack of boxes, each static inside it, 8 px apart; only the boxes take presses, and each ✕'s
  * label opens upward, off the buttons below, and ends where ✕ ends. */
-export const refusalBoxStyles = css`
+export const refusalStackStyles = css`
   [data-refusal-stack] {
-    position: fixed;
-    left: calc(var(--till-foot-left) + var(--wt-space-3));
-    width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
-    z-index: 4;
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
@@ -69,14 +65,26 @@ export const refusalBoxStyles = css`
   [data-refusal-stack] .error-part + .error-part {
     border-top-color: var(--wt-color-danger-pulse-dim);
   }
-
-  [data-refusal-bands] {
-    position: fixed;
-    inset-inline: var(--wt-space-3);
-    top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-    z-index: 10;
-  }
 `;
+
+export const refusalBoxStyles = [
+  refusalStackStyles,
+  css`
+    [data-refusal-stack] {
+      position: fixed;
+      left: calc(var(--till-foot-left) + var(--wt-space-3));
+      width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
+      z-index: 4;
+    }
+
+    [data-refusal-bands] {
+      position: fixed;
+      inset-inline: var(--wt-space-3);
+      top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+      z-index: 10;
+    }
+  `,
+];
 
 /** The lowest primary button shown in `steps`. */
 const nextStepIn = (steps: Element): HTMLElement | undefined =>
@@ -280,7 +288,7 @@ export class RefusalBox implements ReactiveController {
       lines || boxes.every((refusal) => refusal === undefined)
         ? nothing
         : html`<div data-refusal-stack>
-            ${boxes.map((refusal) => (refusal ? refusalBox(refusal, () => this.#foot) : nothing))}
+            ${boxes.map((refusal) => (refusal ? refusalBox(refusal, { resting: () => this.#foot }) : nothing))}
           </div>`
     }${
       bands.length === 0
@@ -304,13 +312,18 @@ function linesOf(
   ];
 }
 
+type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
+
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
-const holds = ({ value, said }: Refusal): WtBannerHolds =>
+const holds = ({ value, said }: Drawn): WtBannerHolds =>
   typeof said === "string" || (typeof value === "object" && "code" in value) ? "sentence" : "parts";
 
 /** `resting` takes the focus a press left on ✕, which would otherwise be lost to the page as the box
  * goes. */
-const refusalBox = (refusal: Refusal, resting: () => HTMLElement | undefined) =>
+export const refusalBox = (
+  refusal: Drawn,
+  { resting }: { resting: () => HTMLElement | undefined },
+) =>
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
