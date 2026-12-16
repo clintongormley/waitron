@@ -271,6 +271,10 @@ describe("floor plan geometry", () => {
     expect(cropToTables([table(10, 10, 8, 4, 90)])).toEqual({ x: 10, y: 6, width: 8, height: 12 });
   });
 
+  it("limits the room map to 15 pixels per grid square", () => {
+    expect(MAX_FIT_SCALE).toBe(15);
+  });
+
   it("fits a crop to the space by its tighter side", () => {
     const crop = { x: 0, y: 0, width: 12, height: 8 };
     expect(fitScale(crop, { width: 600, height: 300 })).toBe(37.5);
