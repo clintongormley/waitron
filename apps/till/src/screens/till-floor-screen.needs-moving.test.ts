@@ -8,6 +8,7 @@ import {
   expectActionsSideBySide,
   expectActionsStacked,
   expectLoneActionAtLeft,
+  floorJobRows,
   mountWidget,
   pageAt,
   resetPage,
@@ -19,6 +20,7 @@ import {
 import { es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
+import { seated } from "../../test/party-app-fixture.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState, TableToday } from "../api/floor-api.js";
 
@@ -106,9 +108,34 @@ const footer = (el: TillFloorScreen) =>
   );
 const card = (el: TillFloorScreen, id: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
+const freeGroup = (el: TillFloorScreen) =>
+  [
+    ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(".floor-job-tables"),
+  ].map((group) => ({
+    heading: group.heading,
+    tables: [...group.querySelectorAll<HTMLElement>("[data-table]")].map(
+      ({ dataset }) => dataset.table,
+    ),
+  }));
 
-const cardButton = (el: TillFloorScreen, id: string, which: "leave-here" | "mark-moved") =>
-  card(el, id).querySelector<WtButton>(`[data-${which}]`)!;
+const row = (el: TillFloorScreen, id: string) =>
+  el.shadowRoot!.querySelector<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`)!;
+const rowOpener = (el: TillFloorScreen, id: string) =>
+  row(el, id).querySelector<HTMLElement>(".floor-job-open")!;
+const rowMarkMoved = (el: TillFloorScreen, id: string) =>
+  row(el, id).querySelector<WtButton>(".floor-job-answers wt-button")!;
+
+/** Presses the table's row, then a button of the window it opens. */
+async function pressInWindow(
+  el: TillFloorScreen,
+  id: string,
+  which: "leave-here" | "mark-moved",
+): Promise<void> {
+  await userEvent.click(rowOpener(el, id));
+  await el.updateComplete;
+  await userEvent.click(moveDialog(el)!.querySelector(`[data-${which}]`)!);
+  await settle(el);
+}
 
 function deferred(): {
   promise: Promise<{ zoneId: string; revision: number }>;
@@ -138,15 +165,12 @@ async function tap(el: TillFloorScreen, tableId: string): Promise<void> {
   await el.updateComplete;
 }
 
-/** Shows List and opens its folded "free" group, where a free table that needs moving has its card. */
+/** Shows List, where a table that needs moving has its row. */
 async function toList(el: TillFloorScreen): Promise<void> {
   await toggleFloorView(el);
-  const free = await vi.waitFor(() => {
-    const found = el.shadowRoot!.querySelector("wt-disclosure .state-free");
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  await revealFloorCard(free);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector('.floor-job-rows [data-job="moving"]')).not.toBeNull(),
+  );
 }
 
 async function refuseMarkMoved(el: TillFloorScreen): Promise<void> {
@@ -244,21 +268,100 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(dialog.querySelector("[data-mark-moved]")!.textContent!.trim()).toBe("Marcar movida");
   });
 
-  it("in the opened free group is a plain card reading Needs moving, whose Mark moved sends the room's revision", async () => {
+  it.each([
+    ["one zone", false],
+    ["All zones", true],
+  ] as const)("is not counted or listed as free in %s", async (_where, allZones) => {
     const api = stubApi();
-    const el = await mount([moving("t3", 12), planned("t4", 30)], api);
-    await toList(el);
+    const el = await mount([moving("t3", 12), planned("t4", 30), planned("t5", 50)], api);
+    if (allZones)
+      Object.assign(el, {
+        allZones,
+        tablesAnswered: true,
+        useFloorFooter: true,
+        viewMemory: { read: () => "list", remember: () => {} },
+      });
+    else await toList(el);
+    await vi.waitFor(() => expect(row(el, "t3")).not.toBeNull());
+    expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
 
-    const plain = card(el, "t3");
-    expect(plain.tagName).toBe("DIV");
-    expect(plain.closest("wt-disclosure")!.heading).toBe("2 tables free");
-    expect(plain.querySelector("[data-needs-moving]")!.textContent).toBe("Needs moving");
-    expect(card(el, "t4").querySelector("[data-needs-moving]")).toBeNull();
+    expect(freeGroup(el)).toEqual([{ heading: "2 tables free", tables: ["t4", "t5"] }]);
+    await revealFloorCard(card(el, "t4"));
+    await expect.element(card(el, "t4")).toBeVisible();
+    expect(card(el, "t3")).toBeNull();
+    expect(floorJobRows(el, "t3")).toEqual([
+      { job: "moving", words: t("floor.job_move"), marks: [] },
+    ]);
 
-    await userEvent.click(cardButton(el, "t3", "mark-moved"));
+    await userEvent.click(rowMarkMoved(el, "t3"));
     await settle(el);
-
     expect(api.markMovedToday).toHaveBeenCalledExactlyOnceWith("t3", 6);
+  });
+
+  it.each([false, true])(
+    "leaves no free group when nothing else is free (All zones: %s)",
+    async (allZones) => {
+      const el = await mount([moving("t3", 12)]);
+      if (allZones)
+        Object.assign(el, {
+          allZones,
+          tablesAnswered: true,
+          useFloorFooter: true,
+          viewMemory: { read: () => "list", remember: () => {} },
+        });
+      else await toList(el);
+      await vi.waitFor(() => expect(row(el, "t3")).not.toBeNull());
+
+      expect(freeGroup(el)).toEqual([]);
+      expect(el.shadowRoot!.querySelector("[data-floor-calm]")).toBeNull();
+    },
+  );
+
+  it.each([
+    ["free", moving("t3", 12)],
+    [
+      "seated",
+      seated(
+        { id: "t3", label: "3", today: moving("t3", 12).today },
+        { id: "v3", tableIds: ["t3"] },
+      ),
+    ],
+  ] as const)(
+    "on the list a %s table's row asks Cancel, Leave it here or Mark moved, and Leave it here sends the room's revision",
+    async (_state, table) => {
+      const api = stubApi();
+      const el = await mount([table, planned("t4", 30)], api);
+      await toList(el);
+
+      await userEvent.click(rowOpener(el, "t3"));
+      await el.updateComplete;
+      expect(moveDialog(el)!.heading).toBe("3 needs moving");
+      expect(footer(el)).toEqual(["Cancel", "Leave it here", "Mark moved"]);
+      await userEvent.click(moveDialog(el)!.querySelector("[data-leave-here]")!);
+      await settle(el);
+
+      expect(api.leaveHereToday).toHaveBeenCalledExactlyOnceWith("t3", 6);
+      expect(api.markMovedToday).not.toHaveBeenCalled();
+      expect(moveDialog(el)).toBeNull();
+    },
+  );
+
+  it("counts neither of two free joined tables that need moving, and each row's window sends its own table", async () => {
+    const api = stubApi();
+    const joined = { joinId: "j1", joinSeats: 8 };
+    const el = await mount(
+      [moving("t3", 12, joined), moving("t4", 14, joined), planned("t5", 30)],
+      api,
+    );
+    await toList(el);
+    expect(freeGroup(el)).toEqual([{ heading: "1 table free", tables: ["t5"] }]);
+
+    await pressInWindow(el, "t3", "leave-here");
+    expect(api.leaveHereToday.mock.calls).toEqual([["t3", 6]]);
+    await pressInWindow(el, "t4", "mark-moved");
+    await vi.waitFor(() => expect(api.markMovedToday).toHaveBeenCalledOnce());
+    expect(api.markMovedToday.mock.calls[0]![0]).toBe("t4");
+    expect(api.leaveHereToday).toHaveBeenCalledOnce();
   });
 
   it.each(["answers", "refuses", "fails"] as const)(
@@ -269,12 +372,12 @@ describe("till-floor-screen: a table that needs moving", () => {
       api.leaveHereToday.mockImplementationOnce(() => first.promise);
       const el = await mount([moving("t3", 12), moving("t4", 30)], api);
       await toList(el);
-      cardButton(el, "t3", "leave-here").click();
-      cardButton(el, "t4", "mark-moved").click();
+      await pressInWindow(el, "t3", "leave-here");
+      await userEvent.click(rowMarkMoved(el, "t4"));
       await settle(el);
       expect(api.leaveHereToday).toHaveBeenCalledWith("t3", 6);
       expect(api.markMovedToday).not.toHaveBeenCalled();
-      expect(cardButton(el, "t4", "mark-moved").disabled).toBe(true);
+      expect(rowMarkMoved(el, "t4").disabled).toBe(true);
       if (outcome === "answers") first.answer();
       else first.refuse(outcome === "refuses" ? "floor_today.out_of_date" : "server.internal");
       await vi.waitFor(() =>
@@ -295,19 +398,21 @@ describe("till-floor-screen: a table that needs moving", () => {
     const el = await mount([moving("t3", 12), { ...moving("t4", 30), zoneId: "z2" }], api);
     el.zones = [zone, { ...zone, id: "z2", name: "Terrace" }];
     await toList(el);
-    cardButton(el, "t3", "leave-here").click();
-    await settle(el);
+    await pressInWindow(el, "t3", "leave-here");
     el.selectedZoneId = "z2";
     await settle(el);
     await toList(el);
-    cardButton(el, "t4", "mark-moved").click();
+    await userEvent.click(rowMarkMoved(el, "t4"));
     await vi.waitFor(() => expect(api.markMovedToday).toHaveBeenCalledWith("t4", 6));
     first.answer();
     await settle(el);
   });
 
   it("on the list reads Clear the table, and nothing about moving, while it also needs clearing", async () => {
-    const el = await mount([{ ...moving("t3", 12), condition: "needs_clearing" }]);
+    const el = await mount([
+      { ...moving("t3", 12), condition: "needs_clearing" },
+      planned("t4", 30),
+    ]);
     await toggleFloorView(el);
 
     const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-job-table="t3"]')];
@@ -315,6 +420,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(rows[0]!.querySelector(".floor-job-words")!.textContent).toBe("Clear the table");
     expect(rows[0]!.textContent).not.toContain("moving");
     expect(card(el, "t3")).toBeNull();
+    expect(freeGroup(el)).toEqual([{ heading: "1 table free", tables: ["t4"] }]);
   });
 
   it("Join with… is not offered on it, and lists it as a target that cannot be picked", async () => {
@@ -442,12 +548,13 @@ describe("till-floor-screen: a table that needs moving", () => {
     await el.updateComplete;
 
     await toList(el);
-    expect(card(el, "t3").querySelector("[data-needs-moving]")).not.toBeNull();
-    expect(card(el, "t3").querySelector("[data-mark-moved]")).toBeNull();
-    expect(card(el, "t3").querySelector("[data-leave-here]")).toBeNull();
-    const opener = page.getByRole("button", { name: "3, Needs moving", exact: true });
-    await expect.element(opener, { timeout: 2000 }).toBeVisible();
-    (opener.element() as HTMLElement).focus();
+    expect(row(el, "t3").querySelector("wt-button")).toBeNull();
+    await userEvent.click(rowOpener(el, "t3"));
+    await el.updateComplete;
+    expect(footer(el)).toEqual(["Cancel"]);
+    await userEvent.click(moveDialog(el)!.querySelector("[data-move-cancel]")!);
+    await el.updateComplete;
+    rowOpener(el, "t3").focus();
     await userEvent.keyboard("{Shift>}{F10}{/Shift}");
     await expect
       .element(page.getByRole("dialog", { name: "3", exact: true }), { timeout: 2000 })
@@ -561,45 +668,58 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(footer(el)).toEqual(["Cancelar", "Dejar aquí", "Marcar movida"]);
   });
 
-  it("in the opened free group the card offers Leave it here before Mark moved", async () => {
-    const api = stubApi();
-    const el = await mount([moving("t3", 12), planned("t4", 30)], api);
-    await toList(el);
-
-    const plain = card(el, "t3");
-    expect(
-      [...plain.querySelectorAll("wt-button")].map((each) => each.textContent!.trim()),
-    ).toEqual(["Leave it here", "Mark moved"]);
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
-    await settle(el);
-
-    expect(api.leaveHereToday).toHaveBeenCalledWith("t3", 6);
-    expect(api.markMovedToday).not.toHaveBeenCalled();
-  });
-
-  it("turns the free group's Leave it here and Mark moved off while the box is offline", async () => {
+  it("on the list opens nothing from the row and turns its Mark moved off while the box is offline", async () => {
     const api = stubApi();
     const el = await mount([moving("t3", 12)], api);
     await toList(el);
-    const off = () =>
-      (["leave-here", "mark-moved"] as const).map((which) => cardButton(el, "t3", which).disabled);
-    expect(off()).toEqual([false, false]);
+    expect(rowMarkMoved(el, "t3").disabled).toBe(false);
     el.offlineAt = Date.now();
     await el.updateComplete;
-    expect(off()).toEqual([true, true]);
-    el.canChangeToday = false;
-    await el.updateComplete;
-    expect(card(el, "t3").querySelector(".card-open")!.getAttribute("aria-disabled")).toBe("true");
+
+    expect(rowMarkMoved(el, "t3").disabled).toBe(true);
+    expect(rowOpener(el, "t3").getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(rowOpener(el, "t3"), { force: true });
+    await userEvent.click(rowMarkMoved(el, "t3"), { force: true });
+    await settle(el);
+    expect(moveDialog(el)).toBeNull();
+    expect(api.markMovedToday).not.toHaveBeenCalled();
   });
 
-  it("speaks today's name and the saved one on a card without Leave it here and Mark moved", async () => {
-    const el = await mount([moving("t3", 12, { name: "Window" })]);
-    el.canChangeToday = false;
-    await toList(el);
-    expect(card(el, "t3").querySelector(".card-open")!.getAttribute("aria-label")).toBe(
-      "Window 3, Needs moving",
-    );
-  });
+  it.each(["leave-here", "mark-moved"] as const)(
+    "sends nothing from a window already open when the box goes offline (%s)",
+    async (which) => {
+      const api = stubApi();
+      const el = await mount([moving("t3", 12)], api);
+      await toList(el);
+      await userEvent.click(rowOpener(el, "t3"));
+      el.offlineAt = Date.now();
+      await el.updateComplete;
+
+      await userEvent.click(moveDialog(el)!.querySelector(`[data-${which}]`)!);
+      await settle(el);
+      expect(api.leaveHereToday).not.toHaveBeenCalled();
+      expect(api.markMovedToday).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["en", "Move the table", "Window needs moving", ["Cancel", "Leave it here", "Mark moved"]],
+    ["es", "Mueve la mesa", "Window está por mover", ["Cancelar", "Dejar aquí", "Marcar movida"]],
+  ] as const)(
+    "on the list names a renamed table by today's name in its row and window (%s)",
+    async (locale, words, heading, buttons) => {
+      setLocale(locale);
+      const el = await mount([moving("t3", 12, { name: "Window" })]);
+      await toList(el);
+      expect(row(el, "t3").querySelector(".floor-job-name")!.textContent).toBe("Window");
+      expect(floorJobRows(el, "t3")).toEqual([{ job: "moving", words, marks: [] }]);
+
+      await userEvent.click(rowOpener(el, "t3"));
+      await el.updateComplete;
+      expect(moveDialog(el)!.heading).toBe(heading);
+      expect(footer(el)).toEqual(buttons);
+    },
+  );
 
   it("asks the floor to read again once Leave it here is answered", async () => {
     const el = await mount([moving("t3", 12)]);
@@ -641,100 +761,77 @@ describe("till-floor-screen: a table that needs moving", () => {
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
 
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
-    await settle(el);
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
-    await settle(el);
+    await pressInWindow(el, "t3", "leave-here");
+    await pressInWindow(el, "t3", "leave-here");
 
     expect(api.leaveHereToday).toHaveBeenCalledExactlyOnceWith("t3", 6);
   });
 
-  it("on the list sends no Mark moved while the card's Leave it here is being sent", async () => {
+  it("on the list sends no Mark moved from the row or its window while Leave it here is being sent", async () => {
     const api = stubApi();
     api.leaveHereToday.mockReturnValue(new Promise(() => {}));
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
 
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
+    await pressInWindow(el, "t3", "leave-here");
+    expect(rowMarkMoved(el, "t3").disabled).toBe(true);
+    await userEvent.click(rowMarkMoved(el, "t3"), { force: true });
     await settle(el);
-    await userEvent.click(cardButton(el, "t3", "mark-moved"));
-    await settle(el);
+    await pressInWindow(el, "t3", "mark-moved");
 
     expect(api.markMovedToday).not.toHaveBeenCalled();
   });
 
-  it("on the list ignores a press that reaches either card button while one is being sent", async () => {
+  it("on the list ignores a press on the row or in its window while the row's Mark moved is being sent", async () => {
     const api = stubApi();
     api.markMovedToday.mockReturnValue(new Promise(() => {}));
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
 
-    cardButton(el, "t3", "mark-moved").click();
+    await userEvent.click(rowMarkMoved(el, "t3"));
     await settle(el);
-    cardButton(el, "t3", "mark-moved").click();
-    cardButton(el, "t3", "leave-here").click();
-    await settle(el);
+    rowMarkMoved(el, "t3").click();
+    await pressInWindow(el, "t3", "mark-moved");
+    await pressInWindow(el, "t3", "leave-here");
 
     expect(api.markMovedToday).toHaveBeenCalledOnce();
     expect(api.leaveHereToday).not.toHaveBeenCalled();
   });
 
-  it("on the list draws the pressed card button busy in its own colour and the other one off while it is sent", async () => {
-    const api = stubApi();
-    api.leaveHereToday.mockReturnValue(new Promise(() => {}));
-    const el = await mount([moving("t3", 12), planned("t4", 30)], api);
-    await toList(el);
-    expect(cardButton(el, "t3", "leave-here").loading).toBe(false);
-    expect(cardButton(el, "t3", "mark-moved").disabled).toBe(false);
-
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
-    await settle(el);
-
-    const leave = cardButton(el, "t3", "leave-here");
-    const moved = cardButton(el, "t3", "mark-moved");
-    expect(leave.loading).toBe(true);
-    expect(leave.variant).toBe("secondary");
-    expect(moved.loading).toBe(false);
-    expect(moved.disabled).toBe(true);
-  });
-
-  it("on the list lets the card's buttons act again once Leave it here is answered or refused", async () => {
+  it("on the list lets the row and its window act again once Leave it here is answered or refused", async () => {
     const api = stubApi();
     const first = deferred();
     const second = deferred();
     api.leaveHereToday.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
-    // As tall as the page gives it, so a refusal floats under the cards rather than over them.
+    // As tall as the page gives it, so a refusal floats under the rows rather than over them.
     el.style.height = `${innerHeight}px`;
     await toList(el);
 
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
-    await settle(el);
+    await pressInWindow(el, "t3", "leave-here");
+    expect(rowMarkMoved(el, "t3").disabled).toBe(true);
     first.answer();
     await settle(el);
-    expect(cardButton(el, "t3", "leave-here").loading).toBe(false);
-    expect(cardButton(el, "t3", "mark-moved").disabled).toBe(false);
+    expect(rowMarkMoved(el, "t3").disabled).toBe(false);
 
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
-    await settle(el);
+    await pressInWindow(el, "t3", "leave-here");
     expect(api.leaveHereToday).toHaveBeenCalledTimes(2);
     second.refuse();
     await settle(el);
     expect(refusal(el)).toBe(codeMessage("floor_today.out_of_date"));
-    expect(cardButton(el, "t3", "leave-here").loading).toBe(false);
+    expect(rowMarkMoved(el, "t3").disabled).toBe(false);
 
-    await userEvent.click(cardButton(el, "t3", "mark-moved"));
+    await userEvent.click(rowMarkMoved(el, "t3"));
     await settle(el);
     expect(api.markMovedToday).toHaveBeenCalledOnce();
   });
 
-  it("sends no Mark moved from the map's question while the card's Leave it here for that table is being sent", async () => {
+  it("sends no Mark moved from the map's question while the row's Leave it here for that table is being sent", async () => {
     const api = stubApi();
     api.leaveHereToday.mockReturnValue(new Promise(() => {}));
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
-    await userEvent.click(cardButton(el, "t3", "leave-here"));
-    await settle(el);
+    await pressInWindow(el, "t3", "leave-here");
 
     await toggleFloorView(el);
     await tap(el, "t3");

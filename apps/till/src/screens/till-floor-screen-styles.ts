@@ -169,27 +169,6 @@ export const tillFloorScreenStyles = css`
     border-left-color: var(--wt-color-table-calm-edge);
   }
 
-  .card.moving {
-    border-left-color: var(--wt-color-warning);
-    cursor: default;
-  }
-
-  .card-open {
-    position: absolute;
-    inset: 0;
-    margin: 0;
-    padding: 0;
-    border: none;
-    border-radius: inherit;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .card-open:focus-visible {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
-  }
-
   .card-head {
     display: flex;
     flex-wrap: wrap;

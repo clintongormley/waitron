@@ -47,8 +47,6 @@ import type { Renaming, RenameShown } from "./till-floor-table-dialogs.js";
 
 import { floorLayoutBanner } from "./till-floor-map-panel.js";
 
-export type TodayAction = "leave-here" | "mark-moved";
-
 /** `poll` is the 15-second re-read; `zones` asks for the zones as well as the tables. */
 export interface FloorRefreshDetail {
   poll?: true;
@@ -153,7 +151,7 @@ export class FloorLayoutEdits {
   #connection = 0;
   #drops = new Set<PendingDrop>();
   #carried = new Map<string | null, CarriedRevision>();
-  #sendingToday: ReadonlyMap<string, TodayAction> = new Map();
+  #sendingToday: ReadonlySet<string> = new Set();
   #askingSeats: AskingSeats | null = null;
   #joiningWith: { tableId: string } | null = null;
   #splittingJoined: SplittingJoined | null = null;
@@ -223,8 +221,8 @@ export class FloorLayoutEdits {
     return this.#drops;
   }
 
-  pendingAction(tableId: string): TodayAction | undefined {
-    return this.#sendingToday.get(tableId);
+  isSending(tableId: string): boolean {
+    return this.#sendingToday.has(tableId);
   }
 
   disconnected(): void {
@@ -232,7 +230,7 @@ export class FloorLayoutEdits {
     this.retireStale();
   }
 
-  #setSendingToday(value: ReadonlyMap<string, TodayAction>): void {
+  #setSendingToday(value: ReadonlySet<string>): void {
     if (this.#sendingToday === value) return;
     this.#sendingToday = value;
     this.options.host.requestUpdate();
@@ -274,7 +272,6 @@ export class FloorLayoutEdits {
 
   sendTodayAction(
     table: TableState,
-    action: TodayAction,
     call: (api: TillApi, revision: number) => Promise<FloorAnswer>,
   ): void {
     const api = this.options.host.api;
@@ -282,12 +279,12 @@ export class FloorLayoutEdits {
       return;
     if (this.#sendingToday.has(table.id)) return;
     this.options.setRefusal(null);
-    this.#setSendingToday(new Map(this.#sendingToday).set(table.id, action));
+    this.#setSendingToday(new Set(this.#sendingToday).add(table.id));
     this.#queueToday(table.zoneId, async () => {
       try {
         await this.#settle(this.send(this.#revision(table.zoneId), (sent) => call(api, sent)));
       } finally {
-        const sending = new Map(this.#sendingToday);
+        const sending = new Set(this.#sendingToday);
         sending.delete(table.id);
         this.#setSendingToday(sending);
       }
