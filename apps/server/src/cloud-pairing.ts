@@ -51,7 +51,11 @@ export async function newPairing(
     code: randomInt(0, 100000000).toString().padStart(8, "0"),
     privateKey: key.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
     publicKey: key.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
-    ...(remoteAccessOff ? { remoteAccessEnabled: false } : {}),
+    ...(source
+      ? { remoteAccessEnabled: source.remoteAccess }
+      : remoteAccessOff
+        ? { remoteAccessEnabled: false }
+        : {}),
   };
 }
 
@@ -63,11 +67,15 @@ export async function pairingBytes(
 ) {
   if (state.goLive) {
     const source = await preparation(options);
+    // The venue transaction clears the source before the connection file can be replaced.
     if (
-      !source ||
-      state.venueId !== source.venueId ||
-      state.goLive.sourceInstallationId !== source.installationId ||
-      state.goLive.nodeId !== source.nodeId
+      state.goLive.nodeId !== options.preparation?.nodeId ||
+      (source
+        ? state.venueId !== source.venueId ||
+          state.goLive.sourceInstallationId !== source.installationId
+        : action !== "status" ||
+          !state.goLive.confirmedBy ||
+          (await options.readVenueId()) !== state.venueId)
     )
       throw new AppError("cloud.binding_conflict", {});
     if (

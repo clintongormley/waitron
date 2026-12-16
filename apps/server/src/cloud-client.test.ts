@@ -978,6 +978,7 @@ it.each(["check", "complete"] as const)(
       const tunnelPublicKey = Buffer.alloc(32, 3).toString("base64");
       const nodeId = randomUUID();
       const source = {
+        remoteAccess: retry === "check",
         origin: f.options.origin,
         venueId: f.venueId,
         installationId: randomUUID(),
@@ -1056,6 +1057,7 @@ it.each(["check", "complete"] as const)(
       expect(
         JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")),
       ).not.toHaveProperty("goLive");
+      expect(recovered.remoteAccessEnabled).toBe(source.remoteAccess);
       expect(recovered.registration?.installationId).toBe(f.installationId);
       expect(await options.readVenueId()).toBe(f.venueId);
       expect(f.requests.map((r) => r[2])).toEqual([
@@ -1091,6 +1093,7 @@ it("never falls back to ordinary pairing for a different preparation origin, nod
     await f.options.forgetVenueId();
     const nodeId = randomUUID();
     const source = {
+      remoteAccess: false,
       origin: f.options.origin,
       venueId: f.venueId,
       installationId: randomUUID(),

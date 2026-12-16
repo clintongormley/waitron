@@ -1,3 +1,18 @@
+import { loadKeyRing } from "@waitron/credentials";
+import {
+  addProductToMenu,
+  createMenu,
+  createProduct,
+  menuVersions,
+  previewMenu,
+  updateMenuItem,
+  readCustomerMenuOnlineSettings,
+} from "@waitron/menu";
+import { readVenueSettings } from "@waitron/db";
+import { readArchiveSettings } from "./archive-settings.js";
+import { createTurns } from "./backup-turns.js";
+import { createCloudBootConnection, preparationGoLive } from "./cloud-boot-connection.js";
+
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
 import { Hono } from "hono";
@@ -10,7 +25,7 @@ import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { seedVenueSettings, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { eq, sql } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
@@ -36,9 +51,9 @@ const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60000,
 });
-async function person(role: "manager" | "staff") {
+async function person(role: "manager" | "staff", displayName: string = role) {
   return withTransaction(suite.db, async (tx) => {
-    const [p] = await seedPersons(tx, { displayName: role, pinHash: hashPin("1234"), role });
+    const [p] = await seedPersons(tx, { displayName, pinHash: hashPin("1234"), role });
     const session = await startManagementSession(tx, { method: "password", personId: p!.id });
     await setFreshManagementSignIn(tx, session.token);
     return { id: p!.id, session: session.token, cookie: `${MANAGEMENT_COOKIE}=${session.token}` };
@@ -1893,80 +1908,209 @@ it("returns only emergency display facts and rechecks permission and primary aft
   }
 });
 
-it("requires menu management at local go-live confirmation and records the person who confirms", async () => {
+it.each([false, true])(
+  "requires menu management and publishes as the confirming manager (lost reply %s)",
+  async (lost) => {
+    const f = await cloudFixture(undefined, "production");
+    try {
+      const manager = await person("manager");
+      const nodeId = randomUUID();
+      const ring = loadKeyRing({
+        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+        WAITRON_CREDENTIALS_KEY_VERSION: "1",
+      });
+      await seedVenueSettings(suite.db);
+      await seedTaxpayer(suite.db);
+      const { id, item, hash } = await withTransaction(suite.db, async (tx) => {
+        const { id } = await createMenu(tx, { name: "Lunch" });
+        const soup = await createProduct(tx, {
+          name: "Soup",
+          categoryId: null,
+          unitId: null,
+          unitPrice: "5.00",
+        });
+        const item = await addProductToMenu(tx, { menuId: id, productId: soup.id });
+        return { id, item, hash: (await previewMenu(tx, id)).hash };
+      });
+      const source = {
+        nodeId,
+        origin: "https://cloud.example.test",
+        venueId: f.venueId,
+        installationId: randomUUID(),
+        remoteAccess: false,
+        cloudBackups: !lost,
+        menus: [{ id, address: "printed", published: true, online: !lost, hash }],
+      };
+      await seedVenueSettings(suite.db, { preparation: source });
+      const client = createCloudConnection(f.options);
+      const begun = await client.start();
+      f.approve();
+      await client.check();
+      await f.options.forgetVenueId();
+      const file = join(f.stateDir, "cloud/connection.json");
+      const tunnelPublicKey = randomBytes(32).toString("base64");
+      await writeFile(join(f.stateDir, "public-key"), tunnelPublicKey);
+      await writeFile(
+        file,
+        JSON.stringify({
+          ...JSON.parse(await readFile(file, "utf8")),
+          goLive: { sourceInstallationId: source.installationId, nodeId, tunnelPublicKey },
+        }),
+      );
+      const reload = vi.fn(async () => {});
+      const live = preparationGoLive({ db: suite.db, ring, nodeId }, createTurns(), reload);
+      const finish = vi.fn(live.finish);
+      const connection = createCloudConnection({
+        ...f.options,
+        readVenueId: async () => (await readVenueSettings(suite.db)).doc.cloudVenueId,
+        tunnelDir: f.stateDir,
+        preparation: {
+          nodeId,
+          read: async () => {
+            const saved = await live.read();
+            return saved && { ...saved, origin: f.options.origin };
+          },
+          finish,
+        },
+      });
+      const app = new Hono();
+      mountCloudApi(
+        app,
+        { db: suite.db, connection, managementOrigin: "https://venue.test", isPrimary: () => true },
+        () => {},
+      );
+      const confirm = () =>
+        app.request("/management-api/cloud/complete", {
+          method: "POST",
+          headers: {
+            cookie: manager.cookie,
+            origin: "https://venue.test",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            requestId: begun.requestId,
+            organisationId: f.organisationId,
+            legalBusinessId: f.legalBusinessId,
+          }),
+        });
+      const setRights = (rights: string[]) =>
+        withTransaction(suite.db, async (tx) => {
+          tx.run(
+            sql`update roles set permissions = ${JSON.stringify(rights)} where built_in_key = 'manager'`,
+          );
+        });
+      await setRights(["system.manage"]);
+      const refused = await confirm();
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({
+        error: { code: "authorization.not_permitted", params: { permission: "menu.manage" } },
+      });
+      expect(f.requests.map((r) => r[2])).not.toContain("complete");
+      await setRights(["system.manage", "menu.manage"]);
+      const price = (grossPrice: string | null) =>
+        withTransaction(suite.db, (tx) => updateMenuItem(tx, id, item.id, { grossPrice }));
+      await price("7.25");
+      const changed = await confirm();
+      expect(changed.status).toBe(409);
+      expect(await changed.json()).toMatchObject({
+        error: { code: "cloud.menu_changed", params: { menu: "Lunch" } },
+      });
+      expect(f.requests.map((r) => r[2])).not.toContain("complete");
+      await price(null);
+      f.conflict(true);
+      expect((await confirm()).status).toBe(409);
+      expect(await suite.db.select().from(menuVersions)).toEqual([]);
+      expect(await readArchiveSettings(suite.db, ring)).toBeNull();
+      f.conflict(false);
+      if (lost) {
+        f.loseCompletion();
+        expect((await confirm()).status).toBe(503);
+        expect(await suite.db.select().from(menuVersions)).toEqual([]);
+        const pending = await readFile(file);
+        const other = await person("manager", "Second manager");
+        await setRights(["system.manage"]);
+        const check = () =>
+          app.request("/management-api/cloud/check", {
+            method: "POST",
+            headers: {
+              cookie: other.cookie,
+              origin: "https://venue.test",
+              "content-type": "application/json",
+            },
+            body: "{}",
+          });
+        expect((await check()).status).toBe(200);
+        // A stop between committing the venue and saving the connection file leaves this pending attempt.
+        await writeFile(file, pending);
+        expect((await check()).status).toBe(200);
+      } else expect((await confirm()).status).toBe(200);
+      expect(finish).toHaveBeenCalledExactlyOnceWith(f.venueId, manager.id);
+      expect(await suite.db.select().from(menuVersions)).toMatchObject([
+        { createdBy: manager.id, contentHash: hash },
+      ]);
+      expect(
+        await withTransaction(suite.db, (tx) => readCustomerMenuOnlineSettings(tx, id)),
+      ).toMatchObject({ enabled: !lost, address: lost ? null : "printed" });
+      expect((await readVenueSettings(suite.db)).doc.cloudVenueId).toBe(f.venueId);
+      expect((await readVenueSettings(suite.db)).doc.preparation).toBeUndefined();
+      if (lost) expect(await readArchiveSettings(suite.db, ring)).toBeNull();
+      else
+        expect(await readArchiveSettings(suite.db, ring)).toMatchObject({
+          enabled: true,
+          cloud: true,
+          schedule: { days: "daily" },
+        });
+      expect(reload).toHaveBeenCalledTimes(lost ? 0 : 1);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("the production boot connection refuses an import from a different Cloud before starting", async () => {
   const f = await cloudFixture(undefined, "production");
   try {
-    const manager = await person("manager");
-    const nodeId = randomUUID();
-    const source = {
-      nodeId,
-      origin: "https://cloud.example.test",
-      venueId: f.venueId,
-      installationId: randomUUID(),
-      remoteAccess: false,
-      cloudBackups: false,
-      menus: [
-        { id: randomUUID(), address: null, published: true, online: false, hash: "a".repeat(64) },
-      ],
-    };
-    await seedVenueSettings(suite.db, { preparation: source });
-    const client = createCloudConnection(f.options);
-    const begun = await client.start();
-    f.approve();
-    await client.check();
     await f.options.forgetVenueId();
-    const file = join(f.stateDir, "cloud/connection.json");
-    const tunnelPublicKey = randomBytes(32).toString("base64");
-    await writeFile(join(f.stateDir, "public-key"), tunnelPublicKey);
-    await writeFile(
-      file,
-      JSON.stringify({
-        ...JSON.parse(await readFile(file, "utf8")),
-        goLive: { sourceInstallationId: source.installationId, nodeId, tunnelPublicKey },
+    const nodeId = randomUUID();
+    await seedVenueSettings(suite.db, {
+      preparation: {
+        origin: "https://other.example.test",
+        nodeId,
+        venueId: f.venueId,
+        installationId: randomUUID(),
+        cloudBackups: false,
+        remoteAccess: false,
+        menus: [],
+      },
+    });
+    const peer = {
+      db: suite.db,
+      node: suite.node,
+      nodeId,
+      log: vi.fn(),
+      ring: loadKeyRing({
+        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+        WAITRON_CREDENTIALS_KEY_VERSION: "1",
       }),
-    );
-    const finish = vi.fn(f.options.recordVenueId);
-    const connection = createCloudConnection({
-      ...f.options,
-      tunnelDir: f.stateDir,
-      preparation: { nodeId, read: async () => ({ ...source, origin: f.options.origin }), finish },
-    });
-    const app = new Hono();
-    mountCloudApi(
-      app,
-      { db: suite.db, connection, managementOrigin: "https://venue.test", isPrimary: () => true },
-      () => {},
-    );
-    const confirm = () =>
-      app.request("/management-api/cloud/complete", {
-        method: "POST",
-        headers: {
-          cookie: manager.cookie,
-          origin: "https://venue.test",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          requestId: begun.requestId,
-          organisationId: f.organisationId,
-          legalBusinessId: f.legalBusinessId,
-        }),
-      });
-    const setRights = (rights: string[]) =>
-      withTransaction(suite.db, async (tx) => {
-        tx.run(
-          sql`update roles set permissions = ${JSON.stringify(rights)} where built_in_key = 'manager'`,
-        );
-      });
-    await setRights(["system.manage"]);
-    const refused = await confirm();
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({
-      error: { code: "authorization.not_permitted", params: { permission: "menu.manage" } },
-    });
-    expect(f.requests.map((r) => r[2])).not.toContain("complete");
-    await setRights(["system.manage", "menu.manage"]);
-    expect((await confirm()).status).toBe(200);
-    expect(finish).toHaveBeenCalledExactlyOnceWith(f.venueId, manager.id);
+    };
+    const client = createCloudBootConnection(
+      {
+        stateDir: f.stateDir,
+        environment: "production",
+        managementOrigin: "https://venue.test",
+        tunnelControlDir: f.stateDir,
+      },
+      f.options.origin,
+      f.options,
+      undefined,
+      undefined,
+      peer,
+      peer,
+      () => true,
+      { turns: createTurns(), reload: async () => {} },
+    )!;
+    await expect(client.start()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+    expect(f.requests).toEqual([]);
   } finally {
     await f.close();
   }

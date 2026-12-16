@@ -58,6 +58,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       "cloud.request_unavailable": 409,
       "cloud.state_invalid": 409,
       "cloud.binding_conflict": 409,
+      "cloud.menu_changed": 409,
       "cloud.busy": 409,
       "cloud.not_primary": 409,
       "cloud.not_configured": 409,

@@ -28,7 +28,14 @@ export interface CloudConnectionOptions {
     finish(venueId: string, personId: string): Promise<void>;
     nodeId: string;
     read(): Promise<
-      { origin: string; venueId: string; installationId: string; nodeId: string } | undefined
+      | {
+          origin: string;
+          venueId: string;
+          installationId: string;
+          nodeId: string;
+          remoteAccess: boolean;
+        }
+      | undefined
     >;
   };
   managementOrigin?: string;

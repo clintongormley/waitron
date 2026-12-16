@@ -1594,3 +1594,20 @@ it("names the missing menu right and offers in-place sign-in at Cloud confirmati
   click(el, "permission-sign-in");
   expect(requested).toBe("menu.manage");
 });
+
+it("names an edited imported menu before the Cloud switch", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/start")
+      ? Response.json(
+          { error: { code: "cloud.menu_changed", params: { menu: "Lunch" } } },
+          { status: 409 },
+        )
+      : Response.json({ state: "not_connected", configured: true, isPrimary: true, code: "" }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#connect")).not.toBeNull();
+  click(el, "connect");
+  await expect.poll(() => cloudError(el)).not.toBeNull();
+  expect(cloudError(el)!.textContent).toContain("Lunch has changed since import.");
+});
