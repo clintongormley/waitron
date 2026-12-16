@@ -543,8 +543,7 @@ wording. It covers English and Spanish and includes staged wording for Catalan a
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
 `dashboardReadNotice` draws the in-page panel unless its `inline` argument is `false`.
-Draw a floating one through `keptRead`. Box status still floats its own panel until A1799-RETRY
-moves it.
+Draw a floating one through `keptRead`.
 `isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.
 Pass the name of the failed read as its failure sentence. The retry callback receives the click
 event. Set the notice's `retrying` argument
