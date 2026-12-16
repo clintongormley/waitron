@@ -1,4 +1,5 @@
 import { waitForTableExit } from "../test/open-test-table.js";
+import { invoiceOf } from "../test/bill-pay-app.js";
 import { describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { type WtInput } from "@waitron/ui";
