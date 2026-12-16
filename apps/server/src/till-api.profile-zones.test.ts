@@ -265,7 +265,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * Where the check runs: first inside the route's own transaction, except where the route's work
  * runs in a helper that opens its own transaction — POST
  * `/api/working-orders`, GET, PUT and DELETE `/api/working-orders/:id`, `/placed`,
- * `/invoice-choice`, `/receipt-language`, `/place`, `/rounds`, `/collect`, `/cancel`, `/split-after-print`,
+ * `/invoice-choice`, `/receipt-language`, `/place`, `/rounds`, `/collect`, `/split-after-print`,
  * `/api/sales/:id/receipt`, `/reprint` and the four bill-payment routes — where it reads just
  * before, outside any transaction. `/split-after-print` checks a table its body names inside its
  * write.
@@ -805,13 +805,6 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/sales/${x.deliOrder}/reprint`,
     () => ({}),
-    deliOrderZone,
-  ],
-  [
-    "POST /api/working-orders/:id/cancel",
-    "POST",
-    (x) => `/api/working-orders/${x.deliOrder}/cancel`,
-    () => ({ reason: "Test" }),
     deliOrderZone,
   ],
   [

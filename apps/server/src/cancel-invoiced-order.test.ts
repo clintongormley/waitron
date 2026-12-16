@@ -1,5 +1,4 @@
 import { seedZone } from "@waitron/db/testing/seed.js";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readBillEditState } from "./bill-editing.js";
 import { randomUUID } from "node:crypto";
@@ -22,7 +21,7 @@ import {
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import { listOutstandingSales, recordCorrection } from "@waitron/core";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
-import { createPinThrottle, hashPin, PIN_THROTTLE_IDLE_MS, type Override } from "@waitron/identity";
+import { createPinThrottle, PIN_THROTTLE_IDLE_MS, type Override } from "@waitron/identity";
 import { captureAttempting } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import {
@@ -1043,46 +1042,6 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     expect(await cancelWithSupervisor(id)).toEqual(CANCELLED);
     expect(await annulmentsOf(original.id)).toHaveLength(1);
     expect(await voidsOf(original.id)).toEqual([{ reason: REASON, voidedBy: supervisorId }]);
-  });
-});
-
-describe("who may approve cancelling an invoiced bill (GET /api/cancel-credit-authorizers)", () => {
-  it("lists the active holders of sale.rectify, and no one else, by id and name only", async () => {
-    const [suspended] = await inTx(venue, (tx) =>
-      seedPersons(tx, {
-        displayName: "Suspended manager",
-        pinHash: hashPin("5555"),
-        role: "manager",
-        status: "suspended",
-      }),
-    );
-
-    const listed = await send(venue.app, venue.cookie, "GET", "/api/cancel-credit-authorizers");
-
-    expect(listed.status).toBe(200);
-    const people = listed.json as unknown as Record<string, unknown>[];
-    const ids = people.map((person) => person.personId);
-    expect(ids).toEqual(expect.arrayContaining([venue.adminId, supervisorId]));
-    expect(ids).not.toContain(venue.operatorId);
-    expect(ids).not.toContain(suspended!.id);
-    for (const person of people) expect(Object.keys(person)).toEqual(["personId", "displayName"]);
-  });
-
-  it("refuses a caller with no session, as the drawer's list does", async () => {
-    const credit = await send(venue.app, "", "GET", "/api/cancel-credit-authorizers");
-    const drawer = await send(venue.app, "", "GET", "/api/drawer/authorizers");
-
-    expect(credit).toMatchObject({ status: 401, json: { code: "session.required" } });
-    expect(credit.json).toEqual(drawer.json);
-  });
-
-  it("answers a caller with a session but no device as the drawer's list does", async () => {
-    const [sessionOnly] = venue.cookie.split("; ");
-    const credit = await send(venue.app, sessionOnly!, "GET", "/api/cancel-credit-authorizers");
-    const drawer = await send(venue.app, sessionOnly!, "GET", "/api/drawer/authorizers");
-
-    expect(credit.status).toBe(drawer.status);
-    if (drawer.status !== 200) expect(credit.json).toEqual(drawer.json);
   });
 });
 

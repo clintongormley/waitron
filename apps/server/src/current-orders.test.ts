@@ -1945,7 +1945,7 @@ describe("an abandoned bill", () => {
       groupId: desserts.id,
       dueAt: null,
     });
-    // What cancelling a bill leaves (`cancelPlacedOrder`): the bill abandoned with its lines.
+    // What cancelling a placed bill leaves (`cancelBill`): the bill abandoned with its lines.
     await suite.db
       .update(workingOrders)
       .set({ status: "abandoned" })

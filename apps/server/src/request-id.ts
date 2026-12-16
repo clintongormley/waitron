@@ -22,11 +22,11 @@ export function sanitizeRequestId(raw: string | null | undefined): string | null
 
 // Recovery displays the log without a sign-in. Only these templates may carry concrete IDs.
 const ID_ROUTES = new Set([
+  "/api/bills/:id/close-without-paying",
   "/api/orders/:id/ready",
   "/api/orders/:id/collect",
   "/api/orders/:id/reprint",
   "/api/working-orders/:id",
-  "/api/working-orders/:id/cancel",
   "/api/working-orders/:id/collect",
   "/api/working-orders/:id/place",
   "/api/working-orders/:id/payment-slip",
