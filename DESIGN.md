@@ -397,6 +397,12 @@ be found is solid teal from the start.
   from the ordinary rows above.
 - The menu has compact padding and a 12rem minimum where the viewport has room. Use an ellipsis
   for an action that opens a dialog asking for input or confirmation.
+- The menu lines up with the right edge of its ⋮ button, so it stays inside the table or card at
+  every width. `wt-row-actions` does this by default. A menu opened from a control at the start of
+  a line, or from a whole row, lines up with the left edge instead (`align="start"`).
+- **Owner decision:** the menu inside the table, Card readers `r5`, 4 Dec 2026; the same place on
+  every list, and the left edge for leading controls and whole rows, the watcher, 16 Dec 2026
+  (A2083).
 
 ### Cards / Containers
 
