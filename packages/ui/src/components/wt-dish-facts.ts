@@ -246,7 +246,7 @@ export class WtDishFacts extends LitElement {
           ? html`<div class="sheet-heading">
               <div>
                 <p class="title"><span part="title">${this.heading}</span></p>
-                <div class="subtitle" part="subtitle">${dotParts(this.subtitle.split(" · "))}</div>
+                ${this.subtitle ? html`<div class="subtitle" part="subtitle">${dotParts(this.subtitle.split(" · "))}</div>` : nothing}
               </div>
               <slot name="heading-control"></slot>
             </div>`

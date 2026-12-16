@@ -19,6 +19,6 @@ export const dotPartStyles = css`
     overflow-wrap: break-word;
   }
   .dot-part .dot {
-    white-space: nowrap;
+    text-wrap: nowrap;
   }
 `;

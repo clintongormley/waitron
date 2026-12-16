@@ -14,6 +14,12 @@ const part = (el: Element, name: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`);
 
 describe("content", () => {
+  it("keeps the sheet heading without a blank line for a dish with no supplement", async () => {
+    const el = await mount('<wt-dish-facts heading="Salad" subtitle=""></wt-dish-facts>');
+    expect(part(el, "title")?.textContent).toBe("Salad");
+    expect(part(el, "subtitle")).toBeNull();
+  });
+
   it("opens the named icon row to show one full name per line and closes it from the keyboard", async () => {
     const el = (await mount(
       '<wt-dish-facts style="inline-size: 390px"></wt-dish-facts>',

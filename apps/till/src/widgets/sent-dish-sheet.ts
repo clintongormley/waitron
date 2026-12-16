@@ -53,15 +53,18 @@ export function sentByText(group: CurrentOrderGroup): string {
   return named(group.sentBy ?? "", groupTime(group, withName), groupTime(group, unnamed));
 }
 
-export function sentGroupFor(
-  orders: CurrentOrders | null,
-  row: CurrentOrderRow,
-): CurrentOrderGroup | undefined {
-  return orders?.groups.find((group) =>
+export function sentSheetState(slice: SentSlice, orders: CurrentOrders | null) {
+  const { row } = slice;
+  const group = orders?.groups.find((group) =>
     group.rows.some(
       (member) => member.lineId === row.lineId && member.workingOrderId === row.workingOrderId,
     ),
   );
+  return {
+    group,
+    state: sentSliceState(slice, group),
+    cancelledCharged: slice.kind === "cancelled_charged",
+  };
 }
 
 export function sentFactsLines(row: CurrentOrderRow, lines: readonly TabLine[]) {
@@ -364,7 +367,10 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
       divideDecimal(decimal(view.unitPriceAmount), decimal(view.quantity), MONEY_SCALE),
       currentLocale(),
     );
-    unitPrice = dishUnitPrice(price, sentUnitText(view.row));
+    unitPrice =
+      view.quantity === "1" && view.row.countsWholePortions !== false
+        ? price
+        : dishUnitPrice(price, sentUnitText(view.row));
   }
   const subtitle = [
     unitPrice,
@@ -432,7 +438,7 @@ export function sentChoices(
   return [...plain, ...split("comp"), ...split("void")];
 }
 
-export function sentSliceState(
+function sentSliceState(
   slice: SentSlice,
   group: CurrentOrderGroup | undefined,
 ): string | typeof nothing {

@@ -33,8 +33,7 @@ import {
   type SentOffers,
   sentDishSheet,
   sentPartStep,
-  sentSliceState,
-  sentGroupFor,
+  sentSheetState,
   sentFactsLines,
 } from "../widgets/sent-dish-sheet.js";
 import { needsModifierPicker, offeredListsOf, toWireModifiers } from "../state/order-line.js";
@@ -745,18 +744,15 @@ export class TableOrderSentDishes {
               },
             },
           ];
-    const group = sentGroupFor(this.#host.currentOrders, lead);
     return sentDishSheet({
       row: lead,
       serves,
       ...sentFactsLines(lead, this.#host.orderId === lead.workingOrderId ? this.#host.lines : []),
-      group,
+      ...sentSheetState(slice!, this.#host.currentOrders),
       station: this.#host.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
       quantity: row.quantity,
       price,
       unitPriceAmount: pricedByUnit ? row.amount : undefined,
-      state: sentSliceState(slice!, group),
-      cancelledCharged: slice!.kind === "cancelled_charged",
       fullyServed: row.state === "served",
       served: partlyServed(share) ? servedOfText(share, lead) : undefined,
       allergy: allergyGuestWho(this.options.allergy(), {

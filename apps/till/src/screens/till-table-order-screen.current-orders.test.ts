@@ -399,6 +399,7 @@ describe("Current orders and Sent service", () => {
       { items: [{ lineId: "l-coffee", quantity: "1" }] },
     ]);
     await openSentDish(el, "l-salad", "served");
+    expect(subtitle(el).split(" · ")[0]).toBe("€2.00");
     expect(subtitle(el)).toContain(`Served ${clockTime(Date.parse(salad.servedAt!))}`);
     await closeSentSheet(el);
     expect(
