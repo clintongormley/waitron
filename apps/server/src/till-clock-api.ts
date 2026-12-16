@@ -15,13 +15,13 @@ import { createErrorBoundary } from "@waitron/server-kit";
 import { offsetMinutes } from "@waitron/venue-service";
 import { WorkforceBackend } from "@waitron/workforce";
 import type { Logger } from "./logger.js";
+import { deviceBindingColumns, deviceProfileJoin, toDeviceBinding } from "./device-session.js";
 import {
-  assertProfileAction,
-  deviceBindingColumns,
-  deviceProfileJoin,
-  toDeviceBinding,
-} from "./device-session.js";
-import { assertStillSignedIn, requireSession, SESSION_STATUS } from "./till-session.js";
+  assertClockAccess,
+  assertStillSignedIn,
+  requireSession,
+  SESSION_STATUS,
+} from "./till-session.js";
 import { readTillClockState, type TillClockState } from "./till-clock-state.js";
 import { reconcileAttendanceBeforeClock } from "./attendance-discovery.js";
 
@@ -78,7 +78,7 @@ async function admit(tx: Transaction, session: SignedIn): Promise<void> {
     .innerJoin(deviceProfiles, deviceProfileJoin)
     .where(eq(devices.id, session.deviceId));
   if (current === undefined) throw new AppError("device.unauthorized", {});
-  assertProfileAction(toDeviceBinding(session.deviceId, current), "clock-in");
+  await assertClockAccess(tx, toDeviceBinding(session.deviceId, current), session.visit);
   if (!session.visit && !(await canUseDeviceProfile(tx, current.deviceProfileId, session.personId)))
     throw new AppError("attendance.not_permitted", { personId: session.personId });
 }

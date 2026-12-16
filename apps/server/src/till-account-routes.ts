@@ -27,6 +27,7 @@ import {
   assertStillSignedIn,
   canonicaliseUuid,
   requireSession,
+  interactiveKitchen,
   visitDeadline,
 } from "./till-session.js";
 import "./errors.js";
@@ -81,7 +82,11 @@ export function mountTillAccountRoutes(
   app.get("/api/session/visit/staff", (c) =>
     run(c, log, async () => {
       const { device } = await requireDeviceProof(deps, c, { passive: true });
-      if (isSharedDisplay(device.formFactor)) throw new AppError("session.required", {});
+      if (
+        isSharedDisplay(device.formFactor) &&
+        !(await interactiveKitchen(deps.db, device.deviceId))
+      )
+        throw new AppError("session.required", {});
       const people = await deps.db
         .select({ personId: persons.id, displayName: persons.displayName })
         .from(persons)

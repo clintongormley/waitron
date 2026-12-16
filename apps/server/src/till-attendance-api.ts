@@ -23,13 +23,13 @@ import {
   readPersonHours,
   reconcileAttendanceResponses,
 } from "@waitron/workforce";
+import { deviceBindingColumns, deviceProfileJoin, toDeviceBinding } from "./device-session.js";
 import {
-  assertProfileAction,
-  deviceBindingColumns,
-  deviceProfileJoin,
-  toDeviceBinding,
-} from "./device-session.js";
-import { assertStillSignedIn, requireSession, SESSION_STATUS } from "./till-session.js";
+  assertClockAccess,
+  assertStillSignedIn,
+  requireSession,
+  SESSION_STATUS,
+} from "./till-session.js";
 import { reconcileAttendanceBeforeClock } from "./attendance-discovery.js";
 import { readAttendanceLookups } from "./attendance-lookups.js";
 import {
@@ -84,7 +84,7 @@ async function admit(tx: Transaction, session: SignedIn) {
     .innerJoin(deviceProfiles, deviceProfileJoin)
     .where(eq(devices.id, session.deviceId));
   if (!current) throw new AppError("device.unauthorized", {});
-  assertProfileAction(toDeviceBinding(session.deviceId, current), "clock-in");
+  await assertClockAccess(tx, toDeviceBinding(session.deviceId, current), session.visit);
   if (!session.visit && !(await canUseDeviceProfile(tx, current.deviceProfileId, session.personId)))
     throw new AppError("attendance.not_permitted", { personId: session.personId });
 }

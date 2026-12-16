@@ -1,3 +1,4 @@
+import { VENUE_SERVICE } from "./modules.js";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -163,6 +164,23 @@ export async function signedInPersonOn(
   return refusal === null ? { outcome: "person", personId } : { outcome: "refused", refusal };
 }
 
+export async function interactiveKitchen(tx: Transaction, deviceId: string): Promise<boolean> {
+  const screens = await VENUE_SERVICE.readDeviceKitchenScreens(tx, deviceId);
+  return screens.some(
+    (screen) => screen.available && (screen.kind === "station" || screen.kind === "pass"),
+  );
+}
+
+export async function assertClockAccess(tx: Transaction, device: DeviceBinding, visit?: boolean) {
+  if (
+    visit &&
+    isSharedDisplay(device.formFactor) &&
+    (await interactiveKitchen(tx, device.deviceId))
+  )
+    return;
+  assertProfileAction(device, "clock-in");
+}
+
 async function readSessionRow(
   tx: Database | Transaction,
   token: string,
@@ -189,7 +207,11 @@ async function readSessionRow(
   if (found.visitExpiresAt !== null && (!allowVisit || found.visitExpiresAt <= nowIso()))
     throw new AppError("session.required", {});
   if (!found.active) throw new AppError("device.unauthorized", {});
-  if (isSharedDisplay(found.formFactor)) throw new AppError("session.required", {});
+  if (
+    isSharedDisplay(found.formFactor) &&
+    (found.visitExpiresAt === null || !(await interactiveKitchen(tx, found.deviceId)))
+  )
+    throw new AppError("session.required", {});
   const refusal = personRefusal(c, found.personId);
   if (refusal !== null) throw refusal;
   return found;
@@ -227,8 +249,8 @@ export async function checkDeviceStillProven(
  * throws `device.unauthorized`, and a request not naming its person `session.person_not_signed_in`.
  * Login and logout deliberately do not call this. With `permission`,
  * the session's person must also hold it (`authorize`, no override), checked in the same
- * transaction; with `action`, the device's active profile must permit it (`assertProfileAction`)
- * and the request must prove that same device.
+ * transaction. An action needs proof of the same device. Only an interactive kitchen visit
+ * permits personal clocking without a till profile granting clock-in.
  * When a full disk refuses that transaction, the same checks run outside it and nothing is stamped.
  */
 export async function requireSession(
@@ -278,7 +300,14 @@ async function resolveSession(deps: DeviceAuthDeps, c: Context, options: Session
     if (options.permission !== undefined) {
       await authorize(tx, { sessionId: found.id, permission: options.permission });
     }
-    if (options.action !== undefined) {
+    if (
+      options.action !== undefined &&
+      !(
+        options.action === "clock-in" &&
+        found.visitExpiresAt !== null &&
+        isSharedDisplay(found.formFactor)
+      )
+    ) {
       assertProfileAction(toDeviceBinding(found.deviceId, found), options.action);
     }
     return found;

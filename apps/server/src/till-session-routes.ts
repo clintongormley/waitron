@@ -1,4 +1,4 @@
-import { withTransaction, readNodeMembership } from "@waitron/db";
+import { type Transaction, withTransaction, readNodeMembership } from "@waitron/db";
 import {
   type PinThrottle,
   canUseDeviceProfile,
@@ -12,13 +12,14 @@ import {
   listActiveStaff,
   listStaffAdmittedTo,
 } from "@waitron/identity";
-import { type FormFactor, isSharedDisplay } from "@waitron/layouts";
+import { isSharedDisplay } from "@waitron/layouts";
 import { routableServers } from "@waitron/membership";
 import { readJsonBody, readManagementSessionToken } from "@waitron/server-kit";
 import { AppError, isAppError, isUuid, PERSON_HEADER, SUPPORTED_LOCALES } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import {
+  type DeviceBinding,
   requireDeviceProof,
   assertDeviceStillProven,
   DEV_DEVICE_HEADER,
@@ -39,6 +40,7 @@ import {
   requireSession,
   assertRequestDevice,
   assertStillSignedIn,
+  interactiveKitchen,
   visitDeadline,
 } from "./till-session.js";
 import { completeTillSetup, readTillSetup, setupRevisionOf } from "./till-setup.js";
@@ -67,7 +69,7 @@ export function mountTillSessionRoutes(
       if (personId === null) throw new AppError("pin.invalid", {}, { reason: "malformed" });
       const proof = await requireDeviceProof(deps, c);
       const { device } = proof;
-      refuseSharedDisplaySignIn(device.formFactor);
+      await checkSignInDevice(deps.db, device, visit);
       pinThrottle.check(device.deviceId, personId);
       const attempts = { throttle: pinThrottle, slot: device.deviceId };
       if (typeof pin !== "string") {
@@ -87,7 +89,7 @@ export function mountTillSessionRoutes(
           try {
             const opened = await withTransaction(deps.db, async (tx) => {
               const current = await assertDeviceStillProven(tx, proof);
-              refuseSharedDisplaySignIn(current.formFactor);
+              await checkSignInDevice(tx, current, visit);
               const opened = await loginWithPin(tx, {
                 deviceId: device.deviceId,
                 personId,
@@ -274,7 +276,14 @@ export function mountTillSessionRoutes(
 
 // Decided by the device alone, whatever the person or PIN, so the answer is the same for every
 // well-formed person id.
-function refuseSharedDisplaySignIn(formFactor: FormFactor): void {
-  if (isSharedDisplay(formFactor))
+async function checkSignInDevice(
+  tx: Transaction,
+  device: DeviceBinding,
+  visit: boolean,
+): Promise<void> {
+  if (
+    isSharedDisplay(device.formFactor) &&
+    (!visit || !(await interactiveKitchen(tx, device.deviceId)))
+  )
     throw new AppError("device.forbidden_action", { action: "sign_in" });
 }

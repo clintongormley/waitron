@@ -1,3 +1,4 @@
+import { PERSON_HEADER } from "@waitron/shared";
 import { listAdminHolders } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -497,7 +498,7 @@ describe("a pass monitor on a till", () => {
   });
 });
 
-describe("the till's watcher routes", () => {
+describe("kitchen screens with the till routes", () => {
   async function tillApp() {
     const f = await fixture();
     mountTillApi(
@@ -510,6 +511,8 @@ describe("the till's watcher routes", () => {
         clock: f.v.clock,
         secureCookies: false,
         venueLocale: "es-ES",
+        workforceEnabled: true,
+        attendance: recordAttendanceFact,
       },
       log,
     );
@@ -518,10 +521,63 @@ describe("the till's watcher routes", () => {
     const session = await inTx(f.v, (tx) =>
       loginWithPin(tx, { deviceId: sessionDeviceId, personId: person!.id, pin: "1234" }),
     );
-    return { ...f, sessionCookie: `${SESSION_COOKIE}=${session.token}` };
+    return { ...f, personId: person!.id, sessionCookie: `${SESSION_COOKIE}=${session.token}` };
   }
 
-  it("are gone: listing, reading and marking a watcher answer 404 to a signed-in session", async () => {
+  it.for(["station", "pass", "pass_monitor"] as const)(
+    "limits %s to an account visit on interactive screens only",
+    async (kind) => {
+      const f = await tillApp();
+      const { cookie, profileId } =
+        kind === "pass"
+          ? f.a
+          : await f.device(
+              kind,
+              f.kds,
+              kind === "station"
+                ? { stationId: f.grill }
+                : { kitchenScreen: { ...EVERY_PASS, kind } },
+            );
+      const { personId } = f;
+      const login = (url: string) =>
+        f.app.request(url, {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify({ personId, pin: "1234" }),
+        });
+      expect((await login("/api/session")).status).toBe(403);
+      const staff = await f.app.request("/api/session/visit/staff", { headers: { cookie } });
+      const visit = await login("/api/session/visit");
+      if (kind === "pass_monitor") {
+        expect(staff.status).toBe(401);
+        expect(visit.status).toBe(403);
+        return;
+      }
+      expect(await staff.json()).toContainEqual(expect.objectContaining({ personId }));
+      expect(await visit.json()).toMatchObject({ personId, permissions: [], visit: true });
+      const headers = {
+        cookie: cookie + "; " + visit.headers.get("set-cookie")!.split(";")[0],
+        [PERSON_HEADER]: personId,
+        "content-type": "application/json",
+      };
+      const clock = () => f.app.request("/api/clock/state", { headers });
+      expect(await (await clock()).json()).toMatchObject({ state: "out" });
+      const started = await f.app.request("/api/clock/in", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ expectedEntryId: null }),
+      });
+      expect(await started.json()).toMatchObject({ state: "working" });
+      await inTx(f.v, (tx) =>
+        VENUE_SERVICE.setProfileKitchenScreens(tx, profileId, {
+          pass_monitor: { stationIds: null, zoneIds: null },
+        }),
+      );
+      expect((await clock()).status).toBe(401);
+    },
+  );
+
+  it("retired watchers: listing, reading and marking a watcher answer 404 to a signed-in session", async () => {
     const f = await tillApp();
     const itemId = await burgerOrder(f.v);
     const watcherId = randomUUID();
