@@ -138,6 +138,7 @@ export const galicianCloudServices = {
     "Estas persoas teñen permiso, pero aínda deben configurar a verificación en dous pasos:",
   "cloud.emergency_nobody": "Ninguén",
   "cloud.emergency_people_unavailable": "Non se puido saber quen pode arrancar o local.",
+  "cloud.menu_permission": `Para publicar estas cartas cómpre o permiso «${galicianUsersAndAccessRoles["permission.menu.manage"]}».`,
   "cloud.emergency_permission": `Para consultar quen pode arrancar este local cómpre o permiso «${galicianUsersAndAccessRoles["permission.node.manage"]}».`,
   "cloud.emergency_sign_in": "Inicia sesión como administrador",
   "cloud.emergency_open": "Cloud indica que o arranque de emerxencia está dispoñible.",

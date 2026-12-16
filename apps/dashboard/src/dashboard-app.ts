@@ -3697,6 +3697,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-diagnostics-screen>`;
       case "cloud":
         return html`<dashboard-cloud-services-screen
+          .permissionContinuation=${this.#permissionContinuation}
           .api=${this.api}
           .canManageEmergency=${this.#sessionPermissions.includes("node.manage")}
           @admin-sign-in=${() => void this.#onLogout("cloud")}

@@ -1905,7 +1905,9 @@ it("requires menu management at local go-live confirmation and records the perso
       installationId: randomUUID(),
       remoteAccess: false,
       cloudBackups: false,
-      menus: [{ id: randomUUID(), address: null, published: true, online: false }],
+      menus: [
+        { id: randomUUID(), address: null, published: true, online: false, hash: "a".repeat(64) },
+      ],
     };
     await seedVenueSettings(suite.db, { preparation: source });
     const client = createCloudConnection(f.options);

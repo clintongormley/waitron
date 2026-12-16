@@ -6,7 +6,11 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
-import { QueryController } from "@waitron/dashboard-kit";
+import {
+  QueryController,
+  signInInPlace,
+  type DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
 import {
   subscribeLocalDay,
   centsToDecimal,
@@ -24,7 +28,7 @@ import type {
 } from "../api/cloud-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -348,6 +352,8 @@ export class CloudServicesScreen extends LitElement {
   }
   @state() private status: CloudConnectionStatus | undefined;
   @state() private busy = false;
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  private missingPermission?: string;
   @state() private error: string | undefined;
   @state() private requestUnavailable = false;
   @state() private signInResult?: "retry" | "cancelled";
@@ -525,6 +531,7 @@ export class CloudServicesScreen extends LitElement {
   async #run(request: () => Promise<CloudConnectionStatus>, readAfterFailure = false) {
     if (this.busy) return;
     this.busy = true;
+    this.missingPermission = undefined;
     this.error = undefined;
     this.readError = null;
     const generation = this.#generation;
@@ -542,6 +549,7 @@ export class CloudServicesScreen extends LitElement {
       }
     } catch (error) {
       if (generation === this.#generation) {
+        this.missingPermission = refusedPermission(error);
         this.error = codeOf(error);
         if (this.error === "cloud.request_unavailable") this.requestUnavailable = true;
         if (readAfterFailure || this.error === "cloud.request_not_found") {
@@ -889,11 +897,22 @@ export class CloudServicesScreen extends LitElement {
       }`;
   }
   #errorLine(code: string | null | undefined) {
-    return code
-      ? html`<p class="error" role="alert" tabindex="-1" data-test="cloud-error">
-          ${codeMessage(code)}
-        </p>`
-      : nothing;
+    if (!code) return nothing;
+    const permission = this.missingPermission;
+    const continuation = this.permissionContinuation;
+    return html`<p class="error" role="alert" tabindex="-1" data-test="cloud-error">
+        ${permission === "menu.manage" ? t("cloud.menu_permission") : codeMessage(code)}
+      </p>
+      ${
+        permission && continuation
+          ? html`<wt-button
+              id="permission-sign-in"
+              variant="secondary"
+              @click=${() => void signInInPlace(continuation, permission)}
+              >${t("permission_sign_in.heading")}</wt-button
+            >`
+          : nothing
+      }`;
   }
   override render() {
     // One heading for both views, so a successful Try again can still move focus to it.

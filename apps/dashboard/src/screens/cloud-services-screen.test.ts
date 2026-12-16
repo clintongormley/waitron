@@ -1559,3 +1559,38 @@ it("offers to start again, with no expiry, when the Cloud code request has no ex
   expect(el.shadowRoot!.querySelector("time")).toBeNull();
   expect(el.shadowRoot!.querySelector("#restart")).toBeNull();
 });
+
+it("names the missing menu right and offers in-place sign-in at Cloud confirmation", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/complete")
+      ? Response.json(
+          { error: { code: "authorization.not_permitted", params: { permission: "menu.manage" } } },
+          { status: 403 },
+        )
+      : Response.json({
+          ...awaitingCloud,
+          state: "awaiting_local",
+          organisationId,
+          legalBusinessId,
+          organisationName: "Sun Cafe",
+          legalBusinessName: "Sun SL",
+        }),
+  );
+  let requested: string | undefined;
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    permissionContinuation: {
+      async signIn({ permission }: { permission: string }) {
+        requested = permission;
+        return "stopped";
+      },
+    } as CloudServicesScreen["permissionContinuation"],
+  });
+  await expect.poll(() => el.shadowRoot!.querySelector("#confirm")).not.toBeNull();
+  click(el, "confirm");
+  await expect.poll(() => cloudError(el)).not.toBeNull();
+  expect(cloudError(el)!.textContent).toContain("Manage menus");
+  click(el, "permission-sign-in");
+  expect(requested).toBe("menu.manage");
+});

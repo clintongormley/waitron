@@ -889,6 +889,7 @@ export const en = {
     "The following users have permission but still need to set up two-factor authorisation:",
   "cloud.emergency_nobody": "Nobody",
   "cloud.emergency_people_unavailable": "Who can start could not be read.",
+  "cloud.menu_permission": "Publishing these menus requires Manage menus permission.",
   "cloud.emergency_permission":
     "Viewing who can start this venue requires Manage boxes permission.",
   "cloud.emergency_sign_in": "Sign in as an administrator",
@@ -6269,6 +6270,8 @@ export const es: Record<StringKey, string> = {
     "Los siguientes usuarios tienen permiso, pero todavía tienen que configurar la verificación en dos pasos:",
   "cloud.emergency_nobody": "Nadie",
   "cloud.emergency_people_unavailable": "No se pudo consultar quién puede iniciar el local.",
+  "cloud.menu_permission":
+    "Para publicar estas cartas se necesita el permiso Gestionar las cartas.",
   "cloud.emergency_permission":
     "Para ver quién puede iniciar el local se necesita el permiso Gestionar servidores.",
   "cloud.emergency_sign_in": "Iniciar sesión como administrador",
