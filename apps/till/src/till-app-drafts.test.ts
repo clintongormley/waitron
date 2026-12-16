@@ -714,6 +714,23 @@ describe("till-app: a table's draft is kept on the server", () => {
     },
   );
 
+  it("names the other bill when its payment blocks moving an unsent dish", async () => {
+    const code = "order.payment_in_flight";
+    const { el } = await mountApp({
+      getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+      splitDraft: vi.fn().mockRejectedValue({ code, workingOrderId: "wo-check", status: 409 }),
+    });
+    const order = await openTable(el);
+    await tap(el, "Beer");
+    emit(order, "move-dishes", {
+      lineIds: [],
+      draftLines: [draft(el).lines[0]!],
+      toBillId: "wo-check",
+    });
+    await flush(el);
+    expect(banner(el)?.textContent).toContain("Bill 2: " + codeMessage(code));
+  });
+
   it("saves the unfolded second portion before moving it to a new bill", async () => {
     const splitDraft = vi.fn().mockRejectedValue({ code: "draft.out_of_date" });
     const { el } = await mountApp({ splitDraft });

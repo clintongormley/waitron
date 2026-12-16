@@ -1228,10 +1228,9 @@ alert before marking it handled; later payments may not be listed there.
 
 ## Move dishes to another bill {#move-dishes}
 
-For a dish in **New order**, tap the dish and choose **Move to another bill…**. If the row
+For a dish in **New order**, tap the dish and choose **Move to another bill**. If the row
 shows several portions, choose how many to move. Choose another open bill at this table or
-**New bill**, then confirm. The dishes stay in **New order** on that bill. You can’t move a
-single dish out of a set menu.
+**New bill**, then confirm. The dishes stay in **New order** on that bill.
 
 For dishes you’ve already sent, open
 the **⋮** menu and choose **Move dishes**. It is there for a table's bill that is still open, even

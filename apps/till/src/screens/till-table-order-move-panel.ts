@@ -308,7 +308,7 @@ export class TableOrderMoveDishes {
 
   #draft?:
     | {
-        lines: OrderLine[];
+        split: () => OrderLine[];
         ids: string[];
         current: () => boolean;
         back: () => boolean;
@@ -340,13 +340,12 @@ export class TableOrderMoveDishes {
     return () => {
       open(() => {
         if (!valid()) return;
-        const lines = family.flatMap((line) => {
-          if (!splitsIntoPortions(line)) return [line];
-          splitDraftLine(store, line);
-          return store.portionsOf(line) ?? [];
-        });
-        if (!lines.length) return;
-        const ids = lines.map((_, i) => String(i));
+        let lines = [...family];
+        const count = lines.reduce(
+          (n, line) => n + (splitsIntoPortions(line) ? Number(line.quantity) : 1),
+          0,
+        );
+        const ids = Array.from({ length: count }, (_, i) => String(i));
         const snapshot = () =>
           JSON.stringify(lines.map((line) => ({ ...toDraftLineInput(line), id: undefined })));
         const seen = snapshot();
@@ -365,7 +364,14 @@ export class TableOrderMoveDishes {
           return !!opener;
         };
         this.#draft = {
-          lines,
+          split: () => {
+            lines = family.flatMap((line) => {
+              if (!splitsIntoPortions(line)) return [line];
+              splitDraftLine(store, line);
+              return store.portionsOf(line) ?? [];
+            });
+            return lines;
+          },
           ids,
           current,
           back,
@@ -585,7 +591,7 @@ export class TableOrderMoveDishes {
       ? [...options.moveDishesPicks]
       : pickedLineIds(rows, options.moveDishesPicks);
     const chosen = this.chosen();
-    const locked = draft ? draft.lines.length === 1 : this.#portion !== undefined;
+    const locked = draft ? draft.ids.length === 1 : this.#portion !== undefined;
     const canMove =
       lineIds.length > 0 &&
       chosen !== undefined &&
@@ -669,15 +675,15 @@ export class TableOrderMoveDishes {
     const draft = this.#draft;
     if (draft) {
       const toBillId = this.chosen();
-      const draftLines = draft.lines.filter((_, i) => options.moveDishesPicks.has(draft.ids[i]!));
       if (
         !draft.current() ||
-        !draftLines.length ||
+        !options.moveDishesPicks.size ||
         toBillId === undefined ||
         (toBillId !== null && typeof toBillId === "object")
       )
         return;
       const picks = options.moveDishesPicks;
+      const draftLines = draft.split().filter((_, i) => picks.has(draft.ids[i]!));
       options.closeActions();
       const review = () => {
         if (!options.host.isConnected || options.actionStep !== "closed" || !draft.restore(picks))

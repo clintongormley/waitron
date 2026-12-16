@@ -244,11 +244,11 @@ describe("moving new dishes", () => {
       "wo-4",
       "new",
     ]);
-    expect(draftStore.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
     await changeCount(el, "draft", -1);
     await userEvent.click(destination(el, "wo-1"));
     const sent = capture(el, "move-dishes");
     await userEvent.click(confirm(el));
+    expect(draftStore.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
     expect(sent).toMatchObject([{ toBillId: "wo-1", draftLines: draftStore.lines.slice(0, 2) }]);
     const saved = draftStore.lines.map((line, i) => {
       line.draftLineId = String(i);
@@ -263,11 +263,12 @@ describe("moving new dishes", () => {
   });
 
   it("returns to the new dish on Back", async () => {
-    const { el, move } = await dish("1");
+    const { el, move, draftStore } = await dish("3");
     await userEvent.click(
       panel(el)!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
     );
     await expect.poll(() => panel(el)).toBeNull();
+    expect(draftStore.lines.map((line) => line.quantity)).toEqual(["3"]);
     await expect.poll(() => move()).not.toBeNull();
     expect(move()).toBeVisible();
   });

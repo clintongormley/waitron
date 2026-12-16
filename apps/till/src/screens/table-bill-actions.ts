@@ -846,7 +846,15 @@ export class TableBillActions {
       }
     } else if (typeof outcome === "object") {
       if (this.conflicts.offerBillEditConflicts(refusal, asked, undefined, review)) return;
-      this.host.errorKey = { code: outcome.refused };
+      const bill = this.host.refusedBill(
+        refusal,
+        toBillId === null ? [] : [toBillId],
+        DESTINATION_REFUSALS,
+      );
+      this.host.errorKey =
+        outcome.refused === "tab.not_open"
+          ? "table.move_bill_gone"
+          : { code: outcome.refused, ...(bill === undefined ? {} : { bill }) };
     } else {
       this.host.errorKey = "table.error";
       return;

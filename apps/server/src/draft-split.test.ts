@@ -1,3 +1,4 @@
+import { recordOrderCancelled } from "./working-order-counter.js";
 import { partyAllergyGuests, allergyLineTicks } from "@waitron/db/schema/venue-service.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { randomUUID } from "node:crypto";
@@ -216,7 +217,19 @@ describe("moving unsent dishes to an existing bill", () => {
     });
   }
 
-  it("appends only the chosen group once, retaining distinct portions on the next save", async () => {
+  function resave(partyId: string, { edit, draft }: BillDraftSnapshot) {
+    return inTx(venue, (tx) =>
+      saveDraft(tx, partyId, venue.operatorId, {
+        billId: edit.billId,
+        draftId: edit.draftId,
+        revision: edit.draftRevision!,
+        expectedEdit: edit,
+        lines: draft!.lines,
+      }),
+    );
+  }
+
+  it("appends only the chosen group once and keeps its timing and allergy tick on the next save", async () => {
     const p = await setup(true);
     const other = await target(p, venue.operatorId);
     const [chosen, kept] = p.snapshot.draft!.lines;
@@ -253,15 +266,7 @@ describe("moving unsent dishes to an existing bill", () => {
     expect(await post()).toEqual(result);
     const changed = await send(venue.app, venue.cookie, "POST", p.path, p.body);
     expect(changed.json).toMatchObject({ code: "submission.id_reused" });
-    const saved = await inTx(venue, (tx) =>
-      saveDraft(tx, p.partyId, venue.operatorId, {
-        billId: other.edit.billId,
-        draftId: other.edit.draftId,
-        revision: destination.edit.draftRevision!,
-        expectedEdit: destination.edit,
-        lines: destination.draft!.lines,
-      }),
-    );
+    const saved = await resave(p.partyId, destination);
     expect(saved.draft!.lines).toEqual([
       ...other.draft!.lines,
       { ...chosen, slot: 3, noMerge: true },
@@ -287,15 +292,7 @@ describe("moving unsent dishes to an existing bill", () => {
       destinationEdit: other.edit,
     });
     const { destination } = result.json as unknown as { destination: BillDraftSnapshot };
-    const saved = await inTx(venue, (tx) =>
-      saveDraft(tx, p.partyId, venue.operatorId, {
-        billId: other.edit.billId,
-        draftId: other.edit.draftId,
-        revision: destination.edit.draftRevision!,
-        expectedEdit: destination.edit,
-        lines: destination.draft!.lines,
-      }),
-    );
+    const saved = await resave(p.partyId, destination);
     expect(saved.draft!.lines.map((line) => line.id)).toEqual([
       ...other.draft!.lines.map((line) => line.id),
       ...p.body.lineIds,
@@ -326,6 +323,7 @@ describe("moving unsent dishes to an existing bill", () => {
     ["stale", "draft.out_of_date"],
     ["owned", "draft.taken_over"],
     ["pending", "order.payment_in_flight"],
+    ["cancelled", "tab.not_open"],
   ])("leaves both orders unchanged for a %s destination", async (kind, code) => {
     const p = await setup();
     const destinationEdit =
@@ -335,6 +333,17 @@ describe("moving unsent dishes to an existing bill", () => {
           ? (await setup()).snapshot.edit
           : (await target(p, kind === "owned" ? venue.adminId : undefined)).edit;
     if (kind === "stale") destinationEdit.editorVersion++;
+    if (kind === "cancelled")
+      await inTx(venue, (tx) =>
+        recordOrderCancelled(
+          tx,
+          venue,
+          venue.cfg,
+          destinationEdit.billId,
+          venue.operatorId,
+          "Guest left",
+        ),
+      );
     if (kind === "pending")
       await venue.db.insert(billPayments).values({
         workingOrderId: destinationEdit.billId,

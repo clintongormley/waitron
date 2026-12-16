@@ -1,3 +1,4 @@
+import { refuseCancelledBill } from "./cancelled-bill.js";
 import { draftLineMergeKey } from "@waitron/shared";
 import { newId, orderDrafts, type Transaction } from "@waitron/db";
 import { invalid } from "./bill-allocation.js";
@@ -21,6 +22,7 @@ export async function splitTarget(
   if (destination) {
     if (newBillId === billId) throw invalid("destinationEdit.billId");
     await requireBillOfParty(tx, partyId, newBillId);
+    await refuseCancelledBill(tx, newBillId);
     await refusePaymentInFlight(tx, [newBillId]);
     await requireBillEditors(tx, [newBillId], operatorId, [destination]);
   } else {
