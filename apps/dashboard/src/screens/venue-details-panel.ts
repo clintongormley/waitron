@@ -385,7 +385,7 @@ export class VenueDetailsPanel extends LitElement {
     return this.#expected && this.draft ? venueDetailPatch(this.#expected, this.draft) : {};
   }
   #problems(patch = this.#patch()): ReturnType<typeof venueDetailProblems> {
-    return venueDetailProblems(patch, this.model?.issuer.country, this.model?.details.province);
+    return venueDetailProblems(patch, this.model?.issuer.country, this.draft?.province);
   }
   #change(field: EditableVenueField, event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
@@ -461,8 +461,9 @@ export class VenueDetailsPanel extends LitElement {
       if (draft === this.draft) this.#cancel();
       this.api.liveData?.invalidate([{ type: "settings.venue" }]);
     } catch (error) {
-      if (draft !== this.draft) return;
       const code = codeOf(error);
+      if (code === "venue.detail_changed" && this.isConnected) this.#readAfterAnswer();
+      if (draft !== this.draft) return;
       const params =
         typeof error === "object" && error !== null
           ? (error as { params?: Record<string, unknown> }).params

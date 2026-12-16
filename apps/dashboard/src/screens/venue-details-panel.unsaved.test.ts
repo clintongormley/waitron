@@ -230,6 +230,125 @@ it("a refused write keeps the submitted values protected", async () => {
   expect(await request).toBe("kept");
   expect(field(panel, "addressLine1").value).toBe("Different street");
 });
+it("a save refused because the value changed elsewhere keeps the draft, and Cancel then Edit shows the newer value", async () => {
+  setLocale("en-GB");
+  const newer = venueDetailsFixture({ addressLine1: "Their street" });
+  let reads = 0;
+  let refuse = true;
+  const { app, panel, writes } = await mount({
+    getVenueDetails: async () => (++reads === 1 ? venueDetailsFixture() : newer),
+    patchVenueDetails: async (body) => {
+      if (refuse) throw { code: "venue.detail_changed", params: { field: "addressLine1" } };
+      return { changed: true, model: { ...newer, details: { ...newer.details, ...body.changes } } };
+    },
+  });
+  const refused = { value: "My street", error: "This value changed in another session." };
+  const street = () => {
+    const { value, error } = field(panel, "addressLine1");
+    return { value, error };
+  };
+  await change(panel, "addressLine1", "My street");
+  click(panel, "save");
+  await expect.poll(street).toEqual(refused);
+  await expect.poll(() => reads).toBe(2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await panel.updateComplete;
+  expect(street()).toEqual(refused);
+
+  click(panel, "save");
+  await expect.poll(() => writes.length).toBe(2);
+  await expect.poll(street).toEqual(refused);
+  expect(writes[1]!.expected).toEqual(venueDetailsFixture().details);
+
+  click(panel, "cancel");
+  expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  await expect.poll(() => panel.shadowRoot!.querySelector("form")).toBeNull();
+  click(panel, "edit");
+  await panel.updateComplete;
+  expect(street()).toEqual({ value: "Their street", error: "" });
+
+  refuse = false;
+  await change(panel, "addressLine1", "My street");
+  click(panel, "save");
+  await expect.poll(() => writes.length).toBe(3);
+  expect(writes[2]).toEqual({
+    changes: { addressLine1: "My street" },
+    expected: newer.details,
+  });
+});
+it.each(["connection.failed", "server.internal"])(
+  "a read that fails with %s after that refusal leaves the refusal and the draft",
+  async (code) => {
+    setLocale("en-GB");
+    let reads = 0;
+    const { panel } = await mount({
+      getVenueDetails: async () => {
+        if (++reads > 1) throw { code };
+        return venueDetailsFixture();
+      },
+      patchVenueDetails: async () => {
+        throw { code: "venue.detail_changed", params: { field: "addressLine1" } };
+      },
+    });
+    await change(panel, "addressLine1", "My street");
+    click(panel, "save");
+    await expect.poll(() => reads).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await panel.updateComplete;
+    expect(field(panel, "addressLine1").value).toBe("My street");
+    expect(field(panel, "addressLine1").error).toBe("This value changed in another session.");
+    expect(panel.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
+    click(panel, "cancel");
+    await expect
+      .poll(() => panel.shadowRoot!.querySelector("[data-first-read-failed]"))
+      .toBeTruthy();
+  },
+);
+it("that refusal arriving after a page discard still brings the newer value", async () => {
+  const write = deferred<{ changed: boolean; model: VenueDetailsModel }>();
+  let reads = 0;
+  const { app, panel } = await mount({
+    getVenueDetails: async () =>
+      venueDetailsFixture(++reads === 1 ? {} : { addressLine1: "Their street" }),
+    patchVenueDetails: async () => write.promise,
+  });
+  await change(panel, "addressLine1", "My street");
+  click(panel, "save");
+  await panel.updateComplete;
+  const discarded = leave(app);
+  await choose(app, "discard");
+  expect(await discarded).toBe("proceeded");
+  write.reject({ code: "venue.detail_changed", params: { field: "addressLine1" } });
+  await expect.poll(() => reads).toBe(2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await panel.updateComplete;
+  expect(field(panel, "addressLine1").error).toBe("");
+  click(panel, "cancel");
+  await expect
+    .poll(() =>
+      panel.shadowRoot!.querySelector("[data-test=saved-addressLine1]")?.textContent?.trim(),
+    )
+    .toBe("Their street");
+});
+it("that refusal arriving after the panel was removed reads nothing", async () => {
+  const write = deferred<{ changed: boolean; model: VenueDetailsModel }>();
+  let reads = 0;
+  const { panel, liveData } = await mount({
+    getVenueDetails: async () => {
+      reads += 1;
+      return venueDetailsFixture();
+    },
+    patchVenueDetails: async () => write.promise,
+  });
+  await change(panel, "addressLine1", "My street");
+  click(panel, "save");
+  await panel.updateComplete;
+  panel.remove();
+  write.reject({ code: "venue.detail_changed", params: { field: "addressLine1" } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(reads).toBe(1);
+  expect(liveData.interests).toEqual([]);
+});
 for (const code of [
   "venue.detail_locked",
   "venue.detail_invalid",
