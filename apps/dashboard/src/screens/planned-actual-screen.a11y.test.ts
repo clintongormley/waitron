@@ -1,4 +1,4 @@
-import { afterEach, describe, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./planned-actual-screen.js";
 import type { PlannedActualScreen } from "./planned-actual-screen.js";
@@ -67,6 +67,25 @@ describe.each(["light", "dark"] as const)("planned-actual-screen a11y (%s theme)
       theme,
     );
     await flush(el);
+    await expectNoA11yViolations(host);
+  });
+
+  it.each([
+    ["the grey shapes", () => new Promise<never>(() => {}), "wt-placeholder"],
+    [
+      "the failed-load panel",
+      () => Promise.reject({ code: "connection.failed" }),
+      "[data-first-read-failed]",
+    ],
+  ])("renders %s accessibly", async (_state, getPlannedVsActual, drawn) => {
+    const { el, host } = await mountWidget<PlannedActualScreen>(
+      "dashboard-planned-actual-screen",
+      { api: Object.assign(stubApi(true), { getPlannedVsActual }) },
+      theme,
+    );
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-data-table")?.shadowRoot!.querySelector(drawn))
+      .toBeTruthy();
     await expectNoA11yViolations(host);
   });
 });

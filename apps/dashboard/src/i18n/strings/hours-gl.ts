@@ -128,6 +128,8 @@ export const galicianHours = {
   "planned.no_show": "Non se presentou",
   "planned.unplanned": "Non previsto",
   "planned.empty": "Non hai horas previstas nin traballadas nesta semana.",
+  "planned.loading": "Cargando o tempo previsto e traballado…",
+  "planned.load_failed": "Non se puido cargar o tempo previsto e traballado.",
   "myschedule.title": galicianSignInAndShell["nav.my_schedule"],
   "myschedule.load_failed": "Non se puido cargar o teu horario.",
   "myschedule.shifts_failed": "Non se puideron cargar as túas quendas",
