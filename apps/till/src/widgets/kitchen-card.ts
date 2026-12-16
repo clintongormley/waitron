@@ -211,6 +211,7 @@ export const kitchenCardStyles = [
 
     .ticket-meta:has(.station-tag) {
       align-items: center;
+      line-height: 1.25;
     }
 
     .station-tag {
@@ -221,7 +222,6 @@ export const kitchenCardStyles = [
       min-inline-size: 0;
       box-sizing: border-box;
       padding: var(--wt-space-1) var(--wt-space-3);
-      line-height: 1.25;
       border-radius: 15px;
       background: var(--station-fill, var(--wt-color-badge-neutral-tint));
       color: var(--wt-color-text);

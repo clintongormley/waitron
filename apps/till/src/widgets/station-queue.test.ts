@@ -2299,6 +2299,8 @@ describe("till-station-queue — a merged queue's station labels", () => {
     const tag = el.shadowRoot!.querySelector(".station-tag")!;
     const number = tag.parentElement!.querySelector(".number")!;
     expect(textRects(tag).at(-1)!.bottom).toBeCloseTo(textRects(number)[0]!.bottom, 0);
+    el.style.lineHeight = "19px";
+    expect(textRects(tag).at(-1)!.bottom).toBeCloseTo(textRects(number)[0]!.bottom, 0);
   });
 
   it("shows no station label without station names", async () => {
