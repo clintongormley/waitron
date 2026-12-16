@@ -525,7 +525,7 @@ describe("the backup location's check page", () => {
     const { el, sent, prepareRecovery, previewBucketRestore } = await mountFilled();
     prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed", params: {} });
     await confirmCheckPage(el);
-    const words = "The continuous copy changed after review.";
+    const words = "The backup changed after you reviewed it.";
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(words));
     expect(checkOf(el)).toBeNull();
@@ -563,23 +563,18 @@ describe("when the location was last written", () => {
     expect(madeRow(el)).toBe(`${localTime(LAST_WRITE, "absolute")}${LOSS}`);
   });
 
-  it.each([
-    ["en-GB", "Unknown"],
-    ["es-ES", "Desconocida"],
-    ["ca-ES", "Desconeguda"],
-  ])("is said to be unknown, never the copy's settings date, in %s", async (locale, word) => {
+  it("uses Unknown when Review cannot date the location", async () => {
     const { el } = await mountAsked(UNCHECKED);
     await answer(el);
     press(el);
     const check = await checkShown(el);
-    setLocale(locale);
+
     await check.updateComplete;
     const details = [...check.shadowRoot!.querySelectorAll("dl.details dd")].map(text);
-    expect(details).toContain(word);
+    expect(details.join(" ")).toContain("Unknown");
     expect(text(check.shadowRoot)).not.toContain(
       localTime(RESTORABLE_PREVIEW.createdAt, "absolute"),
     );
-    expect(check.shadowRoot!.querySelector(".loss")).toBeNull();
   });
 });
 

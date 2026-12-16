@@ -188,6 +188,7 @@ describe("Cloud restore screen", () => {
     });
     const [first, second] =
       el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(first!.closest("label")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     first!.focus();
     await userEvent.keyboard("{ArrowDown}");
     await el.updateComplete;
@@ -589,7 +590,7 @@ describe("Cloud's check page", () => {
     prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
     await confirmCheckPage(el);
     await pageBefore(el);
-    const line = "The backup file changed after you reviewed it.";
+    const line = "The backup changed after you reviewed it.";
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(line));
     expect(timesShown(el, line)).toBe(1);
     expect(previewCloudRestore).toHaveBeenCalledOnce();

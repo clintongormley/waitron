@@ -22,7 +22,7 @@ import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { RestoreReturn } from "./restore-return.js";
 import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
-import { errorStyles, fieldStyles } from "../form-styles.js";
+import { backupChoiceStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 
@@ -48,6 +48,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
+    backupChoiceStyles,
     css`
       :host {
         display: block;
@@ -58,10 +59,7 @@ export class SetupCloudRestoreScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       fieldset {
-        display: grid;
-        gap: var(--wt-space-2);
         margin-block: var(--wt-space-4);
-        border: 1px solid var(--wt-color-border);
       }
       a {
         display: inline-flex;
@@ -344,26 +342,33 @@ export class SetupCloudRestoreScreen extends LitElement {
                   choices?.length
                     ? html`<fieldset ?disabled=${selectionLocked} aria-describedby="review-choice">
                           <legend>${t("cloud_restore.choose_copy")}</legend>
-                          ${choices.map(
-                            (point) =>
-                              html`<label>
-                                <input
-                                  type="radio"
-                                  name="backup-copy"
-                                  .value=${point.id}
-                                  .checked=${live(!!approved && point.id === approved.id)}
-                                  @change=${(event: Event) => {
-                                    if (selectionLocked) return;
-                                    this.#returnChoiceFocus =
-                                      this.shadowRoot!.activeElement === event.currentTarget;
-                                    this.#dispatchAction({ action: "select", pointId: point.id });
-                                  }}
-                                />
-                                <time datetime=${point.capturedAt}
-                                  >${localTime(point.capturedAt) ?? point.capturedAt}</time
-                                >
-                              </label>`,
-                          )}
+                          <ul>
+                            ${choices.map(
+                              (point) =>
+                                html`<li>
+                                  <label>
+                                    <input
+                                      type="radio"
+                                      name="backup-copy"
+                                      .value=${point.id}
+                                      .checked=${live(!!approved && point.id === approved.id)}
+                                      @change=${(event: Event) => {
+                                        if (selectionLocked) return;
+                                        this.#returnChoiceFocus =
+                                          this.shadowRoot!.activeElement === event.currentTarget;
+                                        this.#dispatchAction({
+                                          action: "select",
+                                          pointId: point.id,
+                                        });
+                                      }}
+                                    />
+                                    <time datetime=${point.capturedAt}
+                                      >${localTime(point.capturedAt) ?? point.capturedAt}</time
+                                    >
+                                  </label>
+                                </li>`,
+                            )}
+                          </ul>
                         </fieldset>
                         <p id="review-choice">${t("cloud_restore.review_fixes_choice")}</p>`
                     : choices

@@ -128,7 +128,7 @@ export const shellEn = {
   "shell.bucket.unopenable": "The continuous copy could not be opened.",
   "shell.bucket.other_version":
     "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
-  "shell.bucket.copy_changed": "The continuous copy changed after review.",
+  "shell.bucket.copy_changed": "The backup changed after you reviewed it.",
   "shell.bucket.key_or_access": "The backup location refused this copy.",
   "shell.bucket.pointer_missing": "No copy was found at the selected backup location.",
   "shell.bucket.pointer_unverified": "The copy’s signature could not be verified.",
@@ -153,8 +153,7 @@ export const shellEn = {
     "The snapshot was made by a different version of Waitron. This box's version cannot restore it.",
   "shell.cloud.unopenable":
     "This snapshot could not be opened. It is damaged, or the backup encryption key Waitron Cloud holds for it does not open it.",
-  "shell.cloud.environment_mismatch":
-    "This snapshot is not from a preparation or demo venue, and Cloud recovery restores only those.",
+  "shell.cloud.environment_mismatch": "This backup is from a venue in a different mode.",
   "shell.cloud.unavailable": "Cloud recovery is unavailable.",
   "shell.cloud.restore_unavailable":
     "Cloud recovery is unavailable. If an earlier restore choice is still saved, it will run when the box starts.",
@@ -330,7 +329,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable": "No se ha podido abrir la copia continua.",
   "shell.bucket.other_version":
     "La copia de la ubicación de la copia de seguridad se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
-  "shell.bucket.copy_changed": "La copia continua cambió después de revisarla.",
+  "shell.bucket.copy_changed": "La copia ha cambiado después de revisarla.",
   "shell.bucket.key_or_access":
     "La ubicación de la copia de seguridad rechazó el acceso a esta copia.",
   "shell.bucket.pointer_missing": "No se ha encontrado ninguna copia en la ubicación seleccionada.",
@@ -358,8 +357,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "La instantánea se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
   "shell.cloud.unopenable":
     "No se ha podido abrir esta instantánea. Está dañada, o la clave de cifrado de copias que Waitron Cloud guarda para ella no la abre.",
-  "shell.cloud.environment_mismatch":
-    "Esta instantánea no es de un local de preparación o de demostración, y la recuperación desde Cloud solo restaura esos.",
+  "shell.cloud.environment_mismatch": "Esta copia es de un local en otro modo.",
   "shell.cloud.unavailable": "La recuperación desde Cloud no está disponible.",
   "shell.cloud.restore_unavailable":
     "La recuperación desde Cloud no está disponible. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
@@ -538,7 +536,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable": "No s’ha pogut obrir la còpia contínua.",
   "shell.bucket.other_version":
     "La còpia de la ubicació de la còpia de seguretat prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
-  "shell.bucket.copy_changed": "La còpia contínua ha canviat després de la revisió.",
+  "shell.bucket.copy_changed": "La còpia ha canviat després de revisar-la.",
   "shell.bucket.key_or_access": "La ubicació de la còpia de seguretat ha rebutjat la còpia.",
   "shell.bucket.pointer_missing": "No s’ha trobat cap còpia a la ubicació seleccionada.",
   "shell.bucket.pointer_unverified": "No s’ha pogut verificar la signatura de la còpia.",
@@ -565,8 +563,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "La instantània prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
   "shell.cloud.unopenable":
     "No s’ha pogut obrir la instantània. Està malmesa o no es pot obrir amb la clau de xifratge que Waitron Cloud en conserva.",
-  "shell.cloud.environment_mismatch":
-    "La instantània no prové d’un local en preparació ni d’un de demostració. Cloud només pot restaurar aquests locals.",
+  "shell.cloud.environment_mismatch": "Aquesta còpia és d’un local en un altre mode.",
   "shell.cloud.unavailable": "La recuperació des de Cloud no està disponible.",
   "shell.cloud.restore_unavailable":
     "La recuperació des de Cloud no està disponible. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
@@ -648,6 +645,5 @@ export const shellValencia = {
   "shell.reset.unavailable": "No hi ha cap unió a mig fer per a restablir en el servidor.",
   "shell.bucket.state_missing":
     "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
-  "shell.cloud.environment_mismatch":
-    "La instantània no prové d’un local en preparació ni d’un de demostració. Cloud només pot restaurar estos locals.",
+  "shell.cloud.environment_mismatch": "Esta còpia és d’un local en un altre mode.",
 } satisfies Partial<typeof shellCa>;

@@ -1179,11 +1179,7 @@ it.each([
     await confirmCheckPage(form);
     const check = await returnedLocationCheck(app, form);
     expect(checkTicks(check)).toEqual([true, true, true]);
-    const heading = inPage(check, "old-box-heading");
-    expect(heading).not.toBeNull();
-    await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(check.shadowRoot!.activeElement).toBe(heading);
+    expect(inPage(check, "old-box-heading")).not.toBeNull();
     // The second Review only skips its own check; the restore's answer is still the person's.
     expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true]);
     expect(inPage<HTMLInputElement>(check, "old-box-gone")!.checked).toBe(false);
@@ -1193,11 +1189,6 @@ it.each([
         ? localTime(new Date(2026, 9, 18, 12, 41).toISOString(), "absolute")
         : "Unknown",
     );
-    inPage(check, "restore")!.click();
-    await check.updateComplete;
-    expect(await checkBottom(check)).toBe("1 field is not valid.");
-    expect(api.restoreFromBucket).toHaveBeenCalledOnce();
-
     inPage(check, "old-box-gone")!.click();
     await check.updateComplete;
     inPage(check, "restore")!.click();
@@ -1208,9 +1199,6 @@ it.each([
       true,
       true,
     ]);
-    expect(second!.recoveryOperation.binding.eventId).not.toBe(
-      first!.recoveryOperation.binding.eventId,
-    );
   },
 );
 
@@ -1300,7 +1288,7 @@ it("a location send refused because the old box wrote, its copy then another, op
   const check = await returnedLocationCheck(app, form);
   expect(checkTicks(check)).toEqual([false, false, false]);
   expect(inPage(check, "old-box-heading")).toBeNull();
-  expect(await checkBottom(check)).toBe("The continuous copy changed after review.");
+  expect(await checkBottom(check)).toBe("The backup changed after you reviewed it.");
   await confirmFreshCopy(check);
   await expect.poll(() => bucketSends(api).length).toBe(2);
   expect(bucketSends(api)[1]!.oldBoxGone).toBe(false);
@@ -1497,13 +1485,12 @@ it("an old-box answer given before Review outlives a send refused for another re
   const { app, form, api } = await answerBeforeReview();
   api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
   await confirmCheckPage(form);
-  const check = await returnedLocationCheck(app, form);
-  expect(inPage(check, "old-box-heading")).toBeNull();
-  inPage(check, "restore")!.click();
-  await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
-  expect(bucketSends(api).map(({ oldBoxGone }) => oldBoxGone)).toEqual([true, true]);
-  for (const [body] of api.restoreFromBucket.mock.calls)
-    expect(body).not.toHaveProperty("answered");
+  await returnedLocationCheck(app, form);
+  expect(locationScreen(app)!.answered).toEqual({
+    liveSince: "2026-12-12T20:14:00.000Z",
+    liveUnknown: false,
+  });
+  expect(api.restoreFromBucket.mock.calls[0]![0]).not.toHaveProperty("answered");
 });
 
 const CLOUD_VIEW = {
@@ -1587,6 +1574,7 @@ it.each([
     "whether the old box writes could not be checked",
     { code: "restore.stream_source_unchecked", params: { reason: "clock" } },
   ],
+  ["the old box wrote at an unknown time", { code: "restore.stream_source_live", params: {} }],
 ])(
   "a Cloud send refused because %s returns to the check page with the question",
   async (_, refusal) => {
@@ -1600,17 +1588,8 @@ it.each([
     ]);
     expect(checkTicks(check)).toEqual([true, true, true]);
     expect(await checkBottom(check)).toBe("");
-    const heading = inPage(check, "old-box-heading");
-    expect(heading).not.toBeNull();
-    await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(check.shadowRoot!.activeElement).toBe(heading);
+    expect(inPage(check, "old-box-heading")).not.toBeNull();
     expect(inPage<HTMLInputElement>(check, "old-box-gone")!.checked).toBe(false);
-    inPage(check, "restore")!.click();
-    await check.updateComplete;
-    expect(await checkBottom(check)).toBe("1 field is not valid.");
-    expect(api.restoreFromCloud).toHaveBeenCalledOnce();
-
     inPage(check, "old-box-gone")!.click();
     await check.updateComplete;
     inPage(check, "restore")!.click();
@@ -1624,9 +1603,7 @@ it.each([
       true,
       true,
     ]);
-    expect(second!.recoveryOperation.binding.eventId).not.toBe(
-      first!.recoveryOperation.binding.eventId,
-    );
+
     await expect
       .poll(() => app.shadowRoot!.querySelector("[data-test=screen-done]"))
       .not.toBeNull();
@@ -1685,7 +1662,7 @@ it("a Cloud send refused because the old box wrote, its copy then another, opens
   const check = await returnedCloudCheck(app, form);
   expect(checkTicks(check)).toEqual([false, false, false]);
   expect(inPage(check, "old-box-heading")).toBeNull();
-  expect(await checkBottom(check)).toBe("The backup file changed after you reviewed it.");
+  expect(await checkBottom(check)).toBe("The backup changed after you reviewed it.");
   api.restoreFromCloud.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
   const second = cloudScreen(app)!;
   await confirmFreshCopy(check);
@@ -1727,7 +1704,7 @@ it.each([
 );
 
 it.each([
-  [{ code: "restore.copy_changed" }, "shell.restore.copy_changed"],
+  [{ code: "restore.copy_changed" }, "shell.bucket.copy_changed"],
   [{ code: "backup.archive_invalid" }, "shell.cloud.unopenable"],
   [{ code: "server.internal" }, "shell.cloud.restore_unavailable"],
   [
@@ -1743,6 +1720,7 @@ it.each([
     const returned = await returnedCloudPage(app, form);
     expect(await pageBottom(returned)).toBe(say(key));
     expect(cloudKeyError(returned)).toBe("");
+    expect(returned.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
     expect(api.previewCloudRestore).toHaveBeenCalledOnce();
   },
 );

@@ -369,7 +369,7 @@ export class SetupRecoveryCopy extends LitElement {
     return this.bucket === undefined && this.cloudPointId === undefined;
   }
   get #changedKey(): "shell.bucket.copy_changed" | "shell.restore.copy_changed" {
-    return this.bucket === undefined ? "shell.restore.copy_changed" : "shell.bucket.copy_changed";
+    return this.#fileSource ? "shell.restore.copy_changed" : "shell.bucket.copy_changed";
   }
   get #canReview(): boolean {
     return this.bucket !== undefined
@@ -403,9 +403,7 @@ export class SetupRecoveryCopy extends LitElement {
   }
 
   get #asksOldBox(): boolean {
-    return (
-      !this.oldBoxGone && this.#refusedBackup && (this.liveSince !== undefined || this.liveUnknown)
-    );
+    return this.#refusedBackup && (this.liveSince !== undefined || this.liveUnknown);
   }
 
   /** Review's refusal not drawn under a field of the host page; "" when there is none. */

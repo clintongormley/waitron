@@ -1699,7 +1699,7 @@ Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick lis
 listed** changes only visible choices that can be ticked. Keep the selection in the caller's draft. Set `--tick-list-footer-height` on the host to leave room for a sticky footer when a row
 receives focus. Use `tickListRows` with `tickListStyles` in shorter groups; give the group a
 fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px checkboxes on rows
-that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
+whose labels are at least `--wt-tap-min` tall, including when a reason appears under the name. These rows have no dividers.
 A full-size row with a reason or an error under it stands 16 px (`--wt-space-4`) above the next
 row; one-line rows still touch.
 A row's `required: true` adds a red `*` after its label and the box's native `required`.

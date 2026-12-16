@@ -49,3 +49,46 @@ export const helpLinkStyles = css`
     color: var(--wt-color-primary-text);
   }
 `;
+
+export const backupChoiceStyles = css`
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+  legend {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-1);
+    padding: 0;
+    margin-bottom: var(--wt-space-1);
+    font-weight: var(--wt-font-weight-bold);
+    color: var(--wt-color-text);
+  }
+  ul {
+    list-style: none;
+    margin: 0 0 var(--wt-space-2);
+    padding: 0;
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+  }
+  li + li {
+    border-top: 1px solid var(--wt-color-border);
+  }
+  label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--wt-space-3);
+    min-height: var(--wt-tap-min);
+    padding: var(--wt-space-2) var(--wt-space-3);
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text);
+    cursor: pointer;
+  }
+  input {
+    margin: 0;
+    accent-color: var(--wt-color-primary);
+  }
+`;

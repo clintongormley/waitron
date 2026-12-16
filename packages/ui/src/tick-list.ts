@@ -142,7 +142,7 @@ export const tickListStyles = css`
     border-block-end: 0;
   }
   .tick-list-full-size .tick-list-rows li:has(> small) {
-    align-content: center;
+    grid-template-rows: repeat(2, minmax(calc(var(--wt-tap-min) / 2), auto));
   }
   .tick-list-full-size .tick-list-rows li:has(> small) + li {
     margin-block-start: var(--wt-space-4);
@@ -155,7 +155,6 @@ export const tickListStyles = css`
     block-size: calc(var(--wt-space-4) + var(--wt-space-1));
   }
   .tick-list-full-size .tick-list-rows li:has(> small) > label {
-    min-block-size: 0;
     grid-row: 1 / span 2;
     grid-template-rows: subgrid;
   }

@@ -31,7 +31,10 @@ export function restoreFacts(
     ${detailRow(
       t("restore.preview_date"),
       madeShown === null
-        ? made || (options.location === undefined ? "—" : t("restore.facts.date_unknown"))
+        ? made ||
+            (options.location === undefined
+              ? "—"
+              : html`${t("restore.facts.date_unknown")}${options.lossLine ? html`<span class="loss">${t("restore.facts.may_be_missing")}</span>` : nothing}`)
         : html`<time datetime=${made}>${madeShown}</time>${
               options.lossLine
                 ? html`<span class="loss">${t("restore.facts.missing")}</span>`

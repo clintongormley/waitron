@@ -623,7 +623,7 @@ const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
   "backup.archive_invalid": "shell.cloud.unopenable",
   "backup.archive_key_invalid": "shell.cloud.unopenable",
   "restore.environment_mismatch": "shell.cloud.environment_mismatch",
-  "restore.copy_changed": "shell.restore.copy_changed",
+  "restore.copy_changed": "shell.bucket.copy_changed",
   "setup.request_invalid": "shell.cloud.request_invalid",
 };
 

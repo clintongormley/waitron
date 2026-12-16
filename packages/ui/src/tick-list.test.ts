@@ -270,6 +270,8 @@ it.each([false, true])(
       fullSize,
     );
     const name = host.querySelector(".name")!.getBoundingClientRect();
+    if (fullSize)
+      expect(box.closest("label")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     const reason = host.querySelector("small:not(.error)")!.getBoundingClientRect();
     const error = host.querySelector("small.error")!.getBoundingClientRect();
     expect(reason.left).toBe(name.left);

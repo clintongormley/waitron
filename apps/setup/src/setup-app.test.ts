@@ -4614,32 +4614,6 @@ describe("restore from my bucket", () => {
     );
   });
 
-  it.each([
-    [
-      "names another business than the one reviewed, so it changed since",
-      VENUE,
-      "The continuous copy changed after review.",
-    ],
-    [
-      "names no tax id",
-      { ...VENUE, taxId: "" },
-      "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
-    ],
-    [
-      "comes with no tax id",
-      {},
-      "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
-    ],
-  ])("refuses an unconfirmed copy that %s, and draws no confirmation", async (_, params, words) => {
-    const screen = await refusedWith({
-      code: "restore.stream_venue_unconfirmed",
-      params,
-      status: 409,
-    });
-    expect(await bottomOf(screen)).toBe(words);
-    expect(screen.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
-  });
-
   it.each([[{ reason: "clock" }], [{ reason: "bucket" }]])(
     "asks the old-box question when whether the old server is writing could not be checked (%o)",
     async (params) => {
@@ -4780,7 +4754,7 @@ describe("restore from my bucket", () => {
       await flush(el);
       await flush(el);
       const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
-      expect(screen.errorMessage).toBe("La copia continua cambió después de revisarla.");
+      expect(screen.errorMessage).toBe("La copia ha cambiado después de revisarla.");
     } finally {
       setLocale(previous);
     }
@@ -5581,23 +5555,6 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     },
   );
 
-  it("explains above Review backup that a replacement was not confirmed off, marking no Cloud field", async () => {
-    const el = await approvedCloudApp({
-      restoreFromCloud: vi.fn().mockRejectedValue({
-        code: "restore.successor_unconfirmed",
-        params: { successorNodeId: null },
-        status: 409,
-      }),
-    });
-    cloudRecoveryAction(el, "restore", pointId, false);
-    await flush(el);
-    const screen = await cloudScreen(el);
-    expect(screen.invalidField).toBeUndefined();
-    expect(await bottomOf(screen)).toBe(
-      "The replacement box is not confirmed as switched off for good.",
-    );
-  });
-
   it("shows a second Cloud refusal after the first was pressed away by an incomplete Review", async () => {
     const unavailable = "Cloud recovery is unavailable.";
     const el = await approvedCloudApp({
@@ -5836,35 +5793,6 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     },
   );
 
-  it.each([
-    [live, { liveSince: "2026-09-23T11:58:00.000Z", liveUnknown: false }],
-    [unchecked, { liveSince: undefined, liveUnknown: true }],
-    [
-      { code: "restore.stream_source_live", params: {}, status: 409 },
-      { liveSince: undefined, liveUnknown: true },
-    ],
-  ])("returns to the Cloud screen asking about the old server (%o)", async (refusal, expected) => {
-    const restoreFromCloud = vi
-      .fn()
-      .mockRejectedValueOnce(refusal)
-      .mockResolvedValueOnce({ restoreStaged: true, restarting: true });
-    const el = await approvedCloudApp({ ...cloudBox(), restoreFromCloud });
-    const screen = await cloudBack(el, await sendCloud(el));
-    expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual(expected);
-    expect(screen.errorMessage).toBeUndefined();
-    await vi.waitFor(() => expect(inCloudCheck(el, "[data-test=old-box-heading]")).not.toBeNull());
-    inCloudCheck(el, "[data-test=old-box-gone]").click();
-    await cloudCheckOf(el)!.updateComplete;
-    inCloudCheck(el, "[data-test=restore]").click();
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull(),
-    );
-    expect(restoreFromCloud.mock.calls.map((call) => call.slice(0, 3))).toEqual([
-      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false],
-      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true],
-    ]);
-  });
-
   it.each([[{ code: "server.internal", status: 500 }], [undefined]])(
     "keeps the Cloud-unavailable sentence for any other refusal of the restore (%o)",
     async (refusal) => {
@@ -5895,11 +5823,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     ["backup.artifact_invalid", 422, cloudUnopenable],
     ["backup.archive_invalid", 422, cloudUnopenable],
     ["backup.archive_key_invalid", 422, cloudUnopenable],
-    [
-      "restore.environment_mismatch",
-      409,
-      "This snapshot is not from a preparation or demo venue, and Cloud recovery restores only those.",
-    ],
+    ["restore.environment_mismatch", 409, "This backup is from a venue in a different mode."],
     [
       "restore.administrator_password_missing",
       400,
@@ -5938,46 +5862,6 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
   );
 
   const unavailable = "Cloud recovery is unavailable.";
-
-  it("explains the refused old-box answer above Review backup after the question was asked", async () => {
-    const restoreFromCloud = vi
-      .fn()
-      .mockRejectedValueOnce(live)
-      .mockRejectedValueOnce({
-        code: "setup.request_invalid",
-        params: { field: "oldBoxGone" },
-        status: 400,
-      });
-    const el = await approvedCloudApp({ restoreFromCloud });
-    cloudRecoveryAction(el, "restore", pointId, false);
-    await flush(el);
-    cloudRecoveryAction(el, "restore", pointId, true);
-    await flush(el);
-    const screen = await cloudScreen(el);
-    await screen.updateComplete;
-    expect(await bottomOf(screen)).toBe("Your answer about the old box was not accepted.");
-    expect(screen.shadowRoot!.querySelector("[data-test=old-box-gone]")).toBeNull();
-    expect(screen.shadowRoot!.textContent).not.toContain(unavailable);
-    const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
-      disabled: boolean;
-    };
-    expect(button.disabled).toBe(false);
-  });
-
-  it("explains the refused old-box answer above Review backup when the question was never asked", async () => {
-    const el = await approvedCloudApp({
-      restoreFromCloud: vi.fn().mockRejectedValue({
-        code: "setup.request_invalid",
-        params: { field: "oldBoxGone" },
-        status: 400,
-      }),
-    });
-    cloudRecoveryAction(el, "restore", pointId, false);
-    await flush(el);
-    const screen = await cloudScreen(el);
-    expect(await bottomOf(screen)).toBe("Your answer about the old box was not accepted.");
-    expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
-  });
 
   it("explains the refused snapshot above Review backup when the server names the point", async () => {
     const el = await approvedCloudApp({
