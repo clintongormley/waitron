@@ -3132,7 +3132,9 @@ The row button carries the line IDs in `data-comp-dish` to position the Discount
 Move dishes draws the bill's dishes through `till-portion-picker`
 (`apps/till/src/widgets/portion-picker.ts`), and Split a table through `till-split-picker`
 (`apps/till/src/widgets/split-picker.ts`). In quantity mode, set `locked` for one fixed portion
-with its price and quantity. For an unsent dish pass `draft` with its name (including any weight),
+with its price and quantity. The picker shows extras before options for both new and sent dishes.
+Pass the recorded `unitName` on measured lines so the amount includes its unit.
+For an unsent dish pass `draft` with its name (including any weight),
 `details` from `draftDishChoices`, formatted price and local portion IDs. Clear `draft` and leave
 `rows` empty if the selection changes. The picker returns the selected IDs in `portion-picks`. Resolve the selected
 lines to saved IDs after saving the draft. The holder checks whether the selected portion can move.

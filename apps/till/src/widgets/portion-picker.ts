@@ -18,9 +18,9 @@ import {
   type PickRow,
   type Picks,
 } from "../state/portion-selection.js";
-import { trimQuantity } from "./dish-format.js";
+import { dishSummaryLabel, trimQuantity } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
-import { optionAnswers } from "./option-snapshot.js";
+import { staffDishDetails } from "./option-snapshot.js";
 
 function marked(name: string, mark: string, id: string): TemplateResult | string {
   return mark === "" ? name : html`${name}<wt-lozenge data-pick-mark=${id}> ${mark}</wt-lozenge>`;
@@ -338,15 +338,19 @@ export class TillPortionPicker extends LitElement {
   #quantityRow(row: PickRow): TemplateResult {
     const line = row.members[0]!;
     const count = pickedCount(row, this.picks);
-    const name = this.#what(line);
+    const name = dishSummaryLabel(this.nameOf(line), line.quantity, line.unitName);
     const contents = this.contentsOf(line);
     const mark = contents === "" ? this.markOf(line) : "";
     const reason = this.#reason(row);
     const details = [
       contents,
       this.menuOf(line),
-      ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
-      ...row.extras.map((extra) => this.#what(extra)),
+      ...staffDishDetails(
+        row.extras.map((extra) =>
+          dishSummaryLabel(this.nameOf(extra), extra.quantity, extra.unitName),
+        ),
+        line.optionSnapshots,
+      ),
       line.sentAt === null ? "" : t("table.sent_title"),
       this.freeOf(row) ? t("comp.free") : "",
       this.locked

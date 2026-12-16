@@ -19,7 +19,7 @@ import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badg
 import { endedPeriodWords } from "./last-orders-line.js";
 import { kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { dotPartStyles } from "./dot-parts.js";
-import { optionAnswers, optionNames } from "./option-snapshot.js";
+import { optionNames, staffDishDetails } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
   GRIP_WIDTH,
@@ -181,10 +181,10 @@ export const draftRowTap = (store: WorkingOrderStore, line: OrderLine, index: nu
   });
 
 export function draftDishChoices(line: OrderLine): string[] {
-  return [
-    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(orderExtraLabel),
-    ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
-  ];
+  return staffDishDetails(
+    [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(orderExtraLabel),
+    line.optionSnapshots,
+  );
 }
 
 const isCounted = (line: OrderLine) => line.notOffered === true || soldByTheUnit(line.product);

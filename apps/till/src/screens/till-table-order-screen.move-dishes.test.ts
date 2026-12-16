@@ -50,6 +50,16 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
   };
 }
 
+const chilled = [
+  {
+    listName: { en: "Glass" },
+    listKitchenName: "GL",
+    listCustomerName: null,
+    labelName: { en: "Chilled" },
+    labelKitchenName: "CH",
+    labelCustomerName: null,
+  },
+];
 const BEERS = [line("c1", 1), line("c2", 2), line("c3", 3), line("c4", 4)];
 const HAM = line("h1", 5, {
   name: "Ham",
@@ -243,16 +253,7 @@ describe("moving new dishes", () => {
   it("chooses two of three new dishes and offers only bills at this table", async () => {
     const { el, draftStore, subtitle } = await dish("3", {
       extras: [{ listId: "fruit", productId: "lime", quantity: 1, name: "Lime", price: "0.00" }],
-      optionSnapshots: [
-        {
-          listName: { en: "Glass" },
-          listKitchenName: "GL",
-          listCustomerName: null,
-          labelName: { en: "Chilled" },
-          labelKitchenName: "CH",
-          labelCustomerName: null,
-        },
-      ],
+      optionSnapshots: chilled,
     });
     expect.soft(subtitle).toContain("€3.00 each");
     expect.soft(picker(el).shadowRoot!.textContent).toMatch(/Lime.*Glass: Chilled.*3 on the bill/s);
@@ -412,6 +413,7 @@ describe("A803 move dishes panel", () => {
       name: "Iberian ham",
       productId: "ham",
       menuItemId: "ham",
+      unitName: { en: "kg" },
       quantity: "0.320",
       priceQuantity: "0.320",
       unitPrecision: 3,
@@ -420,8 +422,8 @@ describe("A803 move dishes panel", () => {
     });
     const el = await mountScreen({
       lines: [
-        burger("b1", 1),
-        extra("x2", 2, 1, { name: "Cheese", productId: "cheese" }),
+        { ...burger("b1", 1), optionSnapshots: chilled },
+        extra("x2", 2, 1, { name: "Cheese", productId: "cheese", quantity: "2" }),
         burger("b3", 3),
         extra("x4", 4, 3, { name: undefined, productId: "bacon" }),
         ham,
@@ -433,10 +435,10 @@ describe("A803 move dishes panel", () => {
       textOf,
     );
     expect(labels).toHaveLength(3);
-    expect(labels[0]).toContain("Cheese");
+    expect.soft(labels[0]).toMatch(/2 × Cheese.*Glass: Chilled/s);
     expect(labels[0]).not.toContain("bacon");
     expect(labels[1]).toContain("bacon");
-    expect(labels[2]).toContain("Iberian ham ×0.32");
+    expect(labels[2]).toContain("0.32 kg Iberian ham");
   });
 
   it("A1762: lists two Cañas, one made free, as two rows, so either can be moved", async () => {
