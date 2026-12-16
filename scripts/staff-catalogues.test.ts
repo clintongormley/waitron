@@ -117,6 +117,7 @@ import {
 import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
+import { kitchenTicketWords } from "../apps/server/src/i18n/kitchen-ticket.js";
 import { VENUE_SERVICE_STRINGS } from "../packages/venue-service/src/dashboard/strings.js";
 
 import {
@@ -3378,4 +3379,11 @@ it("explains station and module refusals in Galician", () => {
   for (const [key, words] of Object.entries(dashboardCodes)) {
     if (/^(station|module)\./.test(key)) expect(words["gl-ES"], key).toBeTruthy();
   }
+});
+
+it("quotes the Galician kitchen ticket marks in the station printing hint", () => {
+  const hint = VENUE_SERVICE_STRINGS["gl-ES"]["prep.print_held_work_hint"];
+  const marks = kitchenTicketWords("gl-ES");
+  expect(hint).toContain(marks.hold);
+  expect(hint).toContain(marks.fire);
 });
