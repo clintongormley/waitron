@@ -353,6 +353,35 @@ it("offers Log out after a permission refusal, and drops it once a retry fails o
   expect(logout(el)).toBeUndefined();
 });
 
+it.each<[string, (el: HTMLElement, round: number) => Promise<void>]>([
+  ["reason", (el, round) => userEvent.fill(input(el, "reason"), `Float ${round}`)],
+  ["amount", (el) => enterAmount(el, "0")],
+  ["direction", (el, round) => choose(el, round)],
+])(
+  "clears a refusal when the %s changes, keeps Log out, and shows the next refusal",
+  async (_field, change) => {
+    const el = await mountFilled(
+      vi
+        .fn<TillApi["saveDrawerEntry"]>()
+        .mockRejectedValueOnce(new Error("network"))
+        .mockRejectedValueOnce({ code: "authorization.not_permitted" })
+        .mockRejectedValueOnce(new Error("network")),
+    );
+    const refusedWith = async (message: string) => {
+      await userEvent.click(action(el, "save"));
+      await expect.poll(() => feedback(el)).toBe(message);
+    };
+    await refusedWith(en["drawer_close.failed"]);
+    await change(el, 0);
+    await expect.poll(() => feedback(el)).toBe("");
+    await refusedWith(en["drawer_entry.permission"]);
+    await change(el, 1);
+    await expect.poll(() => feedback(el)).toBe("");
+    expect(logout(el)).toBeDefined();
+    await refusedWith(en["drawer_close.failed"]);
+  },
+);
+
 it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "says only that the request failed when the cause is unknown, in %s",
   async (locale) => {

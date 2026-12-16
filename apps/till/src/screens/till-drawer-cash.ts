@@ -161,7 +161,7 @@ export class TillDrawerCash extends LitElement {
     if (this.busy) return;
     this.draft = { ...this.draft, [field]: value };
     this.#leave?.scope.changed();
-    this.#feedback.dismiss(field);
+    this.#feedback.dismiss(field, "request");
   }
 
   #fieldChanged(field: Field, event: Change): void {
