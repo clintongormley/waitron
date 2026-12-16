@@ -22,7 +22,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { issueAdvanceIfOwed, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { isCancelled } from "./cancelled-bill.js";
-import { readBillsOfParties } from "./parties.js";
+import { readBillsOfParties, readPartyBills } from "./parties.js";
 import { printerLookup } from "./receipt-print.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import {
@@ -170,6 +170,8 @@ const settlementsOf = (saleId: string) =>
 
 const familyBills = async ({ partyId }: Bill) =>
   (await inTx(venue, (tx) => readBillsOfParties(tx, [partyId]))).get(partyId)!;
+
+const partyBills = ({ partyId }: Bill) => inTx(venue, (tx) => readPartyBills(tx, partyId));
 
 async function expectWaiting(bill: Bill, saleId: string) {
   expect(await statusOf(venue, bill.tabId)).toBe("placed");
@@ -345,6 +347,19 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     const ended = await balance();
     expect(ended.status).toBe("abandoned");
     expect(ended).not.toHaveProperty("cancelled");
+  });
+
+  it("names the waiting bill cancelled in its party's bills, and not an ordinary bill holding money", async () => {
+    const { bill, ids } = await unprinted({ amount: "5.00" });
+    expect(await partyBills(bill)).toMatchObject([{ status: "open", cancelled: true }]);
+    const { bill: printed } = await waiting({ amount: "5.00" });
+    expect(await partyBills(printed)).toMatchObject([{ status: "placed", cancelled: true }]);
+
+    const ordinary = await nothingServed();
+    await pay(ordinary, { amount: "5.00" });
+    expect((await partyBills(ordinary))[0]).not.toHaveProperty("cancelled");
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+    for (const row of await partyBills(bill)) expect(row).not.toHaveProperty("cancelled");
   });
 
   it("waits for a card's tip left behind, then ends when it goes back alone", async () => {

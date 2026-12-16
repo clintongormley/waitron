@@ -132,6 +132,8 @@ export interface PartyBill {
   /** The name staff gave the bill; null when it has none. */
   billName: string | null;
   status: "open" | "placed" | "settled" | "abandoned";
+  /** A cancelled bill that has not ended yet. */
+  cancelled?: true;
   leftUnpaid?: boolean;
   /** An open or placed bill copied from the old box (an emergency switch or a restore) that can
    * still be answered "Has this table paid?"; absent on every other bill. */
@@ -710,6 +712,7 @@ export async function readPartyBills(
       billNumber: bill.billNumber,
       billName: bill.billName,
       status: bill.status,
+      ...(bill.cancelled === undefined ? {} : { cancelled: bill.cancelled }),
       leftUnpaid: bill.leftUnpaid,
       ...(bill.fromCopy === undefined ? {} : { fromCopy: bill.fromCopy }),
       ...(bill.paidOnOldBox === undefined ? {} : { paidOnOldBox: bill.paidOnOldBox }),
@@ -813,7 +816,7 @@ async function readFamilyBills(
             and ${copiedBillAnswers.answer} in ('paid_on_old_box', 'sold_on_old_box')
         ) else 0 end`.mapWith(Boolean),
       total: heldTotalCents(off),
-      waitingCancelled: sql<boolean>`case when ${workingOrders.status} = 'placed'
+      waitingCancelled: sql<boolean>`case when ${workingOrders.status} in ('open', 'placed')
         then ${CANCELLED} else 0 end`.mapWith(Boolean),
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
@@ -858,6 +861,7 @@ async function readFamilyBills(
       billNumber: abandoned ? null : (identity?.number ?? null),
       billName: identity?.name ?? null,
       status: row.status,
+      ...(row.waitingCancelled ? { cancelled: true as const } : {}),
       leftUnpaid: row.leftUnpaid,
       ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
       ...(row.paidOnOldBox ? { paidOnOldBox: true as const } : {}),

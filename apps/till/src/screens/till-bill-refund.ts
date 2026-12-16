@@ -562,7 +562,10 @@ export class BillRefunds {
     }
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess, true);
-    else {
+    else if (balance.cancelled === true) {
+      this.app.navigation.openPay(now.billId, now.surface, "payments");
+      this.app.billPaying = { ...now, openingRefund: undefined, paymentsOnly: true };
+    } else {
       this.app.navigation.openPay(now.billId, now.surface);
       this.app.billPaying = { ...now, openingRefund: undefined, refundExcess: true };
     }

@@ -302,7 +302,9 @@ export class TillTableDraft {
     const bill = this.host
       .partyBills()
       .find((row) => row.partyId === sync?.partyId && row.workingOrderId === sync.billId);
-    if (sync !== undefined && bill !== undefined) sync.billStatus = bill.status;
+    if (sync === undefined || bill === undefined) return;
+    // The box takes no dish on a cancelled bill, which stays open while it holds money.
+    sync.billStatus = bill.status === "open" && bill.cancelled === true ? "abandoned" : bill.status;
   }
 
   resume(): void {

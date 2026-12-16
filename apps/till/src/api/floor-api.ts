@@ -161,6 +161,8 @@ export interface PartyBill {
   /** The name staff gave the bill; null when it has none. */
   billName: string | null;
   status: "open" | "placed" | "settled" | "abandoned";
+  /** A cancelled bill that has not ended yet. */
+  cancelled?: true;
   leftUnpaid?: boolean;
   /** An open or placed bill copied from the old box (an emergency switch or a restore) that can
    * still be answered "Has this table paid?"; absent on every other bill. */

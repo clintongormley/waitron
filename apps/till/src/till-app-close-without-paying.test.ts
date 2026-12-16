@@ -762,6 +762,37 @@ describe("a bill cancelled while it holds money", () => {
       ],
     });
 
+    it.each([
+      ["printed", heldView.receipt, both],
+      ["unprinted", null, unprinted(both)],
+    ])(
+      "opens the %s bill's payments alone, and Back from a payment's window returns to them",
+      async (_, issued, balance) => {
+        const api = cancelApi(
+          { ...heldView, receipt: issued, paid: "30.00" },
+          balanceOf({ status: balance.status }),
+          balance,
+        );
+        const { el } = await openClose(api);
+        await press(el);
+        const paymentsAlone = () => {
+          expect(inDialog(el, "wt-dialog")).toHaveProperty("heading", t("bill_pay.payments"));
+          expect(inDialog(el, '[data-payment-refund="pay-1"]')).not.toBeNull();
+          expect(inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+          expect(text(inDialog(el, "wt-form-actions"))).toBe(t("bill_pay.close"));
+          expect(inDialog(el, "[data-refund-excess-guidance]")).toBeNull();
+        };
+        paymentsAlone();
+
+        inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+        await flush(el, 5);
+        emit(refundDialog(el)!, "bill-refund-close");
+        await flush(el, 5);
+        expect(refundDialog(el)).toBeNull();
+        paymentsAlone();
+      },
+    );
+
     async function cancelBoth(last: BillBalance = noneLeft) {
       const api = cancelApi({ ...heldView, paid: "30.00" }, balanceOf({ status: "placed" }), both);
       vi.mocked(api.refundBillPayment)
@@ -1080,6 +1111,41 @@ describe("a bill cancelled while it holds money", () => {
     expect(refundDialog(el)).toBeNull();
     await skipGuestBill(el);
     await expect.poll(() => inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.read_failed"));
+  });
+
+  describe("the food menu", () => {
+    const draftTakes = (el: TillApp) => {
+      addWater(el);
+      const { editsLocked, lines } = tableOrder(el).draftStore!;
+      return { editsLocked, dishes: lines.length };
+    };
+    const money = { total: "0.00", outstanding: "0.00", overpaid: "20.00", hasPayments: true };
+
+    it("takes no dish once the cancel leaves an unprinted bill waiting", async () => {
+      const api = cancelApi(
+        { ...heldView, receipt: null },
+        balanceOf(),
+        unprinted(waiting(tipped)),
+      );
+      const { el } = await openClose(api);
+      expect(tableOrder(el).draftStore!.editsLocked).toBe(false);
+      vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ ...money, cancelled: true })]);
+      await press(el);
+      expect(draftTakes(el)).toEqual({ editsLocked: true, dishes: 0 });
+    });
+
+    it.each([
+      ["no dish on a waiting bill", { cancelled: true } as const, { editsLocked: true, dishes: 0 }],
+      ["a dish on an open bill holding payments", {}, { editsLocked: false, dishes: 1 }],
+    ])("takes %s whose balance cannot be read", async (_, over, taken) => {
+      const api = closeApi({
+        getPartyBills: vi.fn().mockResolvedValue([billOf({ ...money, ...over })]),
+        getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      expect(draftTakes(el)).toEqual(taken);
+    });
   });
 
   it("takes a saved dish the cancel discarded off the screen at once", async () => {

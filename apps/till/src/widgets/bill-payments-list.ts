@@ -140,7 +140,7 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     aria-labelledby=${host.showHeading ? "payments-heading" : nothing}
   >
     ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}
-    ${choosingRefund ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
+    ${choosingRefund && balance.cancelled !== true ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
     <ol>
       ${balance.payments.map((payment, index) =>
         paymentRow(host, payment, index + 1, balance.status, choosingRefund),
