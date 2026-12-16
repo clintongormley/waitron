@@ -291,7 +291,6 @@ export const catalanPrinters = {
   "printers.join_previously_denied": "Denegat anteriorment",
   "printers.join_deny_confirm": "Vols denegar la sol·licitud?",
   "printers.join_dialog_title": "Aparella aquest agent d’impressió",
-  "printers.join_loading": "Carregant els números…",
   "printers.join_match_prompt": "Toca el número que es mostra a l’agent d’impressió",
   "printers.join_choice_label": "Número {number}",
   "printers.no_printers": "Encara no hi ha cap impressora.",
