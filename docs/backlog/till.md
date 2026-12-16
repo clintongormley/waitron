@@ -388,7 +388,7 @@ A508. Show the owner, on the running till:
   - **The pulse ring reaches 6 px out, after a 2 px gap**, where the design says 7 px and picture 09
     draws a halo with no gap; a table listed later on the map covers a neighbour's ring. Default: as
     built.
-  - **Icons now show on the chips wherever the till lists a table's signals** — the card, the
+  - **Icons now show on the chips wherever the till lists a table's signals** — the
     unplaced token, the details sheet, held orders and the order screen — not only on the floor.
     Default: everywhere.
   - **The till bar's Waiting tab keeps «En espera»**: the owner's answer on #1920 named the floor's
@@ -397,10 +397,9 @@ A508. Show the owner, on the running till:
   - **Needs clearing's dashes, and its zone tab's bar, are the darker warning amber**, not the
     clearing amber the pictures draw, which in light reads 2.03:1 on the map and 1.55:1 on the tab,
     under the 3:1 a mark needs. Default: the warning amber.
-  - **On the map, Time to fire over food on its way draws no Food on its way outline**, as on the
-    card — though on the map Time to fire is a fill and an outside ring, not an outline, so the
-    owner's "beneath a higher state that draws none" could be read the other way. Default: as the
-    card.
+  - **On the map, Time to fire over food on its way draws no Food on its way outline**, though
+    on the map Time to fire is a fill and an outside ring, not an outline, so the owner's "beneath a
+    higher state that draws none" could be read the other way. Default: as built.
   - **A zone tab's Ready words use the largest count at one table, while its delivery words add up
     the zone**: two Terrace tables with 2 and 3 dishes ready read "Terrace, 3 ready". Adding the
     ready counts up would count a merged party twice, since each of its tables carries the party's
@@ -1119,8 +1118,8 @@ closing with current empty observations while another party keeps its outbox. Th
 
 The floor shows each nonempty bill/editor pair. A compact map badge may remain "Unsent" when its
 accessible label names those pairs and the expanded detail shows them, as ownership design §6
-allows. `till-floor-screen.parties.test.ts` checks the card rows, compact accessible label and
-independent pair updates; `table-details-sheet.test.ts` checks the expanded list. These replace
+allows. `till-floor-screen.parties.test.ts` checks the list row's Not sent, the map tray's accessible
+label and independent pair updates; `table-details-sheet.test.ts` checks the expanded list. These replace
 Task 8's ownerless-floor follow-up, not its other draft or navigation findings.
 
 Your unsent local edits stay separate from the saved order, kept for your person and bill.

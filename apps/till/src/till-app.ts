@@ -8,7 +8,7 @@ import {
 import { TillDiningSwitch } from "./screens/till-dining-switch.js";
 import { TablePrintStatus, noticesWithTablePrint } from "./state/table-print-status.js";
 import { listedMachineName } from "./widgets/outside-card.js";
-import type { TableWarningAnswer } from "./widgets/step-chip.js";
+import type { TableWarningAnswer } from "./state/warning-replies.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import {
   TillDocumentDelivery,

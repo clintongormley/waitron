@@ -1331,6 +1331,30 @@ export async function openFloorGroups(
   }
 }
 
+/** Presses the header of the folded group `card` is in, unless it is open already. */
+export async function revealFloorCard(card: Element): Promise<void> {
+  const group = card.closest<HTMLElementTagNameMap["wt-disclosure"]>("wt-disclosure:not([open])");
+  if (group === null) return;
+  await group.updateComplete;
+  await userEvent.click(group.shadowRoot!.querySelector("button")!);
+  await group.whenSettled();
+}
+
+/** A table's rows in List's Jobs: each one's job, words, and the names of the icons after them. */
+export function floorJobRows(floor: HTMLElement, tableId: string) {
+  return [
+    ...floor.shadowRoot!.querySelectorAll<HTMLElement>(
+      `.floor-job-rows [data-job-table="${tableId}"]`,
+    ),
+  ].map((row) => ({
+    job: row.dataset.job,
+    words: row.querySelector(".floor-job-words")!.textContent,
+    marks: [...row.querySelectorAll(".floor-job-marks .visually-hidden")].map((mark) =>
+      mark.textContent!.replace(/^, /, ""),
+    ),
+  }));
+}
+
 /** Presses the floor's List/Map toggle: the toolbar's button, or on a phone the zone menu's item. */
 export async function toggleFloorView(
   floor: HTMLElement & { updateComplete: Promise<unknown> },

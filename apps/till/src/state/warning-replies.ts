@@ -1,5 +1,5 @@
 import type { TableState } from "../api/floor-api.js";
-import type { TableWarning } from "../state/table-signals.js";
+import type { TableWarning } from "./table-signals.js";
 import { t } from "../i18n/t.js";
 
 type QuietWarning = Extract<TableWarning, { kind: "quiet_table" }>;
@@ -22,7 +22,7 @@ export function warningReplyText(reply: WarningReply): string {
 }
 
 /** The box copies a party's warning onto every table the party sits at, so the table is not part
- * of the key: answers from two joined tables' cards are answers to one warning. */
+ * of the key: answers given at two joined tables are answers to one warning. */
 export function warningAnswerKey(at: Pick<TableWarningAnswer, "partyId" | "dueAt">) {
   return `${at.partyId} ${at.dueAt}`;
 }

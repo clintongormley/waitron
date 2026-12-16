@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, floorJobRows, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import "./till-floor-screen.js";
@@ -110,17 +110,7 @@ const card = (el: TillFloorScreen, id = "t2") =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
 const groupOf = (el: TillFloorScreen, id = "t2") =>
   card(el, id)?.closest("wt-disclosure")?.getAttribute("heading") ?? null;
-/** The table's rows in Jobs: each one's job, words, and the names of the icons after them. */
-const rowsOf = (el: TillFloorScreen, id = "t2") =>
-  [...el.shadowRoot!.querySelectorAll<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`)].map(
-    (row) => ({
-      job: row.dataset.job,
-      words: row.querySelector(".floor-job-words")!.textContent,
-      marks: [...row.querySelectorAll(".floor-job-marks .visually-hidden")].map((mark) =>
-        mark.textContent!.replace(/^, /, ""),
-      ),
-    }),
-  );
+const rowsOf = (el: TillFloorScreen, id = "t2") => floorJobRows(el, id);
 const pulses = (ring: Element) => [...ring.classList].filter((c) => c.startsWith("wt-pulse-"));
 
 beforeEach(() => setLocale("en"));
@@ -377,10 +367,7 @@ describe("till-floor-screen: a row's jobs in the order of precedence", () => {
         table({
           signals: [{ kind: "bill_requested", requestedAt: past }],
           party: party({
-            unsentDrafts: [
-              { ...draft, ownerName: "AlexandradelRosariodelasMercedesFernandezFernandez" },
-              { ...draft, billId: "bill-2", billNumber: 2, lineCount: 1 },
-            ],
+            unsentDrafts: [draft, { ...draft, billId: "bill-2", billNumber: 2, lineCount: 1 }],
           }),
         }),
       ]);

@@ -14,13 +14,11 @@ import { partyTitle } from "../widgets/table-targets.js";
 
 export const WAITING = {
   clear: {
-    state: "floor.needs_clearing",
     title: "floor.clear_title",
     body: "floor.clear_body",
     action: "floor.mark_cleared",
   },
   move: {
-    state: "floor.needs_moving",
     title: "floor.move_title",
     body: "floor.move_body",
     action: "floor.mark_moved",
@@ -49,7 +47,7 @@ export const PULSE_OF: Partial<Record<MapKind, FloorPulse>> = {
   fire: "fire",
 };
 
-/** The table's own Forgotten badge already says a forgotten wait. */
+/** The token's own Forgotten mark already says a forgotten wait. */
 function tableChips(table: TableState, now: number) {
   const chips = signalChips(table.signals, {
     forgottenShown: lateBand(table) === "forgotten",

@@ -11,6 +11,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  revealFloorCard,
   sizeActionsAsTheTill,
   toggleFloorView,
   usePhoneFont,
@@ -140,19 +141,12 @@ async function tap(el: TillFloorScreen, tableId: string): Promise<void> {
 /** Shows List and opens its folded "free" group, where a free table that needs moving has its card. */
 async function toList(el: TillFloorScreen): Promise<void> {
   await toggleFloorView(el);
-  const group = await vi.waitFor(() => {
-    const found = [...el.shadowRoot!.querySelectorAll("wt-disclosure")].find((each) =>
-      each.querySelector(".state-free"),
-    );
-    expect(found).toBeDefined();
+  const free = await vi.waitFor(() => {
+    const found = el.shadowRoot!.querySelector("wt-disclosure .state-free");
+    expect(found).not.toBeNull();
     return found!;
   });
-  await userEvent.click(page.getByRole("button", { name: group.heading, exact: true }));
-  await vi.waitFor(() =>
-    expect(
-      group.querySelector<HTMLElement>("[data-table]")!.getBoundingClientRect().height,
-    ).toBeGreaterThan(0),
-  );
+  await revealFloorCard(free);
 }
 
 async function refuseMarkMoved(el: TillFloorScreen): Promise<void> {
@@ -312,7 +306,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await settle(el);
   });
 
-  it("on the list reads Needs clearing while it also needs clearing", async () => {
+  it("on the list reads Clear the table, and nothing about moving, while it also needs clearing", async () => {
     const el = await mount([{ ...moving("t3", 12), condition: "needs_clearing" }]);
     await toggleFloorView(el);
 
@@ -596,6 +590,15 @@ describe("till-floor-screen: a table that needs moving", () => {
     el.canChangeToday = false;
     await el.updateComplete;
     expect(card(el, "t3").querySelector(".card-open")!.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("speaks today's name and the saved one on a card with no buttons to press", async () => {
+    const el = await mount([moving("t3", 12, { name: "Window" })]);
+    el.canChangeToday = false;
+    await toList(el);
+    expect(card(el, "t3").querySelector(".card-open")!.getAttribute("aria-label")).toBe(
+      "Window 3, Needs moving",
+    );
   });
 
   it("asks the floor to read again once Leave it here is answered", async () => {

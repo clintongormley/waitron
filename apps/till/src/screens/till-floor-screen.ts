@@ -68,8 +68,7 @@ import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute } from "../state/floor-look.js";
-import { warningAnswerDetail } from "../widgets/step-chip.js";
-import type { WarningReply } from "../widgets/step-chip.js";
+import { warningAnswerDetail, type WarningReply } from "../state/warning-replies.js";
 import { FirstWidth } from "../widgets/first-width.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
@@ -921,7 +920,6 @@ export class TillFloorScreen extends LitElement {
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
       tables: this.tables,
-      drawnAt: this.#drawnAt,
       offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),
       canMove: this.canChangeToday,

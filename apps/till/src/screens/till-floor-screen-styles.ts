@@ -165,10 +165,6 @@ export const tillFloorScreenStyles = css`
     border-left-color: var(--wt-color-success);
   }
 
-  .card.state-open-tab {
-    border-left-color: var(--wt-color-primary);
-  }
-
   .card.calm {
     border-left-color: var(--wt-color-table-calm-edge);
   }

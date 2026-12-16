@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { seated } from "../../test/party-app-fixture.js";
 import { TillFloorScreen } from "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState, TableToday } from "../api/floor-api.js";
@@ -58,32 +59,17 @@ function table(over: Partial<TableState> & { enRoute?: number } = {}): TableStat
 /** A seated table, as the server sends one: its party is what makes it `open-tab`. */
 function openTab(over: Partial<TableState> & { enRoute?: number } = {}): TableState {
   const id = over.id ?? "t1";
-  return table({
-    state: "open-tab",
-    condition: "held",
-    hasOpenTab: true,
-    party: {
+  return seated(
+    { id, label: "1", tabLineCount: undefined, tabTotal: undefined, ...over },
+    {
       id: `party-${id}`,
-      kitchenNote: {
-        scope: { partyId: `party-${id}` },
-        note: null,
-        revision: 0,
-        ownerRevision: 1,
-      },
-      revision: 1,
       guestCount: 2,
-      state: "open",
-      name: null,
       displayName: over.label ?? "1",
       openingBillId: null,
-      billCount: 1,
       outstanding: over.tabTotal ?? "0.00",
       tableIds: [id],
-      unsentDrafts: [],
-      reminder: null,
     },
-    ...over,
-  });
+  );
 }
 
 const ready = (count: number): TableState["signals"][number] => ({

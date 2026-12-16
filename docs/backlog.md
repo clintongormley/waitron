@@ -486,7 +486,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 ### The till, devices and table service
 
 - **A1974. One alert per table, in its own zone, naming its bill (owner, 2026-12-09).** Left: the look
-  of a table that needs moving, and the unused grid of table cards. The order screen's alerts are A1984's.
+  of a table that needs moving, and that such a table is counted as free. The order screen's alerts are A1984's.
   [Detail](backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill).
 
 - **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Built after

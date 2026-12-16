@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, floorJobRows, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import "./till-floor-screen.js";
@@ -112,13 +112,11 @@ async function mountAt(tables: TableState[], clock: number | "real" = now) {
   return el;
 }
 
-const row = (el: TillFloorScreen, id = "t4") =>
-  el.shadowRoot!.querySelector<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`)!;
 /** The row's job and its words. */
-const jobOn = (el: TillFloorScreen, id = "t4") => [
-  row(el, id).dataset.job,
-  row(el, id).querySelector(".floor-job-words")!.textContent!.replace(/\s+/g, " ").trim(),
-];
+const jobOn = (el: TillFloorScreen, id = "t4") => {
+  const [row] = floorJobRows(el, id);
+  return [row!.job, row!.words];
+};
 async function token(el: TillFloorScreen, id = "t4"): Promise<ShadowRoot> {
   const found = el.shadowRoot!.querySelector<Token>(`[data-tray-table="${id}"] wt-table-token`)!;
   await found.updateComplete;
@@ -162,7 +160,7 @@ describe("till-floor-screen: a table holding dishes", () => {
   it("turns into Fire the next course when due, and drops Held", async () => {
     const el = await mountAt([held({ groupId: "g2", dueAt: at(0) })]);
     expect(jobOn(el)).toEqual(["fire", "Fire the next course · 0 min ago"]);
-    expect(row(el).textContent).not.toContain("Held");
+    expect(floorJobRows(el, "t4")[0]!.marks).toEqual([]);
   });
 
   it("shows the held chip and its countdown on an unplaced table's token", async () => {

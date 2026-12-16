@@ -14,7 +14,7 @@ import {
 } from "../widgets/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
-import { warningAnswerKey } from "../widgets/step-chip.js";
+import { warningAnswerKey } from "../state/warning-replies.js";
 import "./till-table-order-screen.js";
 import "../widgets/table-details-sheet.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";

@@ -4,7 +4,6 @@ import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import { floorPartySummary, seatsFor } from "../state/floor-map.js";
 import { needsMovingToday, shownUnder, tableSentence } from "../state/floor-today.js";
-import { tableStates } from "../state/table-precedence.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { paidWords, partyPaid } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -22,7 +21,6 @@ interface WaitingActions {
 interface CardOptions {
   /** The floor, to name a party with no name by its tables. */
   tables: readonly TableState[];
-  drawnAt: number;
   offline: boolean;
   pendingAction: TodayAction | undefined;
   canMove: boolean;
@@ -96,11 +94,11 @@ export function floorWaitingDialog(
 
 /** A button cannot hold a button, so a table that needs moving is a plain box instead. */
 function movingCard(table: TableState, options: CardOptions): TemplateResult {
-  const words = WAITING.move;
+  const needsMoving = t("floor.needs_moving");
   const sending = options.pendingAction;
   return html`<div class="card state-${table.state} moving" data-table=${table.id}>
     <span class="card-head">${cardName(table)} ${seats(table)}</span>
-    <span class="occupancy" data-needs-moving>${t(words.state)}</span>
+    <span class="occupancy" data-needs-moving>${needsMoving}</span>
     ${
       options.canMove
         ? html`<wt-button
@@ -122,14 +120,14 @@ function movingCard(table: TableState, options: CardOptions): TemplateResult {
               .disabled=${options.offline || sending !== undefined}
               @click=${() => options.markMoved(table)}
             >
-              ${t(words.action)}
+              ${t(WAITING.move.action)}
             </wt-button>`
         : html`<button
             type="button"
             class="card-open"
             data-floor-table=${table.id}
             aria-disabled=${options.offline ? "true" : nothing}
-            aria-label=${`${spokenName(table)}, ${t(words.state)}`}
+            aria-label=${`${spokenName(table)}, ${needsMoving}`}
             @click=${() => options.open(table)}
           ></button>`
     }
@@ -164,7 +162,7 @@ function seats(table: TableState): TemplateResult | typeof nothing {
 /** A table in the jobs list's "nothing needed" or "free" group: `floorJobs` puts no other there. */
 export function floorListCard(table: TableState, options: CardOptions): TemplateResult {
   if (needsMovingToday(table)) return movingCard(table, options);
-  const calm = tableStates(table, options.drawnAt)[0] === "nothing-needed";
+  const calm = table.party !== null;
   return html`<button
     class="card state-${table.state}${calm ? " calm" : ""}"
     data-table=${table.id}
@@ -211,16 +209,16 @@ function partyName(
 }
 
 function occupancy(table: TableState): TemplateResult {
-  if (table.state === "free") return html`<span class="occupancy free">${t("floor.free")}</span>`;
-  const total = table.party?.outstanding ?? table.tabTotal;
-  const party = floorPartySummary(table.party);
+  const { party } = table;
+  if (party === null) return html`<span class="occupancy free">${t("floor.free")}</span>`;
+  const summary = floorPartySummary(party);
   return html`<span class="occupancy tab-open">
     ${
       partyPaid(table)
         ? html`<span class="paid" data-paid>${paidWords(table)}</span>`
-        : total === undefined || isZeroDecimal(decimal(total))
+        : isZeroDecimal(decimal(party.outstanding))
           ? nothing
-          : html`<span class="total">${formatMoney(total, currentLocale())}</span>`
+          : html`<span class="total">${formatMoney(party.outstanding, currentLocale())}</span>`
     }
     ${
       table.hasOpenTab
@@ -229,6 +227,6 @@ function occupancy(table: TableState): TemplateResult {
           >`
         : nothing
     }
-    ${party === "" ? nothing : html`<span class="party">${party}</span>`}
+    ${summary === "" ? nothing : html`<span class="party">${summary}</span>`}
   </span>`;
 }

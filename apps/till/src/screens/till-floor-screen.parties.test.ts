@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  floorJobRows,
+  mountWidget,
+  revealFloorCard,
+} from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -105,14 +110,12 @@ async function mountFloor(
 
 const rowOf = (el: TillFloorScreen, id: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`);
-const wordsOf = (el: TillFloorScreen, id: string) =>
-  rowOf(el, id)?.querySelector(".floor-job-words")!.textContent;
+const wordsOf = (el: TillFloorScreen, id: string) => floorJobRows(el, id)[0]?.words;
 const card = (el: TillFloorScreen, id: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
 /** Opens the folded group the table's card is in, then presses the card. */
 async function pressCard(el: TillFloorScreen, id: string): Promise<void> {
-  const name = card(el, id).closest("wt-disclosure")!.heading;
-  await userEvent.click(page.getByRole("button", { name, exact: true }));
+  await revealFloorCard(card(el, id));
   await userEvent.click(card(el, id));
 }
 const seatDialog = (el: TillFloorScreen) =>
@@ -724,22 +727,18 @@ describe("till-floor-screen: bill editor pairs", () => {
   });
 
   it.each([360, 390])(
-    "keeps the row of a table with long bill editor names inside the phone at %i px",
+    "keeps the row of a table with a long name inside the phone at %i px",
     async (width) => {
       await page.viewport(width, 900);
       try {
         const el = await mountFloor([
           seated(
-            {},
-            {
-              unsentDrafts: [
-                { ...pairs[0]!, ownerName: "AlexandradelRosariodelasMercedesFernandezFernandez" },
-                pairs[1]!,
-              ],
-            },
+            { label: "Courtyard table under the old lemon tree by the kitchen window" },
+            { unsentDrafts: pairs },
           ),
         ]);
         const row = rowOf(el, "t4")!;
+        expect(row.textContent).toContain("Courtyard table under the old lemon tree");
         expect(wordsOf(el, "t4")).toBe("Not sent");
         expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);

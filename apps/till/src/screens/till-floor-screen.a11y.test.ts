@@ -581,7 +581,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
     await expectNoA11yViolations(list.host);
   });
 
-  it("has no violations with every icon after a row's words, on the list", async () => {
+  it("has no violations with the sold-out, bill and not-sent icons after a row's words, on the list", async () => {
     const iconned = partyTables.map((table): TableState =>
       table.party === null
         ? table

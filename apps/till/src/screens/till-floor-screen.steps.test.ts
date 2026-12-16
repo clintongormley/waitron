@@ -7,10 +7,11 @@ import {
   mountWidget,
   PHONE_FONT,
   placeGlyphsFractionally,
+  revealFloorCard,
   usePhoneFont,
 } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import { warningAnswerKey } from "../widgets/step-chip.js";
+import { warningAnswerKey } from "../state/warning-replies.js";
 import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -418,9 +419,8 @@ describe("till-floor-screen: a table's order warning", () => {
     const el = await mount([seated()]);
     expect(rowOf(el)).toBeNull();
     const card = el.shadowRoot!.querySelector<HTMLElement>('wt-disclosure [data-table="t9"]')!;
-    await userEvent.click(
-      page.getByRole("button", { name: "1 table seated, nothing needed", exact: true }),
-    );
+    expect(card.closest("wt-disclosure")!.heading).toBe("1 table seated, nothing needed");
+    await revealFloorCard(card);
     const opened = record(el, "open-table");
     await userEvent.click(card);
     expect(opened).toEqual([{ tableId: "t9", seated: true }]);

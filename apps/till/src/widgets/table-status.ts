@@ -29,7 +29,7 @@ import {
   warningReplies,
   warningReplyText,
   type WarningReply,
-} from "./step-chip.js";
+} from "../state/warning-replies.js";
 
 /** The party's tables in its table order. */
 function partyRows(tables: readonly TableState[], party: TableParty): TableState[] {

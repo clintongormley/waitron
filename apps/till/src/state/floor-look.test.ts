@@ -710,7 +710,7 @@ describe("mapLook", () => {
     expect(mapLook([table()], now).description).toBe(`${seated}, ${en["floor.nothing_needed"]}`);
   });
 
-  it("says every kind's words as the card does", () => {
+  it("says every kind's words", () => {
     const words = (kind: Parameters<typeof kindWords>[0], over: Partial<TableState> = {}) =>
       kindWords(kind, [table(over)], now);
     expect(words("forgotten")).toBe(en["floor.forgotten"]);

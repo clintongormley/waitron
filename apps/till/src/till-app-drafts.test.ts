@@ -42,7 +42,7 @@ import {
   rows,
   retainedCandidate,
   signIn,
-  revealFloorCard,
+  revealTable4,
   openTable,
   press,
   tap,
@@ -357,7 +357,7 @@ describe("W69 unassigned table draft", () => {
             await tap(el, "Beer");
             const original = draft(el);
             await back(el);
-            const target = await revealFloorCard(el, width === 390);
+            const target = await revealTable4(el, width === 390);
             await userEvent.click(target);
             const q = await question(el);
             expect(q.open).toBe(true);

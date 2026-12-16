@@ -38,7 +38,7 @@ import {
   warningReplies,
   warningReplyText,
   type WarningReply,
-} from "../widgets/step-chip.js";
+} from "../state/warning-replies.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
