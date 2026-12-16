@@ -897,7 +897,9 @@ stands at._
     it filed (`{ filed }`); the till still reads the credit note's number from the bills._
     _2026-12-14 (A1986 pull request 2a): the till no longer calls this route; Close without paying
     (`/api/bills/:id/close-without-paying`) replaces it, and removing the route is its own pull
-    request._
+    request. `POST /api/parties/:id/unpaid-departure`, which the till no longer calls either, also
+    records unpaid a settled bill that a refund left owing (`leaveSettledUnpaid`,
+    `apps/server/src/settled-departure.ts`, #6076), which Close without paying refuses._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
     unpaid can be cancelled with a credit note at the till.** The waiting list "is drawn only
     inside the held-orders card" (Task 16, in [till.md](till.md#task-16-981-counter-handover-with-b25-b26-b29-b30)), so a till layout without that card offers no Cancel and
@@ -1411,7 +1413,8 @@ refunded; then it ends as cancelled, filing nothing more. It refuses a payment o
 and not closed again (`bill.reopened`). The Cancellations report gives each dish the reason "Bill
 cancelled" («Cuenta anulada»)._
 
-- _A printed bill with a payment on account and nothing served cannot be closed at all yet: the
+- _A printed bill with a payment on account and nothing served can be closed unpaid only after its
+  dishes are marked served: the
   [refund spec](../superpowers/specs/2026-12-08-one-refund-window-design.md)'s §2.5 covers it,
   built as the overpaid-bills plan's PR 3 (watcher, lane C `questions.md`, 12 December 21:11)._
 
