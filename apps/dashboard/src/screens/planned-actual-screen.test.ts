@@ -136,7 +136,7 @@ describe("planned-actual-screen", () => {
     await expect.poll(displayedDurations).toEqual(["15 min", "1 h", "2 h", "3 h"]);
   });
 
-  it("writes each day as Hours does, with the year only outside the week's own, and again when the language changes", async () => {
+  it("writes each day as Hours does, with the year only outside the week's own", async () => {
     vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
     onTestFinished(() => void vi.useRealTimers());
     const api = stubApi({
@@ -150,10 +150,6 @@ describe("planned-actual-screen", () => {
     });
     await flush(el);
     expect(days(el)).toEqual(["lun 28 dic", "vie 1 ene 2027"]);
-
-    setLocale("en-GB");
-    await expect.poll(() => days(el)).toEqual(["Mon 28 Dec", "Fri 1 Jan 2027"]);
-    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Planned vs actual");
   });
 
   it("sorts Day by date, not by the words shown", async () => {

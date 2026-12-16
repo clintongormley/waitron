@@ -17,7 +17,6 @@ import type { PlannedVsActualRow } from "../api/staff-api.js";
 import { hoursDate } from "../hours-format.js";
 import { MS_PER_DAY, mondayOf, today } from "../date-utils.js";
 import { personNameMap, resolvePersonName } from "../person-utils.js";
-import { LocaleChangeController } from "../state/locale-controller.js";
 import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 
 function weekEnd(monday: string): string {
@@ -60,11 +59,6 @@ export class PlannedActualScreen extends LitElement {
   @state() private rows: PlannedVsActualRow[] = [];
   @state() private rowsLoaded = false;
   #names = new Map<string, string>();
-
-  constructor() {
-    super();
-    new LocaleChangeController(this);
-  }
 
   override connectedCallback(): void {
     super.connectedCallback();
