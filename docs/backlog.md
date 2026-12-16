@@ -1169,6 +1169,8 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   released on-prem box after following its trust guide, before opening signup in Cloud.
   At go-live, carry the preparation box's setup into a fresh real database and keep the Cloud venue
   and menu address. The real box starts its ordinary Cloud backups after the switch.
+  [Go-live plan](superpowers/plans/2026-12-16-i-a2003-preparation-go-live.md)
+  covers switching the imported venue. Copying its setup to open a second venue remains separate.
 
 - **Everything needing a third box or a Cloud peer** (bundle of 8, 1 important, size L, waits for another entry). Holds A1205, A1275, A1276. [Detail](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
 
