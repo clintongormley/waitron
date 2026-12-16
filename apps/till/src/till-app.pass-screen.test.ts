@@ -567,9 +567,14 @@ describe("A773 pass screen: app", () => {
     expect(lock.isConnected).toBe(false);
   });
 
-  it.each(["station", "pass", "pass_monitor"] as const)(
-    "offers a personal visit only on an interactive board (%s)",
-    async (kind) => {
+  it.each([
+    ["station", false],
+    ["pass", false],
+    ["pass_monitor", false],
+    ["pass", true],
+  ] as const)(
+    "offers a personal visit only on an interactive board (%s, change PIN %s)",
+    async (kind, changePin) => {
       const person = { personId: "p2", displayName: "Ben Cook" };
       const { el } = await mountDisplay(kind, [], {
         getTill: async () => ({ ...till, formFactor: "kds", clockingAvailable: true }),
@@ -631,8 +636,24 @@ describe("A773 pass screen: app", () => {
         ).toBe("My hours"),
       );
       await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
-      await done.click();
+      if (changePin) {
+        await page
+          .getByRole("button", { name: "Change PIN", exact: true })
+          .click({ timeout: 2000 });
+        for (const [digits, name] of [
+          ["0123", "Next"],
+          ["5678", "Next"],
+          ["5678", "Save"],
+        ] as const) {
+          await userEvent.keyboard(digits);
+          await page.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
+        }
+      } else await done.click();
       await vi.waitFor(() => expect(lock.isConnected).toBe(false));
+      if (changePin)
+        await expect
+          .element(page.getByText("PIN changed", { exact: true }), { timeout: 1200 })
+          .toBeVisible();
       expect(heading()).toBe(original);
     },
   );

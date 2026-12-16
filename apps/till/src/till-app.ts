@@ -8968,7 +8968,11 @@ export class TillApp extends LitElement {
       ? {
           loadLocales: this.#loadLocales,
           canChooseDevice: this.#canChooseKitchenDevice(),
-          account: { api: this.api, clockingAvailable: this.#clockingAvailable },
+          account: {
+            api: this.api,
+            clockingAvailable: this.#clockingAvailable,
+            sayDone: (words: string) => this.#sayDone(words),
+          },
         }
       : undefined;
     const monitor = this.initialDevicePassMonitor !== undefined;

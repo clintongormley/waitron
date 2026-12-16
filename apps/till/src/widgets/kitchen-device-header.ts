@@ -35,7 +35,7 @@ import { themeLabels } from "./theme-chooser.js";
 export interface KitchenHeaderControls {
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
-  account?: { api: TillApi; clockingAvailable: boolean };
+  account?: { api: TillApi; clockingAvailable: boolean; sayDone(words: string): void };
   stations?: { summary: string; open(opener: HTMLElement): void };
 }
 
@@ -367,7 +367,10 @@ export class TillKitchenDeviceHeader extends LitElement {
               ><till-lock-screen
                 .api=${this.board.controls.account.api}
                 .clockingAvailable=${this.board.controls.account.clockingAvailable}
-                .closeKitchenVisit=${() => (this.visiting = false)}
+                .closeKitchenVisit=${(pinConfirmation?: string) => {
+                  this.visiting = false;
+                  if (pinConfirmation) this.board.controls.account?.sayDone(pinConfirmation);
+                }}
               ></till-lock-screen
             ></wt-dialog>`
           : nothing

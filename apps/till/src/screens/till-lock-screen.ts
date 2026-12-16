@@ -109,7 +109,7 @@ export class TillLockScreen extends LitElement {
 
   /** The HTTP face of the till. Set before the element connects (its lifecycle fetches the roster). */
   @property({ attribute: false }) api!: TillApi;
-  @property({ attribute: false }) closeKitchenVisit?: () => void;
+  @property({ attribute: false }) closeKitchenVisit?: (pinConfirmation?: string) => void;
 
   /** What a sign-in waits for before it asks the server for a session; it never rejects. */
   @property({ attribute: false }) untilSignedOut: () => Promise<void> | undefined = () => undefined;
@@ -361,21 +361,21 @@ export class TillLockScreen extends LitElement {
     }
   }
 
-  async #closeVisitPicker(): Promise<void> {
+  async #closeVisitPicker(pinConfirmation?: string): Promise<void> {
     this.#cancelVisitRead?.();
-    if (this.closeKitchenVisit) return this.closeKitchenVisit();
+    if (this.closeKitchenVisit) return this.closeKitchenVisit(pinConfirmation);
     this.finding = false;
     this.visitSearch = "";
     await this.updateComplete;
     this.#button(".someone-else")?.focus();
   }
 
-  #endVisit(pinChanged?: true): void {
+  #endVisit(pinConfirmation?: string): void {
     const visit = this.visit;
     if (visit === undefined) return;
     this.#visitIdle?.stop();
     this.visit = undefined;
-    this.pinFeedback = pinChanged ? "visit.pin_changed" : undefined;
+    this.pinFeedback = pinConfirmation ? "visit.pin_changed" : undefined;
     pageSignIn.clear(pageSignIn.VISIT_KEY);
     const ending = this.api
       .logout(visit)
@@ -384,7 +384,7 @@ export class TillLockScreen extends LitElement {
         if (this.#endingVisit === ending) this.#endingVisit = undefined;
       });
     this.#endingVisit = ending;
-    void this.#closeVisitPicker();
+    void this.#closeVisitPicker(pinConfirmation);
   }
 
   #showVisit(visit: AccountVisitor, idleBy: number): void {
@@ -548,7 +548,7 @@ export class TillLockScreen extends LitElement {
         .person=${this.visit}
         .api=${this.#visitApi!}
         .clockingAvailable=${this.clockingAvailable}
-        .done=${(pinChanged?: true) => this.#endVisit(pinChanged)}
+        .done=${(pinConfirmation?: string) => this.#endVisit(pinConfirmation)}
         @pointerdown=${() => this.#visitIdle?.touch()}
         @keydown=${() => this.#visitIdle?.touch()}
         @wt-change=${() => this.#visitIdle?.touch()}
