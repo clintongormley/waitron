@@ -236,7 +236,6 @@ export class TillBillPayDialog extends LitElement {
    * a separate terminal, keyed by hand. */
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
-  /** A reader card on this bill has no answer: Cash and Other card machine are greyed out. */
   @property({ type: Boolean }) readerUnanswered = false;
   @state() private tappedOver: PayRefusal | null = null;
   @property({ attribute: false }) receiptGuests: number | null = null;
@@ -267,7 +266,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;
   @property({ type: Boolean }) nfcUnavailable = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
-  /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   /** The phone is picking up a reader by itself; the row does not open for the missing reader
@@ -799,7 +797,6 @@ export class TillBillPayDialog extends LitElement {
     this.nextOffered = false;
   }
 
-  /** Clears the count the run lowered, if the form still holds it. */
   #dropLoweredCount(): boolean {
     const left = this.#sharesLeft();
     if (left === 0 || this.people !== String(left)) return false;
@@ -1710,7 +1707,7 @@ export class TillBillPayDialog extends LitElement {
     }
   }
 
-  #quietMethod(method: "cash" | "manual", checkEntry: boolean): void {
+  #quietMethod(method: "cash" | "manual", checkEntry = false): void {
     if (this.readerUnanswered) return void (this.tappedOver = this.#shownRefusal);
     if (checkEntry) return this.#feedback.refuse(this.renderRoot);
     this.#retireSecondCard();
