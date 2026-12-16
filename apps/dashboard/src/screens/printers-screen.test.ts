@@ -6822,6 +6822,43 @@ it.each(["printers", "queue"])("opens the details from a printer address on %s",
   expect(detailsOpen(el)).toBe(true);
   expect(q(el, "[data-test=printer-details-modal]")!.getAttribute("heading")).toBe("Kitchen");
   expect(selectedTab(el)).toBe(view);
+  const edit = q(el, "[data-test=edit-printer-details]")!.shadowRoot!.querySelector("a");
+  const address = location.pathname;
+  expect(edit?.pathname).toBe(`${address}/editor/edit`);
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  el.addEventListener(
+    "click",
+    (event) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  edit!.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+  );
+  await flush(el);
+  expect(q(el, '[name="printer-detail-name"]')).toBeNull();
+  await userEvent.click(edit!);
+  await flush(el);
+  expect(q(el, '[name="printer-detail-name"]')!.matches(":focus-within")).toBe(true);
+  expect(location.pathname).toBe(address);
+  expect(push).not.toHaveBeenCalled();
+  q(el, "[data-test=cancel-printer-details]")!.click();
+  await flush(el);
+  expect(q(el, "[data-test=edit-printer-details]")!.matches(":focus-within")).toBe(true);
+});
+
+it("links calibration from Details in the queue", async () => {
+  history.replaceState(null, "", "/printers/view/queue/printer/p1");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
+  await flush(el);
+  const link = q(el, "[data-test=calibrate-printer-details]")!.shadowRoot!.querySelector("a");
+  expect(link?.pathname).toBe("/printers/view/queue/printer/p1/editor/calibrate/step/1");
+  await userEvent.click(link!);
+  await flush(el);
+  expect(q(el, "[data-test=edit-printer-modal]")).not.toBeNull();
 });
 
 it("says a printer named in the address does not exist, once both lists are read", async () => {
@@ -16902,6 +16939,12 @@ describe("one table for every printer", () => {
     await userEvent.click(link!);
     await vi.waitFor(() => expect(detailsHeading(el)).toBe("Back office"));
     await expect.poll(() => location.pathname).toBe(link!.pathname);
+    const edit = q(el, "[data-test=edit-page-printer-details]")!.shadowRoot!.querySelector("a");
+    expect(edit?.pathname).toBe("/printers/view/queue/printer/pp%2F2/editor/edit");
+    await userEvent.click(edit!);
+    await flush(el);
+    expect(detailsHeading(el)).toBe(t("printers.edit_printer"));
+    expect(location.pathname).toBe(link!.pathname);
   });
 
   it("refreshes the office printer totals after a job changes without re-reading its record", async () => {

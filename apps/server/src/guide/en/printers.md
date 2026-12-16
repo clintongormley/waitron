@@ -60,7 +60,8 @@ If a calibration test fails, its reason appears above the buttons at the bottom 
 
 Choose a printer’s row in **Printers** or its name in the wide **Print queue** table to open its
 details. Ctrl-click either link (Cmd-click on a Mac) to open the details in another tab.
-To open the editor in another tab, Ctrl-click **Edit** in the printer’s row menu (Cmd-click on a Mac).
+Ctrl-click **Edit** in the row menu or in the details window to open the editor in another tab.
+For a receipt printer, you can also Ctrl-click **Calibrate printer** in the details window.
 
 The status at the top tells you when it last printed and names a reported failure. If jobs are
 waiting, choose **See them** to open the **Print queue** for this printer. Under **Prints**,
