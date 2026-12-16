@@ -24,6 +24,7 @@ their full text.
 - **Galician for Point of Sale (A1998 release checks).** In the release build, check Counter
   wording for invoice limits, email-to-print fallback, payments
   and refunds, and run the [pairing, sign-in, reload and sale checks](../superpowers/plans/2026-12-11-h-a1998-galician-till.md).
+  Choose Galician from the public menu and check that it stays selected after sign-in and reload.
   The till’s catalogue check requires Galician for new wording.
 
 - **C125 release checks for staff languages.** Check that Users sorts its server-paged rows by the
