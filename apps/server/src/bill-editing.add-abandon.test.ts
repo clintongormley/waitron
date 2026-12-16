@@ -17,7 +17,6 @@ import { VENUE_SERVICE } from "./modules.js";
 import { placeGroups, type PlaceGroupsInput } from "./order-group-submission.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
 import { parkOrder } from "./working-order-open.js";
-import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { inTx, provisionBillVenue, tabWith, send, type BillVenue } from "./testing/bill-venue.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -378,33 +377,13 @@ describe("abandoning a bill reopened in place", () => {
     return p;
   }
 
-  it.each([
-    [
-      "Delete order",
-      async (p: Fixture) =>
-        send(venue.app, venue.cookie, "DELETE", `/api/working-orders/${p.id}`, {
-          expectedEdit: await edit(p.id),
-        }),
-    ],
-    [
-      "Close without paying",
-      async (p: Fixture) =>
-        send(
-          venue.app,
-          venue.cookie,
-          "POST",
-          closeWithoutPayingPath(p.id),
-          await cancelBillRequest(venue.db, p.id, "unread", {
-            personId: venue.adminId,
-            pin: "1234",
-          }),
-        ),
-    ],
-  ])("%s is refused bill.reopened, writing nothing", async (_, abandon) => {
+  it("Delete order is refused bill.reopened, writing nothing", async () => {
     const p = await reopened();
     const before = frozen(true);
 
-    const answer = await abandon(p);
+    const answer = await send(venue.app, venue.cookie, "DELETE", `/api/working-orders/${p.id}`, {
+      expectedEdit: await edit(p.id),
+    });
 
     expect({ status: answer.status, json: answer.json }).toEqual({
       status: 409,

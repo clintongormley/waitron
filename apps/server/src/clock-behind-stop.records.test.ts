@@ -486,7 +486,7 @@ describe("a cancel's credit", () => {
     const { shown } = (await send(venue.app, venue.cookie, "GET", path)).json;
     const request = await cancelBillRequest(venue.db, id, shown, override());
     const clock = clockAt(Date.parse("2001-06-01T12:00:00Z"));
-    // The seat dates a cancellation by its own clock, so it is built on the 2001 one too.
+    // Only the seat reads 2001: on the app's clock too, its own check would refuse before the seat's.
     const backend = new VerifactuBackend({
       clock,
       db: venue.db,
@@ -494,13 +494,7 @@ describe("a cancel's credit", () => {
       deploymentEnvironment: deploymentEnvironment(process.env),
     });
 
-    const answer = await send(
-      venue.appWith({ clock, backend }),
-      venue.cookie,
-      "POST",
-      path,
-      request,
-    );
+    const answer = await send(venue.appWith({ backend }), venue.cookie, "POST", path, request);
 
     expect(answer.status).toBe(409);
     expect(answer.json).toMatchObject({ code: "clock.unusable" });

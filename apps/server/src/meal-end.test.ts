@@ -373,7 +373,6 @@ describe("Print the bill", () => {
   it("refuses a bill that was cancelled, filing no record", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const cancelled = await placedCounterBillMovedTo(venue, ticketThenPayZone, party);
-    await serveAll(party);
     const answer = await cancelBillOnTill(venue, cancelled, {
       override: { personId: venue.adminId, pin: "1234" },
     });
