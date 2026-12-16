@@ -335,6 +335,13 @@ const ROUTES: readonly Row[] = [
     forbidden("pay"),
     {},
   ],
+  [
+    "POST",
+    `/api/working-orders/${id}/payments/${id}/check`,
+    "integrated-card-payment",
+    forbidden("pay"),
+    {},
+  ],
   preparing("POST", `/api/orders/${id}/ready`),
   handingOver("POST", `/api/orders/${id}/collect`),
   ordering("POST", `/api/orders/${id}/reprint`),

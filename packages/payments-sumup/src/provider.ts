@@ -616,7 +616,6 @@ export class SumUpCloudProvider implements PaymentProvider {
         continue;
       }
       if (t === null) {
-        // A missing bill checkout can still be charged. Failing it discards its lookup reference.
         if (
           paymentRef !== undefined ||
           row.billPaymentId !== null ||
