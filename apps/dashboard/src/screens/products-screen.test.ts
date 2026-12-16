@@ -351,15 +351,16 @@ afterEach(cleanupWidgets);
 afterEach(() => localStorage.clear());
 
 it.each([
-  ["ca-ES", "Afegeix un producte"],
-  ["ca-ES-valencia", "Afig un producte"],
-])("shows the staged Products action in %s", async (locale, addProduct) => {
+  ["ca-ES", "Productes", "Afegeix un producte"],
+  ["ca-ES-valencia", "Productes", "Afig un producte"],
+  ["gl-ES", "Produtos", "Engade un produto"],
+])("shows the staged Products action in %s", async (locale, title, addProduct) => {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
   setLocale(locale);
   const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api: stubApi() });
   await flush(el);
-  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Productes");
+  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe(title);
   expect(el.shadowRoot!.querySelector('[data-test="add-product"]')?.textContent?.trim()).toBe(
     addProduct,
   );
@@ -3167,19 +3168,20 @@ describe("menu-screen", () => {
       await flush(el);
     }
 
-    it.each(["ca-ES", "ca-ES-valencia"])(
-      "uses the same course name in the picker and its dialog in %s",
-      async (locale) => {
-        const previous = currentLocale();
-        onTestFinished(() => setLocale(previous));
-        setLocale(locale);
-        const el = await openCourses(courseApi());
+    it.each([
+      ["ca-ES", "Ordre dels plats"],
+      ["ca-ES-valencia", "Ordre dels plats"],
+      ["gl-ES", "Orde dos pratos", "Quenda de pratos"],
+    ])("labels the course picker and dialog in %s", async (locale, title, field = title) => {
+      const previous = currentLocale();
+      onTestFinished(() => setLocale(previous));
+      setLocale(locale);
+      const el = await openCourses(courseApi());
 
-        const { heading } = coursesWindow(el);
-        expect(heading).toBe("Ordre dels plats");
-        expect(courseBox(el).getAttribute("label")).toBe(heading);
-      },
-    );
+      const { heading } = coursesWindow(el);
+      expect(heading).toBe(title);
+      expect(courseBox(el).getAttribute("label")).toBe(field);
+    });
 
     it("opens from Edit courses… holding the course list, headed Courses, with one Done button", async () => {
       const api = courseApi();

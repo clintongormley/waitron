@@ -77,15 +77,14 @@ beforeEach(() => {
 });
 
 it.each([
-  ["ca-ES", "Cerca imatges"],
-  ["ca-ES-valencia", "Busca imatges"],
-])("shows the staged image library in %s", async (locale, search) => {
+  ["ca-ES", "Cerca imatges", "Biblioteca d’imatges", "Puja fotos"],
+  ["ca-ES-valencia", "Busca imatges", "Biblioteca d’imatges", "Puja fotos"],
+  ["gl-ES", "Busca imaxes", "Biblioteca de imaxes", "Sobe fotos"],
+])("shows the staged image library in %s", async (locale, search, title, upload) => {
   setLocale(locale);
   await mount();
-  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Biblioteca d’imatges");
-  expect(el.shadowRoot!.querySelector('[data-test="upload"]')?.textContent?.trim()).toBe(
-    "Puja fotos",
-  );
+  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe(title);
+  expect(el.shadowRoot!.querySelector('[data-test="upload"]')?.textContent?.trim()).toBe(upload);
   expect(el.shadowRoot!.querySelector('[name="image-search"]')?.getAttribute("placeholder")).toBe(
     search,
   );

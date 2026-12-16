@@ -1511,6 +1511,63 @@ const topics: {
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
+    name: "Galician Dashboard Products",
+    sameAsEnglish: [
+      "diet.halal",
+      "diet.kosher",
+      "editor.diet.halal",
+      "editor.diet.kosher",
+      "folders.confirm_move",
+      "product.price_per",
+    ],
+    english: dashboardProducts(dashboardEnglish),
+    base: dashboardProducts(dashboardGalician),
+  },
+  {
+    name: "Galician Dashboard product dialogs and catalogue pages",
+    sameAsEnglish: ["extras.title", "units.move"],
+    english: {
+      ...dashboardProductDialogs(dashboardEnglish),
+      ...dashboardCataloguePages(dashboardEnglish),
+    },
+    base: {
+      ...dashboardProductDialogs(dashboardGalician),
+      ...dashboardCataloguePages(dashboardGalician),
+    },
+  },
+  {
+    name: "Galician product and catalogue refusals",
+    sameAsEnglish: [],
+    english: {
+      ...productCodeText("en"),
+      ...productDialogCodeText("en"),
+      ...cataloguePageCodeText("en"),
+    },
+    base: {
+      ...productCodeText("gl-ES"),
+      ...productDialogCodeText("gl-ES"),
+      ...cataloguePageCodeText("gl-ES"),
+    },
+  },
+  {
+    name: "Galician duplicate unit with a name",
+    sameAsEnglish: [],
+    english: localizedCodeText(UNIT_NAME_TAKEN, "en"),
+    base: localizedCodeText(UNIT_NAME_TAKEN, "gl-ES"),
+  },
+  {
+    name: "Galician image library",
+    sameAsEnglish: ["image.name_ascending", "image.name_descending", "image.zoom"],
+    english: MEDIA_STRINGS.en,
+    base: MEDIA_STRINGS["gl-ES"],
+  },
+  {
+    name: "Galician image library refusals",
+    sameAsEnglish: [],
+    english: localizedCodeText(MEDIA_CODE_MESSAGES, "en"),
+    base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
@@ -2468,7 +2525,7 @@ function dashboardOrderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Stri
   );
 }
 
-function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return localizedCodeText(
     {
       "unit.in_use": dashboardCodes["unit.in_use"],
@@ -2478,7 +2535,7 @@ function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strin
   );
 }
 
-function productDialogCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function productDialogCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(options|extras)\.|^(unit\.(invalid|precision_invalid|name_taken|translation_required)|course\.name_taken)$/.test(
@@ -2518,7 +2575,7 @@ function localizedCodeText(
   );
 }
 
-function productCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function productCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(category|allergen|product|media)\.|^(clock\.unconfirmed|course\.not_found|unit\.not_found)$/.test(
@@ -3055,6 +3112,20 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   const inconsistent =
     /cambio de emerxencia|termina(?:l|is) de venda|pestana|abre Configuración|día de pago|anterior servidor principal|Impresión no servidor anterior|en Servizos na nube/i;
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
+});
+
+it("labels each Galician course name field like the Options editor", () => {
+  expect(dashboardGalician["sections.customer_name"]).toBe(
+    dashboardGalician["options.customer_name"],
+  );
+});
+
+it("names Courses consistently in the Galician menu, page, help and refusal", () => {
+  const title = dashboardGalician["kitchen.courses_title"];
+  expect(dashboardGalician["nav.courses"]).toBe(title);
+  expect(dashboardGalician["courses.help_guide"]).toContain(title.toLowerCase());
+  expect(dashboardGalician["courses.help_label"]).toContain(title.toLowerCase());
+  expect(dashboardGalician["courses.address_forbidden"]).toContain(title.toLowerCase());
 });
 
 it("keeps the Galician wording used across Venue settings, Receipts and Appearance", () => {
