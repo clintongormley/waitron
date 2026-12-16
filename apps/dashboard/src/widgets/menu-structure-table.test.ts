@@ -427,6 +427,10 @@ it.each([false, true])(
       const available =
         input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       expect(available).toBeGreaterThanOrEqual(canvas.measureText(input.placeholder).width);
+      const name = row(el, key)!.querySelector('[part~="structure-product-name"]')!;
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      expect(range.getClientRects()).toHaveLength(1);
     }
     expect(field().hint).toBe(sentence);
 
