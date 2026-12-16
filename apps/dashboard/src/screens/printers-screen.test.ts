@@ -3005,6 +3005,11 @@ describe("printers-screen", () => {
           return { left, top, width, height };
         });
       const before = boxes();
+      const modal = q(el, "[data-test=join-dialog]")!
+        .shadowRoot!.querySelector("dialog")!
+        .getBoundingClientRect();
+      expect(before[0]!.left).toBeGreaterThan(modal.left);
+      expect(before[2]!.left + before[2]!.width).toBeLessThan(modal.right);
       // The digits' ink: the text's own box is taller than the line it is drawn on.
       const digits = () => {
         const range = document.createRange();
@@ -3032,7 +3037,7 @@ describe("printers-screen", () => {
         .getBoundingClientRect();
       expect(boxes()).toEqual(before);
       const button = choice(REAL_NUMBER).getBoundingClientRect();
-      const clear = 6;
+      const clear = 4;
       for (const [name, part] of Object.entries({ spinner, digits: digits() })) {
         expect(part.left, name).toBeGreaterThanOrEqual(button.left + clear);
         expect(part.right, name).toBeLessThanOrEqual(button.right - clear);

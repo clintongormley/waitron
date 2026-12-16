@@ -41,7 +41,7 @@ export const pairNumberStyles = css`
     flex-wrap: wrap;
     align-content: center;
     row-gap: 0;
-    padding: 0 var(--wt-space-2);
+    padding: 0 var(--wt-space-1);
     font-size: calc(var(--wt-font-size-xl) * 2);
     line-height: 1;
     font-variant-numeric: tabular-nums;
