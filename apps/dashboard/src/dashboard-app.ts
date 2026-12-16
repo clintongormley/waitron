@@ -3455,8 +3455,16 @@ export class DashboardApp extends LitElement {
                 @profile-tab-change=${(
                   e: CustomEvent<{ tab: "details" | "security" | "edit"; ready: boolean }>,
                 ) => {
+                  const leavingEditor = this.profileTab === "edit";
                   this.profileTab = e.detail.tab;
                   this.profileReady = e.detail.ready;
+                  if (leavingEditor && this.profileTab === "details") {
+                    void this.updateComplete.then(() => {
+                      this.renderRoot
+                        .querySelector<HTMLElement>("[data-test=edit-profile-details]")
+                        ?.focus();
+                    });
+                  }
                 }}
               ></dashboard-profile-screen>`
             : nothing

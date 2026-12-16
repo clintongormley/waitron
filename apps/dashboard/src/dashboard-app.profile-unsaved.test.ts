@@ -122,12 +122,32 @@ function close(mounted: Mounted, route: "navigation" | "escape") {
 }
 
 it("edits details in the one Account settings window", async () => {
-  const { outer, inner } = await mount();
+  const m = await mount();
+  const { app, screen, outer, inner } = m;
+  const root = screen.shadowRoot!;
+  expect(root.activeElement).toBe(root.querySelector("[name=firstNames]"));
+  expect(
+    app.shadowRoot!.querySelector("[data-test=close-profile], [data-test=edit-profile-details]"),
+  ).toBeNull();
   expect(inner.open).toBe(false);
   const dialog = outer.shadowRoot!.querySelector("dialog")!;
   expect(dialog.getBoundingClientRect().top).toBe(40);
   expect(dialog.computedStyleMap().get("height")?.toString()).toBe("fit-content");
   expect(outer.heading).toBe(t("action.account_settings"));
+  change(m, "123456");
+  const cancel = root.querySelector<HTMLElement>("[data-test=cancel]")!;
+  cancel.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(telephone(m)).toBe("123456");
+  cancel.click();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect
+    .poll(() => app.shadowRoot!.activeElement?.getAttribute("data-test"))
+    .toBe("edit-profile-details");
+  expect(root.querySelector("[name=telephone]")).toBeNull();
 });
 
 it("validates the profile telephone in the session's venue country", async () => {

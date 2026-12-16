@@ -1,5 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import { THEME_CHOICES, type ThemeChoice } from "./theme-choice.js";
+import "./components/wt-theme-chooser.js";
 import type { WtThemeLabels } from "./components/wt-theme-chooser.js";
 import type { WtSegmentedControl } from "./components/wt-segmented-control.js";
 import "./components/wt-menu-row.js";

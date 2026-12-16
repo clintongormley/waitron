@@ -18,12 +18,13 @@ test("renders slotted content", async () => {
 
 test("focuses and follows a real link with Enter", async () => {
   const el = await mount(
-    '<wt-button href="#account" aria-label="Account settings">Account</wt-button>',
+    '<wt-button href="#account" aria-current="page" aria-label="Account settings">Account</wt-button>',
   );
   const link = page.getByRole("link", { name: "Account settings" });
   await expect.element(link).toHaveAttribute("href", "#account");
   const anchor = el.shadowRoot!.querySelector("a")!;
   expect(anchor.getAttribute("part")).toBe("button");
+  expect(anchor.getAttribute("aria-current")).toBe("page");
   el.focus();
   expect(el.shadowRoot!.activeElement).toBe(anchor);
   const oldUrl = location.href;

@@ -22,7 +22,7 @@ export const accountMenuStyles = css`
   }
 
   [data-test="account-menu"]::part(popup) {
-    inline-size: min(23rem, calc(100vw - 2 * var(--wt-space-2)));
+    inline-size: min(46ch, calc(100vw - 2 * var(--wt-space-2)));
   }
 
   .account-initials {

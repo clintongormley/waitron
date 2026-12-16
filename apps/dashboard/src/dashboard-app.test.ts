@@ -1976,7 +1976,7 @@ describe("dashboard-app", () => {
     expect(editButton()!.disabled).toBe(false);
   });
 
-  it("closing profile-screen's OWN nested edit modal does not also close the outer profile modal", async () => {
+  it("closing Change PIN leaves Account settings open", async () => {
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
         listStaff: vi.fn().mockResolvedValue([]),
@@ -1988,6 +1988,7 @@ describe("dashboard-app", () => {
           email: "alex@example.com",
           pendingEmail: null,
           locale: "en-GB",
+          hasPin: true,
           hasPassword: true,
           hasTotp: false,
           hasGoogle: false,
@@ -2005,7 +2006,7 @@ describe("dashboard-app", () => {
     await new Promise((r) => setTimeout(r, 0));
     await profileScreen.updateComplete;
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-profile-details"]')!.click();
+    profileScreen.shadowRoot!.querySelector<HTMLElement>("[data-test=change-pin]")!.click();
     await profileScreen.updateComplete;
     const innerModal = profileScreen.shadowRoot!.querySelector("wt-modal")!;
     expect(innerModal.open).toBe(true);

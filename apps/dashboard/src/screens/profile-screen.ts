@@ -221,6 +221,9 @@ export class ProfileScreen extends LitElement {
   editDetails(): void {
     if (this.profile === null) return;
     this.#edit("details");
+    void this.updateComplete.then(() => {
+      this.renderRoot.querySelector<HTMLElement>("[name=firstNames]")?.focus();
+    });
   }
 
   async #load(): Promise<OwnProfile | undefined> {
@@ -278,7 +281,8 @@ export class ProfileScreen extends LitElement {
   async #closeModal(): Promise<void> {
     if (this.busy) return;
     if (this.mode === "details") {
-      if (await this.requestLeave("cancel")) this.#edit("view");
+      // Leaving the inline form offers Keep. The coordinator's "cancel" discards immediately.
+      if (await this.requestLeave("navigation")) this.#edit("view");
     } else if (this.#leave)
       await this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     else {
@@ -671,11 +675,10 @@ export class ProfileScreen extends LitElement {
   #modalHeading(): string {
     switch (this.mode) {
       case "view":
+      case "details":
         return "";
       case "codes":
         return t("profile.recovery_codes");
-      case "details":
-        return t("profile.details");
       case "password":
         return t(this.profile?.hasPassword ? "profile.change_password" : "profile.add_password");
       case "pin":
