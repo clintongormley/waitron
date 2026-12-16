@@ -115,12 +115,14 @@ async function mount(
 async function settle(el: TillFloorScreen): Promise<void> {
   await el.updateComplete;
   await el.closest("till-shell")!.updateComplete;
-  // The card's width is read after one frame's layout and drawn in the next frame.
+  // The column's width is read after one frame's layout and drawn in the next frame.
   for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
   await el.updateComplete;
 }
 
 const root = (el: TillFloorScreen) => el.shadowRoot!;
+const body = (el: TillFloorScreen) =>
+  el.closest("till-shell")!.shadowRoot!.querySelector<HTMLElement>(".body")!;
 const toggle = (el: TillFloorScreen) =>
   el.closest("till-shell")!.shadowRoot!.querySelector<HTMLElement>("[data-view-toggle]");
 async function press(el: TillFloorScreen): Promise<void> {
@@ -293,8 +295,6 @@ describe("All zones on a phone: the Map page", () => {
   });
 
   describe("held sideways", () => {
-    const body = (el: TillFloorScreen) =>
-      el.closest("till-shell")!.shadowRoot!.querySelector<HTMLElement>(".body")!;
     const tall = [tableAt("t5", "z1", 2, 5), tableAt("t6", "z1", 2, 5, 40)];
     const squarish = [tableAt("t5", "z1", 2), tableAt("t6", "z1", 14, 8, 20)];
     const wideRow = [2, 14, 26].map((x, at) => tableAt(`t${at + 5}`, "z1", x, 6));
@@ -358,7 +358,7 @@ describe("All zones on a phone: the Map page", () => {
     });
   });
 
-  describe("held sideways, its blocks side by side", () => {
+  describe("its blocks side by side when held sideways, one to a row upright", () => {
     const sizes = [
       [667, 375],
       [780, 360],
@@ -382,7 +382,7 @@ describe("All zones on a phone: the Map page", () => {
       tables: kinds.flatMap((kind, at) => kind(`z${at + 1}`)),
     });
     const drawnPieces = (el: TillFloorScreen) =>
-      [...root(el).querySelectorAll(".overview-stack > :not(.overview-name-line)")].map(
+      [...root(el).querySelectorAll(".overview-stack > :not(.overview-name-probe)")].map(
         (piece) => ({
           name:
             piece
@@ -479,6 +479,17 @@ describe("All zones on a phone: the Map page", () => {
         await expectStill(el);
       });
 
+      it("keeps a full row for a room with no placed tables, between blocks", async () => {
+        const bare = (zoneId: string) => [unplaced(`a${zoneId}`, zoneId)];
+        const el = await mount(rooms([block, bare, block, block]), width, height);
+        expect([smallMap(el, "z2"), isBlock(el, "z2")]).toEqual([null, false]);
+        expect(["z1", "z3", "z4"].map((id) => isBlock(el, id))).toEqual([true, true, true]);
+        expect(rows(el)).toEqual([["till-floor-key"], ["z1"], ["z2"], ["z3", "z4"]]);
+        const stack = root(el).querySelector(".overview-stack")!.getBoundingClientRect();
+        expect(card(el, "z2").getBoundingClientRect().width).toBeCloseTo(stack.width, 1);
+        await expectStill(el);
+      });
+
       it("decides each room from a whole row's width, however narrow the first block is", async () => {
         const el = await mount(rooms([block, block, block, map]), width, height);
         expect(card(el, "z1").getBoundingClientRect().width).toBeLessThan(260);
@@ -495,27 +506,29 @@ describe("All zones on a phone: the Map page", () => {
       });
 
       it("limits a map's height by one line of a name, however the first block's name wraps", async () => {
-        const page = (zoneId: string) => [
+        const pageTall = (zoneId: string) => [
           tableAt(`a${zoneId}`, zoneId, 2),
           tableAt(`b${zoneId}`, zoneId, 14, 8, 16),
         ];
         const long = "The covered terrace beside the old harbour wall and the lighthouse";
-        const el = await mount(rooms([block, block, block, page], long), width, height);
+        const el = await mount(rooms([block, block, block, pageTall], long), width, height);
         expect(drawnLines(nameButton(el, "z1")!.querySelector("span")!).length).toBeGreaterThan(1);
-        const body = el.closest("till-shell")!.shadowRoot!.querySelector(".body")!;
         expect(isBlock(el, "z4")).toBe(false);
         expect(
-          Math.abs(card(el, "z4").getBoundingClientRect().height - body.clientHeight),
+          Math.abs(card(el, "z4").getBoundingClientRect().height - body(el).clientHeight),
         ).toBeLessThan(0.05);
         await expectStill(el);
       });
 
-      it("turns maps into blocks as the phone turns, and back", async () => {
+      it.each([
+        ["phone turns", height, width],
+        ["page gets shorter", width, 900],
+      ])("turns maps into blocks as the %s, and back", async (_, uprightWidth, uprightHeight) => {
         const tall = (zoneId: string) => [
           tableAt(`a${zoneId}`, zoneId, 2, 5),
-          tableAt(`b${zoneId}`, zoneId, 2, 5, 40),
+          tableAt(`b${zoneId}`, zoneId, 2, 5, 28),
         ];
-        const el = await mount(rooms([tall, tall, tall]), width, 900);
+        const el = await mount(rooms([tall, tall, tall]), uprightWidth, uprightHeight);
         const upright = [["till-floor-key"], ["z1"], ["z2"], ["z3"]];
         const areBlocks = () => ["z1", "z2", "z3"].map((id) => isBlock(el, id));
         expect([rows(el), areBlocks()]).toEqual([upright, [false, false, false]]);
@@ -529,7 +542,7 @@ describe("All zones on a phone: the Map page", () => {
           [true, true, true],
         ]);
         await expectStill(el);
-        await page.viewport(width, 900);
+        await page.viewport(uprightWidth, uprightHeight);
         await settle(el);
         expect([rows(el), areBlocks(), heights()]).toEqual([
           upright,
@@ -568,9 +581,20 @@ describe("All zones on a phone: the Map page", () => {
       });
     });
 
-    it("never puts four to a row, at the widest this floor gets", async () => {
+    it("puts three to a row in a 799 px window with the usual page padding", async () => {
       const el = await mount(rooms([block, block, block, block, block]), 799, 375);
       expect(rows(el)).toEqual([["till-floor-key"], ["z1", "z2", "z3"], ["z4", "z5"]]);
+    });
+
+    it("never puts four to a row on a page with room for four", async () => {
+      // As the page's own phone rule does here under a 20 px browser default font.
+      document.body.style.setProperty("--wt-page-padding", "var(--wt-space-2)");
+      onTestFinished(() => void document.body.style.removeProperty("--wt-page-padding"));
+      const el = await mount(rooms([block, block, block, block, block]), 799, 430);
+      const stack = root(el).querySelector(".overview-stack")!.getBoundingClientRect();
+      expect(stack.width).toBeGreaterThanOrEqual(752);
+      expect(rows(el)).toEqual([["till-floor-key"], ["z1", "z2", "z3"], ["z4", "z5"]]);
+      await expectStill(el);
     });
 
     it("puts two to a row where a third would be too narrow", async () => {
@@ -718,14 +742,14 @@ describe("All zones on a phone: the Map page", () => {
     const classic = new CSSStyleSheet();
     classic.replaceSync(`.body::-webkit-scrollbar { width: ${CLASSIC_SCROLLBAR}px; }`);
     shell.adoptedStyleSheets = [...shell.adoptedStyleSheets, classic];
-    return shell.querySelector<HTMLElement>(".body")!;
+    return body(el);
   }
 
   it("keeps a classic scrollbar's room free on the Map alone", async () => {
     adoptInDocument(floorToastStyles.styleSheet!);
     const el = await mount();
-    const body = giveClassicScrollbar(el);
-    const kept = () => body.offsetWidth - body.clientWidth;
+    const scroller = giveClassicScrollbar(el);
+    const kept = () => scroller.offsetWidth - scroller.clientWidth;
     expect(kept()).toBe(15);
     await press(el);
     expect(kept()).toBe(0);
@@ -738,11 +762,11 @@ describe("All zones on a phone: the Map page", () => {
 
   /** Headless Chromium hides a scrollbar and gives it no room unless a gutter is kept: this border
    * takes what is missing. */
-  function drawStandInScrollbar(body: HTMLElement): void {
-    body.style.borderInlineEnd = "";
-    const kept = body.offsetWidth - body.clientWidth;
-    if (body.scrollHeight > body.clientHeight)
-      body.style.borderInlineEnd = `${CLASSIC_SCROLLBAR - kept}px solid transparent`;
+  function drawStandInScrollbar(scroller: HTMLElement): void {
+    scroller.style.borderInlineEnd = "";
+    const kept = scroller.offsetWidth - scroller.clientWidth;
+    if (scroller.scrollHeight > scroller.clientHeight)
+      scroller.style.borderInlineEnd = `${CLASSIC_SCROLLBAR - kept}px solid transparent`;
   }
 
   it("never turns a map into a block and back as a classic scrollbar comes and goes", async () => {
@@ -752,7 +776,7 @@ describe("All zones on a phone: the Map page", () => {
     const keepRoom = adoptInDocument(noRoomKept);
     const atCutoff = [tableAt("t2", "z2", 2, 6), tableAt("t3", "z2", 36, 6, 30)];
     const el = await mount({ zones: [zones[1]!], tables: atCutoff }, 390, 470);
-    const body = giveClassicScrollbar(el);
+    const scroller = giveClassicScrollbar(el);
     const cardWidth = () => nameButton(el, "z2")!.getBoundingClientRect().width;
     const isMapAt = (width: number) =>
       fitSmallMap(
@@ -762,12 +786,12 @@ describe("All zones on a phone: the Map page", () => {
     expect(isMapAt(cardWidth())).toBe(true);
     expect(isMapAt(cardWidth() - CLASSIC_SCROLLBAR)).toBe(false);
     expect(isBlock(el, "z2"), "the page is tall enough for the map").toBe(false);
-    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
 
     const changes = async () => {
       let [count, before] = [0, isBlock(el, "z2")];
       for (let frame = 0; frame < 24; frame += 1) {
-        drawStandInScrollbar(body);
+        drawStandInScrollbar(scroller);
         await new Promise(requestAnimationFrame);
         const block = isBlock(el, "z2");
         if (block !== before) count += 1;

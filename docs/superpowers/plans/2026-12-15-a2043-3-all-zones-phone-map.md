@@ -3,7 +3,7 @@
 Backlog `docs/backlog/till.md` A2043, Zones. Drawings: `~/waitron-campaign-shared/mockups/2026-12-14-all-zones-phone-map/`
 (`z1`–`z4`, `compare/01-all-zones-map.png`). Code read on `origin/main` ea9eeafb8e (14 Dec). Design approved by the owner on 15 December 2026 (answers below).
 
-**16 December 2026, the owner, to the pictures of a phone held sideways (one block to a row):** "we can fit in 2-3 blocks in each row". Built: sideways, blocks share a row, as many as fit and three at most.
+**16 December 2026, the owner, to the pictures of a phone held sideways (one block to a row):** "we can fit in 2-3 blocks in each row". Built: sideways, blocks share a row, as many as fit and three at most. Recorded by the watcher in lane B's `questions.md`, "WATCHER 2026-12-16 09:50". A block can now be narrower than a map, so the maps' width is no longer read from the first card's name button (Build, point 3) but from the page's column. Sideways, the name's height is one line, not the first room's name (Sizes).
 
 ## Reuse search
 

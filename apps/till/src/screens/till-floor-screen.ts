@@ -254,7 +254,7 @@ export class TillFloorScreen extends LitElement {
       const page = floorScroller(this);
       // Sideways, how far the first name wraps depends on whether its room is a block: one line.
       const name = this.#sideways.matches
-        ? ".overview-name-line"
+        ? ".overview-name-probe"
         : ".overview-stack [data-floor-overview-zone] > span";
       return page ? [page, this.shadowRoot!.querySelector(name)!] : [];
     },

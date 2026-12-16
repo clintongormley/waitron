@@ -746,7 +746,10 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   list".** It opens on Map the first time, then on the device's last choice. A tap on a small map opens
   that area. An area whose smallest table would be drawn under 44 px is a block filled in its most
   urgent alert's colour. A small map is kept short enough for the page to show it under the first
-  area's name, so a phone held sideways shows more blocks (design reviewer, 16 December, not an owner decision).
+  area's name, so more areas are blocks on a phone held sideways (design reviewer, 16 December, not an
+  owner decision). Sideways, that name counts as one line (the build's choice), and blocks next to each other share a
+  row, three at most (owner, 2026-12-16: "we can fit in 2-3 blocks in each row"), each at least 176 px
+  wide (the build's figure, not the owner's).
   [Plan](../superpowers/plans/2026-12-15-a2043-3-all-zones-phone-map.md).
 
 - **Discard and Back together (watcher, 13 December 2026).** In Chromium, pressing Back in the same

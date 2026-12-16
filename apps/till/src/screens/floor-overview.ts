@@ -87,8 +87,8 @@ export function smallMapRoom(host: Element, pageHeight: number, nameHeight: numb
 }
 
 /** All zones' Map on a phone: one card under another, each area too cramped for a map `mapWidth`
- * wide, and no taller than `mapRoom`, a block. Held sideways, blocks share a row. Until that width
- * is known, a card shows only its name and its dot. */
+ * wide, and no taller than `mapRoom`, a block. Held sideways, blocks next to each other share a row.
+ * Until that width is known, a card shows only its name and its dot. */
 export function floorOverviewMap(
   rooms: readonly OverviewRoom[],
   marks: ReadonlyMap<string, ZoneJob>,
@@ -101,7 +101,7 @@ export function floorOverviewMap(
   mapRoom: number,
 ): TemplateResult {
   return html`<div class="overview-stack">
-    <div class="overview-name-line" aria-hidden="true"></div>
+    <div class="overview-name-probe" aria-hidden="true"></div>
     ${transfers}
     <till-floor-key></till-floor-key>
     ${repeat(
@@ -249,7 +249,7 @@ export const floorOverviewStyles = css`
     padding: var(--wt-space-3);
   }
   :is(.overview-room, .floor-counter-card) > button,
-  .overview-name-line {
+  .overview-name-probe {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     font-weight: var(--wt-font-weight-bold);
   }
@@ -311,7 +311,7 @@ export const floorOverviewStyles = css`
     padding-block: var(--wt-space-3);
   }
   /* One line of a card's name, for measuring: it takes no room and paints nothing. */
-  .overview-name-line {
+  .overview-name-probe {
     position: absolute;
     block-size: 1lh;
   }
@@ -388,9 +388,8 @@ export const floorOverviewStyles = css`
       display: flex;
       justify-content: flex-end;
     }
-    /* This floor is under 800 px wide, so a fourth block never fits. */
     .overview-stack > [data-overview-block] {
-      flex: 1 1 calc(4 * var(--wt-tap-min));
+      flex: 1 1 max(4 * var(--wt-tap-min), (100% - 2 * var(--wt-space-4)) / 3);
     }
   }
   .overview-room wt-floor-map::part(name),

@@ -3110,21 +3110,21 @@ anywhere on it calls `select` with the area's key:
 - Its name and dot alone, when no table is placed, or until `mapWidth` is known.
 
 Each piece has a row to itself, except on a phone held sideways (`LANDSCAPE_PHONE`). There, blocks next
-to each other in zone order share a row: as many as fit at 176 px or wider, which is three at most on
-this floor, and they fill the row between them. Blocks in one row are equally tall, and a long name
+to each other in zone order share a row: as many as fit at 176 px or wider, three at most, and they
+fill the row between them. Blocks in one row are equally tall, and a long name
 wraps. A map, a name alone, the Key, the transfers and the counter cards keep their own row, and no
 block moves ahead of one.
 
 `mapWidth` is the width every small map has. `smallMapWidth(host, stackWidth)` works it out: the width of
 `.overview-stack` less a card's padding and border. Never measure a card for it: a block that shares a
-row is narrower, and other rooms would lose their maps. `mapRoom` is
+row is narrower, and other rooms could lose their maps. `mapRoom` is
 the tallest a map may be. `smallMapRoom(host, pageHeight, nameHeight)` works it out: the page's height
 less the name, the gap under it and the card's padding and border, so that a card just fits the page.
 The page is the till shell's scrolling body. Its height does not change with what the floor draws, so
 neither the "Can't reach the box" notice, a waiting transfer nor a map becoming a block changes
 `mapRoom`. A staff notice does take height from the page, because the shell draws it above the body.
-The name's height is the first card's, or sideways one line (`.overview-name-line`), because there the
-first name wraps more once its room is a block. So a card whose name takes more lines can be taller
+The name's height is the first card's, or sideways one line (`.overview-name-probe`), because there the
+first name can wrap more once its room is a block. So a card whose name takes more lines can be taller
 than the page. The floor screen measures all three with `FirstWidth`
 (`apps/till/src/widgets/first-width.ts`). Outside a till shell there is no page to measure, and
 `mapRoom` has no limit.
