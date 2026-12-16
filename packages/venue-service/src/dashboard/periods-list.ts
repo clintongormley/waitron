@@ -301,6 +301,7 @@ export class PeriodsList extends LitElement {
     const painted = this.painted?.get(row.id);
     if (!painted) return nothing;
     if (painted.seasons.length || painted.specialDays.length) return "—";
+    if (this.paintedInError) return nothing;
     const season = this.currentSeason();
     return html`<span part="muted">${t("period.no_hours")}</span>${
         !this.readOnly && season
@@ -316,7 +317,7 @@ export class PeriodsList extends LitElement {
     const painted = this.painted?.get(row.id);
     if (!painted) return nothing;
     if (!painted.seasons.length && !painted.specialDays.length)
-      return phone
+      return phone || this.paintedInError
         ? nothing
         : html`<span part="not-painted muted">${t("period.not_painted")}</span>`;
     const { tints } = this.lookup();
@@ -423,7 +424,7 @@ export class PeriodsList extends LitElement {
   };
   #renderFailure(failure: ReturnType<typeof readFailure> | undefined) {
     if (!failure) return nothing;
-    return html`<div class="read-notice">
+    return html`<div class="read-notice" data-test="read-error">
       ${firstReadNotice(
         failure.unreachable ? "unreachable" : { failed: failure.message },
         readStateCopy(currentLocale()),
@@ -439,11 +440,14 @@ export class PeriodsList extends LitElement {
       slot,
     );
   }
+  #saysNoPeriods(department: Department) {
+    return department.periods.length === 0 && !this.readError;
+  }
   private phoneRow(row: PeriodRow) {
     if (row.kind === "department") {
       return {
         title: html`${row.name}${this.closedMark(row)}`,
-        detail: row.periods.length ? nothing : t("period.no_periods"),
+        detail: this.#saysNoPeriods(row) ? t("period.no_periods") : nothing,
       };
     }
     const hours = this.hoursCell(row, true);
@@ -496,9 +500,9 @@ export class PeriodsList extends LitElement {
         cell: (row) => {
           if (row.kind === "department")
             return html`${row.name}${this.closedMark(row)}${
-              row.periods.length
-                ? nothing
-                : html`<span part="no-periods">${t("period.no_periods")}</span>`
+              this.#saysNoPeriods(row)
+                ? html`<span part="no-periods">${t("period.no_periods")}</span>`
+                : nothing
             }`;
           return html`${this.swatch(row)}<span part=${row.running ? "name running-name" : "name"}
               >${row.name}</span

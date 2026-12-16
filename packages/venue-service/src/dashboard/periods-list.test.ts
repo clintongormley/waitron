@@ -864,6 +864,7 @@ it("shows one panel when where periods are painted cannot be read, and Try again
     .poll(() => failedWords(el))
     .toEqual(["Where periods are painted could not be loaded."]);
   expect(failedPanels(el)[0]!.getRootNode()).toBe(el.shadowRoot);
+  expect(failedPanels(el)[0]!.closest("[data-test=read-error]")).not.toBeNull();
   expect(grid.readError).toBeUndefined();
   tryAgain(el).click();
   await expect.poll(() => failedWords(el)).toEqual([]);
@@ -1201,6 +1202,69 @@ it("with no departments, a failed periods read replaces the empty sentence with 
   await expect.poll(sentence).not.toBeNull();
   expect(failedWords(el)).toEqual([]);
 });
+
+it.each([1280, 390])(
+  "at %i px, says nothing is there only while the read that would show it is working",
+  async (width) => {
+    await page.viewport(width, 900);
+    const down = { periods: false, painted: false };
+    const el = await mount(
+      answering(
+        () => {
+          if (down.periods) throw new Error("down");
+          const read = withWinterHours();
+          read.departments[2]!.periods = [];
+          return read;
+        },
+        () => {
+          if (down.painted) throw new Error("down");
+          return paintedIn();
+        },
+      ),
+    );
+    const grid = await loaded(el);
+    const phone = width === 390;
+    await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(phone);
+    const shown = () =>
+      grid.shadowRoot!.querySelector<HTMLElement>("tbody")!.innerText.replace(/\s+/g, " ");
+    const absences = () =>
+      ["No periods", "No hours yet.", "Set hours", "Nowhere yet"].filter((words) =>
+        shown().includes(words),
+      );
+    const forPeriods = ["No periods"];
+    const forPainted = ["No hours yet.", "Set hours", ...(phone ? [] : ["Nowhere yet"])];
+    const readThings = () => {
+      for (const words of ["Restaurant", "Lunch", "Christmas set menu", "Bar", "Lunch menu"])
+        expect(shown()).toContain(words);
+      for (const words of ["20:00–00:30", "Summer", "Winter", "Company dinners"])
+        expect(shown()).toContain(words);
+      expect(grid.shadowRoot!.querySelectorAll("wt-row-actions")).toHaveLength(2);
+    };
+    await expect.poll(absences).toEqual([...forPeriods, ...forPainted]);
+    readThings();
+
+    down.periods = true;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await expect.poll(absences).toEqual(forPainted);
+    readThings();
+
+    down.periods = false;
+    down.painted = true;
+    el.api.rereadWatches();
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["Where periods are painted could not be loaded."]);
+    await expect.poll(absences).toEqual(forPeriods);
+    readThings();
+
+    down.painted = false;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual([]);
+    await expect.poll(absences).toEqual([...forPeriods, ...forPainted]);
+    readThings();
+  },
+);
 
 it("with no departments, another failed read shows its panel above the empty sentence", async () => {
   const data = model();
