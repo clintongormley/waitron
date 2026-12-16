@@ -509,8 +509,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   keep the quantity inline after the name"); invoices keep their quantity column ("for invoices we
   can keep the quantity column"), A4 pages and the full invoice's table on paper and on screen; the
   kitchen cards keep the amount first in its own column ("yes": cooks read the count first). Kitchen
-  paper following the kitchen cards, and Dashboard screens following the till, are my reading, not
-  asked. Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
+  paper keeps the amount first like the kitchen cards, and Dashboard screens follow the till (owner,
+  asked afterwards: "y and y"). Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
   lane P rewrites it from the PR's `Design rule change:` line. (2) A sent dish's sheet names who sent
   it in its grey line, "€19.50 · Sent 21:16 · David" (owner: "would also be useful"; the order list
   stays as it is: "agreed"). The words exist: `sentByText` in `apps/till/src/widgets/sent-dish-sheet.ts`
