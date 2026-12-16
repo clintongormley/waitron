@@ -879,7 +879,8 @@ file alone is in `docs/superpowers/specs/`.
   shows one panel, and its Try again repeats every failed read; a list that fails for its own reason
   keeps its own panel. On a page whose sections read separately (Backups, Box status, Handover
   intervals, Check card payments), that one panel sits at the top of the page under its heading (on Handover intervals,
-  above the first table), even when only one section could not reach the box; a section that fails for its own reason keeps its panel where its content would be. A
+  above the first table), even when only one section could not reach the box; a section that fails for its own reason keeps its panel where its content would be. On Box status the
+  one panel speaks only when two or more of its three reads cannot reach the box (see Box status). A
   table that keeps its rows after a failed load keeps its page buttons under the greyed rows, clear
   of the panel. On Handover intervals, a list with no rows that the page's panel speaks for draws no
   table at all; a list with rows keeps them and its page buttons. On Check card payments, a list that
