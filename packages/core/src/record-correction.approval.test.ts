@@ -389,7 +389,7 @@ it.each([
   ["pending", 605],
   ["completed", 604],
 ] as const)(
-  "a waiter can correct only the completed refund of this advance on an open request (%s, %i)",
+  "checks the waiter’s €6.05 advance correction against the refund (%s, %i cents)",
   async (state, appliedAmount) => {
     const saleId = input.correctsSaleId;
     const workingOrderId = (

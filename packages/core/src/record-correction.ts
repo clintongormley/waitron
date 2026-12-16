@@ -158,7 +158,7 @@ export interface RecordCorrectionInput {
    * `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
    * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
    * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` requires the exact
-   * completed refund of the named advance payment (otherwise `no_advance_refund`).
+   * completed refund of the named advance payment on an open request.
    * Its authorizer needs no separate `sale.rectify` permission. */
   authz:
     | AuthzInput
@@ -454,7 +454,7 @@ export async function recordCorrection(
     if (line.advanceRole !== "deduction" || line.correctsLineId != null) continue;
     if (!partial || !line.deductsSaleId)
       throw new AppError("sale.correction_breakdown_invalid", {});
-    // A correction by differences cancels the advance's filed figures exactly. Pricing
+    // A correction by differences matches the corrected advance's filed figures. Pricing
     // the remaining gross afresh can move a cent between base and VAT.
     const { sale, corrections } = await readStored(
       tx,
