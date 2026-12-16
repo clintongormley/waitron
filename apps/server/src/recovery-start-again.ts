@@ -113,7 +113,7 @@ export function renderStartAgainSection(input: {
         ? `<p id="start-again-message">${escapeHtml(bottomMessage)}</p>\n`
         : `${formLine(bottomMessage, "start-again-message")}\n`;
   if (message?.kind === "moved") return `${bottom}${list}`;
-  if (!secure) return `${list}<p>${escapeHtml(text.insecureForm)}</p>\n${bottom}`;
+  if (!secure) return `${list}${bottom || `<p>${escapeHtml(text.insecureForm)}</p>\n`}`;
 
   const passwordError =
     message?.kind === "passwordMissing"

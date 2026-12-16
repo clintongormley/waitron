@@ -137,15 +137,14 @@ describe("renderStartAgainSection", () => {
     expect(secure).not.toContain(escapeHtml(START_AGAIN_PAGE_WORDS["en-GB"].insecureForm));
   });
 
-  it("with secure: false, draws the bottom message under the insecure-form text, and still no password box", () => {
+  it("with secure: false, draws a refusal's red line in place of the insecure-form text, and still no password box", () => {
     for (const locale of LANGS) {
       const text = START_AGAIN_PAGE_WORDS[locale];
       const html = render({ locale, secure: false, message: { kind: "insecure" } });
       const message = formLine(text.insecure, "start-again-message");
       expect(html, locale).toContain(message);
-      expect(html.indexOf(message), locale).toBeGreaterThan(
-        html.indexOf(escapeHtml(text.insecureForm)),
-      );
+      expect(html, locale).not.toContain(escapeHtml(text.insecureForm));
+      expect(html.indexOf(message), locale).toBeGreaterThan(html.indexOf("</ul>"));
       expect(html, locale).not.toMatch(/<input\b/);
       expect(html, locale).not.toMatch(/<form\b/);
     }
