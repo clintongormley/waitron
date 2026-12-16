@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { StationThresholds } from "@waitron/shared";
 import {
@@ -431,9 +431,9 @@ describe.each(["light", "dark"] as const)(
 );
 
 describe.each(["light", "dark"] as const)(
-  "till-station-screen device mode stacked a11y (%s theme)",
+  "till-station-screen device mode station tabs a11y (%s theme)",
   (theme) => {
-    it("has no violations with two stations stacked and one no longer available between them", async () => {
+    it("has no violations with two station tabs and an unavailable station warning", async () => {
       const api = deviceStubApi({
         getDeviceStationScreen: vi.fn().mockResolvedValue({
           stations: [
@@ -479,7 +479,13 @@ describe.each(["light", "dark"] as const)(
         theme,
       );
       await flush(el);
-      expect(el.shadowRoot!.querySelectorAll("[data-device-station]")).toHaveLength(3);
+      expect(el.shadowRoot!.querySelector("wt-tabs")?.items.map(({ key }) => key)).toEqual([
+        "st-1",
+        "st-2",
+      ]);
+      expect(
+        el.shadowRoot!.querySelector("[data-station-unavailable]")?.textContent?.trim(),
+      ).toContain("Deli");
       await expectNoA11yViolations(host);
     });
 
@@ -522,9 +528,14 @@ describe.each(["light", "dark"] as const)(
         theme,
       );
       await flush(el);
-      const deli = el.shadowRoot!.querySelector('[data-device-station="st-deli"]')!;
-      expect(deli.querySelector("[data-station-unavailable]")).not.toBeNull();
-      expect(deli.querySelector("till-station-queue")).not.toBeNull();
+      el.shadowRoot!.querySelector("wt-tabs")!
+        .shadowRoot!.querySelector<HTMLButtonElement>('[role="tab"][data-key="st-deli"]')!
+        .click();
+      await flush(el);
+      expect(
+        el.shadowRoot!.querySelector("[data-station-unavailable]")?.textContent?.trim(),
+      ).toContain("Deli");
+      expect(el.shadowRoot!.querySelector("till-station-queue")?.stationId).toBe("st-deli");
       await expectNoA11yViolations(host);
     });
 
@@ -594,14 +605,15 @@ describe.each(["light", "dark"] as const)(
       });
 
     it("has no violations on the merged board with its station labels and the lines above it", async () => {
+      const key = "waitron.stationScreenView.station-merged-a11y";
+      localStorage.setItem(key, "merged");
+      onTestFinished(() => localStorage.removeItem(key));
       const { el, host } = await mountWidget<TillStationScreen>(
         "till-station-screen",
-        { api: threeStations(), deviceMode: true },
+        { api: threeStations(), deviceMode: true, deviceId: "station-merged-a11y" },
         theme,
       );
       await flush(el);
-      el.shadowRoot!.querySelector<HTMLElement>("[data-merge-toggle]")!.click();
-      await el.updateComplete;
       const queue = el.shadowRoot!.querySelector("till-station-queue")!;
       await queue.updateComplete;
       expect(el.shadowRoot!.querySelectorAll("till-station-queue")).toHaveLength(1);

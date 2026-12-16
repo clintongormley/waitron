@@ -208,3 +208,18 @@ export function lateCards(cards: readonly KitchenCard[], now: number): number {
     );
   }).length;
 }
+
+/** The strongest warning on a station's cards with work left to do. */
+export function stationWarning(
+  cards: readonly KitchenCard[],
+  now: number,
+): "overdue" | "forgotten" | undefined {
+  let warning: "overdue" | undefined;
+  for (const card of cards) {
+    if (card.since === null || headingStage(card) === undefined) continue;
+    const band = classifyBand(card.since, now, card.orders[0]!.thresholds);
+    if (band === "forgotten") return band;
+    if (band === "overdue") warning = band;
+  }
+  return warning;
+}

@@ -6,10 +6,11 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing } f
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import type { KitchenHeaderControls } from "../widgets/kitchen-device-header.js";
 import {
+  stationIds,
   StationScreenSettings,
   type StationChoice,
-  type StationRole,
 } from "../state/station-screen-settings.js";
+import { stationTabsStyles } from "../widgets/station-tabs.js";
 import {
   kitchenStationSettings,
   kitchenStationSettingsStyles,
@@ -54,8 +55,6 @@ import type { BillEditExpected } from "../api/order-types.js";
 import {
   drawnDeviceStationBoards,
   renderStationDevice,
-  rememberedMerged,
-  rememberMerged,
   renderStationPicker,
   renderStationStatus,
   renderStationUnavailable,
@@ -113,6 +112,14 @@ export class TillStationScreen extends LitElement {
     super();
     new TickingClock(this, REFRESH_MS, undefined, { onTick: () => void this.#refresh() });
   }
+  readonly #tabClock = new TickingClock(
+    this,
+    20_000,
+    () =>
+      this.deviceMode &&
+      this.#stationSettings.layout === "tabs" &&
+      this.#controlledStations().length > 1,
+  );
 
   static override styles = [
     baseStyles,
@@ -122,6 +129,7 @@ export class TillStationScreen extends LitElement {
     kitchenHelpStyles,
     tillStationScreenStyles,
     kitchenStationSettingsStyles,
+    stationTabsStyles,
   ];
 
   @property({ attribute: false }) api!: TillApi;
@@ -134,11 +142,8 @@ export class TillStationScreen extends LitElement {
   /** The screen the app already probed at cold boot, adopted ONCE so the mount does not read it again. */
   @property({ attribute: false }) initialDeviceStation?: DeviceStationScreen;
   @property({ attribute: false }) deviceHeader?: KitchenHeaderControls;
-  /** Keys the remembered stacked-or-merged choice, so each kitchen display keeps its own. */
   @property({ attribute: false }) deviceId?: string;
-  /** Names the venue in the device's stored column layouts; without it they last as long as the screen. */
   @property({ attribute: false }) serverOrigin?: string;
-  /** Mounted inside a card host, which supplies the header; the out-of-date banner stays. */
   @property({ type: Boolean }) embedded = false;
   @property({ attribute: false }) backKey: "station.back" | "action.back_to_floor" | "action.back" =
     "station.back";
@@ -151,22 +156,17 @@ export class TillStationScreen extends LitElement {
   #choiceRequest = 0;
   #appliedChoice = 0;
   #chosenIds: ReadonlySet<string> = new Set();
-  /** Every station, chosen or not, so a closed station names where its dishes go. */
+  // A closed station may send dishes to one outside the displayed choices.
   @state() private allStations: Station[] = [];
   @state() private activeStationId?: string;
   @state() private groups: StationQueueGroup[] = [];
   @state() private printersDown: StationPrinterDown[] = [];
   @state() private notices: KitchenNotice[] = [];
   @state() private deviceStations: DeviceStationScreen["stations"] = [];
-  @state() private merged = false;
   @state() private choices?: StationChoice[];
   @state() private settingsOpener?: HTMLElement;
   #canControl = false;
   readonly #stationSettings = new StationScreenSettings();
-  /**
-   * UNLIKE the advance/collect levers, a failed reprint is not swallowed: it changes no order state,
-   * so a reload reconciles nothing and a silent failure would leave the operator no feedback.
-   */
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
   @state() private bumpErrorCode?: string;
@@ -228,7 +228,8 @@ export class TillStationScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("deviceId")) this.merged = rememberedMerged(this.deviceId);
+    if (changed.has("deviceId") || changed.has("serverOrigin"))
+      this.#stationSettings.restoreView(this.deviceId, this.#columnScope(undefined));
     const scopeKeys = ["api", "deviceMode", "deviceId"] as const;
     if (scopeKeys.some((key) => changed.has(key) && changed.get(key) !== undefined)) {
       this.#moveGeneration++;
@@ -242,7 +243,8 @@ export class TillStationScreen extends LitElement {
 
   #drawnBoards(): (string | undefined)[] {
     if (!this.deviceMode) return this.stations.length > 0 ? [this.activeStationId] : [];
-    return drawnDeviceStationBoards(this.#controlledStations(), this.merged);
+    const { layout, selectedTab } = this.#stationSettings;
+    return drawnDeviceStationBoards(this.#controlledStations(), layout, selectedTab);
   }
 
   readonly #layouts = new KitchenColumnLayouts(
@@ -301,13 +303,9 @@ export class TillStationScreen extends LitElement {
     ></till-kitchen-columns-dialog>`;
   }
 
-  #toggleMerged(): void {
-    this.merged = !this.merged;
-    rememberMerged(this.deviceId, this.merged);
-  }
-
   override connectedCallback(): void {
     this.#refreshLifetime = new AbortController();
+    this.#stationSettings.restoreView(this.deviceId, this.#columnScope(undefined));
     super.connectedCallback();
     if (this.deviceMode) {
       void this.#loadDevice();
@@ -448,16 +446,11 @@ export class TillStationScreen extends LitElement {
   }
 
   #readDeviceStation(signal: AbortSignal | undefined): Promise<DeviceStationScreen> {
-    const choices = this.choices;
-    if (choices === undefined && signal === undefined) return this.api.getDeviceStationScreen();
+    if (this.choices === undefined && signal === undefined)
+      return this.api.getDeviceStationScreen();
     return this.api.getDeviceStationScreen({
       signal,
-      ...(choices === undefined
-        ? {}
-        : {
-            control: this.#stationIds("control"),
-            watch: this.#stationIds("watch"),
-          }),
+      ...this.#stationSettings.readFilters(this.choices),
     });
   }
 
@@ -658,6 +651,7 @@ export class TillStationScreen extends LitElement {
     try {
       await this.api.reprintOrder(orderId);
     } catch (error) {
+      // Reprinting changes no order state, so a refresh cannot show the failure.
       this.reprintErrorCode = (error as { code?: string }).code ?? "server.internal";
     }
   }
@@ -834,6 +828,12 @@ export class TillStationScreen extends LitElement {
             anchor: this.settingsOpener,
             choices: this.choices,
             canControl: this.#canControl,
+            layout: this.#stationSettings.layout,
+            chooseLayout: (layout) => {
+              this.#stationSettings.chooseLayout(this.deviceId, layout);
+              this.requestUpdate();
+              void this.#refresh();
+            },
             close: () => {
               this.settingsOpener = undefined;
             },
@@ -849,7 +849,7 @@ export class TillStationScreen extends LitElement {
   #renderOperator(): TemplateResult {
     return this.#renderQueueSurface({
       showBack: true,
-      body: html`${this.#renderStatus(false)}${
+      body: html`${this.#renderStatus()}${
         this.stationScreenGone
           ? html`<p class="unavailable" role="status" data-unavailable>
               ${kitchenScreenNoticeText({ kind: "unavailable", screen: "station" })}
@@ -867,12 +867,6 @@ export class TillStationScreen extends LitElement {
               : emptyReadMessage(t("station.no_stations"))
       }`,
     });
-  }
-
-  #stationIds(role: StationRole): string[] {
-    return (
-      this.choices?.filter((choice) => choice.role === role).map(({ station }) => station.id) ?? []
-    );
   }
 
   #resolveStationChoices(): boolean {
@@ -895,12 +889,18 @@ export class TillStationScreen extends LitElement {
     const view = renderStationDevice({
       choices: this.choices,
       controlled: this.#controlledStations(),
-      watched: this.#stationIds("watch"),
+      watched: stationIds(this.choices, "watch"),
       header: this.deviceHeader,
-      merged: this.merged,
+      layout: this.#stationSettings.layout,
+      selected: this.#stationSettings.selectedTab,
+      now: this.#tabClock.now,
+      select: (id) => {
+        this.#stationSettings.chooseTab(this.#columnScope(undefined), id);
+        this.requestUpdate();
+      },
       live: this.live,
       host: { ...this.#boardHost, api: this.api, reload: () => this.#reload() },
-      status: (showMerge) => this.#renderStatus(showMerge),
+      status: this.#renderStatus(),
       open: (opener) => {
         this.settingsOpener = opener;
       },
@@ -949,10 +949,8 @@ export class TillStationScreen extends LitElement {
     `;
   }
 
-  #renderStatus(showMerge: boolean): TemplateResult {
+  #renderStatus(): TemplateResult {
     return renderStationStatus({
-      toggleMerged: showMerge ? () => this.#toggleMerged() : undefined,
-      merged: this.merged,
       stale: this.stale,
       lastGoodAt: this.#lastGoodAt,
       bumpErrorCode: this.bumpErrorCode,

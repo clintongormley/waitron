@@ -4,7 +4,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { fill, t } from "../i18n/t.js";
 import { kitchenAllergyMarker } from "./kitchen-allergy-block.js";
-import { ageAccentClasses } from "./kitchen-board-parts.js";
+import { ageAccentClasses, forgottenFlashStyles } from "./kitchen-board-parts.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
 import { takeAwayMark, takeAwayMarkStyles } from "./take-away-mark.js";
 
@@ -156,21 +156,7 @@ export const kitchenCardStyles = [
       border-width: 3px;
     }
 
-    .ticket.age-forgotten.flash {
-      animation: age-forgotten-flash var(--wt-duration-pulse-fast) ease-in-out infinite;
-    }
-
-    @keyframes age-forgotten-flash {
-      50% {
-        border-color: var(--wt-color-danger-pulse-dim);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .ticket.age-forgotten.flash {
-        animation: none;
-      }
-    }
+    ${forgottenFlashStyles}
 
     .ticket-head {
       display: grid;

@@ -6,16 +6,11 @@ import { ContentLanguageController, type WtSegmentedControl } from "@waitron/ui"
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
-import {
-  classifyBand,
-  conjunctionList,
-  thousandthsToDecimal,
-  type StationColour,
-} from "@waitron/shared";
+import { classifyBand, conjunctionList, type StationColour } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
-import { dishLine, dishLineParts, quantityText } from "./dish-format.js";
+import { dishLine, dishLineParts, stationWorkLabel } from "./dish-format.js";
 import {
   type CourseSection,
   type KitchenCard,
@@ -216,6 +211,7 @@ export class TillStationQueue extends LitElement {
   @property({ attribute: false }) reducedMotion?: boolean;
   /** The device's layout, owned by the screen: a heading tap only asks, through `toggle-column`. */
   @property({ attribute: false }) columns: ColumnState = STATION_COLUMNS;
+  @property({ type: Boolean }) boardHeaderHidden = false;
   @property({ attribute: false }) deviceHeader?: KitchenHeaderBoard;
   @property({ attribute: false }) relatedStationColours?: ReadonlyMap<
     string,
@@ -397,12 +393,8 @@ export class TillStationQueue extends LitElement {
     const toMake = thousandthsToMake(cards);
     const late = this.deviceHeader ? 0 : lateCards(cards, this.#clockNow());
     if (toMake === 0 && late === 0) return "";
-    const dishes =
-      toMake === 1000
-        ? t("station.to_make_one")
-        : t("station.to_make").replace("{n}", quantityText(thousandthsToDecimal(toMake)));
     const lateWords = late === 0 ? "" : ` · ${t("station.late").replace("{n}", String(late))}`;
-    return dishes + lateWords;
+    return stationWorkLabel(toMake) + lateWords;
   }
 
   override render() {
@@ -411,26 +403,28 @@ export class TillStationQueue extends LitElement {
     const counts = this.#counts(cards);
     return html`<div class="width-probe"></div>
       ${
-        this.deviceHeader
-          ? kitchenDeviceHeader(
-              this.deviceHeader,
-              counts,
-              html`<slot name="station-action"></slot>`,
-            )
-          : html`<div class="board-head" data-board-head>
-              <slot name="lead"></slot
-              >${counts ? html`<p class="kitchen-counts" data-kitchen-counts>${counts}</p>` : nothing}<span
-                class="help-anchor help-inset columns-anchor"
-                ><wt-button
-                  data-columns-open
-                  variant="secondary"
-                  @click=${(event: Event) => this.#openColumns(event.currentTarget as HTMLElement)}
-                  >${t("station.columns")}</wt-button
-                >${helpBadge("help.kitchen.columns", t("station.columns"), {
-                  guide: "kitchen-service.kitchen-screen",
-                })}</span
-              >
-            </div>`
+        this.boardHeaderHidden
+          ? nothing
+          : this.deviceHeader
+            ? kitchenDeviceHeader(
+                this.deviceHeader,
+                counts,
+                html`<slot name="station-action"></slot>`,
+              )
+            : html`<div class="board-head" data-board-head>
+                <slot name="lead"></slot
+                >${counts ? html`<p class="kitchen-counts" data-kitchen-counts>${counts}</p>` : nothing}<span
+                  class="help-anchor help-inset columns-anchor"
+                  ><wt-button
+                    data-columns-open
+                    variant="secondary"
+                    @click=${(event: Event) => this.#openColumns(event.currentTarget as HTMLElement)}
+                    >${t("station.columns")}</wt-button
+                  >${helpBadge("help.kitchen.columns", t("station.columns"), {
+                    guide: "kitchen-service.kitchen-screen",
+                  })}</span
+                >
+              </div>`
       }
       <slot name="status"></slot>${this.#notices()}${
         this.groups.length === 0

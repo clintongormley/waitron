@@ -13,6 +13,10 @@ import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 export interface TabItem {
   key: string;
   label: string;
+  /** Decorative content goes in the leading-<key> slot. */
+  leading?: boolean;
+  detail?: string;
+  accessibleLabel?: string;
   /** Shows a warning triangle and a danger-coloured label. The tab is named "label, reason". */
   marked?: string;
   /** A help-mode badge after the tab's label; `label` is the badge's whole accessible name. */
@@ -39,6 +43,8 @@ export class WtTabs extends LitElement {
         min-width: 0;
         scroll-margin-block-start: 0;
         --wt-tabs-sticky-height: 0px;
+        --wt-tabs-weight: inherit;
+        --wt-tabs-selected-weight: var(--wt-font-weight-bold);
       }
       .tab-row {
         position: relative;
@@ -109,7 +115,26 @@ export class WtTabs extends LitElement {
         background: transparent;
         color: var(--wt-color-text-muted);
         font: inherit;
+        font-weight: var(--wt-tabs-weight, inherit);
         cursor: pointer;
+      }
+      .expanded-label {
+        display: inline-flex;
+        align-items: center;
+      }
+      .leading,
+      .detail {
+        display: inline-flex;
+        align-items: center;
+        vertical-align: middle;
+      }
+      .leading {
+        font-weight: var(--wt-font-weight-normal);
+      }
+      .detail {
+        margin-inline-start: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
+        font-weight: var(--wt-font-weight-normal);
       }
       button[data-has-help] {
         position: relative;
@@ -125,12 +150,12 @@ export class WtTabs extends LitElement {
         height: 0;
         overflow: hidden;
         visibility: hidden;
-        font-weight: var(--wt-font-weight-bold);
+        font-weight: var(--wt-tabs-selected-weight);
       }
       button[aria-selected="true"] {
         --underline-colour: var(--wt-color-primary);
         color: var(--wt-color-text);
-        font-weight: var(--wt-font-weight-bold);
+        font-weight: var(--wt-tabs-selected-weight);
       }
       button[aria-selected="true"]:not([data-has-help]) {
         border-bottom-color: var(--underline-colour);
@@ -357,6 +382,19 @@ export class WtTabs extends LitElement {
     const overflow = start && end ? "both" : start ? "start" : end ? "end" : undefined;
     if (overflow) this.dataset.overflow = overflow;
     else delete this.dataset.overflow;
+
+    const markers = this.querySelectorAll<HTMLElement>(':scope > [slot^="leading-"]');
+    if (!markers.length) return;
+    const bounds = bar.getBoundingClientRect();
+    const fade = parseFloat(style.getPropertyValue("--fade-width"));
+    const rtl = style.direction === "rtl";
+    for (const leading of markers) {
+      const box = leading.getBoundingClientRect();
+      if ((rtl ? end : start) && box.left < bounds.left + fade) leading.dataset.edge = "left";
+      else if ((rtl ? start : end) && box.right > bounds.right - fade)
+        leading.dataset.edge = "right";
+      else delete leading.dataset.edge;
+    }
   }
 
   #placeBadges(): void {
@@ -472,7 +510,7 @@ export class WtTabs extends LitElement {
                 role="tab"
                 part="tab"
                 class=${item.marked ? "marked" : ""}
-                aria-label=${item.marked ? `${item.label}, ${item.marked}` : nothing}
+                aria-label=${item.accessibleLabel ?? (item.marked ? `${item.label}, ${item.marked}` : nothing)}
                 data-key=${item.key}
                 ?data-has-help=${item.help !== undefined}
                 id=${`${this.#id}-tab-${index}`}
@@ -482,10 +520,20 @@ export class WtTabs extends LitElement {
                 @click=${(event: MouseEvent) => this.#select(event, item.key)}
                 @keydown=${(event: KeyboardEvent) => this.#keydown(event, index)}
               >
-                <span class="label"
-                  ><span class=${item.help ? "tab-label" : nothing}>${item.label}</span
-                  ><span class="bold-copy" aria-hidden="true">${item.label}</span></span
-                >${item.marked ? html`<span class="mark">${dangerIcon("warning")}</span>` : nothing}
+                <span class=${item.leading || item.detail ? "expanded-label" : nothing}
+                  >${
+                    item.leading
+                      ? html`<span class="leading" aria-hidden="true"
+                          ><slot name=${`leading-${item.key}`}></slot
+                        ></span>`
+                      : nothing
+                  }<span class="label"
+                    ><span class=${item.help ? "tab-label" : nothing}>${item.label}</span
+                    ><span class="bold-copy" aria-hidden="true">${item.label}</span></span
+                  >${item.detail ? html` <span class="detail">${item.detail}</span>` : nothing}${
+                    item.marked ? html`<span class="mark">${dangerIcon("warning")}</span>` : nothing
+                  }</span
+                >
               </button>`,
           )}
         </div>

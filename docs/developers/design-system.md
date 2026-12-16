@@ -1030,7 +1030,13 @@ What each element sends, and what its code does not show at a glance:
   While it is open, give the window behind it `class="pairing-underlay"`, which hides it and its
   scrim.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
-  ask to leave unsaved changes. `wt-tab-change` — `{ value }`.
+  ask to leave unsaved changes. `wt-tab-change` carries `{ value }`. Set `leading` and add a
+  decorative node to `leading-<key>` for a leading icon or station dot. The strip marks that node with
+  `data-edge="left"` or `data-edge="right"` when it passes into the fade or beyond the strip.
+  Keep the node’s size when hiding its contents. `detail` adds muted text,
+  and `accessibleLabel` can supply a name with the detail and any visual warning. Use
+  `--wt-tabs-weight` and `--wt-tabs-selected-weight` when a design calls for different weights.
+  The selected weight also sizes the hidden copy that reserves the label width.
 - `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
   `wt-row-actions-toggle` — `{ open }`, also when it leaves the page while open, so listen on the menu
   itself.
@@ -1841,7 +1847,8 @@ loader and device-chooser setting. Add the board’s counts and a station action
 the Columns guide link to show Columns and handle its `open-columns` event with the existing
 Columns dialog. A dedicated Pass display supplies `viewOnly` and uses the default work columns.
 For a Station device, supply `controls.stations` with the summary and the callback that opens
-`kitchenStationSettings`. Give the sheet the header’s menu opener and the effective Control, Watch
+`kitchenStationSettings`. Pass the current layout and its change handler for the Merged and Tabs
+choice. Give the sheet the header’s menu opener and the effective Control, Watch
 and Off choices. When a Station device only watches, give the existing Pass display those station
 names and keep the Stations callback available. The till’s Station and Pass views use their normal
 Back and Columns controls.

@@ -170,6 +170,7 @@ the portions; a tap on the row or on a portion opens the sheet.
 - **Options** has **no course field** any more. Dragging moves a dish between groups and changes
   only when it is sent (today's `apps/till/src/screens/draft-drag.ts` behaviour, unchanged by the
   owner's choice); the dish keeps its own course name on the kitchen ticket.
+- **Options layout (owner, 16 Dec 2026, 09:41, A2057):** Use equal boxes, two per row. This replaces the narrower choices in board 3, frame 10.
 - A required choice (how a steak is cooked) starts **unpicked**, unless the venue set a default for
   it; check whether the demo's preselected "Medium" is a venue default before changing anything.
 

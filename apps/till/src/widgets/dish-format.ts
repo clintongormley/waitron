@@ -8,6 +8,7 @@ import {
   QUANTITY_SCALE,
   resolveEnabledContentText,
   resolveSnapshotText,
+  thousandthsToDecimal,
 } from "@waitron/shared";
 import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -28,6 +29,12 @@ export function dishUnitPrice(price: string, unit: string): string {
 
 export function quantityText(quantity: string, unitName?: Record<string, string> | null): string {
   return withUnit(quantity, unitText(unitName));
+}
+
+export function stationWorkLabel(thousandths: number): string {
+  return thousandths === 1000
+    ? t("station.to_make_one")
+    : fill(t("station.to_make"), { n: quantityText(thousandthsToDecimal(thousandths)) });
 }
 
 const unitText = (unitName?: Record<string, string> | null): string =>

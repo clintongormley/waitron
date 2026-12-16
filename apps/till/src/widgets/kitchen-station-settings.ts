@@ -1,4 +1,4 @@
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import {
@@ -6,7 +6,12 @@ import {
   stationColourStyles,
 } from "@waitron/venue-service/dashboard/station-colour-styles";
 import { fill, t } from "../i18n/t.js";
-import type { StationChoice, StationRole } from "../state/station-screen-settings.js";
+import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
+import type {
+  StationChoice,
+  StationLayout,
+  StationRole,
+} from "../state/station-screen-settings.js";
 
 export const stationColourDotStyles = [
   stationColourStyles,
@@ -20,6 +25,7 @@ export const stationColourDotStyles = [
 
 export const kitchenStationSettingsStyles = [
   stationColourDotStyles,
+  kitchenHelpStyles,
   css`
     .station-settings-sheet {
       --wt-menu-sheet-panel-width: 470px;
@@ -42,6 +48,9 @@ export const kitchenStationSettingsStyles = [
       font-size: calc(var(--wt-font-size-md) * 17 / 14);
       font-weight: var(--wt-font-weight-bold);
       overflow-wrap: anywhere;
+    }
+    .station-layout-label {
+      font-weight: var(--wt-font-weight-bold);
     }
     .station-choice-caption {
       color: var(--wt-color-text-muted);
@@ -85,9 +94,12 @@ export function kitchenStationSettings(view: {
   anchor: HTMLElement;
   choices: readonly StationChoice[];
   canControl: boolean;
+  layout: StationLayout;
+  chooseLayout(layout: StationLayout): void;
   choose(id: string, role: StationRole): void;
   close(): void;
 }) {
+  const labels = t("station.settings_layout");
   const visible = view.choices.filter(({ role }) => role !== "off").length;
   return html`<wt-step-sheet
     class="station-settings-sheet"
@@ -124,5 +136,26 @@ export function kitchenStationSettings(view: {
         ></wt-segmented-control>
       </div>`;
     })}
+    ${
+      view.choices.filter(({ role }) => role === "control").length > 1
+        ? html`<div class="station-choice">
+            <span class="help-anchor station-layout-label"
+              >${labels}${helpBadge("help.kitchen.merge", labels)}</span
+            >
+            <wt-segmented-control
+              data-station-layout
+              fill
+              hide-label
+              .label=${labels}
+              .value=${view.layout}
+              .options=${[
+                { value: "merged", label: t("station.view_merged") },
+                { value: "tabs", label: t("station.view_tabs") },
+              ]}
+              @wt-change=${(event: CustomEvent<{ value: StationLayout }>) => view.chooseLayout(event.detail.value)}
+            ></wt-segmented-control>
+          </div>`
+        : nothing
+    }
   </wt-step-sheet>`;
 }

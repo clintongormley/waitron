@@ -81,6 +81,46 @@ function buttons(el: WtTabs) {
   return [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
 }
 
+test("tabs announce optional details and keep their leading content and width on selection", async () => {
+  const tabs = await setup();
+  tabs.insertAdjacentHTML("beforeend", '<span slot="leading-menus">●</span>');
+  tabs.style.setProperty("--wt-tabs-selected-weight", "800");
+  tabs.items = [
+    items[0]!,
+    { ...items[1]!, leading: true, detail: "4", accessibleLabel: "Menus, 4 pending, late" },
+    items[2]!,
+  ];
+  await tabs.updateComplete;
+  const menu = buttons(tabs)[1]!;
+  expect(menu.getAttribute("aria-label")).toBe("Menus, 4 pending, late");
+  expect(menu.textContent).toContain("4");
+  expect(menu.querySelector("slot")?.assignedElements()[0]?.textContent).toBe("●");
+  const width = menu.getBoundingClientRect().width;
+  menu.click();
+  await tabs.updateComplete;
+  expect(tabs.value).toBe("menus");
+  expect(getComputedStyle(menu).fontWeight).toBe("800");
+  expect(menu.getBoundingClientRect().width).toBe(width);
+});
+
+test.each(["ltr", "rtl"])("marks the physical edge hiding leading content in %s", async (dir) => {
+  const tabs = await setup();
+  host.dir = dir;
+  host.style.width = "160px";
+  tabs.items = items.map((item) => ({ ...item, leading: true }));
+  tabs.insertAdjacentHTML(
+    "beforeend",
+    '<span slot="leading-status">●</span><span slot="leading-routes">●</span>',
+  );
+  const edges = () =>
+    [...tabs.querySelectorAll<HTMLElement>("[slot^=leading-]")].map((dot) => dot.dataset.edge);
+  await frames();
+  expect(edges()).toEqual([undefined, dir === "ltr" ? "right" : "left"]);
+  tabs.value = "routes";
+  await frames();
+  expect(edges()).toEqual([dir === "ltr" ? "left" : "right", undefined]);
+});
+
 test("selects one associated panel and removes hidden content from layout", async () => {
   const el = await setup();
   const tabs = buttons(el);

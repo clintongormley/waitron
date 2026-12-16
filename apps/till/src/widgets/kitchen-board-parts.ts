@@ -72,6 +72,24 @@ export function ageAccentClasses(band: TimingBand, reducedMotion?: boolean): str
   return `age-${band}${band === "forgotten" && !reduced ? " flash" : ""}`;
 }
 
+export const forgottenFlashStyles = css`
+  .age-forgotten.flash {
+    animation: age-forgotten-flash var(--wt-duration-pulse-fast) ease-in-out infinite;
+  }
+
+  @keyframes age-forgotten-flash {
+    50% {
+      border-color: var(--wt-color-danger-pulse-dim);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .age-forgotten.flash {
+      animation: none;
+    }
+  }
+`;
+
 export const kitchenBoardStyles = css`
   ${kitchenExtraStyles}
   ${quantitySizerStyles}
