@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { incidents, BUSINESS_DAY_SETTINGS, saveSettings, type Transaction } from "@waitron/db";
-import { findAdministrativeArea } from "@waitron/country";
+import { findAdministrativeArea, resolveAreaTimeZone } from "@waitron/country";
 import { getCountryPack, requireCountryTimeZone } from "@waitron/country-packs";
 import type { IssueScope } from "@waitron/fiscal";
 import { authorizeManager } from "@waitron/identity";
@@ -55,8 +55,8 @@ export function zoneRepairRequest(input: unknown): {
 
 function zoneToConfirm({ country, province }: ZoneContext): string | null {
   const pack = getCountryPack(country);
-  const area = pack === undefined ? undefined : findAdministrativeArea(pack, province ?? "");
-  return area?.timeZone ?? pack?.defaultTimeZone ?? null;
+  if (pack === undefined) return null;
+  return resolveAreaTimeZone(pack, findAdministrativeArea(pack, province ?? ""));
 }
 
 /** Undefined when the saved day starts or this Node's zone data cannot give a local time. */
