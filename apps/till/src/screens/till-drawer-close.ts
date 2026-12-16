@@ -25,6 +25,7 @@ import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import {
   NARROW_LANDSCAPE_PHONE,
+  AmountFeedback,
   amountEntry,
   centeredAmountColumnStyles,
   centeredAmountEntryStyles,
@@ -259,6 +260,7 @@ export class TillDrawerClose extends LitElement {
   @state() private busy = true;
   @state() private recounting = false;
   @state() private manual = false;
+  readonly #feedback = new AmountFeedback(this);
   @state() private input = "";
   @state() private error = "";
   @state() private switchOperator = false;
@@ -369,6 +371,7 @@ export class TillDrawerClose extends LitElement {
 
   #showCount(snapshot: SavedDrawerCount, fromKeyboard = false): void {
     this.snapshot = snapshot;
+    this.#feedback.reset();
     this.input = snapshot.openingCash;
     this.#typed = false;
     this.recounting = false;
@@ -376,9 +379,8 @@ export class TillDrawerClose extends LitElement {
   }
 
   #amountError(): string {
-    if (this.input === "") return "";
     const amount = cashAmount(this.input);
-    if (amount === null) return t("drawer_close.amount");
+    if (amount === null) return t(this.input.trim() ? "drawer_close.amount" : "amount.required");
     return this.snapshot?.state === "counted" &&
       !this.recounting &&
       compareDecimal(amount, decimal(this.snapshot.available)) > 0
@@ -393,10 +395,12 @@ export class TillDrawerClose extends LitElement {
       this.busy ||
       snapshot === null ||
       this.finished !== null ||
-      amount === null ||
-      this.#amountError()
+      (snapshot.state === "counted" &&
+        !this.recounting &&
+        compareDecimal(decimal(snapshot.available), decimal("0.00")) < 0)
     )
       return;
+    if (amount === null || this.#amountError()) return this.#feedback.refuse(this.renderRoot);
     this.busy = true;
     this.error = "";
     try {
@@ -450,6 +454,7 @@ export class TillDrawerClose extends LitElement {
   }
 
   #startRecount(): void {
+    this.#feedback.reset();
     this.recounting = true;
     this.input = "";
     this.error = "";
@@ -590,7 +595,7 @@ export class TillDrawerClose extends LitElement {
           <wt-card>
             <dl class="figures">
               ${
-                amount !== null && !error
+                amount !== null && !this.#amountError()
                   ? this.#figure(
                       t("drawer_close.bank"),
                       subtractDecimal(decimal(saved.available), amount),
@@ -663,7 +668,7 @@ export class TillDrawerClose extends LitElement {
     const saved = snapshot?.state === "counted" ? snapshot : null;
     const counting = snapshot?.state === "new" || recounting;
     const amount = cashAmount(this.input);
-    const error = this.#amountError();
+    const error = this.#feedback.error(this.#amountError());
     const stale =
       saved !== null && !counting && compareDecimal(decimal(saved.available), decimal("0.00")) < 0;
     const editing = snapshot !== null && finished === null && !stale;
@@ -675,7 +680,7 @@ export class TillDrawerClose extends LitElement {
         : html`<div slot=${feet ? "message" : nothing} data-drawer-feedback>
             ${formMessage(refused)}
           </div>`;
-    const canSave = editing && amount !== null && !error && !busy;
+    const canSave = editing && !error && !busy;
     const title = t(finished ? "drawer_close.saved" : "drawer_close.heading");
     const name = this.printerName
       ? t("drawer_entry.printer").replace("{printer}", () => this.printerName)
@@ -751,7 +756,7 @@ export class TillDrawerClose extends LitElement {
                       editing
                         ? html`<wt-button
                             data-drawer-action=${counting ? "count" : "finish"}
-                            variant=${canSave || busy ? "primary" : "secondary"}
+                            variant="primary"
                             .disabled=${!canSave}
                             .loading=${busy}
                             @click=${() => void this.#save()}

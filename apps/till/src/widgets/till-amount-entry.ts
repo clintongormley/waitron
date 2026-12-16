@@ -1,11 +1,22 @@
 import { css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
-import { formatDecimalInput, type WtPriceInput } from "@waitron/ui";
+import { FormFeedback, formatDecimalInput, type WtPriceInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { currentLocale } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { compactPadWidth } from "./numeric-pad.js";
+
+export class AmountFeedback extends FormFeedback {
+  error(message: string): string {
+    return this.validation({ amount: message }).amount ?? "";
+  }
+
+  refuse(root: ParentNode): void {
+    this.press();
+    void this.focus(root);
+  }
+}
 
 interface AmountEntryOptions {
   name: string;
@@ -18,6 +29,7 @@ interface AmountEntryOptions {
   placeholderChosen?: boolean;
   hint?: string;
   error?: string;
+  reserveError?: string;
   required?: boolean;
   disabled?: boolean;
   compact?: boolean;
@@ -107,6 +119,7 @@ export const centeredAmountEntryStyles = css`
   }
 
   wt-price-input[data-centered-amount]::part(error) {
+    text-wrap: balance;
     text-align: center;
   }
 `;
@@ -115,6 +128,25 @@ export const centeredAmountEntryStyles = css`
  * a screen's own sets its size instead. Not the host's font-size: the label inherits that while it
  * rests in an empty field. */
 export const typedAmountEntryStyles = css`
+  /* Reserve the local sentence at its wrapping width so a correction cannot lift
+     the keypad under a finger. Only a failed press exposes the actual error. */
+  wt-price-input[data-reserve-error] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  wt-price-input[data-reserve-error]::part(error),
+  wt-price-input[data-reserve-error]::after {
+    grid-area: 2 / 1;
+  }
+  wt-price-input[data-reserve-error]::after {
+    content: attr(data-reserve-error);
+    visibility: hidden;
+    display: block;
+    contain: inline-size;
+    overflow-wrap: anywhere;
+    margin-block-start: var(--wt-space-1);
+    font-size: var(--wt-font-size-sm);
+  }
   :where(wt-price-input[data-typed-amount]) {
     --wt-text-control-font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
     font-variant-numeric: tabular-nums;
@@ -340,6 +372,7 @@ export function amountEntry(options: AmountEntryOptions) {
       fixed-unit
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}
+      data-reserve-error=${options.reserveError ?? nothing}
       ?data-amount-error=${!!options.error}
       ?data-placeholder-chosen=${options.placeholderChosen}
       ?data-typed-amount=${!options.centered}

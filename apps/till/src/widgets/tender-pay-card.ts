@@ -10,6 +10,7 @@ import { payPaneInsets } from "../screens/table-action-panel-placement.js";
 import { typedAmount } from "../state/bill-payment.js";
 import { DemoReaderStep, readerStopControl, readerStopPending } from "./card-waiting.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
+import { AmountFeedback } from "./till-amount-entry.js";
 import { tipEntry } from "./tender-pay-tip.js";
 import type { CollectCardDetail, ConfirmPaymentDetail, TillTenderPay, View } from "./tender-pay.js";
 import "./reader-picker.js";
@@ -90,8 +91,10 @@ export class TenderPayCard {
   #lastCollectDetail: CollectCardDetail = {};
   #cardOutcomeOrderId?: string;
 
+  readonly feedback: AmountFeedback;
   constructor(options: TenderPayCardOptions) {
     this.#options = options;
+    this.feedback = new AmountFeedback(options.host);
     this.#demoReader = new DemoReaderStep(options.host);
     this.#docked = payPaneInsets(options.host);
   }
@@ -129,6 +132,7 @@ export class TenderPayCard {
   #tipRefused(): boolean {
     const { host } = this.#options;
     if (!this.tipInvalid()) return false;
+    this.feedback.press();
     host.shadowRoot!.querySelector<HTMLElement>(".tip-input")?.focus();
     return true;
   }
@@ -334,7 +338,7 @@ export class TenderPayCard {
         .unavailable=${host.payQuiet}
         .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
         size="md"
-        ?disabled=${disabled || this.tipInvalid()}
+        ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
         @click=${() => {
           if (!this.#options.quietTap()) this.#onCardTap();
         }}
@@ -349,7 +353,7 @@ export class TenderPayCard {
               .unavailable=${host.payQuiet}
               size="md"
               .loading=${this.#options.reading === "card"}
-              ?disabled=${disabled || this.tipInvalid()}
+              ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
               @click=${() => {
                 if (!this.#options.quietTap()) this.#onOtherCardTap();
               }}
@@ -399,7 +403,7 @@ export class TenderPayCard {
     return tipEntry(
       host.shadowRoot!,
       this.#options.tipEntry,
-      this.tipInvalid(),
+      this.feedback.attempted && this.tipInvalid(),
       action,
       padEnter,
       host.busy,
@@ -529,7 +533,7 @@ export class TenderPayCard {
           variant="primary"
           .unavailable=${host.payQuiet}
           size="lg"
-          ?disabled=${host.busy || this.tipInvalid()}
+          ?disabled=${host.busy || (this.feedback.attempted && this.tipInvalid())}
           @click=${() => {
             if (!this.#options.quietTap()) this.#confirmCard();
           }}

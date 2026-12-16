@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   WIDE_FONT,
@@ -188,6 +188,7 @@ it("marks the reason after an invalid Save and uses the same submission on a ret
   expect(action(el, "save").disabled).toBe(true);
   await choose(el, 0);
   await enterAmount(el, "4.20");
+  expect(action(el, "save").disabled).toBe(false);
   await userEvent.click(action(el, "save"));
   const reason =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!;
@@ -247,21 +248,29 @@ const logout = (el: HTMLElement) =>
     (button) => button.textContent?.trim() === en["action.logout"],
   ) as HTMLElement | undefined;
 
-it("holds drawer Save while an edited cash amount is invalid", async () => {
+it.each(["12.501", ""])("holds drawer Save for invalid amount %s", async (value) => {
   const saveDrawerEntry = vi.fn<TillApi["saveDrawerEntry"]>().mockResolvedValue({
     id: "entry",
     printerId: "bar",
   });
+  await pageAt(360, 640);
+  onTestFinished(resetPage);
   const el = await mountFilled(saveDrawerEntry);
+  const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+  const key = pad.shadowRoot!.querySelector('[data-key="1"]')!;
+  const before = key.getBoundingClientRect().top;
   const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
     'wt-price-input[name="amount"]',
   );
   expect(field).not.toBeNull();
   const native = field!.shadowRoot!.querySelector("input")!;
-  await userEvent.fill(native, "12.501");
-  expect(field!.error).toBe(en["drawer_entry.amount_error"]);
+  await userEvent.fill(native, value);
+  await userEvent.click(action(el, "save"));
+  expect(field!.error).toBe(en[value ? "drawer_entry.amount_error" : "amount.required"]);
+  expect(key.getBoundingClientRect().top).toBe(before);
   expect(action(el, "save").disabled).toBe(true);
   await userEvent.fill(native, "12.50");
+  expect(key.getBoundingClientRect().top).toBe(before);
   expect(action(el, "save").disabled).toBe(false);
 });
 
@@ -272,6 +281,7 @@ it("shows the server's amount refusal under the amount, not as a request failure
   const el = await mountFilled(saveDrawerEntry);
   await userEvent.click(action(el, "save"));
   await expect.poll(() => amountField(el).error).toBe(en["drawer_entry.amount_error"]);
+  expect(action(el, "save").disabled).toBe(false);
   expect(input(el, "amount").getAttribute("aria-invalid")).toBe("true");
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!.error,
@@ -588,4 +598,24 @@ it("at 568 × 320, scrolled to its end, leaves room between the last keypad row 
   } finally {
     await resetPage();
   }
+});
+
+it("checks direction on Save after entering an amount", async () => {
+  const saveDrawerEntry = vi.fn();
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>("till-drawer-cash", {
+    api: { saveDrawerEntry },
+    printerId: "bar",
+  });
+  await enterAmount(el, "4.20");
+  await userEvent.fill(input(el, "reason"), "Change");
+  expect(action(el, "save").disabled).toBe(false);
+  await userEvent.click(action(el, "save"));
+  expect(el.shadowRoot!.querySelector(".movement")!.getAttribute("aria-invalid")).toBe("true");
+  expect(action(el, "save").disabled).toBe(true);
+  expect(saveDrawerEntry).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector(".movement .error")?.textContent).toBe(
+    en["drawer_entry.direction_error"],
+  );
+  await choose(el, 0);
+  expect(action(el, "save").disabled).toBe(false);
 });

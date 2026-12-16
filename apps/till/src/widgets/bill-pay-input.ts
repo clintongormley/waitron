@@ -62,7 +62,14 @@ export function payInput(options: PayInputOptions): TemplateResult {
       @keydown=${keydown}
     ></wt-input>`;
 
-  const entry = amountEntry({ ...options, change });
+  const reserveError = !options.selected
+    ? undefined
+    : name === "cardTip"
+      ? t("bill_pay.tip_invalid")
+      : name === "amount"
+        ? t("bill_pay.amount_invalid")
+        : undefined;
+  const entry = amountEntry({ ...options, reserveError, change });
   return html`<div
     class="pay-amount-entry"
     ?data-selected=${options.selected}

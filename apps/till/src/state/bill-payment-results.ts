@@ -303,6 +303,7 @@ export class BillPaymentResults {
       payment.state === "received"
         ? { message: t("bill_pay.late_received").replace("{amount}", () => amount), tone: "info" }
         : {
+            lateDecline: true,
             message: t("bill_pay.late_not_charged").replace("{amount}", () => amount),
             tone: "error",
           },

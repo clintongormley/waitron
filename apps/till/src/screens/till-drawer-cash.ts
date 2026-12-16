@@ -2,9 +2,9 @@ import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import {
-  FormFeedback,
   baseStyles,
   draftScopeFor,
+  fieldFeedbackStyles,
   formMessage,
   formMessageStyles,
   saveActionState,
@@ -25,6 +25,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import {
   SMALL_LANDSCAPE_PHONE,
+  AmountFeedback,
   amountEntry,
   centeredAmountColumnStyles,
   centeredAmountEntryStyles,
@@ -43,6 +44,7 @@ export class TillDrawerCash extends LitElement {
     centeredAmountEntryStyles,
     baseStyles,
     formMessageStyles,
+    fieldFeedbackStyles,
     css`
       form {
         display: flex;
@@ -66,6 +68,11 @@ export class TillDrawerCash extends LitElement {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--wt-space-2);
+      }
+
+      .movement > p {
+        grid-column: 1 / -1;
+        margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
       }
 
       wt-choice-tile {
@@ -114,7 +121,7 @@ export class TillDrawerCash extends LitElement {
           align-items: center;
         }
 
-        .words p {
+        .words > p {
           flex: 1;
         }
       }
@@ -136,7 +143,7 @@ export class TillDrawerCash extends LitElement {
   @state() private busy = false;
   @state() private switchOperator = false;
   @state() private refusals: Partial<Record<Field | "request", string>> = {};
-  readonly #feedback = new FormFeedback(this);
+  readonly #feedback = new AmountFeedback(this);
   #leave?: ReturnType<typeof draftScopeFor<typeof this.draft>>;
   #submission?: DrawerEntryRequest;
 
@@ -213,20 +220,24 @@ export class TillDrawerCash extends LitElement {
         : null;
     const reason = this.draft.reason.trim();
     const errors = {
-      amount: amount === null ? t("drawer_entry.amount_error") : "",
-      reason: !reason || reason.length > 500 ? t("drawer_entry.reason_error") : "",
+      amount: amount === null ? t(entered ? "drawer_entry.amount_error" : "amount.required") : "",
+      reason: !reason
+        ? t("drawer_entry.reason_required")
+        : reason.length > 500
+          ? t("drawer_entry.reason_error")
+          : "",
     };
     return { amount, reason, errors };
   }
 
   async #save(): Promise<void> {
     const { kind } = this.draft;
-    if (this.busy || !kind || saveActionState(this.#leave?.scope).unchanged) return;
+    if (this.busy || saveActionState(this.#leave?.scope).unchanged) return;
     this.#feedback.press();
     this.refusals = {};
     this.switchOperator = false;
     const { amount, reason, errors } = this.#checks();
-    if (amount === null || errors.reason) {
+    if (!kind || amount === null || errors.reason) {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
@@ -262,7 +273,8 @@ export class TillDrawerCash extends LitElement {
   override render() {
     const { amount, errors: checks } = this.#checks();
     const errors = { ...this.#feedback.remaining(this.refusals) };
-    if (this.#feedback.attempted || this.draft.amount !== "") errors.amount ||= checks.amount;
+    errors.amount ||= this.#feedback.error(checks.amount);
+    const missingKind = this.#feedback.attempted && !this.draft.kind;
     if (this.#feedback.attempted) errors.reason ||= checks.reason;
     const fields = new Set<Field>();
     if (errors.amount) fields.add("amount");
@@ -270,9 +282,8 @@ export class TillDrawerCash extends LitElement {
     const { unchanged } = saveActionState(this.#leave?.scope);
     const available =
       !unchanged &&
-      !!this.draft.kind &&
-      !checks.amount &&
-      (!this.#feedback.attempted || !checks.reason);
+      !missingKind &&
+      (!this.#feedback.attempted || (!checks.amount && !checks.reason));
     const formattedAmount = formatMoney(amount ?? "0", currentLocale());
     const action =
       !this.draft.kind || amount === null
@@ -288,6 +299,7 @@ export class TillDrawerCash extends LitElement {
       placeholder: "0.00",
       required: true,
       error: errors.amount,
+      reserveError: t("drawer_entry.amount_error"),
       compact: true,
       centered: true,
       disabled: this.busy,
@@ -330,7 +342,14 @@ export class TillDrawerCash extends LitElement {
           >
             <div class="cash" data-words-above="small">
               <div class="words">
-                <div class="movement" role="group" aria-label=${t("drawer_entry.direction")}>
+                <div
+                  class="movement"
+                  role="group"
+                  tabindex="-1"
+                  aria-invalid=${missingKind ? "true" : nothing}
+                  aria-describedby=${missingKind ? "direction-error" : nothing}
+                  aria-label=${t("drawer_entry.direction")}
+                >
                   <wt-choice-tile
                     .label=${t("drawer_entry.in")}
                     .selected=${this.draft.kind === "cash_in"}
@@ -343,6 +362,7 @@ export class TillDrawerCash extends LitElement {
                     .disabled=${this.busy}
                     @click=${() => this.#change("kind", "cash_out")}
                   ></wt-choice-tile>
+                  ${missingKind ? html`<p class="error" id="direction-error">${t("drawer_entry.direction_error")}</p>` : nothing}
                 </div>
                 ${this.opensDrawer ? nothing : html`<p>${t("drawer_close.use_key")}</p>`}
               </div>
@@ -381,7 +401,7 @@ export class TillDrawerCash extends LitElement {
             }
             <wt-button
               data-cash-action="save"
-              variant=${available || this.busy ? "primary" : "secondary"}
+              variant="primary"
               .disabled=${!available || this.busy}
               .loading=${this.busy}
               @click=${this.#save}

@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
+  measured,
   expectNoA11yViolations,
   focusThroughTurns,
   loadPhoneFont,
@@ -434,12 +435,23 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
 
   const tip = field(el, "cardTip")!;
   expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
+  const keyTop = () => tip.nextElementSibling!.getBoundingClientRect().top;
+  await measured();
+  const before = keyTop();
+  expect(tip.error).toBe("");
+  expect(button(el, "[data-quiet-pay-card]").disabled).toBe(false);
+  await click(el, "[data-quiet-pay-card]");
   expect(tip.error).toBe(t("bill_pay.tip_invalid"));
   expect(actions(el).error).toBe("");
   expect(tip.error).toMatch(/\.$/);
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
   expect(button(el, "[data-quiet-pay-tip]").disabled).toBe(true);
   expect(button(el, "[data-clear-card-tip]").disabled).toBe(false);
+  await measured();
+  expect.soft(keyTop()).toBe(before);
+  await type(el, "cardTip", "2");
+  await measured();
+  expect(keyTop()).toBe(before);
 });
 
 it("puts a refused tip above Charge when the full-screen tip editor is closed", async () => {
@@ -468,6 +480,9 @@ it("keeps Other card machine from opening while the edited contribution is inval
   const otherCard = "[data-quiet-pay-manual]";
   expect(button(el, otherCard).disabled).toBe(false);
   await type(el, "amount", "0");
+  expect(button(el, otherCard).disabled).toBe(false);
+  await click(el, otherCard);
+  expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
   expect(button(el, otherCard).disabled).toBe(true);
   await type(el, "amount", "25");
   expect(button(el, otherCard).disabled).toBe(false);
@@ -1631,6 +1646,9 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     };
 
     await press("0");
+    expect(button(el, "[data-pay-continue]").disabled).toBe(false);
+    await click(el, "[data-pay-continue]");
+    expect(asked).toEqual([]);
     expect(button(el, "[data-pay-continue]").disabled).toBe(true);
     await press("backspace");
     await press("4");
@@ -1701,6 +1719,8 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
   it("clears the previous bill's amount error when opening another bill", async () => {
     const el = await mount({ way: "contribution", amount: "25" });
     await type(el, "amount", "0");
+    expect(field(el, "amount")!.error).toBe("");
+    await click(el, "[data-pay-continue]");
     expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
     expect(field(el, "amount")!.error).toMatch(/\.$/);
 
@@ -5385,4 +5405,28 @@ it("offers the list beside a refusal only where Pay can show it", async () => {
   expect(root(confirming).querySelector("till-device-sheet")).toBeNull();
   expect(text(root(confirming).querySelector("[data-pay-notice]"))).toContain(notice.message);
   expect(link(confirming)).toBeNull();
+});
+
+it("keeps Other card machine closed for a contribution while the balance is unknown", async () => {
+  const el = await mount({ quiet: true, way: "contribution", amount: "20", balance: null });
+  await type(el, "amount", "0");
+  expect(button(el, "[data-quiet-pay-manual]").disabled).toBe(true);
+});
+
+it("a cash-only till checks the contribution before opening Cash", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "contribution",
+    amount: "20",
+    takesCash: true,
+    takesManualCard: false,
+    takesReaderCard: false,
+    cardReader: "none",
+  });
+  await type(el, "amount", "0");
+  const cash = button(el, "[data-quiet-pay-cash]");
+  expect(cash.disabled).toBe(false);
+  await userEvent.click(cash.shadowRoot!.querySelector("button")!);
+  expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+  expect(cash.disabled).toBe(true);
 });

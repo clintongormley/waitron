@@ -21,6 +21,7 @@ it.each(["light", "dark"] as const)(
     await userEvent.click(direction.shadowRoot!.querySelector("button")!);
     const pad = root.querySelector("till-numeric-pad")!;
     await userEvent.click(pad.shadowRoot!.querySelector<HTMLButtonElement>('[data-key="0"]')!);
+    await userEvent.click(root.querySelector("[data-cash-action=save]")!);
     const amount = root.querySelector('wt-price-input[name="amount"]')!;
     const input = amount.shadowRoot!.querySelector("input")!;
     expect(input.getAttribute("aria-invalid")).toBe("true");

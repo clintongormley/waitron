@@ -7841,7 +7841,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(paidScreen(el)).toBeNull();
     expect(field.matches(":focus")).toBe(true);
     expect(amount).toHaveProperty("value", "25");
-    const refusal = () => inDialog(el, "[data-amount-pay] wt-form-actions")?.error;
+    const refusal = () => inDialog(el, ".amount-pay-figures .form-message")?.textContent ?? "";
     expect(refusal()).toBeTruthy();
     await type(el, "amount", "26");
     await expect.poll(refusal).toBe("");

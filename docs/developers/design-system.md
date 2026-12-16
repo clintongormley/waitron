@@ -2179,10 +2179,15 @@ share the line if they fit and the details start at the card's left inset. A fin
 a guest allergy warning uses the full row for its details, with Undo below. The warning stays
 at 19 px extra bold.
 
+Give each amount step its own `AmountFeedback`. Pass the local check to `error(message)` and use the
+returned sentence both under the field and to disable the action. On an invalid press, call
+`refuse(root)` to show the error and focus the first invalid field. Reset on a new step or bill.
+Keep checks for busy equipment and permissions separate so they still block the first press.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
 muted line above the field, and add `centeredAmountEntryStyles`. Its box has no line inside it, and an error turns
-all four sides red. For a whole screen of one centred amount, as Cash
+all four sides red. Pass `reserveError` the local sentence to keep its space while hidden. For a whole screen of one centred amount, as Pay’s An amount, Cash
 in or out, a waiter's float and the drawer close draw it, also add `centeredAmountColumnStyles(layout, entry)`.
 `layout` is the only child of the screen's scrolling column and holds one element of words, then `entry`; `entry`
 holds one element with the label, the field and what goes under it, then the keypad. Upright that is one column with

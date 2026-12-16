@@ -366,8 +366,10 @@ it("sends nothing when staff enter a zero amount and press Enter", async () => {
   const api = floatApi();
   const { el } = await mountFloat(api, "withdraw");
   await userEvent.keyboard("0");
-  await expect.element(page.getByRole("button", { name: /^Take €0\.00/ })).toBeDisabled();
+  const take = page.getByRole("button", { name: /^Take €0\.00/ });
+  await expect.element(take).toBeEnabled();
   await userEvent.keyboard("{Enter}");
+  await expect.element(take).toBeDisabled();
   await el.updateComplete;
   expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
 });
@@ -489,7 +491,10 @@ it("keeps a typed amount to cents and shows nothing to take once it is cleared",
   await expect.element(page.getByRole("button", { name: /^Take €5\.12/ })).toBeEnabled();
   expect(el.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe("5.12");
   await userEvent.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
-  await expect.element(page.getByRole("button", { name: /^Take €0\.00/ })).toBeDisabled();
+  const take = page.getByRole("button", { name: /^Take €0\.00/ });
+  await expect.element(take).toBeEnabled();
+  await userEvent.click(take);
+  await expect.element(take).toBeDisabled();
   expect(amount()).toBe("");
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;

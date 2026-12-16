@@ -519,6 +519,8 @@ export class TillTenderPay extends LitElement {
       if (this.view === "paying" || this.view === "card") this.#cancel();
       this.owedAsk = undefined;
     }
+    if ((changed as PropertyValues).has("view") || changed.has("paymentWindow"))
+      this.#card.feedback.reset();
     this.#card.syncOutcome(changed.has("cardOutcome"));
     if (changed.has("cardAttemptsOver") && this.view === "collecting") {
       this.view = "idle";
@@ -630,6 +632,7 @@ export class TillTenderPay extends LitElement {
   #resetTip(): void {
     this.#card.clearDemoReader();
     this.#finishExtras();
+    this.#card.feedback.reset();
     this.tipEntry = "";
     this.#tipTyped = false;
   }

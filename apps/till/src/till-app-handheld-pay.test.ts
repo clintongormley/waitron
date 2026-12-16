@@ -6747,6 +6747,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         expect(dialog(el)!.taken).toBe(shown);
         expect(dialog(el)!.refusal).toBeNull();
         expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_not_charged"));
+        expect(dialog(el)!.notice?.lateDecline).toBe(true);
       },
     );
 

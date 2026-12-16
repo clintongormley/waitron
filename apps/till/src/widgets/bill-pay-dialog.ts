@@ -72,7 +72,6 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import {
-  FormFeedback,
   submitOnEnter,
   leaveCoordinatorFor,
   type WtDialog,
@@ -162,7 +161,7 @@ import {
   paymentDraftScope,
   type PaymentDraft,
 } from "./bill-pay-draft.js";
-import { payFieldErrors } from "./bill-pay-field-errors.js";
+import { PayFeedback, payFieldErrors } from "./bill-pay-field-errors.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
@@ -177,10 +176,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) panelInset = 0;
 
   @property({ attribute: false }) balance: BillBalance | null = null;
-  /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
   @property({ attribute: false }) lines: PayLine[] = [];
-  /** The way the dialog opens on; unset, Whole bill. */
   @property() way?: PayWay;
   @property() amount = "";
   /** What the last `bill-pay-preview` asked; with {@link preview}, the dialog asks for
@@ -289,7 +286,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private cardTip = "";
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
-  readonly #feedback = new FormFeedback(this);
+  readonly #feedback = new PayFeedback(this);
   readonly #messages = new PayMessages(() => ({
     refusal: this.#shownRefusal,
     method: this.method,
@@ -300,7 +297,6 @@ export class TillBillPayDialog extends LitElement {
     checkTime: this.checkTimeOffered,
   }));
   readonly #takeOff = new BookingTakeOff(this);
-  readonly #editedAmounts = new Set<Field>();
   @state() private selectedAmount: PayAmountName | null = null;
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #compactKeys = compactKeys(this);
@@ -333,7 +329,6 @@ export class TillBillPayDialog extends LitElement {
     PayHistory,
     "enterPayChild" | "backFromPayChild" | "retirePayChild"
   >;
-  /** Back from Split equally shows the ways, the share still chosen. */
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
@@ -453,7 +448,7 @@ export class TillBillPayDialog extends LitElement {
     this.otherCardMachineId = value.otherCardMachineId;
     this.outside = value.outside;
     this.#feedback.attempted = false;
-    this.#editedAmounts.clear();
+    this.#feedback.editedTendered = false;
   }
 
   #syncDrafts(): void {
@@ -608,7 +603,7 @@ export class TillBillPayDialog extends LitElement {
       this.itemsReview = false;
       this.ownReceipt = this.amountStep === null ? null : false;
       this.#feedback.reset();
-      this.#editedAmounts.clear();
+      this.#feedback.editedTendered = false;
       this.selectedAmount = null;
     }
     if (!this.busy && this.asked === null && !this.confirmationLocked) {
@@ -821,7 +816,7 @@ export class TillBillPayDialog extends LitElement {
     this.outside = {};
     const refusalDismissed = this.#shownRefusal === null;
     this.#feedback.reset();
-    this.#editedAmounts.clear();
+    this.#feedback.editedTendered = false;
     this.selectedAmount = null;
     if (refusalDismissed) this.#feedback.dismiss("refusal");
   }
@@ -887,7 +882,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #canAsk(): boolean {
-    if (this.chosenWay === "whole" && !this.#owing()) return false;
+    if (
+      (this.chosenWay === "whole" || (this.quiet && this.chosenWay === "contribution")) &&
+      !this.#owing()
+    )
+      return false;
     if (this.chosenWay === "share" && this.#splitsOnScreen && !PEOPLE.test(this.people.trim()))
       return false;
     return !this.handheld || this.#methods().length > 0;
@@ -941,13 +940,6 @@ export class TillBillPayDialog extends LitElement {
       tendered: this.tendered,
       cardTip: this.tipsEnabled ? this.cardTip : "",
     });
-  }
-
-  #entryErrors(method = this.method): Map<Field, string> {
-    const errors = this.#ownErrors(method);
-    if (!this.#feedback.attempted)
-      for (const field of errors.keys()) if (!this.#editedAmounts.has(field)) errors.delete(field);
-    return errors;
   }
 
   #changed(field: Field): void {
@@ -1343,8 +1335,12 @@ export class TillBillPayDialog extends LitElement {
         : base === null
           ? ""
           : includingTip(base);
-    const own = this.#entryErrors("card");
-    if (!this.quietTip) own.delete("cardTip");
+    const checks = this.#ownErrors("card");
+    if (!this.quietTip) checks.delete("cardTip");
+    const checkEntry =
+      !this.#feedback.attempted && this.#owing() && (checks.has("amount") || checks.has("cardTip"));
+    const checkCash = checkEntry && checks.has("amount");
+    const own = this.#feedback.visible(checks);
     const errors = this.#messages.fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
@@ -1490,8 +1486,11 @@ export class TillBillPayDialog extends LitElement {
           ? undefined
           : {
               retry: this.#shownRefusal?.code === "declined",
-              disabled: checked == null || this.#heldForEquipment(this.#cardOnReader("card")),
+              disabled:
+                (!checkEntry && checked == null) ||
+                this.#heldForEquipment(this.#cardOnReader("card")),
               run: () => {
+                if (checkEntry) return this.#feedback.refuse(this.renderRoot);
                 this.method = "card";
                 void this.#continue();
               },
@@ -1500,8 +1499,9 @@ export class TillBillPayDialog extends LitElement {
           ? undefined
           : {
               primary: !card && !this.takesManualCard,
-              disabled: cashChecked == null,
-              run: () => this.#quietMethod("cash"),
+              disabled: !checkCash && cashChecked == null,
+              run: () =>
+                checkCash ? this.#feedback.refuse(this.renderRoot) : this.#quietMethod("cash"),
             },
         manual: !manual
           ? undefined
@@ -1512,7 +1512,8 @@ export class TillBillPayDialog extends LitElement {
                 !this.#canAsk() ||
                 (reviewItems && !quoted) ||
                 (this.ownReceiptOffered && this.chosenWay !== "whole" && receipt === null),
-              run: () => this.#quietMethod("manual"),
+              run: () =>
+                checkEntry ? this.#feedback.refuse(this.renderRoot) : this.#quietMethod("manual"),
             },
       }),
     });
@@ -1536,6 +1537,7 @@ export class TillBillPayDialog extends LitElement {
   #openAmount(value = ""): void {
     if (this.#widePending) this.#afterTaken = "editing";
     this.#chooseWay("contribution");
+    this.#feedback.attempted = false;
     this.typedAmountValue = value;
     this.ownReceipt = false;
     this.amountStep = "amount";
@@ -1551,11 +1553,12 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #amountPay(): TemplateResult {
-    return amountPay(this, {
+    return amountPay(this, this.#feedback, {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
-      notices: this.#notices(this.#held()),
-      feedback: this.#footLine(this.#messages.bottom() || this.#late),
+      decline: this.notice?.lateDecline ? this.notice.message : this.#late,
+      notices: this.#notices(this.#held(), !this.notice?.lateDecline),
+      feedback: this.#footLine(this.#messages.bottom()),
       back: () => this.#backFromChild("amount"),
       type: (value) => {
         this.typedAmountValue = value;
@@ -1564,6 +1567,7 @@ export class TillBillPayDialog extends LitElement {
       },
       receipt: (own) => (this.ownReceipt = own),
       review: () => {
+        this.#feedback.attempted = false;
         this.amountStep = "amount-review";
         this.payHistory?.enterPayChild("amount-review");
         void this.#focusButton("wt-top-bar");
@@ -1832,6 +1836,7 @@ export class TillBillPayDialog extends LitElement {
       return;
     }
     if (phase === "amount" || phase === "amount-review") {
+      this.#feedback.attempted = false;
       this.quietTip = false;
       if (phase === "amount-review") {
         this.amountStep = "amount";
@@ -2105,8 +2110,7 @@ export class TillBillPayDialog extends LitElement {
       select: (name) => (this.selectedAmount = name),
       change: (value) => {
         if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
-        if (name === "amount" || name === "tendered" || name === "cardTip")
-          this.#editedAmounts.add(name);
+        if (name === "tendered") this.#feedback.editedTendered = true;
         set(value);
         this.#changedDraft();
         if (name !== "externalRef") this.#changed(name);
@@ -2121,7 +2125,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #form(): SheetView {
-    const own = this.#entryErrors();
+    const own = this.#feedback.visible(this.#ownErrors());
     const errors = this.#messages.fieldErrors(own);
     const methods = this.#methods();
     const offered = !this.handheld || methods.length > 0;
