@@ -486,7 +486,7 @@ export class TillWaiterFloat extends LitElement {
           }
         </div>
         <wt-foot-button-bar slot="footer">
-          ${formMessage(this.error)}
+          ${formMessage(this.error, "message")}
           ${this.switchOperator ? html`<wt-button variant="secondary" @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}>${t("action.logout")}</wt-button>` : nothing}
           <wt-button
             data-float-save

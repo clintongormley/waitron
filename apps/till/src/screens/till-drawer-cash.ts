@@ -369,7 +369,7 @@ export class TillDrawerCash extends LitElement {
             </div>
           </form>
           <wt-foot-button-bar slot="footer">
-            ${formMessage(this.#feedback.message(errors, fields))}
+            ${formMessage(this.#feedback.message(errors, fields), "message")}
             ${
               this.switchOperator
                 ? html`<wt-button

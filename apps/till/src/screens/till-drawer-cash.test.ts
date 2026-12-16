@@ -421,7 +421,11 @@ it.each([
       expect(buttons).toHaveLength(saveAlone ? 1 : 2);
       expect(line.top).toBeGreaterThan(foot.top);
       expect(Math.min(...buttons.map((button) => button.top)) - line.bottom).toBeCloseTo(12);
-      for (const button of buttons) expect(line.left).toBeCloseTo(button.left);
+      for (const button of buttons) {
+        expect(line.left).toBeCloseTo(button.left);
+        expect(button.width).toBeCloseTo(Math.min(640, foot.width) - 32);
+        expect(button.left - foot.left).toBeCloseTo(foot.right - button.right);
+      }
     } finally {
       await resetPage();
     }
