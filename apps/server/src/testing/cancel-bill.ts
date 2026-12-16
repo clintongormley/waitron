@@ -1,11 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
+import { withIssuanceTransaction } from "@waitron/core";
 import { workingOrders, type Database } from "@waitron/db";
-import type { Override } from "@waitron/identity";
+import type { Override, PinAttempts } from "@waitron/identity";
 import { readBillEditState } from "../bill-editing.js";
-import type { CloseWithoutPayingView } from "../close-without-paying.js";
+import {
+  closeWithoutPaying,
+  prepareCloseWithoutPaying,
+  type CloseDeps,
+  type CloseWithoutPayingView,
+} from "../close-without-paying.js";
 import { partyRevision } from "../parties.js";
+import type { DeviceRequestConfig } from "../trading-context.js";
+import { withTransactionUndone } from "../undone-write.js";
 import { send, type Answer } from "./bill-venue.js";
 import { closingEditsForTest } from "./party-close-fixture.js";
 
@@ -26,7 +34,7 @@ export async function cancelBillRequest(
   const { partyId, revision } = bill!;
   return {
     submissionId: randomUUID(),
-    ending: "cancel",
+    ending: "cancel" as const,
     shown,
     ...(partyId === null
       ? { expectedRevision: revision, expectedEdits: [await readBillEditState(db, billId)] }
@@ -64,4 +72,21 @@ export async function pressCancelOnTill(
   if (view !== undefined) return answer;
   const request = await cancelBillRequest(db, billId, "", override);
   return send(app, cookie, "POST", closeWithoutPayingPath(billId), request);
+}
+
+/** Cancels the bill as the route does, for a suite with no till app: reads it, then closes it on the
+ * operator's own rights. The reason is named in English for an operator with no language. */
+export async function cancelBillDirectly(
+  { db, ...deps }: CloseDeps & { db: Database },
+  cfg: DeviceRequestConfig,
+  billId: string,
+  operator: { personId: string; sessionId: string; attempts: PinAttempts },
+) {
+  const { view } = await withTransactionUndone(db, (tx) =>
+    prepareCloseWithoutPaying(tx, deps, cfg, billId, operator.personId),
+  );
+  const request = await cancelBillRequest(db, billId, view.shown);
+  return withIssuanceTransaction(db, (tx) =>
+    closeWithoutPaying(tx, deps, cfg, billId, { ...request, shown: view.shown }, operator, "en-GB"),
+  );
 }

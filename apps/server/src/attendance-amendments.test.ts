@@ -12,10 +12,11 @@ import { createPinThrottle } from "@waitron/identity";
 
 import { attendanceDays, staffActivity, readStaffActivityFacts } from "@waitron/workforce";
 import { recordAttendanceFact, type AttendanceRecorder } from "./attendance-capture.js";
-import { cancelPlacedOrder, markOrderPlaced } from "./working-order-counter.js";
+import { markOrderPlaced } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 
 import { overridePinAttempts } from "./till-request-fields.js";
+import { cancelBillDirectly } from "./testing/cancel-bill.js";
 import { setupPartyVenue, OPERATOR, type PartyVenue } from "./testing/party-venue.js";
 
 const suite = useVenueDb({
@@ -104,11 +105,10 @@ async function act(
       id,
       worker,
     );
-  return cancelPlacedOrder(
+  return cancelBillDirectly(
     { ...deps(attendance), admission: testTradingAdmission() },
     v.cfg,
     id,
-    "Guest left",
     operator(),
   );
 }

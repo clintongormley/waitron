@@ -9,6 +9,7 @@ import {
 } from "./testing/bill-payment-fixture.js";
 import type { TradingContext } from "./trading-context.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { cancelBillDirectly } from "./testing/cancel-bill.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { abandonHeldOrder, addTabRound } from "./testing/order-writer-fixture.js";
 import {
@@ -46,6 +47,7 @@ import { createPinThrottle, hashPassword, hashPin } from "@waitron/identity";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
+import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import {
   diningTables,
   nowIso,
@@ -1353,6 +1355,14 @@ describe("an order another box opened", () => {
   });
 });
 
+/** The venue's owner, signed in on the till, holding the right every cancel needs. */
+async function cancelOperator(cfg: DeviceRequestConfig) {
+  return {
+    ...(await paymentOperator(cfg)),
+    attempts: overridePinAttempts(createPinThrottle(), "cancel"),
+  };
+}
+
 /** A cancel of an order with no invoice files nothing, so it reads neither a session nor a till. */
 const UNUSED_SESSION_OPERATOR = {
   personId: OPERATOR,
@@ -1528,7 +1538,7 @@ describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
     expect(await readAmendments(missing)).toHaveLength(0);
   });
 
-  it("cancelPlacedOrder: placed → abandoned, appends an order_cancelled amendment with the reason", async () => {
+  it("cancelling: placed → abandoned, appends an order_cancelled amendment with the fixed reason", async () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     const id = randomUUID();
     await parkOrder({ db: suite.db }, cfg, {
@@ -1543,12 +1553,12 @@ describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
       OPERATOR,
     );
 
-    await cancelPlacedOrder(
+    const operator = await cancelOperator(cfg);
+    await cancelBillDirectly(
       { admission: testTradingAdmission(), db: suite.db, backend, clock },
       cfg,
       id,
-      "customer left",
-      UNUSED_SESSION_OPERATOR,
+      operator,
     );
 
     expect(await orderState(id)).toEqual({ status: "abandoned", settledAtSet: false });
@@ -1558,8 +1568,8 @@ describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
     expect(rows[1]).toMatchObject({
       sequenceNo: 2,
       kind: "order_cancelled",
-      reason: "customer left",
-      actorId: OPERATOR,
+      reason: BILL_CANCELLED_REASON.names.en,
+      actorId: operator.personId,
       capturedBySource: "device",
       capturedByDeviceId: cfg.origin.deviceId,
       prevEntryHash: rows[0]!.entryHash,
@@ -1568,48 +1578,7 @@ describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
     expect(verifyAmendmentChain(rows)).toEqual({ ok: true });
   });
 
-  it("cancelPlacedOrder refuses an empty or whitespace reason (working_order.reason_required), changing nothing", async () => {
-    const { cfg, coffee, zoneId } = await setupVenue();
-    const id = randomUUID();
-    await parkOrder({ db: suite.db }, cfg, {
-      id,
-      zoneId,
-      lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
-    });
-    await placeOrder(
-      { admission: testTradingAdmission(), db: suite.db, backend, clock },
-      cfg,
-      id,
-      OPERATOR,
-    );
-
-    // `order_amendments` carries NO DB CHECK forcing a reason on `order_cancelled` (the column is
-    // nullable — null is the genesis's own legitimate value), so the APP contract is the only thing
-    // stopping a reasonless cancel. An empty string AND a
-    // whitespace-only reason are both refused, with `working_order.reason_required` — NOT `not_placed`,
-    // because the order genuinely IS placed here (a false label is the §1 defect class).
-    for (const reason of ["", "   "]) {
-      await expect(
-        cancelPlacedOrder(
-          { admission: testTradingAdmission(), db: suite.db, backend, clock },
-          cfg,
-          id,
-          reason,
-          UNUSED_SESSION_OPERATOR,
-        ),
-      ).rejects.toMatchObject({
-        code: "working_order.reason_required",
-        params: { workingOrderId: id },
-      });
-    }
-
-    // The refusal is total: the order stays `placed` (no transition) and only the genesis entry exists
-    // (no reasonless `order_cancelled` was written).
-    expect(await orderState(id)).toEqual({ status: "placed", settledAtSet: false });
-    expect((await readAmendments(id)).map((r) => r.kind)).toEqual(["order_placed"]);
-  });
-
-  it("cancelPlacedOrder refuses a non-placed order — an open one, a settled one, and an absent id", async () => {
+  it("cancelPlacedOrder refuses a non-placed order — an open one", async () => {
     const { cfg, coffee, zoneId } = await setupVenue();
 
     // An OPEN (parked, never placed) order — the wrong-status branch. A non-empty reason, so the reason
@@ -1634,8 +1603,10 @@ describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
       params: { workingOrderId: openId },
     });
     expect(await readAmendments(openId)).toHaveLength(0);
+  });
 
-    // A SETTLED (walk-up) order — also not placed.
+  it("cancelling refuses a settled order and an absent id", async () => {
+    const { cfg, coffee, zoneId } = await setupVenue();
     const settledId = randomUUID();
     await payFreshCounterInCash(
       { admission: testTradingAdmission(), db: suite.db, backend, clock },
@@ -1646,31 +1617,28 @@ describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
       "5.00",
     );
     await expect(
-      cancelPlacedOrder(
+      cancelBillDirectly(
         { admission: testTradingAdmission(), db: suite.db, backend, clock },
         cfg,
         settledId,
-        "changed mind",
-        UNUSED_SESSION_OPERATOR,
+        await cancelOperator(cfg),
       ),
     ).rejects.toMatchObject({
-      code: "working_order.not_placed",
+      code: "bill.nothing_outstanding",
       params: { workingOrderId: settledId },
     });
 
-    // An ABSENT id — the status read returns no row (the undefined branch), same fail-closed code.
     const missing = randomUUID();
     await expect(
-      cancelPlacedOrder(
+      cancelBillDirectly(
         { admission: testTradingAdmission(), db: suite.db, backend, clock },
         cfg,
         missing,
-        "changed mind",
-        UNUSED_SESSION_OPERATOR,
+        await cancelOperator(cfg),
       ),
     ).rejects.toMatchObject({
-      code: "working_order.not_placed",
-      params: { workingOrderId: missing },
+      code: "tab.not_open",
+      params: { tabId: missing },
     });
   });
 
