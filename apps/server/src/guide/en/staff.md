@@ -328,7 +328,7 @@ also withdraws offers waiting for a manager’s decision.
 
 ## Hours and breaks {#hours}
 
-When you sign in, check your shift on **Clock in** if one is shown and choose **Clock in**, or
+When you sign in, check the shift under your name if one appears. Choose **Clock in**, or
 choose **I'm not working** to open the till without clocking in; that sign-in does not count as
 using the till. If you sign in during a break, choose **End break** to resume, or **Not now** to open
 the till; that sign-in counts as using the till.

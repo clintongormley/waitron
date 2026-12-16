@@ -7,7 +7,6 @@ import { shortAttendanceLabel } from "@waitron/workforce/hours-time";
 import { TickingClock, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import "@waitron/ui/src/components/wt-initials.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { MyShift, TillClockState } from "../api/attendance-api.js";
@@ -135,7 +134,7 @@ export class TillClockInScreen extends LitElement {
         display: grid;
         align-content: safe center;
         justify-items: center;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-4);
         padding: var(--wt-space-5);
         overflow: auto;
         text-align: center;
@@ -146,28 +145,30 @@ export class TillClockInScreen extends LitElement {
         margin: 0;
       }
       h1 {
-        margin-block-start: var(--wt-space-3);
-        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
         text-wrap: balance;
       }
-      .subheading {
+      .details {
+        inline-size: min(100%, calc(var(--wt-till-clock-in-width) * 0.8));
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-lg);
+        background: var(--wt-color-surface);
+      }
+      .details p {
+        font-size: var(--wt-font-size-md);
         color: var(--wt-color-text-muted);
       }
-      .first-read-notice {
-        margin-block-start: var(--wt-space-1);
-        text-align: start;
-      }
-      .details {
-        margin-block-start: var(--wt-space-4);
+      .details strong {
+        font-size: var(--wt-font-size-till-action);
       }
       wt-foot-button-bar {
+        --wt-foot-action-font-size: var(--wt-font-size-till-action);
         --wt-foot-content-max-width: var(--wt-till-clock-in-width);
       }
-      wt-foot-button-bar > wt-button:not([slot]) {
-        --wt-action-font-size: var(--wt-font-size-till-action);
-      }
       [slot="link"] {
-        --wt-action-font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
+        --wt-action-text: var(--wt-color-text);
+        --wt-action-font-size: var(--wt-font-size-till-action);
       }
     `,
   ];
@@ -232,17 +233,9 @@ export class TillClockInScreen extends LitElement {
     const name = this.displayName.trim().split(/\s+/u, 1)[0] ?? "";
     return html`
       <main>
-        <wt-initials size="lg" .name=${this.displayName} .locale=${currentLocale()}></wt-initials>
         <h1>
           ${name ? fill(t(endingBreak ? "clock.welcome_back" : "clock.hello"), { name }) : action}
         </h1>
-        ${
-          ready && !this.error
-            ? html`<p class="subheading">
-                ${t(endingBreak ? "clock.on_break_intro" : "clock.not_clocked_in")}
-              </p>`
-            : nothing
-        }
         ${this.#details()}
         ${
           this.error && this.readFailure
