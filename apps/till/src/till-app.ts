@@ -9061,7 +9061,7 @@ export class TillApp extends LitElement {
             ? startingZoneId
             : undefined
         }
-        .tables=${signingIn ? [] : offlineAt === undefined ? this.#billNavigation.floorTables(this.tables) : this.barFloor}
+        .tables=${signingIn ? [] : this.#billNavigation.floorTables(offlineAt === undefined ? this.tables : this.barFloor)}
         .tablesReadAt=${this.#floorRead.tablesReadAt}
         .tablesAnswered=${!signingIn && (this.#floorRead.tablesAnswered || offlineAt !== undefined)}
         .floorReadFailed=${!signingIn && this.#floorRead.failed}

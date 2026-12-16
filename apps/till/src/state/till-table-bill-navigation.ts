@@ -53,6 +53,9 @@ export class TableBillNavigation {
     ]);
   }
 
+  #source?: TableState[];
+  #shown: (TableState & { unsent?: boolean })[] = [];
+
   floorTables(tables: TableState[]): TableState[] {
     if (this.host.formFactor() === "till") return tables;
     const held = this.#heldBill();
@@ -60,7 +63,7 @@ export class TableBillNavigation {
     if (held !== null) local.push(held);
     if (!local.length) return tables;
     const person = this.host.sessionPersonId();
-    return tables.map((table) => {
+    const shown = tables.map<TableState & { unsent?: boolean }>((table) => {
       const party = table.party ?? this.host.newlySeated(table);
       if (!party || !local.some((bill) => bill.partyId === party.id)) return table;
       // Only this person's bills can be superseded by edits on this device.
@@ -71,6 +74,17 @@ export class TableBillNavigation {
         return { ...table, party, unsent, state: "open-tab", condition: "held", hasOpenTab: true };
       return unsent === party.unsentDrafts.length > 0 ? table : { ...table, unsent };
     });
+    // The map refits on a new array. For the same floor read only the local party and mark vary.
+    if (
+      this.#source === tables &&
+      shown.every(
+        (row, i) => row.party === this.#shown[i]!.party && row.unsent === this.#shown[i]!.unsent,
+      )
+    )
+      return this.#shown;
+    this.#source = tables;
+    this.#shown = shown;
+    return shown;
   }
 
   readonly hasFloorDraft = (party: TableParty): boolean => this.floorDraftBill(party) !== undefined;

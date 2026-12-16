@@ -92,6 +92,17 @@ it("keeps the pencil clear of a small round table's name", async () => {
   );
 });
 
+it("centres the pencil on a large round table's rim", async () => {
+  const el = await map([t("r", "R", { shape: "round" }, { unsent: true })]);
+  const box = button(el, "r").getBoundingClientRect();
+  const mark = within(el, "unsent", "r")!.getBoundingClientRect();
+  const x = mark.left + mark.width / 2 - box.left - box.width / 2;
+  const y = box.top + box.height / 2 - mark.top - mark.height / 2;
+  expect(x).toBeGreaterThan(19);
+  expect(y).toBeCloseTo(x, 0);
+  expect(Math.hypot(x, y)).toBeCloseTo(box.width / 2, 0);
+});
+
 it("centres the pencil on the top point of a diamond", async () => {
   const el = await map([t("a", "A", { rotation: 45 }, { unsent: true })]);
   const box = button(el, "a").getBoundingClientRect();

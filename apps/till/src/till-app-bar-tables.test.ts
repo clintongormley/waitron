@@ -553,6 +553,10 @@ describe("till-app: reopening tables on a handheld", () => {
     const store = draft(el);
     await toFloor(el);
 
+    const shown = floor(el)!.tables;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(floor(el)!.tables).toBe(shown);
     const reads = api.getTablesState!.mock.calls.length;
     await unsentRow("T4").click({ timeout: 1500 });
     await flush(el);
@@ -1307,6 +1311,17 @@ describe("till-app: Not sent after leaving a table", () => {
     answer("failed");
     await flush(el, 6);
   }
+
+  it("keeps the Not sent mark for dishes held locally offline", async () => {
+    const { el, answer } = await leaveT4ForT9();
+    await failT4Save(el, answer);
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).toBeVisible();
+    api.getTablesState!.mockRejectedValue(new TypeError("Failed to fetch"));
+    emit(floor(el)!, "floor-refresh", { poll: true });
+    await vi.waitFor(() => expect(floor(el)?.offlineAt).toBeDefined());
+    await expect.element(unsentRow("T4")).toBeVisible();
+  });
 
   it("drops T4's Not sent row once T4 is reopened, its kept copy discarded and T4 left again", async () => {
     const { el, answer } = await leaveT4ForT9();
