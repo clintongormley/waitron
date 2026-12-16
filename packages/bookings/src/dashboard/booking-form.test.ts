@@ -161,6 +161,13 @@ describe("booking-form", () => {
       BOOKINGS_STRINGS.es["booking.combobox_search"],
       BOOKINGS_STRINGS.es["booking.combobox_no_results"],
     ],
+    [
+      "gl-ES",
+      BOOKINGS_STRINGS["gl-ES"]["booking.table"],
+      BOOKINGS_STRINGS["gl-ES"]["booking.table_none"],
+      BOOKINGS_STRINGS["gl-ES"]["booking.combobox_search"],
+      BOOKINGS_STRINGS["gl-ES"]["booking.combobox_no_results"],
+    ],
   ] as const)(
     "draws the table as the shared dropdown, 'no table' its placeholder and first row (%s)",
     async (locale, label, none, search, noResults) => {

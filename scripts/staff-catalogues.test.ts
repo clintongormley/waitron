@@ -110,6 +110,10 @@ import {
   deviceInvoicesWords,
 } from "../packages/fiscal-verifactu/src/setup/device-invoices-words.js";
 import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashboard/strings.js";
+import {
+  BOOKINGS_STRINGS,
+  BOOKINGS_CODE_MESSAGES,
+} from "../packages/bookings/src/dashboard/strings.js";
 import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
@@ -1546,6 +1550,11 @@ const topics: {
     name: "Galician Dashboard payment checks",
     english: { ...dashboardSalesAndTax(dashboardEnglish), ...dashboardPaymentCheckCodeText("en") },
     base: { ...dashboardSalesAndTax(dashboardGalician), ...dashboardPaymentCheckCodeText("gl-ES") },
+  },
+  {
+    name: "Galician Dashboard Bookings",
+    english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
+    base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
   },
   {
     name: "Galician Dashboard Stripe",
