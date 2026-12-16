@@ -18,7 +18,8 @@ their full text.
   Overview, Orders, Adjustments, Sales & takings, Users, access roles, Hours and Staffing have
   staged Galician wording, along with Devices, Device profiles, Printers, Print agents and the
   print queue, Servers, Handover intervals, Backups, Cloud services, Email, Box status, Alerts,
-  Diagnostics, Invoices, VAT return, Purchases, Venue settings, Receipts, Translations and Appearance.
+  Diagnostics, Invoices, VAT return, Purchases, Venue settings, Receipts, Translations, Appearance,
+  Products, Courses, Extras, Options, Units and the Image library.
   Till help names the Dashboard export in Galician, and the Till and Dashboard use the same pairing
   labels. Match the names of the Customer menu and Style controls to Appearance’s help in batch 8,
   and the names of the fiscal filing and card-payment controls to the alert sentences in batch 9.
