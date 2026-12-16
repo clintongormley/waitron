@@ -46,6 +46,7 @@ import {
   correctionTargetFor,
   earlierCorrectionsOf,
   latestVersionOf,
+  rowsAddedBy,
   type EarlierCorrections,
 } from "./correction-target.js";
 import {
@@ -355,15 +356,16 @@ export async function recordCorrection(
   const wholeLineRows =
     input.wholeInvoice === true ? saleLineRows("", lines, { corrective: true }) : undefined;
 
-  // standingCredit's lines name the invoice's own lines.
+  const added = standing === null ? await rowsAddedBy(tx, earlier) : [];
+  // standingCredit's lines name the invoice's own lines or ones earlier corrections added.
   const onInvoice =
     standing === null &&
     (wholeLineRows !== undefined ||
       partial !== undefined ||
       lines.some((line) => line.correctsLineId != null))
       ? new Map(
-          (
-            await tx
+          [
+            ...(await tx
               .select({
                 id: saleLines.id,
                 quantity: saleLines.quantity,
@@ -377,8 +379,9 @@ export async function recordCorrection(
               })
               .from(saleLines)
               .where(eq(saleLines.saleId, correctsSaleId))
-              .orderBy(saleLines.lineNo)
-          ).map((row) => [row.id, row]),
+              .orderBy(saleLines.lineNo)),
+            ...added,
+          ].map((row) => [row.id, row]),
         )
       : undefined;
   if (onInvoice !== undefined) {
@@ -389,6 +392,10 @@ export async function recordCorrection(
           lineNo: line.lineNo,
           correctsLineId: line.correctsLineId,
         });
+      }
+      // Only a checked split caps what is taken off a row an earlier correction added.
+      if (partial === undefined && added.some((row) => row.id === line.correctsLineId)) {
+        throw new AppError("sale.correction_breakdown_invalid", {});
       }
     }
     if (wholeLineRows !== undefined) {

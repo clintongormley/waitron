@@ -733,7 +733,40 @@ it("refuses a restated receipt whose latest version's figures are not what its c
   });
 });
 
-it("refuses a whole credit of a receipt whose correction names no invoice line as a history it cannot read, writing nothing", async () => {
+it("credits a receipt whole with the dish an earlier correction added, naming its row", async () => {
+  const { saleId, ids } = await sell();
+  const uncorrected = await credit(saleId);
+  const { saleId: additionId } = await withTransaction(suite.db, (tx) =>
+    recordCorrection(tx, backend, {
+      ...wholeCreditInput(saleId, uncorrected),
+      wholeInvoice: false,
+      total: "1.10",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Bread",
+          descriptions: { "es-ES": "Bread" },
+          quantity: "1",
+          unitPrice: "1.00",
+          vatRate: "10.00",
+          lineTotal: "1.00",
+          lineGross: "1.10",
+        },
+      ],
+    }),
+  );
+  const [bread] = await rowsOf(additionId);
+
+  const found = await credit(saleId);
+
+  expect(found.total).toBe("-10.10");
+  expect(found.lines.map((line) => line.correctsLineId)).toEqual([...ids, bread!.id]);
+  expect(found.lines.at(-1)).toMatchObject({ lineNo: 3, lineTotal: "-1.00", lineGross: "-1.10" });
+  await creditWhole(saleId, found);
+  expectNetsToZero(await netOf(saleId));
+});
+
+it("refuses a whole credit leaving out the dish an earlier correction added as not whole, writing nothing", async () => {
   const { saleId } = await sell();
   const uncorrected = await credit(saleId);
   await withTransaction(suite.db, (tx) =>
@@ -759,7 +792,7 @@ it("refuses a whole credit of a receipt whose correction names no invoice line a
 
   expect(
     await captureError(() => creditWhole(saleId, uncorrected, { total: "-10.10" })),
-  ).toMatchObject({ code: "sale.correction_history_unusable", params: {} });
+  ).toMatchObject({ code: "sale.correction_not_whole", params: { saleId, correctionCount: 1 } });
   expect(await netOf(saleId)).toEqual(before);
 });
 

@@ -24,6 +24,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { eq } from "drizzle-orm";
+import { recordCorrection } from "./record-correction.js";
 import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleLine } from "./record-sale.js";
@@ -208,6 +209,45 @@ it("keeps the beer refunded whole at 0.00 with its list price, beside the chips"
       listGross: "6.00",
     }),
   ]);
+});
+
+it("lists a dish an earlier correction added after the receipt's own, at what is left of it", async () => {
+  const { saleId } = await sell();
+  await withTransaction(suite.db, (tx) =>
+    recordCorrection(tx, backend, {
+      operationDescription: "Sale on premises",
+      origin: deviceOrigin(deviceId),
+      nodeId,
+      seriesId: rectSeriesId,
+      correctsSaleId: saleId,
+      total: "6.50",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Flan",
+          descriptions: { "es-ES": "Flan" },
+          quantity: "1",
+          unitPrice: "5.91",
+          vatRate: "10.00",
+          lineTotal: "5.91",
+          lineGross: "6.50",
+        },
+      ],
+      authz: { sessionId },
+      clock,
+    }),
+  );
+  await giveBack(seat, saleId, "3.10");
+
+  const found = await standing(saleId);
+
+  expect(found.total).toBe("12.40");
+  expect(found.lines.map((line) => [line.lineNo, line.name, line.lineGross])).toEqual([
+    [1, "Beer", "2.40"],
+    [2, "Chips", "4.80"],
+    [3, "Flan", "5.20"],
+  ]);
+  expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
 });
 
 it("reads no 0.00 group at a rate whose only line was given back whole", async () => {

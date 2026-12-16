@@ -3397,6 +3397,53 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
       });
     });
 
+    it("takes 1.10 off a row an earlier correction added, naming it, and refuses a cent more than is left of it", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, paellaAndWine());
+      const { saleId: firstId } = await correct(backend, receiptId, {
+        total: "2.20",
+        lines: [row("Coffee", "1", "10.00", "2.00", "2.20")],
+        partialVatBreakdown: split(["10.00", "2.00", "0.20"]),
+      });
+      const [coffeeId] = await lineIds(firstId);
+
+      const { saleId } = await correct(backend, receiptId, {
+        total: "-1.10",
+        lines: [row("Coffee", "-1", "10.00", "-1.00", "-1.10", coffeeId)],
+        partialVatBreakdown: split(["10.00", "-1.00", "-0.10"]),
+      });
+
+      expect(await stored(saleId)).toMatchObject({ total: -110, restatesSaleId: firstId });
+      const next = await rectSeriesNext();
+      const refusal = await refusalOf(backend, receiptId, {
+        total: "-1.11",
+        lines: [row("Coffee", "-1", "10.00", "-1.01", "-1.11", coffeeId)],
+        partialVatBreakdown: split(["10.00", "-1.01", "-0.10"]),
+      });
+      expect(refusal).toMatchObject({ code: "sale.correction_breakdown_invalid" });
+      expect(await rectSeriesNext()).toBe(next);
+    });
+
+    it("refuses with sale.correction_breakdown_invalid, taking no number, twice what an added row charged off it when no split is sent", async () => {
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(backend, paellaAndWine());
+      const { saleId: firstId } = await correct(backend, receiptId, {
+        total: "2.20",
+        lines: [row("Coffee", "1", "10.00", "2.00", "2.20")],
+      });
+      const [coffeeId] = await lineIds(firstId);
+      const next = await rectSeriesNext();
+
+      const refusal = await refusalOf(backend, receiptId, {
+        total: "-4.40",
+        lines: [row("Coffee", "-1", "10.00", "-4.00", "-4.40", coffeeId)],
+      });
+
+      expect(refusal).toMatchObject({ code: "sale.correction_breakdown_invalid" });
+      expect(await rectSeriesNext()).toBe(next);
+      expect(backend.requests).toHaveLength(1);
+    });
+
     it("refuses with sale.correction_breakdown_invalid, taking no number, a split whose VAT is not its added lines' gross less their base", async () => {
       const backend = new KeepsRequestsBackend(suite.db);
       const receiptId = await paellaAlone(backend);

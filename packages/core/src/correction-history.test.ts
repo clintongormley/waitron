@@ -1330,6 +1330,186 @@ it("drops a rate only an advance holds, which must net to nothing, and leaves th
   });
 });
 
+describe("a dish an earlier correction added", () => {
+  const OCTOPUS: Dish = ["10.00", "18.18", "20.00"];
+  const CROQUETTES: Dish = ["10.00", "9.09", "10.00"];
+  const FLAN: Dish = ["10.00", "5.91", "6.50"];
+  const GIN: Dish = ["21.00", "5.37", "6.50"];
+
+  const dishLine = (
+    [vatRate, lineTotal, lineGross]: Dish,
+    lineNo: number,
+    name: string,
+  ): RecordSaleLine => ({
+    lineNo,
+    name,
+    descriptions: { "es-ES": name },
+    quantity: "1",
+    unitPrice: lineGross,
+    vatRate,
+    lineTotal,
+    lineGross,
+  });
+
+  /** Files a correction adding `dish` to the receipt `saleId`; answers the added row's id. */
+  async function add(saleId: SaleId, dish: Dish): Promise<string> {
+    const { saleId: correctionId } = await withTransaction(suite.db, (tx) =>
+      recordCorrection(tx, backend, {
+        ...correctionInput(saleId, dish[2], [dishLine(dish, 1, "Added")]),
+        partialVatBreakdown: splitOf([dish]),
+      }),
+    );
+    const [row] = await suite.db
+      .select({ id: saleLines.id })
+      .from(saleLines)
+      .where(eq(saleLines.saleId, correctionId));
+    return row!.id;
+  }
+
+  /** The Octopus and Croquettes receipt, with `dish` added: 36.50. */
+  async function sellAndAdd(dish: Dish) {
+    const { saleId, ids } = await sell(
+      [dishLine(OCTOPUS, 1, "Octopus"), dishLine(CROQUETTES, 2, "Croquettes")],
+      "30.00",
+      { vatBreakdown: splitOf([OCTOPUS, CROQUETTES]) },
+    );
+    return { saleId, ids: [...ids, await add(saleId, dish)] };
+  }
+
+  const taken = (lines: readonly RecordSaleLine[]) =>
+    lines.map((line) => [line.correctsLineId, line.lineGross]);
+
+  it.each<[name: string, dish: Dish, gross: string, shares: string[], split: Dish[]]>([
+    ["10.00, one rate", FLAN, "10.00", ["-5.48", "-2.74", "-1.78"], [["10.00", "9.09", "0.91"]]],
+    [
+      "10.00, the added dish at 21%",
+      GIN,
+      "10.00",
+      ["-5.48", "-2.74", "-1.78"],
+      [
+        ["10.00", "7.47", "0.75"],
+        ["21.00", "1.47", "0.31"],
+      ],
+    ],
+    ["30.00, one rate", FLAN, "30.00", ["-16.44", "-8.22", "-5.34"], [["10.00", "27.27", "2.73"]]],
+  ])(
+    "shares %s over every dish, as the writer files it",
+    async (_name, dish, gross, shares, split) => {
+      const { saleId, ids } = await sellAndAdd(dish);
+
+      const shown = await fileRestPreview(saleId, gross);
+
+      expect(taken(shown.lines)).toEqual(ids.map((id, index) => [id, shares[index]]));
+      expect(shown.vatBreakdown).toEqual(split.map(([rate, base, tax]) => ({ rate, base, tax })));
+    },
+  );
+
+  it.each([
+    ["the receipt's Octopus", 0],
+    ["the added dish", 2],
+  ])("takes 5.00 off %s, named alone", async (_name, index) => {
+    const { saleId, ids } = await sellAndAdd(FLAN);
+
+    const shown = await fileRestPreview(saleId, "5.00", [ids[index]!]);
+
+    expect(taken(shown.lines)).toEqual([[ids[index], "-5.00"]]);
+    expect(shown.vatBreakdown).toEqual([{ rate: "10.00", base: "4.55", tax: "0.45" }]);
+  });
+
+  it("shares a later 3.00 over what earlier corrections left, the added dish's included", async () => {
+    const { saleId, ids } = await sellAndAdd(FLAN);
+    await fileRestPreview(saleId, "10.00");
+    await fileRestPreview(saleId, "2.00", [ids[2]!]);
+
+    const shown = await fileRestPreview(saleId, "3.00");
+
+    expect(taken(shown.lines)).toEqual([
+      [ids[0], "-1.64"],
+      [ids[1], "-0.82"],
+      [ids[2], "-0.54"],
+    ]);
+    expect(shown.vatBreakdown).toEqual([{ rate: "10.00", base: "2.73", tax: "0.27" }]);
+    expect(
+      await withTransaction(suite.db, (tx) => readCorrectableLines(tx, backend, saleId, nodeId)),
+    ).toMatchObject([
+      { id: ids[0], gross: "20.00", left: "12.88" },
+      { id: ids[1], gross: "10.00", left: "6.44" },
+      { id: ids[2], gross: "6.50", left: "2.18", credited: "4.32" },
+    ]);
+  });
+
+  it("lists rows two corrections added oldest first, after the receipt's own", async () => {
+    const { saleId, ids } = await sellAndAdd(GIN);
+    const second = await add(saleId, FLAN);
+
+    expect((await read(saleId)).lines.map((line) => [line.id, line.lineNo])).toEqual(
+      [...ids, second].map((id, index) => [id, index + 1]),
+    );
+  });
+
+  it("reads a receipt whose 10% an advance covers whole, a dish added at 21%", async () => {
+    const rest = await sellRest(
+      [
+        ["10.00", "4.55", "5.00"],
+        ["21.00", "16.53", "20.00"],
+      ],
+      ["10.00", "4.55", "5.00"],
+      "20.00",
+    );
+    const gin = await add(rest.saleId, GIN);
+
+    const shown = await fileRestPreview(rest.saleId, "10.00");
+
+    expect(taken(shown.lines)).toEqual([
+      [rest.dishIds[1], "-7.55"],
+      [gin, "-2.45"],
+    ]);
+    expect(shown.vatBreakdown).toEqual([{ rate: "21.00", base: "8.26", tax: "1.74" }]);
+  });
+
+  it("still counts on a receipt replaced after the dish was added", async () => {
+    const { saleId, ids } = await sellAndAdd(FLAN);
+    const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
+      recordReplacement(tx, backend, {
+        operationDescription: "Sale on premises",
+        origin: deviceOrigin(deviceId),
+        nodeId,
+        seriesId: rectSeriesId,
+        correctsSaleId: saleId,
+        authz: { sessionId },
+        clock,
+      }),
+    );
+    const copies = await suite.db
+      .select({ id: saleLines.id })
+      .from(saleLines)
+      .where(eq(saleLines.saleId, replacementId))
+      .orderBy(saleLines.lineNo);
+
+    const shown = await fileRestPreview(saleId, "10.00");
+
+    expect(taken(shown.lines)).toEqual([
+      [copies[0]!.id, "-5.48"],
+      [copies[1]!.id, "-2.74"],
+      [ids[2], "-1.78"],
+    ]);
+  });
+
+  it.each<[name: string, quantity: string, base: string, gross: string]>([
+    ["-1 for -1.10", "-1", "-1.00", "-1.10"],
+    ["1 for -1.10", "1", "-1.00", "-1.10"],
+    ["-1 for 1.10", "-1", "1.00", "1.10"],
+  ])(
+    "refuses a row naming nothing that is no dish added: %s",
+    async (_name, quantity, base, gross) => {
+      const { saleId } = await sellAndAdd(FLAN);
+      await correct(saleId, gross, [{ ...dishLine(["10.00", base, gross], 1, "Added"), quantity }]);
+
+      expect(await captureError(() => read(saleId))).toMatchObject({ code: UNUSABLE });
+    },
+  );
+});
+
 describe("a correction that backs the advances out", () => {
   // Advance email, question 8(a): Burger 16.50, Salad 11.00 and two bottles of wine 44.00, all at
   // 10%, less S/90's €22.00 deposit (20.00 + 2.00): €49.50.

@@ -181,6 +181,24 @@ describe("closing a bill reopened after a goodwill refund", () => {
   });
 });
 
+describe("goodwill on a bill closed again after a reopening added a dish", () => {
+  it("files the €10.00 given back, so the bill owes nothing", async () => {
+    const { tabId, partyId, cardId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    ok(await reopenInPlace(venue(), tabId));
+    await sendFlan(partyId, tabId);
+    await takeContribution(venue(), tabId, "6.50", { method: "cash" });
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    expect(await correctionTotals(saleId)).toEqual(["6.50"]);
+
+    await giveBack(saleId, "10.00", (await tenderOf(cardId)).id);
+
+    expect(await correctionTotals(saleId)).toEqual(["6.50", "-10.00"]);
+    const money = (await inTx(venue(), (tx) => closedBillMoney(tx, [tabId]))).get(tabId);
+    expect(money).toEqual({ kept: 2650, owed: 0 });
+  });
+});
+
 /** Gives the bill's dish `name` away, all of it, through the till's adjustment route. */
 async function giveAway(billId: string, name: string) {
   const line = (await dishesOf(venue(), billId)).find((row) => row.name === name)!;

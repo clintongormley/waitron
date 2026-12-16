@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -184,6 +184,35 @@ export async function earlierCorrectionsOf(
         : line,
     ),
   };
+}
+
+/**
+ * The rows `earlier`'s corrections added to the invoice, oldest first: naming no row, with a
+ * quantity above zero and a gross of zero or more. A later correction takes money off one by
+ * naming it.
+ */
+export async function rowsAddedBy(
+  tx: Transaction,
+  { corrections, lines }: EarlierCorrections,
+): Promise<(typeof saleLines.$inferSelect)[]> {
+  if (lines.every((line) => line.correctsLineId !== null)) return [];
+  const rows = await tx
+    .select({ line: saleLines })
+    .from(saleLines)
+    .innerJoin(sales, eq(sales.id, saleLines.saleId))
+    .where(
+      and(
+        inArray(
+          saleLines.saleId,
+          corrections.map(({ id }) => id),
+        ),
+        isNull(saleLines.correctsLineId),
+        gt(saleLines.quantity, 0),
+        gte(saleLines.lineGross, 0),
+      ),
+    )
+    .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
+  return rows.map(({ line }) => line);
 }
 
 /**
