@@ -101,7 +101,7 @@ import {
   type FloorTableDetails,
   type Renaming,
 } from "./till-floor-table-dialogs.js";
-import { FloorRefusalBox, floorRefusalStyles } from "./floor-refusal-box.js";
+import { FloorRefusalBox, floorRefusalStyles, floorScroller } from "./floor-refusal-box.js";
 import { floorRefusalText } from "./till-floor-refusal-text.js";
 import { FloorZones, type ZoneOnScreen } from "./till-floor-zones.js";
 
@@ -250,9 +250,9 @@ export class TillFloorScreen extends LitElement {
   readonly #overviewSize = new FirstWidth(
     this,
     () => this.shadowRoot?.querySelector(OVERVIEW_NAME) ?? null,
-    // What the shell scrolls the floor in: no notice, transfer or card on the floor changes it.
+    // No notice, transfer or card on the floor changes the scroller's height.
     () => {
-      const page = this.assignedSlot?.parentElement;
+      const page = floorScroller(this);
       return page ? [page, this.shadowRoot!.querySelector(`${OVERVIEW_NAME} > span`)!] : [];
     },
   );

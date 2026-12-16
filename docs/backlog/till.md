@@ -745,7 +745,9 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 - **All zones on a phone (A2043, owner, 2026-12-15): "Yes except sure the maps first instead of the
   list".** It opens on Map the first time, then on the device's last choice. A tap on a small map opens
   that area. An area whose smallest table would be drawn under 44 px is a block filled in its most
-  urgent alert's colour. [Plan](../superpowers/plans/2026-12-15-a2043-3-all-zones-phone-map.md).
+  urgent alert's colour. A small map is kept short enough for the page to show it under the first
+  area's name, so a phone held sideways shows more blocks (design reviewer, 16 December, not an owner decision).
+  [Plan](../superpowers/plans/2026-12-15-a2043-3-all-zones-phone-map.md).
 
 - **Discard and Back together (watcher, 13 December 2026).** In Chromium, pressing Back in the same
   task that released Discard's history move left Order showing. We haven't tested that timing on a

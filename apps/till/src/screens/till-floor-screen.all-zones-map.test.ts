@@ -506,6 +506,7 @@ describe("All zones on a phone: the Map page", () => {
       )!.isMap;
     expect(isMapAt(cardWidth())).toBe(true);
     expect(isMapAt(cardWidth() - CLASSIC_SCROLLBAR)).toBe(false);
+    expect(isBlock(el, "z2"), "the page is tall enough for the map").toBe(false);
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
 
     const changes = async () => {
