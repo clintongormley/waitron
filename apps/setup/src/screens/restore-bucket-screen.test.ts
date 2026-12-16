@@ -7,9 +7,11 @@ import {
   confirmationOrder,
   reviewRefusalOf,
   enterBucket,
+  expectRestoreReveals,
   REVIEWED_BUCKET,
   mountWidget,
   mountWithLeave,
+  phoneScreen,
   REVIEWED_CREDENTIALS,
   reviewBackup,
   timesShown,
@@ -409,7 +411,7 @@ describe("SetupRestoreBucketScreen", () => {
     await copy.updateComplete;
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await vi.waitFor(async () =>
-      expect(await reviewLineOf(el)).toBe("Couldn't review this backup."),
+      expect(await reviewLineOf(el)).toBe("Request unsuccessful, please try again."),
     );
     expect(q(el, "[data-test=old-box-heading]")).toBeNull();
   });
@@ -934,3 +936,24 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
     );
   });
 });
+
+it.each([
+  ["acknowledge", "venue-confirmed"],
+  ["venue-confirmed", "acknowledge"],
+])(
+  "pressing Restore with only the %s tick missing brings its row and error above the held buttons",
+  async (missing, ticked) => {
+    await phoneScreen(600);
+    const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+      venue: VENUE,
+    });
+    fillBucket(el);
+    await el.updateComplete;
+    await reviewBackup(el);
+    tick(el, `[data-test=${ticked}]`);
+    await el.updateComplete;
+    const box = q(el, `[data-test=${missing}]`)!;
+    box.scrollIntoView({ block: "end" });
+    await expectRestoreReveals(el, box);
+  },
+);

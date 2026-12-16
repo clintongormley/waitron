@@ -9,7 +9,7 @@ import {
   mountWidget,
 } from "../widgets/test-helpers.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -49,7 +49,9 @@ it.each(["light", "dark"] as const)(
           expect(window.innerWidth).toBe(width);
           const values = Array.from(el.shadowRoot!.querySelectorAll("dd"));
           expect(values.map((value) => value.textContent)).toContain("3262 BF78");
-          expect(values.map((value) => value.textContent)).toContain("2026-10-18 · K7QF");
+          expect(values.map((value) => value.textContent)).toContain(
+            `2026-10-18 · K7QF${t("restore.facts.key_note")}`,
+          );
           expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(width);
           expect(el.shadowRoot!.textContent).not.toContain(saved.nodeId);
           await expectNoA11yViolations(host);

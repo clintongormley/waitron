@@ -651,3 +651,31 @@ it("a Cloud review refused for its environment shows Cloud's sentence", async ()
       "This snapshot is not from a preparation or demo venue, and Cloud recovery restores only those.",
     );
 });
+
+it.each([
+  ["bucket", "2026-10-02T09:30:00.000Z", true],
+  ["bucket", undefined, false],
+  ["bucket", "", false],
+  ["Cloud", undefined, true],
+] as const)(
+  "a %s copy last written at %s says what will be missing only beside the date of its last sale",
+  async (source, locationWrittenAt, shown) => {
+    const api = new SetupApi("", async () =>
+      Response.json({ ...copy, ...(locationWrittenAt === undefined ? {} : { locationWrittenAt }) }),
+    );
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+    sources[source](el);
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).not.toBeNull(),
+    );
+    const panel = el.shadowRoot!.querySelector("[data-test=selected-copy]")!;
+    expect(panel.querySelector("dl time")!.getAttribute("datetime")).toBe(
+      locationWrittenAt || copy.createdAt,
+    );
+    expect(panel.textContent!.includes("Sales and changes made after this will be missing.")).toBe(
+      shown,
+    );
+  },
+);

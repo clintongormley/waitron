@@ -140,11 +140,21 @@ When you restore a backup file, keep this page open while the box copies it from
 the page closes before the copy finishes, the box stops copying and restores nothing: open the
 page and restore again.
 
-Then choose **Review backup**. The page shows the selected backup: its source, business, venue,
-date, node and master key, and the copy's **Environment**, **Production** or **Preproduction**.
-The restored box runs as that. Check those details before continuing. Keep production and
+Then choose **Review backup**. The page shows the backup's venue, business, when it was made and
+its **Mode**, **Live** or **Preparation or demo**; **More about this backup** shows the rest.
+The restored box runs in that mode. Check those details before continuing. Keep production and
 preproduction separate. If the manifest is damaged or incomplete, choose another complete backup.
 If the format is unsupported, install a Waitron version that supports it before trying again.
+
+For a backup file, that page is "Restore this backup?". Under **Before you restore**, tick "No
+other working box has newer sales.", "The old box and any spare box are switched off." and
+"Nobody else is setting up or restoring a box for this business.", then choose **Restore
+backup**. The box then checks whether the old box still writes to its backup location. If it does,
+or the box cannot tell, the page says "The old box may still be working": tick "The old box is
+switched off for good." and choose **Restore backup** again. "Getting ready to restore" then counts
+down while the box waits before it can make the new invoice numbers, and the restore starts by
+itself. **Cancel** goes back to "Restore this backup?" with your ticks kept. If the page says "This
+box cannot restore this backup", **Choose another backup** goes back to choosing the file.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
 
@@ -159,7 +169,8 @@ At the end of Preparation, the **Recovery pack** step shows the master key once.
 **Continue**. Open **Backups** from the dashboard alert to set up your copies.
 
 Recovery uses the master key you entered to review the copy. If the restored venue needs a
-separate master key, **Recover this box** shows the key it needs. Choose its recovery pack PDF,
+separate master key, the page asks for it: "This backup needs another master key" for a backup
+file, or **Recover this box** for your backup location or Waitron Cloud. Choose its recovery pack PDF,
 scan its QR code or type the key. Tick the confirmations after you have checked each one.
 
 If **Backups** cannot confirm the saved key, keep both the previous key and the key you just
@@ -205,7 +216,7 @@ If another box replaced this one, switch this box off so only one box serves the
 ## Make the new invoice series {#series}
 
 If this browser kept invoice observations for the selected taxpayer and environment, the recovery
-form shows **Invoices seen on this device**. Each entry gives the last invoice number the browser
+form shows **Invoices seen on this device** (for a backup file, under **More about this backup**). Each entry gives the last invoice number the browser
 kept for that series, its issue date and its fingerprint. Compare these with the history you have:
 the list may be incomplete, and clearing browser data removes it. You can recover with a fresh device or when
 browser storage is unavailable. The observations stay in this browser and are not sent with the
@@ -214,7 +225,7 @@ fetch observations from other devices.
 
 Restoring replaces the database already on this box.
 
-Enter the master key in **Master key** (for a backup file the page uses the one typed with the file, and asks here only when the copy needs a different master key), tick both statements and "These details are correct.", then choose
+For your backup location or Waitron Cloud, enter the master key in **Master key**, tick both statements and "These details are correct.", then choose
 **Proceed**. After **Proceed** the page compares the clocks and creates the invoice series
 by itself, including after any wait it shows; there is no installation code to type. If the box
 cannot check its time over the internet, the page first shows the box's time and this device's:
@@ -223,15 +234,15 @@ check that both are right, then choose **Confirm the time**. It then shows
 the page stops until you choose **Proceed** again. Before **Proceed**, **Edit these details** goes
 back to choosing the backup.
 
-Tick the confirmation the page shows — "I confirm no other running box has newer restaurant
-data." for a backup file or continuous copy (for a continuous copy, also "This is my business. Restore it
-onto this box."), or "I confirm the old box and surviving peers are stopped, and I accept
-losing changes after this snapshot." for a Waitron Cloud copy — and choose **Restore backup**,
-**Restore from my backup location** or **Restore this snapshot**.
+Tick the confirmations the page shows — "I confirm no other running box has newer restaurant
+data." and "This is my business. Restore it onto this box." for your backup location, or "I
+confirm the old box and surviving peers are stopped, and I accept losing changes after this
+snapshot." for a Waitron Cloud copy — and choose **Restore from my backup location** or **Restore
+this snapshot**.
 
 A key that opens the backup does not bypass the history and clock checks. If the clock check
 refuses, resolve its cause and choose **Compare the clocks again**. If the box cannot check its time over the internet and the
-clocks differ, after **Proceed** the page shows the box's time and this device's and asks which is correct: **The
+clocks differ, the page shows the box's time and this device's and asks which is correct: **The
 box**, **This device** or **Both times are wrong**. **This device** sets the box's time from
 the device you are using, and the page carries on by itself. After either of the other two, correct
 this device's time, reconnect to the box, then choose **Compare the clocks again**.
@@ -258,9 +269,9 @@ Changing the file, backup location details or key discards what it checked, and 
 first screen; from there choose **Join or recover**, or on "Set up this box" **Join or recover a
 restaurant** (**Recover a restaurant** when that page has found another Waitron box), and start the
 restore again. If the box refuses the
-restore, the page returns to the form. The page keeps the key you used to open a backup file or continuous copy. Enter the key again when the recovery details ask for it.
+restore, the page returns to the form or to "Restore this backup?". The page keeps the key you used to open a backup file or continuous copy. Enter the key again when the recovery details ask for it.
 
-Once you choose the restore button, the page says "Provisioning this box" and asks you to keep it
+Once the restore starts, the page says "Provisioning this box" and asks you to keep it
 open. The box saves the request and restarts. If it stops after saving the request, the next start
 runs it; if it stops while writing the backup into place, every later start runs it again.
 

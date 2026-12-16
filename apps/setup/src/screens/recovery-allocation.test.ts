@@ -2,9 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { SetupApi, type RecoveryRestoreCredentials } from "../api/client.js";
 import {
-  DRIVE_BACKUP,
-  OLDER_DRIVE_BACKUP,
-  chooseDriveFile,
   stubRestoreDrives,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
@@ -15,7 +12,6 @@ import {
   mountWidget,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
-import { SetupRestoreScreen } from "./restore-screen.js";
 import { SetupRestoreBucketScreen } from "./restore-bucket-screen.js";
 import { SetupCloudRestoreScreen } from "./cloud-restore-screen.js";
 import { setLocale } from "../i18n/t.js";
@@ -37,17 +33,13 @@ afterEach(() => {
   setLocale("en-GB");
 });
 
-/** Reviews a copy on the file or bucket screen. */
-async function selected(extra: Record<string, unknown> = {}, kind: "file" | "bucket" = "file") {
+/** Reviews a copy on the backup location screen. */
+async function selected(extra: Record<string, unknown> = {}) {
   const api = new SetupApi("", async () => new Response(JSON.stringify({ ...preview, ...extra })));
-  const { el, host } =
-    kind === "file"
-      ? await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api })
-      : await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", { api });
-  if (kind === "file") {
-    chooseDriveFile(el, DRIVE_BACKUP);
-    await typeMasterKey(el, nodeKey);
-  } else enterBucket(el);
+  const { el, host } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+    api,
+  });
+  enterBucket(el);
   await el.updateComplete;
   const copy = el.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
   await copy.updateComplete;
@@ -60,7 +52,7 @@ async function selected(extra: Record<string, unknown> = {}, kind: "file" | "buc
 }
 
 async function selectedWithSeparateKey() {
-  const selectedCopy = await selected({}, "bucket");
+  const selectedCopy = await selected();
   const { el, copy, entry } = selectedCopy;
   Object.assign(el, { invalidField: "nodeRecoverySecret" });
   await el.updateComplete;
@@ -69,6 +61,14 @@ async function selectedWithSeparateKey() {
   return selectedCopy;
 }
 
+/** Ticks the backup location page's own confirmations, the tick and the venue's. */
+function confirmBucketPage(el: LitElement): void {
+  for (const field of ["acknowledge", "venue-confirmed"]) {
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${field}]`)!;
+    input.checked = true;
+    input.dispatchEvent(new Event("change"));
+  }
+}
 function change(el: LitElement, field: string, value: string) {
   const input = el.shadowRoot!.querySelector(`[data-test=${field}]`)!;
   input.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
@@ -157,56 +157,40 @@ it("requires the master key and both operator confirmations after entering a rec
     nodeRecoverySecret: nodeKey,
   });
 });
-it("forwards credentials from the archive screen after the operator's confirmations", async () => {
-  const { el, entry } = await selected();
-  await fill(entry);
-  const acknowledged = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-  acknowledged.checked = true;
-  acknowledged.dispatchEvent(new Event("change"));
-  const delivered = new Promise<CustomEvent>((resolve) =>
-    el.addEventListener("restore-requested", (e) => resolve(e as CustomEvent), { once: true }),
-  );
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-  expect((await delivered).detail.request).toMatchObject({
-    recoveryOperation: operation,
-    nodeRecoverySecret: nodeKey,
-    masterKey: nodeKey,
-  });
-});
 it("clears the key and public record when leaving or changing the selected copy", async () => {
   const { el, entry, host } = await selected();
   await fill(entry);
-  await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(4)));
+  el.shadowRoot!.querySelector("wt-master-key-input")!.dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { masterKey: encodeMasterKeyCode(new Uint8Array(16).fill(4)) },
+    }),
+  );
   await el.updateComplete;
   await vi.waitFor(() => expect(entry.isConnected).toBe(false));
   expect(entry.readCredentials()).toBeNull();
   host.remove();
 });
 
-it("refuses an old allocation even when Restore follows a new file before rendering", async () => {
+it("refuses an old allocation even when Restore follows a new bucket before rendering", async () => {
   const { el, entry } = await selected();
   await fill(entry);
-  const acknowledged = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-  acknowledged.checked = true;
-  acknowledged.dispatchEvent(new Event("change"));
+  confirmBucketPage(el);
   const listener = vi.fn();
-  el.addEventListener("restore-requested", listener);
-  chooseDriveFile(el, OLDER_DRIVE_BACKUP);
+  el.addEventListener("bucket-restore-requested", listener);
+  enterBucket(el, { ...REVIEWED_BUCKET.bucket, bucket: "other-backups" });
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
   expect(listener).not.toHaveBeenCalled();
 });
 
 it("holds Restore after an invalid record and releases it after the fields are fixed", async () => {
   const { el, entry } = await selected();
-  const acknowledged = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-  acknowledged.checked = true;
-  acknowledged.dispatchEvent(new Event("change"));
+  confirmBucketPage(el);
   change(entry, "record", "broken");
   const button = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
     "[data-test=restore]",
   )!;
   const listener = vi.fn();
-  el.addEventListener("restore-requested", listener);
+  el.addEventListener("bucket-restore-requested", listener);
   button.click();
   await el.updateComplete;
   expect(listener).not.toHaveBeenCalled();
@@ -217,7 +201,7 @@ it("holds Restore after an invalid record and releases it after the fields are f
 });
 
 it("shows a request's master-key refusal beside that field and clears it when edited", async () => {
-  const { el, entry } = await selected({}, "bucket");
+  const { el, entry } = await selected();
   Object.assign(el, {
     invalidField: "nodeRecoverySecret",
     errorMessage: "Check the selected backup's master key.",
@@ -320,7 +304,7 @@ it("allocation draws the master-key field labelled Master key with no hint, and 
 });
 const WRONG_KEY = "Wrong master key. Use the one dated 2026-11-02 · QZJV.";
 it("a refused key shows the refusal's line under the field until the key changes", async () => {
-  const { el, entry } = await selected({}, "bucket");
+  const { el, entry } = await selected();
   await fill(entry);
   Object.assign(el, { invalidField: "nodeRecoverySecret", errorMessage: WRONG_KEY });
   await el.updateComplete;
@@ -331,7 +315,7 @@ it("a refused key shows the refusal's line under the field until the key changes
   expect(field.error).toBe("");
 });
 it("a key refused twice shows the refusal's line both times", async () => {
-  const { el, entry } = await selected({}, "bucket");
+  const { el, entry } = await selected();
   await fill(entry);
   const refuse = async () => {
     Object.assign(el, {

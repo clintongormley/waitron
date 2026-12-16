@@ -31,7 +31,7 @@ import {
   beforeRestoreHeading,
   oldBoxQuestion,
   oldBoxStyles,
-  revealOldBoxTick,
+  revealUnansweredTick,
 } from "./old-box-question.js";
 
 export type CloudField = "oldBoxGone" | "masterKey" | RecoveryEntryField;
@@ -231,7 +231,9 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.#oldBoxPrompt.press();
       if (this.#incomplete()) {
         this.feedback.dismiss("refusal");
-        void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
+        void this.feedback
+          .focus(this.shadowRoot!)
+          .then(() => revealUnansweredTick(this.shadowRoot!));
         return;
       }
     }

@@ -1697,6 +1697,8 @@ listed** changes only visible choices that can be ticked. Keep the selection in 
 receives focus. Use `tickListRows` with `tickListStyles` in shorter groups; give the group a
 fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px checkboxes on rows
 that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
+A full-size row with a reason or an error under it stands 16 px (`--wt-space-4`) above the next
+row; one-line rows still touch.
 A row's `required: true` adds a red `*` after its label and the box's native `required`.
 A row's `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
 `tickGroup(options)` takes the same options as `tickListRows` and draws its rows full size in a
@@ -1709,6 +1711,11 @@ version. A group that needs a title of its own still uses a fieldset and legend 
 On setup’s restore pages, pass each backup preview to `OldBoxPrompt.review`. Its
 `successorQuestion` uses `oldBoxQuestion` with the replacement’s ID when known or
 `null` for a handover mark alone. An absent `successorNodeId` asks no extra question.
+The question's heading takes the focus when it appears. A page that opens with the preview, as the
+backup file's check page does, passes `{ focusQuestion: false }` to `review` and places the focus
+itself: on the master key field when the box asked for another key, otherwise on its own heading or
+the old-box question's. It passes `true` when it comes back with the same backup because the
+replacement was not confirmed off.
 
 **A reused `wt-modal` and a late close.** The native `<dialog>`'s `close` event lands asynchronously
 relative to the `open` change that triggers it. `wt-dialog` drops a close report that arrives while

@@ -385,3 +385,48 @@ it("a tick group draws its row where a full-size fieldset with a hidden legend d
   const groupBox = host.querySelector("li")!.getBoundingClientRect();
   expect(groupBox.toJSON()).toEqual(fieldsetBox.toJSON());
 });
+
+function mountFullSizeRows(rows: Parameters<typeof tickListRows>[0]["rows"]) {
+  host = document.createElement("div");
+  host.style.inlineSize = "390px";
+  document.body.append(host);
+  applyTokens(host);
+  render(
+    html`<style>
+        ${tickListStyles.cssText}
+      </style>
+      <fieldset class="tick-list tick-list-full-size">
+        <legend>Before you restore</legend>
+        ${tickListRows({
+          name: "before",
+          inputIdPrefix: "before-",
+          rows,
+          getSelected: () => new Set(),
+          change: () => {},
+        })}
+      </fieldset>`,
+    host,
+  );
+  const gap = Number.parseFloat(getComputedStyle(host).getPropertyValue("--wt-space-4"));
+  const items = [...host.querySelectorAll("li")].map((li) => li.getBoundingClientRect());
+  return { gap, items };
+}
+
+it("sets a full-size row with a reason or an error apart from the next row", () => {
+  const { gap, items } = mountFullSizeRows([
+    { id: "newer", label: "No other box has newer sales.", description: "A spare may have them." },
+    { id: "off", label: "The old box is off.", required: true, error: "Confirm it is off." },
+    { id: "alone", label: "Nobody else is restoring.", description: "Two invoices could clash." },
+  ]);
+  expect(gap).toBe(16);
+  expect(items[1]!.top - items[0]!.bottom).toBeCloseTo(gap, 0);
+  expect(items[2]!.top - items[1]!.bottom).toBeCloseTo(gap, 0);
+});
+
+it("keeps one-line full-size rows touching, as before", () => {
+  const { items } = mountFullSizeRows([
+    { id: "a", label: "Print a copy" },
+    { id: "b", label: "Email a copy" },
+  ]);
+  expect(items[1]!.top).toBe(items[0]!.bottom);
+});

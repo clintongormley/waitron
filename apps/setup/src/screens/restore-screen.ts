@@ -1,4 +1,4 @@
-import { LitElement, type PropertyValues, type TemplateResult, css, html } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
@@ -7,8 +7,6 @@ import {
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
-  tickGroup,
-  tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
   type WtMasterKeyInput,
@@ -21,16 +19,10 @@ import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } from "../events.js";
+import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { invalidFieldsMessage, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import {
-  OldBoxPrompt,
-  beforeRestoreHeading,
-  oldBoxQuestion,
-  oldBoxStyles,
-  revealOldBoxTick,
-} from "./old-box-question.js";
 import {
   SetupApi,
   type ApiError,
@@ -58,12 +50,15 @@ export class SetupRestoreScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
-    tickListStyles,
-    oldBoxStyles,
     actionsStyles,
     css`
       :host {
         display: block;
+      }
+      /* Draws nothing before Review and is the whole check page after it, so its gap would only
+         sit under the buttons. */
+      setup-recovery-copy {
+        margin-block: 0;
       }
     `,
   ];
@@ -73,30 +68,30 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) refusal?: unknown;
   @property({ attribute: false }) api: SetupApi = new SetupApi();
   @property({ attribute: false }) boxAddress?: string;
-  /** The field `errorMessage` is about; the message then shows under it, not above Restore. */
+  /** The field `errorMessage` is about. */
   @property() invalidField?: RestoreField;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;
   /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
+  /** Set by the shell when the refused send asked for another master key, naming it if it could. */
+  @property({ attribute: false }) otherKey?: { keyName?: string };
+  /** Set by the shell when the send was refused because the replacement box was not confirmed off. */
+  @property({ type: Boolean }) successorRefused = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
   @state() private file?: DriveFileChoice;
   @state() private masterKey = "";
-  @state() private acknowledged = false;
-  @state() private oldBoxGone = false;
-  /** As `setup-recovery-copy` last announced. */
-  @state() private reviewNeeded = false;
-  @state() private recoveryInvalid = false;
-  @state() private recoveryInvalidCount = 0;
-  /** As `setup-recovery-copy` last announced. */
+  /** As `setup-recovery-copy` last announced: the check page shows in place of this page while set. */
   @state() private preview?: RecoveryBackupPreview;
+  @state() private reviewing = false;
   @state() private previewRefusal?: RestoreField;
   /** The master key Review's refusal named, when the typed one did not open the file. */
   @state() private previewKeyName?: string;
+  /** Set while the check page is the one a refused send came back to, until the person leaves it. */
+  @state() private returned = false;
 
   private readonly feedback = new FormFeedback(this);
-  readonly #oldBoxPrompt = new OldBoxPrompt();
   readonly #listDrives = () => this.api.listRestoreDrives();
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
@@ -126,8 +121,6 @@ export class SetupRestoreScreen extends LitElement {
       restore: (form) => {
         this.file = form.file;
         this.masterKey = form.masterKey;
-        this.acknowledged = false;
-        this.oldBoxGone = false;
         this.feedback.attempted = false;
         this.requestUpdate();
       },
@@ -147,25 +140,27 @@ export class SetupRestoreScreen extends LitElement {
     if (changed.has("request") && this.request !== undefined) {
       this.file = this.request.file;
       this.masterKey = this.request.masterKey;
-      // A request is only sent once the owner has ticked this.
-      this.acknowledged = true;
-      this.oldBoxGone = this.request.oldBoxGone;
+      this.returned = this.#reviewsAgain;
       this.#scope?.changed();
     }
-    this.#oldBoxPrompt.sync(
-      this.#askingOldBox,
-      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
-    );
   }
 
-  override updated(changed: PropertyValues<this>): void {
+  override updated(changed: PropertyValues<this> & Map<PropertyKey, unknown>): void {
     this.#registerScope();
-    this.#oldBoxPrompt.focus(this.shadowRoot!);
-    if (changed.has("request") && this.request !== undefined)
-      this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")!.fill(
-        this.request.masterKey,
-      );
-    if (changed.has("invalidField") && this.#refusalUnder(this.#shownRefusal) !== undefined) {
+    const key = this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input");
+    // The field empties itself when the check page takes its place; Back shows it again.
+    const backFromCheck =
+      changed.has("preview") && this.preview === undefined && changed.get("preview") !== undefined;
+    if (key && ((changed.has("request") && this.request !== undefined) || backFromCheck))
+      key.fill(this.masterKey);
+    if (backFromCheck) void this.#focusReview();
+    if (changed.has("request") && this.returned) void this.#reviewAgain();
+    // On the way back to the check page that page places the focus, not a field marked here.
+    if (
+      changed.has("invalidField") &&
+      !this.returned &&
+      this.#refusalUnder(this.#shownRefusal) !== undefined
+    ) {
       void focusFirstInvalid(this.shadowRoot!);
     }
   }
@@ -184,6 +179,7 @@ export class SetupRestoreScreen extends LitElement {
 
   #edited(field: RestoreField): void {
     this.#scope?.changed();
+    this.returned = false;
     if (field === this.invalidField) this.feedback.dismiss("field");
     this.previewRefusal = undefined;
   }
@@ -230,58 +226,57 @@ export class SetupRestoreScreen extends LitElement {
     return undefined;
   }
 
-  /** The owner chose another file than the one the shell's old-server refusal was about. */
-  get #fileReplaced(): boolean {
-    return this.request !== undefined && !sameDriveFile(this.file, this.request.file);
+  async #focusReview(): Promise<void> {
+    const review = this.shadowRoot!.querySelector<
+      HTMLElement & { updateComplete: Promise<unknown> }
+    >("[data-test=review]");
+    await review?.updateComplete;
+    review?.focus();
   }
 
-  get #askingOldBox(): boolean {
-    return !this.#fileReplaced && (this.liveSince !== undefined || this.liveUnknown);
-  }
-
-  get #oldBoxUnanswered(): boolean {
-    return this.#askingOldBox && !this.oldBoxGone;
-  }
-
-  get #oldBoxMarked(): boolean {
-    return this.feedback.attempted && this.#oldBoxPrompt.pressed && this.#oldBoxUnanswered;
-  }
-
-  #incomplete(oldBoxCounts = true): boolean {
+  /** A refused send that names neither the file nor the key goes back to the check page. */
+  get #reviewsAgain(): boolean {
     return (
-      this.file === undefined ||
-      this.masterKey === "" ||
-      !this.acknowledged ||
-      this.recoveryInvalid ||
-      (oldBoxCounts && this.#oldBoxUnanswered) ||
-      this.#oldBoxPrompt.successorInvalid
+      this.request !== undefined &&
+      this.invalidField !== "file" &&
+      this.invalidField !== "masterKey"
     );
   }
 
-  #restore(): void {
+  async #reviewAgain(): Promise<void> {
+    const copy = this.#copy;
+    // The copy forgets a review started before it takes the file and key.
+    await copy?.updateComplete;
+    void copy?.review();
+  }
+
+  get #copy(): SetupRecoveryCopy | null {
+    return this.shadowRoot!.querySelector<SetupRecoveryCopy>("setup-recovery-copy");
+  }
+
+  #review(): void {
     this.feedback.press("refusal");
-    this.#oldBoxPrompt.press();
     this.previewRefusal = undefined;
-    const file = this.file;
-    if (file === undefined || this.#incomplete()) {
-      void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
+    if (this.file === undefined || this.masterKey === "") {
+      void this.feedback.focus(this.shadowRoot!);
       return;
     }
-    const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
-      "setup-recovery-copy",
-    )?.readCredentials({ file, masterKey: this.masterKey });
-    if (!credentials || this.preview === undefined) return;
+    void this.#copy?.review();
+  }
+
+  #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
+    const file = this.file;
+    if (file === undefined || this.preview === undefined) return;
     dispatchRestoreRequested(this, {
-      ...this.#oldBoxPrompt.credentials(credentials),
+      ...credentials,
       file,
       masterKey: this.masterKey,
       selectedSourceId: this.preview.sourceId,
-      oldBoxGone: this.#askingOldBox && this.oldBoxGone,
+      oldBoxGone,
     });
   }
 
   override render(): TemplateResult {
-    const fieldsInvalid = this.feedback.attempted && this.#incomplete(this.#oldBoxPrompt.pressed);
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
     const fileError = this.#fieldError(
@@ -299,22 +294,11 @@ export class SetupRestoreScreen extends LitElement {
       refused,
     );
     const bottom = bottomMessage(
-      this.feedback.shows("refusal") && this.invalidField === undefined
-        ? (this.errorMessage ?? null)
-        : null,
-      invalidFieldsMessage(
-        [
-          fileError,
-          keyError,
-          this.feedback.attempted && !this.acknowledged,
-          this.#oldBoxMarked,
-          this.#oldBoxPrompt.successorInvalid,
-          refused !== undefined && refused !== "file" && refused !== "masterKey",
-        ].filter(Boolean).length + this.recoveryInvalidCount,
-      ),
-      this.reviewNeeded ? t("restore.review_first") : null,
+      refused === "file" || refused === "masterKey" ? null : (shownRefusal ?? null),
+      this.#copy?.reviewRefusal || null,
+      invalidFieldsMessage([fileError, keyError].filter(Boolean).length),
     );
-    return html`
+    const pageBefore = html`
       <h1>${t("restore.heading")}</h1>
       <p>
         <wt-button
@@ -324,8 +308,6 @@ export class SetupRestoreScreen extends LitElement {
           >${t("restore.cloud_restore")}</wt-button
         >
       </p>
-      <p>${t("restore.intro")}</p>
-      <p>${t("restore.replace_warning")}</p>
       <setup-drive-backups
         class="field"
         required
@@ -351,72 +333,12 @@ export class SetupRestoreScreen extends LitElement {
         .error=${keyError ?? ""}
         @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
           event.stopPropagation();
+          // Emptied as the check page takes its place; the key stays for Back and Restore.
+          if (!(event.target as Element).isConnected && this.isConnected) return;
           this.masterKey = event.detail.masterKey ?? "";
           this.#edited("masterKey");
         }}
       ></wt-master-key-input>
-      <setup-recovery-copy
-        @recovery-review-needed=${(event: CustomEvent<{ needed: boolean }>) => {
-          event.stopPropagation();
-          this.reviewNeeded = event.detail.needed;
-        }}
-        @recovery-preview=${(event: CustomEvent<{ preview?: RecoveryBackupPreview }>) => {
-          event.stopPropagation();
-          this.#oldBoxPrompt.review(event.detail.preview);
-          this.preview = event.detail.preview;
-        }}
-        .errorMessage=${shownRefusal}
-        .refusedField=${this.invalidField}
-        @recovery-field-edited=${(event: CustomEvent<{ field: RecoveryEntryField }>) => {
-          event.stopPropagation();
-          if (event.detail.field === this.invalidField) this.feedback.dismiss("field");
-        }}
-        @recovery-invalid=${(event: CustomEvent<{ invalid: boolean; invalidCount?: number }>) => {
-          event.stopPropagation();
-          this.recoveryInvalid = event.detail.invalid;
-          this.recoveryInvalidCount = event.detail.invalidCount ?? 0;
-        }}
-        .api=${this.api}
-        .boxAddress=${this.boxAddress}
-        .file=${this.file}
-        .masterKey=${this.masterKey}
-        @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: RestoreField }>) => {
-          event.stopPropagation();
-          this.previewRefusal = event.detail.field;
-          this.previewKeyName = refusedKeyName(event.detail.cause);
-        }}
-      ></setup-recovery-copy>
-      ${beforeRestoreHeading()}
-      ${tickGroup({
-        name: "no-running-server",
-        inputIdPrefix: "",
-        rows: [
-          {
-            id: "acknowledge",
-            label: t("restore.acknowledge"),
-            description: t("restore.acknowledge_help"),
-            required: true,
-            error:
-              this.feedback.attempted && !this.acknowledged
-                ? t("restore.acknowledge_missing")
-                : undefined,
-          },
-        ],
-        getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
-        change: (selected) => {
-          this.acknowledged = selected.has("acknowledge");
-        },
-      })}
-      ${oldBoxQuestion({
-        liveSince: this.#askingOldBox ? this.liveSince : undefined,
-        liveUnknown: this.#askingOldBox && this.liveUnknown,
-        checked: this.oldBoxGone,
-        invalid: this.#oldBoxMarked,
-        onChange: (checked) => {
-          this.oldBoxGone = checked;
-        },
-      })}
-      ${this.#oldBoxPrompt.successorQuestion(() => this.requestUpdate())}
       <wt-form-actions .error=${bottom}>
         <wt-button
           variant="ghost"
@@ -427,12 +349,50 @@ export class SetupRestoreScreen extends LitElement {
         >
         <wt-button
           variant="primary"
-          data-test="restore"
-          ?disabled=${fieldsInvalid || this.reviewNeeded}
-          @click=${() => this.#restore()}
-          >${t("restore.submit")}</wt-button
+          data-test="review"
+          ?disabled=${this.feedback.attempted && (this.file === undefined || this.masterKey === "")}
+          ?loading=${this.reviewing}
+          @click=${() => this.#review()}
+          >${t("restore.preview_action")}</wt-button
         >
       </wt-form-actions>
+    `;
+    return html`
+      ${this.preview === undefined ? pageBefore : nothing}
+      <setup-recovery-copy
+        .checkStep=${true}
+        .kept=${this.returned}
+        .errorMessage=${this.returned ? this.errorMessage : undefined}
+        .refusal=${this.refusal}
+        .liveSince=${this.liveSince}
+        .liveUnknown=${this.liveUnknown}
+        .otherKey=${this.otherKey}
+        .successorRefused=${this.successorRefused}
+        .refusedSourceId=${this.request?.selectedSourceId}
+        @recovery-preview=${(
+          event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
+        ) => {
+          event.stopPropagation();
+          if (this.preview !== undefined && event.detail.preview === undefined)
+            this.returned = false;
+          this.preview = event.detail.preview;
+          this.reviewing = event.detail.reviewing;
+        }}
+        @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
+          event.stopPropagation();
+          this.#confirmed(event.detail);
+        }}
+        .api=${this.api}
+        .boxAddress=${this.boxAddress}
+        .file=${this.file}
+        .masterKey=${this.masterKey}
+        @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: RestoreField }>) => {
+          event.stopPropagation();
+          this.previewRefusal = event.detail.field;
+          this.previewKeyName = refusedKeyName(event.detail.cause);
+          this.requestUpdate();
+        }}
+      ></setup-recovery-copy>
     `;
   }
 }

@@ -92,13 +92,35 @@ it.each(["bucket", "cloud"])(
     await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
     expect(child(el).shadowRoot!.textContent).toContain(localTime(saved.createdAt, "absolute"));
     expect(child(el).shadowRoot!.textContent).toContain("Saved venue");
-    expect(child(el).shadowRoot!.textContent).toContain(
-      "Keep older master keys until no older backup remains.",
-    );
     expect(child(el).shadowRoot!.textContent).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
     expect(transport.mock.calls.map(([url]) => String(url))).toEqual([
       kind === "bucket" ? "/setup-api/restore-bucket/preview" : "/setup-api/cloud-recovery/preview",
     ]);
+  },
+);
+it.each(["bucket", "cloud"])(
+  "refuses a %s copy that holds no master key beside its review button",
+  async (kind) => {
+    const { el } = await mount(kind, async () =>
+      Response.json({
+        ...saved,
+        nodeRecoveryKeyName: null,
+        fiscalSelection: {
+          module: "fiscal-verifactu",
+          country: "ES",
+          fiscalTerritory: "common",
+          timeZone: "Europe/Madrid",
+        },
+      }),
+    );
+    click(el);
+    await vi.waitFor(() =>
+      expect(child(el).shadowRoot!.textContent).toContain(
+        "This backup holds no master key, so it cannot be restored.",
+      ),
+    );
+    expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
+    expect(child(el).shadowRoot!.querySelector("setup-restore-check")).toBeNull();
   },
 );
 it.each(["bucket-folder", "cloud-point", "cloud-request"])(
@@ -271,15 +293,3 @@ it.each([
     ).toBe(message),
   );
 });
-
-it.each(["bucket", "cloud"])(
-  "shows the %s source reference to retain with the outside incident",
-  async (kind) => {
-    const { el } = await mount(kind, async () => Response.json(saved));
-    click(el);
-    await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
-    expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")!.textContent).toContain(
-      "copy-id",
-    );
-  },
-);

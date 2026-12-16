@@ -44,7 +44,7 @@ import {
   beforeRestoreHeading,
   oldBoxQuestion,
   oldBoxStyles,
-  revealOldBoxTick,
+  revealUnansweredTick,
 } from "./old-box-question.js";
 
 export interface RestoredVenue {
@@ -308,7 +308,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     this.feedback.press("refusal");
     this.#oldBoxPrompt.press();
     if (this.#incomplete()) {
-      void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
+      void this.feedback.focus(this.shadowRoot!).then(() => revealUnansweredTick(this.shadowRoot!));
       return;
     }
     const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(

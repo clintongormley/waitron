@@ -1,9 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
-import { tickGroup } from "@waitron/ui";
-import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
+import { formMessageStyles, tickGroup } from "@waitron/ui";
 import { format, localTime, t } from "../i18n/t.js";
+import { redLine } from "./red-line.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
 export function oldBoxProblem(): string {
@@ -16,6 +16,7 @@ export function oldBoxProblem(): string {
  * a control, so it shows no ring however focus reached it.
  */
 export const oldBoxStyles = css`
+  ${formMessageStyles}
   .confirm-heading {
     margin: var(--wt-space-5) 0 var(--wt-space-2);
     font-size: var(--wt-font-size-lg);
@@ -27,37 +28,14 @@ export const oldBoxStyles = css`
     margin-block-start: var(--wt-space-6);
   }
   .old-box-question {
+    --wt-form-message-margin: 0 0 var(--wt-space-2);
     margin-block-end: var(--wt-space-5);
     scroll-margin-block-start: var(--wt-space-2);
     scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
   }
-  .old-box-question p {
-    margin: 0 0 var(--wt-space-2);
-  }
-  /* Not formMessage: that marks a form refusal (role="alert"); this is the heading's description. */
-  .old-box-reason {
-    display: flex;
-    gap: var(--wt-space-2);
-    align-items: flex-start;
-    font-size: var(--wt-space-4);
-    font-weight: var(--wt-font-weight-bold);
-    line-height: 1.35;
-    text-wrap: pretty;
-    color: var(--wt-color-danger);
-  }
-  .old-box-reason-icon {
-    flex: none;
-    display: inline-flex;
-    inline-size: calc(var(--wt-space-5) - var(--wt-space-1));
-    block-size: calc(var(--wt-space-5) - var(--wt-space-1));
-  }
-  .old-box-reason-icon svg {
-    inline-size: 100%;
-    block-size: 100%;
-  }
 `;
 
-/** The heading over the page's I confirm tick. */
+/** The heading over a restore page's confirmations. */
 export function beforeRestoreHeading(): TemplateResult {
   const heading = t("restore.before");
   return html`<h2 class="confirm-heading before-restore" data-test="before-restore">
@@ -104,10 +82,10 @@ export function oldBoxQuestion(opts: {
     >
       ${heading}
     </h2>
-    <p id=${prefix + "-reason"} class="old-box-reason" data-test=${prefix + "-reason"}>
-      <span class="old-box-reason-icon">${dangerIcon("warning")}</span
-      ><span>${successor ? t("successor.reason") : oldBoxSentence(opts)}</span>
-    </p>
+    ${redLine(successor ? t("successor.reason") : oldBoxSentence(opts), {
+      id: prefix + "-reason",
+      test: prefix + "-reason",
+    })}
     ${tickGroup({
       name: successor ? "successor-gone" : "old-server-gone",
       inputIdPrefix: prefix + "-",
@@ -134,21 +112,25 @@ export function oldBoxQuestion(opts: {
   </div>`;
 }
 
-/** Keeps what scrolls into view in `block` clear of the screen's button row, held at its foot. */
+/**
+ * Keeps what scrolls into view in `block` clear of the screen's button row, held at its foot. The
+ * extra space, with the scroll margin's own, also clears the strip a held row draws above itself
+ * when it shows a refusal.
+ */
 function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
   const row = root.querySelector("wt-form-actions")?.getBoundingClientRect().height ?? 0;
-  block.style.setProperty("--tick-list-footer-height", `${row}px`);
+  block.style.setProperty("--tick-list-footer-height", `calc(${row}px + var(--wt-space-2))`);
 }
 
 /**
- * After a press that focused the unanswered tick, brings its whole row, the error under it
- * included, into view above the button row: focus alone does not scroll a box already on screen.
+ * After a press that focused an unanswered tick, brings its whole row, the error under it
+ * included, into view above the button row: focus alone can leave the error covered.
  */
-export function revealOldBoxTick(root: ShadowRoot): void {
+export function revealUnansweredTick(root: ShadowRoot): void {
   const box = root.activeElement;
-  const block = box?.closest<HTMLElement>(".old-box-question");
-  if (!block || !box?.matches("input")) return;
-  clearButtonRow(root, block);
+  const list = box?.closest<HTMLElement>(".tick-list");
+  if (!list || !box?.matches("input")) return;
+  clearButtonRow(root, list);
   box.closest("li")!.scrollIntoView({ block: "nearest" });
 }
 
@@ -181,7 +163,8 @@ export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void 
 
 /**
  * Tracks, for a screen, whether a press was made since the question last appeared, and focuses
- * the question once when it appears unless a refusal arrived with it.
+ * the old-box question once when it appears unless a refusal arrived with it. `review` decides
+ * the replacement question's focus.
  */
 export class OldBoxPrompt {
   #preview?: RecoveryBackupPreview;
@@ -189,11 +172,22 @@ export class OldBoxPrompt {
   #attempted = false;
   #focusSuccessor = false;
 
-  review(preview?: RecoveryBackupPreview): void {
+  /** With `focusQuestion: false`, the page places the focus itself. */
+  review(preview?: RecoveryBackupPreview, { focusQuestion = true } = {}): void {
     if (this.#preview === preview) return;
     this.#preview = preview;
+    this.forgetSuccessor();
+    this.#focusSuccessor = focusQuestion && this.#unconfirmed;
+  }
+
+  /** Whether the person confirmed the replacement is off, for a page's unsaved changes. */
+  get successorGone(): boolean {
+    return this.#confirmed;
+  }
+
+  /** Clears the answer and the mark a press left, as a new review or a discarded draft does. */
+  forgetSuccessor(): void {
     this.#confirmed = this.#attempted = false;
-    this.#focusSuccessor = this.#unconfirmed;
   }
 
   get #unconfirmed(): boolean {

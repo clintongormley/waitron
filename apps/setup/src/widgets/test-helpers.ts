@@ -1,10 +1,12 @@
 import axe from "axe-core";
 import { LitElement, html } from "lit";
-import { expect, vi, type Mock, type MockInstance } from "vitest";
+import { expect, onTestFinished, vi, type Mock, type MockInstance } from "vitest";
+import { page } from "vitest/browser";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
   SetupApi,
+  type RecoveryBackupPreview,
   type DriveBackupFile,
   type DriveBackupList,
   type DriveFileChoice,
@@ -42,6 +44,10 @@ export async function mountWidget<T extends HTMLElement>(
   await (el as T & { updateComplete: Promise<unknown> }).updateComplete;
   return { el, host };
 }
+
+/** A sentence without the characters the check page adds to keep a master key's name on one line. */
+export const plain = (sentence: string | undefined): string | undefined =>
+  sentence?.replaceAll("\u2060", "").replaceAll("\u00a0", " ");
 
 class LeaveShell extends LitElement {
   readonly leave = new LeaveController(this);
@@ -377,4 +383,156 @@ export function reviewRefusalOf(copy: HTMLElement): string {
 export function preparationRefusalOf(copy: HTMLElement): string {
   const line = copy.shadowRoot!.querySelector("[data-test=selected-copy]")?.nextElementSibling;
   return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
+}
+
+/** `REVIEWED_PREVIEW` with the invoicing settings the check page needs to offer Restore backup. */
+export const RESTORABLE_PREVIEW = {
+  ...REVIEWED_PREVIEW,
+  fiscalSelection: {
+    module: "fiscal-verifactu",
+    country: "ES",
+    fiscalTerritory: "ES-common",
+    timeZone: "Europe/Madrid",
+  },
+} as const;
+
+/** A reviewed live backup the check page can restore. */
+export const checkPreview = (
+  overrides: Partial<RecoveryBackupPreview> = {},
+): RecoveryBackupPreview => ({
+  fiscalSelection: RESTORABLE_PREVIEW.fiscalSelection,
+  activationSourceId: "a1b2c3d4".repeat(8),
+  sourceId: "a1b2c3d4".repeat(8),
+  createdAt: new Date(2026, 11, 10, 7, 51).toISOString(),
+  environment: "production",
+  nodeId: "b00a1fa4-5e6f-4a1b-9c2d-0123456789ab",
+  nodeRecoveryKeyName: "2026-11-20 · AZKV",
+  taxpayer: { legalName: "Casa Delgado S.L.", taxId: "B12345674" },
+  venueName: "Casa Delgado",
+  ...overrides,
+});
+
+const BOX_INSTANT = Date.parse("2026-10-18T12:30:00Z");
+const BOX_CLOCK = {
+  usable: ["box", "browser", "internet"].map((source) => ({
+    source,
+    lowerMs: BOX_INSTANT,
+    upperMs: BOX_INSTANT,
+  })),
+  unavailable: [],
+  secondClock: true,
+  disagreement: false,
+  releaseBlocked: false,
+  rangeBlocked: false,
+};
+
+/**
+ * The box's clock steps for the fiscal module's entry: each `select` takes the next answer, a wait
+ * of that many milliseconds or the chosen minute; the last answer is kept.
+ */
+export function fakeRecoveryBox(
+  answers: Array<number | "selected"> = ["selected"],
+): (request: { binding: unknown; proposal: unknown }) => Promise<unknown> {
+  const queue = [...answers];
+  return async (request) => {
+    const action = (request.proposal as { action: string }).action;
+    if (action === "clock-challenge")
+      return { id: "challenge", boxInstantMs: BOX_INSTANT, expiresInMs: 5000 };
+    if (action === "compare-clocks") return { id: "comparison", clock: BOX_CLOCK };
+    const answer = queue.length > 1 ? queue.shift()! : queue[0]!;
+    return answer === "selected"
+      ? {
+          status: "selected",
+          binding: request.binding,
+          identity: "0CRHE",
+          input: {
+            allocation: {
+              installationIdentity: "0CRHE",
+              series: [{ code: "A-0CRHE", purpose: "standard" }],
+            },
+          },
+        }
+      : { status: "waiting", targetMs: BOX_INSTANT + answer, remainingMs: answer };
+  };
+}
+
+/**
+ * A `SetupApi` whose backup-file restore requests answer as a box would: Review with `preview`,
+ * staging with an id named after the event, a clear old-box check, and the clock steps of
+ * `fakeRecoveryBox(answers)`.
+ */
+export function fakeFileRestoreApi(
+  options: { preview?: object; answers?: Array<number | "selected"> } = {},
+) {
+  const box = fakeRecoveryBox(options.answers);
+  const preview = options.preview ?? RESTORABLE_PREVIEW;
+  const spies = {
+    previewRestore: vi.fn<(file: DriveFileChoice, masterKey: string) => Promise<unknown>>(
+      async () => structuredClone(preview),
+    ),
+    stageRecovery: vi.fn<
+      (file: DriveFileChoice, masterKey: string, eventId: string) => Promise<{ stagedId: string }>
+    >(async (...[, , eventId]) => ({ stagedId: `staged-${eventId}` })),
+    checkRecoverySource: vi.fn<(source: unknown) => Promise<{ status: "clear" }>>(async () => ({
+      status: "clear",
+    })),
+    prepareRecovery: vi.fn(
+      async (...[, request]: [unknown, { binding: unknown; proposal: unknown }]) => box(request),
+    ),
+    discardStagedRecovery: vi.fn<(stagedId: string) => Promise<{ discarded: true }>>(async () => ({
+      discarded: true,
+    })),
+  };
+  const api = Object.assign(new SetupApi("", vi.fn()), spies);
+  return { api, ...spies };
+}
+
+/**
+ * On a screen holding `setup-recovery-copy` with its check step: presses Review backup, ticks the
+ * check page's three ticks and presses Restore backup. The screen's api must answer the requests,
+ * as `fakeFileRestoreApi` does.
+ */
+export async function confirmCheckPage(screen: HTMLElement): Promise<void> {
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+  const copy = screen.shadowRoot!.querySelector("setup-recovery-copy")!;
+  const check = () => copy.shadowRoot!.querySelector<Updating>("setup-restore-check");
+  await vi.waitFor(() => expect(check()).not.toBeNull());
+  await check()!.updateComplete;
+  for (const id of ["newer", "off", "alone"])
+    check()!.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
+  await check()!.updateComplete;
+  check()!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+}
+
+/** A phone-sized window, `height` px tall, until the test ends. */
+export async function phoneScreen(height: number): Promise<void> {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...previous));
+  await page.viewport(390, height);
+}
+
+/** Where `screen`'s button row, held at the foot of the window and showing a refusal, starts to cover the page. */
+export function coveredFrom(screen: HTMLElement): number {
+  const row = screen.shadowRoot!.querySelector("wt-form-actions")!;
+  // The line and space the held row draws above its refusal.
+  const band = getComputedStyle(row.shadowRoot!.querySelector(".bar")!, "::before").height;
+  return row.getBoundingClientRect().top - parseFloat(band);
+}
+
+/** The button row moves a field it covers one frame after the field takes the focus. */
+async function focusSettled(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/** Presses Restore, and expects the cursor on `input` with its whole tick row in view. */
+export async function expectRestoreReveals(screen: HTMLElement, input: HTMLElement): Promise<void> {
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
+  await focusSettled();
+  const row = input.closest("li")!;
+  expect(row.querySelector(".error")).not.toBeNull();
+  const { top, bottom } = row.getBoundingClientRect();
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(bottom - coveredFrom(screen)).toBeLessThanOrEqual(0);
 }

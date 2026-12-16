@@ -165,7 +165,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(look.fontWeight).toBe(getComputedStyle(danger).fontWeight);
     expect(Number(look.fontWeight)).toBeGreaterThanOrEqual(600);
     expect(look.fontSize).toBe("16px");
-    expect(look.lineHeight).toBe(`${16 * 1.35}px`);
+    expect(look.lineHeight).toBe("22px");
     expect(look.textWrap).toContain("pretty");
   });
 }
