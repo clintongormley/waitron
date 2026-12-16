@@ -1536,6 +1536,16 @@ const topics: {
     base: localizedCodeText(SET_MENU_FIELDS, "gl-ES"),
   },
   {
+    name: "Galician Dashboard Stripe",
+    english: STRIPE_STRINGS.en,
+    base: STRIPE_STRINGS["gl-ES"],
+  },
+  {
+    name: "Galician Dashboard SumUp",
+    english: SUMUP_STRINGS.en,
+    base: SUMUP_STRINGS["gl-ES"],
+  },
+  {
     name: "Galician Dashboard Set menus",
     english: dashboardSetMenus(dashboardEnglish),
     base: dashboardSetMenus(dashboardGalician),

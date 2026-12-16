@@ -58,6 +58,34 @@ const es: Record<keyof typeof en, string> = {
   "payments.stripe.cancel": "Cancelar",
 };
 
+const gl: Record<keyof typeof en, string> = {
+  "payments.stripe.name": "Stripe",
+  "payments.stripe.connect_heading": "Conecta Stripe",
+  "payments.stripe.secret_key": "Clave secreta",
+  "payments.stripe.show_secret_key": "Amosa a clave secreta",
+  "payments.stripe.hide_secret_key": "Oculta a clave secreta",
+  "payments.stripe.show_webhook_secret": "Amosa o segredo de sinatura",
+  "payments.stripe.hide_webhook_secret": "Oculta o segredo de sinatura",
+  "payments.stripe.secret_shown": "Segredo visible",
+  "payments.stripe.secret_hidden": "Segredo oculto",
+  "payments.stripe.webhook_secret": "Segredo de sinatura do webhook",
+  "payments.stripe.success_url": "URL de éxito",
+  "payments.stripe.cancel_url": "URL de cancelación",
+  "payments.stripe.connect": "Conecta",
+  "payments.stripe.connected_as": "Conectado como {name}",
+  "payments.stripe.secret_key_required": "Falta a clave secreta de Stripe.",
+  "payments.stripe.connect_failed": "Non se aceptou esa clave secreta.",
+  "payments.stripe.add_reader_heading": "Engade un lector de Stripe",
+  "payments.stripe.reader_name": "Nome",
+  "payments.stripe.reader_id": "ID do lector",
+  "payments.stripe.reader_id_hint": "Comeza por tmr_",
+  "payments.stripe.reader_id_unknown": "Non se atopou o ID do lector en Stripe.",
+  "payments.stripe.reader_name_required": "O lector non ten nome.",
+  "payments.stripe.reader_id_required": "Falta o ID do lector de Stripe.",
+  "payments.stripe.save": "Garda",
+  "payments.stripe.cancel": "Cancela",
+};
+
 const ca = {
   "payments.stripe.add_reader_heading": "Afegeix un lector Stripe",
   "payments.stripe.reader_name": "Nom",
@@ -75,7 +103,7 @@ const valencia = {
   "payments.stripe.save": "Guarda",
 } satisfies Partial<Record<keyof typeof ca, string>>;
 
-export const STRIPE_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia };
+export const STRIPE_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia, "gl-ES": gl };
 
 registerCatalogue(STRIPE_STRINGS);
 

@@ -875,7 +875,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "words pairing and expiry in %s",
     async (locale) => {
       setLocale(locale);
@@ -886,7 +886,10 @@ describe("sumup-add-reader", () => {
         });
         const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
         const catalogues: Partial<Record<string, Readonly<Record<string, string>>>> = SUMUP_STRINGS;
-        const words = { ...catalogues["ca-ES"], ...catalogues[locale] };
+        const words = {
+          ...(locale.startsWith("ca") ? catalogues["ca-ES"] : {}),
+          ...catalogues[locale],
+        };
         expect.soft(text(el, "[data-test=pair]")).toBe(words["payments.sumup.pair"]);
         await fillAndPair(el);
         expect

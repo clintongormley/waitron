@@ -80,6 +80,44 @@ const es: Record<keyof typeof en, string> = {
     "Escribe un nombre y el código que muestra el Solo, y elige Emparejar.",
 };
 
+const gl: Record<keyof typeof en, string> = {
+  "payments.sumup.name": "SumUp",
+  "payments.sumup.connect_heading": "Conecta SumUp",
+  "payments.sumup.api_key": "Clave da API",
+  "payments.sumup.show_api_key": "Amosa a clave da API",
+  "payments.sumup.hide_api_key": "Oculta a clave da API",
+  "payments.sumup.secret_shown": "Clave da API visible",
+  "payments.sumup.secret_hidden": "Clave da API oculta",
+  "payments.sumup.connect": "Conecta",
+  "payments.sumup.connected_as": "Conectado como {name}",
+  "payments.sumup.merchant_prompt":
+    "Esta clave serve para varios comercios. Escolle cal queres conectar.",
+  "payments.sumup.api_key_required": "Falta a clave da API de SumUp.",
+  "payments.sumup.merchant_required": "Non se escolleu ningún comercio.",
+  "payments.sumup.merchant": "Comercio",
+  "payments.sumup.combobox_search": "Busca",
+  "payments.sumup.combobox_no_results": "Sen resultados",
+  "payments.sumup.connect_failed": "Non se aceptou esa clave da API.",
+  "payments.sumup.add_reader_heading": "Emparella un lector novo de SumUp",
+  "payments.sumup.reader_name": "Nome",
+  "payments.sumup.pairing_code": "Código de emparellamento",
+  "payments.sumup.reader_name_required": "O lector non ten nome.",
+  "payments.sumup.pairing_code_required": "Falta o código de emparellamento.",
+  "payments.sumup.pairing_steps":
+    "No Solo, pecha a sesión e abre Connections, logo Cloud API e despois Connect. Escribe o código que aparece en «Código de emparellamento». Ao emparellar o lector, desactívase o uso autónomo.",
+  "payments.sumup.pair": "Emparella",
+  "payments.sumup.pairing_in_progress": "Á espera de que o lector confirme…",
+  "payments.sumup.pairing_time_left": "Á espera de que o lector confirme… Queda {time}",
+  "payments.sumup.pairing_expired":
+    "O código de emparellamento caducou antes de que o lector confirmase.",
+  "payments.sumup.pairing_failed": "Non se puido emparellar o lector.",
+  "payments.sumup.try_again": "Téntao de novo",
+  "payments.sumup.back": "Atrás",
+  "payments.sumup.help_label": "Axuda: Emparella un lector novo de SumUp",
+  "payments.sumup.guide_link": "Máis información na guía",
+  "payments.sumup.pair_help": "Escribe un nome e o código que amosa o Solo e preme «Emparella».",
+};
+
 const ca = {
   "payments.sumup.add_reader_heading": "Aparella un lector SumUp nou",
   "payments.sumup.reader_name": "Nom",
@@ -111,7 +149,7 @@ const valencia = {
   "payments.sumup.back": "Arrere",
 } satisfies Partial<Record<keyof typeof ca, string>>;
 
-export const SUMUP_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia };
+export const SUMUP_STRINGS = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia, "gl-ES": gl };
 
 registerCatalogue(SUMUP_STRINGS);
 

@@ -20,7 +20,7 @@ their full text.
   print queue, Servers, Handover intervals, Backups, Cloud services, Email, Box status, Alerts,
   Diagnostics, Invoices, VAT return, Purchases, Venue settings, Receipts, Translations, Appearance,
   Products, Courses, Extras, Options, Units, the Image library, Menus, prices, publishing,
-  customer previews and Set menus.
+  customer previews, Set menus and the Stripe and SumUp connection and reader forms.
   Till help names the Dashboard export in Galician, and the Till and Dashboard use the same pairing
   labels. In batch 9, match the names of the fiscal filing and card-payment controls to the alert
   sentences.
