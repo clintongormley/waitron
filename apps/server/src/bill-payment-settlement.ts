@@ -65,6 +65,7 @@ import {
   resolveDrawerAssignment,
   printerLookup,
 } from "./receipt-print.js";
+import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import { CARD_TIMING_COLUMNS, cardSaleMoment, earlier } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
@@ -569,9 +570,8 @@ async function issueOrSettleWhenFullyPaid(
     );
   }
 
-  if (fiscal === undefined) {
-    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
-    await enqueueSaleReceipt(
+  const deliverIssued = async (ticket: TillSaleResult) => {
+    const reserved = await enqueueSaleReceipt(
       tx,
       cfg,
       ticket,
@@ -580,6 +580,18 @@ async function issueOrSettleWhenFullyPaid(
       "always",
       options.waitForReceipt,
     );
+    if (reserved) return;
+    await recordUndeliveredUnlessPrintable(
+      tx,
+      cfg,
+      { id: saleId, full: selected.invoiceType === "F1" },
+      operatorId ?? null,
+      options.printers,
+    );
+  };
+  if (fiscal === undefined) {
+    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
+    await deliverIssued(ticket);
     return { invoice: ticket, figures };
   }
   const ticket = {
@@ -619,15 +631,7 @@ async function issueOrSettleWhenFullyPaid(
     ...(zero ? {} : { payments: await readBillTenderLines(tx, saleId) }),
     ...receiptQr(deps.backend, fiscal.verificationUrl),
   };
-  await enqueueSaleReceipt(
-    tx,
-    cfg,
-    ticket,
-    saleId,
-    options.printers,
-    "always",
-    options.waitForReceipt,
-  );
+  await deliverIssued(ticket);
   return { invoice: ticket, figures };
 }
 

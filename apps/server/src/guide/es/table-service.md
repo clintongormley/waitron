@@ -207,7 +207,7 @@ Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una vent
 pendiente. Si la impresora está desactivada o no funciona, se
 imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha impreso, imprímelo desde la
 venta. Si el dispositivo no tiene impresora de tickets, elige una o envía el
-correo antes de cerrar; si no, se imprime si el dispositivo pasa a tener una en el plazo de un día. Cierras la mesa por separado.
+correo antes de cerrar; si no, el panel indica que el ticket no ha llegado al cliente, y se imprime si el dispositivo pasa a tener una en el plazo de un día, salvo que ya lo hayas impreso desde **Pedidos**. Cierras la mesa por separado.
 Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
 Si necesitas un documento más tarde, abre la venta en **Buscar cuenta** y elige **Imprimir otra vez**.
 
@@ -394,10 +394,12 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. Los
 demás avisos de factura no tienen botón: cuando uno dice que la factura no ha llegado a su cliente,
-ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo. Si el correo de un
-ticket falla o puede que no haya llegado, también aparece un aviso: **Ir a Pedidos** abre su pedido.
-El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación
-o un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta** en una caja para
+ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo. También aparece un
+aviso si el correo de un ticket falla o puede que no haya llegado, si el dispositivo que cerró la
+cuenta no podía imprimirlo, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
+pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo. El
+aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
+un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta** en una caja para
 imprimirlo. Cada aviso desaparece cuando se imprime su documento.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
@@ -1151,7 +1153,9 @@ ticket o una factura, elige a alguien que lo tenga y pídele que introduzca su P
 se ha enviado nada, **Cerrar sin cobrar** retira de una vez los platos sin enviar, con **Deshacer**.
 
 Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
-pagado. Cuando
+pagado. Si se registran sin pagar platos servidos de una cuenta que aún no tenía ticket, el ticket se
+imprime en este dispositivo, o la factura completa sale por la vía elegida. Si no se puede imprimir ni enviar, aparece en **Avisos** del panel:
+imprímelo allí desde **Pedidos**. Cuando
 el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
@@ -1163,7 +1167,8 @@ una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En e
 como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
-imprimirlo. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Una cuenta con platos en espera
+imprimirlo. Si no ha llegado al cliente, aparece en **Avisos** del panel: imprímelo allí desde
+**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Una cuenta con platos en espera
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que

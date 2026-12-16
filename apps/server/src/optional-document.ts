@@ -12,6 +12,8 @@ type SaleDocument =
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"
   | "releaseCollectionNumber"
+  | "recordReceiptUndelivered"
+  | "enqueueDepartureReceipt"
   | "deliverReissue"
   | "deliverReissueCredit";
 

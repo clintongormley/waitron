@@ -63,8 +63,13 @@ export async function makeFullInvoice(
   return swapped.json as { creditSaleId: string; invoiceSaleId: string };
 }
 
-/** Sets the unpaid bill's invoice to a full invoice naming Harbour Foods. */
-export async function chooseFullInvoice(venue: BillVenue, billId: string): Promise<void> {
+/** Sets the unpaid bill's invoice to a full invoice naming Harbour Foods, with `delivery` saved as
+ * how it goes. */
+export async function chooseFullInvoice(
+  venue: BillVenue,
+  billId: string,
+  delivery?: object,
+): Promise<void> {
   const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
   const chosen = await send(
     venue.app,
@@ -81,6 +86,7 @@ export async function chooseFullInvoice(venue: BillVenue, billId: string): Promi
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
+      ...(delivery !== undefined && { delivery }),
     },
   );
   expect(chosen.status, JSON.stringify(chosen.json)).toBe(200);
@@ -88,13 +94,14 @@ export async function chooseFullInvoice(venue: BillVenue, billId: string): Promi
 
 export type Part = { cash: string } | { card: string } | { reader: string };
 
-/** Pays `part` on the bill: cash, a hand-keyed card or the till's reader. */
+/** Pays `part` on the bill: cash, a hand-keyed card or the till's reader. Returns the payment's id;
+ * undefined when closing a bill for 0.00. */
 export async function payPart(
   venue: BillVenue,
   billId: string,
   part: Part,
   extra: Record<string, unknown> = {},
-): Promise<void> {
+): Promise<string | undefined> {
   const amount = "cash" in part ? part.cash : "card" in part ? part.card : part.reader;
   const paid = await send(
     venue.app,
@@ -115,6 +122,7 @@ export async function payPart(
     },
   );
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  return (paid.json.payment as { id: string } | undefined)?.id;
 }
 
 export async function saleOf(venue: BillVenue, billId: string): Promise<string> {

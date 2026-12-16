@@ -38,11 +38,11 @@ import {
 import { codeOf } from "@waitron/server-kit";
 import { deviceOrigin } from "@waitron/shared";
 import { resendInvoicePrintJob } from "./invoice-print.js";
+import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
 import {
   deviceMayPrintReceipts,
-  enqueueOriginalReceipt,
   printerLookup,
   resolveInvoicePrinter,
   joinSaleDelivery,
@@ -50,19 +50,21 @@ import {
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
-import {
-  saleReceiptLookup,
-  savedElsewhere,
-  usedInvoiceDelivery,
-} from "./staged-invoice-printer.js";
+import { queueOriginal, savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 
 const ownOriginal = alias(printJobs, "owed_own_original");
 const laterOriginal = alias(printJobs, "owed_later_original");
+const undeliveredRecord = alias(invoiceDeliveries, "owed_undelivered_record");
+const completedPrint = alias(printJobs, "owed_completed_print");
+const completedPrinter = alias(printers, "owed_completed_printer");
 const reissuedReplacement = alias(sales, "owed_reissued_replacement");
 const reissueCredit = alias(sales, "owed_reissue_credit");
+
+/** With the sale's id, the request key of the delivery recording that its receipt went out no way. */
+export const UNDELIVERED_KEY = "undelivered:";
 
 /**
  * Neither voided nor made a full invoice, whose customer gets the full invoice instead: a receipt
@@ -105,6 +107,53 @@ export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): 
   )!;
 }
 
+/**
+ * Whether an unpaid departure left the sale's bill owing. `saleId` names `sales.id` or a column
+ * equal to it, and the caller's query has `sales` in its FROM.
+ */
+export function leftUnpaid(q: Transaction, saleId: SQLiteColumn): SQL {
+  // Found through the bill's unique key, as `unpaid_departures.sale_id` has no index; its one
+  // writer, `insertDeparture`, names the bill's own sale.
+  return exists(
+    q
+      .select({ one: sql`1` })
+      .from(unpaidDepartures)
+      .where(
+        and(
+          eq(unpaidDepartures.workingOrderId, sales.workingOrderId),
+          eq(unpaidDepartures.saleId, saleId),
+        ),
+      ),
+  );
+}
+
+/**
+ * No receipt printer has printed the sale in the caller's FROM. A printed copy counts too for a
+ * sale naming no customer: Reprint can queue a copy where no original exists.
+ */
+export function noCompletedPrint(q: Transaction): SQL {
+  return notExists(
+    q
+      .select({ one: sql`1` })
+      .from(completedPrint)
+      .innerJoin(
+        completedPrinter,
+        and(
+          eq(completedPrinter.id, completedPrint.printerId),
+          eq(completedPrinter.kind, "receipt"),
+        ),
+      )
+      .where(
+        and(
+          eq(completedPrint.saleId, sales.id),
+          eq(completedPrint.kind, "document"),
+          or(eq(completedPrint.receiptCopy, false), not(deliversAsFullInvoiceSql())),
+          eq(completedPrint.status, "done"),
+        ),
+      ),
+  );
+}
+
 // A print that gave up, and an email that failed, still owe the ticket; a delivery that may have
 // arrived (`unknown`), on any medium, does not. `saleId` names `sales.id` or a column equal to it,
 // and the caller's query has `sales` in its FROM: the check reads its `corrects_sale_id` and
@@ -113,19 +162,7 @@ function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
     isNull(sales.correctsSaleId),
     neitherVoidedNorReissued(q, saleId),
-    // Found through the bill's unique key, as `unpaid_departures.sale_id` has no index; its one
-    // writer, `insertDeparture`, names the bill's own sale.
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(unpaidDepartures)
-        .where(
-          and(
-            eq(unpaidDepartures.workingOrderId, sales.workingOrderId),
-            eq(unpaidDepartures.saleId, saleId),
-          ),
-        ),
-    ),
+    not(leftUnpaid(q, saleId)),
     notExists(
       q
         .select({ one: sql`1` })
@@ -258,6 +295,20 @@ export async function startFreshRounds(
   return { resent, nextDueAt: next === null ? null : new Date(next) };
 }
 
+function recordedUndelivered(q: Transaction, saleId: SQLiteColumn): SQL {
+  return exists(
+    q
+      .select({ one: sql`1` })
+      .from(undeliveredRecord)
+      .where(
+        and(
+          eq(undeliveredRecord.saleId, saleId),
+          eq(undeliveredRecord.requestKey, sql`${UNDELIVERED_KEY} || ${saleId}`),
+        ),
+      ),
+  );
+}
+
 const originalJob = alias(printJobs, "owed_original_job");
 
 /** Whether the sale has an original receipt job, on any printer, in any state. */
@@ -268,6 +319,25 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
       .from(originalJob)
       .where(and(eq(originalJob.saleId, saleId), eq(originalJob.receiptCopy, false))),
   );
+}
+
+/**
+ * Whether a sale about to be recorded as left unpaid still owes its receipt and has no original
+ * job, whatever its age. A printed copy settles it, except for a full invoice.
+ */
+export async function departureOwesReceipt(tx: Transaction, saleId: string): Promise<boolean> {
+  const [owed] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.id, saleId),
+        not(hasOriginalJob(tx, sales.id)),
+        stillOwed(tx, sales.id),
+        noCompletedPrint(tx),
+      ),
+    );
+  return owed !== undefined;
 }
 
 /**
@@ -298,6 +368,9 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
       thisInstallation(nodeId),
       not(hasOriginalJob(q, sales.id)),
       stillOwed(q, sales.id),
+      // A printed copy settles only a receipt recorded as not delivered, whose alert it clears; any
+      // other may have been printed for somebody else.
+      or(not(recordedUndelivered(q, sales.id)), noCompletedPrint(q)),
     ),
   );
 }
@@ -395,16 +468,7 @@ async function queueOwedAdvance(
   saleId: string,
 ): Promise<boolean> {
   const ticket = await readTransactionReceipt(backend, tx, cfg, saleId);
-  const made = await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
-    personId: null,
-    printers: await saleReceiptLookup(
-      tx,
-      cfg,
-      saleId,
-      printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
-    ),
-  });
-  return typeof made === "object";
+  return queueOriginal(tx, cfg, ticket, saleId, null);
 }
 
 const earlier = (a: Date | null, b: Date | null) => (a === null ? b : b === null || a <= b ? a : b);

@@ -21,7 +21,6 @@ import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
-import { readUndeliveredInvoices } from "./alert-sources.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
@@ -37,6 +36,7 @@ import {
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask } from "./testing/full-invoice-give-back.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
@@ -271,11 +271,7 @@ describe("a corrective full invoice (R1) and a replacement (R4) are delivered as
         .update(printJobs)
         .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
         .where(eq(printJobs.id, jobId));
-    const undelivered = await inTx(venue, (tx) =>
-      readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
-    );
-    const ids = undelivered.map(({ sale }) => sale.id);
-    expect(ids.filter((id) => id === r1 || id === r4).sort()).toEqual([r1, r4].sort());
+    for (const saleId of [r1, r4]) expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
   });
 
   it("tracks a copy a person asks for of a printed R1 and of a printed R4 as its delivery", async () => {

@@ -62,7 +62,7 @@ import { receiptLines } from "./receipt-adjustments.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { enqueueOriginalReceipt, enqueueReceiptReprint, printerLookup } from "./receipt-print.js";
-import { saleReceiptLookup } from "./staged-invoice-printer.js";
+import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
 import { owesOriginal } from "./owed-receipts.js";
 import { readReceiptCopies, wasReopened } from "./receipt-version.js";
 import { readFiledReceiptLines } from "./transaction-receipt.js";
@@ -338,16 +338,7 @@ export async function queueOwedOriginal(
     .where(eq(sales.workingOrderId, workingOrderId));
   if (sale === undefined || !(await owesOriginal(tx, sale.id))) return false;
   const ticket = await readSettledTicket(backend, tx, cfg, workingOrderId);
-  const made = await enqueueOriginalReceipt(tx, cfg, ticket, sale.id, {
-    personId,
-    printers: await saleReceiptLookup(
-      tx,
-      cfg,
-      sale.id,
-      printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
-    ),
-  });
-  return typeof made === "object";
+  return queueOriginal(tx, cfg, ticket, sale.id, personId);
 }
 
 /** Every mode only enqueues paper for an existing sale. */

@@ -34,6 +34,7 @@ import { pinnedAt } from "./issue-moment.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
 import { bumpPartyRevision } from "./parties.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readIssuedSales } from "./sale-due.js";
 import { refuseBillPaymentInFlight, settleIssuedOwingNothing } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
@@ -84,9 +85,9 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 
 /**
  * Issue one table bill's ticket at the end of the business day, for its whole total, paid or not,
- * as Print the bill does, but printing no receipt and sending nothing to the kitchen. The ticket names
- * the person who seated the table. A refusal from the issue path throws, for the caller's
- * transaction to roll back.
+ * as Print the bill does, but printing no receipt and sending nothing to the kitchen: with no staged
+ * delivery it is recorded as not delivered. The ticket names the person who seated the table. A
+ * refusal from the issue path throws, for the caller's transaction to roll back.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -141,6 +142,7 @@ export async function issueBillAtClose(
     bill.openedBy,
     deps.admission,
   );
+  await recordReceiptUndelivered(tx, saleId, bill.openedBy);
   if (bill.status === "open") await markOrderPlaced(tx, deps.clock, cfg, billId, bill.openedBy);
   if (!overpaid && decimalToCents(total) === 0)
     await settleIssuedOwingNothing(tx, deps, billId, saleId);

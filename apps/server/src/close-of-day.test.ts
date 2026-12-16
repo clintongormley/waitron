@@ -47,6 +47,7 @@ import {
 } from "./testing/bill-venue.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { zeroBillHoldingMoney } from "./testing/zero-bill-holding-money.js";
 import { parkOrder } from "./working-order-open.js";
@@ -335,6 +336,27 @@ describe("issueBillAtClose", () => {
     expect(countOf(ticketItems)).toBe(kitchen);
   });
 
+  it("lists its bill as not delivered, for the person who seated the table, once", async () => {
+    const party = await seatedWith(venue, "Red wine bottle");
+    await close(party.tabId);
+    expect(await close(party.tabId)).toEqual({ kind: "not_due" });
+
+    const [sale] = await salesOf(party.tabId);
+    const rows = await inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale!.id)),
+    );
+    expect(rows).toMatchObject([
+      {
+        medium: "receipt",
+        designation: "original",
+        status: "failed",
+        failureCode: null,
+        personId: sale!.operatorId,
+      },
+    ]);
+    expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
+  });
+
   it("a part-paid bill's ticket is for the whole bill, the paid part kept against it", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
@@ -466,7 +488,9 @@ describe("issueBillAtClose", () => {
     const [sale] = await salesOf(party.tabId);
     expect(outcome).toEqual({ kind: "issued", saleId: sale!.id });
     expect(sale).toMatchObject({ counterpartyTaxId: "B12345674", source: "business_day_close" });
-    expect(await deliveryRowsOf(sale!.id)).toEqual([]);
+    expect(await deliveryRowsOf(sale!.id)).toEqual([
+      { medium: "receipt", status: "failed", failureCode: null },
+    ]);
     expect(await jobsOf(sale!.id)).toEqual([]);
   });
 

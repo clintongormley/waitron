@@ -532,7 +532,7 @@ describe("a payment after the ticket was issued", () => {
     };
   }
 
-  /** A bill whose ticket was issued, as an unpaid departure issues it, with no receipt printed. */
+  /** A bill whose ticket was issued with no receipt printed. */
   async function billIssuedNeverPrinted(): Promise<{ id: string; saleId: string }> {
     const id = await tabWith(venue, "Red wine bottle");
     await printOrderForTest(

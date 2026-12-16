@@ -196,7 +196,7 @@ has refused the address.
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
 not printed by the next day, print it from the sale. If the device has no receipt printer, choose one
-or send the email before closing; otherwise it prints if the device gets one within a day. You close the table separately.
+or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day, unless you have printed it from **Orders** by then. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Find a bill** and choose **Print again**.
 
@@ -374,10 +374,12 @@ before sending it again.
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
 alerts have no button: when one says the invoice has not reached its customer, open it in **Find a
-bill** on a till to print it or send it by email. A receipt whose email failed or may not have
-arrived has an alert too: **Go to Orders** opens its order. An alert for a receipt correction, a
-replacement receipt correction, a cancellation receipt or a credit of a receipt has no button: open it
-in **Find a bill** on a till to print it. Each alert goes once its document prints.
+bill** on a till to print it or send it by email. A receipt has an alert too when its email failed or
+may not have arrived, when the device that closed the bill had no way to print it, when the printer
+could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
+business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it. An alert for a receipt correction, a replacement
+receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
+a bill** on a till to print it. Each alert goes once its document prints.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
@@ -1088,7 +1090,9 @@ receipts and invoices** where a receipt or invoice has to be corrected, choose s
 has it and ask them to enter their PIN. With nothing sent yet, **Close without paying** takes the unsent dishes off
 at once, with **Undo**.
 
-The other bills keep their food, so you can still serve a paid guest’s dessert. When the guest comes back to pay, open the bill
+The other bills keep their food, so you can still serve a paid guest’s dessert. If served dishes are
+recorded as unpaid on a bill that had no receipt yet, the receipt prints on this device, or a full
+invoice goes the way chosen for it. If it cannot be printed or sent, **Alerts** on the dashboard lists it: print it from **Orders** there. When the guest comes back to pay, open the bill
 from the bills strip at the top of **Find a bill** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
@@ -1099,7 +1103,8 @@ the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** o
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
 and is paid there like any other.
 
-A table's bill still open when the business day ends gets its receipt then, without printing. Take its
+A table's bill still open when the business day ends gets its receipt then, without printing.
+If it has not reached the customer, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
 payment with **Pay**, or record it unpaid with **Close without paying**. A bill with dishes held or not yet sent stays
 open. A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore

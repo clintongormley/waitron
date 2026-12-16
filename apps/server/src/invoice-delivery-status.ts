@@ -405,7 +405,7 @@ function receiptPrinterWithdrawn(
   );
 }
 
-/** The receipt original's job when no delivery row tracks it; such a job predates delivery rows. */
+/** The receipt original's job when no delivery row tracks it. */
 function untrackedReceiptOriginal(
   rows: readonly InvoiceDelivery[],
   jobs: readonly OriginalJob[],
@@ -477,7 +477,7 @@ function deliveryStatus(
   }));
   const job = untrackedReceiptOriginal(rows, jobs, receipt);
   if (job !== undefined) {
-    // Listed as the oldest attempt: an untracked receipt original predates delivery rows.
+    // Listed as the oldest attempt.
     history.push({
       id: null,
       medium: "receipt",

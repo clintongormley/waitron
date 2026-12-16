@@ -907,6 +907,14 @@ describe("printOwedTickets", () => {
     expect(await shape(sale.saleId)).toEqual([{ printerId, receiptCopy: false, status: "queued" }]);
   });
 
+  it("prints the original after a failed email, though a copy has printed", async () => {
+    const { cfg, printerId, operatorId, ring } = await till();
+    const sale = await ring();
+    await delivery(sale.saleId, { medium: "email", status: "failed", personId: operatorId });
+    await receiptJob(sale.saleId, printerId!, { status: "done" }, true);
+    expect((await pass(cfg, after(sale, 10))).queued).toEqual([sale.saleId]);
+  });
+
   it.each(["queued", "sending", "sent", "unknown"] as const)(
     "prints nothing while an original email is %s",
     async (status) => {
@@ -960,7 +968,7 @@ describe("printOwedTickets", () => {
   });
 
   it("leaves a bill whose party left without paying", async () => {
-    const { venue, cfg, ring } = await till();
+    const { venue, cfg, ring, newPrinter } = await till({ printer: false });
     const party = await seatedWith(venue, "Croquettes");
     const left = await send(
       venue.app,
@@ -978,6 +986,7 @@ describe("printOwedTickets", () => {
       },
     );
     expect(left.status).toBe(200);
+    await newPrinter();
     const [walkout] = await suite.db
       .select({ id: sales.id, issuedAt: sales.issuedAt })
       .from(sales)

@@ -1,0 +1,86 @@
+import { eq } from "drizzle-orm";
+import { invoiceDeliveries, type Transaction } from "@waitron/db";
+import type { FiscalBackend } from "@waitron/fiscal";
+import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
+import { optionalDocument } from "./optional-document.js";
+import { UNDELIVERED_KEY } from "./owed-receipts.js";
+import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
+import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
+import { readSettledTicket } from "./till-sale.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
+
+/**
+ * Records that `saleId` went to its customer no way, so the dashboard lists it as
+ * not delivered until it is printed or emailed; nothing when a delivery of it is already recorded.
+ */
+export async function recordReceiptUndelivered(
+  tx: Transaction,
+  saleId: string,
+  personId: string | null,
+): Promise<void> {
+  await optionalDocument(tx, "recordReceiptUndelivered", saleId, async () => {
+    if ((await deliveryStatuses(tx, saleId)).length > 0) return;
+    // A key of its own: `issuance:<saleId>` would stop the bill's settlement reserving a staged
+    // delivery its issuance could not.
+    await recordUnsentInvoiceDelivery(tx, saleId, {
+      requestKey: `${UNDELIVERED_KEY}${saleId}`,
+      personId,
+      medium: "receipt",
+      failureCode: null,
+    });
+  });
+}
+
+/**
+ * {@link recordReceiptUndelivered}, unless the issuing device can print the receipt: the till asks
+ * for it, or the job that prints owed receipts queues it, a switched-off printer holding it until it
+ * is back on.
+ */
+export async function recordUndeliveredUnlessPrintable(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  sale: { id: string; full: boolean },
+  personId: string | null,
+  printers: PrinterLookup = printerLookup(tx, cfg.origin),
+): Promise<void> {
+  const printable = await optionalDocument(tx, "recordReceiptUndelivered", sale.id, async () => {
+    if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return false;
+    // A saved choice of printer applies only to a full invoice.
+    const lookup = sale.full ? await saleReceiptLookup(tx, cfg, sale.id, printers) : printers;
+    return (await lookup("receipt", true)) !== undefined;
+  });
+  if (printable !== true) await recordReceiptUndelivered(tx, sale.id, personId);
+}
+
+/**
+ * Prints the receipt of a bill left unpaid, on the device that recorded it, a
+ * switched-off printer holding it until it is back on; otherwise records it as not delivered. A
+ * staged email or A4 delivery stands unless it has already failed. The job that prints owed receipts
+ * skips a bill left owing.
+ */
+export async function deliverDepartureReceipt(
+  tx: Transaction,
+  backend: FiscalBackend,
+  cfg: DeviceRequestConfig,
+  {
+    workingOrderId,
+    saleId,
+    personId,
+  }: { workingOrderId: string; saleId: string; personId: string },
+): Promise<void> {
+  const printed = await optionalDocument(tx, "enqueueDepartureReceipt", saleId, async () => {
+    if ((await deliveryStatuses(tx, saleId)).some((status) => status !== "failed")) return false;
+    if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return false;
+    const ticket = await readSettledTicket(backend, tx, cfg, workingOrderId);
+    return queueOriginal(tx, cfg, ticket, saleId, personId);
+  });
+  if (printed !== true) await recordReceiptUndelivered(tx, saleId, personId);
+}
+
+async function deliveryStatuses(tx: Transaction, saleId: string) {
+  const rows = await tx
+    .select({ status: invoiceDeliveries.status })
+    .from(invoiceDeliveries)
+    .where(eq(invoiceDeliveries.saleId, saleId));
+  return rows.map(({ status }) => status);
+}

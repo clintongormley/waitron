@@ -10,6 +10,7 @@ import {
 import { deviceOrigin, type Origin } from "@waitron/shared";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
+  enqueueOriginalReceipt,
   printerLookup,
   resolveInvoicePrinter,
   joinSaleDelivery,
@@ -18,6 +19,8 @@ import {
   type InvoiceFallback,
   type PrinterLookup,
 } from "./receipt-print.js";
+import type { TillSaleResult } from "./till-sale.js";
+import type { OriginConfig } from "./trading-context.js";
 
 /** How a staged full invoice goes when a device issues it; `printer` is the receipt printer the
  * device chose or its own invoice printer when that is a receipt printer, else `receiptDeviceId`
@@ -182,4 +185,19 @@ export async function saleReceiptLookup(
   printers: PrinterLookup,
 ): Promise<PrinterLookup> {
   return usedReceiptLookup(tx, cfg, (await usedSaleInvoiceDelivery(tx, saleId))?.used, printers);
+}
+
+/** Queues sale `saleId`'s original receipt, on a switched-off printer too; says whether it queued
+ * one. */
+export async function queueOriginal(
+  tx: Transaction,
+  cfg: OriginConfig,
+  ticket: TillSaleResult,
+  saleId: string,
+  personId: string | null,
+): Promise<boolean> {
+  const own = printerLookup(tx, cfg.origin, { whileSwitchedOff: true });
+  const printers = await saleReceiptLookup(tx, cfg, saleId, own);
+  const made = await enqueueOriginalReceipt(tx, cfg, ticket, saleId, { personId, printers });
+  return typeof made === "object";
 }

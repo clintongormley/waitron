@@ -21,6 +21,7 @@ import {
   refunds,
   billPayments,
   diningTables,
+  invoiceDeliveries,
   kitchenStations,
   partyTables,
   parties,
@@ -442,13 +443,17 @@ describe("recording that a table left without paying", () => {
     await expectNothingWritten(party.partyId, party.tabId);
   });
 
-  it("prints no receipt, and the bill's receipt can still be printed again", async () => {
+  it("prints no receipt on a till that may not, lists it as not delivered, and can still print it again", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await depart(party.partyId, { expectedPartyRevision: party.revision, reason: REASON });
     const [issued] = await salesOf(party.tabId);
     const receiptsOf = () =>
       inTx(venue, (tx) => tx.select().from(printJobs).where(eq(printJobs.saleId, issued!.id)));
     expect(await receiptsOf()).toEqual([]);
+    const listed = await inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, issued!.id)),
+    );
+    expect(listed).toMatchObject([{ medium: "receipt", status: "failed", printJobId: null }]);
 
     const reprinted = await send(
       venue.app,

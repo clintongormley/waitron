@@ -12,6 +12,7 @@ import {
   correctivesOf,
   departments,
   devices,
+  invoiceDeliveries,
   lineServiceCancellations,
   parties,
   printJobs,
@@ -683,17 +684,17 @@ describe("closing it", () => {
     issuedOn,
   });
 
-  /** Closes the bill, checking that a receipt prints exactly when the window says so; answers what
-   * was filed and printed for it. */
+  /** Closes the bill, checking that a receipt prints exactly when the bill had none or the window
+   * says so; answers what was filed and printed for it. */
   async function closed(bill: CloseBill, options: Send = {}) {
     const request = await requestFor(bill, options);
-    const { correctedReceiptPrints } = await read(bill, options.as);
+    const { receipt, correctedReceiptPrints } = await read(bill, options.as);
     const before = { records: (await filedSaleIds()).length, jobs: (await jobs()).length };
     const { status, body } = await post(bill, request, options.as);
     expect(status, JSON.stringify(body)).toBe(200);
     const printed = (await jobs()).slice(before.jobs);
     const receipts = printed.filter((job) => job.printerId !== kitchenPrinter);
-    expect(correctedReceiptPrints).toBe(receipts.length > 0);
+    expect(receipts.length > 0).toBe(receipt === null || correctedReceiptPrints);
     return {
       request,
       body,
@@ -2325,10 +2326,7 @@ describe("closing it", () => {
       expect(slips[0]).toContain(kitchenTicketWords("es").holdCancelled);
     });
 
-    it("discards the dishes left unsent on a bill the close of day issued", async () => {
-      const bill = await soupServed();
-      const waiter = await holding("sale.void", "sale.rectify");
-      await leaveUnsent(bill, "Hake", waiter);
+    async function issuedByCloseOfDay(bill: CloseBill) {
       const venueClock = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
       expect(
         await inTx(venue, (tx) =>
@@ -2338,6 +2336,13 @@ describe("closing it", () => {
           }),
         ),
       ).toMatchObject({ kind: "issued" });
+    }
+
+    it("discards the dishes left unsent on a bill the close of day issued", async () => {
+      const bill = await soupServed();
+      const waiter = await holding("sale.void", "sale.rectify");
+      await leaveUnsent(bill, "Hake", waiter);
+      await issuedByCloseOfDay(bill);
       expect(await draftStates(bill)).toEqual(["open"]);
       const as = await signedIn(waiter);
       expect((await read(bill, as)).held).toMatchObject({
@@ -2348,6 +2353,73 @@ describe("closing it", () => {
       expect(filed).toMatchObject([{ kind: "R5", total: "6.00" }]);
       expect(await draftStates(bill)).toEqual(["discarded"]);
       expect(body).toMatchObject({ state: "closed" });
+    });
+
+    describe("its receipt", () => {
+      const till = () => eq(devices.id, venue.cfg.origin.deviceId);
+
+      const tillPrinter = async () =>
+        (await venue.db.select().from(devices).where(till()))[0]!.receiptPrinterId!;
+
+      async function withoutTillPrinter() {
+        const receiptPrinterId = await tillPrinter();
+        await venue.db.update(devices).set({ receiptPrinterId: null }).where(till());
+        onTestFinished(async () => {
+          await venue.db.update(devices).set({ receiptPrinterId }).where(till());
+        });
+      }
+
+      const bills: [string, () => Promise<CloseBill>, number][] = [
+        ["left unpaid", () => soupServed(), 600],
+        ["of 0.00", () => freeWaterServed(), 0],
+      ];
+
+      /** Closes the bill, then sends the same request again; answers where its new receipt went. */
+      async function delivered(bill: CloseBill, total: number) {
+        const request = await requestFor(bill);
+        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        const rows = bookRows();
+        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        expect(bookRows()).toEqual(rows);
+        const [sale] = await venue.db
+          .select()
+          .from(sales)
+          .where(eq(sales.workingOrderId, bill.tabId));
+        expect(sale!.total).toBe(total);
+        return {
+          printed: (await jobs()).filter((job) => job.saleId === sale!.id),
+          deliveries: await venue.db
+            .select()
+            .from(invoiceDeliveries)
+            .where(eq(invoiceDeliveries.saleId, sale!.id)),
+        };
+      }
+
+      it.each(bills)("%s: prints once on the till", async (_, served, total) => {
+        const { printed, deliveries } = await delivered(await served(), total);
+        expect(printed).toMatchObject([
+          { printerId: await tillPrinter(), kind: "document", receiptCopy: false },
+        ]);
+        expect(deliveries).toEqual([]);
+      });
+
+      it.each(bills)(
+        "%s: listed once as not delivered, on a till with no receipt printer",
+        async (_, served, total) => {
+          await withoutTillPrinter();
+          const { printed, deliveries } = await delivered(await served(), total);
+          expect(printed).toEqual([]);
+          expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
+        },
+      );
+
+      it("issued before by the close of day: stays listed, not printed", async () => {
+        const bill = await soupServed();
+        await issuedByCloseOfDay(bill);
+        const { printed, deliveries } = await delivered(bill, 1800);
+        expect(printed).toEqual([]);
+        expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
+      });
     });
 
     it("a full invoice carries its customer", async () => {

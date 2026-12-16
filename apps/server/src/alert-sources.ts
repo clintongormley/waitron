@@ -2,19 +2,7 @@
 // polls. The registry stamps each returned alert's `kind` and `area`; a source only supplies the
 // per-alert facts.
 
-import {
-  and,
-  eq,
-  exists,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  not,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import {
@@ -65,7 +53,7 @@ import {
   readInvoiceDeliveriesFor,
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
-import { neitherVoidedNorReissued } from "./owed-receipts.js";
+import { leftUnpaid, neitherVoidedNorReissued, noCompletedPrint } from "./owed-receipts.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
@@ -637,13 +625,11 @@ async function readUndeliveredContext(
 }
 
 const originalSent = alias(invoiceDeliveries, "undelivered_original_sent");
-const originalPrinted = alias(printJobs, "undelivered_original_printed");
-const originalPrinter = alias(printers, "undelivered_original_printer");
 const anyDelivery = alias(invoiceDeliveries, "undelivered_any_delivery");
 
 /** The `completed original` rule of `readInvoiceDeliveries` (and of `readOriginalReceiptPrint`,
- * whose receipt jobs are read with their printer), as a filter on `sales`. A printed copy counts
- * too for a sale naming no customer: Reprint can queue a copy where no original exists. */
+ * whose receipt jobs are read with their printer), as a filter on `sales`, where a printed copy can
+ * count too ({@link noCompletedPrint}). */
 function noCompletedOriginal(tx: Transaction) {
   return and(
     notExists(
@@ -658,26 +644,7 @@ function noCompletedOriginal(tx: Transaction) {
           ),
         ),
     ),
-    notExists(
-      tx
-        .select({ one: sql`1` })
-        .from(originalPrinted)
-        .innerJoin(
-          originalPrinter,
-          and(
-            eq(originalPrinter.id, originalPrinted.printerId),
-            eq(originalPrinter.kind, "receipt"),
-          ),
-        )
-        .where(
-          and(
-            eq(originalPrinted.saleId, sales.id),
-            eq(originalPrinted.kind, "document"),
-            or(eq(originalPrinted.receiptCopy, false), not(deliversAsFullInvoiceSql())),
-            eq(originalPrinted.status, "done"),
-          ),
-        ),
-    ),
+    noCompletedPrint(tx),
   );
 }
 
@@ -713,6 +680,8 @@ async function undeliveredCandidates(tx: Transaction) {
       ),
     );
   // A receipt original no delivery row tracks is the current attempt only while the sale has none.
+  // A simplified one counts only for a bill left unpaid, which the job that prints owed receipts
+  // never retries; it retries any other for a day.
   const untracked = await tx
     .selectDistinct(invoice)
     .from(printers)
@@ -725,7 +694,10 @@ async function undeliveredCandidates(tx: Transaction) {
         eq(printJobs.status, "failed"),
         eq(printJobs.kind, "document"),
         eq(printJobs.receiptCopy, false),
-        deliversAsFullInvoiceSql(),
+        or(
+          deliversAsFullInvoiceSql(),
+          and(leftUnpaid(tx, sales.id), neitherVoidedNorReissued(tx, sales.id)),
+        ),
         notExists(
           tx
             .select({ one: sql`1` })

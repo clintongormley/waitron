@@ -38,6 +38,7 @@ import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { deliverDepartureReceipt } from "./receipt-undelivered.js";
 import { refuseBillPaymentInFlight, settleIssuedOwingNothing } from "./till-sale.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
@@ -105,6 +106,7 @@ export async function recordUnpaidDeparture(
   if (target?.status === "settled" && (await settledBillOwing(tx, req.billId)) !== undefined)
     return leaveSettledUnpaid(
       tx,
+      deps.backend,
       cfg,
       partyId,
       req,
@@ -149,6 +151,7 @@ export async function recordUnpaidDeparture(
     bill,
     bills,
     saleId,
+    issuedNow: issued === undefined,
     due,
     owed,
     partyId,
@@ -194,9 +197,10 @@ export async function issueOwing(
 }
 
 /**
- * Records the issued `bill` left unpaid for `owed`, or settles it when `due` is 0.00;
- * stops its kitchen work, or with `stopEveryDish` every dish not served, and closes the party when
- * nothing else keeps it open. A bill with no party answers `closed`.
+ * Records the issued `bill` left unpaid for `owed`, or settles it when `due` is 0.00; delivers the
+ * receipt of a sale `issuedNow` ({@link deliverDepartureReceipt}); stops its kitchen work, or with
+ * `stopEveryDish` every dish not served, and closes the party when nothing else keeps it open. A
+ * bill with no party answers `closed`.
  */
 export async function leaveUnpaid(
   tx: Transaction,
@@ -208,6 +212,8 @@ export async function leaveUnpaid(
     /** The party's bills; the open ones with no lines go when the party closes. */
     bills: readonly Pick<FamilyBill, "workingOrderId" | "status" | "lines">[];
     saleId: SaleId;
+    /** Whether this request issued the sale, whose receipt then still has to reach the customer. */
+    issuedNow: boolean;
     due: Decimal;
     owed: Decimal;
     partyId: string | null;
@@ -235,6 +241,12 @@ export async function leaveUnpaid(
           deviceId: cfg.origin.deviceId,
         });
   if (decimalToCents(due) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
+  if (left.issuedNow)
+    await deliverDepartureReceipt(tx, deps.backend, cfg, {
+      workingOrderId: billId,
+      saleId,
+      personId: operatorId,
+    });
   const stopped = await stopDepartureKitchen(
     tx,
     cfg,
