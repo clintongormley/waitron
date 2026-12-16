@@ -16,6 +16,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword } from "@waitron/identity";
+import { formLine } from "./guide-pages.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import {
@@ -257,10 +258,13 @@ it("explains an incomplete recovery when Off is saved but the failed-start count
     const response = await f.request("choice=move&password=administrator+password");
     expect(response.status).toBe(409);
     const html = await response.text();
-    expect(html).toContain(
-      '<p role="alert">Bookings recovery did not finish. Waitron has not restarted.</p>',
-    );
-    expect(html).toContain(`<p role="alert">${recoveryFailureExpectedTextEs.bookings}</p>`);
+    // The line sits 12 px above Try again only while the button is the form's own child.
+    const tryAgain = '<form method="post" action="/recovery-api/retry" class="box-form">\n<button';
+    for (const words of [
+      "Bookings recovery did not finish. Waitron has not restarted.",
+      recoveryFailureExpectedTextEs.bookings,
+    ])
+      expect(html).toContain(`${formLine(words)}${tryAgain}`);
     const opened = await openVenueDatabase(f.venueDir);
     try {
       expect((await readSettings(opened.venue, MODULES_SETTINGS)).doc.modules.bookings).toBe(false);

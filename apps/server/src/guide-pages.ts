@@ -305,7 +305,7 @@ overflow-wrap: anywhere;
 ${FORM_MESSAGE_STYLE}
 /* The line's own 12 px below replaces the space above a button or a row of them. */
 .form-message + p > button,
-.form-message + button,
+.form-message + form > button,
 .form-message + .recovery-actions { margin-block-start: 0; }`;
 
 /** A form's one line about a failed request, drawn above its buttons: the sign, then `words`. */

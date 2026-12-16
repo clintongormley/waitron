@@ -146,6 +146,15 @@ it.each(["en-GB", "es-ES"] as const)(
   },
 );
 
+it("draws a choice refused over HTTP as the red line", () => {
+  const section = renderEnvironmentSection({
+    locale: "en-GB",
+    secure: false,
+    message: { kind: "insecure" },
+  });
+  expect(section).toContain(formLine(START_AGAIN_PAGE_WORDS["en-GB"].insecure));
+});
+
 it("uses the box form's required marker on the administrator password label", () => {
   const section = renderEnvironmentSection({ locale: "en-GB", secure: true });
   expect(section).toMatch(/<label for="[^"]+">[^<]+ <span class="required">\*<\/span><\/label>/);

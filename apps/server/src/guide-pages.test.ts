@@ -736,7 +736,7 @@ ${formLine("Request unsuccessful, please try again.")}
     }
   });
 
-  it("a box form's red line sits 12 px above its button, or its row of buttons", async () => {
+  it("a box form's red line sits 12 px above its button, its row of buttons, or the form that follows it", async () => {
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
@@ -744,13 +744,16 @@ ${formLine("Request unsuccessful, please try again.")}
         `<p><button type="submit">Go</button></p>`,
         `<p class="recovery-actions"><button class="secondary">Stop</button>
 <button class="danger">Move</button></p>`,
+        `<form class="box-form"><button type="submit">Try again</button></form>`,
       ]) {
-        const form = `<form class="box-form">${formLine("Request unsuccessful, please try again.", "line")}
-${buttons}</form>`;
+        const line = formLine("Request unsuccessful, please try again.", "line");
+        const form = buttons.startsWith("<form")
+          ? `${line}\n${buttons}`
+          : `<form class="box-form">${line}\n${buttons}</form>`;
         await page.setContent(renderBoxPage("en", "Form", form, BOX_FORM_STYLE));
-        const line = (await page.locator("#line").boundingBox())!;
+        const drawn = (await page.locator("#line").boundingBox())!;
         for (const button of await page.locator(".box-form button").all())
-          expect((await button.boundingBox())!.y - (line.y + line.height), buttons).toBe(12);
+          expect((await button.boundingBox())!.y - (drawn.y + drawn.height), buttons).toBe(12);
       }
     } finally {
       await browser.close();

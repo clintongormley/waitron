@@ -21,6 +21,7 @@ import {
   updateRecoveryState,
   writeRecoveryState,
 } from "./recovery-state.js";
+import { formLine } from "./guide-pages.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
   mountAdministratorChoice,
@@ -69,7 +70,7 @@ export async function renderBookingsRecovery(
   if (view.stopped) return `<p>${escapeHtml(text.stopped)}</p>`;
   if (view.message?.kind !== "moved" && !(await eligible(deps).catch(() => false))) {
     if (view.message === undefined) return "";
-    return `<p role="alert">${escapeHtml(view.message.kind === "notFinished" ? text.notFinished : text.unavailable)}</p>`;
+    return formLine(view.message.kind === "notFinished" ? text.notFinished : text.unavailable);
   }
   return renderEnvironmentSection({
     ...view,
