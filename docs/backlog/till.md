@@ -408,10 +408,8 @@ A508. Show the owner, on the running till:
     earlier in the tab order gives the edge mark its icon and is scrolled to**: beyond the right
     end, that is the one nearest the strip; beyond the left end, the one farthest from it. The
     alternative is the one nearest the strip at both ends. Default: as built.
-- two spacing points from A757 slice 2's look (2026-10-20): in the table drawer, "Still to pay at this
-  table" sits right against the "Mark bill requested" button; and at 390 px the floor's list cards
-  started flush against the left edge — seen inside a test frame only, so check the running till
-  first.
+- a spacing point from A757 slice 2's look (2026-10-20): in the table drawer, "Still to pay at this
+  table" sits right against the "Mark bill requested" button.
 
 One owner suggestion is open; settle it here:
 
@@ -555,7 +553,8 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 - **A Quantity box in the Change dish window (a started dish's ⋮ → Change… → The kitchen can change it)** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look-after-a757-lands)
-- **A856. Moving and clearing share a dashed outline on the till map.** Their words say which action to take.
+- **A856. Moving and clearing share a dashed outline on the till map and a dashed edge in its list** (the
+  list's: owner, 2026-12-16). Their words say which action to take.
   Settle the shared outline in the owner's look review.
 - **A859. Till layout banner and floor menu.** Review the banner and the phone menu heading.
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
