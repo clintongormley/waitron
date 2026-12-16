@@ -27,9 +27,6 @@ export const printersScreenStyles = css`
   .test-page-note {
     font-size: var(--wt-font-size-sm);
   }
-  .test-page-note p {
-    margin: 0;
-  }
   /* A row of fields is one line of the form: in a modal it takes a field's width, so the button
      beside a field stays beside it instead of at the modal's far edge. */
   .field-row {

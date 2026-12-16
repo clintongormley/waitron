@@ -1014,7 +1014,7 @@ export class PrintersScreen extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("view") && this.view !== "queue") this.queuePrinter = null;
     // A new A4 list supersedes a failed test-page read's message, as a fresh read of the rows.
-    if (changed.has("pagePrinters")) this.#testPages.readError = null;
+    if (changed.has("pagePrinters") && !this.#testPageRetrying) this.#testPages.readError = null;
     this.#preview.refresh(this.jobs);
     if (changed.has("jobs") && this.reprintJob !== null) {
       const id = this.reprintJob.id;
@@ -1078,10 +1078,15 @@ export class PrintersScreen extends LitElement {
   }
 
   /** The failed-load panel stays, its Try again busy, until the reads answer. */
-  readonly #retryReads = (): Promise<void> => {
+  readonly #retryReads = async (): Promise<void> => {
     this.armedDenyId = null;
-    return this.#watchLists(true);
+    const testPage = this.#testPages.readAgain();
+    this.#testPageRetrying = testPage !== undefined;
+    await Promise.all([this.#watchLists(true), testPage]);
+    await this.updateComplete;
+    this.#testPageRetrying = false;
   };
+  #testPageRetrying = false;
 
   async #watchLists(retrying = false): Promise<void> {
     let failed = false;
@@ -3273,7 +3278,6 @@ export class PrintersScreen extends LitElement {
     const pages = this.#testPages;
     const refused = pages.actionErrorFrom === row.id ? pages.actionError : null;
     const note = pages.noteFor(row);
-    const readError = pages.readError;
     return html`<div slot="footer" class="a4-footer">
       <wt-form-actions .error=${refused === null ? "" : codeMessage(refused)}>
         ${this.#closeDetailsButton()}
@@ -3296,20 +3300,7 @@ export class PrintersScreen extends LitElement {
             : nothing
         }
       </wt-form-actions>
-      ${
-        note === nothing && readError === null
-          ? nothing
-          : html`<div class="test-page-note">
-              ${
-                readError === null
-                  ? nothing
-                  : html`<p role="alert" data-test="page-printer-test-page-read-error">
-                      ${t("printers.refresh_failed")} ${codeMessage(readError)}
-                    </p>`
-              }
-              ${note}
-            </div>`
-      }
+      ${note === nothing ? nothing : html`<div class="test-page-note">${note}</div>`}
     </div>`;
   }
 
@@ -3781,13 +3772,6 @@ export class PrintersScreen extends LitElement {
           ? nothing
           : html`<p class="error" role="alert" data-test="page-printers-action-error">
               ${codeMessage(pages.actionError)}
-            </p>`
-      }
-      ${
-        pages.readError === null
-          ? nothing
-          : html`<p class="error" role="alert" data-test="page-printers-read-error">
-              ${t("printers.refresh_failed")} ${codeMessage(pages.readError)}
             </p>`
       }
     </section>`;
@@ -4267,7 +4251,7 @@ export class PrintersScreen extends LitElement {
   }
 
   get #shownRefreshError(): string | null {
-    return this.agentPollError ?? this.refreshErrorKey;
+    return this.agentPollError ?? this.refreshErrorKey ?? this.#testPages.readError;
   }
 
   #renderRefreshError(code = this.#shownRefreshError): TemplateResult | typeof nothing {

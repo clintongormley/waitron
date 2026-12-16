@@ -9,6 +9,7 @@ import {
   openDetailsEdit,
   detailsEditButton,
   detailsEditTest,
+  readPanels,
 } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -1665,7 +1666,7 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
       if (state === "test page read failed")
         await vi.waitFor(() =>
           expect(
-            modal.querySelector("[data-test=page-printer-test-page-read-error]"),
+            modal.querySelector("[data-test=printer-refresh-error] [data-first-read-failed]"),
           ).not.toBeNull(),
         );
       else
@@ -1695,7 +1696,7 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
     if (state === "a row refusal alongside a read alert") {
       // pp1's page goes out and its re-read fails; pp2's is refused from the row menu.
       q(el, "[data-test=print-test-page-pp1]")!.click();
-      await vi.waitFor(() => expect(q(el, "[data-test=page-printers-read-error]")).not.toBeNull());
+      await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toHaveLength(1));
       q(el, "[data-test=print-test-page-pp2]")!.click();
       await vi.waitFor(() => {
         const refusal = q(el, '#printers-table wt-banner[variant="floating-dismissible"]');
@@ -1704,7 +1705,9 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
           codeMessage("page_printer.not_found"),
         );
       });
-      expect(q(el, "[data-test=page-printers-read-error]")).not.toBeNull();
+      expect(readPanels(el.shadowRoot!)).toEqual([
+        q(el, "[slot=printers] [data-test=printer-refresh-error] [data-first-read-failed]"),
+      ]);
     }
     await expectNoA11yViolations(host);
   });

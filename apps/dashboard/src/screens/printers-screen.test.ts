@@ -17635,7 +17635,6 @@ describe("one table for every printer", () => {
       }),
     );
     const reads = listPagePrinters.mock.calls.length;
-    const readError = () => textOf(el, "[data-test=page-printers-read-error]");
 
     q(el, "[data-test=print-test-page-pp1]")!.click();
     await vi.waitFor(() => expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(1));
@@ -17645,10 +17644,11 @@ describe("one table for every printer", () => {
     await vi.waitFor(() => expect(listPagePrinters.mock.calls.length).toBeGreaterThan(reads));
     failRead({ code: "page_printer.not_found" });
     await vi.waitFor(() =>
-      expect(readError()).toBe(
+      expect(refreshError(el)).toBe(
         `${t("printers.refresh_failed")} ${codeMessage("page_printer.not_found")}`,
       ),
     );
+    expect(tabPanel(el)!.dataset.stage).toBe("failed");
     failList({ code: "connection.failed" });
     await vi.waitFor(() => expect(refreshError(el)).toBe(listFailed));
     await vi.waitFor(() => expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(2));
@@ -17660,8 +17660,34 @@ describe("one table for every printer", () => {
       ),
     );
     await flush(el);
-    expect(readError()).toBeUndefined();
     expect(refreshError(el)).toBe(listFailed);
+  });
+
+  it("draws one panel, in the table, when an A4 test page's read fails and then the lists with no rows do", async () => {
+    const listPagePrinters = vi.fn().mockResolvedValue(PAGE_ROWS);
+    const { el, background, api } = await mountTable({
+      listPagePrinters,
+      listPrinters: vi.fn().mockResolvedValue([]),
+      liveData: new LiveData(),
+    } as Partial<DashboardApi>);
+    background.readPagePrinterTestPage.mockRejectedValue({ code: "page_printer.not_found" });
+    q(el, "[data-test=print-test-page-pp1]")!.click();
+    await vi.waitFor(() =>
+      expect(refreshError(el)).toContain(codeMessage("page_printer.not_found")),
+    );
+
+    listPagePrinters.mockResolvedValue([]);
+    api.liveData!.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-test=printer-row-pp1]")).toBeNull());
+    listPagePrinters.mockRejectedValue({ code: "connection.failed" });
+    api.liveData!.refresh();
+    await vi.waitFor(() => expect(tablePanel(el, "printers-table")).toBeTruthy());
+    const reads = background.readPagePrinterTestPage.mock.calls.length;
+    await vi.waitFor(() =>
+      expect(background.readPagePrinterTestPage.mock.calls.length).toBeGreaterThan(reads),
+    );
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, "printers-table")]);
   });
 });
 
@@ -17868,19 +17894,95 @@ describe("an A4 printer's details", () => {
     expect(await formMessageOf(actions)).toBeNull();
   });
 
-  it("shows a failed test-page read in the details' test-page note", async () => {
-    const { el, background } = await openA4();
-    background.readPagePrinterTestPage.mockRejectedValue({ code: "connection.failed" });
+  const windowPanel = (el: PrintersScreen) =>
+    inDetails(el, "[data-test=printer-refresh-error] [data-first-read-failed]");
+
+  it("shows a failed test-page read as the window's one panel, and Try again reads it at once", async () => {
+    const { el, api, background } = await openA4();
+    let answer!: (page: PageTestPage) => void;
+    background.readPagePrinterTestPage
+      .mockImplementationOnce(() => {
+        el.testPagePollMs = 60_000;
+        return Promise.reject({ code: "connection.failed" });
+      })
+      .mockReturnValueOnce(
+        new Promise<PageTestPage>((resolve) => {
+          answer = resolve;
+        }),
+      );
     inDetails(el, "[data-test=print-page-test-pp1]")!.click();
+    await vi.waitFor(() => expect(windowPanel(el)).not.toBeNull());
     await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([windowPanel(el)]);
+    expect(panelWords(windowPanel(el))).toBe(unreachable());
+    expect(windowPanel(el)!.closest("[slot=footer]")).toBeNull();
+    const note = inDetails(el, "[data-test=page-printer-test-page-pp1]")!;
+    expect(note.textContent!.trim()).toBe(t("printers.test_page_waiting"));
+    expect(note.closest(".test-page-note")!.querySelector("[role=alert]")).toBeNull();
+    const rows = inDetails(el, "[data-test=printer-details-body]")!;
+    expect(rows.firstElementChild).toBe(windowPanel(el)!.parentElement);
+
+    const lists = vi.mocked(api.listPagePrinters).mock.calls.length;
+    const retry = () =>
+      windowPanel(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+    retry()!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(2));
     await vi.waitFor(() =>
-      expect(detailText(el, "[data-test=page-printer-test-page-read-error]")).toBe(
-        `${t("printers.refresh_failed")} ${codeMessage("connection.failed")}`,
+      expect(vi.mocked(api.listPagePrinters).mock.calls.length).toBe(lists + 1),
+    );
+    await flush(el);
+    expect(retry()!.loading).toBe(true);
+
+    answer({ id: "tp1", status: "sent" });
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+    expect(detailText(el, "[data-test=page-printer-test-page-pp1]")).toBe(
+      t("printers.test_page_printed"),
+    );
+  });
+
+  it("says why a test page's read was refused, in the window's one panel", async () => {
+    const { el, background } = await openA4();
+    background.readPagePrinterTestPage.mockRejectedValue({ code: "page_printer.not_found" });
+    inDetails(el, "[data-test=print-page-test-pp1]")!.click();
+    await vi.waitFor(() =>
+      expect(panelWords(windowPanel(el))).toBe(
+        `${t("printers.refresh_failed")} ${codeMessage("page_printer.not_found")}`,
       ),
     );
-    const message = inDetails(el, "[data-test=page-printer-test-page-read-error]")!;
-    expect(message.getAttribute("role")).toBe("alert");
-    expect(message.closest(".test-page-note")).not.toBeNull();
+    expect(windowPanel(el)!.dataset.stage).toBe("failed");
+    expect(readPanels(el.shadowRoot!)).toEqual([windowPanel(el)]);
+  });
+
+  it("keeps the panel, and the keyboard on its Try again, when the test page's read fails again before the lists answer", async () => {
+    const { el, api, background } = await openA4();
+    background.readPagePrinterTestPage.mockImplementation(() => {
+      el.testPagePollMs = 60_000;
+      return Promise.reject({ code: "connection.failed" });
+    });
+    inDetails(el, "[data-test=print-page-test-pp1]")!.click();
+    await vi.waitFor(() => expect(windowPanel(el)).not.toBeNull());
+    await flush(el);
+    let answer!: (rows: PagePrinterRow[]) => void;
+    vi.mocked(api.listPagePrinters).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    windowPanel(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(2));
+    await flush(el);
+    answer([{ ...pagePrinter }]);
+    await flush(el);
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([windowPanel(el)]);
+    const retry =
+      windowPanel(el)!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-first-read-retry]",
+      )!;
+    expect(retry.loading).toBe(false);
+    expect(retry.matches(":focus-within")).toBe(true);
   });
 
   it("a later list clears the load failure", async () => {
@@ -17895,14 +17997,12 @@ describe("an A4 printer's details", () => {
       .mockRejectedValueOnce({ code: "connection.failed" })
       .mockReturnValue(new Promise(() => {}));
     inDetails(el, "[data-test=print-page-test-pp1]")!.click();
-    await vi.waitFor(() =>
-      expect(inDetails(el, "[data-test=page-printer-test-page-read-error]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(windowPanel(el)).not.toBeNull());
     const reads = listPagePrinters.mock.calls.length;
     liveData.invalidate([{ type: "printers", id: "pp1" }]);
     await vi.waitFor(() => expect(listPagePrinters.mock.calls.length).toBeGreaterThan(reads));
     await flush(el);
-    expect(inDetails(el, "[data-test=page-printer-test-page-read-error]")).toBeNull();
+    expect(readPanels(el.shadowRoot!)).toEqual([]);
   });
 
   it("offers no A4 actions without printer.manage", async () => {
