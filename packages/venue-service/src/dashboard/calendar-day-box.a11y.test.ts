@@ -42,11 +42,11 @@ async function mount(theme: "light" | "dark", state: string) {
     box.rows = [{ name: "Santet Deli Co", text: "Closed" }];
   } else if (state === "a read error beside earlier hours") {
     box.rows = [{ name: "Santet Deli Co", text: "Lunch 16:00–17:00" }];
-    box.error = "Opening hours could not be loaded.";
+    box.failure = { message: "Opening hours could not be loaded.", unreachable: false };
   } else if (state === "a read error with nothing to show") {
-    box.error = "Opening hours could not be loaded.";
+    box.failure = { message: "Opening hours could not be loaded.", unreachable: false };
   } else {
-    box.message = "Loading…";
+    box.loading = true;
   }
   await box.updateComplete;
   box.show(el.querySelector("button")!);
@@ -59,7 +59,7 @@ describe.each(["light", "dark"] as const)("calendar-day-box in %s", (theme) => {
     "department and station sections with edit and Periods links",
     "a special day with buttons",
     "a plain day with a long name",
-    "a loading message",
+    "loading shapes",
     "a read error beside earlier hours",
     "a read error with nothing to show",
   ])("has no a11y violations: %s", async (state) => {

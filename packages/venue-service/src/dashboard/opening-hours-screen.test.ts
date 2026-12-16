@@ -1127,7 +1127,7 @@ describe("Year view", () => {
     const placed = box.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
     expect(Math.abs(placed.top - button.getBoundingClientRect().bottom - 4)).toBeLessThanOrEqual(1);
     expect(box.rows.length).toBeGreaterThan(0);
-    expect(box.message).toBe("");
+    expect(box.loading).toBe(false);
     expect(months).toEqual(["2026-10", "2026-12"]);
     await userEvent.click(yearDate(year, "2026-12-11"));
     await expect.poll(() => dayBox(el)?.heading).toBe("Fri 11 Dec");
@@ -1150,20 +1150,20 @@ describe("Year view", () => {
     expect(writes).toEqual([]);
   });
 
-  it("shows Loading… until the date's month answers", async () => {
+  it("shows loading shapes until the date's month answers", async () => {
     const { el, view, held } = await heldMount("/opening-hours/view/year/year/2026", (path) =>
       path.endsWith("/opening-hours/month?month=2026-12"),
     );
     await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
     await expect.poll(() => boxOpen(el)).toBe(true);
-    expect(dayBox(el)!.message).toBe(t("day.loading"));
+    expect(dayBox(el)!.loading).toBe(true);
     expect(dayBox(el)!.line).toBe("");
     expect(boxButtons(el)).toEqual(["Make a special day", "Open this week"]);
     await expect.poll(() => held.length).toBe(1);
     const { monthModel } = await import("../testing/opening-hours-month-fixture.js");
     held[0]!.release(monthModel({ month: "2026-12" }));
     await expect.poll(() => dayBox(el)?.line).toBe("Winter's standard hours");
-    expect(dayBox(el)!.message).toBe("");
+    expect(dayBox(el)!.loading).toBe(false);
     expect(dayBox(el)!.rows.length).toBeGreaterThan(0);
   });
 
@@ -1201,8 +1201,8 @@ describe("Year view", () => {
     const view = () => el.shadowRoot!.querySelector("opening-hours-year");
     yearDate(await shownYear(view), "2026-10-13").click();
     await expect.poll(() => boxOpen(el)).toBe(true);
-    await expect.poll(() => dayBox(el)?.error).toBe(t("opening.load_error"));
-    expect(dayBox(el)!.message).toBe("");
+    await expect.poll(() => dayBox(el)?.failure?.message).toBe(t("opening.load_error"));
+    expect(dayBox(el)!.loading).toBe(false);
     expect(dayBox(el)!.line).toBe("Anniversary");
     expect(boxButtons(el)).toEqual(["Edit Anniversary", "Open this week"]);
   });
@@ -1223,11 +1223,16 @@ describe("Year view", () => {
     }) as DashboardRequest);
     const view = () => el.shadowRoot!.querySelector("opening-hours-year");
     await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
-    await expect.poll(() => dayBox(el)?.error).toBe(t("opening.load_error"));
-    el.api.rereadWithSpecialDays();
+    await expect.poll(() => dayBox(el)?.failure?.message).toBe(t("opening.load_error"));
+    const root = dayBox(el)!.shadowRoot!;
+    const retry = root.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(retry).not.toBeNull();
+    retry!.focus();
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => dayBox(el)?.line).toBe("Winter's standard hours");
-    expect(dayBox(el)!.message).toBe("");
-    expect(dayBox(el)!.error).toBe("");
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h2"));
+    expect(dayBox(el)!.loading).toBe(false);
+    expect(dayBox(el)!.failure).toBeNull();
   });
 
   it("keeps the Year box's hours beside an error when a later reread of its month fails, until a reread succeeds", async () => {
@@ -1247,15 +1252,15 @@ describe("Year view", () => {
     const view = () => el.shadowRoot!.querySelector("opening-hours-year");
     await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
     await expect.poll(() => dayBox(el)?.line).toBe("Winter's standard hours");
-    expect(dayBox(el)!.error).toBe("");
+    expect(dayBox(el)!.failure).toBeNull();
     failures = 1;
     el.api.rereadWithSpecialDays();
-    await expect.poll(() => dayBox(el)?.error).toBe(t("opening.load_error"));
+    await expect.poll(() => dayBox(el)?.failure?.message).toBe(t("opening.load_error"));
     expect(dayBox(el)!.line).toBe("Winter's standard hours");
     expect(dayBox(el)!.rows.length).toBeGreaterThan(0);
-    expect(dayBox(el)!.message).toBe("");
+    expect(dayBox(el)!.loading).toBe(false);
     el.api.rereadWithSpecialDays();
-    await expect.poll(() => dayBox(el)?.error).toBe("");
+    await expect.poll(() => dayBox(el)?.failure).toBeNull();
     expect(dayBox(el)!.line).toBe("Winter's standard hours");
   });
 
@@ -1313,7 +1318,7 @@ describe("Year view", () => {
     await probed;
     await el.updateComplete;
     expect(dayBox(el)!.line).toBe("");
-    expect(dayBox(el)!.message).toBe(t("day.loading"));
+    expect(dayBox(el)!.loading).toBe(true);
     held[1]!.release(await redated("2026-11"));
     await expect.poll(() => dayBox(el)?.line).toBe("Winter's standard hours");
   });
@@ -1336,7 +1341,7 @@ describe("Year view", () => {
     );
     await userEvent.click(yearDate(await shownYear(view), "2026-10-13"));
     await expect.poll(() => boxOpen(el)).toBe(true);
-    expect(dayBox(el)!.message).toBe(t("day.loading"));
+    expect(dayBox(el)!.loading).toBe(true);
     expect(dayBox(el)!.line).toBe("Anniversary");
     expect(boxButtons(el)).toEqual(["View All year's standard week", "Open this week"]);
     await expect.poll(() => held.length).toBe(2);
@@ -1765,7 +1770,7 @@ describe("Month view", () => {
   it("an open Month box keeps its hours and leaves the failed reread to the screen's one alert, until a reread succeeds", async () => {
     const { el, view, failNext } = await monthMount("/opening-hours/view/month/month/2026-12");
     const box = await openBox(el, await shown(view));
-    expect(box.error).toBe("");
+    expect(box.failure).toBeNull();
     const alert = () =>
       el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
     failNext(1);
@@ -1774,7 +1779,7 @@ describe("Month view", () => {
     await dayBox(el)!.updateComplete;
     expect(boxOpen(el)).toBe(true);
     expect(dayBox(el)!.rows.length).toBeGreaterThan(0);
-    expect(dayBox(el)!.error).toBe("");
+    expect(dayBox(el)!.failure).toBeNull();
     expect(dayBox(el)!.shadowRoot!.querySelector("[role=alert]")).toBeNull();
     el.api.rereadWithSpecialDays();
     await expect.poll(alert).toBeUndefined();

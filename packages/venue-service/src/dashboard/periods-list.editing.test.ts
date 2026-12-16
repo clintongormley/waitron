@@ -309,9 +309,8 @@ it("keeps an unsaved offset through a failed refresh without sending an empty se
   await change(dialog, "name", "Late Lunch");
   refused = true;
   el.api!.rereadWatches();
-  await expect
-    .poll(() => dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")?.textContent)
-    .toContain("Could not load Last orders");
+  await expect.poll(() => failedWords(el)).toEqual(["Could not load Last orders."]);
+  expect(dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")).toBeNull();
   submit(dialog);
   await expect.poll(() => writes).toHaveLength(1);
   await expect.poll(() => dialog.busy).toBe(false);
@@ -320,7 +319,8 @@ it("keeps an unsaved offset through a failed refresh without sending an empty se
   expect(dialogOf(el)).toBe(dialog);
   expect(saveButton(dialog).disabled).toBe(true);
   refused = false;
-  el.api!.rereadWatches();
+  failedPanels(el)[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => failedWords(el)).toEqual([]);
   await expect
     .poll(
       () =>
@@ -455,6 +455,7 @@ it.each(["p1", undefined])(
     );
     expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
     expect(table(el)!.readError).toBeUndefined();
+    expect(dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")).toBeNull();
     expect(dialogOf(el)).toBe(dialog);
     down = false;
     panel.querySelector<HTMLElement>("[data-first-read-retry]")!.click();

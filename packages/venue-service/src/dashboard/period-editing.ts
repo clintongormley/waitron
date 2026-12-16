@@ -265,6 +265,8 @@ export class PeriodEditing implements ReactiveController {
         .departments=${colours.departments}
         .menus=${model.menus}
         .floorPlans=${this.#floorPlans?.departments}
+        @last-order-read=${() => this.host.requestUpdate()}
+        .retryLastOrders=${() => this.options.api().rereadWatches()}
         .watchLastOrderChoices=${this.watchLastOrderChoices}
         .busy=${this.busy}
         .draftParent=${this.options.draftParent?.()}

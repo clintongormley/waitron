@@ -1307,8 +1307,10 @@ it.each(["pending", "refused", "outdated"] as const)(
   "keeps Last orders through %s choices without sending unavailable offsets",
   async (readState) => {
     const watches: LastOrderRead[] = [];
+    const retry = vi.fn();
     const el = await mount(true, (dialog) => {
       lastOrderDraft(dialog);
+      dialog.retryLastOrders = retry;
       dialog.watchLastOrderChoices = (...args) => {
         watches.push(args);
         return () => {};
@@ -1323,6 +1325,10 @@ it.each(["pending", "refused", "outdated"] as const)(
       watches[0]![2](new Error("read failed"));
       await el.updateComplete;
       expect(fold!.textContent).toContain("Could not load Last orders");
+      const button = fold!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(button).not.toBeNull();
+      button!.click();
+      expect(retry).toHaveBeenCalledOnce();
       expect(fold!.open).toBe(true);
       expect(fold!.hasError).toBe(true);
       expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");

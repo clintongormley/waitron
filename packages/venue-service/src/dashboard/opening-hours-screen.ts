@@ -216,7 +216,7 @@ export class OpeningHoursScreen extends LitElement {
   /** The month read behind the Year's day box, held while that box is open. */
   @state() private boxMonth?: OpeningHoursMonth;
   private readonly boxMonthWatch = new MonthWatch();
-  @state() private boxMonthError = "";
+  @state() private boxMonthError: ReturnType<typeof readFailure> | null = null;
   private weekFocus?: { date: LocalDate; navigation: number };
   private readonly endWeekFocus = () => {
     this.weekFocus = undefined;
@@ -912,19 +912,19 @@ export class OpeningHoursScreen extends LitElement {
   private watchBoxMonth() {
     this.boxMonthWatch.follow(this.boxMonthNeeded(), (month) => {
       this.boxMonth = undefined;
-      this.boxMonthError = "";
+      this.boxMonthError = null;
       if (!month) return undefined;
       return this.api.watchMonth(
         month,
         (model) => {
           this.boxMonth = model;
-          this.boxMonthError = "";
+          this.boxMonthError = null;
+        },
+        (error) => {
+          this.boxMonthError = readFailure(error, t("opening.load_error"), "");
         },
         () => {
-          this.boxMonthError = t("opening.load_error");
-        },
-        () => {
-          this.boxMonthError = "";
+          this.boxMonthError = null;
         },
       );
     });
@@ -1409,7 +1409,7 @@ export class OpeningHoursScreen extends LitElement {
       year: onYear ? this.yearModel : undefined,
       month: onYear ? this.boxMonth : this.monthModel,
       // Month and Week announce their own read failures.
-      monthError: onYear ? this.boxMonthError : "",
+      monthError: onYear ? this.boxMonthError : null,
       departments: this.model!.departments,
       departmentId: this.departmentId,
       department: this.department(),
@@ -1420,7 +1420,8 @@ export class OpeningHoursScreen extends LitElement {
         this.stationTimes?.key === this.stationTimesWatch.month
           ? this.stationTimes.value
           : undefined,
-      stationError: this.stationReadError?.message ?? "",
+      stationError: this.stationReadError,
+      retry: () => this.api.rereadWatches(),
       readOnly: this.readOnly,
       close: (event) => this.dayBoxClosed(event),
       hideThen: (run) => {

@@ -704,7 +704,7 @@ describe("Open this week from the day box", () => {
     const el = await mountView("/opening-hours/view/year/year/2026", { holdMonths: true });
     await userEvent.click(dateIn(yearView(el)!, "2026-12-10"));
     await expect.poll(() => boxOpen(el)).toBe(true);
-    expect(dayBox(el)!.message).toBe("Loading…");
+    expect(dayBox(el)!.loading).toBe(true);
     expect(boxButtons(el)).toEqual(["Make a special day", "Open this week"]);
     const pushed = pushedPaths();
     const close = closed(dayBox(el)!, "calendar-day-box-close");
@@ -1344,7 +1344,7 @@ it("keeps loaded departments visible when Show all's station times fail, then ad
   await userEvent.click(dayName(el, "2026-12-09"));
   await expect.poll(() => boxOpen(el)).toBe(true);
   expect(dayBox(el)!.rows.map((row) => row.name)).toEqual(["Restaurant", "Bar", "Prep stations"]);
-  expect(dayBox(el)!.error).toBe("Prep-station times could not be loaded.");
+  expect(dayBox(el)!.failure?.message).toBe("Prep-station times could not be loaded.");
   expect(dayBox(el)!.rows.at(-1)!.text).toBe("");
   expect(dayBox(el)!.rows.at(-1)!.note).toBeUndefined();
   dayBox(el)!.hide();
@@ -1482,7 +1482,7 @@ it("names a failed Year station batch in the day box", async () => {
     year.shadowRoot!.querySelector<HTMLElement>('td[data-date="2026-12-09"] button')!,
   );
   await expect
-    .poll(() => dayBox(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent)
+    .poll(() => dayBox(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
     .toBe("Prep-station times could not be loaded.");
 });
 

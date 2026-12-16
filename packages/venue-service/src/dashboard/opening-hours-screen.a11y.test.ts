@@ -354,7 +354,7 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
       .not.toBeNull();
     const box = screen.shadowRoot!.querySelector("calendar-day-box")!;
     if (answered) await expect.poll(() => box.line).not.toBe("");
-    else expect(box.message).not.toBe("");
+    else expect(box.loading).toBe(true);
     await box.updateComplete;
     expect(box.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
     await expectNoA11yViolations(host);

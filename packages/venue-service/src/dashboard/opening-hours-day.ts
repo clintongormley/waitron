@@ -1,6 +1,6 @@
 import { conjunctionList, formatTimeRange } from "@waitron/shared";
 import { css, html, nothing } from "lit";
-import { currentLocale } from "@waitron/dashboard-kit";
+import { currentLocale, type readFailure } from "@waitron/dashboard-kit";
 import { leftToBrowser } from "@waitron/ui";
 import type { HolidayFact, LocalDate } from "../hours-types.js";
 import { holidayDateName, holidayDateNames, holidayDisplayName } from "../holiday-naming.js";
@@ -192,7 +192,7 @@ export function dayStationRows(
       strong: true,
       station: true,
       text: "",
-      ...(missing && !failed ? { note: t("day.loading") } : {}),
+      ...(missing && !failed ? { noteLoading: true } : {}),
     },
     ...Array.from(groups, ([text, names]) => ({
       name: names.join(" · "),
@@ -216,8 +216,9 @@ interface CalendarDayBoxView {
   date: LocalDate;
   source: ReturnType<typeof daySource>;
   rows: readonly DayBoxRow[];
-  message: string;
-  error: string;
+  loading: boolean;
+  failure: ReturnType<typeof readFailure> | null;
+  retry: () => void;
   readOnly: boolean;
   close: (event: Event) => void;
   special?: { name: string; open: () => void };
@@ -245,8 +246,9 @@ function calendarDayBox(view: CalendarDayBoxView) {
     .line=${source.line}
     .rows=${view.rows}
     .sectioned=${true}
-    .message=${view.message}
-    .error=${view.error}
+    .loading=${view.loading}
+    .failure=${view.failure}
+    .retry=${view.retry}
     @calendar-day-box-close=${view.close}
   >
     ${
@@ -299,14 +301,15 @@ interface DayBoxReads {
   /** Set while the Year is shown; `month` is then the read behind its box. */
   year?: OpeningHoursYear;
   month?: OpeningHoursMonth;
-  monthError: string;
+  monthError: ReturnType<typeof readFailure> | null;
   departments: readonly MonthDepartment[];
   departmentId: string;
   chosen?: ShowStation;
   group: CalendarShow;
   stations?: readonly ShowStation[];
   stationTimes?: StationsServiceTimes;
-  stationError: string;
+  stationError: ReturnType<typeof readFailure> | null;
+  retry: () => void;
 }
 
 function dayBoxContent(reads: DayBoxReads) {
@@ -329,8 +332,8 @@ function dayBoxContent(reads: DayBoxReads) {
     }
     return {
       shown,
-      message: "",
-      error: error || reads.stationError,
+      loading: false,
+      failure: error ?? reads.stationError,
       day,
       seasons: read.seasons,
       holidays: read.days.flatMap((row) => row.holidays),
@@ -339,8 +342,8 @@ function dayBoxContent(reads: DayBoxReads) {
   if (!year || year.year !== Number(date.slice(0, 4))) return undefined;
   return {
     shown: undefined,
-    message: error ? "" : t("day.loading"),
-    error,
+    loading: !error,
+    failure: error,
     day: year.days.find((row) => row.date === date),
     seasons: year.seasons,
     holidays: year.days.flatMap((row) => row.holidays),
@@ -375,8 +378,9 @@ export function dayBoxTemplate(view: DayBoxView) {
     date,
     source: shown ?? daySource(day, season?.name),
     rows: shown?.rows ?? [],
-    message: content.message,
-    error: content.error,
+    loading: content.loading,
+    failure: content.failure,
+    retry: view.retry,
     readOnly,
     close: view.close,
     special:

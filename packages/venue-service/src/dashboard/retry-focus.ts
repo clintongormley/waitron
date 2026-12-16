@@ -10,14 +10,17 @@ const focusLost = () => {
 
 /**
  * Keeps the keyboard on the Try again of a screen whose one failed-load panel is drawn either in
- * the page or by its `wt-data-table`, and takes it to the screen's `h1` once the panel has gone.
+ * the page or by its `wt-data-table`, and takes it to the heading once the panel has gone.
  */
 export class RetryFocus implements ReactiveController {
   /** The keyboard was on Try again as a draw began, and has not been placed since. */
   #owed = false;
   #draw = 0;
 
-  constructor(private readonly host: LitElement) {
+  constructor(
+    private readonly host: LitElement,
+    private readonly heading = "h1",
+  ) {
     host.addController(this);
   }
 
@@ -55,8 +58,9 @@ export class RetryFocus implements ReactiveController {
     this.#owed = false;
     if (!focusLost()) return;
     const button = this.#button();
-    const heading = this.host.renderRoot.querySelector<HTMLElement>("h1");
+    const heading = this.host.renderRoot.querySelector<HTMLElement>(this.heading);
     if (button) button.focus();
     else if (heading) focusAsHeading(heading);
+    else this.host.renderRoot.querySelector("wt-modal")?.focusHeading();
   }
 }
