@@ -1091,10 +1091,8 @@ has it and ask them to enter their PIN. With nothing sent yet, **Close without p
 at once, with **Undo**.
 
 The other bills keep their food, so you can still serve a paid guest’s dessert. If served dishes are
-recorded as unpaid on a bill that had no receipt yet, the bill’s receipt prints on this device, or waits there until a
-switched-off printer is back on. A full invoice set for A4, email or another receipt printer goes
-there instead. If it cannot be printed or sent, **Alerts** on the dashboard lists it until it reaches
-the customer: print it from **Orders** there. When the guest comes back to pay, open the bill
+recorded as unpaid on a bill that had no receipt yet, the receipt prints on this device. If it cannot
+be printed or sent, **Alerts** on the dashboard lists it: print it from **Orders** there. When the guest comes back to pay, open the bill
 from the bills strip at the top of **Find a bill** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
@@ -1106,8 +1104,7 @@ table under **Reopen at**: the reopened bill goes there. On the counter it opens
 and is paid there like any other.
 
 A table's bill still open when the business day ends gets its receipt then, without printing.
-**Alerts** on the dashboard lists it until it reaches the customer: print it from **Orders** there. A
-full invoice set for A4 or email goes there instead. Take its
+**Alerts** on the dashboard lists it: print it from **Orders** there. Take its
 payment with **Pay**, or record it unpaid with **Close without paying**. A bill with dishes held or not yet sent stays
 open. A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore

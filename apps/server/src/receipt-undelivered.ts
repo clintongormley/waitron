@@ -10,7 +10,7 @@ import { readSettledTicket } from "./till-sale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
 /**
- * Records that the just-issued `saleId` went to its customer no way, so the dashboard lists it as
+ * Records that `saleId` went to its customer no way, so the dashboard lists it as
  * not delivered until it is printed or emailed; nothing when a delivery of it is already recorded.
  */
 export async function recordReceiptUndelivered(
@@ -53,7 +53,7 @@ export async function recordUndeliveredUnlessPrintable(
 }
 
 /**
- * Prints the receipt of a bill just issued to be left unpaid, on the device that recorded it, a
+ * Prints the receipt of a bill left unpaid, on the device that recorded it, a
  * switched-off printer holding it until it is back on; otherwise records it as not delivered. A
  * staged email or A4 delivery stands unless it has already failed. The job that prints owed receipts
  * skips a bill left owing.
