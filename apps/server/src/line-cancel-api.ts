@@ -60,6 +60,7 @@ import { type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { assertStillSignedIn, requireSession } from "./till-session.js";
 import { checkZones, orderZoneCondition } from "./zone-access.js";
+import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
 /** Thrown inside the cancel's savepoint when it would issue or settle the bill. */
@@ -256,13 +257,7 @@ export function mountLineCancelApi(
   run: Run,
   pinThrottle: PinThrottle,
 ): void {
-  const fiscal = {
-    db: deps.db,
-    backend: deps.backend,
-    admission: deps.admission,
-    clock: deps.clock,
-    log,
-  };
+  const fiscal = saleDepsOf(deps, log);
   const cancellationPaths = [
     "/api/parties/:id/lines/:lineId/cancellation",
     "/api/working-orders/:id/lines/:lineId/cancellation",

@@ -28,7 +28,7 @@ import {
   type MoveTarget,
   type OtherPartyRead,
 } from "./move-bill.js";
-import { guardReopenedBillParty } from "./reopened-party-guard.js";
+import { guardReopenedBillParty, isReopenedIn } from "./reopened-party-guard.js";
 import { requestCfg } from "./request-config.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { named } from "./till-order-zones.js";
@@ -131,6 +131,8 @@ export function mountTillBillMoveRoutes(
               });
           }
           const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, fromBillId, personId);
+          if (await isReopenedIn(tx, null, moved.billId))
+            await issueIfFullyPaid(tx, fiscal, saleCfg, moved.billId, personId);
           await captureKitchenActivity(tx, attendance, personId, [fromBillId, moved.billId]);
           return { ...moved, ...(invoice === null ? {} : { invoice }) };
         },

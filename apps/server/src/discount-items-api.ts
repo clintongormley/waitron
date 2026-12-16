@@ -27,6 +27,7 @@ import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
 import { withTransactionUndone } from "./undone-write.js";
 import { checkZones } from "./zone-access.js";
+import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
 /** The request's terms, with what `own` reads from it between its note and its bill. */
@@ -72,13 +73,7 @@ export function mountDiscountItemsApi(
   log: Logger,
   pinThrottle: PinThrottle,
 ): void {
-  const fiscal = {
-    db: deps.db,
-    backend: deps.backend,
-    admission: deps.admission,
-    clock: deps.clock,
-    log,
-  };
+  const fiscal = saleDepsOf(deps, log);
   app.post("/api/parties/:id/discount-items", (c) =>
     runBodyLines(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });

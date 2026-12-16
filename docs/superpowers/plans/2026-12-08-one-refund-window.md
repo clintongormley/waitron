@@ -175,12 +175,19 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
 - **3-i-a:** after 2c-i and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
   unchanged reopened bill). +~150 code, +~200 tests.
+  Two points left by 2c-i (16 Dec): goodwill on a bill that was reopened and had a dish added files no
+  correction (`docs/backlog.md`, A1950), to fix in a pull request of its own landed before this one
+  (watcher, 16 Dec 00:29); and `GET /api/sales/:id` still answers a reopened bill's first receipt, and
+  the Paid screen reads it after a reader card or a lost answer; closing as a deferred payment needs
+  its `newestVersion`. Check too that the Paid window opens on the invoice for a full invoice whose customer was
+  corrected after a reopening: the payment's answer is then the new invoice, an R4.
 - **3-i-b:** Task 3.7's reopened Counter order shows the same money. +~30 lines.
 - **4b-i:** the refund window opened from a reopened bill's Overpaid is frame 4 from Overpaid. No
   size change.
 - **3-ii, 4b-ii, 4b-iii, 4c-i, 4c-ii: no change.**
-- **5:** refunding an advance on a reopened bill stays refused `bill.reopened` (its correction takes
-  the advance off the bill's receipt, which the reopening holds); it is refunded once the bill closes.
+- **5:** refunding an advance on a reopened bill stays refused, with `advance.taken_off_final_invoice`
+  (its correction takes the advance off the bill's receipt, which the reopening holds); it is
+  refunded once the bill closes.
 
 ### Task 2c.1: the money on a reopened bill
 
@@ -494,7 +501,8 @@ in the task named.
 
 ## 5. Order and dependencies
 
-Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2c-ii, 4a-ii, 2b-i, 2b-ii, 3-i-a,
+Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2c-ii, 4a-ii, 2b-i, 2b-ii, the give-back
+after a reopening (§0, the 3-i-a line; watcher, 16 Dec), 3-i-a,
 3-i-b, 3-ii, 4b-i, 4b-ii, 4b-iii, 4c-i, 4c-ii, 5. Lane F's overpaid PR 3 lands between 4a-i and 5.
 
 **Point 14's fallback is with the owner** (watcher, 8 December 17:46): a full invoice an earlier
@@ -2283,7 +2291,7 @@ own receipt by what goes back; spec §2.5). This PR only puts the advance in the
   `bill-refund-dialog.ts` (an advance row: the receipt icon (§3, new icon), **Paid in advance**, muted
   "€20.00 · receipt T-0398 · 19 Nov 2026"; its ⋮ step has Refund only; Waitron's default pick stays
   cash first, then the newest card, then an advance); delete `bill_refund.excess_on_advance`
-- Stays: refunding an advance on a reopened bill is refused `bill.reopened` (O19, §0): its
+- Stays: refunding an advance on a reopened bill is refused `advance.taken_off_final_invoice` (O19, §0): its
   correction takes the advance off the bill's receipt, which the reopening holds.
 - Test: `apps/server/src/advance-corrections.test.ts` (or lane F's PR 3 file), `bill-refunds.card.test.ts`,
   `bill-payments-sheet.test.ts`, `bill-refund-dialog.test.ts`

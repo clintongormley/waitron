@@ -50,6 +50,8 @@ import {
   tenderedPayments,
 } from "./closed-bill-money.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
+import { reopenedOwed } from "./reopened-bill-money.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { BookingPayments } from "@waitron/module";
@@ -134,8 +136,9 @@ export interface BillBalance {
   /** A placed bill that was cancelled and waits for its guests' money to be given back. */
   cancelled?: true;
   total: Decimal;
-  /** The net applied of the received payments; on a settled bill, the total less what it owes
-   * ({@link closedBillMoney}), so a refund given back from a tender counts. */
+  /** The net applied of the received payments; on a settled or reopened bill, the total less what
+   * it owes ({@link closedBillMoney}, {@link reopenedOwed}), so a refund given back from a tender
+   * counts. */
   received: Decimal;
   /** The applied amount of the pending payments. */
   reserved: Decimal;
@@ -315,16 +318,18 @@ export async function readBillBalance(
     tx,
     rows.filter((row) => row.method === "card").map((row) => row.id),
   );
-  const { meal, issued } = await readBillFigures(tx, workingOrderId, advances, total);
+  const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const funds = fundsOf(workingOrderId, meal, held);
-  const closed =
+  const owed =
     order.status === "settled"
-      ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)
-      : undefined;
+      ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed
+      : order.status === "open" &&
+          issued !== undefined &&
+          (await isReopenedIn(tx, null, workingOrderId))
+        ? await reopenedOwed(tx, workingOrderId, due)
+        : undefined;
   const received =
-    closed === undefined
-      ? funds.received
-      : subtractDecimal(funds.total, centsToDecimal(closed.owed));
+    owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
   const overpaid = order.status === "abandoned" ? ZERO : (overpaidBy(outstanding) ?? ZERO);
   const tendered = await tenderedPayments(

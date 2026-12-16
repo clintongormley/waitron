@@ -204,9 +204,10 @@ describe("the change since a full invoice was last closed", () => {
   it("is not worked out for a bill whose receipt was made into one", async () => {
     const { billId, invoiceId } = await madeFullInvoice();
     await expectReopenedAs(billId, invoiceId);
-    await expect(change(billId)).rejects.toThrow(
-      `bill ${billId} stands on invoice ${invoiceId}, not its own sale`,
-    );
+    await expect(change(billId)).rejects.toMatchObject({
+      code: "sale.correction_unsupported",
+      params: { saleId: invoiceId },
+    });
   });
 
   it("reads as reopened on the till's bill read of a bill whose receipt was made into one", async () => {

@@ -73,6 +73,14 @@ export interface TillSaleDeps {
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
 }
 
+/** What a till route files a sale with: its own `deps` and `log`, without `attendance`. */
+export function saleDepsOf(
+  { db, backend, admission, clock, invoiceEmailAvailable }: TillSaleDeps,
+  log: Logger,
+): TillSaleDeps & { log: Logger } {
+  return { db, backend, admission, clock, log, invoiceEmailAvailable };
+}
+
 export async function isOpenOrder(tx: Transaction, orderId: string): Promise<boolean> {
   const [order] = await tx
     .select({ status: workingOrders.status })

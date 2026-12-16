@@ -27,7 +27,8 @@ import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import { type PaymentRow, readBillExcess, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { correctionsCents } from "./sale-due.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -67,12 +68,12 @@ export async function excessOnIssuedSale(
 }
 
 /**
- * Keep what an open or placed bill was paid over its total as a tip, then issue the bill if that
- * leaves it paid: the excess moves from `applied` to `tip` on its received card payments, the
- * newest first, each giving up no more than its refunds have left of its applied money. A tip is
- * never recorded on cash (owner, 2026-12-04), so what the card payments cannot hold stays overpaid,
- * to be given back. A payment that paid an advance or already has a tender keeps its money as it is.
- * An issued bill settles against its existing sale.
+ * Keep what an open or placed bill was paid over its total as a tip, then issue the bill, or close
+ * it if it was reopened, if that leaves it paid: the excess moves from `applied` to `tip` on its
+ * received card payments, the newest first, each giving up no more than its refunds have left of
+ * its applied money. A tip is never recorded on cash (owner, 2026-12-04), so what the card payments
+ * cannot hold stays overpaid, to be given back. A payment that paid an advance or already has a
+ * tender keeps its money as it is. An issued bill settles against its existing sale.
  *
  * `bill.not_overpaid` when nothing is paid over the total; `bill.tip_needs_a_sale` when the bill
  * comes to nothing, as there is no sale to tip on; `bill.tip_not_allowed_on_excess` while the venue
@@ -99,7 +100,6 @@ export async function keepOverpaidAsTip(
     personId: operator.personId,
     sessionId: operator.sessionId,
   });
-  await refuseReopenedBills(tx, [workingOrderId]);
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
   if (issuedExtra !== undefined || (await requireRefundableBill(tx, workingOrderId)) === "placed") {
     await refuseRefundInProgress(tx, [workingOrderId]);
@@ -111,7 +111,9 @@ export async function keepOverpaidAsTip(
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   const { excess: billExtra, total, held, advances } = await readBillExcess(tx, workingOrderId);
-  const excess = issuedExtra ?? billExtra;
+  const excess = (await isReopenedIn(tx, null, workingOrderId))
+    ? await reopenedOverpaid(tx, workingOrderId)
+    : (issuedExtra ?? billExtra);
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });

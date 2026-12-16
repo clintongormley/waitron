@@ -1,5 +1,11 @@
 import { inArray, sql, type SQL } from "drizzle-orm";
-import { correctivesOf, refunds as refundRows, tenders, type Transaction } from "@waitron/db";
+import {
+  correctivesOf,
+  invoiceCorrections,
+  refunds as refundRows,
+  tenders,
+  type Transaction,
+} from "@waitron/db";
 import type { RefundRow } from "./bill-payment-rows.js";
 
 /** A closed bill's money, in cents: the applied money its sale has kept, and what it owes
@@ -45,6 +51,24 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
     from bill_payments kp where kp.working_order_id = ${bill} and kp.state = 'received'
       and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
+}
+
+/** Whether the correction `correction` is a give-back's. The one test for the corrections a
+ * reopened bill leaves out, both of what its close charges again (`changeSinceLastClose`) and of
+ * what it owes (`reopenedBillMoney`): the guest keeps what was given back, whether or not it named
+ * a dish left on the bill. */
+export function givenBackSql(correction: SQL): SQL<number> {
+  return sql<number>`exists (select 1 from ${invoiceCorrections}
+    where ${invoiceCorrections.correctiveSaleId} = ${correction}.id)`;
+}
+
+/** What a reopened bill's live total less its advances loses, in cents, to what the sale `sale`'s
+ * give-backs ({@link givenBackSql}) took off it: what each gave back, and any advance deduction it
+ * reversed, which the live total no longer makes while {@link keptCentsSql} still leaves that
+ * advance's money out. */
+export function givenBackCentsSql(sale: SQL): SQL {
+  return sql`(select coalesce(-sum(gc.total + 2 * ${deductedBySql(sql`gc.id`)}), 0) from sales gc
+      where ${correctivesOf(sql`gc`, sale)} and ${givenBackSql(sql`gc`)})`;
 }
 
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', each without

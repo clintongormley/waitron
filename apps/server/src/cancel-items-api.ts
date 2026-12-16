@@ -34,6 +34,7 @@ import { runBodyLines } from "./till-api-errors.js";
 import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
+import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
 const parseDishes = (raw: unknown): CancelDish[] =>
@@ -103,13 +104,7 @@ export function mountCancelItemsApi(
   log: Logger,
   pinThrottle: PinThrottle,
 ): void {
-  const fiscal = {
-    db: deps.db,
-    backend: deps.backend,
-    admission: deps.admission,
-    clock: deps.clock,
-    log,
-  };
+  const fiscal = saleDepsOf(deps, log);
   app.post("/api/parties/:id/cancel-items", (c) =>
     runBodyLines(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });

@@ -8,6 +8,7 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { reopenedChainIds } from "./reopened-bills.js";
+import { reopenedOwed } from "./reopened-bill-money.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { and, eq, sql } from "drizzle-orm";
 import {
@@ -41,7 +42,6 @@ import {
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import {
   captureWholePayment,
-  readSettledTicket,
   refuseUnavailableInvoiceRequest,
   storeSentReceiptLanguage,
 } from "./till-sale.js";
@@ -52,6 +52,7 @@ import { paymentInvoiceColumns } from "./bill-payment-invoice.js";
 import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
+import { readBillTicket } from "./receipt-version.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { captureOrderEdit } from "./working-order-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -77,7 +78,6 @@ import {
 import { type BillBalance, readBillBalance } from "./bill-balance.js";
 import {
   payableFunds,
-  refuseTenderRefundInProgress,
   settledBillOwing,
   tenderRefundBySubmission,
 } from "./settled-bill-payable.js";
@@ -148,7 +148,10 @@ interface PayableBill {
   receiptLocale: string | null;
   held?: HeldMoney;
   invoiced?: true;
-  /** A settled bill's cents still to pay (frame 8): money taken on it is received, never tendered. */
+  reopened?: true;
+  /** A settled or reopened bill's cents still to pay (frame 8), none or less when it owes nothing:
+   * money taken on it is received, never tendered. {@link checkBillPayable} adds a reopened
+   * bill's, from its figures. */
   owed?: number;
 }
 
@@ -174,8 +177,10 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
     throw new AppError("working_order.not_open", { workingOrderId });
   if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
   if (order.status === "open") {
-    if (reopened) throw new AppError("bill.reopened", { workingOrderId });
-    return { ...order, status: "open" };
+    if (!reopened) return { ...order, status: "open" };
+    // The database refuses a tender on a reopened bill's sale, so its payment stays received.
+    const held = await readHeld(tx, [workingOrderId]);
+    return { ...order, status: "open", held, invoiced: true, reopened: true };
   }
   if (owed !== undefined) {
     const held = await readHeld(tx, [workingOrderId]);
@@ -246,7 +251,7 @@ export async function resultOf(
   const ticket =
     invoice ??
     (balance.status === "settled"
-      ? await readSettledTicket(deps.backend, tx, cfg, payment.workingOrderId)
+      ? await readBillTicket(deps.backend, tx, cfg, payment.workingOrderId)
       : null);
   return {
     outcome: payment.state,
@@ -303,7 +308,6 @@ async function requireReadyForPayment(
   });
   await assertBillHasNoUnsent(tx, workingOrderId);
   await refuseRefundInProgress(tx, [workingOrderId]);
-  if (payable.status === "settled") await refuseTenderRefundInProgress(tx, workingOrderId);
 }
 
 /** Close a zero bill through Pay using the same issuance transaction as a money payment. */
@@ -354,6 +358,20 @@ export async function closeZeroBill(
   );
 }
 
+/** The answer for a reopened bill its settle close just closed. */
+async function closedBySettling(
+  tx: Transaction,
+  deps: BillPaymentDeps,
+  cfg: DeviceRequestConfig,
+  workingOrderId: string,
+  now: Date,
+): Promise<SettledBill> {
+  return settledBill(
+    await readBillBalance(tx, workingOrderId, { now }),
+    await readBillTicket(deps.backend, tx, cfg, workingOrderId),
+  );
+}
+
 async function closeZeroBillIn(
   tx: Transaction,
   deps: BillPaymentDeps,
@@ -365,7 +383,7 @@ async function closeZeroBillIn(
   diskFull: boolean,
 ): Promise<SettledBill> {
   if (balance.status === "settled") {
-    return settledBill(balance, await readSettledTicket(deps.backend, tx, cfg, workingOrderId));
+    return settledBill(balance, await readBillTicket(deps.backend, tx, cfg, workingOrderId));
   }
 
   const payable = await requirePayableBill(tx, workingOrderId);
@@ -376,7 +394,7 @@ async function closeZeroBillIn(
   await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
   if (!payable.invoiced)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
-  const { invoice } = await issueWhenFullyPaid(
+  const { invoice, closedReopened } = await issueWhenFullyPaid(
     tx,
     { ...deps, clock: pinnedAt(deps.clock, reading) },
     cfg,
@@ -385,6 +403,7 @@ async function closeZeroBillIn(
     { closeZero: true, pricedMeal: ZERO, guestCount: req.guestCount },
   );
   if (invoice === null) {
+    if (closedReopened) return closedBySettling(tx, deps, cfg, workingOrderId, reading.instant);
     throw new AppError("bill.nothing_outstanding", { workingOrderId });
   }
   await captureWholePayment(
@@ -496,6 +515,7 @@ export async function checkBillPayable(
   await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
   const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
   const figures = await readBillFigures(tx, workingOrderId, advances);
+  if (payable.reopened) payable.owed = (await reopenedOwed(tx, workingOrderId, figures.due)) ?? 0;
   return { payable, held, advances, figures };
 }
 
@@ -603,7 +623,7 @@ export async function beginBillPayment(
       return {
         settled: settledBill(
           await readBillBalance(tx, workingOrderId, { now: null }),
-          await readSettledTicket(deps.backend, tx, cfg, workingOrderId),
+          await readBillTicket(deps.backend, tx, cfg, workingOrderId),
         ),
       };
     }
@@ -636,9 +656,11 @@ export async function beginBillPayment(
   if (basket !== undefined && held.some(({ row }) => HOLDING_STATES.includes(row.state))) {
     if (
       basket.revision !== undefined &&
-      compareDecimal(fundsOf(workingOrderId, total, held).received, total) === 0
+      (payable.owed === undefined
+        ? compareDecimal(fundsOf(workingOrderId, total, held).received, total) === 0
+        : payable.owed === 0)
     ) {
-      const { invoice } = await issueWhenFullyPaid(
+      const { invoice, closedReopened } = await issueWhenFullyPaid(
         tx,
         { ...deps, clock: pinnedAt(deps.clock, reading) },
         cfg,
@@ -654,6 +676,10 @@ export async function beginBillPayment(
           ),
         };
       }
+      if (closedReopened)
+        return {
+          settled: await closedBySettling(tx, deps, cfg, workingOrderId, reading.instant),
+        };
     }
     throw new AppError("bill.payments_received", { workingOrderId });
   }

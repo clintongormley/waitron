@@ -12,9 +12,11 @@ import { prepareIssueClock } from "@waitron/fiscal";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-change.js";
+import { readEmailNow } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { bumpPartyRevision } from "./parties.js";
+import { readCloseDelivery } from "./party-bill-reopen.js";
 import {
   enqueueOriginalReceipt,
   enqueueReceiptReprint,
@@ -37,7 +39,7 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
  * correction, authorised by the reopening, and puts the bill back to the status it had before it
  * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
- * `how` files what there is, or nothing.
+ * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
  * open reopening from a new one until `corrective_sale_id` names it.
@@ -47,13 +49,14 @@ export async function closeReopenedBill(
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   billId: string,
-  how: ReopenCloseHow,
-  operator: { personId: string },
-): Promise<{ correctiveSaleId: SaleId | null }> {
+  closing: ReopenCloseHow | ((changed: boolean) => Promise<ReopenCloseHow>),
+  operator: { personId: string | null },
+): Promise<{ reopeningId: string; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
   const change = await changeSinceLastClose(tx, deps, cfg, billId);
+  const how = typeof closing === "function" ? await closing(change.changed) : closing;
   if (how === "unchanged" && change.changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
   const correctiveSaleId = change.changed
@@ -78,8 +81,79 @@ export async function closeReopenedBill(
     .where(eq(workingOrders.id, billId));
   if (reopening.partyId !== null) await bumpPartyRevision(tx, reopening.partyId);
   if (reopening.statusBefore === "placed")
-    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId, { closeZero: true });
-  return { correctiveSaleId };
+    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId ?? undefined, {
+      closeZero: true,
+    });
+  return { reopeningId: reopening.id, correctiveSaleId };
+}
+
+/**
+ * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
+ * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
+ * recipient {@link readCloseDelivery} names when this box can email it now and `personId` is
+ * known, and else printed on `cfg`'s receipt printer, or sent nowhere, and logged, when it has none.
+ */
+export async function closeSettledReopenedBill(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  personId: string | null,
+): Promise<void> {
+  let emailTo = null as string | null;
+  const { reopeningId, correctiveSaleId } = await closeReopenedBill(
+    tx,
+    deps,
+    cfg,
+    billId,
+    // Read before the correction is filed, which is then the newest document itself.
+    async (changed) => {
+      if (!changed) return "unchanged";
+      if (personId !== null) emailTo = await readEmailTo(tx, deps, billId);
+      return emailTo === null ? "printed" : "emailed";
+    },
+    { personId },
+  );
+  if (correctiveSaleId === null) return;
+  if (emailTo !== null)
+    await emailClosedBill(tx, billId, correctiveSaleId, {
+      recipient: emailTo,
+      requestKey: reopeningId,
+      personId: personId!,
+      // Already answered for this close: asked again, a no would undo the close.
+      transport: () => Promise.resolve(true),
+    });
+  else if ((await resolveReceiptPrinter(tx, cfg.origin)) !== undefined)
+    await printClosedBill(tx, deps, cfg, billId, correctiveSaleId, personId);
+  else
+    warnOfClose(deps, "bill.reopened_close_not_sent", {
+      billId,
+      saleId: correctiveSaleId,
+    });
+}
+
+/** The address {@link readCloseDelivery} names, when this box can email it now. */
+async function readEmailTo(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "invoiceEmailAvailable">,
+  billId: string,
+): Promise<string | null> {
+  const { newest, emailedTo } = (await readCloseDelivery(tx, billId))!;
+  if (emailedTo === null) return null;
+  return (await readEmailNow(tx, deps, newest)).emailAvailable ? emailedTo : null;
+}
+
+/** Logs `event` about a settle close. */
+export function warnOfClose(
+  deps: Pick<TillSaleDeps, "log">,
+  event: string,
+  fields: Record<string, unknown>,
+): void {
+  try {
+    deps.log?.("warn", event, fields);
+  } catch {
+    // Reporting must not undo the payment or refund.
+  }
 }
 
 /**
@@ -93,7 +167,7 @@ export async function printClosedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   correctiveSaleId: SaleId | null,
-  personId: string,
+  personId: string | null,
 ): Promise<void> {
   if (correctiveSaleId === null) {
     const [own] = await tx
@@ -107,7 +181,7 @@ export async function printClosedBill(
       billId,
       own!.id,
     ))
-      await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId);
+      await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
     return;
   }
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)

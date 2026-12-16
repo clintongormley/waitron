@@ -358,6 +358,7 @@ export function mountBillPaymentsApi(
     log,
     attendance: deps.attendance,
     paymentsEnabled: deps.paymentsEnabled,
+    invoiceEmailAvailable: deps.invoiceEmailAvailable,
   };
 
   /**

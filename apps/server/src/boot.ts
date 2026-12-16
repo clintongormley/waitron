@@ -3201,6 +3201,7 @@ async function bootServer(
         simulator: cardSimulator,
         attendance: attendanceRecorder,
         clockUnconfirmed: startClockHolds,
+        invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
       },
       log,
     );
@@ -4777,6 +4778,7 @@ async function bootServer(
               clock: tillClock,
               cfg: tradingContext,
               clockUnconfirmed: startClockHolds,
+              invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
               log,
             },
             stopSignal,

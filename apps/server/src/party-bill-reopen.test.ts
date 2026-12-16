@@ -183,6 +183,7 @@ async function cancelEveryDish(billId: string) {
     ok(
       await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, billId, dish.lineNo, "1", {
         reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+        closeConfirmed: true,
       }),
     );
 }
@@ -524,7 +525,6 @@ describe("the till's bill read of a bill's reopening", () => {
     const twice = await closedWithOctopus();
     await reopen(twice.tabId);
     await cancelEveryDish(twice.tabId);
-    await close(twice.tabId, "print");
     const stepped = await printedBill("Tarta");
     const receiptAt = (await documentOf(await ownSale(stepped.tabId))).at;
     await reopen(stepped.tabId);

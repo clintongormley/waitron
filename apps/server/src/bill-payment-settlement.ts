@@ -89,6 +89,8 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 import { priceOrderInvoice, filedLines } from "./working-order-invoice.js";
 import { moveOrderLines } from "./working-order-transfer.js";
+import { readBillTicket, wasReopened } from "./receipt-version.js";
+import { settleReopenedBill } from "./reopened-bill-settle.js";
 import "./errors.js";
 
 /** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and
@@ -224,6 +226,9 @@ type IssueOptions = {
 interface IssueOutcome {
   invoice: TillSaleResult | null;
   figures?: BillFigures;
+  /** The bill was reopened and its settle close ({@link settleReopenedBill}) closed it, so
+   * there is no invoice to answer. */
+  closedReopened?: true;
 }
 /** {@link issueOrSettleWhenFullyPaid}, then an issued sale's waiting original lists the bill's payments. */
 export async function issueWhenFullyPaid(
@@ -256,8 +261,9 @@ interface ReadyBill {
 
 /**
  * Whether {@link issueOrSettleWhenFullyPaid} would go on to issue or settle `workingOrderId`, and
- * what it read of it: `outcome` when it would do neither. Refuses `advance.correction_open` as
- * issuing refuses it.
+ * what it read of it: `outcome` when it would do neither, with `reopened` when the bill
+ * is reopened, which {@link settleReopenedBill} closes if it is settled. Refuses
+ * `advance.correction_open` as issuing refuses it.
  */
 async function readyToIssue(
   tx: Transaction,
@@ -266,7 +272,7 @@ async function readyToIssue(
     IssueOptions,
     "moneyMoved" | "paymentUnderWay" | "closeZero" | "figures" | "pricedMeal" | "refundCompletedAt"
   >,
-): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true }> {
+): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true; reopened?: true }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
     .select({
@@ -284,7 +290,7 @@ async function readyToIssue(
   // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
   // A reopened bill has its receipt; only closeReopenedBill closes it again.
-  if (order.status === "open" && order.reopened) return notYet;
+  if (order.status === "open" && order.reopened) return { ...notYet, reopened: true };
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on
@@ -373,9 +379,8 @@ export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
     }));
 }
 
-/** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
- * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
- * after its payments were taken: the meal ended by the moment the last of those still holding
+/** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them.
+ * `datedByLatestAcceptance` is for a bill completed after its payments were taken: the meal ended by the moment the last of those still holding
  * money was accepted, or by `mealEndedBy` if earlier. */
 async function issueOrSettleWhenFullyPaid(
   tx: Transaction,
@@ -387,6 +392,8 @@ async function issueOrSettleWhenFullyPaid(
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const found = await readyToIssue(tx, workingOrderId, options);
+  if ("reopened" in found)
+    return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);
   if (!("ready" in found)) {
     if (found.settled && options.received !== undefined)
       await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
@@ -453,7 +460,10 @@ async function issueOrSettleWhenFullyPaid(
     });
     if (!zero)
       await enqueueSaleReceipt(tx, cfg, ticket, issued.saleId, options.printers, "while-preparing");
-    return { invoice: ticket, figures };
+    const invoice = (await wasReopened(tx, workingOrderId))
+      ? await readBillTicket(deps.backend, tx, cfg, workingOrderId)
+      : ticket;
+    return { invoice, figures };
   }
 
   await crystalliseBillDiscounts(tx, cfg, workingOrderId, {

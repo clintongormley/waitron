@@ -424,6 +424,7 @@ export function mountPaymentsResolutionRoutes(
     cfg: deps.cfg,
     log,
     attendance: deps.attendance,
+    invoiceEmailAvailable: deps.invoiceEmailAvailable,
   };
 
   // Card payments towards a bill that nothing is driving any more (bill payments design §5.4).

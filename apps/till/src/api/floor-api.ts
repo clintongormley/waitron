@@ -130,8 +130,9 @@ export interface MergeInvoiceChoice {
   from: InvoiceIdentity;
 }
 
-/** One bill of a seated party from `GET /api/parties/:id/bills`. `outstanding` is zero on a settled or
- * abandoned bill; `receiptAvailable` says a sale was filed for it, so its receipt can be printed again. */
+/** One bill of a seated party from `GET /api/parties/:id/bills`. `outstanding` is zero on an
+ * abandoned bill or one left unpaid, and on a settled one is what it still owes; `receiptAvailable`
+ * says a sale was filed for it, so its receipt can be printed again. */
 export interface PartyBill {
   setMenus?: BillSetMenuState;
   setMenuCopies?: ServedSetMenuCopy[];
@@ -188,8 +189,8 @@ export interface PartyBill {
    * sale is voided; absent while no sale is filed. */
   amountDue?: string;
   /** What an open or placed bill with a filed sale still owes, as the box counts it for an unpaid
-   * departure: its amount due less what its own payments kept, below zero when they kept more.
-   * Absent on any other bill. */
+   * departure: its amount due less what its own payments kept, below zero when they kept more; on
+   * a reopened bill, what the box reads it as owing now. Absent on any other bill. */
   stillOwed?: string;
   /** The bill was closed as a deferred payment: the customer pays outside Waitron. */
   deferred?: true;

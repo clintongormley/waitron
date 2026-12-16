@@ -1,16 +1,25 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   billReopenings,
   invoiceDeliveries,
   invoiceSeries,
+  printJobs,
   readVenueClock,
   sales,
   type Transaction,
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
-import { earlierBusinessDayCheck, saleId as brandSaleId } from "@waitron/shared";
+import {
+  centsToDecimal,
+  decimal,
+  earlierBusinessDayCheck,
+  saleId as brandSaleId,
+} from "@waitron/shared";
+import { money } from "./bill-allocation.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { newestDocumentsOf } from "./receipt-version.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 
 export interface PartyBillReopen {
   /** The bill was reopened and has not closed again. */
@@ -117,4 +126,88 @@ function howSent(
     (row) => row.correctiveSaleId === newest.id && row.closedHow === "day_close",
   );
   return dayClosed || newest.source === "business_day_close" ? "filed" : "printed";
+}
+
+/** `bills` with what each reopened one owes or was paid over read by {@link reopenedBillMoney} from
+ * its listed total, so a refund given back through a tender counts; `reopened` names the reopened
+ * bills. */
+export async function withReopenedMoney<
+  B extends {
+    workingOrderId: string;
+    total: string;
+    outstanding: string;
+    overpaid?: string;
+    stillOwed?: string;
+  },
+>(tx: Transaction, bills: readonly B[], reopened: ReadonlySet<string>): Promise<B[]> {
+  const read = await reopenedBillMoney(
+    tx,
+    [...reopened],
+    new Map(bills.map((bill) => [bill.workingOrderId, decimal(bill.total)])),
+  );
+  return bills.map((bill) => {
+    const found = read.get(bill.workingOrderId);
+    if (found === undefined) return bill;
+    const priced = { ...bill, outstanding: money(centsToDecimal(Math.max(found.owed, 0))) };
+    if (priced.stillOwed !== undefined) priced.stillOwed = money(centsToDecimal(found.owed));
+    delete priced.overpaid;
+    return found.owed < 0 ? { ...priced, overpaid: money(centsToDecimal(-found.owed)) } : priced;
+  });
+}
+
+/** `bills` with what each settled one not left unpaid still owes on its sale, read by
+ * {@link closedBillMoney} as Finish table reads it, so a refund given back after the bill settled
+ * shows as owed. */
+export async function withClosedBillOwing<
+  B extends { workingOrderId: string; status: string; leftUnpaid?: boolean; outstanding: string },
+>(tx: Transaction, bills: readonly B[]): Promise<B[]> {
+  const read = await closedBillMoney(
+    tx,
+    bills
+      .filter((bill) => bill.status === "settled" && bill.leftUnpaid !== true)
+      .map((bill) => bill.workingOrderId),
+  );
+  return bills.map((bill) => {
+    const owed = read.get(bill.workingOrderId)?.owed ?? 0;
+    return owed > 0 ? { ...bill, outstanding: money(centsToDecimal(owed)) } : bill;
+  });
+}
+
+/**
+ * Where a settle close sends the bill's correction, read from the newest document filed for it
+ * ({@link newestDocumentsOf}): to the recipient of its newest email delivery that did not fail,
+ * when it has one and no `print_jobs` row names it; otherwise `emailedTo` is null. Undefined for a
+ * bill with no sale.
+ */
+export async function readCloseDelivery(
+  tx: Transaction,
+  billId: string,
+): Promise<{ newest: string; emailedTo: string | null } | undefined> {
+  const [own] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  if (own === undefined) return undefined;
+  const newest = (await newestDocumentsOf(tx, [brandSaleId(own.id)])).get(
+    brandSaleId(own.id),
+  )!.newest;
+  const [printed] = await tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(eq(printJobs.saleId, newest))
+    .limit(1);
+  if (printed !== undefined) return { newest, emailedTo: null };
+  const [emailed] = await tx
+    .select({ recipient: invoiceDeliveries.recipient })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        eq(invoiceDeliveries.saleId, newest),
+        eq(invoiceDeliveries.medium, "email"),
+        ne(invoiceDeliveries.status, "failed"),
+      ),
+    )
+    .orderBy(desc(sql`${invoiceDeliveries}.rowid`))
+    .limit(1);
+  return { newest, emailedTo: emailed?.recipient ?? null };
 }

@@ -16,7 +16,8 @@ import { excessOnIssuedSale } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
@@ -27,7 +28,7 @@ import {
   resumeTenderRefund,
 } from "./tender-refund-sends.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
-import { asBillRefundRefusal, refuseTenderRefundInProgress } from "./settled-bill-payable.js";
+import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
 import { withCheck } from "./pin-check-ahead.js";
@@ -251,7 +252,8 @@ async function readRefundSubject(
 /**
  * Give back money from a payment of an open, placed or settled bill, under {@link refundNeedsOf}'s
  * answer; it may leave the bill owing (O14). A payment a tender names is refunded through that
- * tender. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt.
+ * tender. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
+ * close it if it was reopened.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
  * first and writes nothing, except that a card refund still pending is resumed; the id with another
@@ -351,7 +353,6 @@ export async function refundPayment(
         if (earlier.payment !== undefined) {
           throw new AppError("submission.id_reused", { submissionId: req.submissionId });
         }
-        await refuseReopenedBills(tx, [workingOrderId]);
         if (cashInstead && (payment.method !== "card" || req.manualConfirmed === true))
           throw invalid("cashInstead");
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
@@ -359,7 +360,6 @@ export async function refundPayment(
         const status = await requireRefundableBill(tx, workingOrderId, { closed: true });
         if (status !== "open") {
           await refuseRefundInProgress(tx, [workingOrderId]);
-          await refuseTenderRefundInProgress(tx, workingOrderId);
           await refusePendingPartPayment(tx, [workingOrderId], "any");
         } else {
           await refusePaymentInFlight(tx, [workingOrderId]);
@@ -369,11 +369,13 @@ export async function refundPayment(
           const excess =
             status === "settled"
               ? overpaidOf(await readBillBalance(tx, workingOrderId, { now: reading.instant }))
-              : ((await excessOnIssuedSale(
-                  tx,
-                  workingOrderId,
-                  await isCancelled(tx, workingOrderId),
-                )) ?? (await readBillExcess(tx, workingOrderId)).excess);
+              : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
+                ? await reopenedOverpaid(tx, workingOrderId)
+                : ((await excessOnIssuedSale(
+                    tx,
+                    workingOrderId,
+                    await isCancelled(tx, workingOrderId),
+                  )) ?? (await readBillExcess(tx, workingOrderId)).excess);
           if (excess === undefined || applied > decimalToCents(excess))
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
@@ -397,7 +399,12 @@ export async function refundPayment(
               reading,
             },
           );
-          if (refund.state === "completed")
+          if (refund.state === "completed") {
+            if (await isReopenedIn(tx, null, workingOrderId))
+              await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
+                unattended: true,
+                refundCompletedAt: refund.completedAt!,
+              });
             return {
               kind: "done" as const,
               result: await resultOf(
@@ -408,6 +415,7 @@ export async function refundPayment(
                 payment.method,
               ),
             };
+          }
           release = claimTenderRefund(deps.db, refund.id);
           return { kind: "send" as const, refundId: refund.id, provider: undefined };
         }

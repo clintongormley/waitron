@@ -151,6 +151,12 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   `apps/server/src/close-of-day.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
   Trace every issuing path and close each gap. Left open by A2011 parts 1, 2 and 3a.
+- **A1950: goodwill on a bill that was reopened and had a dish added files no correction** (fiscal;
+  the owner lands it). The guest gets the money back, but no corrected receipt is filed and the
+  closed bill then shows that amount as still to pay. Core's reading of earlier corrections
+  (`packages/core/src/correction-history.ts`) refuses a row that is not on the first receipt. To fix
+  in a pull request of its own before the till offers Reopen (part 3-i-a of the
+  [one refund window plan](superpowers/plans/2026-12-08-one-refund-window.md)).
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
   box pays out the cash, the till never hears, and staff close the window before Check again. If the
@@ -551,6 +557,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
   credited after printing counts at its old amount there
   (`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).
+  It also leaves out what a refund left owing on a settled or reopened bill, which the party bills
+  read does count.
   [Design](superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
   [earlier design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

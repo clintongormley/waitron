@@ -1,0 +1,425 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { billReopenings, sales } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { createProduct } from "@waitron/menu";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal } from "@waitron/shared";
+import { applyAdjustment } from "./adjustments-apply.js";
+import { readBillBalance } from "./bill-balance.js";
+import { readBillEditState } from "./bill-editing.js";
+import { closedBillMoney } from "./closed-bill-money.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  partyRevisionOf,
+  send,
+  statusOf,
+  takeContribution,
+  type Answer,
+} from "./testing/bill-venue.js";
+import {
+  CANCEL_REASON,
+  GIVE_AWAY_REASON,
+  cancelItemHttp,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { billRevisionOf, dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { readOrderRevision } from "./working-order-context.js";
+import "./errors.js";
+
+// A goodwill refund files its own correction; a later reopening's close counts it as part of the
+// bill as last closed, so the guest keeps the money (watcher, 14 Dec, option 1).
+let advanceVenue: AdvanceVenue;
+let flan: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    advanceVenue = await provisionAdvanceVenue(db);
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+    flan = await inTx(advanceVenue.venue, async (tx) => {
+      const [{ categoryId }] = await tx.all<{ categoryId: string }>(
+        sql`select category_id as categoryId from products where name = 'Croquettes'`,
+      );
+      const product = await createProduct(tx, {
+        categoryId: categoryId!,
+        name: "Flan",
+        customerName: { es: "Flan (customer)" },
+        kitchenName: "FLAN",
+        pricingUnit: "each",
+        unitPrice: "6.50",
+      });
+      return (await offerProducts(tx, { zone: "tables" })).offerFor(product.id);
+    });
+  },
+});
+
+const venue = () => advanceVenue.venue;
+const { settledCardBill, tenderOf, discountDish, refund } = settledBillSteps(venue);
+const { giveBack, press, pressBody } = advanceBills(() => advanceVenue);
+
+const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
+
+/** A €30.00 card bill, settled, €10.00 of it given back to the card as goodwill, then reopened. */
+async function reopenedAfterGoodwill() {
+  const bill = await settledCardBill();
+  const saleId = await ownSale(bill.tabId);
+  await giveBack(saleId, "10.00", (await tenderOf(bill.cardId)).id);
+  expect(await correctionTotals(saleId)).toEqual(["-10.00"]);
+  ok(await reopenInPlace(venue(), bill.tabId));
+  return { ...bill, saleId };
+}
+
+async function ownSale(billId: string): Promise<string> {
+  const [own] = await inTx(venue(), (tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
+  );
+  return own!.id;
+}
+
+/** The totals of the corrections of `saleId`, oldest first. */
+async function correctionTotals(saleId: string): Promise<string[]> {
+  const rows = venue().db.all<{ total: number }>(
+    sql`select total from sales where corrects_sale_id = ${saleId} order by rowid`,
+  );
+  return rows.map(({ total }) => (total / 100).toFixed(2));
+}
+
+const close = async (billId: string, how: "unchanged" | "print") =>
+  send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+    how,
+    expectedRevision: await billRevisionOf(venue(), billId),
+  });
+
+const closedHowOf = (billId: string) =>
+  inTx(venue(), (tx) =>
+    tx
+      .select({ how: billReopenings.closedHow, corrective: billReopenings.correctiveSaleId })
+      .from(billReopenings)
+      .where(eq(billReopenings.workingOrderId, billId)),
+  );
+
+/** Adds one €6.50 Flan to the bill and sends it, through the till's routes. */
+async function sendFlan(partyId: string, billId: string) {
+  const saved = await send(venue().app, venue().cookie, "PUT", `/api/parties/${partyId}/drafts`, {
+    billId,
+    draftId: null,
+    revision: 0,
+    expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+    lines: [{ menuItemId: flan, quantity: "1" }],
+  });
+  ok(saved);
+  const draft = saved.json.draft as { id: string; revision: number; lines: { id: string }[] };
+  ok(
+    await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/parties/${partyId}/drafts/${draft.id}/submit`,
+      {
+        dining: "eat_in",
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevisionOf(venue(), billId),
+        draftRevision: draft.revision,
+        groups: [{ lineIds: [draft.lines[0]!.id], release: "fire" }],
+        expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+      },
+    ),
+  );
+}
+
+describe("closing a bill reopened after a goodwill refund", () => {
+  it("closes with Close, no changes, filing nothing", async () => {
+    const { tabId, saleId } = await reopenedAfterGoodwill();
+    const filed = fiscalRecordCount(venue());
+
+    ok(await close(tabId, "unchanged"));
+
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await correctionTotals(saleId)).toEqual(["-10.00"]);
+    expect(await closedHowOf(tabId)).toEqual([{ how: "unchanged", corrective: null }]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("prints with nothing changed, filing nothing, so the guest keeps the goodwill", async () => {
+    const { tabId, saleId } = await reopenedAfterGoodwill();
+    const filed = fiscalRecordCount(venue());
+
+    ok(await close(tabId, "print"));
+
+    expect(await correctionTotals(saleId)).toEqual(["-10.00"]);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await closedHowOf(tabId)).toEqual([{ how: "printed", corrective: null }]);
+  });
+
+  it("prints a €6.50 dish added as one correction of €6.50, the goodwill still given", async () => {
+    const { tabId, partyId, saleId } = await reopenedAfterGoodwill();
+    await sendFlan(partyId, tabId);
+    const filed = fiscalRecordCount(venue());
+
+    ok(await close(tabId, "print"));
+
+    expect(fiscalRecordCount(venue())).toBe(filed + 1);
+    expect(await correctionTotals(saleId)).toEqual(["-10.00", "6.50"]);
+    const [restated] = venue().db.all<{ total: number | null }>(
+      sql`select restated_total as total from sales where corrects_sale_id = ${saleId}
+        order by rowid desc limit 1`,
+    );
+    expect(restated).toEqual({ total: 2650 });
+  });
+});
+
+/** Gives the bill's dish `name` away, all of it, through the till's adjustment route. */
+async function giveAway(billId: string, name: string) {
+  const line = (await dishesOf(venue(), billId)).find((row) => row.name === name)!;
+  return send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
+    submissionId: randomUUID(),
+    expectedRevision: await billRevisionOf(venue(), billId),
+    expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+    lineId: line.id,
+    reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, GIVE_AWAY_REASON)),
+    action: "comp",
+    note: null,
+  });
+}
+
+/** What can change on the bill `billId` when a give-away is refused: its revision, and each dish's
+ * adjustments. */
+async function billState(billId: string) {
+  return {
+    revision: await billRevisionOf(venue(), billId),
+    adjustments: venue().db.all(sql`select id from adjustments where working_order_id = ${billId}`),
+  };
+}
+
+describe("giving a dish away on a bill reopened after a goodwill refund", () => {
+  it.each([
+    ["Octopus", "€6.67 of the goodwill, €20.00 to give away"],
+    ["Croquettes", "€3.33 of the goodwill, €10.00 to give away"],
+  ])("refuses giving the %s away, as it holds %s", async (name) => {
+    const { tabId, saleId } = await reopenedAfterGoodwill();
+    const before = await billState(tabId);
+    const filed = fiscalRecordCount(venue());
+
+    expect(refusal(await giveAway(tabId, name))).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+
+    expect(await billState(tabId)).toEqual(before);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    ok(await close(tabId, "unchanged"));
+    expect(await correctionTotals(saleId)).toEqual(["-10.00"]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("refuses taking the Octopus off the bill, its charge with it", async () => {
+    const { tabId } = await reopenedAfterGoodwill();
+    const octopus = (await dishesOf(venue(), tabId)).find((row) => row.name === "Octopus")!;
+    const filed = fiscalRecordCount(venue());
+
+    const cancelled = await cancelItemHttp(
+      venue().db,
+      venue().app,
+      venue().cookie,
+      tabId,
+      octopus.lineNo,
+      "1",
+      { reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, CANCEL_REASON)) },
+    );
+
+    expect(refusal(cancelled)).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    ok(await close(tabId, "unchanged"));
+  });
+
+  it("takes €13.33 off the Octopus, which keeps the €6.67 of goodwill it holds, and not €13.34", async () => {
+    const { tabId, saleId } = await reopenedAfterGoodwill();
+
+    expect(refusal(await discountDish(tabId, "Octopus", "13.34"))).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+    ok(await discountDish(tabId, "Octopus", "13.33"));
+    ok(await close(tabId, "print"));
+
+    expect(await correctionTotals(saleId)).toEqual(["-10.00", "-13.33"]);
+  });
+
+  it("gives a dish away on a reopened bill that holds no goodwill", async () => {
+    const bill = await settledCardBill();
+    ok(await reopenInPlace(venue(), bill.tabId));
+
+    ok(await giveAway(bill.tabId, "Octopus"));
+  });
+});
+
+/** A €30.00 card bill, settled, €5.00 of it given back to the card for the Octopus, which stays on
+ * the bill, then reopened. */
+async function reopenedAfterDishRefund() {
+  const bill = await settledCardBill();
+  const saleId = await ownSale(bill.tabId);
+  const [octopus] = venue().db.all<{ id: string }>(
+    sql`select id from sale_lines where sale_id = ${saleId} and name = 'Octopus'`,
+  );
+  const ask = { purpose: "dishes", lineIds: [octopus!.id] };
+  const body = await pressBody(saleId, "5.00", (await tenderOf(bill.cardId)).id, ask);
+  ok(await press(saleId, { ...body, manualConfirmed: true }));
+  expect(await correctionTotals(saleId)).toEqual(["-5.00"]);
+  ok(await reopenInPlace(venue(), bill.tabId));
+  return { ...bill, saleId };
+}
+
+describe("a bill reopened after a refund that named a dish and left it on the bill", () => {
+  it.each(["unchanged", "print"] as const)(
+    "closes by %s with nothing changed, filing nothing, so the guest keeps the refund",
+    async (how) => {
+      const { tabId, saleId } = await reopenedAfterDishRefund();
+
+      ok(await close(tabId, how));
+
+      expect(await correctionTotals(saleId)).toEqual(["-5.00"]);
+      expect(await statusOf(venue(), tabId)).toBe("settled");
+    },
+  );
+
+  it("refuses giving that dish away, and the bill still closes", async () => {
+    const { tabId, saleId } = await reopenedAfterDishRefund();
+
+    expect(refusal(await giveAway(tabId, "Octopus"))).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+
+    ok(await close(tabId, "unchanged"));
+    expect(await correctionTotals(saleId)).toEqual(["-5.00"]);
+  });
+
+  it("gives away a dish the refund did not name", async () => {
+    const { tabId, saleId } = await reopenedAfterDishRefund();
+
+    ok(await giveAway(tabId, "Croquettes"));
+    ok(await close(tabId, "print"));
+
+    expect(await correctionTotals(saleId)).toEqual(["-5.00", "-10.00"]);
+  });
+});
+
+describe("what a bill reopened after a refund owes", () => {
+  const moneyOf = async (billId: string) =>
+    (await inTx(venue(), (tx) => reopenedBillMoney(tx, [billId]))).get(billId);
+  const closedMoneyOf = async (billId: string) =>
+    (await inTx(venue(), (tx) => closedBillMoney(tx, [billId]))).get(billId);
+  const balanceOf = (billId: string) =>
+    inTx(venue(), (tx) => readBillBalance(tx, billId, { now: new Date() }));
+  async function partyBillOf(partyId: string, billId: string) {
+    const read = await send(venue().app, venue().cookie, "GET", `/api/parties/${partyId}/bills`);
+    ok(read);
+    return (read.json as unknown as Record<string, unknown>[]).find(
+      (bill) => bill.workingOrderId === billId,
+    )!;
+  }
+
+  describe.each([
+    ["€10.00 of goodwill", reopenedAfterGoodwill, 1000],
+    ["€5.00 for a dish left on the bill", reopenedAfterDishRefund, 500],
+  ])("%s", (_name, reopened, given) => {
+    const money = (cents: number) => (cents / 100).toFixed(2);
+
+    it("owes nothing for it, on the bill's balance and the table's bill list", async () => {
+      const { tabId, partyId } = await reopened();
+
+      const kept = 3000 - given;
+      expect(await moneyOf(tabId)).toEqual({ due: kept, kept, owed: 0 });
+      expect(await balanceOf(tabId)).toMatchObject({
+        total: "30.00",
+        outstanding: "0.00",
+        overpaid: "0.00",
+      });
+      const listed = await partyBillOf(partyId, tabId);
+      expect(listed).toMatchObject({ total: "30.00", outstanding: "0.00" });
+      expect(listed).not.toHaveProperty("overpaid");
+    });
+
+    it("takes no payment for it", async () => {
+      const { tabId } = await reopened();
+
+      await expect(
+        takeContribution(venue(), tabId, money(given), { method: "cash" }),
+      ).rejects.toThrow('"code":"bill.nothing_outstanding"');
+
+      expect(await statusOf(venue(), tabId)).toBe("open");
+    });
+
+    it("is overpaid by a €10.00 discount, and closes once the €10.00 goes back", async () => {
+      const { tabId, cardId, saleId } = await reopened();
+
+      ok(await discountDish(tabId, "Octopus", "10.00"));
+
+      expect(await statusOf(venue(), tabId)).toBe("open");
+      expect(await moneyOf(tabId)).toMatchObject({ owed: -1000 });
+      expect(await balanceOf(tabId)).toMatchObject({ outstanding: "-10.00", overpaid: "10.00" });
+      ok(await refund(tabId, cardId, "10.00", { overpaid: true }));
+      expect(await statusOf(venue(), tabId)).toBe("settled");
+      expect(await correctionTotals(saleId)).toEqual([`-${money(given)}`, "-10.00"]);
+      expect(await closedMoneyOf(tabId)).toEqual({ kept: 2000 - given, owed: 0 });
+    });
+  });
+});
+
+describe("money taken on a reopened bill already charging a dish less than its goodwill", () => {
+  it("keeps the payment, the bill left reopened", async () => {
+    const { tabId, partyId, saleId } = await reopenedAfterGoodwill();
+    for (let dish = 0; dish < 3; dish += 1) await sendFlan(partyId, tabId);
+    const octopus = (await dishesOf(venue(), tabId)).find((row) => row.name === "Octopus")!;
+    // Straight into the bill, past the route's check: no till route is known to leave this.
+    await inTx(venue(), async (tx) =>
+      applyAdjustment(
+        tx,
+        venue().cfg,
+        {
+          admission: testTradingAdmission(),
+          orderId: tabId,
+          expectedEdit: await readBillEditState(tx, tabId),
+          submissionId: randomUUID(),
+          expectedRevision: await readOrderRevision(tx, tabId),
+          lineId: octopus.id,
+          reasonId: await reasonIdOf(tx, REASONS.house),
+          action: "discount_amount",
+          amount: decimal("15.00"),
+          note: null,
+          operatorId: venue().operatorId,
+        },
+        venue().cfg.locale,
+      ),
+    );
+
+    const paymentId = await takeContribution(venue(), tabId, "4.50", { method: "card" });
+
+    expect(venue().db.all(sql`select state from bill_payments where id = ${paymentId}`)).toEqual([
+      { state: "received" },
+    ]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    expect(await correctionTotals(saleId)).toEqual(["-10.00"]);
+  });
+});
