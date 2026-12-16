@@ -16939,7 +16939,9 @@ describe("one table for every printer", () => {
     await userEvent.click(link!);
     await vi.waitFor(() => expect(detailsHeading(el)).toBe("Back office"));
     await expect.poll(() => location.pathname).toBe(link!.pathname);
-    const edit = q(el, "[data-test=edit-page-printer-details]")!.shadowRoot!.querySelector("a");
+    const action = q(el, "[data-test=edit-page-printer-details]")!;
+    expect(action.getAttribute("variant")).toBe("primary");
+    const edit = action.shadowRoot!.querySelector("a");
     expect(edit?.pathname).toBe("/printers/view/queue/printer/pp%2F2/editor/edit");
     await userEvent.click(edit!);
     await flush(el);

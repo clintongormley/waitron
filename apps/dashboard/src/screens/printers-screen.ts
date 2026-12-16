@@ -3270,6 +3270,7 @@ export class PrintersScreen extends LitElement {
                   @click=${() => void pages.print(row)}
                   >${t("printers.print_test_page")}</wt-button
                 ><wt-button
+                  variant="primary"
                   data-test="edit-page-printer-details"
                   data-own-click
                   .href=${`${this.#detailEditorAddress(row.id)}/edit`}
