@@ -1169,6 +1169,9 @@ file alone is in `docs/superpowers/specs/`.
 - **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (24 px, named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. A till Back that returns to the Counter shows the Counter's name (Counter, «Mostrador», «Taulell») and speaks the full phrase ("Back to counter", «Volver al mostrador», «Torna al taulell»), on Station, Pass and My schedule, in every language. Menu Add and a dish's Options, sent or unsent, draw Back as the arrow alone, its name spoken and not shown, in place of × (watcher, 15 Dec 2026 06:05). An unsent dish's Options has nothing else in that bar. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
 - **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §1); the Counter's, 9 Dec 2026, A1988 §4.1, and 13 Dec 2026, A2043; Back named after the Counter, as Station and Pass were built (#4934) and the watcher extended to My schedule, 14 Dec 2026 (#6012); dashboard, approved page by page (Card readers, 4 Dec 2026; Printers, `2026-12-01-printers-page-design.md`); no general rule recorded ([receipts](docs/developers/design-decisions.md#top-bar-and-title-row)).
 
+- **A title that may wrap** (the seat dialog, Name this bill, the refund panel, Station, Pass, Close without paying; `wt-top-bar`'s `wrap-heading`): the title stays centred and wraps, balanced across its lines, rather than crowd the back button. Each side keeps room for the ‹ and about 64 px of label, so a short one such as "Cuenta 1" or "Compte 1" is whole; a longer one is cut with "…", except on the refund panel, where it may wrap. The bar grows to fit, with a small space (`space-1`) above and below.
+- **Decision:** the watcher, 14 Dec 2026 03:48 and 04:30 (#5992), not the owner.
+
 ### Sub-page heading
 
 - **Use:** no shared piece yet.
@@ -1400,12 +1403,28 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `c11`); a manager's approval as a step (`c5`, `c5b`). Approved 8 Dec;
   `c5`, 11 and 12 Dec. Patterns, "PIN and approval steps", wins over `c5` for Cancel in place of Back
   and for the dots. Set aside: `c8`, `c10`, `c12`, `c13`.
-- **Close without paying (the ⋮ menu's last row; not built yet):**
+- **Close without paying (the ⋮ menu's last row):**
   `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing
   was served. The bill decides the ending: with a dish served, "Record €24.50 unpaid"; with none,
-  "Cancel Bill 1". The list is read-only, in three groups: Served, Sent and Held. Approved 9 Dec.
-  Patterns, "PIN and approval steps", wins over `b3` for Cancel and the dots. Set aside:
-  `mockups/2026-12-08-cancel-bill/`.
+  "Cancel Bill 1". Approved 9 Dec. Patterns, "PIN and approval steps", wins over `b3` for Cancel and
+  the dots. Set aside: `mockups/2026-12-08-cancel-bill/`. Built in #5992
+  (`apps/till/src/widgets/close-without-paying-screen.ts`).
+  - **Top line:** one muted line names the receipt ("Receipt S/412 · printed at 21:06"), else the
+    payments ("Paid €20.00 by card"), else nothing.
+  - **Groups:** the list is read-only: Served, with a green check, "stays on the bill"; then Sent and
+    Held, "comes off". Each has the shared course heading with its total at the right, and a group
+    with no dishes is not drawn. Under Sent, the muted line "A cancel slip is sent." shows only when
+    one is.
+  - **A dish coming off:** its quantity and name are muted and its price is struck through, with no
+    price in its place. A dish whose charge stays on the bill keeps its price unstruck.
+  - **Totals:** under a 2 px line, Served and Paid (with a minus) in muted text, then Unpaid, bold
+    and extra large; with nothing paid, Unpaid alone. On a cancel that gives money back: Paid, Tip
+    when a card tip goes back, then Refund, bold and extra large, which includes the tip.
+  - **Foot:** one main button, teal for "Record €24.50 unpaid", red for "Cancel Bill 1" and "Cancel
+    and refund €20.00". Back joins it at the left only when a message shows above them. "A corrected
+    receipt prints." shows there, muted and centred, when one will.
+  - **After "Someone else changed this bill.":** each dish that is new or has moved, and the bottom
+    total if it changed, are tinted `surface-lifted` until the main button is next pressed.
 - **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/`
   `b2` frames 4–6 (⋮ the bill's menu, its first row opening the table's menu, the title's arrow
   picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5

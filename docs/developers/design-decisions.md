@@ -195,6 +195,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 - **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1, boards `b1`, `b5`); the Counter's, 9 Dec 2026, A1988 §4.1; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
 - **Decision, Back as the arrow alone in Menu Add and a dish's Options:** the watcher, 15 Dec 2026 06:05 (`~/waitron-campaign-k/questions.md`, A2057), built in #6117; not an owner decision.
+- **Decision, a title that may wrap:** the watcher, 14 Dec 2026 03:48 and 04:30 (lane C's `questions.md`, #5992), passed by lane P's top bar read 3; not an owner decision.
 
 ## The kitchen device header (Station, Pass and Pass display)
 
@@ -217,7 +218,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot, the Send check): Approved 9 Dec (the spec's status line: the five boards and the owner's "ok" after board 5); the same at every width, 9 Dec, the owner's words "things should be consistent between the two layouts. it shouldn't be like using two different UIs" (spec §10, which `b6` draws).
 - Menu sheet and period dropdown: veil 30 Nov (desk `approvals/a1624-till-menu-owner-words.md`).
 - Taking dishes off a bill: Approved 8 Dec 20:47 and 20:48, "A: one sheet (Recommended)" and "Yes, add Remove (Recommended)" (desk `done/20261208-1936-b-a1952-1-…`, `-2-…`);
-- Close without paying (the ⋮ menu's last row; not built yet): Approved 9 Dec 18:47, "y" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM close-bill-design 2026-12-09 18:48").
+- Close without paying (the ⋮ menu's last row): built in #5992 (landed 16 Dec 2026). Approved 9 Dec 18:47, "y" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM close-bill-design 2026-12-09 18:48").
 - Table and bill menus, the bill switcher, Move dishes: (#5794, approved 12 Dec, desk `done/20261211-2350-k-5794-order-title.md`)
 - Table and bill menus, the bill switcher, Move dishes: (`menu-guests`, #5895)
 - Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
