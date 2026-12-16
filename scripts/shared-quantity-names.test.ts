@@ -11,11 +11,7 @@ const otherSurfaces = {
   "apps/customer-menu/src/customer-menu-dish.ts": 1,
   "apps/customer-menu/src/customer-menu-page.ts": 1,
   "apps/till/src/screens/till-table-order-lines.ts": 1,
-  "apps/till/src/screens/till-table-order-service-dialogs.ts": 3,
-  "apps/till/src/widgets/cancel-sheet.ts": 1,
-  "apps/till/src/widgets/dead-ends-section.ts": 1,
-  "apps/till/src/widgets/department-transfers.ts": 4,
-  "apps/till/src/widgets/finish-table-dialog.ts": 1,
+  "apps/till/src/screens/till-table-order-service-dialogs.ts": 1,
   "apps/till/src/widgets/portion-picker.ts": 1,
 };
 
