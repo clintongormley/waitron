@@ -15,7 +15,7 @@ import { outsideCardValues, outsideCardStyles } from "./outside-card.js";
 import { renderTenderConfirmation } from "./tender-confirmation.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   submitOnEnter,
