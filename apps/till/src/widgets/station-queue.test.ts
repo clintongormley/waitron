@@ -4266,6 +4266,13 @@ describe("the board's columns", () => {
       expect(count.top).toBeGreaterThan(title.bottom);
       expect(column(el, "queued").getBoundingClientRect().width).toBeGreaterThan(ready.width);
       expect(toggle(el, "waiting").getBoundingClientRect().height).toBe(52);
+      el.columns = state(open);
+      await el.updateComplete;
+      const openCount = toggle(el, "ready")
+        .querySelector("[data-column-count]")!
+        .getBoundingClientRect();
+      expect(count.width).toBeCloseTo(openCount.height, 0);
+      expect(count.height).toBeCloseTo(openCount.width, 0);
     } finally {
       await page.viewport(previous.width, previous.height);
     }

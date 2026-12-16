@@ -318,13 +318,17 @@ export const kitchenBoardStyles = css`
     max-width: ${unsafeCSS(`${OVERVIEW_COLUMN_REMS}rem`)};
   }
 
-  @container kitchen-columns (inline-size <= 64rem) {
+  @container kitchen-columns (inline-size <= 75rem) {
     .kanban .column-overview {
       flex-grow: 0;
     }
   }
 
   @container kitchen-overview (inline-size < 13rem) {
+    .column-overview:not(.collapsed) .column-count {
+      --wt-space-2: var(--wt-space-1);
+    }
+
     .column-overview:not(.collapsed) .column-toggle {
       gap: var(--wt-space-1);
       padding-inline: var(--wt-space-1);

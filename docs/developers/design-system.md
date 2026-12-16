@@ -1699,7 +1699,8 @@ live selection count.
 
 ### Status badges (`wt-lozenge`)
 
-`tone` is `neutral` (the default), `current`, `success`, `warning` or `danger`. A badge never grows
+`tone` is `neutral` (the default), `current`, `success`, `warning` or `danger`. Padding follows the text
+direction, including in forced colours. A badge never grows
 past the box that holds it: words too long end in an ellipsis unless `wrap` is set. A badge may draw
 as plain text where a tight phone row needs it: an ancestor, or a `::part` rule on the badge, sets
 `--wt-lozenge-plain: true`, which works only in browsers that support style container queries.
@@ -2046,7 +2047,8 @@ default tap size, with a 19 px name in sentence case, the neutral `wt-lozenge` f
 muted chevron at the trailing edge. At the default text size, the count's numerals are 17 px. A
 collapsed column stays a horizontal bar in the Pass list and folds to a vertical strip where
 columns sit side by side. The strip shows the chevron, name and pill in that order. Overview
-uses up to 250 px at the default size and keeps 176 px on a tablet with a 944 px board.
+stays at 176 px on boards up to 1200 px wide at the default size and grows to at most 250 px
+on wider boards. Below 208 px, the open Overview bar tightens its gaps and the count’s side padding.
 Use `heldPart(count)` above held cards grouped under other cards. It draws a muted, bold
 16 px heading in sentence case at the default size.
 
