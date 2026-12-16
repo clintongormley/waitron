@@ -380,10 +380,7 @@ import {
   readStagedConfigurationImport,
   stageConfigurationImportFile,
 } from "./configuration-import.js";
-import {
-  importConfigurationTables,
-  validateConfigurationBundle,
-} from "./configuration-transfer.js";
+import { configurationImport, validateConfigurationBundle } from "./configuration-transfer.js";
 import { createFiscalReadinessStore } from "./fiscal-readiness.js";
 import { fiscalReadinessInput, submitFiscalReadiness } from "./fiscal-readiness-runner.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -1623,8 +1620,6 @@ async function bootServer(
                 req.configurationDigest)
           )
             throw new AppError("setup.attempt_conflict", {});
-          const versions =
-            staged === null ? undefined : await schemaVersionsByModule(store, modules);
           const result = await provisionVenue(
             {
               ownerDb: db,
@@ -1632,13 +1627,7 @@ async function bootServer(
               moduleConfig: resolvedConfig,
               database: ownerDatabaseName,
               stateDir: config.stateDir,
-              ...(staged === null
-                ? {}
-                : {
-                    beforeCommit: async (tx) => {
-                      await importConfigurationTables(tx, staged.bundle, modules, versions!);
-                    },
-                  }),
+              ...(await configurationImport(staged, store, modules, req)),
             },
             req,
             availableModules,
@@ -3275,9 +3264,10 @@ async function bootServer(
       app,
       {
         db,
-        cfg: {
-          nodeId: tradingContext.nodeId,
-        },
+        cfg: { nodeId: tradingContext.nodeId },
+        prepare: config.onboardingIntent === "prepare",
+        cloudOrigin,
+        readCloudStatus: cloudConnection?.status,
         modules: enabledAtStart,
         moduleVersions: appliedModuleVersions,
       },

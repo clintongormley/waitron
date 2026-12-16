@@ -514,7 +514,13 @@ export type {
   ActivityReadOptions,
 } from "./activity-log.js";
 
-export { VENUE_SETTINGS, BUSINESS_DAY_SETTINGS, FIRST_DAY_START } from "./venue-settings.js";
+export {
+  isPreparationSource,
+  type PreparationSource,
+  VENUE_SETTINGS,
+  BUSINESS_DAY_SETTINGS,
+  FIRST_DAY_START,
+} from "./venue-settings.js";
 export {
   RECOVERY_PACK_SETTINGS,
   readPackRecord,

@@ -9,7 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
 import { invoiceSeries, stampDeployment, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createProduct } from "@waitron/menu";
+import { randomUUID } from "node:crypto";
+import { createMenu, createProduct } from "@waitron/menu";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { allocationInstallations } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { persons } from "@waitron/identity";
@@ -150,6 +151,7 @@ async function configurationArtifact() {
   );
   await withTransaction(source.db, async (tx) => {
     await advanceSeriesTo(tx, created.nodeId, 42);
+    await createMenu(tx, { name: "Lunch" });
     await createProduct(tx, {
       categoryId: null,
       name: "Imported gazpacho",
@@ -183,6 +185,21 @@ async function configurationArtifact() {
   );
   for (const name of ["invoice_series", "verifactu_records", "verifactu_identities"])
     expect(bundle.tables).not.toHaveProperty(name);
+  bundle.preparation = {
+    origin: "https://cloud.example.test",
+    venueId: randomUUID(),
+    installationId: randomUUID(),
+    remoteAccess: false,
+    cloudBackups: true,
+    menus: [
+      {
+        id: String(bundle.tables.menus!.find((row) => row.name === "Lunch")!.id),
+        address: "printed",
+        online: true,
+        published: true,
+      },
+    ],
+  };
   return {
     artifact: encodeConfigurationBundle(bundle, "import passphrase"),
     sourceNodeId: created.nodeId,
@@ -383,6 +400,33 @@ it.each([
         expect((await transport(`${base}/setup-api/first-setup/status`)).status).toBe(404);
         await server.close();
         server = undefined;
+        const reopened = new DatabaseSync(join(venueDir, "venue.db"), { readOnly: true });
+        try {
+          const carry = environment === "production" && !newTaxpayer;
+          const menu = reopened
+            .prepare("select id, online_enabled, online_address from menus where name = 'Lunch'")
+            .get()!;
+          const { doc } = reopened
+            .prepare("select doc from settings where module = 'venue'")
+            .get()!;
+          const settings = JSON.parse(String(doc));
+          const source = exported.preparation!;
+          expect(menu.id).not.toBe(source.menus[0]!.id);
+          expect(menu.online_enabled).toBe(0);
+          expect(menu.online_address).toBe(carry ? "printed" : null);
+          expect(settings.cloudVenueId).toBeNull();
+          expect(settings.preparation).toEqual(
+            carry
+              ? {
+                  ...source,
+                  nodeId: reopened.prepare("select id from nodes").get()!.id,
+                  menus: [{ ...source.menus[0], id: menu.id }],
+                }
+              : undefined,
+          );
+        } finally {
+          reopened.close();
+        }
         const restarted = JSON.parse(
           await readFile(join(stateDir, "flows/setup/record.json"), "utf8"),
         );

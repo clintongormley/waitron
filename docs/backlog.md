@@ -1177,8 +1177,9 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **A2003. Public Demo pilot and going live (owner, 2026-12-11).** Verify public Demo signup on a
   released on-prem box after following its trust guide, before opening signup in Cloud.
-  At go-live, carry the preparation box's setup into a fresh real database and keep the Cloud venue
-  and menu address. The real box starts its ordinary Cloud backups after the switch.
+  Live import keeps the same taxpayer’s printed menu paths offline. Connect still needs to switch
+  the Cloud venue, republish the menus and restore online addresses, Remote access and daily Cloud
+  backups where enabled. Verify the printed link and restore a backup with Lane G.
   [Go-live plan](superpowers/plans/2026-12-16-i-a2003-preparation-go-live.md)
   covers switching the imported venue. Copying its setup to open a second venue remains separate.
 

@@ -1,6 +1,10 @@
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { withTransaction, type Database } from "@waitron/db";
+import { liveVersions } from "@waitron/menu";
+import { eq } from "drizzle-orm";
+import { BACKUP_SETTINGS } from "./backup-settings-document.js";
+import type { CloudConnectionStatus } from "./cloud-client.js";
+import { menus, readSettings, withTransaction, type Database } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import type { WaitronModule } from "@waitron/module";
 import { AppError } from "@waitron/shared";
@@ -38,6 +42,9 @@ function sourceFault(error: unknown): never {
 
 export interface ConfigurationExportDeps {
   db: Database;
+  prepare?: boolean;
+  cloudOrigin?: string;
+  readCloudStatus?: () => Promise<CloudConnectionStatus>;
   cfg: { nodeId: string };
   modules: readonly WaitronModule[];
   moduleVersions: Record<string, number>;
@@ -67,13 +74,43 @@ export function mountConfigurationExportApi(
           permission: "system.manage",
         });
         await requireFreshManagementSignIn(tx, sessionId);
-        return buildConfigurationBundle(
+        const result = await buildConfigurationBundle(
           tx,
           { ...deps.cfg, sourceOperatorId: authorization.authorizedBy },
           deps.modules,
           (deps.now ?? (() => new Date()))(),
           deps.moduleVersions,
         ).catch(sourceFault);
+        const cloud =
+          deps.prepare && deps.cloudOrigin?.startsWith("https://")
+            ? await deps.readCloudStatus?.()
+            : undefined;
+        if (
+          cloud?.state === "complete" &&
+          !cloud.demo &&
+          cloud.environment === "test" &&
+          cloud.installation?.state === "active" &&
+          cloud.registration
+        ) {
+          const { venueId, installationId } = cloud.registration;
+          const { archive } = (await readSettings(tx, BACKUP_SETTINGS)).doc;
+          const live = await liveVersions(tx, undefined, "metadata");
+          const rows = await tx
+            .select({ id: menus.id, address: menus.onlineAddress, online: menus.onlineEnabled })
+            .from(menus)
+            .where(eq(menus.active, true));
+          result.preparation = {
+            origin: deps.cloudOrigin!,
+            venueId,
+            installationId,
+            remoteAccess: cloud.remoteAccessEnabled === true,
+            cloudBackups: archive?.enabled === true && archive.cloud === true,
+            menus: rows
+              .filter((row) => row.address !== null || live.has(row.id))
+              .map((row) => ({ ...row, published: live.has(row.id) })),
+          };
+        }
+        return result;
       });
       const artifactReady = previousExport.then(() =>
         encodeConfigurationBundleAsync(bundle, passphrase),
