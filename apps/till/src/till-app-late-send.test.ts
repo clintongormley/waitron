@@ -1829,9 +1829,11 @@ describe("counter pay", () => {
     const editor = windowOf(el)!.shadowRoot!.querySelector("till-party-allergy-dialog")!;
     const sheet = editor.shadowRoot!.querySelector("wt-step-sheet")!;
     await endSlideOf(sheet);
+    const { start, end } = counterScreen(el).orderSheetInsets;
+    expect(start).toBeGreaterThan(0);
     expect
       .soft(sheet.style.getPropertyValue("--wt-row-actions-sheet-inline-inset"))
-      .toBe("860px 0px");
+      .toBe(`${start}px ${end}px`);
     await userEvent.keyboard("{Escape}");
     await flush(el, 6);
     expect(windowOf(el)).toBeNull();
