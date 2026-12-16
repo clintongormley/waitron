@@ -36,6 +36,7 @@ import {
 import { listOrders, type OrderCursor, type OrderListFilter } from "./orders-list.js";
 import { readOrderDetail, type OrderDetail } from "./orders-detail.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { split } from "./testing/split-after-print-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -234,17 +235,11 @@ describe("each status, from the product's own write paths", () => {
     });
   });
 
-  const cancel = (id: string) =>
-    send(venue.app, venue.supervisorTill, "POST", `/api/working-orders/${id}/cancel`, {
-      reason: "Error",
-    });
-
-  const cancelSent = (id: string) =>
-    cancelBillOnTill({ ...venue, cookie: venue.supervisorTill }, id);
+  const cancel = (id: string) => cancelBillOnTill({ ...venue, cookie: venue.supervisorTill }, id);
 
   it("reads a sent bill cancelled at the till as Voided, with no corrective", async () => {
     const id = await placedIssuedBill(venue, "Small beer");
-    expect((await cancelSent(id)).status).toBe(200);
+    expect((await cancel(id)).status).toBe(200);
     expect(await rowOf(id)).toMatchObject({
       status: "voided",
       invoiceNumber: expect.stringMatching(/^A\/\d+$/),
@@ -259,20 +254,25 @@ describe("each status, from the product's own write paths", () => {
     await credit(venue, id, "2.73", "-3.00");
     const before = await rowOf(id);
     expect(before).toMatchObject({ credited: "in_full", correctives: [expect.any(String)] });
-    expect(await cancelSent(id)).toMatchObject({
+    expect(await cancel(id)).toMatchObject({
       status: 409,
       json: { code: "sale.correction_history_unusable" },
     });
     expect(await rowOf(id)).toEqual(before);
   });
 
-  it("reads a debt cancelled at the till afterwards as Voided, with no corrective, not Left without paying", async () => {
+  it("reads a debt whose bill was then reopened as Cancelled, with its corrective, not Left without paying", async () => {
     const party = await departed(venue, "Small beer");
-    expect((await cancel(party.tabId)).status).toBe(200);
+    const reopened = await split(venue, party.tabId, venue.cookie, venue.app, {
+      to: { tableId: party.tableId },
+      otherPartyId: null,
+      expectedEdits: [],
+    });
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     expect(await rowOf(party.tabId)).toMatchObject({
-      status: "voided",
-      correctives: [],
-      credited: null,
+      status: "cancelled",
+      correctives: [reopened.json.correctiveNumber],
+      credited: "in_full",
       stillOwed: null,
       departedAt: expect.any(String),
     });

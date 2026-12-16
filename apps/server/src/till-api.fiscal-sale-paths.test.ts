@@ -1,4 +1,4 @@
-import { closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import { cancelBillOnTill, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { seedDeviceProfiles, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -46,6 +46,7 @@ import { fromRegistroRow, VerifactuBackend, verifactuRecords } from "@waitron/fi
 import { decodeRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
 import { buildCadena } from "@waitron/verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
+import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import { hashPassword, hashPin, loginWithPin, readPersonAuthority } from "@waitron/identity";
 import { permissionsForRole } from "@waitron/identity/src/permissions.js";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
@@ -2719,7 +2720,7 @@ describe("handheld sales and device capability gates", () => {
     });
   });
 
-  it("a handheld cancels a placed order for an operator holding only the payment permission, appending the reasoned amendment, as a till does", async () => {
+  it("a handheld cancels a placed order for an operator holding only the payment permission on a supervisor's PIN, as a till does", async () => {
     const { cfg, available, operatorId } = await setupVenue();
     const each = available.find((p) => p.pricingUnit === "each")!;
     const app = new Hono();
@@ -2729,6 +2730,11 @@ describe("handheld sales and device capability gates", () => {
     expect([...(await readPersonAuthority(suite.db, operatorId)).permissions]).toEqual([
       "payment.take",
     ]);
+    const [supervisor] = await seedPersons(suite.db, {
+      displayName: "Supervisor",
+      pinHash: hashPin("4321"),
+      role: "supervisor",
+    });
 
     const handheldCookie = await enrolHandheldCookie(cfg);
     const tillDeviceCookie = await enrolTillCookie(cfg);
@@ -2742,16 +2748,14 @@ describe("handheld sales and device capability gates", () => {
         headers: { cookie: both },
       });
       expect(placed.status).toBe(200);
-      const cancelled = await app.request(`/api/working-orders/${id}/cancel`, {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie: both },
-        body: JSON.stringify({ reason: "customer left" }),
+      const cancelled = await cancelBillOnTill({ app, cookie: both, db: suite.db }, id, {
+        override: { personId: supervisor!.id, pin: "4321" },
       });
-      expect(cancelled.status).toBe(200);
+      expect(cancelled).toMatchObject({ status: 200, json: { state: "closed" } });
       expect(await statusOf(id)).toBe("abandoned");
       expect(await amendmentsOf(id)).toEqual([
         { kind: "order_placed", actorId: operatorId, reason: null },
-        { kind: "order_cancelled", actorId: operatorId, reason: "customer left" },
+        { kind: "order_cancelled", actorId: operatorId, reason: BILL_CANCELLED_REASON.names.es },
       ]);
     }
   });

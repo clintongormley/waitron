@@ -1389,17 +1389,15 @@ describe("Find a bill's owed and counter bills", () => {
     expect(await ids({ owed: "true" })).toEqual(new Set());
   });
 
-  it("stops owing a bill left unpaid once its receipt is cancelled through the till", async () => {
+  it("stops owing a bill left unpaid once Reopen bill credits its receipt", async () => {
     const left = await departed(venue, "Tarta");
     expect(await ids({ owed: "true" })).toEqual(new Set([left.tabId]));
-    const cancelled = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/working-orders/${left.tabId}/cancel`,
-      { reason: "Wrong table" },
-    );
-    expect(cancelled).toEqual({ status: 200, json: { filed: "cancellation" } });
+    const reopened = await splitFixture.split(venue, left.tabId, venue.cookie, venue.app, {
+      to: { tableId: left.tableId },
+      otherPartyId: null,
+      expectedEdits: [],
+    });
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     expect(await ids({ owed: "true" })).toEqual(new Set());
   });
 

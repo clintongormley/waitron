@@ -92,7 +92,6 @@ const SUPERVISOR_PIN = fixture.SUPERVISOR_PIN;
 const REASON = BILL_CANCELLED_REASON.names.es!;
 /** The answer for a bill at no table. */
 const CANCELLED = { status: 200, json: { state: "closed", departures: [] } };
-const OLD_ROUTE_REASON = "Pedido equivocado";
 
 useVenueDb({
   resetPerTest: false,
@@ -130,19 +129,6 @@ const activeCorrective = () => fixture.activeCorrective(venue);
 function cancel(id: string, cookie = supervisorCookie, app = venue.app, override?: unknown) {
   return pressCancelOnTill({ app, cookie, db: venue.db }, id, {
     override: override as Override | undefined,
-  });
-}
-
-/** Cancels the order over the route the till no longer calls. */
-function cancelOnOldRoute(
-  id: string,
-  cookie = supervisorCookie,
-  app = venue.app,
-  override?: unknown,
-) {
-  return send(app, cookie, "POST", `/api/working-orders/${id}/cancel`, {
-    reason: OLD_ROUTE_REASON,
-    override,
   });
 }
 
@@ -332,23 +318,6 @@ function issueReceipt(billId: string) {
   );
 }
 
-/** {@link seatedAfterGivenBack}, then marked as left without paying. */
-async function departedAfterGivenBack() {
-  const party = await seatedAfterGivenBack();
-  const [{ revision }] = venue.db.all<{ revision: number }>(
-    sql`select revision from parties where id = ${party.partyId}`,
-  );
-  const departed = await send(
-    venue.app,
-    supervisorCookie,
-    "POST",
-    `/api/parties/${party.partyId}/unpaid-departure`,
-    { billId: party.tabId, expectedPartyRevision: revision, reason: "Se marcharon sin pagar" },
-  );
-  expect(departed.status, JSON.stringify(departed)).toBe(200);
-  return party;
-}
-
 describe("cancelling a placed order whose invoice was issued", () => {
   it("files the published 0.055 kg portion exactly after unit precision falls", async () => {
     await inTx(venue, async (tx) => {
@@ -409,13 +378,14 @@ describe("cancelling a placed order whose invoice was issued", () => {
     }
   });
 
-  it("credits a bill its party left unpaid after its part payment was given back in full, tendering nothing", async () => {
-    const party = await departedAfterGivenBack();
+  it("credits a bill whose part payment was given back in full, tendering nothing", async () => {
+    const party = await seatedAfterGivenBack();
+    await issueReceipt(party.tabId);
     const original = await invoiceOf(party.tabId);
 
-    const answer = await cancelOnOldRoute(party.tabId);
+    const answer = await cancel(party.tabId);
 
-    expect(answer).toEqual({ status: 200, json: { filed: "corrective" } });
+    expect(answer).toEqual({ status: 200, json: { state: "open", departures: [] } });
     expect(await creditsOf(original.id)).toEqual([expect.objectContaining({ total: -300 })]);
     expect(
       await inTx(venue, (tx) => tx.select().from(tenders).where(eq(tenders.saleId, original.id))),
@@ -502,7 +472,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
     expect(after!.revision).toBe(before!.revision + 1);
   });
 
-  it("cancels the receipt of a bill its party left without paying and abandons it, leaving the departure as recorded", async () => {
+  it("refuses a bill its party left without paying, writing nothing and leaving the departure and the debt as they were", async () => {
     const party = await seatedWith(venue, "Small beer");
     const departed = await send(
       venue.app,
@@ -538,20 +508,13 @@ describe("cancelling a placed order whose invoice was issued", () => {
     };
     expect(await listedBills()).toContain(party.tabId);
 
-    const answer = await cancelOnOldRoute(party.tabId);
+    await expectRefusedUnwritten(party.tabId, cancel(party.tabId), {
+      status: 409,
+      code: "bill.nothing_outstanding",
+    });
 
-    expect(answer.status).toBe(200);
-    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
-    expect(await voidsOf(original.id)).toEqual([
-      { reason: OLD_ROUTE_REASON, voidedBy: supervisorId },
-    ]);
-    expect(await creditsOf(original.id)).toEqual([]);
     expect(await readDeparture()).toEqual(departure);
-    expect(await listedBills()).not.toContain(party.tabId);
-    expect(
-      venue.db.all(sql`select id from working_orders
-        where party_id = ${party.partyId} and status != 'abandoned'`),
-    ).toEqual([]);
+    expect(await listedBills()).toContain(party.tabId);
   });
 
   it("refuses an invoice partly credited by a correction naming no invoice line, writing nothing", async () => {
@@ -899,21 +862,24 @@ describe("cancelling an invoiced order on a supervisor's PIN", () => {
     });
   }
 
-  it("does not count a wrong PIN in an override sent with an order that has no invoice", async () => {
+  it("refuses a wrong PIN on an order with no invoice as pin.invalid, and counts it: after four even the right one is 429", async () => {
     const ticketFirst = await noInvoiceZone("Barra sin factura");
     const { app } = throttledApp();
-    const withPin = (pin: string) => (id: string) =>
-      cancelOnOldRoute(id, venue.cookie, app, { personId: supervisorId, pin });
-    const wrong = withPin("0000");
+    const id = await placed([{ name: "Small beer", quantity: "1" }], ticketFirst.zoneId, false);
+    const withPin = (pin: string) =>
+      cancelWith({ personId: supervisorId, pin }, venue.cookie, app)(id);
+    const before = fiscalSnapshot();
 
-    for (let i = 0; i < 5; i += 1) {
-      const id = await placed([{ name: "Small beer", quantity: "1" }], ticketFirst.zoneId, false);
-      expect((await wrong(id)).status).toBe(200);
-      expect(await statusOf(venue, id)).toBe("abandoned");
+    for (let i = 0; i < 4; i += 1) {
+      expect(await withPin("0000")).toMatchObject({ status: 401, json: { code: "pin.invalid" } });
     }
-    const invoiced = await placed([{ name: "Small beer", quantity: "1" }]);
-    const right = withPin(SUPERVISOR_PIN);
-    expect((await right(invoiced)).status).toBe(200);
+    expect(await withPin(SUPERVISOR_PIN)).toMatchObject({
+      status: 429,
+      json: { code: "pin.throttled" },
+    });
+
+    expect(fiscalSnapshot()).toEqual(before);
+    expect(await statusOf(venue, id)).toBe("placed");
   });
 
   it("refuses an override that is not an object even on an order with no invoice, writing nothing", async () => {
@@ -1306,7 +1272,7 @@ function paymentsOf(workingOrderId: string) {
 }
 
 describe("cancelling a placed order with no invoice", () => {
-  it("abandons it with its reasoned amendment and files nothing", async () => {
+  it("abandons it on a supervisor's PIN with one amendment and files nothing", async () => {
     const ticketFirst = await inTx(venue, async (tx) => {
       const [zone] = [await seedZone(tx, { name: "Barra ticket" })];
       return offerProducts(tx, {
@@ -1317,13 +1283,18 @@ describe("cancelling a placed order with no invoice", () => {
     const id = await placed([{ name: "Small beer", quantity: "1" }], ticketFirst.zoneId, false);
     const before = fiscalSnapshot() as Record<string, unknown>;
 
-    expect((await cancelOnOldRoute(id, venue.cookie)).status).toBe(200);
+    const approver = { personId: supervisorId, pin: SUPERVISOR_PIN };
+    expect(await cancel(id, venue.cookie, venue.app, approver)).toEqual(CANCELLED);
 
-    expect(fiscalSnapshot()).toEqual({ ...before, amendments: Number(before.amendments) + 1 });
+    expect(fiscalSnapshot()).toEqual({
+      ...before,
+      amendments: Number(before.amendments) + 1,
+      adjustments: Number(before.adjustments) + 1,
+    });
     expect(await statusOf(venue, id)).toBe("abandoned");
     expect(await amendmentsOf(id)).toEqual([
       { kind: "order_placed", actorId: venue.operatorId, reason: null },
-      { kind: "order_cancelled", actorId: venue.operatorId, reason: OLD_ROUTE_REASON },
+      { kind: "order_cancelled", actorId: venue.operatorId, reason: REASON },
     ]);
   });
 

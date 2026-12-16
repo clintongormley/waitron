@@ -30,7 +30,7 @@ import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { cancelBillOnTill, pressCancelOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
-import { departed, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -127,13 +127,6 @@ function handOver(billId: string): void {
 /** Cancels the bill as the till does. */
 function cancel(billId: string, cookie = venue.supervisorTill, app = venue.app): Promise<Answer> {
   return pressCancelOnTill({ app, cookie, db: venue.db }, billId);
-}
-
-/** Cancels the bill over the route the till no longer calls. */
-function cancelOnOldRoute(billId: string): Promise<Answer> {
-  return send(venue.app, venue.supervisorTill, "POST", `/api/working-orders/${billId}/cancel`, {
-    reason: "Wrong table",
-  });
 }
 
 function cancelApprovedBy(billId: string, personId: string): Promise<Answer> {
@@ -270,16 +263,6 @@ describe("Nothing was served on a printed bill nobody paid", () => {
     ]);
   });
 
-  it("cancels a bill its party left without paying: the departure's own stops are not served", async () => {
-    const party = await departed(venue, "Tarta");
-    expect(await statusOf(venue, party.tabId)).toBe("placed");
-
-    const answer = await cancelOnOldRoute(party.tabId);
-
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await voidsOf(await saleOf(party.tabId))).toHaveLength(1);
-  });
-
   it("tells the kitchen to stop the dishes it is making", async () => {
     const party = await printedUnserved("Steak");
 
@@ -349,28 +332,6 @@ describe("Nothing was served refuses a cancellation", () => {
     handOver(party.tabId);
 
     expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Tarta" })]);
-  });
-
-  it("of a bill handed over before its party left without paying", async () => {
-    const party = await seatedWith(venue, "Tarta");
-    handOver(party.tabId);
-    const departure = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
-        reason: "Se marcharon sin pagar",
-      },
-    );
-    expect(departure.status, JSON.stringify(departure.json)).toBe(200);
-
-    await expectRefused(party.tabId, () => cancelOnOldRoute(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
   });
 
   it("of a receipt AEAT refused and that was never replaced, writing no cancellation", async () => {

@@ -69,7 +69,10 @@ import { readSaleLetterhead } from "./sale-letterhead.js";
 import type { OrderFlow } from "./testing/bill-payment-fixture.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
-import { cancelPlacedOrder, listCounterWaiting, markCollected } from "./working-order-counter.js";
+import { answerCopiedBill } from "./copied-bill-answer.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { readBillEditState } from "./bill-editing.js";
+import { listCounterWaiting, markCollected } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { parkOrder } from "./working-order-open.js";
@@ -1363,12 +1366,31 @@ async function cancelOperator(cfg: DeviceRequestConfig) {
   };
 }
 
-/** A cancel of an order with no invoice files nothing, so it reads neither a session nor a till. */
-const UNUSED_SESSION_OPERATOR = {
-  personId: OPERATOR,
-  sessionId: "unused",
-  attempts: overridePinAttempts(createPinThrottle(), "unused"),
-};
+/** Ends a placed order as staff do after a restore: it was already paid on the old box. Its kitchen
+ * items stay on it. */
+async function endAsPaidOnOldBox(cfg: DeviceRequestConfig, orderId: string) {
+  await asVenue(async (tx) => {
+    await leaveOpenBillsForStaffTx(tx, "restore");
+    const [order] = await tx
+      .select({ revision: workingOrders.revision })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, orderId));
+    await answerCopiedBill(
+      tx,
+      { admission: testTradingAdmission(), db: suite.db, backend, clock },
+      cfg,
+      orderId,
+      {
+        expectedRevision: order!.revision,
+        expectedEdit: await readBillEditState(tx, orderId),
+        answer: "paid_on_old_box",
+        oldInvoiceNumber: null,
+      },
+      OPERATOR,
+    );
+  });
+  expect((await orderState(orderId)).status).toBe("abandoned");
+}
 
 // Placing (open → placed) opens the art. 29.2.j amendment log with its `order_placed` genesis and
 // freezes composition (for free — a placed order's lines are already frozen by require_open_parent;
@@ -1377,7 +1399,7 @@ const UNUSED_SESSION_OPERATOR = {
 // The append-only guarantee on `order_amendments` is a trigger this suite's database carries
 // (`installAppendOnlyTriggers`, applied per migration set by `useVenueDb`), so a rewrite is refused
 // by the trigger alone.
-describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
+describe("placing and cancelling an order (amendment log)", () => {
   it("fires an unscoped order at payment without reading the retired venue flow", async () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     const id = randomUUID();
@@ -1576,33 +1598,6 @@ describe("placeOrder / cancelPlacedOrder (placing + amendment log)", () => {
     });
     // A genuine 2-entry chain — the cancel links to the genesis's stored hash and re-verifies end to end.
     expect(verifyAmendmentChain(rows)).toEqual({ ok: true });
-  });
-
-  it("cancelPlacedOrder refuses a non-placed order — an open one", async () => {
-    const { cfg, coffee, zoneId } = await setupVenue();
-
-    // An OPEN (parked, never placed) order — the wrong-status branch. A non-empty reason, so the reason
-    // guard passes and the STATE check is what refuses. It reports `not_placed`, not `not_open`: cancel
-    // is a placed-order operation, and an open order is edited/discarded via update/abandon instead.
-    const openId = randomUUID();
-    await parkOrder({ db: suite.db }, cfg, {
-      id: openId,
-      zoneId,
-      lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
-    });
-    await expect(
-      cancelPlacedOrder(
-        { admission: testTradingAdmission(), db: suite.db, backend, clock },
-        cfg,
-        openId,
-        "changed mind",
-        UNUSED_SESSION_OPERATOR,
-      ),
-    ).rejects.toMatchObject({
-      code: "working_order.not_placed",
-      params: { workingOrderId: openId },
-    });
-    expect(await readAmendments(openId)).toHaveLength(0);
   });
 
   it("cancelling refuses a settled order and an absent id", async () => {
@@ -2426,40 +2421,34 @@ describe("advanceTicketItem / listStationQueue (ticket prep surface)", () => {
     expect(await readyAtOf(id)).toBe(readyAt);
   });
 
-  it("advanceTicketItem refuses to put a Ready item back to preparing once its order is cancelled", async () => {
+  it("advanceTicketItem refuses to put a Ready item back to preparing once its order was paid on the old box", async () => {
     const { cfg: counter, coffee, zoneId } = await modeVenue("ticket_then_pay");
-    const cancelled = randomUUID();
+    const ended = randomUUID();
     await parkOrder({ db: suite.db }, counter, {
-      id: cancelled,
+      id: ended,
       zoneId,
       lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
     });
     await placeOrder(
       { admission: testTradingAdmission(), db: suite.db, backend, clock },
       counter,
-      cancelled,
+      ended,
       OPERATOR,
     );
-    const [cancelledItem] = await ticketItemIdsFor(cancelled);
-    await asVenue((tx) => advanceTicketItem(tx, cancelledItem!, "preparing"));
-    await asVenue((tx) => advanceTicketItem(tx, cancelledItem!, "ready"));
-    const cancelledReadyAt = await readyAtOf(cancelled);
-    await cancelPlacedOrder(
-      { admission: testTradingAdmission(), db: suite.db, backend, clock },
-      counter,
-      cancelled,
-      "customer left",
-      UNUSED_SESSION_OPERATOR,
-    );
+    const [endedItem] = await ticketItemIdsFor(ended);
+    await asVenue((tx) => advanceTicketItem(tx, endedItem!, "preparing"));
+    await asVenue((tx) => advanceTicketItem(tx, endedItem!, "ready"));
+    const endedReadyAt = await readyAtOf(ended);
+    await endAsPaidOnOldBox(counter, ended);
 
     await expect(
-      asVenue((tx) => advanceTicketItem(tx, cancelledItem!, "preparing")),
+      asVenue((tx) => advanceTicketItem(tx, endedItem!, "preparing")),
     ).rejects.toMatchObject({
       code: "ticket.invalid_transition",
-      params: { ticketItemId: cancelledItem },
+      params: { ticketItemId: endedItem },
     });
-    expect(await ticketStateOf(cancelled)).toBe("ready");
-    expect(await readyAtOf(cancelled)).toBe(cancelledReadyAt);
+    expect(await ticketStateOf(ended)).toBe("ready");
+    expect(await readyAtOf(ended)).toBe(endedReadyAt);
   });
 
   it("listStationQueue lists this station's items grouped by order oldest-first, dropping collected and abandoned orders", async () => {
@@ -2525,16 +2514,9 @@ describe("advanceTicketItem / listStationQueue (ticket prep surface)", () => {
       id2,
     ]);
 
-    // CANCEL order 2 (placed → abandoned) — its ticket item is UNCHANGED (cancel never touches
-    // `ticket_items`), but `listStationQueue`'s `status != 'abandoned'` join retires it.
-    await cancelPlacedOrder(
-      { admission: testTradingAdmission(), db: suite.db, backend, clock },
-      cfg,
-      id2,
-      "customer left",
-      UNUSED_SESSION_OPERATOR,
-    );
-    expect(await ticketStateOf(id2)).toBe("queued"); // the ticket item itself is untouched by cancel
+    // Order 2 ends (placed → abandoned) with its ticket item unchanged, and leaves the queue.
+    await endAsPaidOnOldBox(cfg, id2);
+    expect(await ticketStateOf(id2)).toBe("queued");
     expect(await asVenue((tx) => listStationQueue(tx, station))).toEqual([]);
   });
 
