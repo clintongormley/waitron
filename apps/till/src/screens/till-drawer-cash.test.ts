@@ -56,6 +56,24 @@ async function enterAmount(dialog: HTMLElement, amount: string) {
   }
 }
 
+it("keeps each word of Cash in and Cash out together at 200% text", async () => {
+  const root = document.documentElement.style;
+  const previous = root.fontSize;
+  try {
+    await pageAt(390, 844);
+    root.fontSize = "32px";
+    setLocale("en-GB");
+    const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+      "till-drawer-cash",
+      { printerId: "bar" },
+    );
+    expectNoBrokenTileWords(el);
+  } finally {
+    root.fontSize = previous;
+    await resetPage();
+  }
+});
+
 it.each([
   ["wide", true],
   ["narrow", false],

@@ -757,7 +757,9 @@ in the screen's own shadow tree holds focus, it focuses that new button. Focus o
 slotted content, or elsewhere on the page, counts as nothing held.
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
-several without changing the tile. `check-position="none"` is for an immediate action and, on a tile
+several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the
+label in the middle and reserves equal space on both sides. Use a wrapping flex group with
+`flex: 1` on each tile so a long word can move the tile to the next line. `check-position="none"` is for an immediate action and, on a tile
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps
 it. An enabled immediate tile in the default or large size starts with room for its label and the widest
 unbroken part of its hint, then gives the hint the remaining width. Both can wrap in a narrow
