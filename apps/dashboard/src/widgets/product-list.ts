@@ -1209,7 +1209,7 @@ export class ProductList extends LitElement {
               test: `edit-${id}`,
               href: productAddress(id, this.addressCategoryId),
               disabled: false,
-              content: t(phone ? "action.edit_dialog" : "action.edit"),
+              content: t("action.edit_dialog"),
               open: () => this.#send("edit-product", { productId: id }),
             })}${phone ? this.#phoneAvailability(row) : nothing}${rowActionTail(true, [
               html`<wt-button
