@@ -358,8 +358,9 @@ describe("loading", () => {
     expect(panel.classList.contains("inline")).toBe(false);
     expect(panel.querySelector("[role=alert]")!.textContent!.trim()).toBe(t("courses.load_error"));
     expect(rowIds(el)).toEqual(["c1", "c2", "c3"]);
-    expect(getComputedStyle(panel).position).toBe("absolute");
     expect(Number(getComputedStyle(q(el, "tbody")!).opacity)).toBeLessThan(1);
+    expect(getComputedStyle(q(el, "thead")!).opacity).toBe("1");
+    expect(getComputedStyle(q(el, ".read-kept-content")!).opacity).toBe("1");
     const rows = q(el, "tbody")!.getBoundingClientRect();
     await vi.waitFor(() => {
       const box = panel.getBoundingClientRect();
@@ -424,7 +425,7 @@ describe("loading", () => {
       );
       expect(items().map((item) => item.getAttribute("data-course"))).toEqual(ids);
       expect(Number(getComputedStyle(q(el, "ul")!).opacity)).toBeLessThan(1);
-      const area = q(el, ".table-read")!.getBoundingClientRect();
+      const area = q(el, ".read-kept")!.getBoundingClientRect();
       const box = panel.getBoundingClientRect();
       expect(Math.abs(box.top - area.top)).toBeLessThan(0.5);
       expect(box.bottom).toBeLessThanOrEqual(area.bottom + 0.5);

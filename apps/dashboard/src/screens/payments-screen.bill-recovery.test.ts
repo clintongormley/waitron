@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { DashboardApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -44,6 +45,16 @@ const REFUND = {
   provider: "sumup",
 };
 
+const HELD = {
+  paymentId: "h-1",
+  paymentRef: "pi_57",
+  provider: "stripe-terminal",
+  orderNumber: 57,
+  settledAt: "2026-07-01T19:40:00.000Z",
+  amount: "10.00",
+  providerAmount: "12.50",
+};
+
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
     liveData: new LiveData(),
@@ -57,6 +68,8 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listHeldPayments: vi.fn().mockResolvedValue([]),
     resolveStuckBillPayment: vi.fn().mockResolvedValue({ outcome: "not_charged" }),
     resolveStuckBillRefund: vi.fn().mockResolvedValue({ outcome: "completed" }),
+    resolveStuckTenderRefund: vi.fn().mockResolvedValue({ outcome: "completed" }),
+    recordHeldOutcome: vi.fn().mockResolvedValue({ outcome: "put_on_bill" }),
     attestStuckBillPayment: vi.fn().mockResolvedValue({ outcome: "received" }),
     attestStuckBillRefund: vi.fn().mockResolvedValue({ outcome: "failed" }),
     ...overrides,
@@ -70,12 +83,16 @@ async function flush(el: PaymentsScreen): Promise<void> {
   await el.updateComplete;
 }
 
-async function mount(api = stubApi()): Promise<PaymentsScreen> {
+async function mount(
+  api = stubApi(),
+  props: Partial<PaymentsScreen> = {},
+): Promise<PaymentsScreen> {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,
     request: vi.fn() as unknown as PaymentsScreen["request"],
     panels: [],
     surface: "checks",
+    ...props,
   });
   await flush(el);
   return el;
@@ -84,6 +101,13 @@ async function mount(api = stubApi()): Promise<PaymentsScreen> {
 function q(el: PaymentsScreen, selector: string): HTMLElement | null {
   return el.shadowRoot!.querySelector<HTMLElement>(selector);
 }
+
+const never = () => new Promise<never>(() => undefined);
+
+const shapes = (el: PaymentsScreen) => q(el, "[data-test=checks-loading] wt-placeholder");
+
+const headings = (el: PaymentsScreen) =>
+  [...el.shadowRoot!.querySelectorAll("[data-test=bill-recovery] h3")].map((h) => h.textContent);
 
 function change(el: PaymentsScreen, selector: string, value: string): void {
   q(el, selector)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
@@ -181,7 +205,222 @@ describe("bill payment recovery on the Payments screen", () => {
       const section = q(el, "[data-test=bill-recovery]")!;
       expect(section.querySelector("[data-test=refresh-bill-recovery]")).not.toBeNull();
       expect(section.textContent).toContain(t("payments.bill.no_refunds"));
+      expect(
+        section.querySelector("[data-test=no-bill-refunds] .empty-read-message")?.textContent,
+      ).toBe(t("payments.bill.no_refunds"));
       expect(section.textContent).not.toContain(t("payments.bill.no_payments"));
+    },
+  );
+
+  it("draws grey shapes, not 'No bill refunds need attention.', until the lists are first read", async () => {
+    let arrive!: (rows: []) => void;
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: stubApi({
+        listStuckBillRefunds: vi.fn().mockReturnValue(new Promise((resolve) => (arrive = resolve))),
+      }),
+      request: vi.fn() as unknown as PaymentsScreen["request"],
+      panels: [],
+      surface: "checks",
+      canManageHardware: false,
+    });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=checks-loading] wt-placeholder")).not.toBeNull(),
+    );
+    expect(el.shadowRoot!.textContent).not.toContain(t("payments.bill.no_refunds"));
+    expect(q(el, "[data-test=bill-recovery]")).toBeNull();
+    arrive([]);
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=no-bill-refunds] .empty-read-message")?.textContent).toBe(
+        t("payments.bill.no_refunds"),
+      ),
+    );
+    expect(q(el, "[data-test=checks-loading]")).toBeNull();
+  });
+
+  it.each(["the same turn", "a later turn"])(
+    "still draws grey shapes when the page is left before its first read and opened again in %s",
+    async (reopened) => {
+      const listStuckBillRefunds = vi.fn().mockReturnValue(never());
+      const { el, host } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+        api: stubApi({ listStuckBillRefunds }),
+        request: vi.fn() as unknown as PaymentsScreen["request"],
+        panels: [],
+        surface: "checks",
+        canManageHardware: false,
+      });
+      await vi.waitFor(() => expect(listStuckBillRefunds).toHaveBeenCalledTimes(1));
+      el.remove();
+      if (reopened === "a later turn") await new Promise((resolve) => setTimeout(resolve, 0));
+      host.append(el);
+      await flush(el);
+      expect(el.shadowRoot!.textContent).not.toContain(t("payments.bill.no_refunds"));
+      await vi.waitFor(() => expect(shapes(el)).not.toBeNull());
+      expect(el.shadowRoot!.textContent).not.toContain(t("payments.bill.no_refunds"));
+    },
+  );
+
+  it("offers Check on a payment as soon as its own list answers, with grey shapes after it until every list has", async () => {
+    let answerRefunds!: (rows: []) => void;
+    let answerAbandoned!: (rows: []) => void;
+    const api = stubApi({
+      listStuckBillRefunds: vi.fn().mockReturnValue(new Promise((r) => (answerRefunds = r))),
+      listAbandonedRefunds: vi.fn().mockReturnValue(new Promise((r) => (answerAbandoned = r))),
+    });
+    const el = await mount(api);
+    expect(q(el, "[data-test=check-bill-payment-bp-1]")).not.toBeNull();
+    expect(q(el, "[data-test=attest-bill-payment-bp-1]")).not.toBeNull();
+    await vi.waitFor(() => expect(shapes(el)).not.toBeNull());
+    expect(
+      q(el, "[data-test=bill-recovery]")!.compareDocumentPosition(shapes(el)!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(headings(el)).toEqual([t("payments.bill.payments")]);
+    expect(q(el, ".empty-read-message")).toBeNull();
+
+    answerRefunds([]);
+    await vi.waitFor(() => expect(q(el, "[data-test=no-bill-refunds]")).not.toBeNull());
+    expect(headings(el)).toEqual([t("payments.bill.payments"), t("payments.bill.refunds")]);
+    expect(shapes(el)).not.toBeNull();
+
+    q(el, "[data-test=check-bill-payment-bp-1]")!.click();
+    await flush(el);
+    expect(q(el, "[data-test=bill-check-dialog]")).not.toBeNull();
+
+    answerAbandoned([]);
+    await vi.waitFor(() => expect(q(el, "[data-test=checks-loading]")).toBeNull());
+  });
+
+  it("shows a failed read at once, with grey shapes for the lists still being read", async () => {
+    const el = await mount(
+      stubApi({
+        listStuckBillPayments: vi.fn().mockReturnValue(never()),
+        listStuckBillRefunds: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        listAbandonedRefunds: vi.fn().mockReturnValue(never()),
+      }),
+    );
+    expect(
+      q(el, "[data-test=load-error-listStuckBillRefunds] [data-first-read-retry]"),
+    ).not.toBeNull();
+    await vi.waitFor(() => expect(shapes(el)).not.toBeNull());
+    expect(headings(el)).toEqual([t("payments.bill.refunds")]);
+    expect(q(el, ".empty-read-message")).toBeNull();
+  });
+
+  it("keeps a Check's result on the page while another list is still being read", async () => {
+    const el = await mount(
+      stubApi({
+        listStuckBillPayments: vi.fn().mockResolvedValueOnce([PAYMENT]).mockResolvedValue([]),
+        listStuckBillRefunds: vi.fn().mockResolvedValue([]),
+        listAbandonedRefunds: vi.fn().mockReturnValue(never()),
+      }),
+    );
+    q(el, "[data-test=check-bill-payment-bp-1]")!.click();
+    await flush(el);
+    q(el, "[data-test=confirm-bill-check]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=bill-payment-bp-1]")).toBeNull());
+    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain("Order 12 · Terrace 3");
+    await vi.waitFor(() => expect(shapes(el)).not.toBeNull());
+  });
+
+  it.each([
+    ["payment", "succeeds"],
+    ["payment", "fails"],
+    ["refund", "succeeds"],
+    ["refund", "fails"],
+  ] as const)(
+    "keeps a checked %s gone when an older Try again's read %s late",
+    async (kind, outcome) => {
+      const [row, read, id] =
+        kind === "payment"
+          ? ([PAYMENT, "listStuckBillPayments", "bp-1"] as const)
+          : ([REFUND, "listStuckBillRefunds", "br-1"] as const);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const list = vi
+        .fn()
+        .mockResolvedValueOnce([row])
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockImplementationOnce(async () => {
+          await held;
+          if (outcome === "fails") throw { code: "server.internal" };
+          return [row];
+        })
+        .mockResolvedValue([]);
+      const api = stubApi({ [read]: list });
+      const el = await mount(api);
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(q(el, "[data-first-read-retry]")).not.toBeNull());
+      q(el, "[data-first-read-retry]")!.click();
+      await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+      q(el, `[data-test=check-bill-${kind}-${id}]`)!.click();
+      await flush(el);
+      q(el, "[data-test=confirm-bill-check]")!.click();
+      await vi.waitFor(() => expect(q(el, `[data-test=bill-${kind}-${id}]`)).toBeNull());
+      expect(list).toHaveBeenCalledTimes(4);
+      release();
+      await flush(el);
+      expect(q(el, `[data-test=bill-${kind}-${id}]`)).toBeNull();
+      expect(q(el, "[data-first-read-failed]")).toBeNull();
+      expect(q(el, "[data-test=bill-action-result]")!.getAttribute("role")).toBe("status");
+    },
+  );
+
+  it.each(
+    (["listStuckBillPayments", "listStuckBillRefunds"] as const).flatMap((read) =>
+      (["success", "failure"] as const).map((outcome) => ({ read, outcome })),
+    ),
+  )(
+    "keeps a live update delivered while an older Refresh is still waiting ($read, $outcome)",
+    async ({ read, outcome }) => {
+      const [row, shown] =
+        read === "listStuckBillPayments"
+          ? [PAYMENT, "[data-test=bill-payment-bp-1]"]
+          : [REFUND, "[data-test=bill-refund-br-1]"];
+      let release!: () => void;
+      const list = vi
+        .fn()
+        .mockResolvedValueOnce([row])
+        .mockImplementationOnce(async () => {
+          await new Promise<void>((resolve) => (release = resolve));
+          if (outcome === "failure") throw { code: "connection.failed" };
+          return [row];
+        })
+        .mockResolvedValue([]);
+      const api = stubApi({ [read]: list });
+      const el = await mount(api);
+      q(el, "[data-test=refresh-bill-recovery]")!.click();
+      await vi.waitFor(() => expect(typeof release).toBe("function"));
+      api.liveData.invalidate([{ type: "payments" }]);
+      await vi.waitFor(() => expect(q(el, shown)).toBeNull());
+      release();
+      await flush(el);
+      expect(list).toHaveBeenCalledTimes(3);
+      expect(q(el, shown)).toBeNull();
+      expect(q(el, "[data-test=bill-load-error]")).toBeNull();
+    },
+  );
+
+  it.each([
+    ["listStuckBillPayments", "no-bill-payments", "no-bill-refunds"],
+    ["listStuckBillRefunds", "no-bill-refunds", "no-bill-payments"],
+  ] as const)(
+    "does not say a list is empty while its own read is failed, and still says it of the other (%s)",
+    async (read, failed, answered) => {
+      const el = await mount(
+        stubApi({
+          listStuckBillPayments: vi.fn().mockResolvedValue([]),
+          listStuckBillRefunds: vi.fn().mockResolvedValue([]),
+          listHeldPayments: vi.fn().mockResolvedValue([HELD]),
+          [read]: vi.fn().mockRejectedValueOnce({ code: "server.internal" }).mockResolvedValue([]),
+        }),
+      );
+      expect(q(el, `[data-test=load-error-${read}]`)).not.toBeNull();
+      expect(q(el, `[data-test=${answered}] .empty-read-message`)).not.toBeNull();
+      expect(q(el, `[data-test=${failed}]`)).toBeNull();
+      q(el, "[data-first-read-retry]")!.click();
+      await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeNull());
+      expect(q(el, `[data-test=${failed}] .empty-read-message`)).not.toBeNull();
+      expect(q(el, `[data-test=${answered}] .empty-read-message`)).not.toBeNull();
     },
   );
 
@@ -195,11 +434,14 @@ describe("bill payment recovery on the Payments screen", () => {
         listStuckTenderRefunds: vi.fn().mockResolvedValue([]),
         listStuckBillRefunds: vi.fn().mockResolvedValue([]),
         listHeldPayments: vi.fn().mockResolvedValue([]),
+        listAbandonedRefunds: vi.fn().mockResolvedValue([]),
       } as unknown as DashboardApi,
     });
     const el = await mount(api);
-    const text = q(el, "[data-test=bill-load-error]")!.textContent!;
-    expect(text.match(/This browser could not connect/g)).toHaveLength(1);
+    expect(
+      el.shadowRoot!.querySelectorAll("[data-test=bill-load-error] [data-stage=unreachable]"),
+    ).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
     q(el, "[data-test=refresh-bill-recovery]")!.click();
     await flush(el);
     expect(api.listStuckBillPayments).toHaveBeenCalledTimes(2);
@@ -873,5 +1115,649 @@ describe("a stuck refund action refused for a missing permission", () => {
 
     expect(q(el, "[data-test=bill-action-result]")).not.toBeNull();
     expect(q(el, "[data-test=bill-permission-sign-in]")).toBeNull();
+  });
+});
+
+const TENDER = {
+  invoiceNumber: "A/17",
+  reason: "Goodwill",
+  provider: "fake",
+  providerPaymentRef: "capture-1",
+  id: "tr-1",
+  saleId: "sale-1",
+  tenderId: "tender-1",
+  state: "pending",
+  appliedAmount: "12.50",
+  tipAmount: "1.00",
+  createdAt: "2026-10-16T12:00:00.000Z",
+  completedAt: null,
+};
+
+const ABANDONED = {
+  paymentRef: "lost-1",
+  workingOrderId: "order-1",
+  externalRef: "charge-1",
+  amount: "10.00",
+  claimedAt: "2026-07-25T12:00:00.000Z",
+  settledAt: "2026-07-01T12:00:00.000Z",
+  outcome: "confirmed",
+};
+
+const LISTS = [
+  {
+    read: "listStuckBillPayments",
+    heading: "Bill payments",
+    words: "Bill payments could not be loaded.",
+    row: PAYMENT,
+    shown: "[data-test=bill-payment-bp-1]",
+    press: "[data-test=check-bill-payment-bp-1]",
+    opens: "[data-test=bill-check-dialog]",
+  },
+  {
+    read: "listStuckBillRefunds",
+    heading: "Refunds",
+    words: "Bill refunds could not be loaded.",
+    row: REFUND,
+    shown: "[data-test=bill-refund-br-1]",
+    press: "[data-test=check-bill-refund-br-1]",
+    opens: "[data-test=bill-check-dialog]",
+  },
+  {
+    read: "listStuckTenderRefunds",
+    heading: "Refunds after invoicing",
+    words: "Refunds after invoicing could not be loaded.",
+    row: TENDER,
+    shown: "[data-test=tender-refund-tr-1]",
+    press: "[data-test=check-tender-refund-tr-1]",
+    opens: "[data-test=bill-check-dialog]",
+  },
+  {
+    read: "listHeldPayments",
+    heading: "Held: paid out at a different amount",
+    words: "Held payments could not be loaded.",
+    row: HELD,
+    shown: "[data-test=held-payment-h-1]",
+    press: "[data-test=record-held-h-1]",
+    opens: "[data-test=held-outcome-dialog]",
+  },
+  {
+    read: "listAbandonedRefunds",
+    heading: "Abandoned-order refunds",
+    words: "Abandoned-order refunds could not be loaded.",
+    row: ABANDONED,
+    shown: "[data-test=abandoned-refunds] li",
+    press: null,
+    opens: null,
+  },
+] as const;
+
+type Read = (typeof LISTS)[number]["read"];
+
+describe("a failed read of one of the lists on Check card payments", () => {
+  const OWN = { code: "server.internal" };
+  const OTHER = { code: "authorization.not_permitted", status: 403 };
+  const UNREACHABLE = { code: "connection.failed" };
+
+  /** Every list answers with one row, but for the reads `failing` names, whose nth answer fails
+   * with its nth error, where it has one. */
+  function listsApi(failing: Partial<Record<Read, readonly (object | null)[]>>): DashboardApi {
+    return stubApi(
+      Object.fromEntries(
+        LISTS.map(({ read, row }) => {
+          const list = vi.fn().mockResolvedValue([row]);
+          for (const error of failing[read] ?? [])
+            if (error) list.mockRejectedValueOnce(error);
+            else list.mockResolvedValueOnce([row]);
+          return [read, list];
+        }),
+      ),
+    );
+  }
+
+  const panels = (el: PaymentsScreen) => [
+    ...el.shadowRoot!.querySelectorAll("[data-first-read-failed]"),
+  ];
+  const wordsOf = (panel: Element | null) =>
+    panel?.querySelector("[role=alert]")!.textContent!.trim();
+  const ownPanel = (el: PaymentsScreen, read: Read) => q(el, `[data-test=load-error-${read}]`);
+  const retryIn = (panel: Element | null) =>
+    panel!.querySelector<HTMLElement & { loading: boolean }>("[data-first-read-retry]")!;
+  const headed = (el: PaymentsScreen, heading: string) =>
+    [...el.shadowRoot!.querySelectorAll("h2, h3")].some((h) => h.textContent === heading);
+
+  /** What follows `heading` in its own list, up to the next heading or the section's end. */
+  const under = (el: PaymentsScreen, heading: string) => {
+    const found = [...el.shadowRoot!.querySelectorAll("h2, h3")].filter(
+      (h) => h.textContent === heading,
+    );
+    expect(found, heading).toHaveLength(1);
+    const next = found[0]!.nextElementSibling;
+    return next === null || next.localName === "h3" || next.matches("[data-test=held-payments]")
+      ? null
+      : next;
+  };
+
+  /** The reads sent so far, by list. */
+  const counts = (api: DashboardApi) =>
+    Object.fromEntries(LISTS.map(({ read }) => [read, vi.mocked(api[read]).mock.calls.length]));
+  const countsWith = (twice: readonly Read[]) =>
+    Object.fromEntries(LISTS.map(({ read }) => [read, twice.includes(read) ? 2 : 1]));
+
+  it.each(LISTS)(
+    "shows $read's own panel under its heading, and its Try again reads only that list",
+    async ({ read, heading, words, shown }) => {
+      const api = listsApi({ [read]: [OWN] });
+      const el = await mount(api);
+      expect(panels(el).map(wordsOf)).toEqual([words]);
+      expect(ownPanel(el, read)!.previousElementSibling!.textContent).toBe(heading);
+      expect(ownPanel(el, read)!.contains(panels(el)[0]!)).toBe(true);
+      expect(q(el, "[data-test=bill-load-error]")).toBeNull();
+      expect(q(el, shown)).toBeNull();
+      expect(q(el, ".empty-read-message")).toBeNull();
+      for (const other of LISTS.filter((list) => list.read !== read)) {
+        expect(q(el, other.shown)).not.toBeNull();
+        if (other.press) expect(q(el, other.press)!.hasAttribute("disabled")).toBe(false);
+      }
+
+      retryIn(ownPanel(el, read)).click();
+      await vi.waitFor(() => expect(q(el, shown)).not.toBeNull());
+      expect(panels(el)).toHaveLength(0);
+      expect(counts(api)).toEqual(countsWith([read]));
+    },
+  );
+
+  it.each([
+    [
+      "es",
+      [
+        "No se pudieron cargar los pagos de cuentas.",
+        "No se pudieron cargar las devoluciones de cuentas.",
+        "No se pudieron cargar las devoluciones después de facturar.",
+        "No se pudieron cargar los pagos retenidos.",
+        "No se pudieron cargar las devoluciones de pedidos abandonados.",
+      ],
+    ],
+    ...["ca-ES", "ca-ES-valencia"].map(
+      (locale) =>
+        [
+          locale,
+          [
+            "No s’han pogut carregar els pagaments de comptes.",
+            "No s’han pogut carregar les devolucions de comptes.",
+            "No s’han pogut carregar les devolucions després de facturar.",
+            "No s’han pogut carregar els pagaments retinguts.",
+            "No s’han pogut carregar les devolucions de comandes abandonades.",
+          ],
+        ] as const,
+    ),
+  ] as const)("names each list in its own panel in %s", async (locale, words) => {
+    setLocale(locale);
+    const el = await mount(
+      listsApi(Object.fromEntries(LISTS.map(({ read }) => [read, [OWN]] as const))),
+    );
+    expect(panels(el).map(wordsOf)).toEqual(words);
+  });
+
+  it("gives two lists failing for different reasons a panel each, with its own reason", async () => {
+    const api = listsApi({ listStuckBillRefunds: [OWN], listHeldPayments: [OTHER] });
+    const el = await mount(api);
+    expect(panels(el)).toHaveLength(2);
+    expect(wordsOf(ownPanel(el, "listStuckBillRefunds"))).toBe("Bill refunds could not be loaded.");
+    const held = `Held payments could not be loaded. ${codeMessage("authorization.not_permitted")}`;
+    expect(wordsOf(ownPanel(el, "listHeldPayments"))).toBe(held);
+
+    retryIn(ownPanel(el, "listStuckBillRefunds")).click();
+    await vi.waitFor(() => expect(q(el, "[data-test=bill-refund-br-1]")).not.toBeNull());
+    expect(panels(el).map(wordsOf)).toEqual([held]);
+    expect(counts(api)).toEqual(countsWith(["listStuckBillRefunds"]));
+  });
+
+  it("speaks for the unreachable lists in the page's panel, beside the own panel of a list refused for its own reason", async () => {
+    const api = listsApi({
+      listStuckBillPayments: [UNREACHABLE],
+      listStuckBillRefunds: [OWN],
+      listAbandonedRefunds: [UNREACHABLE],
+    });
+    const el = await mount(api);
+    const page = q(el, "[data-test=bill-load-error]")!;
+    expect(q(el, "h1")!.nextElementSibling).toBe(page);
+    expect(panels(el).map(wordsOf)).toEqual([
+      "Can't reach the box.",
+      "Bill refunds could not be loaded.",
+    ]);
+    expect(page.contains(panels(el)[0]!)).toBe(true);
+    expect(ownPanel(el, "listStuckBillRefunds")!.contains(panels(el)[1]!)).toBe(true);
+    for (const heading of ["Bill payments", "Abandoned-order refunds"]) {
+      expect(headed(el, heading)).toBe(true);
+      expect(under(el, heading)).toBeNull();
+    }
+    expect(q(el, ".empty-read-message")).toBeNull();
+
+    retryIn(page).click();
+    await vi.waitFor(() => expect(q(el, "[data-test=bill-load-error]")).toBeNull());
+    expect(counts(api)).toEqual(countsWith(["listStuckBillPayments", "listAbandonedRefunds"]));
+    expect(q(el, "[data-test=bill-payment-bp-1]")).not.toBeNull();
+    expect(q(el, "[data-test=abandoned-refunds] li")).not.toBeNull();
+    expect(panels(el).map(wordsOf)).toEqual(["Bill refunds could not be loaded."]);
+  });
+
+  it.each(LISTS)(
+    "keeps only $read's heading when the page's panel speaks for it and it has no rows",
+    async ({ read, heading, shown }) => {
+      const el = await mount(listsApi({ [read]: [UNREACHABLE] }));
+      expect(panels(el).map(wordsOf)).toEqual(["Can't reach the box."]);
+      expect(under(el, heading)).toBeNull();
+      expect(q(el, shown)).toBeNull();
+      expect(q(el, ".empty-read-message")).toBeNull();
+    },
+  );
+
+  it("keeps the heading of a list last read as empty when a later read cannot reach the box", async () => {
+    const api = listsApi({});
+    vi.mocked(api.listHeldPayments)
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockRejectedValue(UNREACHABLE);
+    const el = await mount(api);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(false);
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-test=bill-load-error]")).not.toBeNull());
+    expect(under(el, "Held: paid out at a different amount")).toBeNull();
+  });
+
+  it("does not draw the heading of an unreachable list this person may not see", async () => {
+    const el = await mount(
+      listsApi(Object.fromEntries(LISTS.map(({ read }) => [read, [UNREACHABLE]] as const))),
+      { canManageHardware: false },
+    );
+    expect(headed(el, "Refunds")).toBe(true);
+    expect(headed(el, "Bill payments")).toBe(false);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(false);
+  });
+
+  it("drops the headings of an unreachable list and a list with rows when this person loses the right to see them", async () => {
+    const el = await mount(listsApi({ listStuckBillPayments: [UNREACHABLE] }));
+    expect(headed(el, "Bill payments")).toBe(true);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(true);
+    el.canManageHardware = false;
+    await flush(el);
+    expect(headed(el, "Refunds")).toBe(true);
+    expect(headed(el, "Bill payments")).toBe(false);
+    expect(headed(el, "Held: paid out at a different amount")).toBe(false);
+  });
+
+  it("shows exactly one panel, over every list's heading, when no list can be reached, and its Try again reads every list", async () => {
+    const api = listsApi(
+      Object.fromEntries(LISTS.map(({ read }) => [read, [UNREACHABLE]] as const)),
+    );
+    const el = await mount(api);
+    expect(panels(el).map(wordsOf)).toEqual(["Can't reach the box."]);
+    expect(q(el, "[data-test=bill-load-error] [data-first-read-failed]")).not.toBeNull();
+    for (const { heading } of LISTS) {
+      expect(headed(el, heading)).toBe(true);
+      expect(under(el, heading)).toBeNull();
+    }
+    retryIn(q(el, "[data-test=bill-load-error]")).click();
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+    expect(counts(api)).toEqual(countsWith(LISTS.map(({ read }) => read)));
+    for (const { shown } of LISTS) expect(q(el, shown)).not.toBeNull();
+  });
+
+  it.each(LISTS)(
+    "keeps $read's rows usable under its own panel when a later read fails for its own reason",
+    async ({ read, heading, words, shown, press, opens }) => {
+      const api = listsApi({ [read]: [null, OWN] });
+      const el = await mount(api);
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(ownPanel(el, read)).not.toBeNull());
+      expect(panels(el).map(wordsOf)).toEqual([words]);
+      expect(ownPanel(el, read)!.previousElementSibling!.textContent).toBe(heading);
+      const row = q(el, shown)!;
+      expect(
+        ownPanel(el, read)!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(row.closest(".read-kept")).toBeNull();
+      if (!press) return;
+      q(el, press)!.click();
+      await flush(el);
+      expect(q(el, opens)).not.toBeNull();
+    },
+  );
+
+  const gapBelow = (above: Element, below: Element) =>
+    below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+
+  it.each([
+    ["listStuckBillRefunds", ["listStuckTenderRefunds", "listHeldPayments"]],
+    ["listHeldPayments", []],
+  ] as const)(
+    "leaves only the section's own padding under %s's panel when it comes last",
+    async (read, empty) => {
+      const api = listsApi({ [read]: [OWN] });
+      for (const other of empty) vi.mocked(api[other]).mockReset().mockResolvedValue([]);
+      const el = await mount(api);
+      const section = q(el, "[data-test=bill-recovery]")!;
+      const { paddingBottom, borderBottomWidth } = getComputedStyle(section);
+      const inner = section.getBoundingClientRect().bottom - parseFloat(borderBottomWidth);
+      const panel = ownPanel(el, read)!.querySelector("[data-first-read-failed]")!;
+      expect(paddingBottom).toBe("16px");
+      expect(inner - panel.getBoundingClientRect().bottom).toBeCloseTo(16, 1);
+    },
+  );
+
+  it("keeps a gap between a panel and the rows, section or disclosure below it", async () => {
+    const api = listsApi({
+      listStuckBillPayments: [UNREACHABLE],
+      listStuckBillRefunds: [null, OWN],
+      listAbandonedRefunds: [OWN, OWN],
+    });
+    const el = await mount(api);
+    expect(
+      gapBelow(q(el, "[data-test=bill-load-error]")!, q(el, "[data-test=bill-recovery]")!),
+    ).toBeCloseTo(12, 1);
+    expect(gapBelow(ownPanel(el, "listAbandonedRefunds")!, q(el, "wt-disclosure")!)).toBeCloseTo(
+      12,
+      1,
+    );
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(ownPanel(el, "listStuckBillRefunds")).not.toBeNull());
+    expect(
+      gapBelow(ownPanel(el, "listStuckBillRefunds")!, q(el, "[data-test=bill-refund-br-1]")!),
+    ).toBeCloseTo(12, 1);
+  });
+
+  it.each(LISTS)(
+    "keeps $read's rows under its heading when a later read cannot reach the box",
+    async ({ read, heading, shown }) => {
+      const api = listsApi({ [read]: [null, UNREACHABLE] });
+      const el = await mount(api);
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(panels(el)).toHaveLength(1));
+      expect(q(el, "[data-test=bill-load-error]")!.contains(panels(el)[0]!)).toBe(true);
+      expect(headed(el, heading)).toBe(true);
+      expect(q(el, shown)).not.toBeNull();
+    },
+  );
+
+  it.each([
+    ["listStuckBillPayments", "Bill payments", "no-bill-payments"],
+    ["listStuckBillRefunds", "Refunds", "no-bill-refunds"],
+  ] as const)(
+    "stops saying %s is empty once the box cannot be reached, and keeps only its heading",
+    async (read, heading, empty) => {
+      const api = listsApi({});
+      vi.mocked(api[read]).mockReset().mockResolvedValueOnce([]).mockRejectedValue(UNREACHABLE);
+      const el = await mount(api);
+      expect(q(el, `[data-test=${empty}]`)).not.toBeNull();
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(panels(el)).toHaveLength(1));
+      expect(q(el, `[data-test=${empty}]`)).toBeNull();
+      expect(headed(el, heading)).toBe(true);
+      expect(under(el, heading)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["a list's own panel", OWN, "load-error-listHeldPayments"],
+    ["the page's panel", UNREACHABLE, "bill-load-error"],
+  ] as const)(
+    "keeps Try again busy in %s until the answer, then moves focus to it again or to the heading",
+    async (_panel, error, test) => {
+      const api = listsApi({ listStuckBillRefunds: [OWN], listHeldPayments: [error] });
+      const answers: (() => void)[] = [];
+      const answer = (settle: () => unknown) =>
+        vi.mocked(api.listHeldPayments).mockImplementationOnce(async () => {
+          await new Promise<void>((resolve) => answers.push(resolve));
+          return settle() as never;
+        });
+      answer(() => {
+        throw error;
+      });
+      answer(() => [HELD]);
+      const el = await mount(api);
+      const panel = () => q(el, `[data-test=${test}]`);
+
+      retryIn(panel()).focus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      expect(retryIn(panel()).loading).toBe(true);
+      answers[0]!();
+      await vi.waitFor(() => expect(retryIn(panel()).loading).toBe(false));
+      await flush(el);
+      expect(el.shadowRoot!.activeElement).toBe(retryIn(panel()));
+
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      expect(retryIn(panel()).loading).toBe(true);
+      answers[1]!();
+      await vi.waitFor(() => expect(panel()).toBeNull());
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+      expect(ownPanel(el, "listStuckBillRefunds")).not.toBeNull();
+    },
+  );
+
+  /** Keeps the next answer of `read` back until the test gives it. */
+  function hold(api: DashboardApi, read: Read) {
+    const held = {} as { answer: (rows: readonly object[]) => void; fail: (error: object) => void };
+    (api[read] as Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          held.answer = resolve;
+          held.fail = reject;
+        }),
+    );
+    return held;
+  }
+  const sent = (api: DashboardApi, read: Read, times: number) =>
+    vi.waitFor(() => expect(api[read]).toHaveBeenCalledTimes(times));
+  const pagePanel = (el: PaymentsScreen) => q(el, "[data-test=bill-load-error]");
+
+  it.each(LISTS)(
+    "keeps $read's rows without a panel when a live read begun before Try again fails after it",
+    async ({ read, shown }) => {
+      const api = listsApi({ [read]: [UNREACHABLE] });
+      const live = hold(api, read);
+      const el = await mount(api);
+      api.liveData.refresh();
+      await sent(api, read, 2);
+      retryIn(pagePanel(el)).click();
+      await vi.waitFor(() => expect(q(el, shown)).not.toBeNull());
+      expect(api[read]).toHaveBeenCalledTimes(3);
+      live.fail(UNREACHABLE);
+      await flush(el);
+      expect(panels(el)).toHaveLength(0);
+      expect(q(el, shown)).not.toBeNull();
+    },
+  );
+
+  /** Settles the row `read` lists through its window, up to the press that sends the action. */
+  async function settleRow(el: PaymentsScreen, read: Read): Promise<void> {
+    q(el, LISTS.find((list) => list.read === read)!.press!)!.click();
+    await flush(el);
+    if (read === "listHeldPayments") {
+      await chooseOption(q(el, "[data-test=held-outcome-outcome]")!, "put_on_bill");
+      change(el, "[data-test=held-outcome-pin]", "1234");
+      await flush(el);
+      q(el, "[data-test=confirm-held-outcome]")!.click();
+    } else q(el, "[data-test=confirm-bill-check]")!.click();
+  }
+
+  const ACTIONABLE = LISTS.filter(({ press }) => press !== null);
+
+  it.each(ACTIONABLE)(
+    "keeps a settled row of $read gone when a live read begun before the action answers last",
+    async ({ read, row, shown }) => {
+      const api = listsApi({});
+      const el = await mount(api);
+      const live = hold(api, read);
+      (api[read] as Mock).mockResolvedValue([]);
+      api.liveData.refresh();
+      await sent(api, read, 2);
+      await settleRow(el, read);
+      await vi.waitFor(() => expect(q(el, shown)).toBeNull());
+      expect(api[read]).toHaveBeenCalledTimes(3);
+      live.answer([row]);
+      await flush(el);
+      expect(q(el, shown)).toBeNull();
+    },
+  );
+
+  it.each(ACTIONABLE)(
+    "drops a settled row of $read once the read after the action answers, though a live read begun before the action answered in between",
+    async ({ read, row, shown }) => {
+      const api = listsApi({});
+      const el = await mount(api);
+      const live = hold(api, read);
+      const after = hold(api, read);
+      api.liveData.refresh();
+      await sent(api, read, 2);
+      await settleRow(el, read);
+      await sent(api, read, 3);
+      live.answer([{ ...row, orderNumber: 99, invoiceNumber: "F-99" }]);
+      await vi.waitFor(() => expect(q(el, shown)!.textContent).toContain("99"));
+      after.answer([]);
+      await vi.waitFor(() => expect(q(el, shown)).toBeNull());
+    },
+  );
+
+  it("keeps the page panel's Try again busy for a retry sent from a list's own panel", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [OWN] });
+    const retry = hold(api, read);
+    const live = hold(api, read);
+    const el = await mount(api);
+    retryIn(ownPanel(el, read)).click();
+    await sent(api, read, 2);
+    api.liveData.refresh();
+    await sent(api, read, 3);
+    live.fail(UNREACHABLE);
+    await vi.waitFor(() => expect(pagePanel(el)).not.toBeNull());
+    expect(ownPanel(el, read)).toBeNull();
+    expect(retryIn(pagePanel(el)).loading).toBe(true);
+    retryIn(pagePanel(el)).click();
+    await flush(el);
+    expect(api[read]).toHaveBeenCalledTimes(3);
+    retry.fail(UNREACHABLE);
+    await vi.waitFor(() => expect(retryIn(pagePanel(el)).loading).toBe(false));
+    retryIn(pagePanel(el)).click();
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+    expect(api[read]).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps a list's own Try again busy for a retry sent from the page's panel", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [UNREACHABLE] });
+    const retry = hold(api, read);
+    const live = hold(api, read);
+    const el = await mount(api);
+    retryIn(pagePanel(el)).click();
+    await sent(api, read, 2);
+    api.liveData.refresh();
+    await sent(api, read, 3);
+    live.fail(OWN);
+    await vi.waitFor(() => expect(ownPanel(el, read)).not.toBeNull());
+    expect(pagePanel(el)).toBeNull();
+    expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+    retryIn(ownPanel(el, read)).click();
+    await flush(el);
+    expect(api[read]).toHaveBeenCalledTimes(3);
+    retry.fail(OWN);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+  });
+
+  it("keeps Try again busy until every read asked for has answered", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [OWN] });
+    const first = hold(api, read);
+    const second = hold(api, read);
+    const el = await mount(api);
+    q(el, "[data-test=refresh-bill-recovery]")!.click();
+    q(el, "[data-test=refresh-bill-recovery]")!.click();
+    await sent(api, read, 3);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(true));
+    first.fail(OWN);
+    await flush(el);
+    expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+    second.fail(OWN);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+  });
+
+  it("keeps a pressed Try again busy when Refresh is pressed after it and only the first read has failed", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({ [read]: [OWN] });
+    const retry = hold(api, read);
+    const refresh = hold(api, read);
+    const el = await mount(api);
+    retryIn(ownPanel(el, read)).click();
+    q(el, "[data-test=refresh-bill-recovery]")!.click();
+    await sent(api, read, 3);
+    retry.fail(OWN);
+    await flush(el);
+    expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+    refresh.fail(OWN);
+    await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+  });
+
+  it.each(["answers", "fails"] as const)(
+    "frees Try again when a read older than the rows shown %s under a newer failure",
+    async (outcome) => {
+      const read = "listStuckBillRefunds";
+      const api = listsApi({ [read]: [OWN] });
+      const retry = hold(api, read);
+      (api[read] as Mock).mockResolvedValueOnce([REFUND]).mockRejectedValueOnce(OWN);
+      const el = await mount(api);
+      retryIn(ownPanel(el, read)).click();
+      await sent(api, read, 2);
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(ownPanel(el, read)).not.toBeNull());
+      expect(retryIn(ownPanel(el, read)).loading).toBe(true);
+      if (outcome === "answers") retry.answer([]);
+      else retry.fail(UNREACHABLE);
+      await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+      expect(panels(el).map(wordsOf)).toEqual(["Bill refunds could not be loaded."]);
+      expect(q(el, "[data-test=bill-refund-br-1]")).not.toBeNull();
+    },
+  );
+
+  it.each(["answers", "fails"] as const)(
+    "changes nothing when a read asked for before leaving the page %s after coming back",
+    async (outcome) => {
+      const read = "listStuckBillRefunds";
+      const shown = "[data-test=bill-refund-br-1]";
+      const api = listsApi({ [read]: [OWN] });
+      const before = hold(api, read);
+      const live = hold(api, read);
+      const el = await mount(api);
+      retryIn(ownPanel(el, read)).click();
+      await sent(api, read, 2);
+      const host = el.parentElement!;
+      el.remove();
+      host.append(el);
+      await sent(api, read, 3);
+      await vi.waitFor(() => expect(retryIn(ownPanel(el, read)).loading).toBe(false));
+      if (outcome === "answers") before.answer([REFUND]);
+      else before.fail(UNREACHABLE);
+      await flush(el);
+      expect(panels(el).map(wordsOf)).toEqual(["Bill refunds could not be loaded."]);
+      expect(ownPanel(el, read)).not.toBeNull();
+      expect(q(el, shown)).toBeNull();
+      live.answer([REFUND]);
+      await vi.waitFor(() => expect(q(el, shown)).not.toBeNull());
+      expect(panels(el)).toHaveLength(0);
+    },
+  );
+
+  it("takes another open page's live answer after its own Refresh", async () => {
+    const read = "listStuckBillRefunds";
+    const api = listsApi({});
+    await mount(api);
+    const el = await mount(api);
+    for (let press = 0; press < 3; press++) q(el, "[data-test=refresh-bill-recovery]")!.click();
+    await flush(el);
+    (api[read] as Mock).mockResolvedValue([]);
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(q(el, "[data-test=bill-refund-br-1]")).toBeNull());
   });
 });

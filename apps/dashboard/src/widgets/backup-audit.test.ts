@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import type { LitElement } from "lit";
 import type { WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -15,6 +15,8 @@ afterEach(() => {
   setLocale("en");
   vi.restoreAllMocks();
 });
+const readPanel = (el: LitElement) =>
+  el.shadowRoot!.querySelector("[data-test=audit-read-error] [data-first-read-failed]");
 const result = {
   day: "2026-07-01",
   timeZone: "Europe/Madrid",
@@ -249,7 +251,9 @@ it("names the zone of a venue on UTC as UTC", async () => {
     api: { getBackupAudit: async () => ({ ...result, timeZone: "UTC" }) },
   } as never);
   await expect
-    .poll(() => el.shadowRoot?.querySelector("section > p:nth-of-type(2)")?.textContent?.trim())
+    .poll(() =>
+      el.shadowRoot?.querySelector(".read-kept-content > p:first-of-type")?.textContent?.trim(),
+    )
     .toMatch(/^1 Jul 2026 ·\s+UTC$/);
 });
 
@@ -261,10 +265,130 @@ it("keeps a failed read visible and lets the manager retry", async () => {
       .mockResolvedValue({ ...result, complete: true, backupMatches: [], backupUnmatched: [] }),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
-  await expect.poll(() => el.shadowRoot?.querySelector('[role="alert"]')).toBeTruthy();
-  await userEvent.click(el.shadowRoot!.querySelector("wt-button")!);
-  await expect.poll(() => el.shadowRoot?.textContent).toContain(t("payments.backup.empty"));
+  await expect
+    .poll(() => readPanel(el)?.querySelector("[role=alert]")?.textContent?.trim())
+    .toBe(t("payments.backup.load_failed"));
+  await userEvent.click(el.shadowRoot!.querySelector("[data-first-read-retry]")!);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim())
+    .toBe(t("payments.backup.empty"));
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+});
+
+it.each(["light", "dark"] as const)(
+  "frames the sentence for a day with no payments like the empty paired-reader list above it (%s)",
+  async (theme) => {
+    const empty = {
+      ...result,
+      pairedAudit: { complete: true, matched: 0, toCheck: 0, rows: [] },
+      backupMatches: [],
+      backupUnmatched: [],
+    };
+    const { el } = await mountWidget<LitElement>(
+      "dashboard-backup-audit",
+      { api: { getBackupAudit: async () => empty } } as never,
+      theme,
+    );
+    await expect.poll(() => el.shadowRoot!.querySelector(".empty-read-message")).toBeTruthy();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const neighbour = () => table.shadowRoot!.querySelector(".empty");
+    await expect.poll(neighbour).toBeTruthy();
+    const card = el.shadowRoot!.querySelector(".empty-read-message")!.closest("wt-card");
+    expect(card).not.toBeNull();
+    const frame = card!.shadowRoot!.querySelector(".card")!;
+    const drawn = (of: Element) => {
+      const { borderTopWidth, borderTopStyle, borderTopColor, backgroundColor } =
+        getComputedStyle(of);
+      const { left, width } = of.getBoundingClientRect();
+      return { borderTopWidth, borderTopStyle, borderTopColor, backgroundColor, left, width };
+    };
+    expect(drawn(frame)).toEqual(drawn(neighbour()!));
+  },
+);
+
+it("draws grey shapes until the day's comparison is read, also after picking another day that follows a failed one", async () => {
+  let fail!: (error: unknown) => void;
+  const getBackupAudit = vi
+    .fn()
+    .mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)))
+    .mockReturnValue(new Promise(() => undefined));
+  const api = { getBackupAudit } as unknown as DashboardApi;
+  const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+  const shape = () => el.shadowRoot!.querySelector("[data-test=audit-loading] wt-placeholder");
+  await expect.poll(shape).toBeTruthy();
+  fail({ code: "server.internal" });
+  await expect.poll(() => readPanel(el)).toBeTruthy();
+  expect(shape()).toBeNull();
+  el.shadowRoot!.querySelector<WtInput>("wt-input")!.dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { value: "2026-07-02" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.poll(() => getBackupAudit.mock.calls.length).toBe(2);
+  await expect.poll(shape).toBeTruthy();
+  expect(readPanel(el)).toBeNull();
+});
+
+it.each([390, 1280])(
+  "puts a later failed read's panel in the page, between Refresh comparison and the greyed comparison it keeps, at %i",
+  async (width) => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
+    await page.viewport(width, 900);
+    const getBackupAudit = vi
+      .fn()
+      .mockResolvedValueOnce(result)
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(result);
+    const api = { getBackupAudit } as unknown as DashboardApi;
+    const { el, host } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+    const title = document.createElement("h1");
+    host.prepend(title);
+    await expect.poll(() => el.shadowRoot!.querySelector("h3")).toBeTruthy();
+    const heading = el.shadowRoot!.querySelector("h3");
+    const kept = el.shadowRoot!.querySelector(".read-kept-content")!;
+    const refresh = el.shadowRoot!.querySelector("wt-button")!;
+    expect(getComputedStyle(kept).opacity).toBe("1");
+    await userEvent.click(refresh);
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-stage=unreachable]")).toBeTruthy();
+    const panel = el.shadowRoot!.querySelector("[data-stage=unreachable]")!;
+    expect(panel.classList.contains("inline")).toBe(true);
+    const box = panel.getBoundingClientRect();
+    expect(box.top).toBeGreaterThan(refresh.getBoundingClientRect().bottom);
+    const day = kept.querySelector("p")!;
+    expect(day.textContent).toContain("1 Jul 2026");
+    expect(day.getBoundingClientRect().top).toBeGreaterThan(box.bottom);
+    expect(kept.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.bottom);
+    expect(el.shadowRoot!.querySelector("h3")).toBe(heading);
+    expect(Number(getComputedStyle(kept).opacity)).toBeLessThan(1);
+    expect(getComputedStyle(panel).opacity).toBe("1");
+
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => getBackupAudit.mock.calls.length).toBe(3);
+    const retry = () =>
+      el.shadowRoot!.querySelector<HTMLElement & { loading: boolean }>("[data-first-read-retry]")!;
+    await expect.poll(() => retry().loading).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBe(retry());
+
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(retry).toBeNull();
+    await expect.poll(() => document.activeElement).toBe(title);
+    expect(el.shadowRoot!.querySelector("h3")).toBe(heading);
+    expect(getComputedStyle(kept).opacity).toBe("1");
+  },
+);
+
+it("leaves a gap between the day and Refresh comparison", async () => {
+  const api = { getBackupAudit: async () => result } as unknown as DashboardApi;
+  const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+  await expect.poll(() => el.shadowRoot!.querySelector("h3")).toBeTruthy();
+  const day = el.shadowRoot!.querySelector("wt-input")!.getBoundingClientRect();
+  const refresh = el.shadowRoot!.querySelector("wt-button")!.getBoundingClientRect();
+  expect(refresh.top - day.bottom).toBeCloseTo(8, 0);
 });
 
 it.each(

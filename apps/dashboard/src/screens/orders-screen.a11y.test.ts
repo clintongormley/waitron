@@ -175,7 +175,7 @@ for (const theme of ["light", "dark"] as const) {
     vi.mocked(fullApi.getOrder).mockRejectedValueOnce({ code: "connection.failed" });
     fullApi.liveData.refresh();
     await vi.waitFor(() =>
-      expect(picker.shadowRoot!.querySelector("[data-test=printers-retry]")).not.toBeNull(),
+      expect(picker.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
     );
     await expectNoA11yViolations(host);
     vi.mocked(fullApi.getOrder).mockResolvedValueOnce({
@@ -185,7 +185,7 @@ for (const theme of ["light", "dark"] as const) {
       invoicePdfDownloads: [],
       reissue: null,
     });
-    picker.shadowRoot!.querySelector<HTMLElement>("[data-test=printers-retry]")!.click();
+    picker.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(picker.shadowRoot!.querySelector("wt-combobox")).toBeNull());
     await expectNoA11yViolations(host);
   });

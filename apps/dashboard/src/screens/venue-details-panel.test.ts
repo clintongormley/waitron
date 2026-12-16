@@ -591,7 +591,7 @@ it("shows a refusal without a visible field at the bottom without disabling retr
   change(el, "addressLine1", "New street");
   await flush(el);
   await click(el, "[data-test=save]");
-  expect(actions(el).error).toBe("You don't have permission to do that");
+  expect(actions(el).error).toBe("You don't have permission to do that.");
   expect(save(el).disabled).toBe(false);
   expect(
     [...el.shadowRoot!.querySelectorAll<WtInput>("wt-input, wt-address-lookup")].every(
@@ -1483,7 +1483,7 @@ it.each([
     "at the bottom",
     { code: "authorization.not_permitted" },
     "",
-    "You don't have permission to do that",
+    "You don't have permission to do that.",
   ],
 ])(
   "a refusal that arrives after reconnecting during the save goes %s in the resumed draft",

@@ -3,8 +3,11 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, ChangeObserver, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import {
   decimal,
   formatMoney,
@@ -18,7 +21,8 @@ import type { DashboardApi } from "../api/client.js";
 import type { BackupAuditView } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 
 type PairedRow = BackupAuditView["pairedAudit"]["rows"][number];
 const statusFilters = ["problem", "matched", "resolved", "all"] as const;
@@ -32,6 +36,9 @@ export class BackupAudit extends LitElement {
 
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -47,8 +54,12 @@ export class BackupAudit extends LitElement {
       p {
         margin-block: var(--wt-space-2);
       }
-      .error {
-        color: var(--wt-color-danger);
+      :is([data-test="audit-loading"], [data-test="audit-read-error"]),
+      .read-kept > .first-read-notice.inline {
+        margin-block-start: var(--wt-space-2);
+      }
+      wt-input {
+        margin-block-end: var(--wt-space-2);
       }
       wt-combobox {
         margin-block: var(--wt-space-2);
@@ -62,14 +73,18 @@ export class BackupAudit extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @state() private audit?: BackupAuditView;
   @state() private day?: string;
-  @state() private error = "";
+  @state() private readFailure: { error: unknown } | null = null;
   @state() private statusFilter: string = "problem";
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.error = codeOf(error);
+      this.readFailure = { error };
     },
+  );
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => this.audit === undefined && this.readFailure === null,
   );
 
   override connectedCallback(): void {
@@ -83,11 +98,20 @@ export class BackupAudit extends LitElement {
         [this.day],
         (audit) => {
           this.audit = audit;
-          this.error = "";
+          this.readFailure = null;
         },
         { passive: true },
       )
       .catch(() => undefined);
+  }
+  #readNotice() {
+    return this.readFailure
+      ? dashboardReadNotice(
+          this.readFailure.error,
+          () => this.#load(),
+          t("payments.backup.load_failed"),
+        )
+      : nothing;
   }
   #paired(audit: BackupAuditView) {
     const paired = audit.pairedAudit;
@@ -177,14 +201,13 @@ export class BackupAudit extends LitElement {
       ></wt-data-table>
     `;
   }
-  override render() {
-    const audit = this.audit;
+  #comparison(audit: BackupAuditView) {
     const locale = currentLocale();
-    const refunds = audit?.refundAudit;
+    const refunds = audit.refundAudit;
     const charge = (row: { amount: string; settledAt: string; references: string[] }) =>
       html` <p>
           ${formatMoney(decimal(row.amount), currentLocale())} ·
-          ${formatRecentMinute(row.settledAt, currentLocale(), { timeZone: audit!.timeZone })}
+          ${formatRecentMinute(row.settledAt, currentLocale(), { timeZone: audit.timeZone })}
         </p>
         ${row.references.length ? html`<p>${row.references.join(", ")}</p>` : nothing}`;
     const details = (row: BackupAuditView["backupMatches"][number]) =>
@@ -194,6 +217,70 @@ export class BackupAudit extends LitElement {
         </p>
         ${row.externalMachine ? html`<p>${t("payments.backup.machine")}: ${row.externalMachine}</p>` : nothing}
         ${row.externalRef ? html`<p>${t("payments.backup.operation")}: ${row.externalRef}</p>` : nothing}`;
+    return html`
+      <p>${formatAbsoluteDate(audit.day, locale)} · ${formatVenueZone(audit.timeZone, locale)}</p>
+      ${this.#paired(audit)}
+      ${audit.complete ? nothing : html`<p role="status">${t("payments.backup.incomplete")}</p>`}
+      ${
+        refunds
+          ? html`
+              <h3>${t("payments.refunds.title")}</h3>
+              ${refunds.complete ? nothing : html`<p role="status">${t("payments.refunds.incomplete")}</p>`}
+              ${refunds.checkedAt.map((at) => html`<p>${t("payments.refunds.checked")}: ${formatRecentMinute(at, currentLocale(), { timeZone: audit.timeZone })}</p>`)}
+              ${(["matches", "agreements", "exceptions", "outside"] as const).map(
+                (group) => html`
+                  <h4>${t(`payments.refunds.${group}`)}</h4>
+                  <ul>
+                    ${refunds[group].map(
+                      (row) =>
+                        html`<li>
+                          <p>${t(`payments.refunds.${row.reason}`)}</p>
+                          ${row.providerAt === null && row.localAt === null ? html`<p>${t("payments.refunds.unknown_date")}</p>` : nothing}
+                          ${row.charge ? html`<p>${t("payments.refunds.charge")} · ${formatMoney(decimal(row.charge.amount), currentLocale())} · ${formatRecentMinute(row.charge.settledAt, currentLocale(), { timeZone: audit.timeZone })}</p>` : nothing}
+                          <p>
+                            ${[row.processorRef, row.providerRefundRef, row.paymentRef, row.workingOrderId, row.externalMachine, row.externalRef].filter(Boolean).join(" · ")}
+                          </p>
+                          ${(["provider", "local"] as const).map((side) => {
+                            const amount =
+                              side === "provider" ? row.providerAmount : row.localAmount;
+                            const at = side === "provider" ? row.providerAt : row.localAt;
+                            return amount === null
+                              ? nothing
+                              : html`<p>
+                                  ${t(`payments.refunds.${side}`)}:
+                                  ${formatMoney(decimal(amount), currentLocale())}
+                                  ${at ? formatRecentMinute(at, currentLocale(), { timeZone: audit.timeZone }) : nothing}
+                                </p>`;
+                          })}
+                        </li>`,
+                    )}
+                  </ul>
+                `,
+              )}
+            `
+          : nothing
+      }
+      <h3>${t("payments.backup.matched")}</h3>
+      <ul>
+        ${audit.backupMatches.map((row) => html`<li>${charge(row)} ${details(row)}</li>`)}
+      </ul>
+      <h3>${t("payments.backup.exceptions")}</h3>
+      <ul>
+        ${audit.backupUnmatched.map(
+          (row) =>
+            html`<li>
+              ${charge(row)} ${row.kind === "recorded" ? details(row) : nothing}
+              <p>
+                ${t(`payments.backup.${row.kind === "recorded" && row.reason === "unmatched" ? "recorded_unmatched" : row.reason}`)}
+              </p>
+            </li>`,
+        )}
+      </ul>
+      ${audit.backupMatches.length + audit.backupUnmatched.length === 0 ? html`<wt-card>${emptyReadMessage(t("payments.backup.empty"))}</wt-card>` : nothing}
+    `;
+  }
+  override render() {
+    const audit = this.audit;
     return html`<section aria-label=${t("payments.backup.title")}>
       <p>${t("payments.backup.note")}</p>
       <wt-input
@@ -205,80 +292,19 @@ export class BackupAudit extends LitElement {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(event.detail.value)) return;
           this.day = event.detail.value;
           this.audit = undefined;
+          this.readFailure = null;
           void this.#load();
         }}
       ></wt-input>
       <wt-button variant="secondary" @click=${() => void this.#load()}
         >${t("payments.backup.retry")}</wt-button
       >
-      ${this.error ? html`<p class="error" role="alert">${codeMessage(this.error)}</p>` : nothing}
       ${
         audit
-          ? html`
-              <p>
-                ${formatAbsoluteDate(audit.day, locale)} ·
-                ${formatVenueZone(audit.timeZone, locale)}
-              </p>
-              ${this.#paired(audit)}
-              ${audit.complete ? nothing : html`<p role="status">${t("payments.backup.incomplete")}</p>`}
-              ${
-                refunds
-                  ? html`
-                      <h3>${t("payments.refunds.title")}</h3>
-                      ${refunds.complete ? nothing : html`<p role="status">${t("payments.refunds.incomplete")}</p>`}
-                      ${refunds.checkedAt.map((at) => html`<p>${t("payments.refunds.checked")}: ${formatRecentMinute(at, currentLocale(), { timeZone: audit.timeZone })}</p>`)}
-                      ${(["matches", "agreements", "exceptions", "outside"] as const).map(
-                        (group) => html`
-                          <h4>${t(`payments.refunds.${group}`)}</h4>
-                          <ul>
-                            ${refunds[group].map(
-                              (row) =>
-                                html`<li>
-                                  <p>${t(`payments.refunds.${row.reason}`)}</p>
-                                  ${row.providerAt === null && row.localAt === null ? html`<p>${t("payments.refunds.unknown_date")}</p>` : nothing}
-                                  ${row.charge ? html`<p>${t("payments.refunds.charge")} · ${formatMoney(decimal(row.charge.amount), currentLocale())} · ${formatRecentMinute(row.charge.settledAt, currentLocale(), { timeZone: audit.timeZone })}</p>` : nothing}
-                                  <p>
-                                    ${[row.processorRef, row.providerRefundRef, row.paymentRef, row.workingOrderId, row.externalMachine, row.externalRef].filter(Boolean).join(" · ")}
-                                  </p>
-                                  ${(["provider", "local"] as const).map((side) => {
-                                    const amount =
-                                      side === "provider" ? row.providerAmount : row.localAmount;
-                                    const at = side === "provider" ? row.providerAt : row.localAt;
-                                    return amount === null
-                                      ? nothing
-                                      : html`<p>
-                                          ${t(`payments.refunds.${side}`)}:
-                                          ${formatMoney(decimal(amount), currentLocale())}
-                                          ${at ? formatRecentMinute(at, currentLocale(), { timeZone: audit.timeZone }) : nothing}
-                                        </p>`;
-                                  })}
-                                </li>`,
-                            )}
-                          </ul>
-                        `,
-                      )}
-                    `
-                  : nothing
-              }
-              <h3>${t("payments.backup.matched")}</h3>
-              <ul>
-                ${audit.backupMatches.map((row) => html`<li>${charge(row)} ${details(row)}</li>`)}
-              </ul>
-              <h3>${t("payments.backup.exceptions")}</h3>
-              <ul>
-                ${audit.backupUnmatched.map(
-                  (row) =>
-                    html`<li>
-                      ${charge(row)} ${row.kind === "recorded" ? details(row) : nothing}
-                      <p>
-                        ${t(`payments.backup.${row.kind === "recorded" && row.reason === "unmatched" ? "recorded_unmatched" : row.reason}`)}
-                      </p>
-                    </li>`,
-                )}
-              </ul>
-              ${audit.backupMatches.length + audit.backupUnmatched.length === 0 ? html`<p>${t("payments.backup.empty")}</p>` : nothing}
-            `
-          : nothing
+          ? keptRead(this.#readNotice(), this.#comparison(audit), true)
+          : this.readFailure
+            ? html`<div data-test="audit-read-error">${this.#readNotice()}</div>`
+            : this.#firstRead.render("audit-loading")
       }
     </section>`;
   }

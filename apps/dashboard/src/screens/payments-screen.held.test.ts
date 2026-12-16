@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { html } from "lit";
 import { LiveData, registerCatalogue } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -88,6 +89,8 @@ async function mount(api = stubApi()): Promise<PaymentsScreen> {
 function q(el: PaymentsScreen, selector: string): HTMLElement | null {
   return el.shadowRoot!.querySelector<HTMLElement>(selector);
 }
+
+const panels = (el: PaymentsScreen) => el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
 
 const lines = (el: PaymentsScreen, paymentId: string): string[] =>
   [...el.shadowRoot!.querySelectorAll(`[data-test=held-payment-${paymentId}] p`)].map((p) =>
@@ -242,13 +245,37 @@ describe("held card payments on the Payments screen", () => {
       .mockRejectedValueOnce({ code: "connection.failed" })
       .mockResolvedValue(HELD);
     const el = await mount(stubApi({ listHeldPayments }));
-    expect(q(el, "[data-test=bill-load-error]")!.textContent).toContain(
-      "This browser could not connect",
-    );
+    expect(q(el, "[data-test=bill-load-error] [data-stage=unreachable]")).not.toBeNull();
     q(el, "[data-test=refresh-bill-recovery]")!.click();
     await flush(el);
     expect(q(el, "[data-test=bill-load-error]")).toBeNull();
     expect(q(el, "[data-test=held-payment-h-1]")).not.toBeNull();
+  });
+
+  it("shows a failed abandoned-refunds read in the page's one panel, and Try again reads it again and moves focus to the heading", async () => {
+    const listAbandonedRefunds = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue([]);
+    const el = await mount(stubApi({ listAbandonedRefunds }));
+    expect(q(el, "[data-test=bill-load-error] [data-stage=unreachable]")).not.toBeNull();
+    expect(panels(el)).toHaveLength(1);
+    expect(q(el, "[data-test=held-payment-h-1]")).not.toBeNull();
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+    expect(listAbandonedRefunds).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+  });
+
+  it("leaves out the held payments' introduction and guide link when they could not be loaded", async () => {
+    const el = await mount(
+      stubApi({ listHeldPayments: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+    );
+    const held = q(el, "[data-test=held-payments]")!;
+    expect(held.querySelector("[data-test=load-error-listHeldPayments]")).not.toBeNull();
+    expect(held.querySelector("a")).toBeNull();
+    expect(held.textContent).not.toContain(t("payments.held.intro"));
   });
 
   it.each(["success", "failure"] as const)(
@@ -701,7 +728,7 @@ describe("partly refunded charges", () => {
     expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
       "The provider could not confirm a full refund. The payment stays held.",
     );
-    expect(q(el, "[data-test=bill-load-error]")).not.toBeNull();
+    expect(q(el, "[data-test=load-error-listStuckBillPayments]")).not.toBeNull();
   });
 
   it.each([
@@ -763,6 +790,6 @@ describe("partly refunded charges", () => {
     expect(q(el, "[data-test=partial-refund-dialog]")).toBeNull();
     expect(q(el, "[data-test=bill-action-result]")!.getAttribute("role")).toBe("status");
     expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain("fully refunded");
-    expect(q(el, "[data-test=bill-load-error]")).not.toBeNull();
+    expect(q(el, "[data-test=load-error-listStuckBillPayments]")).not.toBeNull();
   });
 });

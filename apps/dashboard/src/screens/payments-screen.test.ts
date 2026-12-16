@@ -1854,12 +1854,12 @@ describe("the card readers' load failure", () => {
     [
       "en-GB",
       "authorization.not_permitted",
-      "Couldn't load your card readers. You don't have permission to do that",
+      "Couldn't load your card readers. You don't have permission to do that.",
     ],
     [
       "es-ES",
       "authorization.not_permitted",
-      "No se han podido cargar tus lectores de tarjetas. No tienes permiso para hacer eso",
+      "No se han podido cargar tus lectores de tarjetas. No tienes permiso para hacer eso.",
     ],
     ["en-GB", "connection.failed", "Can't reach the box."],
     ["en-GB", "connection.timed_out", "Can't reach the box."],
@@ -1868,7 +1868,7 @@ describe("the card readers' load failure", () => {
     [
       "gl-ES",
       "authorization.not_permitted",
-      "Couldn't load your card readers. You don't have permission to do that",
+      "Couldn't load your card readers. You don't have permission to do that.",
     ],
     ["gl-ES", "server.internal", UNKNOWN_EN],
     ["gl-ES", "connection.timed_out", readStateCopy("gl-ES").unreachable],
@@ -3167,7 +3167,7 @@ describe("the readers list while it loads and when it cannot load", () => {
     ["connection.timed_out", "Can't reach the box."],
     [
       "authorization.not_permitted",
-      "Couldn't load your card readers. You don't have permission to do that",
+      "Couldn't load your card readers. You don't have permission to do that.",
     ],
   ])("names a failed list in its own notice, with no page alert (%s)", async (code, words) => {
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));

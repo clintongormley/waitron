@@ -895,6 +895,12 @@ checks that Pair closed without denying the replacement. Removing the version co
 the first case; removing the shared replacement check failed the second. The tests cover the
 Devices join list, not every screen's mixture of explicit and observed reads.
 
+Added 2026-12-15 (A1799): Check card payments numbers its reads as they are sent
+(`apps/dashboard/src/screens/check-list-read.ts`) and compares those numbers instead. A reload's
+answer replaces a snapshot whose read was sent before the reload, even one delivered after the
+reload began, and is dropped when the rows shown come from a read sent after it. Covered in
+`apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts`.
+
 ## An unchanged saved draft keeps its displayed rows
 
 When a passive read returns the same bill editor version, draft id and draft revision, update its
@@ -2667,7 +2673,7 @@ Cost: cash change returned as zero on a retry, because displaying change was tre
 
 Cost: a quantity-only held-order edit deleted every line and re-priced the dish.
 
-### A one-off reload beside a live subscription keeps a snapshot delivered after the reload began, and both paths apply the same replacement checks
+### A one-off reload beside a live subscription never replaces a snapshot whose read was sent after the reload's, and both paths apply the same replacement checks
 
 Cost: A413's reopening read hid a newer ask and left its replaced Pair dialog open.
 

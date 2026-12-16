@@ -948,10 +948,10 @@ export const CODE_MESSAGES: Readonly<
       "Esta operació necessita una connexió xifrada (HTTPS) des de la pàgina del mateix servidor.",
   },
   "authorization.not_permitted": {
-    en: "You don't have permission to do that",
-    es: "No tienes permiso para hacer eso",
-    "ca-ES": "No tens permís per fer-ho",
-    "ca-ES-valencia": "No tens permís per a fer-ho",
+    en: "You don't have permission to do that.",
+    es: "No tienes permiso para hacer eso.",
+    "ca-ES": "No tens permís per fer-ho.",
+    "ca-ES-valencia": "No tens permís per a fer-ho.",
     "gl-ES": "Non tes permiso para facer iso.",
   },
   "authorization.inspection_only": {

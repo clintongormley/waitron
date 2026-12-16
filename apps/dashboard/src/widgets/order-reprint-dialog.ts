@@ -3,23 +3,48 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, focusFirstInvalid, printerDetail } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-spinner.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { readDocumentPrinter, rememberDocumentPrinter } from "../document-printer-preference.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OfferedPrinter, OrderDetailDto, OrderRowDto } from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 
 @customElement("dashboard-order-reprint-dialog")
 export class OrderReprintDialog extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       p {
         margin-block: var(--wt-space-3);
+      }
+      [data-test="printers-read-error"] + wt-combobox {
+        margin-block-start: var(--wt-space-3);
+      }
+      [data-test="no-printers"] {
+        margin-block: var(--wt-space-3);
+      }
+      /* The notice shares the shape's cell, so it covers the shape and widens the window to fit. */
+      [data-test="printers-loading"] {
+        display: grid;
+      }
+      [data-test="printers-loading"] > * {
+        grid-area: 1 / 1;
+      }
+      wt-placeholder {
+        block-size: var(--wt-field-height);
+        border-radius: var(--wt-radius-lg);
       }
     `,
   ];
@@ -34,7 +59,7 @@ export class OrderReprintDialog extends LitElement {
   @state() private deliveryBusy = false;
   #firstOffer = true;
   @state() private unavailablePrinter = false;
-  @state() private printersFailed = false;
+  @state() private readFailure: { error: unknown } | null = null;
   @state() private printerId = "";
   @state() private printing = false;
   #sending: { printer: string; original: boolean } | null = null;
@@ -43,31 +68,26 @@ export class OrderReprintDialog extends LitElement {
   /** Counts openings, so a print sent from an earlier one never updates this one. */
   #opening = 0;
   @state() private error: string | null = null;
-  /** Whether `error` is a read's failure, the only message the reads' recovery may clear. */
-  #readErrorShown = false;
   /** The printer list (in invoice mode, the bill) is this dialog's only query, so every failure and recovery reported here is its own. */
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.printersFailed = true;
-      this.#showReadError(error);
+      this.readFailure = { error };
     },
     () => {
-      if (this.#readErrorShown) this.#showError(null);
+      this.readFailure = null;
     },
   );
-
-  #showError(message: string | null, fromRead = false): void {
-    this.error = message;
-    this.#readErrorShown = fromRead;
-  }
-
-  /** A read's failure never replaces an action's message. */
-  #showReadError(error: unknown): void {
-    if (this.error === null || this.#readErrorShown)
-      this.#showError(codeMessage(codeOf(error)), true);
-  }
+  readonly #printersRead = new FirstListRead(
+    this,
+    () =>
+      this.row !== null &&
+      this.mode !== "choose" &&
+      this.printers === null &&
+      this.readFailure === null &&
+      !this.deliveryBusy,
+  );
 
   #setPrinters(printers: { id: string; name: string; kind?: OfferedPrinter["kind"] }[]): void {
     this.printers = printers;
@@ -101,40 +121,40 @@ export class OrderReprintDialog extends LitElement {
     this.#sending = null;
     this.sentTo = null;
     this.printerError = null;
-    this.#showError(null);
+    this.error = null;
+    this.readFailure = null;
     this.printers = null;
     this.deliveryBusy = false;
     if (this.row === null || this.mode === "choose" || this.row.invoiceType === "F1")
       this.#queries.release("getOrderPrinters");
     if (this.row === null || this.mode === "choose" || this.row.invoiceType !== "F1")
       this.#queries.release("getOrder");
-    if (this.row !== null && this.mode !== "choose") this.#watchPrinters();
+    if (this.row !== null && this.mode !== "choose") void this.#watchPrinters();
   }
 
-  /** An empty list is dropped so a fresh read says it is loading rather than that there is no
-   * printer; a non-empty one stays usable until the read answers. */
-  #watchPrinters(): void {
+  /** An empty list is dropped so a fresh read draws its grey shape, not the no-printer sentence; a
+   * non-empty one stays usable until the read answers. */
+  #watchPrinters(): Promise<void> {
     if (this.printers?.length === 0) this.printers = null;
-    this.printersFailed = false;
-    if (this.#readErrorShown) this.#showError(null);
-    if (this.row?.invoiceType === "F1") {
-      this.#watchInvoice(this.row!.id);
-      return;
-    }
-    void this.#queries
-      .watch("getOrderPrinters", [], (printers) => {
-        this.#setPrinters(printers);
-        this.printersFailed = false;
-      })
+    this.readFailure = null;
+    if (this.row?.invoiceType === "F1") return this.#watchInvoice(this.row.id);
+    return this.#queries
+      .watch("getOrderPrinters", [], (printers) => this.#setPrinters(printers))
       .catch(() => undefined);
   }
 
-  #watchInvoice(id: string): void {
-    void this.#queries
+  async #rereadPrinters(): Promise<void> {
+    this.api.liveData.invalidate([{ type: "printers" }]);
+    await this.#watchPrinters();
+    // Another window's watch of the same query ends the one above at once, with the old failure.
+    await this.#queries.settled(this.row?.invoiceType === "F1" ? "getOrder" : "getOrderPrinters");
+  }
+
+  #watchInvoice(id: string): Promise<void> {
+    return this.#queries
       .watch("getOrder", [id], (detail: OrderDetailDto) => {
         const status = detail.deliveries;
         const print = status?.actions.print ?? null;
-        this.printersFailed = false;
         // No print is offered either while a delivery is on its way or when no printer is active.
         this.deliveryBusy =
           print === null &&
@@ -155,6 +175,14 @@ export class OrderReprintDialog extends LitElement {
       .catch(() => undefined);
   }
 
+  #renderLoading() {
+    const view = this.#printersRead.view;
+    return html`<div data-test="printers-loading">
+      ${view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+      ${firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)}
+    </div>`;
+  }
+
   /** After a failed read, a list an earlier read delivered stays usable: a printer gone since then
    * is refused by the print itself, under the chooser. */
   #renderPrinters() {
@@ -164,12 +192,11 @@ export class OrderReprintDialog extends LitElement {
         ${codeMessage("invoice_delivery.active")}
       </p>`;
     if (printers === null || printers.length === 0) {
-      if (this.printersFailed) return nothing;
-      if (printers === null)
-        return html`<p role="status" data-test="printers-loading">
-          <wt-spinner decorative size="sm"></wt-spinner> ${t("orders.reprint.loading")}
-        </p>`;
-      return html`<p>${t("orders.reprint.no_printers")}</p>`;
+      if (this.readFailure) return nothing;
+      if (printers === null) return this.#renderLoading();
+      return html`<wt-card data-test="no-printers"
+        >${emptyReadMessage(t("orders.reprint.no_printers"))}</wt-card
+      >`;
     }
     return html`<wt-combobox
       name="printerId"
@@ -207,7 +234,7 @@ export class OrderReprintDialog extends LitElement {
     };
     this.printing = true;
     this.printerError = null;
-    this.#showError(null);
+    this.error = null;
     try {
       let invoiceNotice: string | null = null;
       if (invoiceType === "F1") {
@@ -234,7 +261,7 @@ export class OrderReprintDialog extends LitElement {
       const message = codeMessage(code);
       if (code === "printer.not_found" || code === "invoice_delivery.printer_invalid")
         this.printerError = message;
-      else this.#showError(message);
+      else this.error = message;
     } finally {
       if (opening === this.#opening) {
         this.printing = false;
@@ -300,6 +327,17 @@ export class OrderReprintDialog extends LitElement {
           : nothing
       }
       ${
+        this.readFailure
+          ? html`<div data-test="printers-read-error">
+              ${dashboardReadNotice(
+                this.readFailure.error,
+                () => this.#rereadPrinters(),
+                t("orders.reprint.load_failed"),
+              )}
+            </div>`
+          : nothing
+      }
+      ${
         this.mode === "choose"
           ? html`<wt-combobox
               name="document"
@@ -319,16 +357,15 @@ export class OrderReprintDialog extends LitElement {
       ${this.unavailablePrinter ? html`<p role="status">${t("orders.print_document.unavailable")}</p>` : nothing}
       ${this.sentTo === null ? nothing : html`<p role="status">${fill("orders.reprint.sent", { printer: this.sentTo })}</p>`}
       ${
-        this.printersFailed ||
-        (this.mode !== "choose" && this.printers?.length === 0 && !this.deliveryBusy)
+        !this.readFailure &&
+        this.mode !== "choose" &&
+        this.printers?.length === 0 &&
+        !this.deliveryBusy
           ? html`<wt-button
               variant="secondary"
               data-test="printers-retry"
-              @click=${() => {
-                this.api.liveData.invalidate([{ type: "printers" }]);
-                this.#watchPrinters();
-              }}
-              >${t(this.printersFailed ? "content_languages.retry" : "orders.reprint.refresh")}</wt-button
+              @click=${() => void this.#rereadPrinters()}
+              >${t("orders.reprint.refresh")}</wt-button
             >`
           : nothing
       }
