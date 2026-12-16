@@ -4,6 +4,7 @@ import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   currentLocale,
+  readFailure,
   t as tKit,
   type CalendarViewEntry,
   type CalendarViewHost,
@@ -20,6 +21,9 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import { RetryFocus } from "./retry-focus.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import "./season-painter.js";
 import type { PainterNavigation } from "./season-painter.js";
@@ -124,6 +128,7 @@ export class OpeningHoursScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     FirstListRead.styles,
+    firstReadNoticeStyles,
     calendarNowStyles,
     calendarSelectionStyles,
     calendarSelectModeStyles,
@@ -186,13 +191,13 @@ export class OpeningHoursScreen extends LitElement {
   @state() private requestedYear = 0;
   @state() private pickedDate: LocalDate = "";
   @state() private yearModel?: OpeningHoursYear;
-  @state() private yearReadError = "";
+  @state() private yearReadError: ReturnType<typeof readFailure> | null = null;
   private yearDetach?: () => void;
   private watchedYear = 0;
   @state() private requestedMonth = "";
   @state() private requestedWeekDate = "";
   @state() private monthModel?: OpeningHoursMonth;
-  @state() private monthReadError = "";
+  @state() private monthReadError: ReturnType<typeof readFailure> | null = null;
   private readonly monthWatch = new MonthWatch();
   private readonly now = new CalendarNow(this);
   private readonly selection = new CalendarSelectMode(this);
@@ -205,7 +210,7 @@ export class OpeningHoursScreen extends LitElement {
   /** Follows `<station id> <from> <to>` rather than a month. */
   private readonly stationTimesWatch = new MonthWatch();
   @state() private stationTimes?: { key: string; value: StationsServiceTimes };
-  @state() private stationReadError = "";
+  @state() private stationReadError: ReturnType<typeof readFailure> | null = null;
   #stationShow?: { inputs: readonly unknown[]; show: StationShow };
   @state() private dayBox?: CalendarDayOpen;
   /** The month read behind the Year's day box, held while that box is open. */
@@ -225,7 +230,7 @@ export class OpeningHoursScreen extends LitElement {
   private dayBoxPlaced?: CalendarDayOpen;
   /** What a box button does once the box has closed. */
   private afterDayBox?: () => unknown;
-  @state() private readError = "";
+  @state() private readError: ReturnType<typeof readFailure> | null = null;
   readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
     locale: currentLocale,
   });
@@ -576,13 +581,13 @@ export class OpeningHoursScreen extends LitElement {
         const first = !this.model;
         this.model = model;
         if (first) this.namePainterTarget();
-        this.readError = "";
+        this.readError = null;
+      },
+      (error) => {
+        this.readError = readFailure(error, t("opening.load_error"), "");
       },
       () => {
-        this.readError = t("opening.load_error");
-      },
-      () => {
-        this.readError = "";
+        this.readError = null;
       },
     );
   }
@@ -681,7 +686,7 @@ export class OpeningHoursScreen extends LitElement {
     this.yearDetach?.();
     this.yearDetach = undefined;
     this.watchedYear = year;
-    this.yearReadError = "";
+    this.yearReadError = null;
     // The last year stays drawn until the next one arrives, so the pressed ‹ or › keeps focus.
     if (!year) {
       this.yearModel = undefined;
@@ -693,15 +698,15 @@ export class OpeningHoursScreen extends LitElement {
       (model) => {
         if (!current()) return;
         this.yearModel = model;
-        this.yearReadError = "";
+        this.yearReadError = null;
       },
-      () => {
+      (error) => {
         if (!current()) return;
-        this.yearReadError = t("opening.load_error");
+        this.yearReadError = readFailure(error, t("opening.load_error"), "");
         if (this.yearModel?.year !== year) this.yearModel = undefined;
       },
       () => {
-        if (current()) this.yearReadError = "";
+        if (current()) this.yearReadError = null;
       },
     );
   }
@@ -725,7 +730,7 @@ export class OpeningHoursScreen extends LitElement {
   }
   private watchMonth() {
     this.monthWatch.follow(this.readMonth(), (month) => {
-      this.monthReadError = "";
+      this.monthReadError = null;
       if (!month) {
         this.monthModel = undefined;
         return undefined;
@@ -734,14 +739,14 @@ export class OpeningHoursScreen extends LitElement {
         month,
         (model) => {
           this.monthModel = model;
-          this.monthReadError = "";
+          this.monthReadError = null;
         },
-        () => {
-          this.monthReadError = t("opening.load_error");
+        (error) => {
+          this.monthReadError = readFailure(error, t("opening.load_error"), "");
           if (this.monthModel?.month !== month) this.monthModel = undefined;
         },
         () => {
-          this.monthReadError = "";
+          this.monthReadError = null;
         },
       );
     });
@@ -795,23 +800,25 @@ export class OpeningHoursScreen extends LitElement {
       (group ? `show:${group}` : this.dayBox && this.stations?.length ? "box:stations" : "");
     const key = target && month ? `${target} ${monthWeeks(month).join(" ")}` : "";
     this.stationTimesWatch.follow(key, () => {
-      this.stationReadError = "";
+      this.stationReadError = null;
       if (!target) return undefined;
       const [from, to] = monthWeeks(month);
       const current = () => this.stationTimesWatch.month === key;
       const apply = (value: StationsServiceTimes) => {
         if (!current()) return;
         this.stationTimes = { key, value };
-        this.stationReadError = "";
+        this.stationReadError = null;
       };
-      const failed = () => {
+      const failed = (error: unknown) => {
         if (current())
-          this.stationReadError = t(
-            station ? "prep.times.load_error" : "opening.stations_load_error",
+          this.stationReadError = readFailure(
+            error,
+            t(station ? "prep.times.load_error" : "opening.stations_load_error"),
+            "",
           );
       };
       const recovered = () => {
-        if (current()) this.stationReadError = "";
+        if (current()) this.stationReadError = null;
       };
       return station
         ? this.api.watchStationTimes(
@@ -1413,7 +1420,7 @@ export class OpeningHoursScreen extends LitElement {
         this.stationTimes?.key === this.stationTimesWatch.month
           ? this.stationTimes.value
           : undefined,
-      stationError: this.stationReadError,
+      stationError: this.stationReadError?.message ?? "",
       readOnly: this.readOnly,
       close: (event) => this.dayBoxClosed(event),
       hideThen: (run) => {
@@ -1500,13 +1507,21 @@ export class OpeningHoursScreen extends LitElement {
       this.followUrl(),
     );
   }
-  /** Above the Month or the Week: a failed month read, else a failed station read. */
-  private readErrors() {
-    if (this.monthReadError)
-      return html`<p role="alert" data-test="month-read-error">${this.monthReadError}</p>`;
-    if (this.stationReadError && (this.shownStation() || this.shownGroup()))
-      return html`<p role="alert" data-test="station-read-error">${this.stationReadError}</p>`;
-    return nothing;
+  private pageNotice() {
+    if (this.moduleView) return nothing;
+    const failure =
+      this.readError ??
+      (this.view === "year"
+        ? this.yearReadError
+        : (this.monthReadError ??
+          (this.shownStation() || this.shownGroup() ? this.stationReadError : null)));
+    if (!failure) return nothing;
+    return firstReadNotice(
+      failure.unreachable ? "unreachable" : { failed: failure.message },
+      readStateCopy(currentLocale()),
+      () => this.api.rereadWithSpecialDays(),
+      true,
+    );
   }
   private stationChangePolicy() {
     const station = this.readOnly ? this.shownStation() : undefined;
@@ -1546,7 +1561,7 @@ export class OpeningHoursScreen extends LitElement {
     });
   };
   private month() {
-    return html`${this.stationChangePolicy()}${this.readErrors()}
+    return html`${this.stationChangePolicy()}
       <opening-hours-month
         .model=${this.monthModel}
         .civilToday=${this.overlaid() ? this.civilToday() : this.now.civilToday}
@@ -1588,7 +1603,7 @@ export class OpeningHoursScreen extends LitElement {
     if (box) this.shadowRoot?.querySelector("calendar-day-box")?.hide();
   }
   private week() {
-    return html`${this.stationChangePolicy()}${this.readErrors()}
+    return html`${this.stationChangePolicy()}
       <opening-hours-week
         .model=${this.monthModel}
         .civilToday=${this.overlaid() ? this.civilToday() : this.now.civilToday}
@@ -1614,9 +1629,13 @@ export class OpeningHoursScreen extends LitElement {
         ${this.calendarHeader()}
       </opening-hours-week>`;
   }
+  constructor() {
+    super();
+    new RetryFocus(this);
+  }
   override render() {
     return html`${this.calendarHeading()}
-    ${this.readError && !this.moduleView ? html`<p role="alert" data-test="read-error">${this.readError}</p>` : nothing}${
+    ${this.pageNotice()}${
       this.moduleView && (this.model || this.readError)
         ? this.moduleContent(this.moduleView)
         : !this.model
@@ -1624,35 +1643,34 @@ export class OpeningHoursScreen extends LitElement {
             ? nothing
             : this.#firstRead.render("calendar-loading")
           : this.view === "year"
-            ? html`${this.yearReadError ? html`<p role="alert" data-test="year-read-error">${this.yearReadError}</p>` : nothing}
-                <opening-hours-year
-                  .model=${this.yearModel}
-                  .year=${this.shownYear()}
-                  .today=${this.civilToday()}
-                  .readFailed=${this.yearReadError !== ""}
-                  .areaApi=${this.areaWrites}
-                  .scrollOnEntry=${true}
-                  .scrollMonth=${yearScrollMonth(this.shownYear(), this.pickedDate, this.requestedMonth)}
-                  .readOnly=${this.readOnly}
-                  .selection=${this.readOnly ? undefined : this.selection.ticks}
-                  @calendar-day-open=${this.openDayBox}
-                  @calendar-days-open=${this.openDays}
-                  @year-change=${(event: CustomEvent<{ year: number }>) => {
-                    event.stopPropagation();
-                    void Promise.resolve(
-                      this.url.write({
-                        dashboard: "opening-hours",
-                        view: "year",
-                        year: String(event.detail.year).padStart(4, "0"),
-                        month: null,
-                      }),
-                    ).then(() => this.followUrl());
-                  }}
-                  @year-today=${this.jumpToToday}
-                  @year-month-open=${this.openMonthFromYear}
-                >
-                  ${this.calendarHeader()}
-                </opening-hours-year>`
+            ? html` <opening-hours-year
+                .model=${this.yearModel}
+                .year=${this.shownYear()}
+                .today=${this.civilToday()}
+                .readFailed=${this.yearReadError !== null}
+                .areaApi=${this.areaWrites}
+                .scrollOnEntry=${true}
+                .scrollMonth=${yearScrollMonth(this.shownYear(), this.pickedDate, this.requestedMonth)}
+                .readOnly=${this.readOnly}
+                .selection=${this.readOnly ? undefined : this.selection.ticks}
+                @calendar-day-open=${this.openDayBox}
+                @calendar-days-open=${this.openDays}
+                @year-change=${(event: CustomEvent<{ year: number }>) => {
+                  event.stopPropagation();
+                  void Promise.resolve(
+                    this.url.write({
+                      dashboard: "opening-hours",
+                      view: "year",
+                      year: String(event.detail.year).padStart(4, "0"),
+                      month: null,
+                    }),
+                  ).then(() => this.followUrl());
+                }}
+                @year-today=${this.jumpToToday}
+                @year-month-open=${this.openMonthFromYear}
+              >
+                ${this.calendarHeader()}
+              </opening-hours-year>`
             : this.view === "week"
               ? this.shownWeekDate()
                 ? this.week()

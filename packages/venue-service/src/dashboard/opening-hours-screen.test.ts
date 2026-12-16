@@ -219,10 +219,12 @@ it("recovers a failed initial load and ignores model reads that settle after rem
   }) as DashboardRequest);
   hosts.push(el);
   document.body.append(el);
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"))
+    .not.toBeNull();
   el.api.rereadWatches();
   await expect.poll(() => el.shadowRoot!.querySelector("opening-hours-year")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).toBeNull();
   expect(el.shadowRoot!.querySelector("opening-hours-year")!.year).toBe(2026);
   el.api.rereadWatches();
   el.remove();
@@ -273,7 +275,9 @@ it("ends the grey shapes when the first read fails", async () => {
     .poll(() => loading()?.querySelector("wt-placeholder"), { timeout: 5_000 })
     .toBeTruthy();
   refuse(new Error("offline"));
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"))
+    .not.toBeNull();
   expect(loading()).toBeNull();
 });
 
@@ -1400,8 +1404,10 @@ describe("Year view", () => {
     await expect.poll(() => view().model?.year).toBe(2027);
     view().shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=year-read-error]")?.textContent)
-      .toBe("Opening hours could not be loaded. It will be tried again.");
+      .poll(() =>
+        el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
+      )
+      .toContain("Can't reach the box.");
     await el.updateComplete;
     expect(view().model).toBeUndefined();
     expect(view().shadowRoot!.querySelector("table")).toBeNull();
@@ -1482,8 +1488,9 @@ describe("Year view", () => {
 
   it("says when the year cannot be read, and clears it once a reread succeeds", async () => {
     const { el, view } = await yearMount("/opening-hours/view/year", false, 1);
-    const alert = () => el.shadowRoot!.querySelector("[data-test=year-read-error]")?.textContent;
-    await expect.poll(alert).toBe("Opening hours could not be loaded. It will be tried again.");
+    const alert = () =>
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
+    await expect.poll(alert).toContain("Can't reach the box.");
     expect(view()!.model).toBeUndefined();
     expect(view()!.shadowRoot!.querySelector("table")).toBeNull();
     expect(view()!.shadowRoot!.querySelector("[data-test=year]")?.textContent?.trim()).toBe("2026");
@@ -1495,7 +1502,7 @@ describe("Year view", () => {
   it("offers every month by name when the year cannot be read, and a name opens that month", async () => {
     const { el, view } = await yearMount("/opening-hours/view/year", false, Infinity);
     await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=year-read-error]"))
+      .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"))
       .not.toBeNull();
     await view()!.updateComplete;
     expect(view()!.model).toBeUndefined();
@@ -1712,8 +1719,9 @@ describe("Month view", () => {
     failNext(1, "2026-12");
     history.replaceState(null, "", "/opening-hours/view/month/month/2026-12");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    const alert = () => el.shadowRoot!.querySelector("[data-test=month-read-error]")?.textContent;
-    await expect.poll(alert).toBe("Opening hours could not be loaded. It will be tried again.");
+    const alert = () =>
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
+    await expect.poll(alert).toContain("Can't reach the box.");
     expect(view()!.model).toBeUndefined();
     el.api.rereadWithSpecialDays();
     await expect.poll(() => view()?.model?.month).toBe("2026-12");
@@ -1744,8 +1752,13 @@ describe("Month view", () => {
     await shown(view);
     failNext(1);
     el.api.rereadWithSpecialDays();
-    const alert = () => el.shadowRoot!.querySelector("[data-test=month-read-error]")?.textContent;
-    await expect.poll(alert).toBe("Opening hours could not be loaded. It will be tried again.");
+    const alert = () =>
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
+    await expect.poll(alert).toContain("Can't reach the box.");
+    const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      view()!.getBoundingClientRect().top,
+    );
     expect(view()!.model?.month).toBe("2026-12");
   });
 
@@ -1753,10 +1766,11 @@ describe("Month view", () => {
     const { el, view, failNext } = await monthMount("/opening-hours/view/month/month/2026-12");
     const box = await openBox(el, await shown(view));
     expect(box.error).toBe("");
-    const alert = () => el.shadowRoot!.querySelector("[data-test=month-read-error]")?.textContent;
+    const alert = () =>
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
     failNext(1);
     el.api.rereadWithSpecialDays();
-    await expect.poll(alert).toBe(t("opening.load_error"));
+    await expect.poll(alert).toContain("Can't reach the box.");
     await dayBox(el)!.updateComplete;
     expect(boxOpen(el)).toBe(true);
     expect(dayBox(el)!.rows.length).toBeGreaterThan(0);
@@ -2388,17 +2402,19 @@ describe("the Calendar's module views", () => {
     expect(content!.textContent).toContain("2027-03");
     expect(hostsSeen["staffing"]![0]!.today).toBe("2027-03-05");
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).toBeNull();
   });
 
   it("keeps the failed hours read announced when Opening hours is chosen", async () => {
     history.replaceState(null, "", "/opening-hours/view/staffing");
     const el = await mountCalendar(undefined, true);
     await choose(el, "hours");
-    await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
-    const error = el.shadowRoot!.querySelector("[data-test=read-error]")!;
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"))
+      .not.toBeNull();
+    const error = el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!;
     expect(error.getAttribute("role")).toBe("alert");
-    expect(error.textContent).toBe(t("opening.load_error"));
+    expect(error.textContent?.trim()).toBe(t("opening.load_error"));
   });
 
   it("waits for a successful hours read before exposing the venue business date and month", async () => {

@@ -166,9 +166,7 @@ describe("Calendar Now", () => {
       view.visible = false;
       view.refuse = true;
     });
-    await expect
-      .poll(() => services(view))
-      .toBe("Opening hours could not be loaded. It will be tried again.");
+    await expect.poll(() => services(view)).toBe("Opening hours could not be loaded.");
     expect(reads).toEqual([{ month: "2026-12", passive: true }]);
   });
 
