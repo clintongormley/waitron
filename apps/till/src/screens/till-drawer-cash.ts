@@ -70,7 +70,7 @@ export class TillDrawerCash extends LitElement {
         gap: var(--wt-space-2);
       }
 
-      .movement .error {
+      .movement > p {
         grid-column: 1 / -1;
         margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
       }
