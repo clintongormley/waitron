@@ -3196,7 +3196,7 @@ describe("a handheld's zones", () => {
       }
     });
 
-    it("returns to All zones after opening an order from a wide Floor job", async () => {
+    it("returns to the chosen room after opening a wide Floor job from All zones", async () => {
       await pageAt(390, 844);
       try {
         const { el } = await mountTables(selection(["room", "garden"], "room"));
@@ -3205,9 +3205,13 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
         await pageAt(900, 844);
         await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
+        await page.getByRole("button", { name: /Garden.*Not sent/i }).click();
         await page.getByRole("button", { name: /table-garden.*Not sent/i }).click();
         await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
         await tapFloor(el);
+        expect(await activeTab(el)).toBe("garden");
+        await openZoneChooser(el);
+        await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
         await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
       } finally {
         await resetPage();
@@ -4712,7 +4716,7 @@ describe("a handheld's zones", () => {
         expect(heading.paddingInlineStart).toBe("20px");
         expect(heading.fontWeight).toBe("600");
         expect(title.height).toBe(60);
-        expect(card.top - title.bottom).toBeCloseTo(16, 0);
+        expect(card.top - title.bottom).toBeCloseTo(12, 0);
         const dots = shell(el)
           .shadowRoot!.querySelector(".floor-zone-dots")!
           .getBoundingClientRect();

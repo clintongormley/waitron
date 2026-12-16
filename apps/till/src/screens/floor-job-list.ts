@@ -351,7 +351,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
         : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
             ${stationRows(stations, now, actions)}`
     }
-    ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${stations.length > 0 && (jobs.other.length > 0 || actions.transfers.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
     ${otherRows(jobs, actions)} ${tableCount(jobs.calm, seated, actions.card)}
     ${tableCount(jobs.free, free, actions.card)}
