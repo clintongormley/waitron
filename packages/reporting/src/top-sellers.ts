@@ -84,8 +84,8 @@ export async function computeTopSellers(
         ${nodeClause}
     ),
     -- A dish row's part of a divided set menu's price, as net (rounded half away from zero), and
-    -- the sale whose set menu it was divided from: for a corrective's row, the sale holding
-    -- the line it names.
+    -- the sale whose set menu it was divided from: for a row naming a line, the sale
+    -- holding that line.
     moved as (
       select l.id, l.sign, l.sale_id, coalesce(o.sale_id, l.sale_id) as owner_sale,
         cast(round(1.0 * l.line_total * l.set_menu_part / l.line_gross) as integer) as net

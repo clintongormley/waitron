@@ -22,6 +22,8 @@ export interface PartialCorrectionHistory {
   invoiceBreakdown: readonly { rate: string; base: string; tax: string }[];
   /** In line order. */
   invoiceLines: ReadonlyMap<string, InvoiceLineFacts>;
+  /** Each earlier correction's split; unless this one closes a reopened bill, one more entry takes
+   * out what they added. */
   earlierBreakdowns: readonly (readonly { rate: string; base: string; tax: string }[])[];
   earlierLines: readonly {
     correctsLineId: string | null;

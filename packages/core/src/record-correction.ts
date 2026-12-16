@@ -410,7 +410,8 @@ export async function recordCorrection(
   if (partial !== undefined) {
     const closesReopening = "reopeningId" in input.authz;
     // As the preview reads them, the rows corrections added are the invoice's, not those corrections'.
-    // A close's split is not compared with the preview's share-out, so it keeps them as theirs.
+    // A close keeps them as theirs: counted as the invoice's, a close after others that took more VAT
+    // or base at a rate than it holds would be refused.
     const charged = closesReopening ? [] : added;
     const chargedIds = new Set(charged.map((row) => row.id));
     checkPartialCorrectionHistory(

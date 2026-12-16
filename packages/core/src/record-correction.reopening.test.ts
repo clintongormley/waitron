@@ -742,6 +742,49 @@ describe("what closing a reopened bill may file that no other correction may (A1
       await fileFromTill(unnamed("-14.55", "-1.45", "-16.00"));
     });
 
+    it("gives €3.00 and then the rest back where an advance covers 10% whole and a dish was added there, and refuses a cent moved from base to VAT", async () => {
+      const advance = await sell(
+        [
+          {
+            ...row(1, "Payment on account", "10.00", "11.00"),
+            advanceRole: "payment_on_account",
+          },
+        ],
+        "11.00",
+        [["10.00", "10.00", "1.00"]],
+      );
+      const bill = await sell(
+        [
+          row(1, "Rice", "10.00", "11.00"),
+          { ...row(2, "Wine", "4.55", "5.50"), vatRate: "21.00" },
+          {
+            ...row(3, "Payment on account", "-10.00", "-11.00"),
+            unitPrice: "-11.00",
+            advanceRole: "deduction",
+            deductsSaleId: advance.saleId,
+          },
+        ],
+        "5.50",
+        [
+          ["10.00", "0.00", "0.00"],
+          ["21.00", "4.55", "0.95"],
+        ],
+      );
+      await withDish(bill, "Small plate", "10.00", ["4.55", "0.45", "5.00"]);
+      const offRice = (split: [string, string], gross: string) =>
+        draft(bill, [[0, "Rice", split[0], gross]], split);
+
+      expect(await splitShown(bill, "3.00", [bill.ids[0]!])).toEqual([
+        { rate: "10.00", base: "2.73", tax: "0.27" },
+      ]);
+      expect(await refusedFromTill(offRice(["-2.72", "-0.28"], "-3.00"))).toMatchObject(INVALID);
+      await fileFromTill(offRice(["-2.73", "-0.27"], "-3.00"));
+      expect(await splitShown(bill, "2.00", [bill.ids[0]!])).toEqual([
+        { rate: "10.00", base: "1.82", tax: "0.18" },
+      ]);
+      await fileFromTill(offRice(["-1.82", "-0.18"], "-2.00"));
+    });
+
     it("still closes a reopened bill whose splits at an added dish's rate are not the share-out's", async () => {
       const bill = await sixRows();
       const added = await withDish(bill, "Coffee", "21.00", ["2.00", "0.42", "2.42"]);
