@@ -1022,9 +1022,9 @@ is read from the code (the event is sent once per page); a boot-suite case, wher
 other than the probe saw the new build, shows the till starting that check.
 
 The dashboard shows the update bar. The till decides only while the box serves it
-(`#boxServesTill()`, `apps/till/src/till-app.ts`): while the router finds no box accepting sales,
+(`#boxServesTill()` in `apps/till/src/till-box-connection.ts`): while the router finds no box accepting sales,
 or the join or device-picker screen shows, it neither reloads nor shows the bar, and decides once
-that ends. It then reloads by itself only when `#busyForReload()` is false, and otherwise shows the
+that ends. It then reloads by itself only when `#busyForReload()` in `till-app.ts` is false, and otherwise shows the
 same bar. It counts as busy when
 someone is signed in (`operatorName`), a sign-in is still loading (`#loginPending`), the basket or
 the table-free draft holds a line (`#store`, `#partylessDraft`), any draft is unsaved
@@ -1033,11 +1033,11 @@ the table-free draft holds a line (`#store`, `#partylessDraft`), any draft is un
 (`submitting`), an order is being held or placed, the receipt-language save each makes included
 (`parking`, `placing`), a card attempt is running (`#cardAttemptsRunning`), a bill payment or refund kept its send for a resend that must
 reuse its id — after no answer, or after a refusal that keeps the id (`#unansweredPayment`,
-`#refunds.unanswered`), or a request is held by `#holdingReload`: every request sent again until
-answered (`#resend`, around `resendUnanswered`, and the station screen's dish move and Collect, which it
+`#refunds.unanswered`), or a request is held by `holdingReload` in `till-box-connection.ts`: every request sent again until
+answered (`resend`, around `resendUnanswered`, and the station screen's dish move and Collect, which it
 announces with a `hold-reload` event), a whole bill payment or refund, a press of Refund in the receipt's Refund window, a step
 or Check again (announced with the same event), and a sign-out's save of the draft. A signed-in person counts because a reload brings them back signed in only once the box confirms them (`apps/till/src/page-sign-in-restore.ts`), and drops the Pay, collect and found-document steps (`restoreDestination` in `apps/till/src/till-navigation.ts`), any open dialog, and the sale context held only in the page (`#enterSignedIn` in `apps/till/src/till-app.ts`). The bar's Reload
-waits only for what `#requestsOut()` counts (`submitting`, `parking`, `placing`, a card
+waits only for what the connection’s `requestsOut()` counts (`submitting`, `parking`, `placing`, a card
 attempt, or a held request), then reloads once, unless the operator touches or types on the till,
 or the box stops serving it, first; then the press is dropped and the bar stays to be pressed
 again. A till taken off the page drops the press.

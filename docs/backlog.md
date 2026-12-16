@@ -586,6 +586,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Bill payment results now have their own file. The app still reads the settled receipt and shows Paid.
   Bill refund approval, retries and acknowledgment now sit beside the refund window.
   Whole table payments and opening Pay from Find a bill share a file. The app still draws Pay.
+  The [box connection](superpowers/plans/2026-12-16-f-split-till-65.md) handles live updates, switching boxes and Reload.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
