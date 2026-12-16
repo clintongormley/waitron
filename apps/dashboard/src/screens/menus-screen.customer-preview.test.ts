@@ -124,6 +124,20 @@ function customerPage(el: MenusScreen) {
 }
 
 describe("the customer menu Online preview", () => {
+  it("uses the Dashboard link colour for Preview on a phone", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const { el } = await open(() => Response.json({ state: "unpublished" }));
+      const link = page.getByRole("link", { name: "Go to Preview" });
+      await expect.element(link).toBeVisible();
+      const back = el.shadowRoot!.querySelector('[data-test="back"]')!;
+      expect(getComputedStyle(link.element()).color).toBe(getComputedStyle(back).color);
+    } finally {
+      await page.viewport(...viewport);
+    }
+  });
+
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     "links an unpublished menu to Preview in %s",
     async (locale) => {

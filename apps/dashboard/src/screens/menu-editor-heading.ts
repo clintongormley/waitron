@@ -30,6 +30,7 @@ export const menuEditorHeadingStyles = css`
     block-size: calc(0.75 * var(--wt-font-size-xl));
   }
   .parent-path {
+    font-size: var(--wt-font-size-xl);
     display: flex;
     align-items: center;
     gap: var(--wt-space-1);

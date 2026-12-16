@@ -54,6 +54,9 @@ export class MenuOnlinePreview extends LitElement {
       p {
         margin: 0 0 var(--wt-space-3);
       }
+      .unpublished a {
+        color: var(--wt-color-primary-text);
+      }
       .unpublished {
         display: var(--menu-preview-unpublished-display, block);
       }

@@ -355,6 +355,15 @@ describe("payments-screen", () => {
     expect(qCell(el, "[data-test=delete-r-1]")).not.toBeNull();
   });
 
+  it("shows the Galician reader action and connection state", async () => {
+    setLocale("gl-ES");
+    const { el } = await mount();
+    expect(q(el, "[data-test=add-reader]")?.textContent?.trim()).toBe(
+      "Engade un lector de tarxetas",
+    );
+    expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe("En liña");
+  });
+
   it.each(["ca-ES", "ca-ES-valencia"] as const)("words the reader list in %s", async (locale) => {
     setLocale(locale);
     const words: Readonly<Record<string, string>> = {
@@ -1868,9 +1877,9 @@ describe("the card readers' load failure", () => {
     [
       "gl-ES",
       "authorization.not_permitted",
-      "Couldn't load your card readers. You don't have permission to do that.",
+      "Non se puideron cargar os lectores de tarxetas. Non tes permiso para facer iso.",
     ],
-    ["gl-ES", "server.internal", UNKNOWN_EN],
+    ["gl-ES", "server.internal", "Non se puideron cargar os lectores de tarxetas."],
     ["gl-ES", "connection.timed_out", readStateCopy("gl-ES").unreachable],
     [
       "ca-ES",

@@ -122,6 +122,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Payments is off or waiting for restart. Open Modules, turn Payments on and restart the box before adding readers or turning a provider on.",
     es: "Pagos está desactivado o pendiente de reinicio. Abre Módulos, activa Pagos y reinicia el servidor antes de añadir lectores o activar un proveedor.",
     "ca-ES": "Pagaments està desactivat o pendent de reinici.",
+    "gl-ES": "Pagamentos está desactivado ou á espera de que se reinicie o servidor.",
   },
   "module.not_prepared": {
     en: "This box is not prepared to turn this module on. The change was not saved.",
@@ -1095,11 +1096,13 @@ export const CODE_MESSAGES: Readonly<
     en: "Incorrect PIN",
     es: "PIN incorrecto",
     "ca-ES": "PIN incorrecte",
+    "gl-ES": "PIN incorrecto",
   },
   "pin.throttled": {
     en: "Too many incorrect PINs. More attempts are temporarily blocked.",
     es: "Demasiados PIN incorrectos. Los nuevos intentos están bloqueados temporalmente.",
     "ca-ES": "Massa intents amb un PIN incorrecte. Els intents nous estan bloquejats temporalment.",
+    "gl-ES": "Demasiados PIN incorrectos. Bloqueáronse temporalmente os novos intentos.",
   },
   "person.email_invalid": {
     en: "That email address isn't valid",
@@ -2428,6 +2431,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este lector ya no aparece en la lista del proveedor de pagos.",
     "ca-ES": "El proveïdor de pagaments ja no té aquest lector a la llista.",
     "ca-ES-valencia": "El proveïdor de pagaments ja no té este lector en la llista.",
+    "gl-ES": "Este lector xa non aparece na lista do provedor de pagamentos.",
   },
   "reader.not_found": {
     en: "That card reader no longer exists",
@@ -2441,36 +2445,43 @@ export const CODE_MESSAGES: Readonly<
     es: "El proveedor de pagos no tiene ningún lector con este ID",
     "ca-ES": "El proveïdor de pagaments no té cap lector amb aquest ID",
     "ca-ES-valencia": "El proveïdor de pagaments no té cap lector amb este ID",
+    "gl-ES": "O provedor de pagamentos non ten ningún lector con este ID",
   },
   "reader.provider_disconnected": {
     en: "This payment provider isn't connected.",
     es: "Este proveedor de pagos no está conectado.",
     "ca-ES": "Aquest proveïdor de pagaments no està connectat.",
     "ca-ES-valencia": "Este proveïdor de pagaments no està connectat.",
+    "gl-ES": "Este provedor de pagamentos non está conectado.",
   },
   "reader.unpair_failed": {
     en: "The card provider didn't confirm the removal, so the card reader is switched off.",
     es: "El proveedor de pagos no confirmó la eliminación, así que el lector de tarjetas está desactivado.",
     "ca-ES":
       "El proveïdor de pagaments no ha confirmat la retirada i el lector ha quedat desactivat.",
+    "gl-ES":
+      "O provedor de pagamentos non confirmou a eliminación e o lector de tarxetas quedou desactivado.",
   },
   "reader.unpair_in_progress": {
     en: "That card reader is already being removed.",
     es: "Ese lector de tarjetas ya se está eliminando.",
     "ca-ES": "Aquest lector de targetes ja s’està retirant.",
     "ca-ES-valencia": "Este lector de targetes ja s’està retirant.",
+    "gl-ES": "Xa se está a eliminar ese lector de tarxetas.",
   },
   "reader.removed_while_adding": {
     en: "That card reader was being removed while it was being added.",
     es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
     "ca-ES": "Aquest lector de targetes s’estava retirant mentre s’afegia.",
     "ca-ES-valencia": "Este lector de targetes s’estava retirant mentre s’afegia.",
+    "gl-ES": "Ese lector de tarxetas estábase a eliminar mentres se engadía.",
   },
   "payment.provider_disabled": {
     en: "This payment provider is switched off.",
     es: "Este proveedor de pagos está desactivado.",
     "ca-ES": "Aquest proveïdor de pagaments està desactivat.",
     "ca-ES-valencia": "Este proveïdor de pagaments està desactivat.",
+    "gl-ES": "Este provedor de pagamentos está desactivado.",
   },
   "payment.tip_rates_required": {
     en: "Enter at least one suggested tip.",
@@ -2507,6 +2518,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese proveedor de pagos no está disponible",
     "ca-ES": "Aquest proveïdor de pagaments no està disponible",
     "ca-ES-valencia": "Este proveïdor de pagaments no està disponible",
+    "gl-ES": "Ese provedor de pagamentos non está dispoñible",
   },
   "payment.provider_duplicate": {
     en: "There is a problem with the payment provider setup",
@@ -2516,33 +2528,39 @@ export const CODE_MESSAGES: Readonly<
     en: "The reader did not pair in time.",
     es: "El lector no se emparejó a tiempo.",
     "ca-ES": "El lector no s’ha aparellat a temps.",
+    "gl-ES": "O lector non se emparellou a tempo.",
   },
   "payment.pairing_refused": {
     en: "The reader refused to pair.",
     es: "El lector rechazó el emparejamiento.",
     "ca-ES": "El lector ha rebutjat l’aparellament.",
+    "gl-ES": "O lector rexeitou o emparellamento.",
   },
   "payment.credential_environment_mismatch": {
     en: "Those credentials are for a different environment (test vs live) than this venue",
     es: "Esas credenciales son de un entorno distinto (prueba o real) al de este local",
+    "gl-ES": "Esas credenciais non son do mesmo contorno (de probas ou real) ca este local.",
   },
   "payment.not_stuck": {
     en: "This payment is no longer stuck.",
     es: "Este cobro ya no está pendiente.",
     "ca-ES": "Aquest pagament ja no està pendent.",
     "ca-ES-valencia": "Este pagament ja no està pendent.",
+    "gl-ES": "Este pagamento xa non está pendente.",
   },
   "payment.hold_not_found": {
     en: "That payment is no longer held.",
     es: "Ese pago ya no está retenido.",
     "ca-ES": "Aquest pagament ja no està retingut.",
     "ca-ES-valencia": "Este pagament ja no està retingut.",
+    "gl-ES": "Ese pagamento xa non está retido.",
   },
   "payment.hold_already_recorded": {
     en: "Someone has already recorded what was done with that payment.",
     es: "Alguien ya ha registrado qué se hizo con ese pago.",
     "ca-ES": "Ja s’ha registrat què s’ha fet amb aquest pagament.",
     "ca-ES-valencia": "Ja s’ha registrat què s’ha fet amb este pagament.",
+    "gl-ES": "Xa se rexistrou o que se fixo con ese pagamento.",
   },
   "payment.resolve_unsupported": {
     en: "Waitron cannot ask this card provider about a stuck payment, so the order stays locked.",
@@ -2551,12 +2569,16 @@ export const CODE_MESSAGES: Readonly<
       "Waitron no pot consultar el pagament pendent amb aquest proveïdor de targetes. La comanda continua bloquejada.",
     "ca-ES-valencia":
       "Waitron no pot consultar el pagament pendent amb este proveïdor de targetes. La comanda continua bloquejada.",
+    "gl-ES":
+      "Waitron non pode consultar un pagamento pendente con este provedor de pagamentos con tarxeta. O pedido segue bloqueado.",
   },
   "payment.outcome_unknown": {
     en: "The card provider could not say what happened to this payment. The order stays locked.",
     es: "El proveedor de pagos no pudo confirmar qué pasó con este cobro. El pedido sigue bloqueado.",
     "ca-ES":
       "El proveïdor de targetes no ha pogut confirmar el resultat del pagament. La comanda continua bloquejada.",
+    "gl-ES":
+      "O provedor de pagamentos con tarxeta non puido aclarar que pasou con este pagamento. O pedido segue bloqueado.",
   },
   "bill.allocation_changed": {
     en: "The amounts changed.",
@@ -2618,24 +2640,30 @@ export const CODE_MESSAGES: Readonly<
     en: "That refund could not be found.",
     es: "No se ha encontrado esa devolución.",
     "ca-ES": "No s’ha trobat la devolució.",
+    "gl-ES": "Non se atopou esa devolución.",
   },
   "tender.refund_not_stuck": {
     en: "This refund is no longer waiting, or it is being checked right now.",
     es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
     "ca-ES": "Aquesta devolució ja no està pendent o s’està comprovant ara mateix.",
     "ca-ES-valencia": "Esta devolució ja no està pendent o s’està comprovant ara mateix.",
+    "gl-ES": "Esta devolución xa non está pendente ou estase a comprobar agora.",
   },
   "tender.refund_outcome_unconfirmed": {
     en: "The provider has not confirmed this refund's outcome. It stays pending and the original invoice is unchanged.",
     es: "El proveedor no ha confirmado el resultado de esta devolución. Sigue pendiente y la factura original no cambia.",
     "ca-ES":
       "El proveïdor no ha confirmat el resultat de la devolució. Continua pendent i la factura original no canvia.",
+    "gl-ES":
+      "O provedor non confirmou o resultado desta devolución. Segue pendente e a factura orixinal non cambia.",
   },
   "tender.attestation_contradicted": {
     en: "Waitron's records show this refund was never sent, so it cannot be recorded as completed.",
     es: "Los registros de Waitron muestran que esta devolución nunca se envió, así que no se puede registrar como completada.",
     "ca-ES":
       "La devolució no consta com a enviada al registre de Waitron. No es pot registrar com a completada.",
+    "gl-ES":
+      "Segundo os rexistros de Waitron, esta devolución nunca se enviou. Non se pode rexistrar como completada.",
   },
   "bill.refund_not_stuck": {
     en: "This refund is no longer waiting, or it is being checked right now.",
@@ -2657,12 +2685,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Este pago con tarjeta ya no se puede devolver.",
     "ca-ES": "Aquest pagament amb targeta ja no es pot retornar.",
     "ca-ES-valencia": "Este pagament amb targeta ja no es pot retornar.",
+    "gl-ES": "Este pagamento con tarxeta xa non se pode devolver.",
   },
   "payment.refund_exceeds_capture": {
     en: "That is more than is left to refund on this card payment.",
     es: "Es más de lo que queda por devolver de este pago con tarjeta.",
     "ca-ES": "L’import supera el que queda per retornar d’aquest pagament amb targeta.",
     "ca-ES-valencia": "L’import supera el que queda per retornar d’este pagament amb targeta.",
+    "gl-ES": "O importe supera o que queda por devolver neste pagamento con tarxeta.",
   },
   "bill.attestation_contradicted": {
     en: "Waitron's own records contradict that outcome, so it was not recorded.",

@@ -456,6 +456,20 @@ describe("bill payment recovery on the Payments screen", () => {
     expect(q(el, "[data-test=bill-payment-bp-1]")!.textContent).toContain("Pedido 12");
   });
 
+  it("shows the Galician bill section and action named in the payment alert", async () => {
+    setLocale("gl-ES");
+    const el = await mount();
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(
+      "Comproba os pagamentos con tarxeta",
+    );
+    expect(q(el, "[data-test=bill-recovery]")!.textContent).toContain(
+      "Pagamentos e devolucións de contas pendentes do provedor",
+    );
+    expect(q(el, "[data-test=check-bill-payment-bp-1]")!.textContent).toContain(
+      "Comproba co provedor",
+    );
+  });
+
   it.each(["ca-ES", "ca-ES-valencia"] as const)(
     "draws Check card payments in %s",
     async (locale) => {

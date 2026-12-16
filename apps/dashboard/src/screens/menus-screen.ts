@@ -279,9 +279,6 @@ export class MenusScreen extends LitElement {
       .structure-undo[open] {
         margin-block-end: var(--wt-space-3);
       }
-      .heading .title .parent-path {
-        font-size: var(--wt-font-size-xl);
-      }
       @media (360px <= width <= 640px) {
         .heading:has(.review-publish) {
           display: grid;

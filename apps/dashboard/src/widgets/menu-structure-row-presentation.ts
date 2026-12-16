@@ -3,6 +3,7 @@ import { countOf } from "./count-text.js";
 
 export const structureRowStyles = css`
   wt-data-table {
+    --structure-clash-width: calc(var(--wt-price-field-width) + 2 * var(--wt-space-6));
     --tree-arrow-width: calc(var(--wt-space-4) + var(--wt-space-1));
     --arrow-offset: var(--wt-space-4);
     --structure-arrow-slot: max(var(--wt-space-1), var(--tree-arrow-width) - var(--arrow-offset));
@@ -185,8 +186,14 @@ export const structureRowStyles = css`
   wt-data-table::part(structure-price-field) {
     grid-column: -2;
   }
-  wt-data-table[narrow]::part(structure-price-field) {
+  wt-data-table:where([narrow])::part(structure-price-field) {
     --wt-price-field-width: var(--structure-amount-width);
+  }
+  wt-data-table[narrow]::part(structure-clash) {
+    max-inline-size: var(--structure-clash-width);
+  }
+  wt-data-table::part(clash-field) {
+    --wt-price-field-width: var(--structure-clash-width);
   }
   wt-data-table::part(structure-clash) {
     grid-column: 1 / -1;

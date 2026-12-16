@@ -569,6 +569,17 @@ it("has English and Spanish copy for each refusal of a live menu patch", () => {
   }
 });
 
+it("explains the test and live key mismatch in Galician", () => {
+  expect(codeMessage("payment.credential_environment_mismatch", "gl-ES")).toContain(
+    "de probas ou real",
+  );
+});
+
+it("distinguishes a pending payment from a locked order in Galician", () => {
+  expect(codeMessage("payment.not_stuck", "gl-ES")).toContain("xa non está pendente");
+  expect(codeMessage("payment.resolve_unsupported", "gl-ES")).toContain("pagamento pendente");
+});
+
 it("has a sentence of its own for each refusal of a stuck card payment's check", () => {
   const GENERIC_EN = codeMessage("test.unmapped_code", "en");
   const GENERIC_ES = codeMessage("test.unmapped_code", "es");
