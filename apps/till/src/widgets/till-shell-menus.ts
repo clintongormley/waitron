@@ -171,7 +171,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
   const theme = menuThemeChoices((choice) => emit(THEME_SELECTED_EVENT, { choice }));
   const operator = floorOperatorLine(
     shell.operatorName,
-    shell.modeBadge,
+    shell.modeLabel,
     shell.clockAvailable ? clockLabel(shell) : "",
   );
   const hours = shell.clockAvailable

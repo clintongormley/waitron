@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { html, type LitElement } from "lit";
+import type { LitElement } from "lit";
 import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -602,10 +602,7 @@ it.each(["en-GB", "es-ES"] as const)(
         clockAvailable: true,
         affordances: ["schedule"],
         checkTimesCount: 2,
-        modeBadge: {
-          label: t("mode.demo"),
-          content: html`<wt-lozenge data-mode>${t("mode.demo")}</wt-lozenge>`,
-        },
+        modeLabel: t("mode.demo"),
         clockState: {
           personId: "ana",
           businessDay: "2026-10-14",

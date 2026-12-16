@@ -100,7 +100,7 @@ If a Bluetooth printer still appears in Waitron but lost its pairing, put it in 
 Open **Add a printer** and choose **Pair** beside it, or use **Pair again** if its details offer it.
 
 If **Delete** warns that the drawer has a balance or a pending count, follow the instructions under
-**Close first**. On the named till, choose **Close drawer** and leave zero cash. If no till is listed,
+**Close first**. On the named till, choose **Close the drawer** and leave zero cash. If no till is listed,
 assign the drawer in **Devices** first. If the printer’s cash drawer setting is off, open **Edit**.
 If **Is it portable?** is on, switch it off. Turn on **Is a cash drawer plugged into it?**.
 **Delete anyway** keeps the balance and any pending count if you later add a printer at the same

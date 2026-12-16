@@ -1,5 +1,4 @@
 import { actionSheetPart, endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
-import { html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
@@ -461,10 +460,7 @@ it.each([
       expect(getComputedStyle(name).fontSize).toBe("16px");
       expect(more().querySelector("[data-clock-state]")).toBeNull();
       el.operatorName = "Francisco Javier Longfamily Anotherfamily";
-      el.modeBadge = {
-        label: t("mode.prepare"),
-        content: html`<wt-lozenge data-mode>${t("mode.prepare")}</wt-lozenge>`,
-      };
+      el.modeLabel = t("mode.prepare");
       el.checkTimesCount = 1;
       await el.updateComplete;
       await more().querySelector("wt-lozenge")!.updateComplete;

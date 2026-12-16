@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing } from "lit";
 import { formatDayLength } from "@waitron/shared";
 import type { TillClockState } from "../api/attendance-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -117,16 +117,16 @@ function elapsed(now: number, start: string): string {
   return formatDayLength(Math.max(0, Math.floor((now - Date.parse(start)) / 60_000)));
 }
 
-export function floorOperatorLine(
-  name: string,
-  badge: { label: string; content: TemplateResult } | undefined,
-  clock: string,
-) {
+export function modeBadge(label: string) {
+  return label ? html`<wt-lozenge data-mode>${label}</wt-lozenge>` : nothing;
+}
+
+export function floorOperatorLine(name: string, mode: string, clock: string) {
   return {
-    name: [name, badge?.label, clock].filter(Boolean).join(", "),
+    name: [name, mode, clock].filter(Boolean).join(", "),
     content: html`<span class="floor-operator">
       <wt-initials .name=${name} .locale=${currentLocale()}></wt-initials>
-      <span class="floor-operator-name">${name}</span>${badge?.content}
+      <span class="floor-operator-name">${name}</span>${modeBadge(mode)}
       ${clock ? html`<span class="visually-hidden">${clock}</span>` : nothing}
     </span>`,
   };

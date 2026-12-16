@@ -381,6 +381,7 @@ import type { LateChange } from "./state/sent-line-change.js";
 import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
 import "./widgets/till-shell.js";
+import { modeBadge } from "./widgets/floor-clock-controls.js";
 import "./screens/till-hours-approval-screen.js";
 import {
   counterFloorContext,
@@ -9912,12 +9913,9 @@ export class TillApp extends LitElement {
       this.onboardingIntent && this.onboardingIntent !== "live"
         ? t(`mode.${this.onboardingIntent}`)
         : "";
-    const modeBadge = label
-      ? { label, content: html`<wt-lozenge data-mode>${label}</wt-lozenge>` }
-      : undefined;
     const lockScreen = () =>
       html`<till-lock-screen
-        .modeBadge=${modeBadge?.content ?? nothing}
+        .modeBadge=${modeBadge(label)}
         .api=${this.api}
         .untilSignedOut=${this.#untilSignedOut}
         .clockingAvailable=${this.#clockingAvailable}
@@ -10453,7 +10451,7 @@ export class TillApp extends LitElement {
                     ? keyed(
                         currentLocale(),
                         html`<till-shell
-                          .modeBadge=${modeBadge}
+                          .modeLabel=${label}
                           .formFactor=${shellFormFactor}
                           .activeScreen=${signingIn ? openingScreen : this.activeTabKey}
                           .openingZones=${signingIn && this.deviceZoneSelection === null}

@@ -124,9 +124,9 @@ de guardar el recuento, elige **Liquidar** en una caja asignada al mismo cajón 
 En una caja asignada al cajón, abre **Más → Efectivo → Cerrar el cajón**. Si no se abre, usa la
 llave. Introduce el recuento en el teclado numérico y elige **Guardar recuento**. Después verás la
 diferencia, si la hay, y podrás elegir **Volver a contar** una vez. Si sales después de guardar el
-recuento, elige **Cerrar cajón** en cualquier caja asignada al mismo cajón para continuar.
+recuento, elige **Cerrar el cajón** en cualquier caja asignada al mismo cajón para continuar.
 
-Si aparece un error de carga al elegir **Cerrar cajón**, pulsa **Reintentar**.
+Si aparece un error de carga al elegir **Cerrar el cajón**, pulsa **Reintentar**.
 
 Si Waitron te pide que vuelvas a contar tras un movimiento de efectivo, elige **Volver a contar**
 e indica cuánto hay ahora en el cajón.

@@ -139,6 +139,7 @@ it("keeps the float read across Cash and drops the previous session’s result",
   readWaiterFloat.mockReturnValueOnce(deferred().promise);
   menu.show();
   await page.getByRole("button", { name: "Cash", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Cash in or out" })).toBeVisible();
   expect(take.query()).toBeNull();
 });
 

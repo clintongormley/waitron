@@ -117,9 +117,9 @@ choose **Settle** on a till assigned to the same drawer to carry on.
 On a till assigned to the drawer, open **More → Cash → Close the drawer**. Open it with the key
 if it stays shut. Enter the count on the keypad and choose **Save the count**. Waitron then shows
 any difference. Choose **Count again** once if you want to check it. If you leave after saving a
-count, choose **Close drawer** again from any till assigned to it to pick up where you left off.
+count, choose **Close the drawer** again from any till assigned to it to pick up where you left off.
 
-If **Close drawer** shows an error while loading, choose **Try again**.
+If **Close the drawer** shows an error while loading, choose **Try again**.
 
 If Waitron asks you to recount after cash moved, choose **Count again** and enter what is in the
 drawer now.
