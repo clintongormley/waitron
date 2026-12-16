@@ -32,6 +32,7 @@ import {
   focusInAlertRows,
   menuDocument,
   mountWidget,
+  readPanels,
   streamsOver,
 } from "./widgets/test-helpers.js";
 import {
@@ -11352,7 +11353,7 @@ describe("printer details window during a pending save", () => {
             .not.toBeNull();
           const q = (selector: string) => screen.shadowRoot!.querySelector<HTMLElement>(selector)!;
           await screen.updateComplete;
-          expect(q("[data-test=printer-refresh-error]")).toBeNull();
+          expect(readPanels(screen.shadowRoot!)).toEqual([]);
           q("[data-test=edit-printer-details]").click();
           await screen.updateComplete;
           const input = q(

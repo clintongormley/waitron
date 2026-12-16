@@ -22,6 +22,7 @@ import {
   saveDetailsEdit,
   cancelDetailsEdit,
   detailsEditButton,
+  readPanels,
 } from "../widgets/test-helpers.js";
 import {
   chooseOption as pickOption,
@@ -34,6 +35,7 @@ import {
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -496,6 +498,14 @@ function deepQuery(root: ShadowRoot | HTMLElement, sel: string): HTMLElement | n
   return null;
 }
 const q = (el: PrintersScreen, sel: string) => deepQuery(el.shadowRoot!, sel);
+const panelWords = (panel: Element | null | undefined) =>
+  panel?.querySelector("[role=alert]")?.textContent?.trim();
+/** The failed-load panel a table draws itself. */
+const tablePanel = (el: PrintersScreen, table: string) =>
+  q(el, `[data-test=${table}]`)?.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]");
+const unreachable = (locale = currentLocale()) => readStateCopy(locale).unreachable;
+/** A table words an unreachable box in the document's language, which these tests leave unset. */
+const tableUnreachable = () => unreachable(document.documentElement.lang);
 function printerRowLink(el: PrintersScreen, id: string): HTMLElement {
   return q(el, `[data-test="printer-row-${id}"]`)!
     .closest("tr")!
@@ -2592,9 +2602,10 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
 
-    const banner = q(el, "[role=alert]")?.textContent;
-    expect(banner).toContain(codeMessage("server.internal", "es-ES"));
-    expect(banner).not.toContain("server.internal");
+    expect(panelWords(tablePanel(el, "printers-table"))).toBe(
+      t("printers.refresh_failed", "es-ES"),
+    );
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
   });
 
   // ── Agents: the pairing window ───────────────────────────────────────────────────────────────────
@@ -2843,8 +2854,8 @@ describe("printers-screen", () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     await flush(el);
 
-    expect(q(el, "[data-test=new-agent-modal]")!.textContent).toContain(
-      t("printers.refresh_failed", "es-ES"),
+    expect(panelWords(q(el, "[data-test=new-agent-modal] [data-first-read-failed]"))).toBe(
+      unreachable("es-ES"),
     );
     expect(q(el, "[data-test=no-join-requests]")).toBeNull();
     expect(q(el, "[data-test=join-requests-loading] wt-placeholder")).toBeNull();
@@ -3373,9 +3384,14 @@ describe("printers-screen", () => {
 
   describe("Add a print agent's poll fails", () => {
     const refreshError = (el: PrintersScreen) =>
-      text(el, "[data-test=new-agent-modal] [data-test=printer-refresh-error] .error");
+      panelWords(
+        q(
+          el,
+          "[data-test=new-agent-modal] [data-test=printer-refresh-error] [data-first-read-failed]",
+        ),
+      );
     const failure = (code: string) =>
-      `${t("printers.refresh_failed", "es-ES")} ${codeMessage(code, "es-ES")}`;
+      code === "connection.failed" ? unreachable("es-ES") : t("printers.refresh_failed", "es-ES");
 
     it("takes its failure back when a later poll answers", async () => {
       const api = stubApi();
@@ -3388,7 +3404,7 @@ describe("printers-screen", () => {
       await pollJoins(el);
 
       expect(q(el, "[data-test=no-join-requests]")).not.toBeNull();
-      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
     });
 
     it.each(["connection.failed", "server.internal"])(
@@ -3456,10 +3472,10 @@ describe("printers-screen", () => {
       await clickAndAwaitClose(el, "new-agent-modal", "cancel-new-agent");
       await flush(el);
 
-      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
     });
 
-    it("takes its failure back when Refresh lists reads the page again", async () => {
+    it("takes its failure back when Try again reads the page again", async () => {
       const api = stubApi();
       const el = await openPolledAgentModal(api);
       vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
@@ -3467,10 +3483,10 @@ describe("printers-screen", () => {
       expect(refreshError(el)).toBe(failure("connection.failed"));
       vi.mocked(api.joinRequests).mockResolvedValue(pending);
 
-      q(el, "[data-test=refresh-printer-lists]")!.click();
+      q(el, "[data-test=new-agent-modal] [data-first-read-retry]")!.click();
       await flush(el);
 
-      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
     });
   });
 
@@ -5592,7 +5608,7 @@ describe("printers-screen", () => {
       await openDiscovery(el);
       await vi.advanceTimersByTimeAsync(60_000);
       await flush(el);
-      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
       await vi.advanceTimersByTimeAsync(60_000);
       expect(background.renewPrinterDiscovery).toHaveBeenCalledTimes(2);
     } finally {
@@ -5658,9 +5674,10 @@ describe("printers-screen", () => {
     await flush(el);
 
     await openDiscovery(el);
-    const banner = q(el, "[role=alert]")?.textContent;
-    expect(banner).toContain(codeMessage("server.internal", "es-ES"));
-    expect(banner).not.toContain("server.internal");
+    expect(panelWords(q(el, "[data-test=new-printer-modal] [data-first-read-failed]"))).toBe(
+      t("printers.refresh_failed", "es-ES"),
+    );
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
     expect(await bottomOf(el, footerOf("new-printer-modal"))).toBe(
       codeMessage("server.internal", "es-ES"),
     );
@@ -8953,8 +8970,9 @@ it("keeps the current Print Queue after an older page fails and clears the warni
   expect(olderJobs).not.toBeNull();
   olderJobs!.click();
   await vi.waitFor(() =>
-    expect(text(el, "[data-test=printer-refresh-error]")).toContain(codeMessage("server.internal")),
+    expect(panelWords(tablePanel(el, "jobs-table"))).toBe(t("printers.refresh_failed")),
   );
+  expect(readPanels(el.shadowRoot!)).toHaveLength(1);
   await expect.element(refusal).not.toBeInTheDocument();
   expect(q(el, "[data-test=resend-job-recent-0]")).not.toBeNull();
   expect(q(el, "[data-test=resend-job-older]")).toBeNull();
@@ -8975,7 +8993,7 @@ it("keeps the current Print Queue after an older page fails and clears the warni
     showOlder([older]);
   }
   await vi.waitFor(() => expect(q(el, "[data-test=resend-job-older]")).not.toBeNull());
-  await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).toBeNull());
+  await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
   expect(q(el, "[data-test=resend-job-recent-0]")).toBeNull();
   expect(listRecentJobs).toHaveBeenLastCalledWith(1);
   expect(jobsTable.activeElement?.shadowRoot?.activeElement).toBe(search);
@@ -9635,7 +9653,7 @@ describe("printers-screen agent joining edges", () => {
     failOld({ code: "management_session.expired" });
     await flush(el);
 
-    expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+    expect(readPanels(el.shadowRoot!)).toEqual([]);
   });
 
   it("opens the window before the first pairing read arrives, and a close before the open finishes leaves no deadline", async () => {
@@ -9832,7 +9850,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     { read: "listAgents", tab: "agents", table: "agents-table", empty: "printers.no_agents" },
     { read: "listRecentJobs", tab: "queue", table: "jobs-table", empty: "printers.no_jobs" },
   ] as const)(
-    "says a failed $read read once, in the page's alert, and draws no $table saying $empty",
+    "says a failed $read read once, in $table's own panel, and never says $empty",
     async ({ read, tab, table: testId, empty }) => {
       const api = stubApi({
         listPrinters: vi.fn().mockResolvedValue([]),
@@ -9844,17 +9862,18 @@ describe("printers-screen tabs, tables and refresh edges", () => {
       const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
       await flush(el);
       await selectTab(el, tab);
-      expect(text(el, "[data-test=printer-refresh-error] p.error")).toBe(
-        `${t("printers.refresh_failed")} ${codeMessage("connection.failed")}`,
-      );
-      expect(timesShown(el, t("printers.refresh_failed"))).toBe(1);
-      expect(q(el, "[data-test=refresh-printer-lists]")).not.toBeNull();
-      expect(q(el, `[data-test=${testId}]`)).toBeNull();
+      const panel = tablePanel(el, testId);
+      expect(panel?.dataset.stage).toBe("unreachable");
+      expect(panelWords(panel)).toBe(tableUnreachable());
+      expect(panel!.querySelector("[data-first-read-retry]")).not.toBeNull();
+      expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+      expect(timesShown(el, tableUnreachable()!)).toBe(1);
+      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
       expect(timesShown(el, t(empty))).toBe(0);
     },
   );
 
-  it("leaves out the hint about how many jobs are listed whenever the jobs table is left out", async () => {
+  it("leaves out the hint about how many jobs are listed while the jobs could not be read", async () => {
     const api = stubApi({
       listRecentJobs: vi
         .fn()
@@ -9864,12 +9883,17 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "queue");
-    expect(q(el, "[data-test=jobs-table]")).toBeNull();
+    expect(panelWords(tablePanel(el, "jobs-table"))).toBe(tableUnreachable());
     expect(timesShown(el, t("printers.jobs_limit"))).toBe(0);
 
-    q(el, "[data-test=refresh-printer-lists]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=jobs-table]")).not.toBeNull());
+    q(el, "[data-test=jobs-table]")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!
+      .click();
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
     await flush(el);
+    expect(q(el, "[data-test=jobs-table]")!.shadowRoot!.textContent).toContain(
+      t("printers.no_jobs"),
+    );
     expect(timesShown(el, t("printers.jobs_limit"))).toBe(1);
   });
 
@@ -9886,10 +9910,15 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     expect(q(el, "[data-test=agents-table]")!.shadowRoot!.textContent).toContain(
       t("printers.no_agents"),
     );
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(1);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    const notice = q(el, "[data-test=printer-refresh-error] [data-stage=unreachable]")!;
+    expect(panelWords(notice)).toBe(unreachable());
+    expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      q(el, "[data-test=agents-table]")!.getBoundingClientRect().top,
+    );
   });
 
-  it("says a later failed read of an empty printers table once, in the page's alert, and shows its rows again once a read answers", async () => {
+  it("says a later failed read of an empty printers table once, in the table's own panel, and shows its rows again once a read answers", async () => {
     history.replaceState(null, "", "/printers/view/printers");
     const api = Object.assign(stubApi({ listPrinters: vi.fn().mockResolvedValue([]) }), {
       liveData: new LiveData(),
@@ -9902,24 +9931,25 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     vi.mocked(api.listPrinters).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
     await vi.waitFor(() =>
-      expect(text(el, "[data-test=printer-refresh-error]")).toContain(
-        codeMessage("connection.failed"),
-      ),
+      expect(panelWords(tablePanel(el, "printers-table"))).toBe(tableUnreachable()),
     );
     await flush(el);
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(1);
-    expect(q(el, "[data-test=refresh-printer-lists]")).not.toBeNull();
-    expect(table()).toBeNull();
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    expect(timesShown(el, tableUnreachable()!)).toBe(1);
+    expect(
+      tablePanel(el, "printers-table")!.querySelector("[data-first-read-retry]"),
+    ).not.toBeNull();
+    expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
     expect(timesShown(el, t("printers.no_printers"))).toBe(0);
 
     vi.mocked(api.listPrinters).mockResolvedValue(printers);
     api.liveData.refresh();
     await vi.waitFor(() => expect(q(el, "[data-test=printer-row-p1]")).not.toBeNull());
-    expect(table()).not.toContain(codeMessage("connection.failed"));
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(0);
+    expect(readPanels(el.shadowRoot!)).toEqual([]);
+    expect(timesShown(el, tableUnreachable()!)).toBe(0);
   });
 
-  it("draws an empty printers table again once its read answers, while another list's read still fails", async () => {
+  it("says an empty printers table is empty again once its read answers, while another list's read still fails", async () => {
     history.replaceState(null, "", "/printers/view/printers");
     const api = Object.assign(stubApi({ listPrinters: vi.fn().mockResolvedValue([]) }), {
       liveData: new LiveData(),
@@ -9930,19 +9960,21 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     vi.mocked(api.listPrinters).mockRejectedValue({ code: "connection.failed" });
     vi.mocked(api.listRecentJobs).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).not.toBeNull());
+    await vi.waitFor(() => expect(tablePanel(el, "printers-table")).toBeTruthy());
     await flush(el);
-    expect(table()).toBeNull();
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    expect(table()).not.toContain(t("printers.no_printers"));
 
     vi.mocked(api.listPrinters).mockResolvedValue([]);
     api.liveData.refresh();
     await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(3));
     await flush(el);
-    expect(q(el, "[data-test=printer-refresh-error]")).not.toBeNull();
+    expect(q(el, "[data-test=printer-refresh-error] [data-first-read-failed]")).not.toBeNull();
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
     expect(table()).toContain(t("printers.no_printers"));
   });
 
-  it("leaves out an empty printers table whose read fails with the code the alert already shows", async () => {
+  it("moves the one panel into an empty printers table whose read fails with the code the tab already shows", async () => {
     history.replaceState(null, "", "/printers/view/printers");
     const api = Object.assign(
       stubApi({
@@ -9953,7 +9985,8 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     );
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
-    expect(q(el, "[data-test=printer-refresh-error]")).not.toBeNull();
+    expect(q(el, "[data-test=printer-refresh-error] [data-first-read-failed]")).not.toBeNull();
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
     expect(q(el, "[data-test=printers-table]")!.shadowRoot!.textContent).toContain(
       t("printers.no_printers"),
     );
@@ -9963,12 +9996,14 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(2));
     await flush(el);
     expect(api.listRecentJobs).toHaveBeenCalledTimes(2);
-    expect(q(el, "[data-test=printers-table]")).toBeNull();
+    expect(panelWords(tablePanel(el, "printers-table"))).toBe(tableUnreachable());
+    expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
     expect(timesShown(el, t("printers.no_printers"))).toBe(0);
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(1);
+    expect(timesShown(el, tableUnreachable()!)).toBe(1);
   });
 
-  it("says an empty table's read is still failing in the table while Refresh lists reads it again", async () => {
+  it("keeps the panel while Try again reads again, and moves focus to the heading once they answer", async () => {
     let answer!: (rows: Printer[]) => void;
     const api = stubApi({
       listPrinters: vi
@@ -9983,21 +10018,159 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    expect(q(el, "[data-test=printers-table]")).toBeNull();
+    const table = () => q(el, "[data-test=printers-table]")!.shadowRoot!.textContent!;
+    const retry = () =>
+      tablePanel(el, "printers-table")?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-first-read-retry]",
+      );
+    expect(retry()!.loading).toBe(false);
 
-    q(el, "[data-test=refresh-printer-lists]")!.click();
+    retry()!.focus();
+    await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
-    const table = () => q(el, "[data-test=printers-table]")!.shadowRoot!.textContent!;
-    expect(table()).toContain(t("printers.refresh_failed"));
+    expect(panelWords(tablePanel(el, "printers-table"))).toBe(tableUnreachable());
+    expect(retry()!.loading).toBe(true);
     expect(table()).not.toContain(t("printers.no_printers"));
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(1);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
 
     answer([]);
     await flush(el);
+    await flush(el);
     expect(table()).toContain(t("printers.no_printers"));
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(0);
+    expect(readPanels(el.shadowRoot!)).toEqual([]);
+    expect(api.listPrinters).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+  });
+
+  it("draws a tab's own failed read as its table's panel, and Try again repeats every failed read", async () => {
+    history.replaceState(null, "", "/printers/view/printers");
+    const api = stubApi({
+      listPrinters: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(printers),
+      listRecentJobs: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(jobs),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, "printers-table")]);
+    expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+
+    tablePanel(el, "printers-table")!
+      .querySelector<HTMLElement>("[data-first-read-retry]")!
+      .focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+    await vi.waitFor(() => expect(q(el, "[data-test=printer-row-p1]")).not.toBeNull());
+    expect(api.listPrinters).toHaveBeenCalledTimes(2);
+    expect(api.listRecentJobs).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1")),
+    );
+  });
+
+  it("moves the one panel to the tab a person opens, inside its table when its own read failed", async () => {
+    history.replaceState(null, "", "/printers/view/printers");
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listPrinters: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+        listRecentJobs: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      }),
+    });
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, "printers-table")]);
+    await selectTab(el, "queue");
+    expect(readPanels(el.shadowRoot!)).toEqual([tablePanel(el, "jobs-table")]);
+    await selectTab(el, "agents");
+    expect(readPanels(el.shadowRoot!)).toEqual([
+      q(el, "[slot=agents] [data-test=printer-refresh-error] [data-first-read-failed]"),
+    ]);
+  });
+
+  it("floats a later failed read's panel over the printer rows it keeps, greyed", async () => {
+    history.replaceState(null, "", "/printers/view/printers");
+    const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    const body = () => q(el, "[data-test=printers-table]")!.shadowRoot!.querySelector("tbody")!;
+    expect(getComputedStyle(body()).opacity).toBe("1");
+
+    vi.mocked(api.listPrinters).mockRejectedValue({ code: "connection.failed" });
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(tablePanel(el, "printers-table")).toBeTruthy());
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    expect(tablePanel(el, "printers-table")!.classList.contains("inline")).toBe(false);
+    expect(q(el, "[data-test=printer-row-p1]")).not.toBeNull();
+    expect(Number(getComputedStyle(body()).opacity)).toBeLessThan(1);
+  });
+
+  it("shows another list's failed read once, at the top of the tab, while this tab's table reads", async () => {
+    history.replaceState(null, "", "/printers/view/agents");
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listAgents: vi.fn().mockResolvedValue([]),
+        listRecentJobs: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      }),
+    });
+    await flush(el);
+    const wrapper = q(el, "[slot=agents] [data-test=printer-refresh-error]")!;
+    const panel = wrapper.querySelector<HTMLElement>("[data-first-read-failed]")!;
+    expect(panelWords(panel)).toBe(t("printers.refresh_failed"));
+    expect(readPanels(el.shadowRoot!)).toEqual([panel]);
+    expect(wrapper.parentElement!.firstElementChild).toBe(wrapper);
+    const box = panel.getBoundingClientRect();
+    const tabs = q(el, "wt-tabs")!.shadowRoot!.querySelector("[role=tablist]")!;
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThanOrEqual(tabs.getBoundingClientRect().bottom);
+    const table = q(el, "[data-test=agents-table]")!;
+    expect(box.bottom).toBeLessThanOrEqual(table.getBoundingClientRect().top);
+    expect(table.shadowRoot!.textContent).toContain(t("printers.no_agents"));
+  });
+
+  it("keeps the page's failed read drawn behind Delete agent", async () => {
+    history.replaceState(null, "", "/printers/view/agents");
+    const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=revoke-agent-a1]")!.click();
+    await flush(el);
+    expect(q(el, "[data-test=delete-agent-modal]")).not.toBeNull();
+
+    vi.mocked(api.listPrinterProfiles).mockRejectedValue({ code: "connection.failed" });
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toHaveLength(1));
+    expect(q(el, "[data-test=delete-agent-modal]")).not.toBeNull();
+    expect(readPanels(el.shadowRoot!)[0]!.closest("[slot=agents]")).not.toBeNull();
+  });
+
+  it("reads the older jobs page again from Try again after that page failed", async () => {
+    history.replaceState(null, "", "/printers/view/queue");
+    const delivered = Array.from({ length: 100 }, (_, i) => ({
+      ...jobs[1]!,
+      id: `recent-${i}`,
+      status: "done" as const,
+    }));
+    const listRecentJobs = vi
+      .fn()
+      .mockResolvedValueOnce(delivered)
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue([{ ...delivered[0]!, id: "older" }]);
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({ listRecentJobs }),
+    });
+    await flush(el);
+    q(el, "[data-test=older-print-jobs]")!.click();
+    await vi.waitFor(() => expect(tablePanel(el, "jobs-table")).toBeTruthy());
+
+    tablePanel(el, "jobs-table")!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=resend-job-older]")).not.toBeNull());
+    expect(listRecentJobs.mock.calls).toEqual([[], [1], [1]]);
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
   });
 
   it("does not switch tabs for a change event raised by a control inside a tab", async () => {
@@ -10017,7 +10190,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     expect(location.pathname).toBe(path);
   });
 
-  it("retries a failed list load from the refresh button", async () => {
+  it("retries a failed list load from Try again", async () => {
     const api = stubApi({
       listPrinters: vi
         .fn()
@@ -10026,13 +10199,13 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
-    expect(text(el, "[data-test=printer-refresh-error]")).toContain(
-      codeMessage("connection.failed"),
-    );
+    expect(panelWords(tablePanel(el, "printers-table"))).toBe(tableUnreachable());
 
-    q(el, "[data-test=refresh-printer-lists]")!.click();
+    tablePanel(el, "printers-table")!
+      .querySelector<HTMLElement>("[data-first-read-retry]")!
+      .click();
 
-    await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).toBeNull());
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
     await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(2));
     expect(q(el, "[data-test=printer-row-p1]")).not.toBeNull();
   });
@@ -10043,8 +10216,9 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelectorAll("[data-test=printer-refresh-error]")).toHaveLength(1);
-    expect(q(el, "[data-test=printer-details-modal] [data-test=printer-refresh-error]")).toBeNull();
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    expect(tablePanel(el, "printers-table")).toBeTruthy();
+    expect(q(el, "[data-test=printer-details-modal] [data-first-read-failed]")).toBeNull();
   });
 
   it("shows a failed list load once, in Add printer, when browser navigation opens a printer's details beneath it", async () => {
@@ -10069,6 +10243,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     );
     await flush(el);
     expect(el.shadowRoot!.querySelectorAll("[data-test=printer-refresh-error]")).toHaveLength(1);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
     expect(q(el, "[data-test=printer-details-modal] [data-test=printer-refresh-error]")).toBeNull();
   });
 
@@ -10079,9 +10254,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     vi.mocked(api.listPrinters).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
     await vi.waitFor(() =>
-      expect(text(el, "[data-test=printer-refresh-error]")).toContain(
-        codeMessage("connection.failed"),
-      ),
+      expect(tablePanel(el, "printers-table")?.dataset.stage).toBe("unreachable"),
     );
     vi.mocked(api.listPrinters).mockResolvedValue(
       printers.map((printer) =>
@@ -10089,7 +10262,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
       ),
     );
     api.liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).toBeNull());
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
     await flush(el);
     expect(text(el, "[data-test=printer-row-p1]")).toBe("Kitchen 2");
   });
@@ -10105,13 +10278,11 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     );
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
-    expect(text(el, "[data-test=printer-refresh-error]")).toContain(
-      codeMessage("connection.failed"),
-    );
+    expect(tablePanel(el, "printers-table")?.dataset.stage).toBe("unreachable");
     expect(api.listDiscoveredPrinters).toHaveBeenCalledOnce();
     vi.mocked(api.listPrinters).mockResolvedValue(printers);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).toBeNull());
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
     await flush(el);
     expect(timeSentence(q(el, "[data-test=printer-last-seen-p1]"))).toEqual({
       text: fill("printers.seen_at", { agent: "Kitchen agent" }),
@@ -10272,11 +10443,14 @@ describe("printers-screen discovery and add edges", () => {
     await flush(el);
     await openDiscovery(el);
     await flush(el);
-    expect(
-      text(el, "[data-test=new-printer-modal] [data-test=printer-refresh-error] p.error"),
-    ).toBe(`${t("printers.refresh_failed")} ${codeMessage("connection.failed")}`);
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(1);
-    expect(q(el, "[data-test=new-printer-modal] [data-test=refresh-printer-lists]")).not.toBeNull();
+    const panel = q(
+      el,
+      "[data-test=new-printer-modal] [data-test=printer-refresh-error] [data-stage=unreachable]",
+    );
+    expect(panelWords(panel)).toBe(unreachable());
+    expect(timesShown(el, unreachable()!)).toBe(1);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    expect(panel!.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(q(el, "[data-test=discovered-table]")).toBeNull();
     expect(timesShown(el, t("printers.no_discovered"))).toBe(0);
     expect(timesShown(el, t("printers.scan_empty"))).toBe(0);
@@ -10284,11 +10458,12 @@ describe("printers-screen discovery and add edges", () => {
     vi.mocked(api.listDiscoveredPrinters).mockResolvedValue([]);
     api.liveData.refresh();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=discovered-table]")!.shadowRoot!.textContent).not.toContain(
-        codeMessage("connection.failed"),
+      expect(q(el, "[data-test=discovered-table]")!.shadowRoot!.textContent).toContain(
+        t("printers.no_discovered"),
       ),
     );
-    expect(timesShown(el, t("printers.refresh_failed"))).toBe(0);
+    expect(readPanels(el.shadowRoot!)).toEqual([]);
+    expect(timesShown(el, unreachable()!)).toBe(0);
   });
 
   it("ignores a listen re-read that fails after Add printer was closed", async () => {
@@ -10313,7 +10488,7 @@ describe("printers-screen discovery and add edges", () => {
       failRead({ code: "management_session.expired" });
       await flush(el);
 
-      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
     } finally {
       el.remove();
       vi.useRealTimers();
@@ -11786,7 +11961,7 @@ describe("printers-screen Bluetooth pairing", () => {
       await flush(el);
       fail({ code: "connection.failed" });
       await flush(el);
-      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
       await vi.advanceTimersByTimeAsync(SCAN_POLL_MS * 3);
       expect(passive).toHaveBeenCalledTimes(reads + 1);
     } finally {
@@ -14269,7 +14444,7 @@ describe("Deleting a printer", () => {
         }
 
         if (outcome === "failed") {
-          expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+          expect(readPanels(el.shadowRoot!)).toEqual([]);
           discover.mockResolvedValue(failed(command.id));
           await vi.advanceTimersByTimeAsync(3000);
         } else {
@@ -14299,7 +14474,8 @@ describe("Deleting a printer", () => {
     await flush(el);
 
     expect(dialogOf(el)?.open ?? false).toBe(false);
-    expect(q(el, "[data-test=printer-refresh-error]")).not.toBeNull();
+    expect(panelWords(tablePanel(el, "printers-table"))).toBe(tableUnreachable());
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
     expect(q(el, "[data-test=delete-printer-p1]")).toBeNull();
     expect(api.deletePrinter).toHaveBeenCalledTimes(1);
   });
@@ -17310,9 +17486,8 @@ describe("one table for every printer", () => {
     expect(listRefusal(el)).toBeNull();
   });
 
-  const refreshError = (el: PrintersScreen) =>
-    textOf(el, "[data-test=printer-refresh-error] p.error");
-  const listFailed = `${t("printers.refresh_failed", "es-ES")} ${codeMessage("connection.failed", "es-ES")}`;
+  const refreshError = (el: PrintersScreen) => panelWords(tablePanel(el, "printers-table"));
+  const listFailed = tableUnreachable();
 
   it("leaves a failed list refresh's message in place when a test page's read succeeds", async () => {
     const listPagePrinters = vi.fn().mockResolvedValue(PAGE_ROWS);
@@ -17785,9 +17960,9 @@ describe("an A4 printer's details", () => {
     await clickIn(el, "[data-test=save-printer-details]");
     await vi.waitFor(() => expect(listPagePrinters).toHaveBeenCalledTimes(reads + 1));
     await flush(el);
-    expect(detailText(el, "[data-test=printer-refresh-error] .error")).toBe(
-      `${t("printers.refresh_failed")} ${codeMessage("connection.failed")}`,
-    );
+    const panel = inDetails(el, "[data-test=printer-refresh-error] [data-stage=unreachable]");
+    expect(panelWords(panel)).toBe(unreachable());
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
     expect(nameField(el)).toBeNull();
   });
 });
@@ -18795,13 +18970,13 @@ it("chooses its default view after discovery fails and recovers without reloadin
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await vi.waitFor(() => expect(location.pathname).toBe("/printers/view/printers"));
   await vi.waitFor(() =>
-    expect(text(el, "[data-test=printer-refresh-error]")).toContain(
-      codeMessage("connection.failed"),
+    expect(panelWords(q(el, "[data-test=printer-refresh-error] [data-stage=unreachable]"))).toBe(
+      unreachable(),
     ),
   );
   vi.mocked(api.listDiscoveredPrinters).mockResolvedValue([]);
   liveData.invalidate([{ type: "printer_discovery" }]);
-  await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).toBeNull());
+  await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
   await flush(el);
   expect(api.listPrinters).toHaveBeenCalledOnce();
   expect(location.pathname).toBe("/printers/view/printers");

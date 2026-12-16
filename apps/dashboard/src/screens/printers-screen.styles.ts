@@ -143,6 +143,9 @@ export const printersScreenStyles = css`
   [data-test="join-panel"] > wt-button {
     margin-block-start: var(--wt-space-3);
   }
+  :not(.form-fields) > [data-test="printer-refresh-error"] {
+    margin-block-end: var(--wt-space-3);
+  }
   .error {
     color: var(--wt-color-danger);
     margin-top: var(--wt-space-3);

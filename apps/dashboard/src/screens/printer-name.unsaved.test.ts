@@ -2,11 +2,12 @@ import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, registerIcons, type WtModal } from "@waitron/ui";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DiscoveredPrinter } from "../api/printing-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { PrintersScreen } from "./printers-screen.js";
 
@@ -226,7 +227,7 @@ it("registration commits the submitted name before a refused refresh without ask
   expect(q(screen, "[data-test=edit-printer-modal]")).not.toBeNull();
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   expect(q(screen, "[data-test=printer-refresh-error]")?.textContent).toContain(
-    t("printers.refresh_failed"),
+    readStateCopy(currentLocale()).unreachable,
   );
 });
 it("newer delivered input stays dirty against registered name without repeating registration", async () => {

@@ -8,7 +8,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, readPanels } from "../widgets/test-helpers.js";
 import { PrintersScreen } from "./printers-screen.js";
 
 registerIcons(DASHBOARD_ICONS);
@@ -286,6 +286,7 @@ it("a failed read while calibration is open over the details window shows once, 
     .poll(() => q(screen, "[data-test=edit-printer-modal] [data-test=printer-refresh-error]"))
     .not.toBeNull();
   expect(screen.shadowRoot!.querySelectorAll("[data-test=printer-refresh-error]")).toHaveLength(1);
+  expect(readPanels(screen.shadowRoot!)).toHaveLength(1);
 });
 it("a refused calibration save preserves settings and warning", async () => {
   const { app, screen } = await mount({

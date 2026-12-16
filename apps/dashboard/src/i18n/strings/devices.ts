@@ -306,7 +306,7 @@ export const catalanDevices = {
   "payments.linked_reader_missing": "Aquest lector de targetes ja no està disponible.",
   "payments.reader_unpaired": "Desaparellat",
   "printers.list_title": "Impressores",
-  "printers.refresh_failed": "No s’han pogut actualitzar les dades de la impressora.",
+  "printers.refresh_failed": "No s’ha pogut carregar la informació de les impressores.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDevices = {

@@ -12,6 +12,7 @@ import {
   cancelDetailsEdit,
   cleanupWidgets,
   mountWidget,
+  readPanels,
   saveDetailsEdit,
 } from "../widgets/test-helpers.js";
 import { PrintersScreen } from "./printers-screen.js";
@@ -333,9 +334,8 @@ it("a save whose refresh fails shows the failed read and its retry inside the de
     .poll(() => q(screen, "[data-test=printer-details-body] [data-test=printer-refresh-error]"))
     .not.toBeNull();
   expect(screen.shadowRoot!.querySelectorAll("[data-test=printer-refresh-error]")).toHaveLength(1);
-  expect(
-    q(screen, "[data-test=printer-details-body] [data-test=refresh-printer-lists]"),
-  ).not.toBeNull();
+  expect(readPanels(screen.shadowRoot!)).toHaveLength(1);
+  expect(q(screen, "[data-test=printer-details-body] [data-first-read-retry]")).not.toBeNull();
 });
 
 it("a save whose refresh fails keeps both fields' newer input dirty", async () => {

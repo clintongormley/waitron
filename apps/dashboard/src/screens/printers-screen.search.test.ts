@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor, type WtInput } from "@waitron/ui";
+import type { PrintJobRow } from "../api/printing-api.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { galicianPrinters } from "../i18n/strings/printers-gl.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, readPanels } from "../widgets/test-helpers.js";
 import {
   kitchenAgent,
   mountPrinterApp,
@@ -22,6 +23,20 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await page.viewport(...viewport);
 });
+const queuedJob: PrintJobRow = {
+  id: "j1",
+  printerId: "p1",
+  printerName: "Kitchen",
+  status: "failed",
+  canResend: true,
+  attempts: 1,
+  lastError: "printer offline",
+  createdAt: "2026-12-05T11:00:00.000Z",
+  deliveredAt: null,
+  reprintRule: "own",
+  reprintPrinterIds: [],
+  stuck: false,
+};
 const path = (id: string, editor = "edit", step?: string) =>
   `/printers/view/printers/printer/${id}/editor/${editor}${step ? `/step/${step}` : ""}`;
 
@@ -250,14 +265,17 @@ it("keeps the agent address for Retry when its list read fails", async () => {
         : undefined,
   });
   const root = printerScreen(app).shadowRoot!;
-  const readError = () => root.querySelector<HTMLElement>("[data-test=printer-refresh-error]");
+  const readError = () =>
+    root
+      .querySelector("#agents-table")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-failed]");
   await expect.poll(readError).toBeTruthy();
   expect(root.querySelector(".error[role=alert]")).toBeNull();
   expect(location.pathname).toBe(target);
   expect(root.querySelector("[data-test=edit-agent-modal]")).toBeNull();
 
   unavailable = false;
-  await userEvent.click(readError()!.querySelector<HTMLElement>("wt-button")!);
+  await userEvent.click(readError()!.querySelector<HTMLElement>("[data-first-read-retry]")!);
   await expect
     .poll(() => root.querySelector<WtInput>("[data-test=edit-agent-name]")?.value)
     .toBe("Kitchen box");
@@ -289,7 +307,7 @@ async function mountAgentsWithFailingRefresh() {
       refuseRefresh = true;
       api.liveData.invalidate([{ type: "print_agents", id: "a1" }]);
       await api.liveData.refresh();
-      await expect.poll(() => root.querySelector("[data-test=printer-refresh-error]")).toBeTruthy();
+      await expect.poll(() => readPanels(root).length, { message: "the failed read" }).toBe(1);
     },
   };
 }
@@ -451,28 +469,52 @@ it.each(["printers", "queue"])(
   },
 );
 
-it("keeps the saved printer refusal and Retry when the print queue read fails", async () => {
-  const { app } = await mountPrinterApp({
-    path: "/printers/view/queue/printer/missing",
-    respond: (url) =>
-      url === "/management-api/print-jobs?moveOffers=1"
-        ? Promise.resolve(Response.json({ code: "connection.failed" }, { status: 503 }))
-        : undefined,
-  });
-  const root = printerScreen(app).shadowRoot!;
-  const refusal = () =>
-    root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      'wt-banner[variant="floating-dismissible"]',
-    );
-  await expect.poll(() => refusal()?.message).toBe("This printer is no longer available.");
-  await expect.element(page.getByRole("button", { name: "Refresh lists" })).toBeVisible();
-  expect(getComputedStyle(refusal()!).position).toBe("absolute");
-  const failedRead = root.querySelector('[data-test="printer-refresh-error"] .error')!;
-  expect(refusal()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    failedRead.getBoundingClientRect().bottom,
-  );
-  expect(location.pathname).toBe("/printers/view/queue");
-});
+it.each([
+  { rows: "with no rows read", kept: false, width: 1280 },
+  { rows: "with rows kept", kept: true, width: 1280 },
+  { rows: "with rows kept on a phone", kept: true, width: 390 },
+])(
+  "keeps the saved printer refusal and Try again together when the print queue read fails, $rows",
+  async ({ kept, width }) => {
+    await page.viewport(width, 800);
+    let failing = !kept;
+    const { app, api } = await mountPrinterApp({
+      path: "/printers/view/queue/printer/missing",
+      respond: (url) =>
+        url === "/management-api/print-jobs?moveOffers=1"
+          ? Promise.resolve(
+              failing
+                ? Response.json({ code: "connection.failed" }, { status: 503 })
+                : Response.json({ jobs: [queuedJob], moveOffers: [] }),
+            )
+          : undefined,
+    });
+    const root = printerScreen(app).shadowRoot!;
+    const table = () => root.querySelector<HTMLElement>('[data-test="jobs-table"]');
+    const refusal = () =>
+      table()?.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[variant="floating-dismissible"]',
+      );
+    const panel = () =>
+      table()?.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]") ?? null;
+    await expect.poll(() => refusal()?.message).toBe("This printer is no longer available.");
+    if (kept) {
+      failing = true;
+      await api.liveData.refresh();
+    }
+    await expect.poll(panel).not.toBeNull();
+    expect(readPanels(root)).toHaveLength(1);
+    expect(refusal()?.message).toBe("This printer is no longer available.");
+    expect(table()!.shadowRoot!.querySelectorAll("tbody tr").length > 0).toBe(kept);
+    await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
+
+    const refused = refusal()!.shadowRoot!.querySelector(".bar.panel")!.getBoundingClientRect();
+    const failed = panel()!.getBoundingClientRect();
+    expect(refused.height).toBeGreaterThan(0);
+    expect(failed.top).toBeGreaterThanOrEqual(refused.bottom);
+    expect(location.pathname).toBe("/printers/view/queue");
+  },
+);
 
 it("the drawer guidance opens an operable Edit from Delete in printer details", async () => {
   const { app, fetchImpl } = await mountPrinterApp({
