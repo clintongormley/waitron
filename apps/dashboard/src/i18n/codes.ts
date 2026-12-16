@@ -2539,13 +2539,14 @@ export const CODE_MESSAGES: Readonly<
   "payment.credential_environment_mismatch": {
     en: "Those credentials are for a different environment (test vs live) than this venue",
     es: "Esas credenciales son de un entorno distinto (prueba o real) al de este local",
+    "gl-ES": "Esas credenciais non son do mesmo contorno (de probas ou real) ca este local.",
   },
   "payment.not_stuck": {
     en: "This payment is no longer stuck.",
     es: "Este cobro ya no está pendiente.",
     "ca-ES": "Aquest pagament ja no està pendent.",
     "ca-ES-valencia": "Este pagament ja no està pendent.",
-    "gl-ES": "Este pagamento xa non está bloqueado.",
+    "gl-ES": "Este pagamento xa non está pendente.",
   },
   "payment.hold_not_found": {
     en: "That payment is no longer held.",
@@ -2569,7 +2570,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Waitron no pot consultar el pagament pendent amb este proveïdor de targetes. La comanda continua bloquejada.",
     "gl-ES":
-      "Waitron non pode consultar un pagamento bloqueado con este provedor de pagamentos con tarxeta. O pedido segue bloqueado.",
+      "Waitron non pode consultar un pagamento pendente con este provedor de pagamentos con tarxeta. O pedido segue bloqueado.",
   },
   "payment.outcome_unknown": {
     en: "The card provider could not say what happened to this payment. The order stays locked.",

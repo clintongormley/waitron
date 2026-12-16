@@ -1716,6 +1716,7 @@ describe("refusals that name a way out the product already has", () => {
     ["es", "es-ES", /instal|soporte|encargad|gerente/i, "No vuelvas a cobrar la tarjeta."],
     ["ca-ES", "ca-ES", undefined, "No tornis a cobrar la targeta."],
     ["ca-ES-valencia", "ca-ES-valencia", undefined, "No tornes a cobrar la targeta."],
+    ["gl-ES", "gl-ES", undefined, "Non volvas cobrar na tarxeta."],
   ] as const)(
     "uses the payment check labels and warns against a second charge in %s",
     (lang, locale, elsewhere, noSecondCharge) => {
@@ -1729,7 +1730,7 @@ describe("refusals that name a way out the product already has", () => {
         expect(text, label).toContain(t(label, locale));
       }
       expect(text).toContain(noSecondCharge);
-      if (lang === "ca-ES" || lang === "ca-ES-valencia") {
+      if (lang === "ca-ES" || lang === "ca-ES-valencia" || lang === "gl-ES") {
         const messages = [
           alertMessage("payment.pending_outcome_unactionable", { paymentRef: "payment-1" }, lang),
           alertMessage("payment.reconcile_held", { count: 1 }, lang),

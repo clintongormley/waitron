@@ -19,7 +19,7 @@ export const galicianPaymentChecks = {
   "payments.refunds.provider": "Rexistro de SumUp",
   "payments.refunds.confirmed": "Coinciden o identificador e o importe da devolución",
   "payments.refunds.amount_agreement":
-    "O importe coincide, pero non se verificou a identidade da devolución",
+    "O importe coincide, pero non se verificou o identificador da devolución",
   "payments.refunds.amount": "Os importes das devolucións non coinciden",
   "payments.refunds.ambiguous": "Hai varias devolucións que poderían coincidir",
   "payments.refunds.missing_local": "Non hai ningunha devolución rexistrada que coincida",
@@ -88,7 +88,7 @@ export const galicianPaymentChecks = {
     "O provedor non puido confirmar esta repartición. Os cartos seguen retidos.",
   "payments.partial.retain": "Conserva nesta conta",
   "payments.partial.retain_instructions":
-    "Aplica {applied} a esta conta e deixa {tip} de propina. Despois, o persoal cobrará {outstanding}. Ao confirmar, Waitron consulta o provedor unha vez e rexistra a repartición. Non envía ningún cobro nin devolución.",
+    "Aplicaranse {applied} a esta conta e quedarán {tip} de propina. Despois, o persoal cobrará {outstanding}. Ao confirmar, Waitron consulta o provedor unha vez e rexistra a repartición. Non envía ningún cobro nin devolución.",
   "payments.partial.retained":
     "Rexistrouse na conta o importe restante. Cobra só o que queda por pagar.",
   "payments.partial.failed_link": "Este pagamento da conta xa fallou.",
@@ -126,7 +126,7 @@ export const galicianPaymentChecks = {
   "payments.held.load_failed": "Non se puideron cargar os pagamentos retidos.",
   "payments.abandoned.load_failed": "Non se puideron cargar as devolucións de pedidos abandonados.",
   "payments.bill.refresh": "Actualiza a lista",
-  "payments.held.heading": "Pagamentos retidos por liquidarse por outro importe",
+  "payments.held.heading": "Pagamentos retidos: liquidados por outro importe",
   "payments.held.intro": "Revisa estes pagamentos e rexistra como resolviches cada un.",
   "payments.held.amounts": "Cobráronse {amount} · {provider} liquidou {providerAmount}",
   "payments.held.record": "Rexistra o resultado",
@@ -162,12 +162,12 @@ export const galicianPaymentChecks = {
   "payments.bill.payment_ambiguous":
     "A resposta do provedor non aclara o resultado deste pagamento.",
   "payments.bill.payment_copied":
-    "Este servidor non ten ningún rexistro do provedor para este pagamento. A conta é anterior a un cambio de emerxencia ou a unha restauración, polo que é posible que se cobrase na tarxeta.",
+    "Este servidor non ten ningún rexistro do provedor para este pagamento. A conta é anterior a un traspaso de emerxencia ou a unha restauración, polo que é posible que se cobrase na tarxeta.",
   "payments.bill.refund_pending":
     "O provedor aínda non completou esta devolución. A conta segue bloqueada.",
   "payments.bill.refund_not_found":
     "O provedor non atopou esta devolución. Aínda non se coñece o resultado.",
-  "payments.bill.refund_ambiguous": "O provedor mostra máis dunha devolución posible.",
+  "payments.bill.refund_ambiguous": "O provedor amosa máis dunha devolución posible.",
   "payments.bill.refund_unreachable":
     "Waitron non puido contactar co provedor para consultar esta devolución. A conta segue bloqueada.",
   "payments.bill.check": "Comproba co provedor",
@@ -187,8 +187,8 @@ export const galicianPaymentChecks = {
   "payments.bill.failed_refund_option": "Non se fixo a devolución",
   "payments.bill.note": "Nota de confirmación do provedor",
   "payments.bill.pin": "PIN de responsable",
-  "payments.bill.show_manager_pin": "Mostra o PIN de responsable",
-  "payments.bill.hide_manager_pin": "Agocha o PIN de responsable",
+  "payments.bill.show_manager_pin": "Amosa o PIN de responsable",
+  "payments.bill.hide_manager_pin": "Oculta o PIN de responsable",
   "payments.bill.outcome_required": "Escolle o resultado que confirmou o provedor.",
   "payments.bill.note_required": "Escribe o que confirmou o provedor.",
   "payments.bill.pin_required": "Introduce o teu PIN de responsable.",

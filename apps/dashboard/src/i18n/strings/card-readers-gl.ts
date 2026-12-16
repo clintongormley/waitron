@@ -13,7 +13,7 @@ export const galicianCardReaders = {
   "payments.readers_empty_hint": "Preme «Engade un lector de tarxetas» para emparellar o primeiro.",
   "payments.connect_provider_title": "Conecta primeiro o teu provedor de pagamentos con tarxeta",
   "payments.connect_provider_body":
-    "Os lectores permiten cobrar con tarxeta na caixa. Conecta a túa conta de SumUp ou Stripe e volve aquí para engadir os lectores.",
+    "Os lectores permiten cobrar con tarxeta no punto de venda. Conecta a túa conta de SumUp ou Stripe e volve aquí para engadir os lectores.",
   "payments.connect_provider": "Conecta un provedor de pagamentos con tarxeta",
   "payments.reader_retained":
     "Eliminado ou desactivado. Ao engadilo, recupéranse o nome e a opción de impresión do xustificante.",
@@ -42,8 +42,8 @@ export const galicianCardReaders = {
   "payments.delete_kept_at_provider":
     "{provider} non está conectado e o lector segue rexistrado en {provider}.",
   "payments.delete_stays_at_provider": "O lector segue rexistrado en {provider}.",
-  "payments.delete_device_reader": "Escolleuse en {count} dispositivos: {names}",
-  "payments.delete_device_reader_one": "Escolleuse nun dispositivo: {names}",
+  "payments.delete_device_reader": "Escollido en {count} dispositivos: {names}",
+  "payments.delete_device_reader_one": "Escollido nun dispositivo: {names}",
   "payments.delete_device_default": "Predeterminado en {count} dispositivos: {names}",
   "payments.delete_device_default_one": "Predeterminado nun dispositivo: {names}",
   "payments.delete_profile_reader": "En {count} perfís: {names}",
@@ -74,7 +74,7 @@ export const galicianCardReaders = {
   "payments.reader_col_name": "Nome",
   "payments.prints_own_slip": "Imprime o seu xustificante",
   "payments.prints_own_slip_hint":
-    "O lector imprime o xustificante do pagamento con tarxeta e a caixa non o imprime.",
+    "O lector imprime o xustificante do pagamento con tarxeta e o punto de venda non o imprime.",
   "payments.reader_col_provider": "Provedor",
   "payments.reader_col_used_by": "Quen o usa",
   "payments.reader_used_by_none": "Ninguén",
@@ -94,7 +94,7 @@ export const galicianCardReaders = {
   "payments.reader_holder": "Lévao",
   "other_card_machines.heading": "Outros datáfonos",
   "other_card_machines.intro":
-    "Datáfonos que non se conectan a Waitron. O persoal rexistra os pagamentos á man na caixa.",
+    "Datáfonos que non se conectan a Waitron. O persoal rexistra os pagamentos á man no punto de venda.",
   "other_card_machines.load_failed": "Non se puideron cargar os outros datáfonos.",
   "other_card_machines.empty": "Aínda non hai outros datáfonos.",
   "other_card_machines.new_machine": "Novo datáfono",

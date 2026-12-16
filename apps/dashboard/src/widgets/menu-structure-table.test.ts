@@ -427,6 +427,10 @@ it.each([false, true])(
       const available =
         input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       expect(available).toBeGreaterThanOrEqual(canvas.measureText(input.placeholder).width);
+      for (const locale of ["es-ES", "gl-ES", "ca-ES", "ca-ES-valencia"] as const) {
+        const prompt = t("menu_prices.clash_placeholder", locale);
+        expect(available, prompt).toBeGreaterThanOrEqual(canvas.measureText(prompt).width);
+      }
       const name = row(el, key)!.querySelector('[part~="structure-product-name"]')!;
       const range = document.createRange();
       range.selectNodeContents(name);
