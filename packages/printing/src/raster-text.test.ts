@@ -3,6 +3,7 @@ import { GLYPHS } from "./glyphs.js";
 import { SETTING_WIDTHS, gridForWidth, textGrid } from "./layout.js";
 import {
   TEXT_BAND_HEIGHT,
+  collectionNumberRaster,
   drawRuleBand,
   drawTextBand,
   readRasterText,
@@ -68,6 +69,16 @@ describe("drawTextBand", () => {
 });
 
 describe("readRasterText", () => {
+  it.each([1, 42])(
+    "reads centred collection number %i only when every enlarged dot matches",
+    (number) => {
+      const { heightDots, bits } = collectionNumberRaster(number, 512);
+      expect(readRasterText(512, heightDots, bits)).toBe(String(number));
+      bits[0]! ^= 1;
+      expect(readRasterText(512, heightDots, bits)).toBeUndefined();
+    },
+  );
+
   const read = (text: string, widthDots: number, align?: "left" | "center" | "right") =>
     readRasterText(widthDots, TEXT_BAND_HEIGHT, drawTextBand(text, gridForWidth(widthDots), align));
 

@@ -292,6 +292,36 @@ describe("runAgentOnce (pull → push → report)", () => {
     });
   });
 
+  it.each([60_000, -1])(
+    "lets a drawer and another document pass a collection slip until release at %i ms",
+    async (offset) => {
+      await setup();
+      const agent = await seedAgent();
+      vi.useFakeTimers({ toFake: ["Date"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      await withTransaction(suite.db, async (tx) => {
+        const printer = await seedPrinter(tx);
+        const bytes = new Uint8Array([3]);
+        const start = Date.now();
+        const slip = await enqueuePrintJob(tx, printer, bytes, "collection_ticket", {
+          nextAttemptAt: new Date(start + 60_000).toISOString(),
+        });
+        const drawer = await enqueuePrintJob(tx, printer, bytes, null, { kind: "drawer" });
+        const other = await enqueuePrintJob(tx, printer, bytes, null);
+        const claim = async () =>
+          (await claimPrintJobs(tx, agent, { visibleKeys: [] })).map((j) => j.id);
+        expect(await claim()).toEqual([drawer.jobId]);
+        expect(await claim()).toEqual([other.jobId]);
+        vi.setSystemTime(start + 59_999);
+        expect(await claim()).toEqual([]);
+        vi.setSystemTime(start + offset);
+        expect(await claim()).toEqual([slip.jobId]);
+      });
+    },
+  );
+
   // `claimed_at` is a text column, so a stamp in any spelling other than the cutoff's sorts against
   // it as plain characters: a `datetime('now')` stamp ('2026-09-22 08:00:00') sorts BEFORE a
   // same-day 'T'-separated cutoff, and a job claimed a moment ago would be reprinted on the next

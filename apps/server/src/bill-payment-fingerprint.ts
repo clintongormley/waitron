@@ -15,6 +15,7 @@ export function retryShapeOf(req: BillPaymentRequest): Record<string, unknown> {
     expectedEdit: req.expectedEdit == null ? null : parseBillEditExpected(req.expectedEdit),
     guestCount: undefined,
     receiptLanguage: undefined,
+    noReceiptRequest: undefined,
     invoiceEmailAvailable: undefined,
     invoiceEmailUnreadable: undefined,
     amount: scaled(req.amount),

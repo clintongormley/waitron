@@ -38,12 +38,37 @@ export function drawTextBand(
   align: Alignment = "left",
   style: TextStyle = {},
 ): Uint8Array {
+  return drawScaledBand(text, grid, align, style, style.double === true ? 2 : 1);
+}
+
+function numberGrid(widthDots: number, digits: number, scale: number): TextGrid {
+  const columns = digits * scale;
+  return { widthDots, columns, offsetDots: Math.floor((widthDots - columns * GLYPH_WIDTH) / 2) };
+}
+
+export function collectionNumberRaster(orderNumber: number, widthDots: number) {
+  const digits = String(orderNumber);
+  const scale = Math.min(8, Math.floor(widthDots / (GLYPH_WIDTH * digits.length)));
+  const grid = numberGrid(widthDots, digits.length, scale);
+  return {
+    widthDots,
+    heightDots: TEXT_BAND_HEIGHT * scale,
+    bits: drawScaledBand(digits, grid, "left", { bold: true }, scale),
+  };
+}
+
+function drawScaledBand(
+  text: string,
+  grid: TextGrid,
+  align: Alignment,
+  style: TextStyle,
+  scale: number,
+): Uint8Array {
   if (grid.widthDots % 8 !== 0) {
     throw new RangeError(
       `a text band's width must be a whole number of bytes, got ${grid.widthDots}`,
     );
   }
-  const scale = style.double === true ? 2 : 1;
   const height = TEXT_BAND_HEIGHT * scale;
   const cells = Math.floor(grid.columns / scale);
   const stride = grid.widthDots / 8;
@@ -135,11 +160,9 @@ function inkBetween(data: Uint8Array, row: number, from: number, to: number): bo
 }
 
 /**
- * The text of a band drawn by {@link drawTextBand}, read on the grid {@link gridForWidth} gives for
- * its width: one character a cell, a blank cell a space, trailing spaces dropped. Undefined when the
- * band is not one line tall (regular, bold or double), a double one's width is not whole bytes,
- * its bytes do not fill it exactly, or it has ink that is not a glyph in a grid cell — a QR code or
- * a ruler. A {@link drawRuleBand} band reads as a dash in every cell.
+ * Ordinary lines use the printer's text grid and retain leading spaces. Enlarged collection
+ * numbers use a centred grid and return just the digits. A rule reads as a row of dashes.
+ * Return undefined for an unrecognised image so a preview can keep it as a picture.
  */
 export function readRasterText(
   widthDots: number,
@@ -154,8 +177,19 @@ export function readRasterText(
     }
     return readLine(widthDots, stride, data);
   }
-  if (heightDots === TEXT_BAND_HEIGHT * 2 && widthDots % 8 === 0) {
-    return readDoubleLine(widthDots, stride, data);
+  const scale = heightDots / TEXT_BAND_HEIGHT;
+  if (scale === 2 && widthDots % 8 === 0) {
+    const line = readScaledLine(gridForWidth(widthDots), stride, data, scale);
+    if (line !== undefined) return line;
+  }
+  if (Number.isInteger(scale) && scale >= 2 && scale <= 8 && widthDots % 8 === 0) {
+    const cells = Math.floor(widthDots / (GLYPH_WIDTH * scale));
+    // A centred number starts on one of two grids, depending on whether its length is even or odd.
+    for (const count of [cells, cells - 1]) {
+      if (count < 1) break;
+      const line = readScaledLine(numberGrid(widthDots, count, scale), stride, data, scale);
+      if (line !== undefined && /^ *[0-9]+$/.test(line)) return line.trimStart();
+    }
   }
   return undefined;
 }
@@ -202,23 +236,27 @@ function readLine(widthDots: number, stride: number, data: Uint8Array): string |
 }
 
 /**
- * Reads one dot of every 2×2 block, then redraws what it read and accepts it only when the redraw
- * matches byte for byte, so a picture that merely resembles doubled text is not read as text.
+ * Reads one dot of each enlarged block, then redraws what it read and accepts it only when the redraw
+ * matches byte for byte, so a picture that merely resembles enlarged text is not read as text.
  */
-function readDoubleLine(widthDots: number, stride: number, data: Uint8Array): string | undefined {
-  const grid = gridForWidth(widthDots);
-  const cells = Math.floor(grid.columns / 2);
+function readScaledLine(
+  grid: TextGrid,
+  stride: number,
+  data: Uint8Array,
+  scale: number,
+): string | undefined {
+  const cells = Math.floor(grid.columns / scale);
   const rows: number[] = new Array<number>(TEXT_BAND_HEIGHT);
   let text = "";
   let bold = false;
   for (let cell = 0; cell < cells; cell++) {
-    const left = grid.offsetDots + cell * GLYPH_WIDTH * 2;
+    const left = grid.offsetDots + cell * GLYPH_WIDTH * scale;
     let ink = 0;
     for (let y = 0; y < TEXT_BAND_HEIGHT; y++) {
       let bits = 0;
       for (let dx = 0; dx < GLYPH_WIDTH; dx++) {
-        const x = left + dx * 2;
-        if (data[y * 2 * stride + (x >> 3)]! & (0x80 >> (x & 7))) bits |= 0x800 >> dx;
+        const x = left + dx * scale;
+        if (data[y * scale * stride + (x >> 3)]! & (0x80 >> (x & 7))) bits |= 0x800 >> dx;
       }
       rows[y] = bits;
       ink |= bits;
@@ -233,6 +271,6 @@ function readDoubleLine(widthDots: number, stride: number, data: Uint8Array): st
     bold ||= found.bold;
   }
   const read = text.trimEnd();
-  const redrawn = drawTextBand(read, grid, "left", { double: true, bold });
+  const redrawn = drawScaledBand(read, grid, "left", { bold }, scale);
   return redrawn.every((byte, i) => byte === data[i]) ? read : undefined;
 }

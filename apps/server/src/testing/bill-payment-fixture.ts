@@ -119,13 +119,14 @@ export async function takeReaderPaymentWithRecovery(
   return reader(
     {
       ...deps,
-      settleCapturedReplay: async (tx, paymentId, now, guestCount) => {
+      settleCapturedReplay: async (tx, paymentId, now, guestCount, waitForReceipt) => {
         const result = await settleFromProviderRow(
           tx,
           { ...deps, cfg },
           paymentId,
           now,
           guestCount,
+          waitForReceipt,
         );
         return result.settled === "received" ? result.invoice : null;
       },
@@ -171,7 +172,10 @@ export async function payCounterBasket(
   operator: Parameters<typeof take>[4],
   id: string,
   basket: CounterPaymentBasket,
-  payment: Pick<Request, "method" | "entry" | "externalRef" | "tendered" | "addedTip">,
+  payment: Pick<
+    Request,
+    "method" | "entry" | "externalRef" | "tendered" | "addedTip" | "noReceiptRequest"
+  >,
   submissionId: string,
 ) {
   const result = await take(

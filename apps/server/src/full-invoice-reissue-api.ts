@@ -14,6 +14,7 @@ import {
 import { prepareIssueClock } from "@waitron/fiscal";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
+import { releaseCollectionNumber } from "./joined-receipt.js";
 import { asObject } from "./bill-payments-api.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { reissueCreditRequestKey, reissueRequestKey } from "./corrective-delivery.js";
@@ -145,6 +146,9 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
           invoiceLocales: receipt!.invoiceLocales,
           operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, id),
         });
+        await optionalDocument(tx, "releaseCollectionNumber", id, () =>
+          releaseCollectionNumber(tx, id),
+        );
         const sent = await deliver(tx, deps, cfg, session.personId, {
           creditSaleId,
           invoiceSaleId,

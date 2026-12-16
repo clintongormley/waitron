@@ -2791,8 +2791,10 @@ describe("till-app: Print the bill on a device that may not print receipts", () 
   it.each(devices)(
     "offers no Print the bill for a bill that needs paper on a %s, and sends nothing if asked",
     async (_device, device) => {
-      const { el, endMeal } = await openBill(device, noReceipts);
+      const setReceiptCapability = vi.fn<(source: () => boolean) => void>();
+      const { el, endMeal } = await openBill({ ...device, setReceiptCapability }, noReceipts);
 
+      expect(setReceiptCapability.mock.lastCall?.[0]()).toBe(false);
       expect(printInMenu(el)).toBeNull();
       await printBill(el);
 

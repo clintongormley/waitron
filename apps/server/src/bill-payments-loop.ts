@@ -55,6 +55,7 @@ export async function settleFromProviderRow(
   billPaymentId: string,
   now: Date,
   guestCount?: GuestCountChoice,
+  waitForReceipt = false,
 ): Promise<SettledFromRow> {
   await requireEconomicWrite(tx, deps.cfg, deps.admission);
   const [payment] = await tx.select().from(billPayments).where(eq(billPayments.id, billPaymentId));
@@ -100,7 +101,7 @@ export async function settleFromProviderRow(
     deps.cfg,
     billPaymentId,
     provided.settledAt === null ? now : new Date(provided.settledAt),
-    { guestCount, datedByLatestAcceptance: true },
+    { guestCount, datedByLatestAcceptance: true, waitForReceipt },
   );
   return { settled: "received", invoice: done.invoice };
 }

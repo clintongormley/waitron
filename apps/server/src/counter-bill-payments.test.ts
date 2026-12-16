@@ -1,4 +1,4 @@
-import { departments } from "@waitron/db";
+import { departments, floorZones, printJobs } from "@waitron/db";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -30,6 +30,92 @@ const suite = useVenueDb({
 });
 
 describe("Counter payments through the bill window", () => {
+  async function numberedOrder(quantity: string) {
+    const venue = await provisionBillVenue(suite.db);
+    await suite.db
+      .update(floorZones)
+      .set({ orderStart: "counter", paidWhen: "prepay", collectionNumber: "numbered" })
+      .where(eq(floorZones.id, venue.zoneId));
+    const id = randomUUID();
+    await parkOrder({ db: suite.db }, venue.cfg, {
+      id,
+      lines: [{ menuItemId: venue.offerFor("Red wine bottle"), quantity }],
+      zoneId: venue.zoneId,
+      operatorId: venue.operatorId,
+    });
+    return { venue, id };
+  }
+
+  it("keeps the number ready when a till retries an item payment with printing enabled", async () => {
+    const { venue, id } = await numberedOrder("2");
+    const [line] = await suite.db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    const body = {
+      submissionId: randomUUID(),
+      picks: [{ lineId: line!.id, quantity: "1" }],
+      method: "cash",
+      expectedEdits: [await withTransaction(venue.db, (tx) => readBillEditState(tx, id))],
+      tendered: "30.00",
+      applied: "30.00",
+      tip: "0.00",
+    };
+    for (const noReceiptRequest of [true, false]) {
+      const paid = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${id}/item-payments`,
+        { ...body, noReceiptRequest },
+      );
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    }
+    const slips = await suite.db
+      .select({ due: printJobs.nextAttemptAt })
+      .from(printJobs)
+      .where(eq(printJobs.printoutKind, "collection_ticket"));
+    expect(slips).toEqual([{ due: null }]);
+  });
+
+  it.each(["print", "no paper", "captured replay", "captured replay without paper"])(
+    "finishes a partly paid numbered order at the reader (%s)",
+    async (scenario) => {
+      const noReceiptRequest =
+        scenario === "no paper" || scenario === "captured replay without paper";
+      const { venue, id } = await numberedOrder("1");
+      const url = `/api/working-orders/${id}/payments`;
+      const part = async (amount: string, reader: boolean) => ({
+        submissionId: randomUUID(),
+        ...(reader ? { kind: "share", shareOf: 1 } : { kind: "contribution", amount }),
+        applied: amount,
+        tip: "0.00",
+        expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, id)),
+        ...(reader
+          ? { method: "card", entry: "reader", noReceiptRequest }
+          : { method: "cash", tendered: amount }),
+      });
+      expect(
+        (await send(venue.app, venue.cookie, "POST", url, await part("10.00", false))).status,
+      ).toBe(200);
+      const last = await part("20.00", true);
+      if (scenario.startsWith("captured replay")) {
+        venue.card.crashNextCollect("captured");
+        expect((await send(venue.app, venue.cookie, "POST", url, last)).status).toBe(500);
+      }
+      for (const body of [last, { ...last, noReceiptRequest: !noReceiptRequest }]) {
+        const answer = await send(venue.app, venue.cookie, "POST", url, body);
+        expect(answer.json).toMatchObject({ invoice: { total: "30.00" } });
+      }
+      const slips = await suite.db
+        .select()
+        .from(printJobs)
+        .where(eq(printJobs.printoutKind, "collection_ticket"));
+      expect(slips).toHaveLength(1);
+      expect(slips[0]!.nextAttemptAt === null).toBe(noReceiptRequest);
+    },
+  );
+
   it.each([false, true])(
     "takes the first part and settles one EUR30 invoice (placed=%s)",
     async (placed) => {
@@ -207,6 +293,10 @@ describe("Counter full invoice through the bill window", () => {
     "issues one %s sale on the last part, with the emailed original an F1 chose before payment",
     async (invoiceType) => {
       const venue = await provisionBillVenue(suite.db);
+      await suite.db
+        .update(floorZones)
+        .set({ orderStart: "counter", paidWhen: "prepay", collectionNumber: "numbered" })
+        .where(eq(floorZones.id, venue.zoneId));
       await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
       await suite.db
         .update(departments)
@@ -294,6 +384,11 @@ describe("Counter full invoice through the bill window", () => {
         status: 200,
         json: { balance: { outstanding: "0.00" }, invoice: { total: "30.00" } },
       });
+      const slips = await suite.db
+        .select({ due: printJobs.nextAttemptAt })
+        .from(printJobs)
+        .where(eq(printJobs.printoutKind, "collection_ticket"));
+      expect(slips).toEqual([{ due: invoiceType === "F1" ? null : expect.any(String) }]);
       const sold = await suite.db
         .select({
           id: sales.id,

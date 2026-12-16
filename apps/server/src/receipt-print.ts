@@ -29,8 +29,14 @@ import {
 import type { EscSetting } from "@waitron/printing";
 import { profileAllows, readPrinterEquipment, readPrinterRoles } from "@waitron/layouts";
 import type { PrinterEquipment, ProfilePrinterRole } from "@waitron/layouts";
-import { readKitchenLanguage } from "./kitchen-language.js";
-import type { PrintJobDocument } from "./print-job-document.js";
+import {
+  queueCollectionNumber,
+  hasOriginalReceiptJob,
+  collectionInput,
+  withCollectionNumber,
+  joinCollectionNumber,
+  releaseCollectionNumber,
+} from "./joined-receipt.js";
 import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
 import { readReceiptLanguage } from "@waitron/menu";
@@ -376,6 +382,7 @@ export async function enqueueSaleReceipt(
   saleId: string,
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
   collectionTicket: "always" | "while-preparing" = "always",
+  waitForReceipt = false,
 ): Promise<void> {
   await optionalDocument(tx, "enqueueSaleReceipt", saleId, async () => {
     const [sale] = await tx
@@ -388,7 +395,14 @@ export async function enqueueSaleReceipt(
         context?.serviceMode === "prepay" &&
         (collectionTicket === "always" || (await stillPreparing(tx, sale.workingOrderId)))
       ) {
-        await enqueueCollectionTicket(tx, cfg, context.zoneId, ticket.orderNumber, printers);
+        await enqueueCollectionTicket(
+          tx,
+          cfg,
+          context.zoneId,
+          ticket.orderNumber,
+          printers,
+          waitForReceipt && !printsAsFullInvoice(ticket.invoiceType) ? saleId : undefined,
+        );
       }
     }
     await reserveStagedInvoiceDelivery(tx, saleId);
@@ -407,16 +421,13 @@ export async function enqueueCollectionTicket(
   zoneId: string,
   orderNumber: number,
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
+  joinSale?: string,
 ): Promise<void> {
   const policy = await VENUE_SERVICE.resolveSalePolicy(tx, zoneId);
   if (policy.collectionNumber !== "numbered") return;
   const printer = await printers("receipt");
   if (printer === undefined) return;
-  const language = await readKitchenLanguage(tx);
-  const input = { orderNumber, language };
-  const reprintDocument: PrintJobDocument = { version: 1, builder: "collection_ticket", input };
-  const bytes = formatOrderNumberSlip(input, printer);
-  await enqueuePrintJob(tx, printer.id, bytes, "collection_ticket", { reprintDocument });
+  await queueCollectionNumber(tx, printer, orderNumber, joinSale);
 }
 
 export async function enqueueReceiptReprint(
@@ -740,15 +751,6 @@ export async function confirmReceiptHandover(
   return readOriginalReceiptPrint(tx, saleId);
 }
 
-async function hasOriginalReceiptJob(tx: Transaction, saleId: string): Promise<boolean> {
-  const [original] = await tx
-    .select({ id: printJobs.id })
-    .from(printJobs)
-    .where(and(eq(printJobs.saleId, saleId), eq(printJobs.receiptCopy, false)))
-    .limit(1);
-  return original !== undefined;
-}
-
 const waitingOriginal = and(
   eq(printJobs.kind, "document"),
   eq(printJobs.receiptCopy, false),
@@ -779,6 +781,8 @@ export async function refreshWaitingOriginals(
       id: printJobs.id,
       saleId: sales.id,
       pageLanguage: printJobs.pageLanguage,
+      printerId: printJobs.printerId,
+      document: printJobs.reprintDocument,
       ...receiptRollColumns,
     })
     .from(sales)
@@ -799,20 +803,33 @@ export async function refreshWaitingOriginals(
       );
       await tx
         .update(printJobs)
-        .set({ payload })
+        .set({ payload: withCollectionNumber(job.document, job, payload) })
         .where(and(eq(printJobs.id, job.id), waitingOriginal));
       return true;
     });
-    if (laidOut === undefined)
+    if (laidOut === undefined) {
       await tx
         .update(printJobs)
         .set({
           status: "failed",
           attempts: MAX_DELIVERY_ATTEMPTS,
           lastError: RECEIPT_OUT_OF_DATE,
+          reprintDocument: null,
           nextAttemptAt: null,
         })
         .where(and(eq(printJobs.id, job.id), waitingOriginal));
+      const input = collectionInput(job.document);
+      if (input)
+        await optionalDocument(tx, "refreshWaitingOriginal", job.saleId, () =>
+          enqueuePrintJob(
+            tx,
+            job.printerId,
+            formatOrderNumberSlip(input, job),
+            "collection_ticket",
+            { reprintDocument: job.document, whileSwitchedOff: true },
+          ),
+        );
+    }
   }
 }
 
@@ -858,6 +875,19 @@ export async function enqueueOriginalReceipt(
     printers,
     language,
   );
+  if (!printsAsFullInvoice(ticket.invoiceType)) {
+    if (resolved && !duplicate) {
+      const joined = await joinCollectionNumber(
+        tx,
+        saleId,
+        resolved.printer,
+        resolved.receiptBytes,
+        language,
+      );
+      if (joined) return { ...joined, receiptCopy: false };
+    }
+    await releaseCollectionNumber(tx, saleId);
+  }
   if (resolved === undefined) return "not_queued";
   const job = await enqueuePrintJob(tx, resolved.printer.id, resolved.receiptBytes, null, {
     saleId,

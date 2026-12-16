@@ -1,3 +1,4 @@
+import { releaseCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, lte, isNull, gt, ne, or, sql, type SQL } from "drizzle-orm";
@@ -170,6 +171,7 @@ export async function reserveInvoiceDelivery(
     })
     .returning();
   if (delivery!.medium === "email") {
+    if (!deliversAsFullInvoice(sale)) await releaseCollectionNumber(tx, saleId);
     await queueInvoiceEmail(tx, delivery!.id, new Date(delivery!.createdAt), 1);
   }
   return delivery!;

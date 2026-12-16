@@ -106,7 +106,9 @@ import {
 } from "./testing/bill-payment-fixture.js";
 import {
   DRAWER_KICK,
+  layOutSaleReceipt,
   enqueueReceiptReprint,
+  enqueueCollectionTicket,
   enqueueOriginalReceipt,
   enqueueSaleReceipt,
   resolveInvoicePrinter,
@@ -608,60 +610,96 @@ it("a counter order paid at collection records its flow but prints no collection
   expect(await drawerOpensFor()).toEqual([]);
 });
 
-it("prints a separate numbered collection ticket when a prepaid order is paid", async () => {
-  const { cfg, each, zoneId } = await setupVenue("prepay");
-  const printerId = await makePrinter();
-  await configureReceipt(cfg, { printerId });
-  await suite.db.execute(sql`
+it.each(["joined", "owed", "late", "clock rollback", "alone", "different printer"] as const)(
+  "numbered prepaid order: %s",
+  async (mode) => {
+    const { cfg, each, zoneId } = await setupVenue("prepay");
+    const printerId = await makePrinter();
+    await configureReceipt(cfg, { printerId });
+    await suite.db.execute(sql`
     update departments
     set paid_when = 'prepay', collection_number = 'numbered'
     where id = (select department_id from floor_zones where id = ${zoneId})
   `);
-  const id = randomUUID();
-  const { orderNumber } = await parkOrder({ db: suite.db }, cfg, {
-    id,
-    zoneId,
-    lines: [{ menuItemId: each.menuItemId, quantity: "1" }],
-  });
+    const id = randomUUID();
+    const { orderNumber } = await parkOrder({ db: suite.db }, cfg, {
+      id,
+      zoneId,
+      lines: [{ menuItemId: each.menuItemId, quantity: "1" }],
+    });
 
-  const operator = await counterOperator(cfg);
-  await payCounterBasket(
-    { ...deps(), admission: testTradingAdmission() },
-    cfg,
-    operator,
-    id,
-    { lines: [] },
-    { method: "cash", tendered: "2.00" },
-    id,
-  );
-  await printSaleReceipt(deps(), cfg, id, "original");
-
-  const jobs = (await printJobsFor()).filter((job) => job.printerId === printerId);
-  const papers = jobs.map((job) => decodeTicket(new Uint8Array(job.payload))).filter(Boolean);
-  expect(papers).toHaveLength(2);
-  const collection = papers.find((paper) => !paper.includes("TOTAL"))!;
-  await checkCollectionTicket(printerId, orderNumber);
-  expect(collection).toContain(String(orderNumber));
-  expect(collection).not.toContain("FACTURA");
-  expect(collection).not.toContain("TOTAL");
-  expect(await fiscalRecordCount()).toBe(1);
-  await payCounterBasket(
-    { ...deps(), admission: testTradingAdmission() },
-    cfg,
-    operator,
-    id,
-    { lines: [] },
-    { method: "cash", tendered: "2.00" },
-    id,
-  );
-  await printSaleReceipt(deps(), cfg, id, "original");
-  expect(
-    (await printJobsFor())
-      .filter((job) => job.printerId === printerId)
-      .map((job) => decodeTicket(new Uint8Array(job.payload)))
-      .filter(Boolean),
-  ).toHaveLength(2);
-});
+    const operator = await counterOperator(cfg);
+    const pay = () =>
+      payCounterBasket(
+        { ...deps(), admission: testTradingAdmission() },
+        cfg,
+        operator,
+        id,
+        { lines: [] },
+        { method: "cash" as const, tendered: "2.00", noReceiptRequest: mode === "alone" },
+        id,
+      );
+    await pay();
+    await checkCollectionTicket(printerId, orderNumber);
+    const documents = () => suite.db.select().from(printJobs).where(eq(printJobs.kind, "document"));
+    const [slip] = await documents();
+    expect(slip!.saleId).toBeNull();
+    const collection = decodeTicket(new Uint8Array(slip!.payload!));
+    expect(collection).toContain(String(orderNumber));
+    expect(collection).not.toContain("FACTURA");
+    expect(collection).not.toContain("TOTAL");
+    expect(await fiscalRecordCount()).toBe(1);
+    if (mode === "alone") {
+      expect(slip!.nextAttemptAt).toBeNull();
+      return;
+    }
+    expect(Date.parse(slip!.nextAttemptAt!)).toBeGreaterThan(Date.now() + 50_000);
+    if (mode === "late" || mode === "clock rollback")
+      await suite.db
+        .update(printJobs)
+        .set({
+          nextAttemptAt: new Date(Date.now() + (mode === "late" ? 0 : 120_000)).toISOString(),
+        })
+        .where(eq(printJobs.id, slip!.id));
+    if (mode === "different printer")
+      await configureReceipt(cfg, { printerId: await makePrinter({ transport: "network_tcp" }) });
+    await printSaleReceipt(deps(), cfg, id, mode === "owed" ? "owed" : "original");
+    await pay();
+    await printSaleReceipt(deps(), cfg, id, "original");
+    const jobs = await documents();
+    const joined = mode === "joined" || mode === "owed";
+    expect(jobs).toHaveLength(joined ? 1 : 2);
+    const first = jobs.find((job) => job.id === slip!.id)!;
+    if (!joined) {
+      expect(first.payload).toEqual(slip!.payload);
+      expect(first.saleId).toBeNull();
+      expect(Date.parse(first.nextAttemptAt ?? "1970-01-01")).toBeLessThanOrEqual(Date.now());
+      expect(jobs.some((j) => j.receiptCopy === false)).toBe(true);
+      return;
+    }
+    expect(first).toMatchObject({
+      saleId: slip!.id,
+      receiptCopy: false,
+      printoutKind: null,
+      nextAttemptAt: null,
+    });
+    const [printer] = await suite.db
+      .select({ ...receiptRollColumns })
+      .from(printers)
+      .where(and(isReceiptPrinter(), eq(printers.id, printerId)));
+    const ordinary = await withTransaction(suite.db, (tx) =>
+      layOutSaleReceipt(backend, tx, cfg, first.saleId!, false, printer!, null),
+    );
+    await withTransaction(suite.db, (tx) =>
+      enqueueCollectionTicket(tx, cfg, zoneId, orderNumber, undefined, first.saleId!),
+    );
+    expect(await documents()).toHaveLength(1);
+    const prefix = new Uint8Array(slip!.payload!);
+    prefix[prefix.length - 1] = 1;
+    expect(Buffer.from(first.payload!).equals(Buffer.concat([prefix, ordinary]))).toBe(true);
+    expect(opensDrawer(new Uint8Array(first.payload!))).toBe(false);
+  },
+);
 
 it("a prepaid cash sale reads the device's printers once for its collection ticket and drawer", async () => {
   const { cfg, each, zoneId } = await setupVenue("prepay");
@@ -3471,6 +3509,22 @@ describe("automatic F1 receipt delivery enrollment", () => {
     }
     expect(await suite.db.select().from(invoiceDeliveries)).toEqual([]);
     expect(await suite.db.select().from(printJobs)).toEqual([]);
+  });
+
+  it("queues a number immediately if the original already went to the printer", async () => {
+    const { cfg, saleId, zoneId, ticket } = await issued(true, false);
+    await withTransaction(suite.db, async (tx) => {
+      await tx.execute(sql`update departments set collection_number = 'numbered'
+        where id = (select department_id from floor_zones where id = ${zoneId})`);
+      await enqueueOriginalReceipt(tx, cfg, ticket, saleId);
+      await enqueueCollectionTicket(tx, cfg, zoneId, ticket.orderNumber, undefined, saleId);
+    });
+    const jobs = await suite.db.select().from(printJobs);
+    expect(jobs).toHaveLength(2);
+    expect(jobs).toContainEqual(expect.objectContaining({ saleId, receiptCopy: false }));
+    expect(jobs).toContainEqual(
+      expect.objectContaining({ printoutKind: "collection_ticket", nextAttemptAt: null }),
+    );
   });
 
   it("keeps a prepaid collection ticket separate from an emailed invoice", async () => {

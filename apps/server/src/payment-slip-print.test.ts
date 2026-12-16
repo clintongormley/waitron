@@ -1265,6 +1265,35 @@ describe("a payment after the ticket was issued", () => {
     return send(venue.app, venue.cookie, "POST", `/api/sales/${bill.id}/receipt/retry`, {});
   }
 
+  it("releases the number alone when the joined receipt cannot be refreshed", async () => {
+    const bill = await billPrintedByPrintTheBill();
+    const stale = await originalOf(bill.saleId);
+    await venue.db
+      .update(printJobs)
+      .set({
+        reprintDocument: {
+          version: 1,
+          builder: "collection_ticket",
+          input: { orderNumber: 4567, language: "en" },
+        },
+      })
+      .where(eq(printJobs.id, stale.id));
+    await payWhileLayoutFails(bill);
+    const [slip] = await venue.db
+      .select()
+      .from(printJobs)
+      .where(eq(printJobs.printoutKind, "collection_ticket"));
+    expect(slip).toMatchObject({
+      saleId: null,
+      status: "queued",
+      nextAttemptAt: null,
+      printerId: stale.printerId,
+    });
+    expect(decodeTicket(slip!.payload)).toContain("4567");
+    expect((await originalOf(bill.saleId)).reprintDocument).toBeNull();
+    await expectOutOfDate(stale);
+  });
+
   it("an original that cannot be laid out again never prints without a payment taken before it", async () => {
     const bill = await billPrintedByPrintTheBill();
     const stale = await originalOf(bill.saleId);

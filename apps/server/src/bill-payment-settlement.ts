@@ -191,6 +191,7 @@ async function receivedBefore(
   return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
 }
 type IssueOptions = {
+  waitForReceipt?: boolean;
   moneyMoved?: boolean;
   /** A card payment taken before a switch or restore was received here, so its money has moved:
    * a copied bill still awaiting staff's answer is issued all the same. Passed only where that
@@ -459,7 +460,15 @@ async function issueOrSettleWhenFullyPaid(
       justSettled: true,
     });
     if (!zero)
-      await enqueueSaleReceipt(tx, cfg, ticket, issued.saleId, options.printers, "while-preparing");
+      await enqueueSaleReceipt(
+        tx,
+        cfg,
+        ticket,
+        issued.saleId,
+        options.printers,
+        "while-preparing",
+        options.waitForReceipt,
+      );
     const invoice = (await wasReopened(tx, workingOrderId))
       ? await readBillTicket(deps.backend, tx, cfg, workingOrderId)
       : ticket;
@@ -562,7 +571,15 @@ async function issueOrSettleWhenFullyPaid(
 
   if (fiscal === undefined) {
     const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
-    await enqueueSaleReceipt(tx, cfg, ticket, saleId, options.printers);
+    await enqueueSaleReceipt(
+      tx,
+      cfg,
+      ticket,
+      saleId,
+      options.printers,
+      "always",
+      options.waitForReceipt,
+    );
     return { invoice: ticket, figures };
   }
   const ticket = {
@@ -602,7 +619,15 @@ async function issueOrSettleWhenFullyPaid(
     ...(zero ? {} : { payments: await readBillTenderLines(tx, saleId) }),
     ...receiptQr(deps.backend, fiscal.verificationUrl),
   };
-  await enqueueSaleReceipt(tx, cfg, ticket, saleId, options.printers);
+  await enqueueSaleReceipt(
+    tx,
+    cfg,
+    ticket,
+    saleId,
+    options.printers,
+    "always",
+    options.waitForReceipt,
+  );
   return { invoice: ticket, figures };
 }
 
@@ -702,6 +727,7 @@ export async function completeBillPayment(
   billPaymentId: string,
   receivedAt: Date,
   options: {
+    waitForReceipt?: boolean;
     attestation?: Attestation;
     guestCount?: GuestCountChoice;
     confirmedNet?: { applied: Decimal; tip: Decimal };
@@ -800,6 +826,7 @@ export async function completeBillPayment(
       guestCount,
       datedByLatestAcceptance,
       printers,
+      waitForReceipt: options.waitForReceipt,
       received: payment!.receivedAt!,
     },
   );

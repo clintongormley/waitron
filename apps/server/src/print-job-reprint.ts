@@ -1,3 +1,4 @@
+import { withCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
@@ -135,7 +136,10 @@ export async function reprintJobOn(
   const completedOriginal = isCompletedReceiptOriginal(job);
   const targetId = printerId ?? job.printerId;
   if (!completedOriginal && targetId === job.printerId) {
-    const payload = renderSavedPrintJobDocument(job.reprintDocument, found.printer);
+    const payload =
+      job.saleId === null
+        ? renderSavedPrintJobDocument(job.reprintDocument, found.printer)
+        : undefined;
     return resendInvoicePrintJob(
       tx,
       layOut,
@@ -171,7 +175,11 @@ export async function reprintJobOn(
     job.saleId === null
       ? (renderSavedPrintJobDocument(job.reprintDocument, target) ??
         (await centreStoredPrintout(tx, job, target)))
-      : await layOut(tx, job.saleId, job.receiptCopy === true, target, job.pageLanguage);
+      : withCollectionNumber(
+          job.reprintDocument,
+          target,
+          await layOut(tx, job.saleId, job.receiptCopy === true, target, job.pageLanguage),
+        );
   if (stuck) {
     if (!(await endMovedPrintJob(tx, jobId)))
       throw new AppError("print_job.not_resendable", { id: jobId });

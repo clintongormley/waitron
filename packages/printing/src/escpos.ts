@@ -167,14 +167,14 @@ export class EscBuilder {
     return this;
   }
 
-  /** Full cut, `GS V 0`, wherever the paper is: a ticket ends with {@link feedAndCut} instead. */
-  cut(): this {
-    this.push(GS, 0x56, 0x00);
+  /** Cut wherever the paper is: a ticket ends with {@link feedAndCut} instead. */
+  cut(mode: "full" | "partial" = "full"): this {
+    this.push(GS, 0x56, mode === "partial" ? 1 : 0);
     return this;
   }
 
-  feedAndCut(): this {
-    return this.feed(FEED_BEFORE_CUT).cut();
+  feedAndCut(mode: "full" | "partial" = "full"): this {
+    return this.feed(FEED_BEFORE_CUT).cut(mode);
   }
 
   /** Pulse the cash drawer: `ESC p 0 25 250` — connector pin 2, 50ms on, 500ms off (units of 2ms). */

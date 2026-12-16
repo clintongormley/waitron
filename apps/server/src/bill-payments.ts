@@ -400,7 +400,12 @@ async function closeZeroBillIn(
     cfg,
     workingOrderId,
     operator.personId,
-    { closeZero: true, pricedMeal: ZERO, guestCount: req.guestCount },
+    {
+      waitForReceipt: !req.noReceiptRequest,
+      closeZero: true,
+      pricedMeal: ZERO,
+      guestCount: req.guestCount,
+    },
   );
   if (invoice === null) {
     if (closedReopened) return closedBySettling(tx, deps, cfg, workingOrderId, reading.instant);
@@ -666,7 +671,7 @@ export async function beginBillPayment(
         cfg,
         workingOrderId,
         operator.personId,
-        { figures, guestCount: req.guestCount },
+        { waitForReceipt: !req.noReceiptRequest, figures, guestCount: req.guestCount },
       );
       if (invoice !== null) {
         return {
@@ -927,6 +932,7 @@ async function takeBillPaymentWithin(
     workingOrderId,
     operator.personId,
     {
+      waitForReceipt: !req.noReceiptRequest,
       figures: begun.figures,
       printers,
       guestCount: req.guestCount,

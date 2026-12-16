@@ -189,6 +189,11 @@ it("keeps feed and cut positions between text and graphic blocks", () => {
   ]);
 });
 
+it("shows the receipt after a partial cut", () => {
+  const result = previewPrintJob(esc(WIDE).line("42").cut("partial").line("Total").cut().bytes());
+  expect(result.blocks).toEqual([band("42"), { kind: "cut" }, band("Total"), { kind: "cut" }]);
+});
+
 it("renders native QR finder pixels with the requested dot size and quiet zone", () => {
   const result = previewPrintJob(esc().qr("A", { moduleSize: 2, ecLevel: "H" }).bytes());
   const block = result.blocks[0];

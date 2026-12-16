@@ -34,6 +34,12 @@ describe("esc() ESC/POS builder", () => {
     expect([...esc().feed(3).bytes()]).toEqual([0x1b, 0x64, 0x03]);
   });
 
+  it("feeds before the partial cut and still ends the next ticket with a full cut", () => {
+    expect([...esc().feedAndCut("partial").feedAndCut().bytes()]).toEqual([
+      0x1b, 0x64, 5, 0x1d, 0x56, 1, 0x1b, 0x64, 5, 0x1d, 0x56, 0,
+    ]);
+  });
+
   it("cut emits GS V 0 (full cut)", () => {
     expect([...esc().cut().bytes()]).toEqual([0x1d, 0x56, 0x00]);
   });

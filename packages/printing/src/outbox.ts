@@ -27,6 +27,7 @@ export async function enqueuePrintJob(
     tenderRefundId = null,
     pageLanguage = null,
     reprintDocument = null,
+    nextAttemptAt,
     whileSwitchedOff = false,
   }: {
     kind?: "document" | "drawer";
@@ -36,6 +37,7 @@ export async function enqueuePrintJob(
     tenderRefundId?: string | null;
     pageLanguage?: string | null;
     reprintDocument?: unknown;
+    nextAttemptAt?: string;
     whileSwitchedOff?: boolean;
   } = {},
 ): Promise<{ jobId: string }> {
@@ -48,6 +50,7 @@ export async function enqueuePrintJob(
     printoutKind,
     pageLanguage,
     reprintDocument,
+    nextAttemptAt,
     whileSwitchedOff,
   });
 }
@@ -84,6 +87,7 @@ async function insertPrintJob(
     pageLanguage = null,
     reprintDocument = null,
     createdAt,
+    nextAttemptAt,
     whileSwitchedOff = false,
   }: {
     id?: string;
@@ -96,6 +100,7 @@ async function insertPrintJob(
     pageLanguage?: string | null;
     reprintDocument?: unknown;
     createdAt?: string;
+    nextAttemptAt?: string;
     whileSwitchedOff?: boolean;
   },
 ): Promise<{ jobId: string }> {
@@ -129,6 +134,7 @@ async function insertPrintJob(
       pageLanguage,
       reprintDocument,
       createdAt,
+      nextAttemptAt,
     })
     .returning({ id: printJobs.id });
   return { jobId: job!.id };

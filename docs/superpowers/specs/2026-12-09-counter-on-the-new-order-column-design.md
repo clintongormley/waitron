@@ -322,21 +322,21 @@ Board 5.
   to be at the top, but i think it can go under the order number (we can treat it as two joined
   tickets)"). The two stay separate documents (`apps/server/src/receipt-print.ts`: "A collection number
   is a separate document, never a fiscal receipt").
-- **This is printing work, not only a different cut** (builder's check): today the slip is queued when
-  the payment completes (`apps/server/src/receipt-print.ts:385-387`) and the paper receipt is a later,
-  separate request from the till (`apps/till/src/till-app.ts:11341` to
-  `POST /api/sales/:id/receipt`), and the printing package has only a full cut
-  (`packages/printing/src/escpos.ts:170-177`). What the build must hold:
-  - the slip and the receipt go to the printer as **one job**, so no other till's job can come out
-    between them;
-  - a **partial cut** between them, added to the printing package; a printer that cannot cut
-    partially cuts fully (how that is known is the plan's choice);
+- **Joined printing (15 December 2026).** The watcher set a 60-second wait for the original
+  receipt request. When it arrives within that time for the same receipt printer, send both
+  documents as **one job** so another till’s ticket cannot come out between them. Full invoices
+  stay separate.
+  - The owner chose “Partial cut on every printer (Recommended)” on 15 December. Send the
+    partial-cut command between the tickets on every receipt printer. If the printer ignores
+    it, leave the tickets joined. Do not add a printer setting, model list or fallback cut.
   - **the number always prints**: if the receipt goes to an office (A4) printer, or no paper receipt
     is asked for, the slip prints alone on the receipt printer as today.
 - **The slip prints alone** where there is no paper receipt to join it to:
   - at **Send** on a paid-afterwards counter with numbered tickets (as today, when the order is
     placed); its receipt prints later, at payment, on its own;
   - when the receipt is **emailed** instead of printed.
+- **16 December 2026.** The owner found the printed number too small. Keep the small caption and
+  [enlarge the digits](../plans/2026-12-15-f-a1988-joined-receipt.md#number-size-on-16-december). This supersedes the size below.
 - The number slip's words and size are today's (`apps/server/src/order-number-slip.ts`, "Pedido" in
   Spanish).
 

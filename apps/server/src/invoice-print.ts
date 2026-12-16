@@ -1,3 +1,4 @@
+import { withCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, exists, inArray, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
@@ -62,7 +63,14 @@ async function laidOutAgain(
     .select({ ...receiptRollColumns })
     .from(printers)
     .where(and(isReceiptPrinter(), eq(printers.id, printerId)));
-  return { printerId, payload: await layOut(tx, saleId, receiptCopy, printer!, pageLanguage) };
+  return {
+    printerId,
+    payload: withCollectionNumber(
+      job.reprintDocument,
+      printer!,
+      await layOut(tx, saleId, receiptCopy, printer!, pageLanguage),
+    ),
+  };
 }
 
 export function emailBlockingOriginalReceipt(tx: Transaction, saleId: string | SQLWrapper) {

@@ -321,6 +321,7 @@ export async function moveItemsToNewBill(
 
 /** What Pay for items is asked: the items, the move's party read, and the payment the till showed. */
 export interface PayForItemsRequest {
+  noReceiptRequest?: boolean;
   submissionId: string;
   picks: ItemPick[];
   expectedPartyRevision?: number;
@@ -354,6 +355,7 @@ function retryPrintOf(req: PayForItemsRequest): string {
     itemPayment: {
       ...req,
       submissionId: undefined,
+      noReceiptRequest: undefined,
       picks: req.picks
         .map(({ lineId, quantity }) => ({
           lineId,
@@ -559,6 +561,7 @@ export async function payForItems(
   }
   const print = retryPrintOf(req);
   const payment = (expectedEdit: BillEditExpected | null): BillPaymentRequest => ({
+    ...(req.noReceiptRequest ? { noReceiptRequest: true } : {}),
     submissionId: req.submissionId,
     kind: "share",
     shareOf: 1,
