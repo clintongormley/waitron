@@ -159,6 +159,7 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { printersScreenStyles } from "./printers-screen.styles.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 import { pageSize, printerDetailsStyles, renderPrinterDetails } from "./printer-details-view.js";
@@ -297,6 +298,7 @@ export class PrintersScreen extends LitElement {
     ListRefusalActions.styles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     baseStyles,
     pageTitleStyles,
     holdNoticeStyles,
@@ -812,6 +814,12 @@ export class PrintersScreen extends LitElement {
   // Pairing is venue-wide; challenges stay cached because each request's numbers are fixed.
   @state() private pairing: PairingModeState | undefined;
   @state() private pendingJoins: JoinRequestRow[] = [];
+  /** Stays true while the list is read again, so a reload keeps the waiting agents drawn. */
+  @state() private joinsRead = false;
+  readonly #joinsLoading = new FirstListRead(
+    this,
+    () => this.addingAgent && !this.joinsRead && this.refreshErrorKey === null,
+  );
   @state() private openRequestId: string | null = null;
   @state() private challenges: Record<string, string[]> = {};
   @state() private numbersFailure: { error: unknown } | null = null;
@@ -1104,7 +1112,7 @@ export class PrintersScreen extends LitElement {
           this.pairing = pairing;
         }),
         this.#queries.watch("joinRequests", ["print_agent"], (pendingJoins) => {
-          this.pendingJoins = pendingJoins;
+          this.#setPendingJoins(pendingJoins);
         }),
       ]);
       if (!this.view) {
@@ -1167,7 +1175,12 @@ export class PrintersScreen extends LitElement {
       this.api.joinRequests("print_agent"),
     ]);
     this.pairing = pairing;
-    this.pendingJoins = pendingJoins;
+    this.#setPendingJoins(pendingJoins);
+  }
+
+  #setPendingJoins(requests: JoinRequestRow[]): void {
+    this.pendingJoins = requests;
+    this.joinsRead = true;
   }
 
   async #reloadAgents(): Promise<void> {
@@ -1215,7 +1228,7 @@ export class PrintersScreen extends LitElement {
       const api = this.api.background ?? this.api;
       const pending = await api.joinRequests("print_agent");
       if (epoch === this.#agentEpoch && this.addingAgent && this.isConnected)
-        this.pendingJoins = pending;
+        this.#setPendingJoins(pending);
     } catch (error) {
       if (epoch !== this.#agentEpoch) return;
       this.refreshErrorKey = codeOf(error);
@@ -2530,11 +2543,15 @@ export class PrintersScreen extends LitElement {
       <section data-test="join-panel">
         <h3 id="join-waiting-title" class="panel-title">${t("printers.join_waiting_title")}</h3>
         ${
-          this.pendingJoins.length === 0
-            ? html`<p class="empty" data-test="no-join-requests">${t("printers.join_none")}</p>`
-            : html`<ol class="pairing-requests" role="list" aria-labelledby="join-waiting-title">
-                ${this.pendingJoins.map((r) => this.#renderJoinRequest(r))}
-              </ol>`
+          !this.joinsRead
+            ? this.#joinsLoading.render("join-requests-loading")
+            : this.pendingJoins.length === 0
+              ? html`<div data-test="no-join-requests">
+                  ${emptyReadMessage(t("printers.join_none"))}
+                </div>`
+              : html`<ol class="pairing-requests" role="list" aria-labelledby="join-waiting-title">
+                  ${this.pendingJoins.map((r) => this.#renderJoinRequest(r))}
+                </ol>`
         }
         <wt-button
           data-test="scan-agents"

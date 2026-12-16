@@ -122,9 +122,6 @@ export const printersScreenStyles = css`
     display: grid;
     gap: var(--wt-space-3);
   }
-  .empty {
-    color: var(--wt-color-text-muted);
-  }
   .label {
     font-weight: var(--wt-font-weight-bold);
     color: var(--wt-color-text);
