@@ -9,6 +9,7 @@ import { optionalDocument } from "./optional-document.js";
 import { departureOwesReceipt } from "./owed-receipts.js";
 import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
+import { receiptVersionOf } from "./receipt-version.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -22,8 +23,8 @@ import "./errors.js";
 /**
  * Records a settled bill that a refund left owing (frame 8) as left unpaid for what it owes. Its
  * receipt is filed and settled already, so nothing is issued or filed, and its party may already be closed.
- * A receipt still owed, with no original queued, is delivered here, as the job that prints owed
- * receipts skips a bill left unpaid.
+ * A receipt still owed, with no original queued and no later version replacing it, is delivered
+ * here, as the job that prints owed receipts skips a bill left unpaid.
  */
 export async function leaveSettledUnpaid(
   tx: Transaction,
@@ -48,8 +49,13 @@ export async function leaveSettledUnpaid(
     .from(sales)
     .where(eq(sales.workingOrderId, req.billId));
   // Read before the departure is inserted, which ends what the sale owes.
-  const owesReceipt = await optionalDocument(tx, "enqueueDepartureReceipt", sale!.id, () =>
-    departureOwesReceipt(tx, sale!.id),
+  const owesReceipt = await optionalDocument(
+    tx,
+    "enqueueDepartureReceipt",
+    sale!.id,
+    async () =>
+      (await departureOwesReceipt(tx, sale!.id)) &&
+      (await receiptVersionOf(tx, req.billId, sale!.id)) === sale!.id,
   );
   // A failed read still delivers: an original is never queued twice.
   if (owesReceipt !== false)
