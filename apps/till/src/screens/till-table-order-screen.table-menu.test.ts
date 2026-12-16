@@ -1830,6 +1830,33 @@ describe("Table and bill actions", () => {
       expect(billItem(el, '[data-action="move-dishes"]')).not.toBeNull();
     });
 
+    it.each([
+      ["open", [], {}],
+      ["placed", [line], { receiptAvailable: true }],
+    ] as const)(
+      "a cancelled %s bill waiting for its refunds offers no Full invoice, Move dishes, Merge bills or Move this bill",
+      async (status, lines, over) => {
+        const waiting = partyBill("wo-2", 2, "0.00", {
+          total: "0.00",
+          overpaid: "6.00",
+          hasPayments: true,
+          status,
+          cancelled: true,
+          ...over,
+        });
+        const el = await mountScreen({
+          bills: [waiting, partyBill("wo-3", 3, "20.00")],
+          lines: [...lines],
+        });
+
+        const { items } = billActionsOf(el);
+        expect(items).toEqual(expect.arrayContaining(["New bill", "Name this bill"]));
+        for (const row of ["Full invoice", "Move dishes", "Merge bills", "Move this bill"])
+          expect(items).not.toContain(row);
+        expect(partyMenu(el).querySelector("[data-open-table-menu]")).not.toBeNull();
+      },
+    );
+
     it("an open bill holding no payment, beside one that does, still offers Move dishes but no Merge bills", async () => {
       const el = await mountScreen({
         bills: [

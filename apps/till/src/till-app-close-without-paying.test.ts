@@ -11,6 +11,7 @@ import type { TillCloseWithoutPaying } from "./widgets/close-without-paying-scre
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/payments-api.js";
+import type { BillRefunding } from "./state/till-app-types.js";
 import type { TillBillRefundDialog } from "./widgets/bill-refund-dialog.js";
 import {
   balanceOf,
@@ -148,6 +149,22 @@ function someoneEditedTheBill(): void {
 
 const toast = (el: TillApp) =>
   el.shadowRoot!.querySelector<WtToast & { message: string }>("wt-toast[data-submitted-toast]");
+
+function addWater(el: TillApp): void {
+  tableOrder(el).draftStore!.addProduct(
+    {
+      id: "water",
+      menuId: "cat-default",
+      menuItemId: "menu-item-water",
+      name: "Water",
+      pricingUnit: "each",
+      unitPrice: "1.50",
+      category: null,
+      allergens: null,
+    },
+    "1",
+  );
+}
 
 async function openClose(api = closeApi(), beforeOpen = () => {}) {
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -422,19 +439,7 @@ it("reads the bill again instead of sending when its edit state moved on since i
   const { el } = await openClose(api);
   await press(el);
   expect(approval(el)).not.toBeNull();
-  tableOrder(el).draftStore!.addProduct(
-    {
-      id: "water",
-      menuId: "cat-default",
-      menuItemId: "menu-item-water",
-      name: "Water",
-      pricingUnit: "each",
-      unitPrice: "1.50",
-      category: null,
-      allergens: null,
-    },
-    "1",
-  );
+  addWater(el);
   await expect.poll(() => vi.mocked(drafts.saveDraft).mock.calls.length).toBeGreaterThan(0);
   await flush(el, 6);
 
@@ -610,7 +615,7 @@ it("takes the order column on a wide till, the menu side dimmed", async () => {
   expect(screen(el)!.panelInset).toBe(inset);
 });
 
-describe("a bill with a receipt cancelled while it holds money", () => {
+describe("a bill cancelled while it holds money", () => {
   const receipt = {
     number: "T-7",
     issuedAt: "2026-12-13T20:00:00.000Z",
@@ -656,11 +661,19 @@ describe("a bill with a receipt cancelled while it holds money", () => {
       payments: [payment],
       ...over,
     });
+  /** The same balance on a bill with no receipt, which stays open while it waits. */
+  const unprinted = (balance: BillBalance): BillBalance => {
+    const open = { ...balance, status: "open" as const };
+    delete open.saleId;
+    return open;
+  };
   const chargedTwice = { ...cancelReason, id: "Charged twice", name: "Charged twice" };
   const refundDialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog");
   const inRefund = (el: TillApp, selector: string) =>
     refundDialog(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+  const refunding = (el: TillApp) =>
+    (el as unknown as { billRefunding: BillRefunding | null }).billRefunding;
   const refundsSent = (api: { refundBillPayment: unknown }) =>
     vi
       .mocked(api.refundBillPayment as (...args: unknown[]) => unknown)
@@ -752,6 +765,48 @@ describe("a bill with a receipt cancelled while it holds money", () => {
       ],
     });
 
+    it.each([
+      ["printed", heldView.receipt, both, oneLeft],
+      ["unprinted", null, unprinted(both), unprinted(oneLeft)],
+    ])(
+      "opens the %s bill's payments alone, and after Back from a payment's window a refund from them opens the next one's",
+      async (_, issued, balance, left) => {
+        const api = cancelApi(
+          { ...heldView, receipt: issued, paid: "30.00" },
+          balanceOf({ status: balance.status }),
+          balance,
+        );
+        const { el } = await openClose(api);
+        await press(el);
+        const paymentsAlone = () => {
+          expect(inDialog(el, "wt-dialog")).toHaveProperty("heading", t("bill_pay.payments"));
+          expect(inDialog(el, '[data-payment-refund="pay-1"]')).not.toBeNull();
+          expect(inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+          expect(text(inDialog(el, "wt-form-actions"))).toBe(t("bill_pay.close"));
+          expect(inDialog(el, "[data-refund-excess-guidance]")).toBeNull();
+        };
+        paymentsAlone();
+
+        inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+        await flush(el, 5);
+        emit(refundDialog(el)!, "bill-refund-close");
+        await flush(el, 5);
+        expect(refundDialog(el)).toBeNull();
+        paymentsAlone();
+
+        vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
+          refund: firstBack,
+          balance: left,
+        });
+        inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+        await flush(el, 5);
+        await giveBack(el);
+        await flush(el, 5);
+        expect(refundsSent(api)).toHaveLength(1);
+        expect(refundDialog(el)?.payment?.id).toBe("pay-2");
+      },
+    );
+
     async function cancelBoth(last: BillBalance = noneLeft) {
       const api = cancelApi({ ...heldView, paid: "30.00" }, balanceOf({ status: "placed" }), both);
       vi.mocked(api.refundBillPayment)
@@ -781,6 +836,35 @@ describe("a bill with a receipt cancelled while it holds money", () => {
       expect(refundDialog(el)).toBeNull();
     });
 
+    it("gives back both payments of a bill with no receipt, the first one's tip with it, until the bill ends", async () => {
+      const api = cancelApi(
+        { ...heldView, receipt: null, paid: "30.00" },
+        balanceOf(),
+        unprinted(both),
+      );
+      const ended = { ...unprinted(noneLeft), status: "abandoned" as const };
+      vi.mocked(api.refundBillPayment)
+        .mockResolvedValueOnce({ refund: firstBack, balance: unprinted(oneLeft) })
+        .mockResolvedValueOnce({ refund: secondBack, balance: ended });
+      const { el } = await openClose(api);
+      await press(el);
+      expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
+      inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+      await flush(el, 5);
+      expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+      await giveBack(el);
+      await flush(el, 5);
+      expect(refundDialog(el)?.payment?.id).toBe("pay-2");
+      await giveBack(el);
+      await flush(el, 5);
+
+      expect(refundsSent(api)).toMatchObject([
+        { appliedAmount: "20.00", tipAmount: "2.00" },
+        { appliedAmount: "10.00", tipAmount: "0.00" },
+      ]);
+      expect(refundDialog(el)).toBeNull();
+    });
+
     it("opens nothing more after Back from the window that opened for what is left, whatever a later refund leaves", async () => {
       const { el, api } = await cancelBoth(oneLeft);
       emit(refundDialog(el)!, "bill-refund-close");
@@ -796,7 +880,10 @@ describe("a bill with a receipt cancelled while it holds money", () => {
       expect(refundDialog(el)).toBeNull();
     });
 
-    it("opens nothing after a refund made from Pay's payments once Back left the cancel's list", async () => {
+    it.each([
+      ["once Back left the cancel's list", false],
+      ["once Back left a payment's window, then the cancel's list", true],
+    ])("opens nothing after a refund made from Pay's payments %s", async (_, windowFirst) => {
       const api = cancelApi({ ...heldView, paid: "30.00" }, balanceOf({ status: "placed" }), both);
       vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
         refund: firstBack,
@@ -804,6 +891,12 @@ describe("a bill with a receipt cancelled while it holds money", () => {
       });
       const { el } = await openClose(api);
       await press(el);
+      if (windowFirst) {
+        inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+        await flush(el, 5);
+        emit(refundDialog(el)!, "bill-refund-close");
+        await flush(el, 5);
+      }
       await closeBillPay(el);
       emit(tableOrder(el), "table-give-back", { excess: null });
       await flush(el, 5);
@@ -814,6 +907,86 @@ describe("a bill with a receipt cancelled while it holds money", () => {
 
       expect(refundsSent(api)).toHaveLength(1);
       expect(refundDialog(el)).toBeNull();
+    });
+
+    describe("while the table is read again after the first refund", () => {
+      /** Gives back the first payment, the bills read after it unanswered until `answer`. */
+      async function firstBackUnread() {
+        const api = cancelApi(
+          { ...heldView, paid: "30.00" },
+          balanceOf({ status: "placed" }),
+          both,
+        );
+        const { el } = await openClose(api);
+        await press(el);
+        inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+        await flush(el, 5);
+        const bills = await api.getPartyBills("v1");
+        let answer!: () => void;
+        const held = new Promise<typeof bills>((resolve) => (answer = () => resolve(bills)));
+        vi.mocked(api.getPartyBills).mockClear().mockReturnValue(held);
+        vi.mocked(api.getBillBalance).mockResolvedValue(oneLeft);
+        vi.mocked(api.refundBillPayment)
+          .mockResolvedValueOnce({ refund: firstBack, balance: oneLeft })
+          .mockResolvedValueOnce({ refund: secondBack, balance: noneLeft });
+        await giveBack(el);
+        await expect.poll(() => refundDialog(el)).toBeNull();
+        await flush(el, 5);
+        expect(api.getPartyBills).toHaveBeenCalled();
+        expect(inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+        return { el, api, answer };
+      }
+
+      it("opens nothing once Back has left the payments", async () => {
+        const { el, answer } = await firstBackUnread();
+        await closeBillPay(el);
+        answer();
+        await flush(el, 10);
+        expect(refundDialog(el)).toBeNull();
+        expect(dialog(el)).toBeNull();
+      });
+
+      it("keeps the window staff opened for the payment left, whose refund ends the bill's money", async () => {
+        const { el, api, answer } = await firstBackUnread();
+        inDialog(el, '[data-payment-refund="pay-2"]')!.click();
+        await flush(el, 5);
+        const opened = refunding(el);
+        expect(opened).toMatchObject({ payment: { id: "pay-2" } });
+        answer();
+        await flush(el, 10);
+        expect(refunding(el)?.id).toBe(opened!.id);
+
+        await giveBack(el);
+        await flush(el, 5);
+        expect(refundsSent(api)).toMatchObject([
+          { appliedAmount: "20.00" },
+          { appliedAmount: "10.00" },
+        ]);
+        expect(refundDialog(el)).toBeNull();
+        expect(dialog(el)?.balance).toEqual(noneLeft);
+      });
+
+      it("records a refund staff sent before the read answered", async () => {
+        const { el, api, answer } = await firstBackUnread();
+        let refunded!: () => void;
+        vi.mocked(api.refundBillPayment)
+          .mockReset()
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              refunded = () => resolve({ refund: secondBack, balance: noneLeft });
+            }),
+          );
+        inDialog(el, '[data-payment-refund="pay-2"]')!.click();
+        await flush(el, 5);
+        await giveBack(el);
+        answer();
+        await flush(el, 10);
+        refunded();
+        await flush(el, 10);
+        expect(refundsSent(api)).toMatchObject([{ appliedAmount: "10.00" }]);
+        expect(refundDialog(el)).toBeNull();
+        expect(dialog(el)?.balance).toEqual(noneLeft);
+      });
     });
   });
 
@@ -856,19 +1029,25 @@ describe("a bill with a receipt cancelled while it holds money", () => {
     expect(refundsSent(api)).toMatchObject([{ appliedAmount: "0.00", tipAmount: "2.00" }]);
   });
 
-  it("gives back money and tip together from the order screen's Give back while the cancelled bill waits", async () => {
-    const api = cancelApi(heldView, waiting(tipped), waiting(tipped));
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    await openTable(el);
-    emit(tableOrder(el), "table-give-back", { excess: "20.00" });
-    await flush(el, 5);
+  it.each([
+    ["printed", waiting(tipped)],
+    ["unprinted", unprinted(waiting(tipped))],
+  ])(
+    "gives back money and tip together from the order screen's Give back while the cancelled %s bill waits",
+    async (_, balance) => {
+      const api = cancelApi(heldView, balance, balance);
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      emit(tableOrder(el), "table-give-back", { excess: "20.00" });
+      await flush(el, 5);
 
-    expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
-    await giveBack(el);
-    expect(refundsSent(api)).toMatchObject([
-      { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
-    ]);
-  });
+      expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+      await giveBack(el);
+      expect(refundsSent(api)).toMatchObject([
+        { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
+      ]);
+    },
+  );
 
   it("offers a payment whose tip alone is left from Pay's payments, and gives the tip back", async () => {
     const left = waiting(
@@ -1036,6 +1215,260 @@ describe("a bill with a receipt cancelled while it holds money", () => {
     await skipGuestBill(el);
     await expect.poll(() => inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.read_failed"));
   });
+
+  describe("the food menu", () => {
+    const draftTakes = (el: TillApp) => {
+      addWater(el);
+      const { editsLocked, lines } = tableOrder(el).draftStore!;
+      return { editsLocked, dishes: lines.length };
+    };
+    const money = { total: "0.00", outstanding: "0.00", overpaid: "20.00", hasPayments: true };
+
+    it("takes no dish once the cancel leaves an unprinted bill waiting", async () => {
+      const api = cancelApi(
+        { ...heldView, receipt: null },
+        balanceOf(),
+        unprinted(waiting(tipped)),
+      );
+      const { el } = await openClose(api);
+      expect(tableOrder(el).draftStore!.editsLocked).toBe(false);
+      vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ ...money, cancelled: true })]);
+      await press(el);
+      expect(draftTakes(el)).toEqual({ editsLocked: true, dishes: 0 });
+    });
+
+    it("takes no dish when the bill list cannot be read after the cancel, and reopens with nothing unsaved", async () => {
+      const api = cancelApi(
+        { ...heldView, receipt: null },
+        balanceOf(),
+        unprinted(waiting(tipped)),
+      );
+      vi.mocked(api.saveDraft).mockRejectedValue({ code: "tab.not_open", status: 409 });
+      const { el } = await openClose(api);
+      vi.mocked(api.getPartyBills).mockRejectedValue(new TypeError("Failed to fetch"));
+      await press(el);
+      expect(refundDialog(el)).not.toBeNull();
+      emit(refundDialog(el)!, "bill-refund-close");
+      await flush(el, 5);
+
+      expect.soft(draftTakes(el)).toEqual({ editsLocked: true, dishes: 0 });
+      tableOrder(el).draftStore!.clear();
+      await flush(el, 5);
+      expect(api.saveDraft).not.toHaveBeenCalled();
+
+      vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ ...money, cancelled: true })]);
+      emit(tableOrder(el), "back-to-floor");
+      await waitForTableExit(el);
+      emit(floor(el), "open-table", { tableId: "t4", seated: true });
+      await expect.poll(() => tableOrder(el)?.draftStore?.editsLocked).toBe(true);
+      await flush(el, 5);
+      expect(tableOrder(el).retainedDraft).toBeNull();
+    });
+
+    it("takes a dish on the bill that replaces a cancelled one once its money is back", async () => {
+      const refund = { ...appliedBack, tipAmount: "2.00" };
+      const ended = {
+        ...unprinted(waiting({ ...tipped, refunds: [refund] }, { received: "0.00", tips: "0.00" })),
+        status: "abandoned" as const,
+      };
+      delete ended.cancelled;
+      const api = cancelApi(
+        { ...heldView, receipt: null },
+        balanceOf(),
+        unprinted(waiting(tipped)),
+      );
+      const { el } = await openClose(api);
+      vi.mocked(api.getPartyBills).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await press(el);
+      expect(tableOrder(el).draftStore!.editsLocked).toBe(true);
+      vi.mocked(api.refundBillPayment).mockResolvedValueOnce({ refund, balance: ended });
+      vi.mocked(api.getPartyBills).mockResolvedValue([
+        billOf({ ...money, overpaid: "0.00", status: "abandoned" }),
+        billOf({ workingOrderId: "wo-5", billNumber: 2, total: "0.00", outstanding: "0.00" }),
+      ]);
+      await giveBack(el);
+      await flush(el, 5);
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => tableOrder(el).draftStore).not.toBeNull();
+      expect(draftTakes(el)).toEqual({ editsLocked: false, dishes: 1 });
+    });
+
+    it("takes a dish on the table's other bill before its own balance is read", async () => {
+      const api = cancelApi(
+        { ...heldView, receipt: null },
+        balanceOf(),
+        unprinted(waiting(tipped)),
+      );
+      const other = billOf({ workingOrderId: "wo-5", billNumber: 2, hasPayments: true });
+      vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ hasPayments: true }), other]);
+      const { el } = await openClose(api);
+      vi.mocked(api.getPartyBills).mockResolvedValue([
+        billOf({ ...money, cancelled: true }),
+        other,
+      ]);
+      await press(el);
+      const read = vi.mocked(api.getBillBalance).getMockImplementation()!;
+      vi.mocked(api.getBillBalance).mockImplementation((billId, ...rest) =>
+        billId === "wo-5" ? new Promise(() => {}) : read(billId, ...rest),
+      );
+      emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-5" });
+      await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+      await expect.poll(() => tableOrder(el).draftStore).not.toBeNull();
+      await flush(el, 5);
+      expect(draftTakes(el)).toEqual({ editsLocked: false, dishes: 1 });
+    });
+
+    it("takes a dish on an open bill whose balance shows the payments it holds", async () => {
+      const balance = balanceOf({ received: "20.00", payments: [tipped] });
+      const api = closeApi({
+        getPartyBills: vi.fn().mockResolvedValue([billOf({ hasPayments: true })]),
+        getBillBalance: vi.fn().mockResolvedValue(balance),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      expect(tableOrder(el).billBalance).toEqual(balance);
+      vi.mocked(api.getPartyBills).mockClear();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush(el, 5);
+      expect(api.getPartyBills).toHaveBeenCalled();
+      expect(draftTakes(el)).toEqual({ editsLocked: false, dishes: 1 });
+    });
+
+    it.each([
+      ["no dish on a waiting bill", { cancelled: true } as const, { editsLocked: true, dishes: 0 }],
+      ["a dish on an open bill holding payments", {}, { editsLocked: false, dishes: 1 }],
+    ])("takes %s whose balance cannot be read", async (_, over, taken) => {
+      const api = closeApi({
+        getPartyBills: vi.fn().mockResolvedValue([billOf({ ...money, ...over })]),
+        getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      expect(draftTakes(el)).toEqual(taken);
+    });
+  });
+
+  it("takes a saved dish the cancel discarded off the screen at once", async () => {
+    const api = cancelApi({ ...heldView, receipt: null }, balanceOf(), unprinted(waiting(tipped)));
+    const close = vi.mocked(api.closeWithoutPaying).getMockImplementation()!;
+    vi.mocked(api.closeWithoutPaying).mockImplementation(async (...args) => {
+      drafts.drafts = [];
+      return close(...args);
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    addWater(el);
+    await expect.poll(() => drafts.drafts).toHaveLength(1);
+    await flush(el, 6);
+    emit(tableOrder(el), "close-without-paying", { workingOrderId: "wo-4" });
+    await flush(el, 5);
+    await press(el);
+    expect(refundDialog(el)).not.toBeNull();
+    expect(tableOrder(el).draftStore!.lines).toEqual([]);
+  });
+
+  describe("while a read of the bill's saved dishes sent before the cancel is still out", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("takes the discarded dish off the screen at once, and keeps it off when that read answers", async () => {
+      const api = cancelApi(
+        { ...heldView, receipt: null },
+        balanceOf(),
+        unprinted(waiting(tipped)),
+      );
+      const close = vi.mocked(api.closeWithoutPaying).getMockImplementation()!;
+      vi.mocked(api.closeWithoutPaying).mockImplementation(async (...args) => {
+        drafts.drafts = [];
+        return close(...args);
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      addWater(el);
+      await expect.poll(() => drafts.drafts).toHaveLength(1);
+      await flush(el, 6);
+      emit(tableOrder(el), "close-without-paying", { workingOrderId: "wo-4" });
+      await flush(el, 5);
+
+      const list = drafts.listDrafts.getMockImplementation()!;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      drafts.listDrafts.mockImplementationOnce(async (partyId) => {
+        const before = await list(partyId);
+        await held;
+        return before;
+      });
+      const reads = drafts.listDrafts.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(drafts.listDrafts).toHaveBeenCalledTimes(reads + 1);
+
+      await press(el);
+      expect(refundDialog(el)).not.toBeNull();
+      expect(tableOrder(el).draftStore!.lines).toEqual([]);
+
+      release();
+      await flush(el, 6);
+
+      expect(tableOrder(el).draftStore!.lines).toEqual([]);
+    });
+  });
+
+  it("shows the bill's dishes when staff leave it and come back before its money is read again", async () => {
+    const api = cancelApi({ ...heldView, receipt: null }, balanceOf(), unprinted(waiting(tipped)));
+    const bills = [billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })];
+    vi.mocked(api.getPartyBills).mockResolvedValue(bills);
+    const { el } = await openClose(api);
+    let answerBills!: () => void;
+    const billsHeld = new Promise<void>((resolve) => (answerBills = resolve));
+    vi.mocked(api.getPartyBills).mockImplementation(() => billsHeld.then(() => bills));
+    await press(el);
+    emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-5" });
+    await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+    await expect.poll(() => tableOrder(el).draftStore).not.toBeNull();
+
+    const list = drafts.listDrafts.getMockImplementation()!;
+    let answerFirstRead!: () => void;
+    const firstReadHeld = new Promise<void>((resolve) => (answerFirstRead = resolve));
+    const reads = drafts.listDrafts.mock.calls.length;
+    drafts.listDrafts.mockImplementationOnce(async (partyId) => {
+      const answer = await list(partyId);
+      await firstReadHeld;
+      return answer;
+    });
+    emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-4" });
+    await expect.poll(() => drafts.listDrafts.mock.calls.length).toBe(reads + 1);
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    expect(tableOrder(el).draftStore).toBeNull();
+    answerBills();
+    await expect.poll(() => refundDialog(el)).not.toBeNull();
+
+    answerFirstRead();
+    await flush(el, 6);
+
+    expect(tableOrder(el).draftStore).not.toBeNull();
+    expect(appText(el)).not.toContain(t("table.draft_read_failed"));
+  });
+
+  it.each([
+    ["tab.not_open", "That bill is no longer open."],
+    ["bill.other_party", "That bill belongs to other guests"],
+  ])(
+    "says why a dish added to the unprinted bill that still waits was refused %s",
+    async (code, sentence) => {
+      const balance = unprinted(waiting(tipped));
+      const api = cancelApi(heldView, balance, balance);
+      vi.mocked(api.saveDraft).mockRejectedValue({ code, status: 409 });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      addWater(el);
+      await expect.poll(() => appText(el)).toContain(sentence);
+      expect(tableOrder(el).draftStore!.lines).toHaveLength(1);
+    },
+  );
 
   it("closes to the table with no refund window when it holds nothing", async () => {
     const api = cancelApi(

@@ -466,11 +466,11 @@ export interface BillBalance {
   reissued?: true;
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
-  /** A placed bill that was cancelled and waits for its guests' money to be given back. */
+  /** A cancelled bill that has not ended yet. */
   cancelled?: true;
   total: string;
-  /** The net applied of the received payments; on a settled bill, the total less what it owes,
-   * so a refund given back from a tender counts. */
+  /** The net applied of the received payments; on a settled or reopened bill, the total less what
+   * it owes, so a refund given back from a tender counts. */
   received: string;
   /** The applied amount of the pending payments. */
   reserved: string;

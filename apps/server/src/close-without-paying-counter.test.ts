@@ -37,6 +37,7 @@ import {
   type CloseBill,
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
+import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -587,6 +588,30 @@ describe("the cancel ending on a Counter order", () => {
     return billId;
   }
 
+  /** Gives back the 5.00 the bill's one payment put towards it, and none of its tip. */
+  async function refundFive(billId: string): Promise<void> {
+    const [payment] = await paymentsOf(venue, billId);
+    const refunder = await personHolding(venue.db, ["payment.take", "sale.refund"], {
+      pinHash: fixturePinHash("5555"),
+    });
+    const { token } = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.cfg.origin.deviceId, personId: refunder, pin: "5555" }),
+    );
+    const refunded = await sendAsTill(
+      { app, cookie: `${SESSION_COOKIE}=${token}; ${deviceCookie}` },
+      "POST",
+      `/api/working-orders/${billId}/payments/${payment!.id}/refunds`,
+      {
+        submissionId: crypto.randomUUID(),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        manualConfirmed: true,
+        reason: "Extra",
+      },
+    );
+    expect(refunded.status, JSON.stringify(refunded.body)).toBe(200);
+  }
+
   it("moved from a table with nothing served: files nothing, one row per dish, and ends", async () => {
     const billId = await movedToCounter(false, undefined, false);
     expect(await read(billId)).toMatchObject({ ending: "cancel", unpaid: "0.00" });
@@ -640,25 +665,7 @@ describe("the cancel ending on a Counter order", () => {
     );
 
     const filedBefore = (await filedSaleIds()).length;
-    const [payment] = await paymentsOf(venue, billId);
-    const refunder = await personHolding(venue.db, ["payment.take", "sale.refund"], {
-      pinHash: fixturePinHash("5555"),
-    });
-    const { token } = await inTx(venue, (tx) =>
-      loginWithPin(tx, { deviceId: venue.cfg.origin.deviceId, personId: refunder, pin: "5555" }),
-    );
-    const refunded = await sendAsTill(
-      { app, cookie: `${SESSION_COOKIE}=${token}; ${deviceCookie}` },
-      "POST",
-      `/api/working-orders/${billId}/payments/${payment!.id}/refunds`,
-      {
-        submissionId: crypto.randomUUID(),
-        appliedAmount: "5.00",
-        tipAmount: "0.00",
-        reason: "Extra",
-      },
-    );
-    expect(refunded.status, JSON.stringify(refunded.body)).toBe(200);
+    await refundFive(billId);
     expect(await statusOf(venue, billId)).toBe("abandoned");
     expect(await waitingIds()).not.toContain(billId);
     expect(await filedSaleIds()).toHaveLength(filedBefore);
@@ -667,12 +674,43 @@ describe("the cancel ending on a Counter order", () => {
     const billId = await payLaterOrder();
     await payCash({ partyId: "", tabId: billId }, "5.00");
     const filedBefore = (await filedSaleIds()).length;
+    expect(await read(billId)).toMatchObject({
+      ending: "cancel",
+      paid: "5.00",
+      refusal: { code: "bill.payments_received" },
+    });
     expect(await post(billId, await cancelRequest(billId))).toEqual({
       status: 409,
       body: { error: { code: "bill.payments_received", params: { workingOrderId: billId } } },
     });
     expect(await statusOf(venue, billId)).toBe("placed");
     expect(await filedSaleIds()).toHaveLength(filedBefore);
+  });
+  it("placed with no receipt and only a card's tip held: refused", async () => {
+    const billId = await payLaterOrder();
+    await takeBillPayment(
+      specDeps(spec),
+      venue.cfg,
+      billId,
+      {
+        submissionId: crypto.randomUUID(),
+        kind: "contribution",
+        amount: "5.00",
+        method: "card",
+        entry: "manual",
+        addedTip: "1.00",
+        applied: "5.00",
+        tip: "1.00",
+      },
+      venue.operator,
+    );
+    await refundFive(billId);
+    const refusal = { code: "bill.payments_received" };
+    expect(await read(billId)).toMatchObject({ paid: "0.00", tips: "1.00", refusal });
+    expect(await post(billId, await cancelRequest(billId))).toMatchObject({
+      status: 409,
+      body: { error: refusal },
+    });
   });
   it.each([
     ["cancel", false],

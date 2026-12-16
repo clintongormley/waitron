@@ -497,14 +497,16 @@ export class BillRefunds {
     );
   }
 
-  /** Over a payments list already open on the bill, the window of the one payment left in it. */
+  /** Over a payments list already open on the bill, the window of the one payment left in it, unless
+   * staff already opened a window from the list. */
   async refundCancelled(suggested: string, order: PayingOrder): Promise<number | undefined> {
     const open = this.app.billPaying?.billId === order.billId ? this.app.billPaying : null;
     if (open?.openingRefund) this.app.closeBillPaying();
     else if (open?.balance) {
       const { payments, status } = open.balance;
       const offered = payments.filter((payment) => refundOffered(payment, status));
-      if (offered.length === 1) this.#refundPayment(open, offered[0]!, overpaidOf(open.balance));
+      if (offered.length === 1 && this.app.billRefunding === null)
+        this.#refundPayment(open, offered[0]!, overpaidOf(open.balance));
       return open.id;
     }
     await this.openRefund(suggested, order, undefined, true);
@@ -562,7 +564,10 @@ export class BillRefunds {
     }
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess, true);
-    else {
+    else if (balance.cancelled === true) {
+      this.app.navigation.openPay(now.billId, now.surface, "payments");
+      this.app.billPaying = { ...now, openingRefund: undefined, paymentsOnly: true };
+    } else {
       this.app.navigation.openPay(now.billId, now.surface);
       this.app.billPaying = { ...now, openingRefund: undefined, refundExcess: true };
     }
@@ -830,7 +835,9 @@ export class BillRefunds {
     }
     if (open.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, result.balance);
-    this.app.refundClosed(open.billId, open.payId, result.balance);
+    const listClosed =
+      paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
+    this.app.refundClosed(open.billId, open.payId, listClosed ? null : result.balance);
   }
 
   async #onRefundRefused(

@@ -75,6 +75,7 @@ export class TableOrderBillDocuments {
     const verb = (name: ActionVerb, key: StringKey) =>
       action(name, key, () => this.options.actionWindow.chooseVerb(name));
     const { invoice, receipt, reopen } = this.items(shown);
+    const live = shown.cancelled !== true;
     const empty = emptyOpenBill(
       shown,
       host.lines.length,
@@ -97,11 +98,13 @@ export class TableOrderBillDocuments {
       invoice,
       receipt,
       newBill,
-      shown.status === "open" && !empty ? verb("move-dishes", "table.action_move_dishes") : nothing,
-      shown.status === "open" && this.options.actionWindow.otherBills().length > 0
+      live && shown.status === "open" && !empty
+        ? verb("move-dishes", "table.action_move_dishes")
+        : nothing,
+      live && shown.status === "open" && this.options.actionWindow.otherBills().length > 0
         ? verb("merge", "table.action_merge_bills")
         : nothing,
-      this.options.movable() ? verb("move-bill", "table.action_move_bill") : nothing,
+      live && this.options.movable() ? verb("move-bill", "table.action_move_bill") : nothing,
       billActionRow(
         "table.action_name_bill",
         (event) => this.options.fromMenu(event, () => this.options.openBillNaming()),
@@ -310,6 +313,7 @@ export class TableOrderBillDocuments {
       invoice:
         host.fullInvoices &&
         owing(bill) &&
+        bill.cancelled !== true &&
         bill.invoiceNumber === undefined &&
         host.paymentConfirmation === undefined
           ? billActionRow(

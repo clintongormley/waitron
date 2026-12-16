@@ -18,7 +18,7 @@ import type { BillComposition, Sent } from "../state/bill-windows.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
-import type { PayingOrder } from "../state/table-pay-quote.js";
+import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
@@ -55,10 +55,13 @@ export interface CloseWithoutPayingHost {
   loadPartyBills(): Promise<unknown>;
   retakePartyFromFloor(): Promise<boolean>;
   refreshBillDraft(): Promise<void>;
+  rereadBillDraftNow(): Promise<void>;
   sayDone(words: string): void;
-  /** Opens the refund window for a cancelled bill's money, answering the id of the payment window
-   * it opened through, if any. */
+  /** Opens the refund window for a cancelled bill's money, or the list of its payments when several
+   * can be refunded, answering the id of the payment window its refunds go through, if any. */
   refundCancelled(suggested: string, order: PayingOrder): Promise<number | undefined>;
+  /** Payment window `id`, while it is open. */
+  billPayingNow(id: number): BillPaying | null;
 }
 
 interface Closing {
@@ -111,10 +114,9 @@ export function closeRequest({
   };
 }
 
-/** A cancel of a bill with a receipt that leaves its guests' money, tips included, to be given back. */
+/** A cancel that leaves its guests' money, tips included, to be given back. */
 const holdsMoney = (view: CloseWithoutPayingView | null): view is CloseWithoutPayingView =>
   view?.ending === "cancel" &&
-  view.receipt !== null &&
   (compareDecimal(decimal(view.paid), decimal("0")) > 0 ||
     compareDecimal(decimal(view.tips), decimal("0")) > 0);
 
@@ -355,8 +357,10 @@ export class CloseWithoutPaying {
     if (state === "closed") await this.host.onTableClosed(closing.partyId, visit, sent);
     else if (!this.host.hasLeftParty(closing.partyId, sent)) {
       await this.host.rereadAmounts(closing.billId, visit);
-      if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId)
+      if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId) {
+        void this.host.rereadBillDraftNow();
         await this.#refund(closing.view.paid, { surface: "table", billId: closing.billId, visit });
+      }
     }
   }
 
@@ -366,10 +370,11 @@ export class CloseWithoutPaying {
   }
 
   /** A refund window of payment window `payId` closed: `balance` is the box's answer to its refund,
-   * null when it closed without one. */
+   * null when it closed without one. Closing back to several payments keeps the hand-off. */
   refundClosed(payId: number | undefined, balance: BillBalance | null): void {
     const handOff = this.#refunding;
     if (handOff === null || handOff.payId !== payId) return;
+    if (balance === null && this.#severalLeft(handOff.payId)) return;
     this.#refunding = null;
     const { order } = handOff;
     if (
@@ -379,6 +384,12 @@ export class CloseWithoutPaying {
       balance.payments.some((payment) => refundOffered(payment, balance.status))
     )
       void this.#refund(overpaidOf(balance) ?? "0.00", order);
+  }
+
+  #severalLeft(payId: number): boolean {
+    const listed = this.host.billPayingNow(payId)?.balance;
+    if (listed == null) return false;
+    return listed.payments.filter((payment) => refundOffered(payment, listed.status)).length > 1;
   }
 
   async #refused(id: number, error: unknown, approverId?: string): Promise<void> {

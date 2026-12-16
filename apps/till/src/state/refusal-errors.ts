@@ -71,7 +71,8 @@ export function draftRefusalError(
   if (refused === "draft.taken_over")
     return unsent ? { takenOver: ownerName ?? "", unsent } : { takenOver: ownerName ?? "" };
   if (refused === "draft.out_of_date") return "table.draft_changed_elsewhere";
-  if (refused === "product.not_sold_separately") return { code: refused };
+  if (refused === "product.not_sold_separately" || refused === "tab.not_open")
+    return { code: refused };
   return DRAFT_REFUSALS.has(refused) || refused === "session.required"
     ? { code: refused }
     : tableWriteError({ code: refused });

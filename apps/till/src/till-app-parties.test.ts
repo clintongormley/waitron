@@ -4493,7 +4493,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
 
       expect(tableOrder(el)!.orderId).toBe("wo-check");
       expect(partyDraft(tableOrder(el)!).lines.map((line) => line.product.name)).toEqual(["Flan"]);
-      expect(banner(el)!.textContent).toContain(t("table.error"));
+      expect(banner(el)!.textContent).toContain(codeMessage("tab.not_open"));
     });
 
     it("Send before the save went out: the refused save moves the screen to Bill 1 and keeps the dish for review, with nothing sent", async () => {
@@ -4699,7 +4699,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
 
         expect(tableOrder(el)!.orderId).toBe("wo-check");
         expect(onScreen(el).rows).toBe(2);
-        expect(banner(el)!.textContent).toContain(t("table.error"));
+        expect(banner(el)!.textContent).toContain(codeMessage("tab.not_open"));
       });
 
       it("m1: the 15-second re-read answering inside this till's own Move this bill says nothing about the bill this till moved", async () => {

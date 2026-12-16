@@ -133,7 +133,7 @@ export interface BillBalance {
   reissued?: true;
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
-  /** A placed bill that was cancelled and waits for its guests' money to be given back. */
+  /** A cancelled bill that has not ended yet. */
   cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
@@ -385,7 +385,8 @@ export async function readBillBalance(
     ...(issued === undefined ? {} : { saleId: issued.saleId }),
     ...(reissue === undefined ? {} : { reissued: true as const }),
     status: order.status,
-    ...(order.status === "placed" && order.cancelled && { cancelled: true as const }),
+    ...((order.status === "open" || order.status === "placed") &&
+      order.cancelled && { cancelled: true as const }),
     ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
     received: money(received),

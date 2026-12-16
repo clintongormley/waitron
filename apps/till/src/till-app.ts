@@ -1286,6 +1286,7 @@ export class TillApp extends LitElement {
       activeTabId: () => app.activeTabId,
       orderParty: () => app.orderParty,
       partyBills: () => app.partyBills,
+      billBalance: () => app.billBalance,
       tableProducts: () => app.tableProducts,
       tableZoneId: () => app.#tableZoneId,
       tableMenuActive: () => app.#tableMenuActive(),
@@ -2901,7 +2902,10 @@ export class TillApp extends LitElement {
     const answered = this.#printBill.answerOnScreen();
     if (answered !== undefined) answered.seen = true;
     this.#tableSplit.resetReadIfPartyChanged();
-    if (changed.has("billBalance")) this.#tableTip.seen(this.billBalance?.payments ?? []);
+    if (changed.has("billBalance")) {
+      this.#tableTip.seen(this.billBalance?.payments ?? []);
+      if (this.billBalance?.cancelled === true) this.#tableDraftFlow.syncBillStatus();
+    }
     const paying = this.billPaying;
     if (
       paying?.refusal != null &&
@@ -6991,6 +6995,7 @@ export class TillApp extends LitElement {
       askStoredDeadEnds: (...args) => app.#askStoredDeadEnds(...args),
       billChoiceEdit: (...args) => app.#billChoiceEdit(...args),
       billChoiceMatches: (...args) => app.#billChoiceMatches(...args),
+      billPayingNow: (id) => app.#billPayingNow(id),
       chooseBill: (...args) => app.#chooseBill(...args),
       excessOnBill: (...args) => app.#excessOnBill(...args),
       finishCurrent: (...args) => app.#finishCurrent(...args),
@@ -7114,6 +7119,7 @@ export class TillApp extends LitElement {
       partyRequest: (...args) => app.#partyRequest(...args),
       payInvoiceFacts: (...args) => app.#payInvoiceFacts(...args),
       refreshBillDraft: (...args) => app.#tableDraftFlow.refresh(...args),
+      rereadBillDraftNow: () => app.#tableDraftFlow.rereadNow(),
       rereadAmounts: (...args: Parameters<TableBillActionsHost["rereadAmounts"]>) =>
         app.#tableReads.rereadAmounts(...args),
       resend: app.#box.resend.bind(app.#box),
