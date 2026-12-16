@@ -36,8 +36,8 @@ import { mountDrawerApi } from "./drawer-api.js";
 import { mountDeferredCloseApi } from "./deferred-close-api.js";
 import { mountBillReopenApi } from "./bill-reopen-api.js";
 import { mountCopiedBillAnswerApi } from "./copied-bill-answer-api.js";
-// Side-effect only: loads this host's errors.ts augmentation.
 import { saleDepsOf } from "./working-order-context.js";
+// Side-effect only: loads this host's errors.ts augmentation.
 import "./errors.js";
 import { mountGatedWhileDiskFull } from "./disk-full-gate.js";
 import { mountTillAccountRoutes } from "./till-account-routes.js";

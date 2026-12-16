@@ -225,8 +225,8 @@ type IssueOptions = {
 interface IssueOutcome {
   invoice: TillSaleResult | null;
   figures?: BillFigures;
-  /** The bill was reopened and its settle close ({@link settleReopenedBill}) closed it, filing and
-   * printing what changed, so there is no invoice to answer. */
+  /** The bill was reopened and its settle close ({@link settleReopenedBill}) closed it, so
+   * there is no invoice to answer. */
   closedReopened?: true;
 }
 /** {@link issueOrSettleWhenFullyPaid}, then an issued sale's waiting original lists the bill's payments. */
@@ -260,9 +260,9 @@ interface ReadyBill {
 
 /**
  * Whether {@link issueOrSettleWhenFullyPaid} would go on to issue or settle `workingOrderId`, and
- * what it read of it: `outcome` when it would do neither, with `reopened` when the bill is reopened, which
- * {@link settleReopenedBill} closes if it is settled. Refuses `advance.correction_open` as
- * issuing refuses it.
+ * what it read of it: `outcome` when it would do neither, with `reopened` when the bill
+ * is reopened, which {@link settleReopenedBill} closes if it is settled. Refuses
+ * `advance.correction_open` as issuing refuses it.
  */
 async function readyToIssue(
   tx: Transaction,
@@ -379,8 +379,7 @@ export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
 }
 
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them.
- * `datedByLatestAcceptance` is for a bill completed
- * after its payments were taken: the meal ended by the moment the last of those still holding
+ * `datedByLatestAcceptance` is for a bill completed after its payments were taken: the meal ended by the moment the last of those still holding
  * money was accepted, or by `mealEndedBy` if earlier. */
 async function issueOrSettleWhenFullyPaid(
   tx: Transaction,
