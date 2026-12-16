@@ -863,6 +863,41 @@ it("keeps the collection colour when its minutes warn and shows clearing with a 
   expect(getComputedStyle(minutes).color).not.toBe(fresh);
 });
 
+it("draws the row of a table that needs moving with clearing's dashed amber edge and a held row with a solid grey one", async () => {
+  const today = {
+    placement: { x: 1, y: 1, width: 2, height: 2, shape: "round" as const, rotation: 0 },
+    seats: 4,
+    fixed: false,
+    takenOff: false,
+    joinId: null,
+    joinSeats: null,
+    zoneRevision: 6,
+    needsMoving: true,
+  };
+  const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      table({ id: "t7", label: "7", today }),
+      table({ id: "t6", label: "6", condition: "needs_clearing" }),
+      seated({ signals: [{ kind: "held", count: 1 }] }),
+    ],
+    zones: [{ ...zone, hasPlan: true }],
+    useFloorFooter: true,
+    viewMemory: { read: () => "list", remember: () => {} },
+    now,
+  });
+  host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
+  const edge = (job: string) => {
+    const style = getComputedStyle(el.shadowRoot!.querySelector(`[data-job="${job}"]`)!);
+    return [style.borderInlineStartStyle, style.borderInlineStartColor];
+  };
+  expect({ moving: edge("moving"), clearing: edge("clearing"), held: edge("held") }).toEqual({
+    moving: ["dashed", "rgb(4, 5, 6)"],
+    clearing: ["dashed", "rgb(4, 5, 6)"],
+    held: ["solid", "rgb(7, 8, 9)"],
+  });
+});
+
 it("leaves the guest count and bill amount off a Spanish row with Snooze at phone width", async () => {
   const priorLocale = currentLocale();
   const phoneFont = await loadPhoneFont();

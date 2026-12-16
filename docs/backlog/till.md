@@ -577,8 +577,6 @@ same table" and "less is more". The floor list now gives each table one row (a d
 small grey icons; the Key names the Held and Not sent ones ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
 PR 3). What is left:
 
-- **The look of a table that needs moving**: its list row's edge is grey, while the map and the Key draw
-  that state in dashed amber. With the owner.
 - **A free table that needs moving is counted in "N tables free"**, though nobody can be seated at it
   until it is settled. **Leave it here** has to stay within reach once the count leaves it out.
 
