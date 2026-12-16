@@ -1258,10 +1258,10 @@ describe("a bill cancelled while it holds money", () => {
 
       vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ ...money, cancelled: true })]);
       emit(tableOrder(el), "back-to-floor");
-      await flush(el, 5);
+      await waitForTableExit(el);
       emit(floor(el), "open-table", { tableId: "t4", seated: true });
+      await expect.poll(() => tableOrder(el)?.draftStore?.editsLocked).toBe(true);
       await flush(el, 5);
-      expect(tableOrder(el).draftStore!.editsLocked).toBe(true);
       expect(tableOrder(el).retainedDraft).toBeNull();
     });
 
@@ -1450,7 +1450,7 @@ describe("a bill cancelled while it holds money", () => {
     await flush(el, 6);
 
     expect(tableOrder(el).draftStore).not.toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("table.draft_read_failed"));
+    expect(appText(el)).not.toContain(t("table.draft_read_failed"));
   });
 
   it.each([
@@ -1465,7 +1465,7 @@ describe("a bill cancelled while it holds money", () => {
       const { el } = await mountWidget<TillApp>("till-app", { api });
       await openTable(el);
       addWater(el);
-      await expect.poll(() => el.shadowRoot!.textContent).toContain(sentence);
+      await expect.poll(() => appText(el)).toContain(sentence);
       expect(tableOrder(el).draftStore!.lines).toHaveLength(1);
     },
   );
