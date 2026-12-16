@@ -1559,7 +1559,8 @@ can refuse the start four ways:
 
 The form is drawn only for `setup.start_again_files_found`, and only when the request's socket is
 TLS (`isSecure`, `apps/server/src/encrypted-connection.ts`); over anything else the page shows the
-list and "This choice cannot be made over HTTP." `POST
+list and "This choice cannot be made over HTTP.", or, after a refused press, that refusal's red line
+in the sentence's place. `POST
 /recovery-api/start-again` is mounted only on that page. Until a Move has been recorded it refuses
 a request that is not TLS (403) or not from the page's own origin (403); once a Move has finished,
 or been recorded without finishing, it answers every request 409 before either check. The radios
