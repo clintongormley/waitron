@@ -1,6 +1,8 @@
 import { css } from "lit";
+import { tableTextLinkStyles } from "@waitron/ui";
 
 export const bookingsScreenStyles = css`
+  ${tableTextLinkStyles}
   :host {
     display: block;
   }
@@ -89,6 +91,9 @@ export const bookingsScreenStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
     min-width: 0;
+  }
+  .payment-line a {
+    color: var(--wt-color-primary-text);
   }
   .whole {
     white-space: nowrap;

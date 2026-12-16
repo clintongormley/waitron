@@ -54,6 +54,7 @@ export interface DashboardModuleContext {
    * the person holds its `requiresPermission`. */
   calendarViews?: readonly CalendarViewEntry[];
   calendarPainter?: DashboardCalendarPainter;
+  invoicePreviewHref?(issueDay: string, saleId: string): string | undefined;
 }
 
 export type DashboardPanelRenderer = (

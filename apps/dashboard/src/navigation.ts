@@ -15,6 +15,12 @@ export function invoicePreviewAddress(from: string, to: string, saleId: string):
   return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(saleId)}`;
 }
 
+export function invoicePreviewHref(canOpen: boolean) {
+  return canOpen
+    ? (issueDay: string, saleId: string) => invoicePreviewAddress(issueDay, issueDay, saleId)
+    : undefined;
+}
+
 export function purchaseAddress(id: string): string {
   return `/purchases/purchase/${encodePathSegment(id)}`;
 }

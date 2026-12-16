@@ -318,6 +318,7 @@ describe("a booking payment (E1)", () => {
     expect(row!.payments).toEqual([
       {
         saleId,
+        documentSaleId: saleId,
         invoiceNumber: filedInvoiceOf(venue.db, saleId).number,
         issuedOn: "2026-12-07",
         total: "1000.00",
@@ -373,12 +374,22 @@ describe("emailing a booking's receipt made a full invoice", () => {
       saleId: string;
     };
     const tillCookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
-    const { invoiceSaleId } = await makeFullInvoice(venue.app, tillCookie, saleId);
+    const later = venue.appAt(clockAtIso("2026-12-08T11:00:00.000Z"));
+    const { invoiceSaleId } = await makeFullInvoice(later, tillCookie, saleId);
     const listed = await send("GET", "/management-api/bookings?date=2026-12-14");
-    const row = (listed.json as { id: string; payments: { saleId: string }[] }[]).find(
+    const row = (listed.json as { id: string; payments: unknown[] }[]).find(
       (b) => b.id === bookingId,
     );
-    expect(row!.payments.map((p) => p.saleId)).toEqual([saleId]);
+    expect(row!.payments).toEqual([
+      {
+        saleId,
+        documentSaleId: invoiceSaleId,
+        invoiceNumber: filedInvoiceOf(venue.db, invoiceSaleId).number,
+        issuedOn: "2026-12-08",
+        total: "1000.00",
+        kind: "full",
+      },
+    ]);
 
     const sent = await send(
       "POST",

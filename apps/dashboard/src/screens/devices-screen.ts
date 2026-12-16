@@ -31,6 +31,7 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
+  tableTextLinkStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -44,7 +45,6 @@ import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { PairingHold, type PairingHoldStatus } from "../api/pairing-hold.js";
 import { bottomMessage, refusal } from "../i18n/form-message.js";
-import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
 import {

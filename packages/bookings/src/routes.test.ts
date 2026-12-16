@@ -636,6 +636,7 @@ describe("Bookings API: a booking's payments", () => {
     expect(((await listed.json()) as { payments: unknown[] }[])[0]!.payments).toEqual([
       {
         saleId,
+        documentSaleId: saleId,
         invoiceNumber: "F/1",
         issuedOn: "2026-12-07",
         total: "1000.00",

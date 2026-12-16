@@ -26,6 +26,7 @@ const ACME: Booking = {
   payments: [
     {
       saleId: "sale-f3",
+      documentSaleId: "sale-f3",
       invoiceNumber: "F/3",
       issuedOn: "2026-12-07",
       total: "1000.00",

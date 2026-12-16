@@ -100,6 +100,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
           const row = byId.get(saleId)!;
           return {
             saleId,
+            documentSaleId: saleId,
             invoiceNumber: `F/${row.number}`,
             issuedOn: "2026-12-07",
             total: centsToDecimal(row.total),

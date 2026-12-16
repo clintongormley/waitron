@@ -1,4 +1,3 @@
-import { tableTextLinkStyles } from "../widgets/table-text-link.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -22,6 +21,7 @@ import {
   UrlStateController,
   encodePathSegment,
   type DataTableColumn,
+  tableTextLinkStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
