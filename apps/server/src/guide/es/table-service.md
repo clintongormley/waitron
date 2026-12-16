@@ -1361,7 +1361,7 @@ solicitud. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**,
 destino**, y toca **Guardar**. Para rechazarla, elige **Rechazar traspaso**, introduce el
 **Motivo del rechazo** y toca **Guardar**.
 
-Si **Traspasos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.
+Si **Traspasos entre departamentos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.
 
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 

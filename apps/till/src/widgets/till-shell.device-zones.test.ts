@@ -455,6 +455,9 @@ it.each([
       await userEvent.click(more().shadowRoot!.querySelector("button")!);
       const name = more().querySelector(".floor-operator-name")!;
       expect(name.textContent).toBe("Ana");
+      const spoken = name.parentElement!.querySelector(".visually-hidden")!;
+      expect(spoken.textContent).toBe(t("clock.working"));
+      expect(spoken.getBoundingClientRect().width).toBeLessThanOrEqual(1);
       expect(getComputedStyle(name).fontSize).toBe("16px");
       expect(more().querySelector("[data-clock-state]")).toBeNull();
       el.operatorName = "Francisco Javier Longfamily Anotherfamily";

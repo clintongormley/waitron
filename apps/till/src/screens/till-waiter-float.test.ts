@@ -114,6 +114,11 @@ it("keeps the float read across Cash and drops the previous session’s result",
   )!;
   menu.show();
   await page.getByRole("button", { name: "Cash", exact: true }).click();
+  menu
+    .querySelector("[data-floor-layer-back]")!
+    .dispatchEvent(
+      new CustomEvent("wt-row-actions-toggle", { bubbles: true, detail: { open: false } }),
+    );
   expect(readWaiterFloat.mock.calls[0]![0].signal.aborted).toBe(false);
   el.waiterFloat = { api, session: 2, canMove: true };
   await el.updateComplete;
@@ -123,6 +128,7 @@ it("keeps the float read across Cash and drops the previous session’s result",
   await expect.element(take).toBeVisible();
   old.resolve({ float: initial });
   await old.promise;
+  el.requestUpdate();
   await el.updateComplete;
   await expect.element(take).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();
@@ -130,6 +136,10 @@ it("keeps the float read across Cash and drops the previous session’s result",
   expect(page.getByText("Your float", { exact: true }).query()).toBeNull();
   menu.hide();
   expect(readWaiterFloat.mock.calls[1]![0].signal.aborted).toBe(true);
+  readWaiterFloat.mockReturnValueOnce(deferred().promise);
+  menu.show();
+  await page.getByRole("button", { name: "Cash", exact: true }).click();
+  expect(take.query()).toBeNull();
 });
 
 it("shows a waiter what they hold in More, with settlement available on the drawer's till", async () => {
