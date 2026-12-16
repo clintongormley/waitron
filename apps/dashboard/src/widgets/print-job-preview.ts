@@ -73,6 +73,10 @@ export class PrintJobPreviewDialog extends LitElement {
         margin-top: var(--wt-space-4);
         padding: 1px;
       }
+      [data-test="preview-loading"],
+      [data-test="preview-error"] {
+        margin-top: var(--wt-space-4);
+      }
       .paper-viewport:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
