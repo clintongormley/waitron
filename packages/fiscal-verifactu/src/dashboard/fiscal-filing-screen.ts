@@ -630,7 +630,13 @@ export class FiscalFilingScreen extends LitElement {
   @state() private caseChanged = false;
   @state() private caseUnavailable = false;
   @state() private replacementIssued:
-    "issued" | "issued_emailed" | "issued_emailed_full" | "issued_not_emailed" | null = null;
+    | "issued"
+    | "issued_emailed"
+    | "issued_emailed_full"
+    | "issued_printed"
+    | "issued_printed_full"
+    | "issued_not_emailed"
+    | null = null;
 
   #generation = 0;
   #unsubscribeLocale?: () => void;
@@ -938,9 +944,13 @@ export class FiscalFilingScreen extends LitElement {
         ? full
           ? "issued_emailed_full"
           : "issued_emailed"
-        : full
-          ? "issued_not_emailed"
-          : "issued";
+        : answer.sent === "print"
+          ? full
+            ? "issued_printed_full"
+            : "issued_printed"
+          : full
+            ? "issued_not_emailed"
+            : "issued";
   }
 
   #replacement(found: FilingCaseView, problem: string): TemplateResult {

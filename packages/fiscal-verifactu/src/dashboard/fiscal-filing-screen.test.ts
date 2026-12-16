@@ -2229,6 +2229,8 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
         "Replacement issued, not emailed. To print it or email it, open it on a till in Find a bill.",
       ],
       ["es", "email", "Factura rectificativa emitida. Se está enviando por correo al cliente."],
+      ["en", "print", "Replacement issued and sent to the printer."],
+      ["es", "print", "Factura rectificativa emitida y enviada a la impresora."],
     ] as const) {
       setLocale(language);
       const { screen } = await mountFull(
@@ -2251,6 +2253,8 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
         "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
       ],
       ["es", "email", "Rectificativo emitido. Se está enviando por correo al cliente."],
+      ["en", "print", "Replacement issued and sent to the printer."],
+      ["es", "print", "Rectificativo emitido y enviado a la impresora."],
     ] as const) {
       setLocale(language);
       const { screen } = await mountFull(

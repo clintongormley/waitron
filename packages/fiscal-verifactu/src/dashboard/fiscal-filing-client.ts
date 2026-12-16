@@ -24,9 +24,9 @@ export interface ReplacementInvoice {
 }
 
 /** `sent` answers a replacement only: `"email"` while the box is emailing it, or has emailed it,
- * to the customer. */
+ * to the customer; `"print"` while it is printing or once it printed. */
 export interface PutRightAnswer {
-  sent?: "email" | null;
+  sent?: "email" | "print" | null;
 }
 
 export class FiscalFilingClient {
