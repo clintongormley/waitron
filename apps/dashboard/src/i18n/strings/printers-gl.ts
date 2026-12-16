@@ -216,7 +216,7 @@ export const galicianPrinters = {
   "printers.list_empty_output": "Baleira a bandexa de saída",
   "printers.list_resume_printer": "Retoma a impresión desde a impresora",
   "printers.list_check_printer": "Revisa a impresora",
-  "printers.list_waiting": "{count} en espera",
+  "printers.list_waiting": "Pendentes: {count}",
   "printers.list_last_failed": "Fallou o último intento · {time}",
   "printers.list_last_print_failed": "Fallou a última impresión · {time}",
   "printers.summary_failure": "{cause} {time}.",

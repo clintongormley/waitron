@@ -4,6 +4,8 @@ const everyStation = "Todas as estacións";
 
 export const galicianDevices = {
   "devices.title": galicianSignInAndShell["nav.devices"],
+  "devices.load_failed": "Non se puideron cargar os dispositivos.",
+  "devices.numbers_load_failed": "Non se puideron cargar os números.",
   "devices.no_devices": "Aínda non hai dispositivos.",
   "devices.last_seen_never": "Nunca",
   "devices.row_no_printer": "sen impresora",
@@ -179,7 +181,7 @@ export const galicianDevices = {
   "device_profiles.capability.hand-over-orders": "Entrega pedidos",
   "device_profiles.capability.run-the-pass": "Leva o pase",
   "device_profiles.capability.close-deferred": "Pecha contas como pagamentos aprazados",
-  "device_profiles.no_printers": "Engade primeiro unha impresora.",
+  "device_profiles.load_failed": "Non se puideron cargar os perfís de dispositivo.",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Que pantalla amosa",
   "device_profiles.kitchen_hint.station":
