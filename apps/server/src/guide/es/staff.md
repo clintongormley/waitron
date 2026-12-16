@@ -256,8 +256,8 @@ ver sus roles actuales antes de elegir de nuevo.
 
 En **Hardware**, abre **Perfiles de dispositivo**. Busca por nombre, tipo de dispositivo, dónde
 atiende el perfil o qué puede hacer. Si la coincidencia queda oculta en el resumen, la fila muestra
-los detalles. Selecciona la fila para editarlo o haz Ctrl-clic (Cmd-clic en Mac) para abrirlo en
-otra pestaña. Usa el menú **⋮** para duplicarlo o eliminarlo. Con **Gestionar dispositivos e impresoras**,
+los detalles. Selecciona la fila para editarlo o haz Ctrl-clic en la fila o en **Editar** del menú **⋮**
+para abrirlo en otra pestaña (Cmd-clic en Mac). Usa el menú **⋮** para duplicarlo o eliminarlo. Con **Gestionar dispositivos e impresoras**,
 selecciona el número de **En uso en** para abrir **Dispositivos** con los dispositivos
 activos que usan ese perfil. Si el perfil sigue en uso, el cuadro de eliminación ofrece
 **Conservar** y **Abrir estos dispositivos**.

@@ -191,7 +191,7 @@ describe("Deleting a card reader", () => {
     for (const id of ["counter", "terrace", "loose"]) {
       const del = cell(el, `[data-test=delete-${id}]`);
       expect(del, `Delete missing for ${id}`).not.toBeNull();
-      const tests = [...del!.closest("wt-row-actions")!.querySelectorAll("wt-button")].map(
+      const tests = [...del!.closest("wt-row-actions")!.querySelectorAll("a[href], wt-button")].map(
         (button) => button.getAttribute("data-test"),
       );
       expect(tests.at(-1)).toBe(`delete-${id}`);
@@ -207,7 +207,9 @@ describe("Deleting a card reader", () => {
     const enabling = deferred<void>();
     const api = client({ saveReader: vi.fn(() => enabling.promise) });
     const el = await mount(api);
-    cell(el, "[data-test=edit-terrace]")!.click();
+    const edit = cell(el, "[data-test=edit-terrace]")!;
+    expect(edit.getAttribute("href")).toBe("/payments/view/readers/reader/terrace");
+    edit.click();
     await vi.waitFor(() => expect(q(el, "[data-test=edit-reader-name]")).not.toBeNull());
     q(el, "[data-test=edit-reader-name]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "Garden" } }),

@@ -11,6 +11,7 @@ import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import {
   DialogEntryHistory,
   ChangeObserver,
+  itemEditLink,
   rowActionTail,
   baseStyles,
   fieldFeedbackStyles,
@@ -1577,13 +1578,13 @@ export class DevicesScreen extends LitElement {
 
   #deviceActions(device: DeviceRow): TemplateResult {
     return html`<dashboard-row-actions .label=${`${t("devices.actions")}: ${device.label}`}>
-      <wt-button
-        icon="menu-edit"
-        data-test=${`edit-device-${device.id}`}
-        @click=${(event: Event) =>
-          void this.#editFromList(device, this.#rowMenuButton(event.currentTarget as HTMLElement))}
-        >${t("action.edit_dialog")}</wt-button
-      >
+      ${itemEditLink({
+        test: `edit-device-${device.id}`,
+        href: devicesAddress(this.profileFilterId, device.id),
+        disabled: false,
+        content: t("action.edit_dialog"),
+        open: (link) => void this.#editFromList(device, this.#rowMenuButton(link)),
+      })}
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"

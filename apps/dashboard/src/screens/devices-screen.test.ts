@@ -1230,7 +1230,7 @@ describe("the device table", () => {
     const table = devicesTable(el).shadowRoot!;
     const links = [
       ...table.querySelectorAll<HTMLAnchorElement>(
-        'tr[data-row-key="d1"] a[href]:not([aria-hidden="true"])',
+        'tr[data-row-key="d1"] a[href]:not([aria-hidden="true"]):not(dashboard-row-actions *)',
       ),
     ];
     const heading = t("devices.edit_title").replace("{name}", "Grill display");
@@ -1261,7 +1261,8 @@ describe("the device table", () => {
     const row = devicesTable(el).shadowRoot!.querySelector('tr[data-row-key="d1"]')!;
     const menu = row.querySelector<Menu>("dashboard-row-actions")!;
     expect(menu.label).toBe(`${t("devices.actions")}: Grill display`);
-    const items = [...menu.querySelectorAll("wt-button")];
+    const items = [...menu.querySelectorAll("a[href], wt-button")];
+    expect(items[0]!.getAttribute("href")).toBe("/devices/device/d1");
     expect(items.map((b) => b.getAttribute("data-test"))).toEqual([
       "edit-device-d1",
       "delete-device-d1",
@@ -3520,7 +3521,9 @@ describe("the Edit dialog", () => {
     >('tr[data-row-key="t1"] dashboard-row-actions')!;
     await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>("button")!);
     await menu.updateComplete;
+    const push = vi.spyOn(history, "pushState");
     await userEvent.click(menu.querySelector<HTMLElement>("[data-test=edit-device-t1]")!);
+    expect(push).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull());
     expect(location.pathname).toBe("/devices/device/t1");
     await rename(el, "Draft");

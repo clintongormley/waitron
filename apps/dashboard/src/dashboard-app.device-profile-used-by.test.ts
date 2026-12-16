@@ -50,6 +50,9 @@ it("opens the count over a saved filter and keeps it through the device link and
   await expect.element(page.getByText("Idle counter", { exact: true })).not.toBeInTheDocument();
   const detail = page.getByRole("link", { name: "Edit Counter till" });
   await expect.element(detail).toHaveAttribute("href", "/devices/profile/dp1/device/d1");
+  expect(
+    table()!.shadowRoot!.querySelector("[data-test=edit-device-d1]")?.getAttribute("href"),
+  ).toBe("/devices/profile/dp1/device/d1");
   await detail.click();
   await expect.poll(() => location.pathname).toBe("/devices/profile/dp1/device/d1");
   history.back();
