@@ -312,6 +312,8 @@ export class BusinessDayStartEditor extends LitElement {
       .catch((error: unknown) => {
         if (sequence !== this.#sequence || !this.isConnected) return;
         const message = this.#refusal(error);
+        if (codeOf(error) === "venue.business_day_changed")
+          this.api.liveData.invalidate([{ type: "day_cutover_changes" }]);
         if (this.#params(error)?.field !== "dayCutover") {
           this.previewError = message;
           return;
@@ -359,6 +361,8 @@ export class BusinessDayStartEditor extends LitElement {
       if (code === "venue.business_day_changed" || code === "venue.business_day_locked") {
         this.preview = undefined;
       }
+      if (code === "venue.business_day_changed")
+        this.api.liveData.invalidate([{ type: "day_cutover_changes" }]);
       if (params?.reason === "changeover_passed") this.#refreshPreview();
     } finally {
       if (generation === this.#generation || !this.draft) this.busy = false;
@@ -471,14 +475,14 @@ export class BusinessDayStartEditor extends LitElement {
     if (!model) return nothing;
     const draft = this.draft;
     const stale = draft && this.#clockIdentity !== this.#identity();
-    const reopenMessage = stale ? t("business_day.changed") : "";
+    const changedMessage = stale ? t("business_day.changed") : "";
     const fieldError = this.errors.dayCutover ?? this.previewFieldError;
     const preview = this.preview;
     const additionalClockMessage =
-      this.actionError && this.actionError !== this.#clockChangeRefusal ? reopenMessage : "";
+      this.actionError && this.actionError !== this.#clockChangeRefusal ? changedMessage : "";
     const footerError = bottomMessage(
       this.#feedback.message(
-        { action: this.actionError || reopenMessage, dayCutover: fieldError },
+        { action: this.actionError || changedMessage, dayCutover: fieldError },
         new Set(fieldError ? ["dayCutover"] : []),
       ) || (preview?.conflictCount ? t("business_day.conflicts_block_save") : ""),
       additionalClockMessage,
