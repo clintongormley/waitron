@@ -5,6 +5,7 @@ import { formatElapsedAgo } from "@waitron/shared";
 import {
   cleanupWidgets,
   mountWidget,
+  openFloorGroups,
   toggleFloorView,
   floorRoomControls,
 } from "../widgets/test-helpers.js";
@@ -460,20 +461,20 @@ describe("till-floor-screen on the new map", () => {
     expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
   });
 
-  it("a held Mark cleared button on a waiting card opens the table menu", async () => {
+  it("a slow press on a row's Cleared button still clears the table", async () => {
     const el = await mount({ tables: [table({ condition: "needs_clearing" })] });
     const cleared = vi.fn();
     el.addEventListener("mark-cleared", cleared);
-    await holdAndRelease("[data-table] [data-mark-cleared]");
-    const menu = page.getByRole("dialog", { name: "1", exact: true });
-    await expect.element(menu, { timeout: 2000 }).toBeVisible();
-    expect(cleared).not.toHaveBeenCalled();
+    await holdAndRelease('[data-job-table="t1"] .floor-job-answers wt-button');
+    expect(cleared.mock.calls.map(([event]) => event.detail)).toEqual([{ tableId: "t1" }]);
+    expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
   });
 
   it("returns focus to the same table after the List cards change order", async () => {
     const first = table();
     const second = placed("t2");
     const el = await mount({ tables: [first, second] });
+    await openFloorGroups(el);
     const tableButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-table="t1"]')!;
     tableButton.focus();
     await userEvent.keyboard("{Shift>}{F10}{/Shift}");
@@ -546,7 +547,10 @@ describe("till-floor-screen on the new map", () => {
 
   it("puts a seated table with no place under the map, and in the list", async () => {
     const el = await mount({
-      tables: [planned("t1"), planned("t4", { ...seated, today: today({ placement: null }) })],
+      tables: [
+        planned("t1"),
+        planned("t4", { ...seated, party: guests, today: today({ placement: null }) }),
+      ],
     });
     expect(mapOf(el).tables.map((t) => t.id)).toEqual(["t1"]);
     expect(el.shadowRoot!.querySelector("[data-tray-table=t4]")).not.toBeNull();
@@ -571,7 +575,10 @@ describe("till-floor-screen on the new map", () => {
 
   it("keeps a held taken-off table reachable under the map and in the list", async () => {
     const el = await mount({
-      tables: [planned("t1"), planned("t5", { ...seated, today: today({ takenOff: true }) })],
+      tables: [
+        planned("t1"),
+        planned("t5", { ...seated, party: guests, today: today({ takenOff: true }) }),
+      ],
     });
     expect(mapOf(el).tables.map((t) => t.id)).toEqual(["t1"]);
     expect(el.shadowRoot!.querySelector("[data-tray-table=t5]")).not.toBeNull();
@@ -588,16 +595,6 @@ describe("till-floor-screen on the new map", () => {
 
   it("shows today's seats on a planned table's card", async () => {
     const el = await mount({ tables: [planned("t1", { today: today({ seats: 6 }) })] });
-    await toggleFloorView(el);
-    expect(el.shadowRoot!.querySelector("[data-table=t1] .capacity")?.textContent?.trim()).toBe(
-      "6 pax",
-    );
-  });
-
-  it("shows today's seats on a planned card needing clearing", async () => {
-    const el = await mount({
-      tables: [planned("t1", { condition: "needs_clearing", today: today({ seats: 6 }) })],
-    });
     await toggleFloorView(el);
     expect(el.shadowRoot!.querySelector("[data-table=t1] .capacity")?.textContent?.trim()).toBe(
       "6 pax",
@@ -691,7 +688,7 @@ describe("till-floor-screen on the new map", () => {
 
   it("opens on the list when a planned zone has nothing placed", async () => {
     const el = await mount({
-      tables: [planned("t4", { ...seated, today: today({ placement: null }) })],
+      tables: [planned("t4", { ...seated, party: guests, today: today({ placement: null }) })],
     });
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-table=t4]")).not.toBeNull();
@@ -729,13 +726,15 @@ for (const [width, height] of [
 }
 
 for (const theme of ["light", "dark"] as const) {
-  it(`paints the list's Bill requested chip purple in ${theme}`, async () => {
+  it(`edges the list's Wants to pay row in purple in ${theme}`, async () => {
     const { el, host } = await mountWidget<TillFloorScreen>(
       "till-floor-screen",
       {
         zones: [zone()],
         tables: [
           planned("t1", {
+            ...seated,
+            party: guests,
             signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
           }),
         ],
@@ -743,13 +742,11 @@ for (const theme of ["light", "dark"] as const) {
       theme,
     );
     await toggleFloorView(el);
-    const chip = el.shadowRoot!.querySelector("[data-chip='bill-requested']")!;
+    const row = el.shadowRoot!.querySelector(".floor-job[data-job=bill]")!;
     const control = document.createElement("span");
-    control.style.backgroundColor = "var(--wt-color-table-bill)";
+    control.style.color = "var(--wt-color-table-bill)";
     host.appendChild(control);
-    expect(getComputedStyle(chip).backgroundColor).toBe(getComputedStyle(control).backgroundColor);
-    control.style.color = "var(--wt-color-on-table-bill)";
-    expect(getComputedStyle(chip).color).toBe(getComputedStyle(control).color);
+    expect(getComputedStyle(row).borderInlineStartColor).toBe(getComputedStyle(control).color);
   });
 }
 

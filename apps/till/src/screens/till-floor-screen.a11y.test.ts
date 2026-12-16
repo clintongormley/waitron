@@ -6,6 +6,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
+  openFloorGroups,
   toggleFloorView,
   floorRoomControls,
 } from "../widgets/test-helpers.js";
@@ -242,6 +243,14 @@ const plannedTables: TableState[] = [
   },
 ];
 
+/** The jobs in List's rows, in order. */
+const jobsIn = (el: TillFloorScreen) =>
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-job]")].map((row) => row.dataset.job);
+const marksIn = (el: TillFloorScreen) =>
+  [...el.shadowRoot!.querySelectorAll(".floor-job-marks wt-icon")].map((icon) =>
+    icon.getAttribute("name"),
+  );
+
 afterEach(cleanupWidgets);
 
 for (const locale of ["en", "es"]) {
@@ -306,21 +315,23 @@ for (const locale of ["en", "es"]) {
 }
 
 describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (theme) => {
-  it("has no violations rendering the LIST view (occupancy cards grouped by zone)", async () => {
-    const { host } = await mountWidget<TillFloorScreen>(
+  it("has no violations rendering the List view with its folded groups open", async () => {
+    const { el, host } = await mountWidget<TillFloorScreen>(
       "till-floor-screen",
       { zones, tables },
       theme,
     );
+    await openFloorGroups(el);
     await expectNoA11yViolations(host);
   });
 
   it("has no violations rendering seated parties (owing, paid) and tables needing clearing", async () => {
-    const { host } = await mountWidget<TillFloorScreen>(
+    const { el, host } = await mountWidget<TillFloorScreen>(
       "till-floor-screen",
       { zones, tables: partyTables },
       theme,
     );
+    await openFloorGroups(el);
     await expectNoA11yViolations(host);
   });
 
@@ -358,7 +369,8 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       { zones, tables: marked },
       theme,
     );
-    expect(list.el.shadowRoot!.querySelectorAll("[data-unsent]").length).toBeGreaterThan(0);
+    expect(list.el.shadowRoot!.querySelectorAll("[data-floor-draft]")).toHaveLength(2);
+    await openFloorGroups(list.el);
     await expectNoA11yViolations(list.host);
   });
 
@@ -369,6 +381,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
         ? table
         : {
             ...table,
+            readyToServe: 0,
             party: {
               ...table.party,
               reminder: { groupId: "g2", dueAt: new Date(now).toISOString() },
@@ -380,18 +393,20 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       { zones, tables: due, now },
       theme,
     );
-    expect(list.el.shadowRoot!.querySelectorAll("[data-fire-due]").length).toBeGreaterThan(0);
+    expect(jobsIn(list.el)).toEqual(["fire", "fire", "clearing", "clearing"]);
     await expectNoA11yViolations(list.host);
   });
 
-  it("has no violations with an overdue, a forgotten and a due card ringed, on the list", async () => {
+  it("has no violations with an overdue, a forgotten and a due table, on the list", async () => {
     const now = Date.parse("2026-09-29T20:00:00.000Z");
     const [owing, paid] = partyTables as [TableState, TableState];
     const ringed: TableState[] = [
-      { ...owing, timingBand: "overdue" },
-      { ...paid, timingBand: "forgotten" },
+      { ...owing, readyToServe: 0, timingBand: "overdue" },
+      { ...paid, readyToServe: 0, timingBand: "forgotten" },
       {
         ...owing,
+        readyToServe: 0,
+        timingBand: "fresh",
         id: "t10",
         label: "10",
         shortName: "10",
@@ -408,11 +423,11 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       { zones, tables: ringed, now },
       theme,
     );
-    expect(list.el.shadowRoot!.querySelectorAll("[data-ring]")).toHaveLength(3);
+    expect(jobsIn(list.el)).toEqual(["forgotten", "overdue", "fire"]);
     await expectNoA11yViolations(list.host);
   });
 
-  it("has no violations with a bill-requested card outlined as waiting, on the list", async () => {
+  it("has no violations with a bill request over a wait, on the list", async () => {
     const [owing] = partyTables as [TableState];
     const billed: TableState = {
       ...owing,
@@ -428,7 +443,8 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       { zones, tables: [billed] },
       theme,
     );
-    expect(list.el.shadowRoot!.querySelector('[data-ring="waiting"]')).not.toBeNull();
+    expect(jobsIn(list.el)).toEqual(["bill"]);
+    expect(marksIn(list.el)).toEqual(["floor-timer"]);
     await expectNoA11yViolations(list.host);
   });
 
@@ -439,6 +455,8 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
         ? table
         : {
             ...table,
+            readyToServe: 0,
+            timingBand: "fresh",
             signals: [{ kind: "held", count: 2 }],
             party: {
               ...table.party,
@@ -454,10 +472,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       { zones, tables: marked, now },
       theme,
     );
-    expect(list.el.shadowRoot!.querySelector('[data-chip="held"]')).not.toBeNull();
-    expect(
-      list.el.shadowRoot!.querySelector("[data-fire-due] wt-icon[name=floor-fire]"),
-    ).not.toBeNull();
+    expect(jobsIn(list.el)).toEqual(["fire", "clearing", "clearing", "held"]);
     await expectNoA11yViolations(list.host);
   });
 
@@ -480,12 +495,17 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
         label: "11",
         shortName: "11",
         nextReservation: { time: "21:30" },
-        party: { ...quiet.party!, id: "v11", tableIds: ["t11"] },
+        state: "free",
+        condition: "free",
+        hasOpenTab: false,
+        party: null,
       },
     ];
     const list = await mountWidget<TillFloorScreen>("till-floor-screen", { zones, tables }, theme);
+    expect(jobsIn(list.el)).toEqual(["held", "reserved"]);
     expect(list.el.shadowRoot!.querySelector("[data-nothing-needed]")).not.toBeNull();
     expect(list.el.shadowRoot!.querySelector("[data-reserved]")).not.toBeNull();
+    await openFloorGroups(list.el);
     await expectNoA11yViolations(list.host);
   });
 
@@ -499,6 +519,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
     );
     expect(list.el.shadowRoot!.querySelector("[data-paid]")).not.toBeNull();
     expect(list.el.shadowRoot!.querySelector("[data-nothing-needed]")).not.toBeNull();
+    await openFloorGroups(list.el);
     await expectNoA11yViolations(list.host);
   });
 
@@ -537,18 +558,30 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
             ],
           },
     );
+    const unanswered: TableState = {
+      ...partyTables[0]!,
+      id: "t12",
+      label: "12",
+      shortName: "12",
+      pendingToServe: 0,
+      readyToServe: 0,
+      signals: [noOrderWarning()],
+      party: { ...partyTables[0]!.party!, id: "v12", tableIds: ["t12"] },
+    };
     const list = await mountWidget<TillFloorScreen>(
       "till-floor-screen",
-      { zones, tables: signalled, canOpenStation: true, canAnswerWarnings: true },
+      { zones, tables: [...signalled, unanswered], canOpenStation: true, canAnswerWarnings: true },
       theme,
     );
-    expect(list.el.shadowRoot!.querySelectorAll("[data-chip]").length).toBeGreaterThan(5);
+    expect(marksIn(list.el)).toEqual(["floor-bill", "floor-timer", "floor-bill", "floor-timer"]);
     expect(list.el.shadowRoot!.querySelector("[data-open-station]")).not.toBeNull();
-    expect(list.el.shadowRoot!.querySelector(".step-card [data-warning-snooze]")).not.toBeNull();
+    expect(
+      list.el.shadowRoot!.querySelector('[data-job="table-warning"] .floor-job-answers wt-button'),
+    ).not.toBeNull();
     await expectNoA11yViolations(list.host);
   });
 
-  it("has no violations with every chip's icon, on the list", async () => {
+  it("has no violations with every icon after a row's words, on the list", async () => {
     const iconned = partyTables.map((table): TableState =>
       table.party === null
         ? table
@@ -592,13 +625,14 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       { zones, tables: iconned },
       theme,
     );
-    for (const name of ["floor-out", "floor-bill", "floor-ready", "floor-unsent"]) {
-      expect(list.el.shadowRoot!.querySelector(`wt-icon[name="${name}"]`)).not.toBeNull();
-    }
-    expect(
-      list.el.shadowRoot!.querySelector('[data-chip="long-wait"] wt-icon[name="floor-timer"]'),
-    ).not.toBeNull();
-    expect(list.el.shadowRoot!.querySelector("[data-forgotten] wt-icon")).not.toBeNull();
+    expect(marksIn(list.el)).toEqual([
+      "floor-out",
+      "floor-bill",
+      "floor-unsent",
+      "floor-out",
+      "floor-bill",
+      "floor-unsent",
+    ]);
     await expectNoA11yViolations(list.host);
   });
 
@@ -654,7 +688,9 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       theme,
     );
     await toggleFloorView(el);
-    expect(el.shadowRoot!.querySelectorAll("[data-table]").length).toBe(3);
+    expect(jobsIn(el)).toEqual(["ready", "ready"]);
+    expect(el.shadowRoot!.querySelectorAll("[data-table]").length).toBe(1);
+    await openFloorGroups(el);
     await expectNoA11yViolations(host);
   });
 
@@ -674,6 +710,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       );
       if (view === "list") {
         await toggleFloorView(el);
+        await openFloorGroups(el);
       }
       expect(el.shadowRoot!.querySelector("[data-layout-due] [data-update-layout]")).not.toBeNull();
       await expectNoA11yViolations(host);

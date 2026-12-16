@@ -55,6 +55,61 @@ function table(over: Partial<TableState> & { enRoute?: number } = {}): TableStat
   };
 }
 
+/** A seated table, as the server sends one: its party is what makes it `open-tab`. */
+function openTab(over: Partial<TableState> & { enRoute?: number } = {}): TableState {
+  const id = over.id ?? "t1";
+  return table({
+    state: "open-tab",
+    condition: "held",
+    hasOpenTab: true,
+    party: {
+      id: `party-${id}`,
+      kitchenNote: {
+        scope: { partyId: `party-${id}` },
+        note: null,
+        revision: 0,
+        ownerRevision: 1,
+      },
+      revision: 1,
+      guestCount: 2,
+      state: "open",
+      name: null,
+      displayName: over.label ?? "1",
+      openingBillId: null,
+      billCount: 1,
+      outstanding: over.tabTotal ?? "0.00",
+      tableIds: [id],
+      unsentDrafts: [],
+      reminder: null,
+    },
+    ...over,
+  });
+}
+
+const ready = (count: number): TableState["signals"][number] => ({
+  kind: "ready",
+  byStation: [
+    {
+      stationId: "kitchen",
+      stationName: "Kitchen",
+      count,
+      oldestReadyAt: null,
+      readyWarningAfterMinutes: 3,
+    },
+  ],
+});
+/** What the table's rows in Jobs say: the food to collect, or the row's words. */
+const rowsOf = (el: TillFloorScreen, id = "t1") =>
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>(`.floor-job[data-job-table="${id}"]`)].map(
+    (row) => [
+      row.dataset.job,
+      row
+        .querySelector(".floor-job-detail, .floor-job-words")!
+        .textContent!.replace(/\s+/g, " ")
+        .trim(),
+    ],
+  );
+
 function placed(id: string, over: Partial<TableState> = {}): TableState {
   return table({ id, today: today(), ...over });
 }
@@ -108,12 +163,10 @@ describe("till-floor-screen", () => {
         zone({ id: "z2", name: "Terrace", displayOrder: 1 }),
       ],
       tables: [
-        table({
+        openTab({
           id: "t1",
           label: "4",
           zoneId: "z1",
-          state: "open-tab",
-          hasOpenTab: true,
           tabLineCount: 3,
           tabTotal: "47.50",
           pendingToServe: 2,
@@ -140,9 +193,7 @@ describe("till-floor-screen", () => {
     try {
       setLocale(locale);
       const { el } = await mount({
-        tables: [
-          table({ state: "open-tab", hasOpenTab: true, tabLineCount: count, tabTotal: "6.50" }),
-        ],
+        tables: [openTab({ tabLineCount: count, tabTotal: "6.50" })],
       });
       expect(el.shadowRoot!.querySelector(".lines")?.textContent?.trim()).toBe(words);
     } finally {
@@ -156,127 +207,44 @@ describe("till-floor-screen", () => {
     ["es-ES", 1, "1 listo"],
     ["es-ES", 2, "2 listos"],
   ])(
-    "counts a table's ready dishes on its list card, in %s, for %i",
+    "counts a table's ready dishes on its row to collect, in %s, for %i",
     async (locale, count, words) => {
       const previous = currentLocale();
       try {
         setLocale(locale);
         const { el } = await mount({
-          tables: [table({ state: "open-tab", hasOpenTab: true, readyToServe: count })],
+          tables: [openTab({ readyToServe: count, signals: [ready(count)] })],
         });
-        const ready = el.shadowRoot!.querySelector("[data-ready]")?.textContent;
-        expect(ready?.replace(/\s+/g, " ").trim()).toBe(words);
+        expect(rowsOf(el)).toEqual([["ready", words]]);
       } finally {
         setLocale(previous);
       }
     },
   );
 
-  it("shows the ready-to-serve badge with the readyToServe count", async () => {
-    const { el } = await mount({
-      zones: [zone({ id: "z1", name: "Comedor" })],
-      tables: [
-        table({
-          id: "t1",
-          label: "4",
-          zoneId: "z1",
-          state: "open-tab",
-          hasOpenTab: true,
-          tabLineCount: 3,
-          tabTotal: "47.50",
-          pendingToServe: 1,
-          readyToServe: 2,
-        }),
-      ],
-    });
-    // readyToServe outranks pendingToServe, so only the ready badge renders.
-    expect(el.shadowRoot!.querySelector("[data-ready]")?.textContent?.trim()).toBe("2 ready");
-  });
+  it.each([0, 1, 50])(
+    "shows the complete ready count ahead of the pending count, with an old dispatch count of %i",
+    async (enRoute) => {
+      const { el } = await mount({
+        tables: [openTab({ pendingToServe: 3, readyToServe: 2, signals: [ready(2)], enRoute })],
+      });
+      expect(rowsOf(el)).toEqual([["ready", "2 ready"]]);
+      expect(el.shadowRoot!.querySelector("[data-to-serve]")).toBeNull();
+    },
+  );
 
-  it("renders no ready-to-serve badge when readyToServe is 0", async () => {
-    const { el } = await mount({
-      tables: [table({ id: "t1", state: "open-tab", hasOpenTab: true, readyToServe: 0 })],
-    });
-    expect(el.shadowRoot!.querySelector("[data-ready]")).toBeNull();
-  });
-
-  it("keeps dispatched food in the complete ready count", async () => {
-    const { el } = await mount({
-      tables: [
-        table({ id: "t1", state: "open-tab", hasOpenTab: true, readyToServe: 2, enRoute: 2 }),
-      ],
-    });
-    expect(el.shadowRoot!.querySelector("[data-en-route]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-ready]")?.textContent?.trim()).toBe("2 ready");
-  });
-
-  it("renders no en-camino badge when enRoute is 0", async () => {
-    const { el } = await mount({
-      tables: [table({ id: "t1", state: "open-tab", hasOpenTab: true, enRoute: 0 })],
-    });
-    expect(el.shadowRoot!.querySelector("[data-en-route]")).toBeNull();
-  });
-
-  it("shows the complete ready count ahead of the pending count despite old dispatch stamps", async () => {
-    const { el } = await mount({
-      tables: [
-        table({
-          id: "t1",
-          state: "open-tab",
-          hasOpenTab: true,
-          pendingToServe: 3,
-          readyToServe: 2,
-          enRoute: 1,
-        }),
-      ],
-    });
-    expect(el.shadowRoot!.querySelector("[data-en-route]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-ready]")?.textContent).toContain("2");
-    expect(el.shadowRoot!.querySelector("[data-to-serve]")).toBeNull();
-  });
-
-  it.each([1, 50])("ignores an old dispatch count of %i when no food is ready", async (enRoute) => {
-    const { el } = await mount({
-      tables: [table({ state: "open-tab", hasOpenTab: true, pendingToServe: 3, enRoute })],
-    });
-    expect(el.shadowRoot!.querySelector("[data-en-route]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-ready]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-to-serve]")?.textContent).toContain("3");
-  });
-
-  it("shows listos (not por servir) when ready but nothing dispatched", async () => {
-    const { el } = await mount({
-      tables: [
-        table({
-          id: "t1",
-          state: "open-tab",
-          hasOpenTab: true,
-          pendingToServe: 3,
-          readyToServe: 2,
-        }),
-      ],
-    });
-    expect(el.shadowRoot!.querySelector("[data-ready]")!.textContent).toContain("2");
-    expect(el.shadowRoot!.querySelector("[data-en-route]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-to-serve]")).toBeNull();
-  });
-
-  it("shows por servir when nothing is ready or dispatched", async () => {
-    const { el } = await mount({
-      tables: [
-        table({
-          id: "t1",
-          state: "open-tab",
-          hasOpenTab: true,
-          pendingToServe: 3,
-          readyToServe: 0,
-        }),
-      ],
-    });
-    expect(el.shadowRoot!.querySelector("[data-to-serve]")!.textContent).toContain("3");
-    expect(el.shadowRoot!.querySelector("[data-ready]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-en-route]")).toBeNull();
-  });
+  it.each([0, 1, 50])(
+    "shows the pending count and no row when nothing is ready, with an old dispatch count of %i",
+    async (enRoute) => {
+      const { el } = await mount({
+        tables: [openTab({ pendingToServe: 3, readyToServe: 0, enRoute })],
+      });
+      expect(rowsOf(el)).toEqual([]);
+      expect(el.shadowRoot!.querySelector("[data-to-serve]")!.textContent!.trim()).toBe(
+        "3 to serve",
+      );
+    },
+  );
 
   it("asks for the guest count when a free table is tapped, and seats it once that is given", async () => {
     const { el } = await mount({
@@ -386,10 +354,8 @@ describe("till-floor-screen", () => {
     const { el } = await mount({
       zones: [zone()],
       tables: [
-        table({
+        openTab({
           id: "t7",
-          state: "open-tab",
-          hasOpenTab: true,
           tabLineCount: 1,
           tabTotal: "9.00",
         }),
@@ -402,7 +368,7 @@ describe("till-floor-screen", () => {
 
   it("emits a composed, bubbling open-table event (it must reach the app)", async () => {
     const { el } = await mount({
-      tables: [table({ id: "t1", state: "open-tab", hasOpenTab: true })],
+      tables: [openTab()],
     });
     let captured: Event | undefined;
     el.addEventListener("open-table", (event) => (captured = event));
@@ -436,8 +402,7 @@ describe("till-floor-screen", () => {
         }),
       ],
     });
-    const card = el.shadowRoot!.querySelector('[data-table="t2"]')!;
-    expect(card.textContent).toContain("3");
+    expect(rowsOf(el, "t2")).toEqual([["delivery", "3 to deliver"]]);
   });
 
   it("draws no venue-made status chip, even if a read still carried one", async () => {
@@ -474,89 +439,32 @@ describe("till-floor-screen", () => {
     expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-reserved]')).toBeNull();
   });
 
-  describe("order-timing accent (timingBand)", () => {
-    const pulses = (ring: Element) => [...ring.classList].filter((c) => c.startsWith("wt-pulse-"));
-
-    it("renders no timing accent for a fresh table (the existing occupancy accent is untouched)", async () => {
-      const { el } = await mount({ tables: [table({ id: "t1", timingBand: "fresh" })] });
-      const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
-      expect(card.classList.contains("state-free")).toBe(true);
-      expect(card.querySelector("[data-ring]")).toBeNull();
-      expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-forgotten]')).toBeNull();
-    });
-
-    it("rings a warm table in steady grey, no pulse, no badge", async () => {
-      const { el } = await mount({
-        tables: [table({ id: "t1", timingBand: "warm" })],
-        reducedMotion: false,
-      });
-      const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
-      const ring = card.querySelector('[data-ring="waiting"]')!;
-      expect(ring).not.toBeNull();
-      expect(pulses(ring)).toEqual([]);
-      expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-forgotten]')).toBeNull();
-    });
-
-    it("pulses slowly in amber for an overdue table, no badge", async () => {
-      const { el } = await mount({
-        tables: [table({ id: "t1", timingBand: "overdue" })],
-        reducedMotion: false,
-      });
-      const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
-      const ring = card.querySelector('[data-ring="overdue"]')!;
-      expect(ring).not.toBeNull();
-      expect(pulses(ring)).toEqual(["wt-pulse-slow"]);
-      expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-forgotten]')).toBeNull();
-    });
-
-    it("forgotten pulses fast when motion is allowed and shows the non-colour forgotten badge", async () => {
-      const { el } = await mount({
-        tables: [table({ id: "t1", timingBand: "forgotten" })],
-        reducedMotion: false,
-      });
-      const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
-      const ring = card.querySelector('[data-ring="forgotten"]')!;
-      expect(ring).not.toBeNull();
-      expect(pulses(ring)).toEqual(["wt-pulse-fast"]);
-      const badge = el.shadowRoot!.querySelector('[data-table="t1"] [data-forgotten]')!;
-      expect(badge).not.toBeNull();
-      expect(badge.textContent).toContain(t("floor.forgotten"));
-    });
-
-    it("reduced motion: a forgotten table's ring stands still, its left edge turns wide, and it keeps the badge", async () => {
-      const { el } = await mount({
-        tables: [table({ id: "t1", timingBand: "forgotten" })],
-        reducedMotion: true,
-      });
-      const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
-      const ring = card.querySelector('[data-ring="forgotten"]')!;
-      expect(ring).not.toBeNull();
-      expect(pulses(ring)).toEqual([]);
-      expect(card.classList.contains("edge-forgotten")).toBe(true);
-      expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-forgotten]')).not.toBeNull();
-    });
-
-    it("an overdue table pulses slowly, never fast", async () => {
-      const { el } = await mount({
-        tables: [table({ id: "t1", timingBand: "overdue" })],
-        reducedMotion: false,
-      });
-      const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
-      const ring = card.querySelector('[data-ring="overdue"]')!;
-      expect(ring.classList.contains("wt-pulse-slow")).toBe(true);
-      expect(ring.classList.contains("wt-pulse-fast")).toBe(false);
-      expect(card.classList.contains("edge-forgotten")).toBe(false);
-    });
-
-    it("coexists with the occupancy accent — a forgotten OPEN-TAB table keeps its state class and draws the forgotten ring", async () => {
-      const { el } = await mount({
-        tables: [table({ id: "t1", state: "open-tab", hasOpenTab: true, timingBand: "forgotten" })],
-      });
-      const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
-      expect(card.classList.contains("state-open-tab")).toBe(true);
-      expect(card.querySelector('[data-ring="forgotten"]')).not.toBeNull();
-    });
+  it("keeps a free table off the jobs rows and in the free group", async () => {
+    const { el } = await mount({ tables: [table({ timingBand: "fresh" })] });
+    expect(rowsOf(el)).toEqual([]);
+    const card = el.shadowRoot!.querySelector('[data-table="t1"]')!;
+    expect(card.classList.contains("state-free")).toBe(true);
+    expect(card.closest("wt-disclosure")!.heading).toBe("1 table free");
   });
+
+  it.each([
+    ["warm", "waiting", "Food on its way", "--wt-color-text-muted"],
+    ["overdue", "overdue", "Late", "--wt-color-warning"],
+    ["forgotten", "forgotten", "Forgotten", "--wt-color-danger"],
+  ] as const)(
+    "says a %s table's wait in words beside its colour, and moves nothing",
+    async (timingBand, job, words, colour) => {
+      const { el, host } = await mount({ tables: [openTab({ timingBand })], reducedMotion: false });
+      expect(rowsOf(el)).toEqual([[job, words]]);
+      expect(el.shadowRoot!.querySelector("[data-table]")).toBeNull();
+      const row = el.shadowRoot!.querySelector<HTMLElement>(`[data-job="${job}"]`)!;
+      const control = document.createElement("span");
+      control.style.color = `var(${colour})`;
+      host.append(control);
+      expect(getComputedStyle(row).borderInlineStartColor).toBe(getComputedStyle(control).color);
+      expect(row.getAnimations({ subtree: true })).toEqual([]);
+    },
+  );
 
   it("renders a table whose capacity is unknown without a pax count", async () => {
     const { el } = await mount({
@@ -711,7 +619,7 @@ describe("closed floor zones", () => {
   it("still resumes an occupied table in a closed zone", async () => {
     const { el } = await mount({
       zones: [zone({ closed: true })],
-      tables: [table({ hasOpenTab: true, state: "open-tab", tabTotal: "12.00", tabLineCount: 1 })],
+      tables: [openTab({ tabTotal: "12.00", tabLineCount: 1 })],
     });
     const seen = captureOpenTable(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-table]")!.click();
@@ -806,7 +714,7 @@ describe("floor zones that seat no one", () => {
   it("still resumes a seated table there", async () => {
     const { el } = await mount({
       zones: [zone({ serviceMode: "prepay" })],
-      tables: [table({ hasOpenTab: true, state: "open-tab", tabTotal: "12.00", tabLineCount: 1 })],
+      tables: [openTab({ tabTotal: "12.00", tabLineCount: 1 })],
     });
     const seen = captureOpenTable(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-table]")!.click();

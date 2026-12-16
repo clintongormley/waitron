@@ -1318,6 +1318,19 @@ export async function floorRoomControls(floor: TillFloorScreen): Promise<HTMLEle
   }
 }
 
+/** Opens List's folded groups, so the cards in them are drawn. */
+export async function openFloorGroups(
+  floor: HTMLElement & { updateComplete: Promise<unknown> },
+): Promise<void> {
+  const groups = floor.shadowRoot!.querySelectorAll<
+    HTMLElement & { open: boolean; updateComplete: Promise<unknown> }
+  >(".floor-job-tables");
+  for (const group of groups) {
+    group.open = true;
+    await group.updateComplete;
+  }
+}
+
 /** Presses the floor's List/Map toggle: the toolbar's button, or on a phone the zone menu's item. */
 export async function toggleFloorView(
   floor: HTMLElement & { updateComplete: Promise<unknown> },

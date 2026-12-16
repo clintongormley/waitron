@@ -81,18 +81,12 @@ const at = (offsetMs: number) => new Date(now + offsetMs).toISOString();
 const onMap = { today: today() };
 type Token = HTMLElement & { updateComplete: Promise<unknown> };
 
-/** How many lines a mark's words take. */
-function wordLines(mark: HTMLElement): number {
-  const range = document.createRange();
-  const words = [...mark.childNodes].find(
-    (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
-  )!;
-  range.selectNodeContents(words);
-  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
-}
-
 function held(reminder: ReleaseReminder | null, over: Partial<TableState> = {}): TableState {
-  return seated({ signals: [{ kind: "held", count: 2 }], ...over }, { reminder });
+  const id = over.id ?? "t4";
+  return seated(
+    { signals: [{ kind: "held", count: 2 }], ...over },
+    { id: `party-${id}`, tableIds: [id], reminder },
+  );
 }
 
 /** `clock: "real"` leaves the screen on its own clock. */
@@ -118,13 +112,20 @@ async function mountAt(tables: TableState[], clock: number | "real" = now) {
   return el;
 }
 
-const card = (el: TillFloorScreen, id: string) =>
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
-const heldOn = (el: TillFloorScreen, id = "t4") =>
-  card(el, id).querySelector<HTMLElement>('[data-chip="held"]');
-const heldText = (el: TillFloorScreen, id = "t4") => heldOn(el, id)?.textContent?.trim();
-const fireDue = (el: TillFloorScreen, id = "t4") =>
-  card(el, id).querySelector<HTMLElement>("[data-fire-due]");
+const row = (el: TillFloorScreen, id = "t4") =>
+  el.shadowRoot!.querySelector<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`)!;
+/** The row's job and its words. */
+const jobOn = (el: TillFloorScreen, id = "t4") => [
+  row(el, id).dataset.job,
+  row(el, id).querySelector(".floor-job-words")!.textContent!.replace(/\s+/g, " ").trim(),
+];
+async function token(el: TillFloorScreen, id = "t4"): Promise<ShadowRoot> {
+  const found = el.shadowRoot!.querySelector<Token>(`[data-tray-table="${id}"] wt-table-token`)!;
+  await found.updateComplete;
+  return found.shadowRoot!;
+}
+const tokenHeld = async (el: TillFloorScreen, id = "t4") =>
+  (await token(el, id)).querySelector('[data-chip="held"]')?.textContent?.trim();
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -133,60 +134,35 @@ afterEach(() => {
 });
 
 describe("till-floor-screen: a table holding dishes", () => {
-  it("shows Held 2 on the card while the reminder has no time, and with reminders off", async () => {
-    const el = await mountAt([
+  it("says Held with no countdown while the reminder has no time, and with reminders off", async () => {
+    const tables = [
       held({ groupId: "g2", dueAt: null }),
       held(null, { id: "t5", label: "5" }),
-    ]);
+      table({ id: "t6", label: "6", ...onMap }),
+    ];
+    const el = await mountAt(tables);
     for (const id of ["t4", "t5"]) {
-      expect(heldText(el, id)).toBe("Held 2");
-      expect(heldOn(el, id)!.querySelector("wt-icon[name=floor-held]")).not.toBeNull();
-      expect(fireDue(el, id)).toBeNull();
+      expect(await tokenHeld(el, id)).toBe("Held 2");
+      expect((await token(el, id)).querySelector("wt-icon[name=floor-held]")).not.toBeNull();
     }
+    cleanupWidgets();
+    const list = await mountAt(tables.slice(0, 2));
+    for (const id of ["t4", "t5"]) expect(jobOn(list, id)).toEqual(["held", "Held"]);
   });
 
-  it("counts down on the card: Held 2 · fire in 4 min", async () => {
+  it("counts down on the row: Held · fire in 4 min", async () => {
     const el = await mountAt([
       held({ groupId: "g2", dueAt: at(240_000) }),
       held({ groupId: "g2", dueAt: at(1) }, { id: "t5", label: "5" }),
     ]);
-    expect(heldText(el)).toBe("Held 2 · fire in 4 min");
-    expect(heldText(el, "t5")).toBe("Held 2 · fire in 1 min");
-    expect(fireDue(el)).toBeNull();
+    expect(jobOn(el)).toEqual(["held", "Held · fire in 4 min"]);
+    expect(jobOn(el, "t5")).toEqual(["held", "Held · fire in 1 min"]);
   });
 
-  it("turns into the filled Time to fire when due, and drops the held chip", async () => {
+  it("turns into Fire the next course when due, and drops Held", async () => {
     const el = await mountAt([held({ groupId: "g2", dueAt: at(0) })]);
-    el.style.setProperty("--wt-color-warning", "rgb(10, 20, 30)");
-    el.style.setProperty("--wt-color-on-warning", "rgb(200, 210, 220)");
-    const badge = fireDue(el)!;
-    expect(badge.textContent!.trim()).toBe("Time to fire");
-    expect(badge.querySelector("wt-icon[name=floor-fire]")).not.toBeNull();
-    expect(heldOn(el)).toBeNull();
-    const style = getComputedStyle(badge);
-    expect(style.backgroundColor).toBe("rgb(10, 20, 30)");
-    expect(style.borderTopColor).toBe("rgb(10, 20, 30)");
-    expect(style.color).toBe("rgb(200, 210, 220)");
-    const icon = badge.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-      "wt-icon",
-    )!;
-    await icon.updateComplete;
-    expect(getComputedStyle(icon.shadowRoot!.querySelector("svg")!).fill).toBe(
-      "rgb(200, 210, 220)",
-    );
-  });
-
-  it("keeps the held and Time to fire icons at full size when a narrow card wraps their words", async () => {
-    const el = await mountAt([
-      held({ groupId: "g2", dueAt: at(240_000) }),
-      held({ groupId: "g2", dueAt: at(0) }, { id: "t5", label: "5" }),
-    ]);
-    for (const id of ["t4", "t5"]) card(el, id).style.width = "100px";
-    for (const mark of [heldOn(el)!, fireDue(el, "t5")!]) {
-      expect(wordLines(mark)).toBeGreaterThan(1);
-      const icon = mark.querySelector("wt-icon")!.getBoundingClientRect();
-      expect(icon.width).toBe(icon.height);
-    }
+    expect(jobOn(el)).toEqual(["fire", "Fire the next course · 0 min ago"]);
+    expect(row(el).textContent).not.toContain("Held");
   });
 
   it("shows the held chip and its countdown on an unplaced table's token", async () => {
@@ -194,21 +170,28 @@ describe("till-floor-screen: a table holding dishes", () => {
       table({ id: "t5", label: "5", ...onMap }),
       held({ groupId: "g2", dueAt: at(240_000) }),
     ]);
-    const token = el.shadowRoot!.querySelector<Token>('[data-tray-table="t4"] wt-table-token')!;
-    await token.updateComplete;
-    expect(token.shadowRoot!.querySelector('[data-chip="held"]')?.textContent?.trim()).toBe(
-      "Held 2 · fire in 4 min",
-    );
+    expect(await tokenHeld(el)).toBe("Held 2 · fire in 4 min");
   });
 
   it("says it in Spanish", async () => {
     setLocale("es");
-    const el = await mountAt([
+    const tables = [
       held({ groupId: "g2", dueAt: at(240_000) }),
       held(null, { id: "t5", label: "5" }),
+      table({ id: "t6", label: "6", ...onMap }),
+    ];
+    const el = await mountAt(tables);
+    expect(await tokenHeld(el)).toBe(
+      es["floor.held_fire_in"].replace("{n}", "2").replace("{m}", "4"),
+    );
+    expect(await tokenHeld(el, "t5")).toBe(es["floor.held"].replace("{n}", "2"));
+    cleanupWidgets();
+    const list = await mountAt(tables.slice(0, 2));
+    expect(jobOn(list)).toEqual([
+      "held",
+      `${es["floor.job_held"]} · ${es["floor.job_fire_in"].replace("{m}", "4")}`,
     ]);
-    expect(heldText(el)).toBe(es["floor.held_fire_in"].replace("{n}", "2").replace("{m}", "4"));
-    expect(heldText(el, "t5")).toBe(es["floor.held"].replace("{n}", "2"));
+    expect(jobOn(list, "t5")).toEqual(["held", es["floor.job_held"]]);
   });
 
   describe("on the screen's own clock", () => {
@@ -224,17 +207,16 @@ describe("till-floor-screen: a table holding dishes", () => {
       const el = await mountAt([held({ groupId: "g2", dueAt: at(150_000) })], "real");
       const reads: unknown[] = [];
       el.addEventListener("floor-refresh", (event) => reads.push(event));
-      expect(heldText(el)).toBe("Held 2 · fire in 3 min");
+      expect(jobOn(el)).toEqual(["held", "Held · fire in 3 min"]);
       await vi.advanceTimersByTimeAsync(30_000);
       await el.updateComplete;
-      expect(heldText(el)).toBe("Held 2 · fire in 2 min");
+      expect(jobOn(el)).toEqual(["held", "Held · fire in 2 min"]);
       await vi.advanceTimersByTimeAsync(60_000);
       await el.updateComplete;
-      expect(heldText(el)).toBe("Held 2 · fire in 1 min");
+      expect(jobOn(el)).toEqual(["held", "Held · fire in 1 min"]);
       await vi.advanceTimersByTimeAsync(60_000);
       await el.updateComplete;
-      expect(heldOn(el)).toBeNull();
-      expect(fireDue(el)).not.toBeNull();
+      expect(jobOn(el)).toEqual(["fire", "Fire the next course · 0 min ago"]);
       expect(reads).toEqual([]);
     });
 
@@ -259,20 +241,20 @@ describe("till-floor-screen: a table holding dishes", () => {
       const redraws = vi.spyOn(el, "requestUpdate");
       await vi.advanceTimersByTimeAsync(120_000);
       expect(redraws).not.toHaveBeenCalled();
-      expect(heldText(el)).toBe("Held 2");
-      expect(heldText(el, "t5")).toBe("Held 2");
+      expect(jobOn(el)).toEqual(["held", "Held"]);
+      expect(jobOn(el, "t5")).toEqual(["held", "Held"]);
     });
 
     it("reads the time left now on coming back to the page", async () => {
       const el = await mountAt([held({ groupId: "g2", dueAt: at(300_000) })], "real");
-      expect(heldText(el)).toBe("Held 2 · fire in 5 min");
+      expect(jobOn(el)).toEqual(["held", "Held · fire in 5 min"]);
       const parent = el.parentElement!;
       el.remove();
       await vi.advanceTimersByTimeAsync(120_000);
       parent.append(el);
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
-      expect(heldText(el)).toBe("Held 2 · fire in 3 min");
+      expect(jobOn(el)).toEqual(["held", "Held · fire in 3 min"]);
     });
   });
 });
