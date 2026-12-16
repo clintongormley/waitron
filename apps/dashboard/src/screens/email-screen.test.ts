@@ -741,12 +741,18 @@ describe("email-screen failed loads", () => {
     return el;
   }
 
-  /** Waits until both reads have failed to reach the box and the inbox's panel speaks for both. */
-  const bothUnreachable = (el: EmailScreen) =>
+  /**
+   * Waits until both reads have failed to reach the box and the inbox's panel speaks for both.
+   * `section` is every word of the Couldn't deliver section; without it, no section may be drawn.
+   */
+  const bothUnreachable = (el: EmailScreen, client: DashboardApi, section?: string) =>
     vi.waitFor(() => {
+      for (const read of [client.getEmailInbox, client.getEmailFailures])
+        expect(vi.mocked(read).mock.settledResults.at(-1)?.type).toBe("rejected");
       expect(panelWords(el, "inbox-read-error")).toBe("Can't reach the box.");
       expect(q(el, "[data-test=email-failures-loading]")).toBeNull();
       expect(panels(el)).toHaveLength(1);
+      expect(q(el, "section")?.textContent?.replace(/\s+/g, " ").trim()).toBe(section);
     });
   const NOT_DELIVERED: EmailFailures = {
     entries: ["first@example.test", "second@example.test"].map((recipient, at) => ({
@@ -875,8 +881,7 @@ describe("email-screen failed loads", () => {
     vi.mocked(client.getEmailInbox).mockRejectedValueOnce(UNREACHABLE);
     vi.mocked(client.getEmailFailures).mockRejectedValueOnce(UNREACHABLE).mockResolvedValue(FEED);
     const el = await mountApi(client);
-    await bothUnreachable(el);
-    expect(q(el, "section")).toBeNull();
+    await bothUnreachable(el, client);
     expect(el.shadowRoot!.textContent).not.toContain("Couldn't deliver");
 
     await pressTryAgain(el, "inbox-read-error");
@@ -898,7 +903,7 @@ describe("email-screen failed loads", () => {
       .mockRejectedValueOnce(UNREACHABLE)
       .mockReturnValue(new Promise(() => undefined));
     const el = await mountApi(client);
-    await bothUnreachable(el);
+    await bothUnreachable(el, client);
 
     await pressTryAgain(el, "inbox-read-error");
 
@@ -1065,8 +1070,7 @@ describe("email-screen failed loads", () => {
       vi.mocked(client.getEmailInbox).mockRejectedValue(UNREACHABLE);
       vi.mocked(client.getEmailFailures).mockRejectedValue(UNREACHABLE);
       liveData.refresh();
-      await bothUnreachable(el);
-      expect(q(el, "section")).toBeNull();
+      await bothUnreachable(el, client);
       expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
     },
   );
@@ -1088,10 +1092,7 @@ describe("email-screen failed loads", () => {
       vi.mocked(client.getEmailInbox).mockRejectedValue(UNREACHABLE);
       vi.mocked(client.getEmailFailures).mockRejectedValue(UNREACHABLE);
       liveData.refresh();
-      await bothUnreachable(el);
-      expect(q(el, "section")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-        `Couldn't deliver ${words}`,
-      );
+      await bothUnreachable(el, client, `Couldn't deliver ${words}`);
     },
   );
 
