@@ -124,7 +124,7 @@ function customerPage(el: MenusScreen) {
 }
 
 describe("the customer menu Online preview", () => {
-  it.each(["ca-ES", "ca-ES-valencia"])(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     "links an unpublished menu to Preview in %s",
     async (locale) => {
       setLocale(locale);
