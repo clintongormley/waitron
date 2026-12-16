@@ -33,7 +33,7 @@ import {
 } from "../conflict-recovery-contract.js";
 import type { ActivationResult } from "../allocation-types.js";
 import type { HourClockDecision } from "../hour-clock.js";
-import { clockWaitStrings, renderClockRows } from "../setup/clock-wait.js";
+import { clockRowStrings, renderClockRows } from "../setup/clock-wait.js";
 import { checkVenueStyles } from "../setup/check-venue.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
@@ -81,7 +81,7 @@ export class ConflictRecovery extends LitElement {
     `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
-  @property() locale: "en" | "es" = "en";
+  @property() locale: "en" | "es" | "gl-ES" = "en";
   /** The field's printed key, present only while it holds a whole one. */
   @state() private key = "";
   /** The box refused the key sent; `keyName` is the key it named, when it named one. */
@@ -490,7 +490,7 @@ export class ConflictRecovery extends LitElement {
                     : html`<section data-confirm-time>
                         <p role="status">${this.t("conflict_recovery.confirm_why")}</p>
                         <dl class="details">
-                          ${renderClockRows(this.toConfirm, clockWaitStrings[this.locale], this.locale, browserTimeZone(), true)}
+                          ${renderClockRows(this.toConfirm, clockRowStrings[this.locale], this.locale, browserTimeZone(), true)}
                         </dl>
                       </section>`
                 }

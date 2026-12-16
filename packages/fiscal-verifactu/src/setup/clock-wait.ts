@@ -138,6 +138,16 @@ export const clockWaitStrings = {
   },
 } satisfies Record<"en" | "es", SharedClockWords>;
 
+export const clockRowStrings = {
+  en: clockWaitStrings.en,
+  es: clockWaitStrings.es,
+  "gl-ES": {
+    serverTime: "Hora do servidor",
+    thisDevice: "Este dispositivo",
+    unavailable: "Non dispoñible",
+  },
+} satisfies Record<string, ClockRowWords>;
+
 export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
   whyWait: "S’està esperant que es confirmi l’hora perquè no es repeteixi cap sèrie de factures.",
   nothingToDo: "Deixa aquesta pàgina oberta.",
@@ -638,7 +648,7 @@ export const middle = (reading: { lowerMs: number; upperMs: number }) =>
 export function renderClockRows(
   clock: HourClockDecision,
   words: ClockRowWords,
-  locale: FiscalSetupLocale,
+  locale: FiscalSetupLocale | "gl-ES",
   timeZone: string,
   named: ZoneNaming = false,
 ) {

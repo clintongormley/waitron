@@ -20,9 +20,10 @@ their full text.
   print queue, Servers, Handover intervals, Backups, Cloud services, Email, Box status, Alerts,
   Diagnostics, Invoices, VAT return, Purchases, Venue settings, Receipts, Translations, Appearance,
   Products, Courses, Extras, Options, Units, the Image library, Menus, prices, publishing,
-  customer previews, Set menus, Card readers, Check card payments and the Stripe and SumUp forms.
+  customer previews, Set menus, Card readers, Check card payments, the Stripe and SumUp forms,
+  fiscal filing, certificates and invoice identity recovery.
   Till help names the Dashboard export in Galician, and the Till and Dashboard use the same pairing
-  labels. In batch 10, match the fiscal filing page name to the alert wording.
+  labels. The public recovery page still selects English or Spanish.
   Before release, show content-language names in Galician in the Venue languages list and Translations.
   Check the language names in the receipt copy hint too. Chromium showed “French” in English
   for a venue that offers French. Setup comes in the final batch before release checks in the

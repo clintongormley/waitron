@@ -1,3 +1,8 @@
+import {
+  AEAT_CERTIFICATE_STRINGS,
+  AEAT_CERTIFICATE_CODE_MESSAGES,
+} from "../packages/fiscal-verifactu/src/dashboard/strings.js";
+import { CONFLICT_RECOVERY_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/conflict-recovery-strings.js";
 import { ALERT_MESSAGES, ALERT_WORDS } from "../apps/dashboard/src/i18n/alert-messages.js";
 import { expect, it } from "vitest";
 import {
@@ -1641,6 +1646,21 @@ const topics: {
     name: "Galician Workforce navigation",
     english: WORKFORCE_STRINGS.en,
     base: WORKFORCE_STRINGS["gl-ES"],
+  },
+  {
+    name: "Galician fiscal filing and certificates",
+    english: AEAT_CERTIFICATE_STRINGS.en,
+    base: AEAT_CERTIFICATE_STRINGS["gl-ES"],
+  },
+  {
+    name: "Galician certificate refusals",
+    english: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "en"),
+    base: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "gl-ES"),
+  },
+  {
+    name: "Galician invoice identity recovery",
+    english: CONFLICT_RECOVERY_STRINGS.en,
+    base: CONFLICT_RECOVERY_STRINGS["gl-ES"],
   },
   {
     name: "Galician Adjustments",
@@ -3303,3 +3323,10 @@ it.each(Object.entries(tillCodeTables))(
     checkWords(english, galician);
   },
 );
+
+it("names the Galician filing page consistently in navigation and the rejection alert", () => {
+  const filing = AEAT_CERTIFICATE_STRINGS["gl-ES"];
+  const title = filing["fiscal_filing.title"];
+  expect(filing["nav.fiscal_filing"]).toBe(title);
+  expect(ALERT_MESSAGES["fiscal.registro_rechazado"]!["gl-ES"]).toContain(`«${title}»`);
+});

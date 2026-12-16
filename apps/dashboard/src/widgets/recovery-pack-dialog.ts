@@ -17,7 +17,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
-import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
+import { masterKeyFieldWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
@@ -532,7 +532,7 @@ export class RecoveryPackDialog extends LitElement {
 
   /** Kept on the page while a lost answer is shown, so Try again sends the same key. */
   #keyField(): TemplateResult {
-    const words = MASTER_KEY_FIELD_WORDS[packCoverLocaleFor(currentLocale())];
+    const words = masterKeyFieldWords(currentLocale());
     const refusal = this.keyRefusal;
     return html`<wt-master-key-input
       required

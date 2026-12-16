@@ -91,7 +91,7 @@ it("makes the inspect action primary only after the key is entered", async () =>
 
 async function mount(
   answer: (body: ConflictRequest) => Promise<unknown>,
-  locale: "en" | "es" = "en",
+  locale: "en" | "es" | "gl-ES" = "en",
 ) {
   const calls: ConflictRequest[] = [];
   const request: DashboardRequest = async <T>(_path: string, _method: string, body?: unknown) => {
@@ -1232,3 +1232,23 @@ it.each(["en", "es"] as const)(
     });
   },
 );
+
+it("previews the Galician recovery key and clock comparison", async () => {
+  const { screen } = await mount(deviceOnly(), "gl-ES");
+  expect(screen.shadowRoot!.querySelector("h1")!.textContent).toBe(
+    "Recupera a identidade de facturación en conflito",
+  );
+  expect(keyInput(screen)).toMatchObject({ label: "Chave mestra" });
+  await inspect(screen);
+  await compare(screen);
+  await vi.waitFor(() =>
+    expect(
+      Array.from(screen.shadowRoot!.querySelectorAll("[data-confirm-time] dt"), (el) =>
+        el.textContent?.trim(),
+      ),
+    ).toEqual(["Hora do servidor", "Este dispositivo"]),
+  );
+  expect(screen.shadowRoot!.querySelector("[data-action=confirm-time]")?.textContent?.trim()).toBe(
+    "Confirma a hora",
+  );
+});

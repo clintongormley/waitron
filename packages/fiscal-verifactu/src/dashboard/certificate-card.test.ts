@@ -387,3 +387,10 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(button(card)?.textContent?.trim()).toBe("Sustituir certificado");
   });
 });
+
+it("shows the Galician certificate and remaining validity", async () => {
+  setLocale("gl-ES");
+  const { card } = await mount(async () => view({}));
+  expect(text(card, "h2")).toBe("Certificado da AEAT");
+  expect(text(card, "dd[data-test=valid-until]")).toContain("quedan 350 días");
+});
