@@ -273,20 +273,13 @@ it.each(pageNoticeCases)(
   },
 );
 
-const modeStrip = () =>
-  Object.assign(document.createElement("p"), {
-    className: "mode-indicator",
-    textContent: "Training",
-  });
-
 it.each([390, 700, 1024])(
-  "leaves the error's room only under the last notice above the Counter's top bar, and none under the update bar above the mode strip, at %i px",
+  "leaves the error's room only under the last notice above the Counter's top bar, including an update bar, at %i px",
   async (width) => {
     const room = tokenLength(document.body, "--wt-space-3");
     const error = drawn(errorNotice("Could not save"));
     const zones = drawn(pendingZonesNotice("Park, send or cancel this order"));
     const first = await counterAt(width, [error, zones]);
-    const top = (element: Element) => element.getBoundingClientRect().top;
     const bottom = (element: Element) => element.getBoundingClientRect().bottom;
     expect(getComputedStyle(error).marginBlockEnd, "the first notice's own margin").toBe(
       `${room}px`,
@@ -295,10 +288,8 @@ it.each([390, 700, 1024])(
     leave(first.shell);
 
     const banner = drawn(updateBanner(() => {}));
-    const mode = modeStrip();
-    const { basket } = await counterAt(width, [banner, mode]);
-    expect(top(mode) - bottom(banner), "the mode strip under the update bar").toBe(0);
-    expect(counterBar(basket).top - bottom(mode), "the top bar under the mode strip").toBe(0);
+    const { basket } = await counterAt(width, [banner]);
+    expect(counterBar(basket).top - bottom(banner)).toBe(room);
   },
 );
 
@@ -380,18 +371,6 @@ it.each([390, 700, 1024])(
     expect(fromRight(more)).toBe(tableGap);
   },
 );
-
-it("draws the mode strip against the phone Counter's top bar, as against the table order's", async () => {
-  const tableStrip = modeStrip();
-  const table = await tableOrderAt(390, [tableStrip]);
-  expect(tableBar(table.screen).top - tableStrip.getBoundingClientRect().bottom).toBe(0);
-  leave(table.shell);
-
-  const counterStrip = modeStrip();
-  const { basket } = await counterAt(390, [counterStrip]);
-  expect(counterStrip.getBoundingClientRect().top, "first on the page").toBe(0);
-  expect(counterBar(basket).top - counterStrip.getBoundingClientRect().bottom).toBe(0);
-});
 
 it("keeps a held order's long name to the heading's one line at 390 px, cut at its end", async () => {
   const { screen } = await counterAt(390);

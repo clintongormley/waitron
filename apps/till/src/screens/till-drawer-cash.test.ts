@@ -106,7 +106,7 @@ it.each([
         .shadowRoot!.querySelector("till-shell")
         ?.shadowRoot?.querySelector("[data-test=more-menu]");
     await page.getByRole("button", { name: es["shell.more"], exact: true }).click();
-    await page.getByRole("button", { name: /^Cuentas y efectivo/ }).click();
+    await page.getByRole("button", { name: es["find_page.cash"], exact: true }).click();
     const cash = await vi.waitFor(() => {
       const row = menu()?.querySelector<HTMLElement>(".drawer-cash");
       expect(row).toBeTruthy();

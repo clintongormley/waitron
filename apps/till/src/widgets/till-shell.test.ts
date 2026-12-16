@@ -143,14 +143,19 @@ describe("the Point of Sale shell", () => {
       clockState: null,
     });
     const more = await openTillMore(el);
-    expect(more.querySelector("[data-clock-retry]")).not.toBeNull();
+    const retry = more.querySelector("[data-clock-retry]")!;
+    expect(retry).not.toBeNull();
+    const group = retry.closest("section")!;
+    const message = group.querySelector(".clock-message")!;
+    expect.soft(message.getBoundingClientRect().left - group.getBoundingClientRect().left).toBe(20);
+    const line = (el: Element) => parseFloat(getComputedStyle(el).borderBottomWidth);
+    expect(line(group) + line(retry)).toBe(1);
     expect(
       el.shadowRoot!.querySelector("[data-clock-action]")?.hasAttribute("disabled") ?? true,
     ).toBe(true);
     expect(el.shadowRoot!.querySelector(".logout")?.hasAttribute("disabled")).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-clock-state]")?.textContent).toContain(
-      t("clock.unknown"),
-    );
+    expect(more.querySelector(".clock-message")?.textContent).toBe("Could not read the clock");
+    expect(more.querySelector("[data-clock-state]")).toBeNull();
   });
   it("omits the language chooser when loadLocales is not supplied (no throw-on-open surface)", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
@@ -353,16 +358,19 @@ it.each([
     },
   });
   const more = await openTillMore(el);
-  const status = more.querySelector("[data-clock-state]")!;
-  expect(status.textContent).toContain(
-    t(
-      state === "working"
-        ? "clock.working"
-        : state === "on_break"
-          ? "clock.on_break"
-          : "clock.clocked_out",
-    ),
-  );
+  expect(more.querySelector("[data-clock-state]")).toBeNull();
+  if (state === "out") {
+    const row = more.querySelector(".floor-clock-actions")!;
+    const button = row.querySelector("wt-button")!;
+    expect(button.textContent?.trim()).toBe(t("clock.in"));
+    const style = getComputedStyle(row);
+    expect(button.getBoundingClientRect().width).toBeCloseTo(
+      row.getBoundingClientRect().width -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight),
+      0,
+    );
+  }
   const acted = vi.fn();
   el.addEventListener("clock-action", acted);
   const action = more.querySelector<HTMLElement>(`[data-clock-action="${expected}"]`)!;
@@ -594,6 +602,7 @@ it.each(["en-GB", "es-ES"] as const)(
         clockAvailable: true,
         affordances: ["schedule"],
         checkTimesCount: 2,
+        modeLabel: t("mode.demo"),
         clockState: {
           personId: "ana",
           businessDay: "2026-10-14",
@@ -614,7 +623,9 @@ it.each(["en-GB", "es-ES"] as const)(
       expect(time).toBeInstanceOf(HTMLButtonElement);
       await expect
         .element(page.elementLocator(time), { timeout: 1_000 })
-        .toHaveAccessibleName(`Ana, ${t("clock.working")}, ${t("hours.mine")} 2`);
+        .toHaveAccessibleName(
+          `Ana, ${t("mode.demo")}, ${t("clock.working")}, ${t("hours.mine")} 2`,
+        );
       const timeBadge = time.querySelector("wt-count-badge")!;
       expect([timeBadge.tone, timeBadge.count]).toEqual(["warning", 2]);
       await userEvent.click(time);
@@ -747,7 +758,9 @@ it("fades My hours as Clock in fades while a clock action is being sent", async 
   });
   const more = await openTillMore(el);
   const look = (row: Element) => {
-    const label = row.shadowRoot!.querySelector(".label")!;
+    const label = row.shadowRoot!.querySelector(
+      row.localName === "wt-button" ? "button" : ".label",
+    )!;
     let opacity = 1;
     for (let node: Element | null = label; node && node !== more;) {
       opacity *= Number(getComputedStyle(node).opacity);
@@ -758,7 +771,7 @@ it("fades My hours as Clock in fades while a clock action is being sent", async 
     }
     return { opacity, color: getComputedStyle(label).color };
   };
-  const clockIn = more.querySelector('wt-menu-row[data-clock-action="in"]')!;
+  const clockIn = more.querySelector('wt-button[data-clock-action="in"]')!;
   const clockLook = look(clockIn);
   expect(clockLook.opacity).toBeLessThan(1);
   await openTillMore(el, "you");

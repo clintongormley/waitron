@@ -218,7 +218,7 @@ export class TillFindBillDialog extends LitElement {
       ${trackDialog()}
       ?data-behind-pay=${this.behindPay}
       .open=${this.active}
-      .heading=${t(this.choosingPlace ? "find_bill.reopen_at" : "find_bill.title")}
+      .heading=${t(this.choosingPlace ? "find_bill.reopen_at" : "find_bill.open")}
       .dismissible=${!this.busy && !this.unconfirmed}
       @wt-close=${this.#closed}
     >

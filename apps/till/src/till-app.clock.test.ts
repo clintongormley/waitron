@@ -85,6 +85,10 @@ describe("till clocking integration", () => {
       expect([bar.left, bar.right, bar.bottom]).toEqual([phone.left, phone.right, phone.bottom]);
       expect(bar.height).toBeLessThan(screen === "clock-in" ? 125 : 74);
       if (screen === "clock-in") {
+        const primary = footer.querySelector("wt-button[data-clock-in]")!;
+        expect(getComputedStyle(primary.shadowRoot!.querySelector("button")!).fontSize).toBe(
+          "16px",
+        );
         const main = shown()!.shadowRoot!.querySelector("main")!;
         await vi.waitFor(() => expect(main.querySelector(".subheading")).toBeTruthy());
         const area = main.getBoundingClientRect();
@@ -94,6 +98,8 @@ describe("till clocking integration", () => {
         expect(Math.abs((top + bottom) / 2 - (area.top + area.bottom) / 2)).toBeLessThanOrEqual(8);
       }
       if (screen === "attendance-questions") {
+        const question = shown()!.shadowRoot!.querySelector("article .sentence, article li")!;
+        expect(getComputedStyle(question).fontSize).toBe("16px");
         const card = shown()!.shadowRoot!.querySelector("article")!.getBoundingClientRect();
         expect(card.left - phone.left).toBe(20);
         expect(phone.right - card.right).toBe(20);
@@ -1317,7 +1323,8 @@ describe("till clocking integration", () => {
     await f.el.updateComplete;
     const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!);
     expect(menu.querySelector(".floor-operator-name")!.textContent).toContain("Luis");
-    expect(menu.querySelector("[data-clock-state]")!.textContent!.trim()).toBe(t("clock.on_break"));
+    expect(menu.querySelector('[data-clock-action="break-end"]')).not.toBeNull();
+    expect(menu.querySelector('[data-clock-action="break-start"]')).toBeNull();
   });
 
   it("a profile change invalidates Clock out before the replacement profile finishes loading", async () => {

@@ -1486,6 +1486,21 @@ describe("Table and bill actions", () => {
     expect(item(el, "[data-choose-bill-invoice]")).toBeNull();
   });
 
+  it.each([
+    [1, "desde la\u00a001:17"],
+    [15, "desde las\u00a015:17"],
+  ] as const)("uses the Spanish article for local seating hour %i", async (hour, expected) => {
+    setLocale("es");
+    const openedAt = new Date(2026, 9, 10, hour, 17).toISOString();
+    try {
+      const el = await mountScreen({ party: { ...namedParty, openedAt }, activeTableId: "t5" });
+      const sheet = await openTableActions(el);
+      expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain(expected);
+    } finally {
+      setLocale("en");
+    }
+  });
+
   it("offers a kitchen note alongside Move and Join before a party is seated", async () => {
     const el = await mountScreen({ party: null, bills: [], orderId: "wo-9" });
     expect(menu(el)).toBeNull();

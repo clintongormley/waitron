@@ -46,7 +46,7 @@ figure shows payments taken before refunds.
 ## Follow up on a missed drawer close {#drawer-close-reminders}
 
 If a cash drawer still needs a close after hours, check **Alerts** on the dashboard. On the assigned
-till, choose **More → Close drawer**. If the alert says the drawer has no till, assign it to a till
+till, choose **More → Cash → Close the drawer**. If the alert says the drawer has no till, assign it to a till
 in **Devices** first.
 
 ## Download the daily report {#daily-report-download}

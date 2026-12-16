@@ -53,9 +53,19 @@ export const floorMenuLayerStyles = css`
     flex: 1;
     padding-inline: 0;
   }
-  [data-floor-layer-link="you"]:has(~ .floor-clock-actions) {
+  .floor-menu [data-floor-layer-link="you"] {
     border-block-end: 0;
+  }
+  .floor-menu [data-floor-layer-link="you"]:has(~ .floor-clock-actions) {
     margin-block-end: var(--wt-space-1);
+  }
+  .floor-menu section:not(:has(+ [data-sheet-heading], + [data-floor-waiting])),
+  .floor-menu [data-floor-layer-heading]:not(:has(+ till-signed-in-account)) {
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  .floor-menu [data-floor-layer-heading]:not(:has(+ till-signed-in-account)) {
+    padding-block-end: var(--wt-space-2);
+    margin-block-end: 0;
   }
   [data-floor-layer-copy] small {
     display: block;
@@ -207,7 +217,7 @@ class TillFloorMenuLayers extends LitElement {
       aria-label=${count > 0 && face ? `${face.name}, ${description} ${count}` : nothing}
       @click=${() => void this.#show(key, "[data-floor-layer-back]")}
     >
-      ${face?.content ?? html`<span data-floor-layer-copy>${label}<small>${description}</small></span>`}
+      ${face?.content ?? html`<span data-floor-layer-copy>${label}${description ? html`<small>${description}</small>` : nothing}</span>`}
       <span data-floor-layer-trailing>
         ${count > 0 ? html`<wt-count-badge tone="warning" .count=${count}></wt-count-badge>` : nothing}
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
@@ -261,8 +271,9 @@ export function floorMoreLayers(options: {
   account: FloorMenuLayer | undefined;
   operator: TemplateResult;
   managerPin?: FloorMenuLayer;
-  bills: readonly [findBill: Row, cash: Row, closeDrawer: Row];
-  transfer: (hasOtherActions: boolean) => Row;
+  findBill: Row;
+  cash: Row;
+  transfer: Row;
   settings: TemplateResult;
   information: TemplateResult;
   dashboardHref?: string;
@@ -273,33 +284,12 @@ export function floorMoreLayers(options: {
   incoming: number;
   open: (action: "hours-approval" | "open-transfers") => void;
 }) {
-  const billRows: Row[] = [
-    ...options.bills,
-    options.transfer(options.bills.some((row) => row !== nothing)),
-  ];
-  const bills = billRows.filter((row) => row !== nothing);
-  const layer = (
-    key: string,
-    label: string,
-    rows: readonly Row[],
-    description: string[],
-  ): FloorMenuLayer => ({
-    key,
-    label,
-    description: description.join(", "),
-    rows: html`${rows}`,
-  });
-  const billCopy = (
-    [
-      "find_bill.open",
-      "floor.cash_subtitle",
-      "floor.drawer_subtitle",
-      "floor.transfer_subtitle",
-    ] as const
-  )
-    .filter((_, index) => billRows[index] !== nothing)
-    .map((key) => t(key));
-  const billsLayer = layer("bills", t("floor.menu_bills_cash"), bills, billCopy);
+  const cash: FloorMenuLayer = {
+    key: "bills",
+    label: t("find_page.cash"),
+    description: "",
+    rows: options.cash,
+  };
   const phone = {
     key: "phone",
     label: t("floor.menu_device"),
@@ -315,7 +305,7 @@ export function floorMoreLayers(options: {
   return floorMenuLayers(
     [
       ...(options.account ? [options.account] : []),
-      ...(bills.length > 1 ? [billsLayer] : []),
+      ...(options.cash === nothing ? [] : [cash]),
       ...(options.managerPin ? [options.managerPin] : []),
       phone,
     ],
@@ -328,12 +318,13 @@ export function floorMoreLayers(options: {
           ? html`<span data-sheet-heading>${t("floor.waiting_for_you")}</span>
               <div data-floor-waiting>
                 ${approvals > 0 ? approval : nothing}
-                ${options.incoming > 0 ? waitingRow(t("floor.incoming_transfers"), options.incoming, () => options.open("open-transfers"), true) : nothing}
+                ${options.incoming > 0 ? waitingRow(t("department_transfer.title"), options.incoming, () => options.open("open-transfers"), true) : nothing}
               </div>`
           : nothing
       }
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
-      ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
+      ${options.findBill} ${options.cash === nothing ? nothing : link(cash)}
+      ${options.incoming > 0 ? nothing : options.transfer}
       ${options.managerPin ? link(options.managerPin) : nothing} ${link(phone)}
       ${
         options.dashboardHref

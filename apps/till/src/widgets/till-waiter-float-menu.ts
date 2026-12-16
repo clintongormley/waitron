@@ -1,5 +1,5 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import { baseStyles, type WtRowActions } from "@waitron/ui";
 import type { WaiterFloatApi, WaiterFloatSummary } from "../api/waiter-float-api.js";
@@ -18,10 +18,85 @@ export type WaiterFloatIntent = { opener: HTMLElement | null } & (
   { mode: "withdraw"; floatId: string | null } | { mode: "settle"; floatId: string }
 );
 
-export function waiterFloatMenu(options: WaiterFloatMenuOptions | undefined) {
-  return options === undefined
-    ? nothing
-    : html`<till-waiter-float-menu .options=${options}></till-waiter-float-menu>`;
+export class WaiterFloatReader {
+  #owner?: WtRowActions;
+  #options?: WaiterFloatMenuOptions;
+  #request?: AbortController;
+  #snapshot?: WaiterFloatSummary | null;
+  #failure?: FailedReadView;
+
+  constructor(private readonly host: LitElement) {}
+
+  update(options?: WaiterFloatMenuOptions) {
+    const previous = this.#options;
+    this.#options = options;
+    if (previous?.session !== options?.session || previous?.api !== options?.api) {
+      this.#snapshot = undefined;
+      this.#failure = undefined;
+      this.#request?.abort();
+      if (this.#owner) void this.#read();
+    }
+  }
+
+  close() {
+    this.#request?.abort();
+    this.#owner = undefined;
+  }
+
+  readonly toggle = (event: CustomEvent<{ open: boolean }>) => {
+    if (event.target !== event.currentTarget) return;
+    if (!event.detail.open) return this.close();
+    this.#owner = event.currentTarget as WtRowActions;
+    this.#snapshot = undefined;
+    void this.#read();
+  };
+
+  async #read() {
+    if (!this.#options) return;
+    this.#request?.abort();
+    const request = new AbortController();
+    this.#request = request;
+    this.#failure = undefined;
+    this.host.requestUpdate();
+    try {
+      const { float } = await this.#options.api.readWaiterFloat({ signal: request.signal });
+      if (!request.signal.aborted) this.#snapshot = float;
+    } catch (error) {
+      if (!request.signal.aborted)
+        this.#failure = failedTillRead(error, "waiter_float.read_failed");
+    }
+    if (!request.signal.aborted) this.host.requestUpdate();
+  }
+
+  readonly #choose = (mode: "withdraw" | "settle") => {
+    const floatId = this.#snapshot?.floatId ?? null;
+    const opener = this.#owner ?? null;
+    const detail: WaiterFloatIntent =
+      mode === "settle" && floatId !== null
+        ? { mode, floatId, opener }
+        : { mode: "withdraw", floatId, opener };
+    this.host.dispatchEvent(
+      new CustomEvent("open-waiter-float", { detail, bubbles: true, composed: true }),
+    );
+  };
+
+  take() {
+    return this.#snapshot === null && this.#options?.canMove
+      ? floorMoreRow(t("waiter_float.take"), () => this.#choose("withdraw"), {})
+      : nothing;
+  }
+
+  card() {
+    return this.#snapshot || this.#failure
+      ? html`<till-waiter-float-menu
+          .snapshot=${this.#snapshot}
+          .failure=${this.#failure}
+          .canMove=${this.#options?.canMove}
+          .retry=${() => this.#read()}
+          .choose=${this.#choose}
+        ></till-waiter-float-menu>`
+      : nothing;
+  }
 }
 
 @customElement("till-waiter-float-menu")
@@ -99,85 +174,16 @@ export class TillWaiterFloatMenu extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) options?: WaiterFloatMenuOptions;
-  @state() private snapshot?: WaiterFloatSummary | null;
-  @state() private failure?: FailedReadView;
-  #owner?: WtRowActions;
-  #request?: AbortController;
-  #open = false;
-
-  override connectedCallback() {
-    super.connectedCallback();
-    this.#owner = this.closest<WtRowActions>("wt-row-actions") ?? undefined;
-    this.#owner?.addEventListener("wt-row-actions-toggle", this.#toggle);
-  }
-
-  override disconnectedCallback() {
-    this.#owner?.removeEventListener("wt-row-actions-toggle", this.#toggle);
-    this.#request?.abort();
-    this.#open = false;
-    this.snapshot = undefined;
-    super.disconnectedCallback();
-  }
-
-  override willUpdate(changed: PropertyValues<this>) {
-    const previous = changed.get("options");
-    if (
-      changed.has("options") &&
-      (previous?.session !== this.options?.session || previous?.api !== this.options?.api)
-    ) {
-      this.#request?.abort();
-      this.snapshot = undefined;
-      this.failure = undefined;
-      if (this.#open) void this.#read();
-    }
-  }
-
-  readonly #toggle = (event: Event) => {
-    if (event.target !== this.#owner) return;
-    this.#open = (event as CustomEvent<{ open: boolean }>).detail.open;
-    if (this.#open) {
-      this.snapshot = undefined;
-      void this.#read();
-    } else this.#request?.abort();
-  };
-
-  async #read() {
-    if (this.options === undefined) return;
-    this.#request?.abort();
-    const request = new AbortController();
-    this.#request = request;
-    this.failure = undefined;
-    try {
-      const { float } = await this.options.api.readWaiterFloat({ signal: request.signal });
-      if (!request.signal.aborted) this.snapshot = float;
-    } catch (error) {
-      if (!request.signal.aborted) this.failure = failedTillRead(error, "waiter_float.read_failed");
-    }
-  }
-
-  #choose(mode: "withdraw" | "settle") {
-    const floatId = this.snapshot?.floatId ?? null;
-    const opener = this.#owner ?? null;
-    const detail: WaiterFloatIntent =
-      mode === "settle" && floatId !== null
-        ? { mode, floatId, opener }
-        : { mode: "withdraw", floatId, opener };
-    this.dispatchEvent(
-      new CustomEvent("open-waiter-float", { detail, bubbles: true, composed: true }),
-    );
-  }
+  @property({ attribute: false }) snapshot?: WaiterFloatSummary;
+  @property({ attribute: false }) failure?: FailedReadView;
+  @property({ attribute: false }) canMove = false;
+  @property({ attribute: false }) retry!: () => void;
+  @property({ attribute: false }) choose!: (mode: "withdraw" | "settle") => void;
 
   override render() {
     if (this.failure)
-      return html`<div data-keep-open>
-        ${firstReadNotice(this.failure, () => this.#read(), true)}
-      </div>`;
-    if (this.snapshot === undefined) return nothing;
-    if (this.snapshot === null)
-      return this.options?.canMove
-        ? floorMoreRow(t("waiter_float.take"), () => this.#choose("withdraw"), {})
-        : nothing;
+      return html`<div data-keep-open>${firstReadNotice(this.failure, this.retry, true)}</div>`;
+    if (!this.snapshot) return nothing;
     const { canAdd, taken, guestCash, expected } = this.snapshot;
     const money = (amount: string) => formatMoney(amount, currentLocale());
     return html`<section aria-label=${t("waiter_float.yours")}>
@@ -196,15 +202,15 @@ export class TillWaiterFloatMenu extends LitElement {
         </div>
       </dl>
       ${
-        this.options?.canMove
+        this.canMove
           ? html`<div class="actions">
               <wt-button
                 variant="secondary"
                 .disabled=${!canAdd}
-                @click=${() => this.#choose("withdraw")}
+                @click=${() => this.choose("withdraw")}
                 >${t("waiter_float.add")}</wt-button
               >
-              <wt-button variant="secondary" @click=${() => this.#choose("settle")}
+              <wt-button variant="secondary" @click=${() => this.choose("settle")}
                 >${t("waiter_float.settle")}</wt-button
               >
             </div>`

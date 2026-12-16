@@ -381,6 +381,7 @@ import type { LateChange } from "./state/sent-line-change.js";
 import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
 import "./widgets/till-shell.js";
+import { modeBadge } from "./widgets/floor-clock-controls.js";
 import "./screens/till-hours-approval-screen.js";
 import {
   counterFloorContext,
@@ -9908,8 +9909,13 @@ export class TillApp extends LitElement {
         : undefined;
     const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
     const lockKey = `${this.#lockLanguagePicks}:${this.#operatorSession}`;
+    const label =
+      this.onboardingIntent && this.onboardingIntent !== "live"
+        ? t(`mode.${this.onboardingIntent}`)
+        : "";
     const lockScreen = () =>
       html`<till-lock-screen
+        .modeBadge=${modeBadge(label)}
         .api=${this.api}
         .untilSignedOut=${this.#untilSignedOut}
         .clockingAvailable=${this.#clockingAvailable}
@@ -10246,15 +10252,7 @@ export class TillApp extends LitElement {
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
-        ${this.#box.renderUpdate()}
-        ${
-          this.onboardingIntent
-            ? html`<p class="mode-indicator" data-test="mode-indicator">
-                ${t(`mode.${this.onboardingIntent}`)}
-              </p>`
-            : nothing
-        }
-        ${this.#refusals.render(refusal, this.#printBill, pageError)}
+        ${this.#box.renderUpdate()} ${this.#refusals.render(refusal, this.#printBill, pageError)}
         ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
         ${
           this.deviceSettingsOpen
@@ -10453,6 +10451,7 @@ export class TillApp extends LitElement {
                     ? keyed(
                         currentLocale(),
                         html`<till-shell
+                          .modeLabel=${label}
                           .formFactor=${shellFormFactor}
                           .activeScreen=${signingIn ? openingScreen : this.activeTabKey}
                           .openingZones=${signingIn && this.deviceZoneSelection === null}

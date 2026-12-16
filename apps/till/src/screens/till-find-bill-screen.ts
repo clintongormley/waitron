@@ -750,7 +750,7 @@ export class TillFindBillScreen extends LitElement {
   #header() {
     return html`<div slot="header">
       <wt-top-bar
-        .heading=${t("find_bill.title")}
+        .heading=${t("find_bill.open")}
         .subtitle=${this.#subtitle()}
         .backLabel=${t("action.back")}
         @wt-back=${() => {
@@ -849,7 +849,7 @@ export class TillFindBillScreen extends LitElement {
     ${this.#list(options.timeZone)}`;
   }
   override render() {
-    return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.title")}>
+    return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.open")}>
       ${this.#header()} ${this.#body()}
     </wt-full-screen-panel>`;
   }

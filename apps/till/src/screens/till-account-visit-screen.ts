@@ -107,7 +107,7 @@ export class TillAccountVisit extends LitElement {
       .visit-clock,
       .floor-clock-actions wt-button {
         --wt-tap-min: var(--wt-menu-row-height);
-        --wt-action-font-size: var(--wt-menu-row-label-size);
+        --wt-action-font-size: var(--wt-font-size-till-action);
       }
       .visit-clock {
         min-block-size: var(--wt-menu-row-height);

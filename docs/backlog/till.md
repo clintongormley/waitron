@@ -600,14 +600,6 @@ drawn (Recommended)" (`~/waitron-campaign-shared/mockups/2026-12-09-calmer-phone
 and Paid keep their approved layout. The [plan](../superpowers/plans/2026-12-12-a1975-calmer-phone-till.md)
 cuts the work into pull requests. Every point below is the owner's unless marked as the critique's.
 
-- **The floor's menu sheet.** Remove the sub-lines "Working since…", "Find a bill, transfers" and
-  "Language, settings, report a problem"; make its row text 14 px, as on every till menu, the bill's
-  ⋮ included (owner, 9 December 22:00, "B: money kept (Recommended)").
-- **The menu's sections say what they hold** (`apps/till/src/widgets/floor-menu-layers.ts`).
-  "Bills and cash" holds Find a bill, cash, close the drawer and Transfers, and a waiter without cash
-  rights sees only Find a bill and Transfers. Transfers is not about bills or cash. Find a bill
-  already finds paid receipts and card payments (its Kind filter and its search by card digits or
-  amount), and nothing in the menu says so. Regroup and rename for every combination of rights.
 - **No table-shortcut band.** The "✎ 4" shortcut leaves Find a bill's bottom bar ("it doesn't really
   fit") and the floor. A table with any unsent order carries the unsent mark on the table
   itself, in its own zone, so the plan keeps its full height (owner chose this over a labelled band
@@ -622,9 +614,6 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
   the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
-- **Demo, never Live.** No mode strip on any screen. A demo venue says "Demo" once, in the ☰ menu's
-  header and on the PIN screen; a live venue never shows "Live" (owner, 9 December;
-  `apps/till/src/till-app.ts`'s mode strip, and the test "keeps the Live label without a Demo bar").
 - **Type sizes (critique, measured).** Dish names, the bill box and the zone box render at 18 px;
   `till/g` draws about 15. Twelve text sizes are in use, against the few `DESIGN.md` names
   (13, 15, 17 and 26 px are off the scale; "Hello, Marta" is 26). Bring them back to the scale.

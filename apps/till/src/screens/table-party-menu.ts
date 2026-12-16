@@ -4,7 +4,7 @@ import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { partyTitle } from "../widgets/table-targets.js";
-import { clockTime, fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
   detailsHeading,
@@ -13,7 +13,7 @@ import {
   mergeMembersOf,
   tightName,
 } from "../state/floor-today.js";
-import { floorTableMenuStyles } from "../widgets/floor-table-menu.js";
+import { floorTableMenuStyles, seatedAt } from "../widgets/floor-table-menu.js";
 
 import {
   allergySummary,
@@ -80,10 +80,7 @@ interface TablePartyMenuOptions {
 
 export function tablePartyMenu(options: TablePartyMenuOptions) {
   const { heading, party, allergy, requested, commandBusy } = options;
-  const seated =
-    party?.openedAt === undefined
-      ? undefined
-      : fill(t("floor.menu_seated_at"), { time: clockTime(Date.parse(party.openedAt)) });
+  const seated = party?.openedAt === undefined ? undefined : seatedAt(party.openedAt);
   const hasSplit = party !== null && party.tableIds.length > 1;
   const requestBill = (element: HTMLElement, checked: boolean) => {
     if (commandBusy) return;

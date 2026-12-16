@@ -21,6 +21,7 @@ import {
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../till-app.js";
+import { deferred } from "../../test/clock-app.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 
 const previousLocale = currentLocale();
@@ -63,6 +64,8 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
   await vi.waitFor(() => expect(menu()?.shadowRoot?.querySelector("button")).toBeTruthy());
   await userEvent.click(menu()!.shadowRoot!.querySelector("button")!);
   const take = page.getByRole("button", { name: "Take a float", exact: true });
+  expect(take.query()).toBeNull();
+  await page.getByRole("button", { name: "Cash", exact: true }).click();
   await expect.element(take).toBeVisible();
   expect((take.element().getRootNode() as ShadowRoot).host.localName).toBe("wt-menu-row");
   await userEvent.click(take);
@@ -91,6 +94,53 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
     printerId: "bar",
     submissionId: expect.any(String),
   });
+});
+
+it("keeps the float read across Cash and drops the previous session’s result", async () => {
+  setLocale("en-GB");
+  const old = deferred<{ float: typeof initial }>();
+  const current = deferred<{ float: null }>();
+  const readWaiterFloat = vi
+    .fn()
+    .mockReturnValueOnce(old.promise)
+    .mockReturnValueOnce(current.promise);
+  const api = { readWaiterFloat };
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    canCloseDrawer: true,
+    waiterFloat: { api, session: 1, canMove: true },
+  });
+  const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    "wt-row-actions.floor-menu",
+  )!;
+  menu.show();
+  await page.getByRole("button", { name: "Cash", exact: true }).click();
+  menu
+    .querySelector("[data-floor-layer-back]")!
+    .dispatchEvent(
+      new CustomEvent("wt-row-actions-toggle", { bubbles: true, detail: { open: false } }),
+    );
+  expect(readWaiterFloat.mock.calls[0]![0].signal.aborted).toBe(false);
+  el.waiterFloat = { api, session: 2, canMove: true };
+  await el.updateComplete;
+  expect(readWaiterFloat.mock.calls[0]![0].signal.aborted).toBe(true);
+  current.resolve({ float: null });
+  const take = page.getByRole("button", { name: "Take a float" });
+  await expect.element(take).toBeVisible();
+  old.resolve({ float: initial });
+  await old.promise;
+  el.requestUpdate();
+  await el.updateComplete;
+  await expect.element(take).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  expect(readWaiterFloat).toHaveBeenCalledTimes(2);
+  expect(page.getByText("Your float", { exact: true }).query()).toBeNull();
+  menu.hide();
+  expect(readWaiterFloat.mock.calls[1]![0].signal.aborted).toBe(true);
+  readWaiterFloat.mockReturnValueOnce(deferred().promise);
+  menu.show();
+  await page.getByRole("button", { name: "Cash", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Cash in or out" })).toBeVisible();
+  expect(take.query()).toBeNull();
 });
 
 it("shows a waiter what they hold in More, with settlement available on the drawer's till", async () => {

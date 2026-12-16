@@ -55,7 +55,7 @@ export const timeRowStylesWithin = (selector: string, { flush = false } = {}) =>
       overflow-wrap: anywhere;
     }
     ${scope} .time-row time {
-      font-size: var(--wt-menu-row-label-size);
+      font-size: var(--wt-font-size-till-action);
     }
     :host([dashboard]) ${scope} .time-row time {
       font-size: inherit;

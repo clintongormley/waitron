@@ -110,7 +110,7 @@ emparejamiento. Abre **Añadir impresora** y elige **Emparejar** junto a ella, o
 nuevo** si aparece en sus detalles.
 
 Si **Eliminar** avisa de que el cajón tiene saldo o un recuento pendiente, sigue las instrucciones
-de **Cerrar primero**. Elige **Cerrar cajón** en la caja indicada y deja el cajón vacío. Si no
+de **Cerrar primero**. Elige **Cerrar el cajón** en la caja indicada y deja el cajón vacío. Si no
 aparece una caja, asigna el cajón en **Dispositivos**. Si el ajuste del cajón está desactivado, abre **Editar**.
 Si **¿Es portátil?** está activado, desactívalo. Activa **¿Tiene un cajón portamonedas conectado?**. **Eliminar de todos modos**
 conserva el saldo y el recuento pendiente

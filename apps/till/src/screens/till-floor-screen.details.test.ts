@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   expectSlidesAway,
@@ -305,6 +305,24 @@ describe("till-floor-screen's details sheet", () => {
         { timeout: 2000 },
       )
       .toBeVisible();
+  });
+
+  it.each([
+    [1, "desde la 01:17"],
+    [15, "desde las 15:17"],
+  ] as const)("uses the Spanish article for local seating hour %i", async (hour, expected) => {
+    setLocale("es");
+    const session = cdp();
+    await session.send("Emulation.setTimezoneOverride", { timezoneId: "Europe/Madrid" });
+    try {
+      const openedAt = new Date(2026, 9, 10, hour, 17).toISOString();
+      const el = await mount([table("t4", { ...seated, party: party({ openedAt }) })]);
+      const sheet = await askDetails(el, "t4");
+      expect(sheetText(sheet, "[data-table-summary]")).toContain(expected);
+    } finally {
+      setLocale("en");
+      await session.send("Emulation.setTimezoneOverride", { timezoneId: "" });
+    }
   });
 
   it("shows one line of party details in a bottom sheet with an Open the order button", async () => {

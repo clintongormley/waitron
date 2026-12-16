@@ -144,7 +144,7 @@ export const correctionDialogStyles = css`
   }
   .manager-actions wt-button[data-save] {
     --wt-tap-min: var(--wt-menu-row-height);
-    --wt-action-font-size: var(--wt-menu-row-label-size);
+    --wt-action-font-size: var(--wt-font-size-till-action);
   }
   .clock-label {
     display: block;

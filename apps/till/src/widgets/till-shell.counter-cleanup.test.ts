@@ -119,7 +119,7 @@ it.each(["bills", "you"])(
   "More keeps its %s page while it slides away, and opens at its first page again",
   async (layer) => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      transferAvailable: true,
+      canCloseDrawer: true,
       affordances: ["find-bill"],
       operatorName: "Ana",
       ownAccount: signedInAccount(),
@@ -158,9 +158,6 @@ it("opens Transfers from More with the keyboard", async () => {
   const trigger = more.shadowRoot!.querySelector("button")!;
   trigger.focus();
   await userEvent.keyboard("{Enter}");
-  const bills = more.querySelector<HTMLElement>('[data-floor-layer-link="bills"]')!;
-  bills.focus();
-  await userEvent.keyboard("{Enter}");
   const transfer = more.querySelector<HTMLElement>("[data-open-transfers]")!;
   transfer.shadowRoot!.querySelector("button")!.focus();
   await userEvent.keyboard("{Enter}");
@@ -169,7 +166,7 @@ it("opens Transfers from More with the keyboard", async () => {
 });
 
 it.each([390, 1280])(
-  "A738 keeps the clock marker visible beside a long operator name at %i",
+  "A738 shows a long operator name without a clock sub-line at %i",
   async (width) => {
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 844);
@@ -188,8 +185,10 @@ it.each([390, 1280])(
         },
       });
       const menu = await openTillMore(el);
-      const marker = menu.querySelector<HTMLElement>(".floor-operator .clock-dot")!;
-      expect(marker.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(menu.querySelector(".floor-operator-name")?.textContent).toBe(
+        "Alex Morgan Smith Jones",
+      );
+      expect(menu.querySelector(".floor-operator [data-clock-state]")).toBeNull();
       expect(menu.querySelector('[data-clock-action="break-start"]')).not.toBeNull();
       expect(menu.querySelector('[data-clock-action="out"]')).not.toBeNull();
     } finally {

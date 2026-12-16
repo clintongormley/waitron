@@ -54,7 +54,7 @@ export const visitPickerStyles = css`
   .someone-else {
     --wt-tap-min: var(--wt-menu-row-height);
     --wt-action-text: var(--wt-color-primary-text);
-    --wt-action-font-size: var(--wt-menu-row-label-size);
+    --wt-action-font-size: var(--wt-font-size-till-action);
     --wt-action-weight: var(--wt-font-weight-bold);
     display: block;
     margin: var(--wt-space-3) auto 0;

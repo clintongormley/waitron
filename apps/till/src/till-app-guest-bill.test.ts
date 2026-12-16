@@ -1059,6 +1059,7 @@ describe("the guest's tip, charged once with the card", () => {
         const { shadow, languages, pickLanguage, headingSize, footTop, tap, settle } =
           await openDockedTip(height);
         await tap("[data-guest-custom]");
+        expect(getComputedStyle(shadow.querySelector(".custom-row")!).fontSize).toBe("16px");
         const keys = () => [
           ...shadow.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
         ];

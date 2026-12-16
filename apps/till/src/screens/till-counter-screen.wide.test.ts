@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
@@ -7,7 +7,6 @@ import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { FormFactor } from "../layout.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { watchKeyboardInsets, type VisibleArea } from "../state/keyboard-inset.js";
-import { tillAppStyles } from "../till-app-styles.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import "../widgets/notice-strip.js";
@@ -684,33 +683,15 @@ describe.each([
     expect(hitsCentre(footButton(el, "send")), "a tap on Send's centre").toBe(true);
   });
 
-  // As the app draws it: the app's strip, in the page's column above the shell, which takes the
-  // rest.
-  it("at 1280 × 640 with 256 px showing keeps the mode line the app draws above the shell in view", async () => {
+  it("uses the top of the shell for the sale when the keyboard leaves 256 px", async () => {
     const { el, shell, host } = await mount(sending);
     Object.assign(host.style, { display: "flex", flexDirection: "column" });
     Object.assign(shell.style, { height: "auto", flex: "1", minHeight: "0" });
-    const appSheet = tillAppStyles.styleSheet!;
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, appSheet];
-    onTestFinished(() => {
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-        (sheet) => sheet !== appSheet,
-      );
-    });
-    const mode = Object.assign(document.createElement("p"), {
-      className: "mode-indicator",
-      textContent: "Demo",
-    });
-    host.insertBefore(mode, shell);
     await settled(el);
     searchField(el).focus();
     await keyboardShows(host, 256);
     await settled(el);
-    expect(rect(mode).height, "the mode line drawn").toBeGreaterThan(0);
-    expect(rect(mode).bottom, "the mode line above the sale").toBeLessThanOrEqual(
-      rect(saleGrid(el)).top + 0.5,
-    );
-    expect(hitsCentre(mode), "the mode line's centre").toBe(true);
+    expect(rect(saleGrid(el)).top).toBe(rect(shell.shadowRoot!.querySelector(".shell")!).top);
     expect(rect(saleGrid(el)).bottom, "the sale's bottom").toBeLessThanOrEqual(256.5);
     if (logo) expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(false);
     else expect(header(shell), "no header").toBeNull();

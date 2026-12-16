@@ -93,15 +93,14 @@ who has it enters their PIN.
 
 ## Record cash in or out {#drawer-cash-entry}
 
-When you top up change or take cash out, open **More** and choose **Cash in or out** on a till
+When you top up change or take cash out, open **More → Cash → Cash in or out** on a till
 assigned to the drawer. Choose **Cash in** or **Cash out**, enter the amount and why you're moving
 it, then press **Add** or **Take out** with the amount. Waitron records the movement and opens the
 drawer. If it stays shut, use the key.
 
 ## Take and settle a float {#waiter-float}
 
-If you need change for guests, open **More** on a till with a cash drawer and choose **Take a
-float**. Check the drawer name, choose or enter the amount and press **Take**. Use the key if the
+If you need change for guests, open **More → Cash → Take a float** on a till with a cash drawer. Check the drawer name, choose or enter the amount and press **Take**. Use the key if the
 drawer stays shut.
 
 While you have a float, keep the cash you take from guests, including on a till. **More** on any
@@ -115,12 +114,12 @@ choose **Settle** on a till assigned to the same drawer to carry on.
 
 ## Close a cash drawer {#close-drawer}
 
-On a till assigned to the drawer, open **More** and choose **Close drawer**. Open it with the key
+On a till assigned to the drawer, open **More → Cash → Close the drawer**. Open it with the key
 if it stays shut. Enter the count on the keypad and choose **Save the count**. Waitron then shows
 any difference. Choose **Count again** once if you want to check it. If you leave after saving a
-count, choose **Close drawer** again from any till assigned to it to pick up where you left off.
+count, choose **Close the drawer** again from any till assigned to it to pick up where you left off.
 
-If **Close drawer** shows an error while loading, choose **Try again**.
+If **Close the drawer** shows an error while loading, choose **Try again**.
 
 If Waitron asks you to recount after cash moved, choose **Count again** and enter what is in the
 drawer now.
@@ -176,10 +175,10 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 
 After the last payment on the current bill, **Paid** shows what you just took and where the document went.
 Tap the delivery link to check it, try again, choose another printer or email it when available.
-For a copy of a printed receipt, open it in **Find a bill** and choose **Print again**.
+For a copy of a printed receipt, open it in **Find a bill or receipt** and choose **Print again**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
 Choose **Full invoice instead** before paying. For a full invoice after payment, open the receipt in
-**Find a bill**. If an edit settles a bill, its **Customer document** window opens. Choose **Receipt**
+**Find a bill or receipt**. If an edit settles a bill, its **Customer document** window opens. Choose **Receipt**
 or **Full invoice** at the top of the window.
 
 If an A4 invoice may not have printed, check the printer named in the window. If you still need
@@ -198,7 +197,7 @@ window opens, press **Done**. The box requests any receipt still owed when you l
 not printed by the next day, print it from the sale. If the device has no receipt printer, choose one
 or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day, unless you have printed it from **Orders** by then. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
-For a document later, open the sale in **Find a bill** and choose **Print again**.
+For a document later, open the sale in **Find a bill or receipt** and choose **Print again**.
 
 ## Check a card before cancelling {#cancel-pending-card}
 
@@ -220,12 +219,12 @@ When you merge bills or move every dish to another bill, Waitron asks before cha
 on a full invoice.
 
 When a customer who was given a receipt asks for a full invoice afterwards, open the receipt in
-**Find a bill** and choose **Make it a full invoice**. Enter the customer's details, choose how
+**Find a bill or receipt** and choose **Make it a full invoice**. Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. A refund
 made afterwards goes on the full invoice.
 
-To change the customer on a full invoice, open it in **Find a bill** and choose **Change
+To change the customer on a full invoice, open it in **Find a bill or receipt** and choose **Change
 customer**. The screen opens with the customer's details. Correct them and choose **Issue updated
 invoice**: Waitron issues an invoice correction with these details, and the amounts stay the same.
 With another tax number, document type or issuing country, the button reads **Issue new invoice**: Waitron cancels the invoice,
@@ -237,7 +236,7 @@ owes: the bill is then paid as usual. A [deferred payment](table-service.md#defe
 another customer too.
 
 A printed bill not yet paid, or one whose guests left without paying, can be made a full invoice
-too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill** opens for that
+too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill or receipt** opens for that
 bill, then **Make it a full invoice**. The bill is then paid as usual.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
@@ -306,10 +305,10 @@ in a different province, enter its address and check **Province** during setup.
 
 If **Venue** loses the box connection, choose **Try again** to reload the affected settings.
 
-## Find a bill {#find-a-bill}
+## Find a bill or receipt {#find-a-bill}
 
-Open **Find a bill** from **More** (☰). If **Bills and cash** appears, open it first.
-**Find a bill** lists finished sales, newest first. Use the search field at the top to look up a
+Open **Find a bill or receipt** from **More** (☰).
+**Find a bill or receipt** lists finished sales, newest first. Use the search field at the top to look up a
 number, table, name, a card's last digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
 from the button under the search. Choose **Any date** or choose **From / To** and enter both
 dates. The buttons beside it show one
@@ -327,7 +326,7 @@ On a handheld, tap a table shortcut beside **More** to open that table.
 
 ## Choose a document and printer {#invoice-printer}
 
-Open a sale in **Find a bill** to check its receipt in the 80 mm paper layout. The receipt uses
+Open a sale in **Find a bill or receipt** to check its receipt in the 80 mm paper layout. The receipt uses
 the language it was issued in. For a paper copy, choose **Print again**. In the sheet that opens, choose a
 **Printer**: the A4 printers, then the receipt printers, with this device's receipt printer first while it is switched on
 and the others this device can use by name. A4 printers, and receipt printers that print a full invoice whole, appear only
@@ -338,7 +337,7 @@ and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
 bill, the original receipt prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
 
-If a full invoice linked to a bill may have printed, open it in **Find a bill**
+If a full invoice linked to a bill may have printed, open it in **Find a bill or receipt**
 and check the named office printer first. If it did not print, choose **Print it again**. The
 window shows what happens next. Choose **Invoice printer** to send it to another printer.
 
@@ -349,14 +348,14 @@ In the **Invoice printer** list, choose **Inherit** to follow the profile. Any o
 in **This device's hardware** on the till. After a failed save, choose **Retry**; choose **Try
 again** if the list could not load.
 
-On a sale's ticket that was not opened from **Find a bill**, choose **Print/Reprint**. For a full
+On a sale's ticket that was not opened from **Find a bill or receipt**, choose **Print/Reprint**. For a full
 invoice, choose **Receipt** or **Invoice**. Choose a printer from your device's list: **Inherit**
 follows the profile, and any other choice is saved for this device; if another
 device carries the receipt printer, Waitron asks before you take it over. Then press **Print on
 {printer}** or **Print a copy on {printer}**. A copy asks for its language when more than one is
 available; cancelling, changing the document or printer, and **Back** print nothing.
 
-For an older full invoice with no bill, an invoice correction or a cancellation invoice, open it in **Find a bill** and choose
+For an older full invoice with no bill, an invoice correction or a cancellation invoice, open it in **Find a bill or receipt** and choose
 **Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
 receipt printer for a compact copy.
 An invoice correction, a cancellation invoice or a full invoice made from a receipt can also go by email from there: choose
@@ -374,12 +373,12 @@ before sending it again.
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
 alerts have no button: when one says the invoice has not reached its customer, open it in **Find a
-bill** on a till to print it or send it by email. A receipt has an alert too when its email failed or
+bill or receipt** on a till to print it or send it by email. A receipt has an alert too when its email failed or
 may not have arrived, when the device that closed the bill had no way to print it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it. An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
-a bill** on a till to print it. Each alert goes once its document prints.
+a bill or receipt** on a till to print it. Each alert goes once its document prints.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
@@ -497,9 +496,9 @@ Once the refund is complete, choose **View acknowledgment** next to it in the bi
 If you opened the acknowledgment from **Pay**, a guest’s share, dish review, **Take another?**,
 a **Cash** confirmation, a guest’s **Paid** screen or **Take the next**,
 use **Back**, your browser’s Back or Escape to return to that screen with your choices intact.
-The same controls return you to a Counter payment confirmation in **Find a bill** if you opened
+The same controls return you to a Counter payment confirmation in **Find a bill or receipt** if you opened
 the acknowledgment there.
-After invoicing, you can open the refund in **Find a bill**.
+After invoicing, you can open the refund in **Find a bill or receipt**.
 Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print queue** for seven days.
 
 ## Cancel a dish on a saved Counter bill {#counter-cancel-item}
@@ -600,7 +599,7 @@ has a station ticket becomes a paid order waiting at the counter, and the table 
 first active counter in the sale's department. Look for **Counter** on the pass. On **Counter**,
 find the order under **Preparing** while the kitchen is still making it. It moves to **Ready to
 hand over** when it is ready. Choose **Handed over** when the guests collect it. From the table
-till you can still find its receipt in **Find a bill**. If the department has no active counter, use
+till you can still find its receipt in **Find a bill or receipt**. If the department has no active counter, use
 **Collect** on the order in **Stations**.
 
 Once the dishes have been sent, open the counter you moved the printed table bill to. Tap **Pay**
@@ -608,7 +607,7 @@ under **Ready to hand over** to take payment and hand over the order in one step
 that uses collection numbers, the till prints a number slip if the guest pays the full balance
 while the food is still being prepared. Paying from **Ready to hand over** leaves them with the
 invoice they already have. If the printed bill has dishes still waiting for payment on a pay-first
-table, open it in **Find a bill** on a till that can take payments for the table's zone. Payment
+table, open it in **Find a bill or receipt** on a till that can take payments for the table's zone. Payment
 sends the waiting dishes.
 
 ## Refund from a receipt {#give-money-back}
@@ -662,12 +661,12 @@ supervisor or manager approves asking with their PIN. If the window says the box
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. An
 invoice correction or cancellation invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you refund the money. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you refunded the money. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. When the card company answers by itself, a receipt correction or cancellation receipt goes by email to the address the receipt was emailed to, when the box can send email, instead of printing. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
-from **Find a bill**.
+choose **Check again**, or by itself), or you finish the refund from **Find a bill or receipt**, it still goes the way set when you refunded the money. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill or receipt** to print it or send it by email. When the card company answers by itself, a receipt correction or cancellation receipt goes by email to the address the receipt was emailed to, when the box can send email, instead of printing. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
+from **Find a bill or receipt**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
-**Find a bill** and look for the receipt there. If it is not there, the refund is waiting on this device: open
-**Refund** on the receipt again to carry on. If it is there, choose it in **Find a bill** to carry
+**Find a bill or receipt** and look for the receipt there. If it is not there, the refund is waiting on this device: open
+**Refund** on the receipt again to carry on. If it is there, choose it in **Find a bill or receipt** to carry
 on:
 
 - **Refund … in cash** or **Refund … to card** refunds what is left that way.
@@ -1093,13 +1092,13 @@ at once, with **Undo**.
 The other bills keep their food, so you can still serve a paid guest’s dessert. If served dishes are
 recorded as unpaid on a bill that had no receipt yet, the receipt prints on this device, or a full
 invoice goes the way chosen for it. If it cannot be printed or sent, **Alerts** on the dashboard lists it: print it from **Orders** there. When the guest comes back to pay, open the bill
-from the bills strip at the top of **Find a bill** and take the rest there. The table stays open while another bill needs closing
+from the bills strip at the top of **Find a bill or receipt** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
 
 If the guests come back to split the bill, or it was recorded by mistake, reopen it. While the table
 is still open, open **⋮** and choose **Reopen bill** under that bill. Once the table has closed, open
-the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** or a free or seated
+the bill in **Find a bill or receipt**, choose **Reopen bill**, then pick **The counter** or a free or seated
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
 and is paid there like any other.
 
@@ -1283,15 +1282,15 @@ other table's dishes.
 Open a saved bill on **Counter**, then choose **⋮ → Transfers → Request transfer**. Select the
 **Destination department** and choose **Save**. Your department remains responsible until the
 receiving desk accepts. To withdraw a pending request, open **More** (☰) on the Counter
-list. If **Bills and cash** appears, open it first. Choose **Transfers → Withdraw request**.
+list. Choose **Department transfers → Withdraw request**.
 
 To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Counter** queue. You can
-also open **Transfers** and choose **View current tab** beside the incoming request. Check
+also open **Department transfers** and choose **View current tab** beside the incoming request. Check
 **Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
 choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
 To refuse it, choose **Decline transfer**, enter the **Reason for declining** and tap **Save**.
 
-If **Transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
+If **Department transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
 
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
@@ -1441,7 +1440,7 @@ on its plan. When the map shows **Drag to see more tables**, drag it to
 bring the rest into view.
 Tap the zone name at the bottom and look for the check beside your current zone. Tap another
 zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your clock actions.
-Open **Bills and cash** to find a bill or see transfers. Choose **Start break** below your name.
+Choose **Find a bill or receipt** to search sales or **Department transfers** to review transfers. Choose **Start break** below your name.
 Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
 your day and confirm to clock out and log out.
 Open **More**, then **This device**, for **Hardware** and **Theme**. To choose your language,
@@ -1659,7 +1658,7 @@ warns that the payment cancels the printed receipt or full invoice.
 
 In **Pay**, choose **An amount** and enter what the guest is paying. Use the same keypad when the
 Counter’s reader takes less than the bill, or when you reopen a printed, part-paid table bill in
-**Find a bill**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
+**Find a bill or receipt**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
 choose the option beside it. It reads **Separate invoice** when the payment has full invoice details
 and **Separate receipt** otherwise. Press **Pay** with the amount shown, then choose Cash or card.
 For a card tip on this payment, choose **Add a tip**.
@@ -1760,7 +1759,7 @@ review, **Pay** or the same guest's share, wherever you chose the method, and ta
 **Other card machine**, if you edited the payment details, choose **Discard changes** to go back and
 keep the choices you made before choosing the method. On a bill already presented, **Cash** opens
 the same screen for the whole bill, and its one press takes the payment. **Back**, your browser's
-Back or Escape returns to **Pay** at once and takes nothing. In **Find a bill**, **Pay** on a bill
+Back or Escape returns to **Pay** at once and takes nothing. In **Find a bill or receipt**, **Pay** on a bill
 still owed opens **Pay** for what it still owes, with the same ways to pay as a bill already
 presented. **Back** there, or your browser's Back, goes back one screen at a time to the bill and takes nothing.
 If a bill opened either of these ways was paid on another device meanwhile, **Cash** takes nothing:
@@ -1882,7 +1881,7 @@ Check the bill, the invoice and the total, then confirm. Waitron issues the invo
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
 If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
-**Find a bill** and choose **Defer payment** there.
+**Find a bill or receipt** and choose **Defer payment** there.
 
 The **Counter** profile a new venue starts with allows **Defer payment**, and so does a profile you
 add as **Counter till**. Where a device's profile does not, a manager switches on **Can leave a bill
@@ -1892,7 +1891,7 @@ The receipt and the invoice ask the customer to pay by bank transfer, quoting th
 number, and print your bank account. Without a bank account in **Venue settings → Business**
 ([how to set it](table-service.md#business-details)), they ask for no transfer and say
 **Deferred payment**. If the customer later asks for a full invoice, make the receipt a full
-invoice from **Find a bill**.
+invoice from **Find a bill or receipt**.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download
 for accountant (XLSX)**. The deferred payments sheet lists the bills closed on those days.

@@ -18,17 +18,6 @@ const dish: TillProduct = {
   allergens: null,
 };
 
-/** What a person's pointer would land on there, through every shadow root. */
-function deepestAt(x: number, y: number): Element | null {
-  let hit = document.elementFromPoint(x, y);
-  while (hit?.shadowRoot) {
-    const inner = hit.shadowRoot.elementFromPoint(x, y);
-    if (inner === null || inner === hit) break;
-    hit = inner;
-  }
-  return hit;
-}
-
 /** Lays the app out as index.html does: the page padded by --wt-page-padding on every side. */
 async function demoOrder(width: number, height: number): Promise<TillApp> {
   await page.viewport(width, height);
@@ -50,24 +39,14 @@ async function demoOrder(width: number, height: number): Promise<TillApp> {
   return el;
 }
 
-/** The strip's word is drawn whole, its band spans the window's top, and the order's bar starts
- * at or below the band's foot. */
-function expectStripWhole(el: TillApp, bar: "wt-top-bar" | "wt-selecting-header"): void {
-  const strip = el.shadowRoot!.querySelector<HTMLElement>("[data-test=mode-indicator]")!;
-  const range = document.createRange();
-  range.selectNodeContents(strip);
-  const text = range.getBoundingClientRect();
-  const x = text.left + text.width / 2;
-  for (const y of [text.top + 1, text.bottom - 1]) expect(deepestAt(x, y)).toBe(strip);
+function expectBarAtTop(el: TillApp, bar: "wt-top-bar" | "wt-selecting-header"): void {
+  expect(el.shadowRoot!.querySelector("[data-test=mode-indicator]")).toBeNull();
   const head = tableOrder(el)!.shadowRoot!.querySelector(bar)!.getBoundingClientRect();
   expect(head.height).toBeGreaterThan(0);
-  const band = strip.getBoundingClientRect();
-  expect(head.top).toBeGreaterThanOrEqual(band.bottom);
-  // A band narrower than the bar beneath it reads as a tab sticking up from the bar.
-  expect([band.left, band.top, band.right]).toEqual([0, 0, innerWidth]);
+  expect(head.top).toBe(0);
 }
 
-describe("in demo mode the Demo strip stays whole above the open table's order", () => {
+describe("in demo mode the open table uses the whole screen", () => {
   const oldWidth = innerWidth,
     oldHeight = innerHeight;
   afterEach(async () => {
@@ -81,10 +60,10 @@ describe("in demo mode the Demo strip stays whole above the open table's order",
   ] as const)
     it(`at ${width}x${height}, at rest and while selecting`, async () => {
       const el = await demoOrder(width, height);
-      expectStripWhole(el, "wt-top-bar");
+      expectBarAtTop(el, "wt-top-bar");
       await tickToSelect(tableOrder(el)!);
       await flush(el);
       await resized(tableOrder(el)!);
-      expectStripWhole(el, "wt-selecting-header");
+      expectBarAtTop(el, "wt-selecting-header");
     });
 });
