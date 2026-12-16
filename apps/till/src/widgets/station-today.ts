@@ -38,15 +38,6 @@ export class TillStationToday extends LitElement {
         min-height: 48px;
         font-size: calc(var(--wt-font-size-md) * 19 / 14);
       }
-      span.chip {
-        display: inline-flex;
-        align-items: center;
-        padding-inline: var(--wt-space-3);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-surface);
-        font-weight: var(--wt-font-weight-bold);
-      }
       .chip [slot="trigger"],
       span.chip,
       .station-heading {
@@ -90,7 +81,8 @@ export class TillStationToday extends LitElement {
       }
       .chip ~ .refusal {
         grid-row: 2;
-        max-width: min(300px, 80vw);
+        contain: inline-size;
+        overflow-wrap: anywhere;
       }
     `,
 
@@ -312,7 +304,7 @@ export class TillStationToday extends LitElement {
     const { count, work, closed, colour } = this.chip!;
     const dot = html`<span class="station-dot" data-station-colour=${colour ?? nothing}></span>`;
     const content = html`${dot}${station.open ? html`${station.name} <span class="muted">${count}</span>` : html`<span class="muted">${closed}</span>`}`;
-    if (!canChange) return html`<span class="chip">${content}</span>`;
+    if (!canChange) return html`<span class="chip" part="trigger">${content}</span>`;
     return html`<wt-row-actions
       class="chip"
       opens-below

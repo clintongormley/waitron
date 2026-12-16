@@ -2434,8 +2434,49 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       },
     );
 
-    it("only controlled available stations get chips and the second opens its own confirmation", async () => {
-      const { el, api } = await mountMerged();
+    it("counts closed and switched-off work but only offers controlled stations", async () => {
+      localStorage.setItem(viewKey("dev-1"), "merged");
+      const bar = available("st-2", "Bar", olderBarQueue);
+      bar.today.open = false;
+      const stations = [
+        available("st-1", "Kitchen", kitchenQueue),
+        bar,
+        switchedOff("st-deli", "Deli", deliQueue),
+        available("st-4", "Cold", []),
+        available("st-5", "Grill", []),
+      ];
+      const { el, api } = await mountFor("dev-1", { stations }, true);
+      const sheet = await openStationSettings(el);
+      await userEvent.click(segmentedButton(sheet, '[data-station-role="st-4"]', "watch")!);
+      await userEvent.click(segmentedButton(sheet, '[data-station-role="st-5"]', "off")!);
+      await flush(el);
+      const chips = () =>
+        [...el.shadowRoot!.querySelectorAll("till-station-today")].map(
+          (c) => c.shadowRoot!.querySelector("wt-row-actions")?.label,
+        );
+      const count = () =>
+        el
+          .shadowRoot!.querySelector("till-kitchen-device-header")!
+          .shadowRoot!.querySelector(".info")
+          ?.textContent?.trim();
+      expect(chips()).toEqual(["Kitchen 2 dishes to make", "Bar · Closed"]);
+      expect(count()).toBe("5 dishes to make");
+      vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
+        canControl: true,
+        stations: [available("st-1", "Kitchen", []), ...stations.slice(1)],
+      });
+      el.shadowRoot!.querySelector("till-station-today")!.dispatchEvent(
+        new CustomEvent("station-today-changed"),
+      );
+      await flush(el);
+      expect(chips()).toEqual(["Kitchen 0 dishes to make", "Bar · Closed"]);
+      expect(count()).toBe("3 dishes to make");
+    });
+
+    it("a missing station has no chip and the second chip opens its own confirmation", async () => {
+      const { el, api } = await mountMerged({
+        stations: [...twoStations.stations, available("st-3", "Cold", [])],
+      });
       const menus = () =>
         [...el.shadowRoot!.querySelectorAll("till-station-today")].map((c) =>
           c.shadowRoot!.querySelector("wt-row-actions"),
@@ -2443,6 +2484,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(menus().map((m) => m?.label)).toEqual([
         "Cocina 2 dishes to make",
         "Barra 1 dish to make",
+        "Cold 0 dishes to make",
       ]);
       const menu = menus()[1]!;
       const read = vi
@@ -2456,7 +2498,10 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         await userEvent.click(menu.querySelector("button")!);
         await flush(el);
       };
+      const nextLeft = () => menus()[2]!.getBoundingClientRect().left;
+      const before = nextLeft();
       await close();
+      expect(nextLeft()).toBeCloseTo(before);
       expect(read).toHaveBeenCalledWith("st-2", expect.anything());
       expect(root.querySelector("[role=alert]")!.getBoundingClientRect().left).toBeCloseTo(
         menu.getBoundingClientRect().left,

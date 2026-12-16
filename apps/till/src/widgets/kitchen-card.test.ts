@@ -180,3 +180,11 @@ it.each(["en-GB", "es-ES"])(
     expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
   },
 );
+
+it("keeps a single name wider than the whole card inside it", () => {
+  const { host, card } = draw({
+    orders: [{ orderNumber: 1, dining: "eat_in", places: ["GardenTerraceOutside12"] }],
+  });
+  host.style.width = "230px";
+  expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+});

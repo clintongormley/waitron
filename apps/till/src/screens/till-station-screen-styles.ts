@@ -1,3 +1,4 @@
+import { choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import { css } from "lit";
 
 export const tillStationScreenStyles = css`
@@ -45,6 +46,12 @@ export const tillStationScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
+  ${choiceChipStyles}
+  .station-controls .chip::part(trigger) {
+    min-height: 48px;
+    gap: var(--wt-space-2);
+    font-size: calc(var(--wt-font-size-md) * 19 / 14);
+  }
   .station-controls {
     display: grid;
     grid-auto-flow: column;

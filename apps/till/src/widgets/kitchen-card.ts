@@ -193,11 +193,15 @@ export const kitchenCardStyles = [
 
     .ticket-title {
       flex: 1 1 min-content;
+      max-width: 100%;
       overflow-wrap: break-word;
-      min-width: 0;
       font-size: calc(var(--wt-font-size-md) * 30 / 14);
       font-weight: var(--wt-font-weight-kitchen-allergy);
       line-height: 1.15;
+    }
+
+    .ticket-title > * {
+      min-width: 0;
     }
 
     .course-name {
