@@ -110,6 +110,9 @@ export class PlannedActualScreen extends LitElement {
 
   async #onSelectWeek(value: string): Promise<void> {
     this.weekMonday = mondayOf(value);
+    this.#queries.release("getPlannedVsActual");
+    this.rows = [];
+    this.rowsLoaded = false;
     this.errorKey = null;
     try {
       await this.#loadRows();

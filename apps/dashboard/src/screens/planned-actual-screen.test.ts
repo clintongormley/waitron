@@ -1,3 +1,4 @@
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -258,19 +259,26 @@ describe("planned-actual-screen", () => {
     expect(text).toContain("ghost"); // raw id shown when the person is not in the staff list
   });
 
-  it("surfaces a rejected week change as the error banner", async () => {
+  it("hides the old week while the next loads and shows only the error if it fails", async () => {
+    const next = deferred<PlannedVsActualRow[]>();
     const api = stubApi({
-      getPlannedVsActual: vi
-        .fn()
-        .mockResolvedValueOnce(rows) // initial connect load succeeds
-        .mockRejectedValue({ code: "convenio.not_found" }), // the week-change load rejects
+      getPlannedVsActual: vi.fn().mockResolvedValueOnce(rows).mockReturnValueOnce(next.promise),
     });
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api,
     });
     await flush(el);
+    expect(reportRoot(el).textContent).toContain("Ana");
     step(el, "next");
     await flush(el);
+    const report = () => el.shadowRoot!.querySelector("wt-data-table, [data-test=empty]");
+    expect.soft(report()).toBeNull();
+    next.reject({ code: "convenio.not_found" });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
+      codeMessage("convenio.not_found"),
+    );
+    expect(report()).toBeNull();
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("convenio.not_found");
   });
 
