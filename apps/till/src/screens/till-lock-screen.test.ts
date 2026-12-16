@@ -1,4 +1,5 @@
 import "../till-app-icons.js";
+import { modeBadge } from "../widgets/floor-clock-controls.js";
 import { PERSON_HEADER } from "@waitron/shared";
 import type { WtWaitronLockup } from "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1478,11 +1479,19 @@ describe("till-lock-screen", () => {
   });
 
   it("removes the settings menu and corner buttons in PIN mode", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      modeBadge: modeBadge("Demo"),
+    });
     await flush(el);
     expect(el.shadowRoot!.querySelector("wt-language-chooser")).not.toBeNull();
     click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
+    const badge = query(el, "[data-mode]")!.getBoundingClientRect();
+    expect(badge.left).toBeGreaterThan(el.getBoundingClientRect().left + el.clientWidth / 2);
+    expect(badge.right).toBeCloseTo(374, 0);
     expect(
       query(el, "wt-language-chooser, wt-row-actions, till-about-button, wt-theme-chooser"),
     ).toBeNull();

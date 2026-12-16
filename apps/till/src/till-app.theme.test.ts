@@ -87,13 +87,26 @@ async function pickDarkOn(screenTag: string, overrides: Record<string, unknown> 
   await screen.updateComplete;
   const chooser = () =>
     screen.shadowRoot!.querySelector<WtThemeChooser>("[data-test=theme-chooser]")!;
-  chooser().shadowRoot!.querySelector<HTMLElement>("[data-test=theme-trigger]")!.click();
-  await chooser().updateComplete;
-  chooser().shadowRoot!.querySelector<HTMLElement>("[data-test=theme-dark]")!.click();
+  const signIn = screenTag === "till-lock-screen";
+  const dark = page.getByRole("radio", { name: t("theme.dark"), exact: true });
+  if (signIn) {
+    await page.getByRole("button", { name: t("shell.more") }).click();
+    await dark.click();
+  } else {
+    chooser().shadowRoot!.querySelector<HTMLElement>("[data-test=theme-trigger]")!.click();
+    await chooser().updateComplete;
+    chooser().shadowRoot!.querySelector<HTMLElement>("[data-test=theme-dark]")!.click();
+  }
   await vi.waitFor(() => expect(bg(host)).toBe(DARK_BG));
   expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
   await screen.updateComplete;
-  expect(chooser().active).toBe("dark");
+  if (signIn) {
+    expect(
+      screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        "wt-segmented-control[name=theme]",
+      )!.value,
+    ).toBe("dark");
+  } else expect(chooser().active).toBe("dark");
 }
 
 it("a pick on the sign-in screen turns the till dark and keeps it, with nobody signed in", async () => {

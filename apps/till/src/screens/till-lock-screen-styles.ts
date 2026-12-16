@@ -241,6 +241,10 @@ export const tillLockScreenStyles = css`
 
   ${screenMenuIconStyles}
 
+  [data-mode] {
+    align-self: flex-end;
+  }
+
   .names-bar {
     display: flex;
     align-items: center;

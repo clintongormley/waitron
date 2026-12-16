@@ -18285,6 +18285,7 @@ describe("the main-server strip", () => {
     expect(cover()).toBeNull();
     expect(lockStrip(el)!.panel).toBe(true);
     expect(lockStrip(el)!.silentSince).toBe(T0);
+    expect(el.shadowRoot!.querySelector("till-problem-report")?.triggerVisible).toBe(true);
     await signIn(el, ["node.manage"]);
     expect(shellStrip(el)!.panel).toBe(true);
     expect(shellStrip(el)!.silentSince).toBe(T0);
