@@ -499,6 +499,7 @@ export const catalanPrinters = {
     "Aquí es mostren els tiquets impresos, les comandes d’estació i les obertures del calaix de caixa.",
   "demo_printer.refresh": "Actualitza les impressions",
   "demo_printer.empty": "Encara no s’ha imprès res.",
+  "demo_printer.load_failed": "No s’han pogut carregar les impressions.",
   "demo_printer.drawer_opened": "S’ha obert el calaix de caixa.",
   "equipment_profiles.reader_paired": "S’ha aparellat {name}",
   "equipment_profiles.reader_heading": "Quins perfils de dispositiu hi cobren amb targeta?",
