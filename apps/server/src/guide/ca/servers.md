@@ -303,7 +303,7 @@ mentre ho tornen a provar. Si la comprovació de la còpia continua fallant, con
 
 ## Després del traspàs {#after-hand-over}
 
-Fes servir l’adreça del nou servidor. Si la pàgina de l’antic ofereix **Progress** o **Progreso**, segueix
+Fes servir l’adreça del nou servidor. Si la pàgina de l’antic ofereix un enllaç de progrés, segueix
 l’enllaç per reprendre el traspàs al de reserva. Mantén l’antic encès, connectat i amb les dades.
 Retorna automàticament els registres de facturació i les hores treballades. Fins que arribin
 al nou no pots tornar a traspassar el local ([més informació](servers.md#old-box-returns)).
@@ -317,7 +317,7 @@ gestiona el local, ja no accepta vendes ni envia registres a Hisenda. Si apareix
 obrir el tauler del nou principal, segueix-lo.
 
 Si cal que facis alguna cosa, la pàgina t’ho indica. Si hi ha un [traspàs](servers.md#hand-over)
-pendent, tria **Progress** o **Progreso** quan aparegui per acabar-lo al servidor de reserva.
+pendent, tria l’enllaç de progrés quan aparegui per acabar-lo al servidor de reserva.
 
 Deixa el servidor encès mentre retorna els registres de facturació i les hores treballades al
 principal. El principal continua enviant registres a Hisenda.
@@ -325,7 +325,7 @@ principal. El principal continua enviant registres a Hisenda.
 Abans que el principal esborri aquest servidor, descarrega’n les dades. A l’apartat de descàrrega,
 escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
 que fossin vigents quan aquest servidor gestionava el local. Afegeix el codi d’autenticació si el
-compte en fa servir i tria **Download** o **Descargar**. També pots iniciar sessió amb una clau d’accés que
+compte en fa servir i tria **Descarrega**. També pots iniciar sessió amb una clau d’accés que
 el compte ja tingués llavors. El fitxer es descarrega de seguida. Aquí no pots entrar amb Google.
 
 La pestanya de factures mostra els registres de facturació. La primera línia indica si hi són
@@ -468,16 +468,16 @@ en blanc el servidor de correu. Si tries **Omet** abans d’obrir Cloud o import
 escriu les adreces a mà, indica el servidor de correu i connecta’t més tard des de **Serveis al núvol**.
 
 Si la sessió caduca o la tanques abans de registrar el local, acaba de desar-lo.
-A **Sistema → Serveis al núvol**, tria **Inicia sessió a Waitron Cloud** i fes servir el mateix
+A **Sistema → Serveis al núvol**, inicia sessió a Waitron Cloud i fes servir el mateix
 compte per acabar el registre. Si Cloud encara rebutja la connexió, demana ajuda a qui gestiona
 la prova pilot.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 
 En un servidor de prova configurat per iniciar sessió a Cloud, obre **Sistema → Serveis al núvol**
-i tria **Inicia sessió a Waitron Cloud**. Entra al compte de Cloud que ja tens. La mateixa pestanya
+i inicia sessió a Waitron Cloud amb el compte que ja tens. La mateixa pestanya
 torna al servidor per connectar el local. Deixa-la oberta. Si la connexió s’interromp, torna a
-triar **Inicia sessió a Waitron Cloud** a la mateixa pestanya. Si l’has tancada i Waitron indica
+iniciar sessió a Waitron Cloud a la mateixa pestanya. Si l’has tancada i Waitron indica
 que la sol·licitud anterior encara és activa, espera que caduqui abans de tornar-ho a provar.
 
 Si Waitron et demana revisar les dades de connexió, obre la configuració del local. Comprova el
@@ -533,7 +533,7 @@ mentre no pot contactar amb Cloud. Si desactives els informes d’errors, es des
 
 Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obre
 **Sistema → Serveis al núvol** al principal vinculat i carrega les sol·licituds de recuperació.
-Cal tenir la sessió iniciada com a administrador del servidor.
+Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, inicia sessió com a administrador.
 
 Comprova el correu, el compte, l’organització i l’identificador del local. Si aproves
 la recuperació, pots acabar a la mateixa pàgina de Cloud i tornar a configurar
@@ -567,7 +567,7 @@ quan Cloud ofereix allotjament d’emergència al local.
 Quan estigui disponible, a la primera pàgina del paquet de recuperació també hi trobaràs el codi QR
 amb l’adreça de Cloud a sota. Guarda el paquet sota clau fora del servidor. Si **Còpies de seguretat**
 diu que el paquet no té el codi QR de Waitron Cloud, [imprimeix-ne un de nou](backups.md#recovery-pack)
-abans que et calgui. A la targeta de Cloud, **Imprimeix el paquet de recuperació** obre **Còpies de seguretat**.
+abans que et calgui. A la targeta de Cloud, l’opció d’imprimir el paquet de recuperació obre **Còpies de seguretat**.
 
 A la còpia bloquejada, inicia sessió amb el correu de Waitron, la contrasenya i el codi
 d’autenticació o tria **Fes servir un codi de recuperació**. Comprova el nom, l’hora en què
