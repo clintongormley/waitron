@@ -188,12 +188,23 @@ export class TillLockScreen extends LitElement {
   #initialStaffRead?: Promise<void>;
   #stopKitchenRead?: () => void;
   #cancelVisitRead?: () => void;
+  #pickerTimer?: ReturnType<typeof setTimeout>;
+  readonly #touchPicker = () => {
+    clearTimeout(this.#pickerTimer);
+    if (this.closeKitchenVisit && !this.visit)
+      this.#pickerTimer = setTimeout(this.closeKitchenVisit, pageSignIn.VISIT_IDLE_MS);
+  };
   #visitIdle?: pageSignIn.AccountVisitIdle;
   #endingVisit?: Promise<void>;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.closeKitchenVisit) return void this.#findYourself();
+    if (this.closeKitchenVisit) {
+      this.addEventListener("pointerdown", this.#touchPicker, true);
+      this.addEventListener("keydown", this.#touchPicker, true);
+      this.#touchPicker();
+      return void this.#findYourself();
+    }
     if (!this.live?.up) this.#initialStaffRead = this.#loadStaff();
     if (this.hasUpdated) this.#watchKitchenRead();
   }
@@ -248,6 +259,9 @@ export class TillLockScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    clearTimeout(this.#pickerTimer);
+    this.removeEventListener("pointerdown", this.#touchPicker, true);
+    this.removeEventListener("keydown", this.#touchPicker, true);
     this.#cancelVisitRead?.();
     this.#stopKitchenRead?.();
     this.#stopKitchenRead = undefined;
@@ -380,6 +394,7 @@ export class TillLockScreen extends LitElement {
     this.#visitApi = this.api.forAccountVisit(visit, () => {
       if (this.visit === visit) this.#endVisit();
     });
+    clearTimeout(this.#pickerTimer);
     this.visit = visit;
     this.#visitIdle = new pageSignIn.AccountVisitIdle(this.api, visit, () => this.#endVisit());
     this.#visitIdle.arm(idleBy);

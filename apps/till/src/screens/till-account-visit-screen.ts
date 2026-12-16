@@ -329,7 +329,7 @@ export class TillAccountVisit extends LitElement {
       case "hours":
         return this.#panel(
           html`<div class="visit-time">
-            ${this.#time.renderAttendanceEditors()}${this.#time.renderHours(t("action.back"))}
+            ${this.#time.renderAttendanceEditors()}${this.#time.renderHours(t("action.back"), this.visitLocale)}
           </div>`,
         );
       case "schedule":

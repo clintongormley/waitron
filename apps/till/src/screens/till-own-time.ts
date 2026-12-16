@@ -920,11 +920,11 @@ export class TillOwnTime {
       }}
     ></workforce-attendance-questions>`;
   }
-
-  renderHours(backLabel: string) {
+  renderHours(backLabel: string, visitLocale?: string) {
     const attendanceMessage = this.attendanceMessage();
     const hoursError = this.hoursSnapshot?.readError;
     return html`<till-hours-screen
+      .visitLocale=${visitLocale}
       slot="drill"
       .view=${this.hoursSnapshot?.view ?? null}
       .shifts=${this.hoursSnapshot?.shifts}

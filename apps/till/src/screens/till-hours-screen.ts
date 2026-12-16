@@ -21,6 +21,7 @@ export class TillHoursScreen extends HoursView {
     `,
   ];
   @property() firstRead: FirstReadView = "quiet";
+  @property() visitLocale?: string;
   @property() backLabel = "";
 
   constructor() {
@@ -29,7 +30,7 @@ export class TillHoursScreen extends HoursView {
   }
 
   override willUpdate(changed: Parameters<HoursView["willUpdate"]>[0]): void {
-    this.locale = currentLocale();
+    this.locale = this.visitLocale ?? currentLocale();
     super.willUpdate(changed);
   }
 
@@ -48,7 +49,7 @@ export class TillHoursScreen extends HoursView {
   override render() {
     return html`<wt-top-bar
         data-back
-        .heading=${t("hours.mine")}
+        .heading=${t("hours.mine", this.locale)}
         .backLabel=${this.backLabel || t("hours.back")}
         @wt-back=${(event: Event) => this.emit(event, "back")}
       ></wt-top-bar

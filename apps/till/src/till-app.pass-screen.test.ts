@@ -1,3 +1,5 @@
+import { clockState } from "../test/clock-app.js";
+import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceInbox } from "../test/attendance-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -545,6 +547,26 @@ describe("A773 pass screen: app", () => {
     expect(menu.querySelector("[data-switch-device]")).toBeNull();
   });
 
+  it("ends an unattended personal visit before PIN entry", async () => {
+    const { el } = await mountDisplay("pass", [], {
+      listVisitStaff: async () => [{ personId: "p", displayName: "Sam West" }],
+    });
+    const header = deviceHeader(el)!.shadowRoot!;
+    await userEvent.click(
+      header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+    );
+    await userEvent.click(
+      header.querySelector("[data-kitchen-you]")!.shadowRoot!.querySelector("button")!,
+    );
+    await page.getByRole("button", { name: "Sam West" }).click({ timeout: 2000 });
+    const lock = header.querySelector("till-lock-screen")!;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
+    lock.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(lock.isConnected).toBe(false);
+  });
+
   it.each(["station", "pass", "pass_monitor"] as const)(
     "offers a personal visit only on an interactive board (%s)",
     async (kind) => {
@@ -552,23 +574,18 @@ describe("A773 pass screen: app", () => {
       const { el } = await mountDisplay(kind, [], {
         getTill: async () => ({ ...till, formFactor: "kds", clockingAvailable: true }),
         listVisitStaff: async () => [person],
+        noteVisitActivity: async () => undefined,
         loginVisit: async () => ({ ...person, permissions: [], locale: "en-GB", visit: true }),
         forAccountVisit: () =>
           new TillApi("", async (url) =>
             Response.json(
-              String(url).includes("clock/state")
-                ? {
-                    personId: person.personId,
-                    state: "out",
-                    businessDay: "2026-12-16",
-                    lastEntryId: null,
-                    firstClockIn: true,
-                    shiftStart: null,
-                    breakStart: null,
-                  }
-                : String(url).includes("attendance/inbox")
-                  ? { ...attendanceInbox([]), personId: person.personId }
-                  : [],
+              String(url).includes("attendance/hours")
+                ? hoursView({ personId: person.personId, selection: { kind: "week" } })
+                : String(url).includes("clock/state")
+                  ? clockState("out", null, person.personId)
+                  : String(url).includes("attendance/inbox")
+                    ? { ...attendanceInbox([]), personId: person.personId }
+                    : [],
             ),
           ),
       });
@@ -606,6 +623,14 @@ describe("A773 pass screen: app", () => {
       ).toBeGreaterThanOrEqual(58);
       expect(heading()).toBe(original);
       expect(currentLocale()).toBe("es-ES");
+      await page.getByRole("button", { name: "My hours", exact: true }).click({ timeout: 2000 });
+      await vi.waitFor(() =>
+        expect(
+          visit.querySelector("till-hours-screen")?.shadowRoot?.querySelector("wt-top-bar")
+            ?.heading,
+        ).toBe("My hours"),
+      );
+      await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
       await done.click();
       await vi.waitFor(() => expect(lock.isConnected).toBe(false));
       expect(heading()).toBe(original);

@@ -35,7 +35,7 @@ import { mountTillApi } from "./till-api.js";
 import { seedSessionDevice } from "./testing/session-device.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { DEVICE_COOKIE } from "./device-session.js";
-import { SESSION_COOKIE } from "./till-session.js";
+import { SESSION_COOKIE, visitDeadline } from "./till-session.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { createStation } from "./kitchen.js";
@@ -574,6 +574,7 @@ describe("kitchen screens with the till routes", () => {
         }),
       );
       expect((await clock()).status).toBe(401);
+      expect((await f.app.request("/api/session", { headers })).status).toBe(401);
     },
   );
 
@@ -1173,9 +1174,21 @@ describe("A773 pass release: route", () => {
     await orderForParty(f.v, seated.partyId, ["Burger"], seated.tabId);
     const [first, second] = await card(f.app, display.cookie);
     const ask = askOf(first!);
+    const [person] = await inTx(f.v, (tx) => listAdminHolders(tx));
+    const visit = await inTx(f.v, (tx) =>
+      loginWithPin(tx, {
+        deviceId: display.id,
+        personId: person!.id,
+        pin: "1234",
+        visitExpiresAt: visitDeadline(),
+      }),
+    );
     const answers = [];
-    for (let i = 0; i < 2; i++) {
-      const answer = await release(f.app, display.cookie, ask);
+    for (const cookie of [
+      display.cookie,
+      display.cookie + "; " + SESSION_COOKIE + "=" + visit.token,
+    ]) {
+      const answer = await release(f.app, cookie, ask);
       answers.push({ status: answer.status, body: await answer.json() });
     }
     const released = { status: 200, body: { releasedTicketItemIds: ask.ticketItemIds } };
