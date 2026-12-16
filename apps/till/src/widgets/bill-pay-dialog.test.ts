@@ -436,7 +436,9 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
   const tip = field(el, "cardTip")!;
   expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
   const keyTop = () => tip.nextElementSibling!.getBoundingClientRect().top;
-  await measured();
+  await expect
+    .element(root(el).querySelector<HTMLElement>("[data-quiet-pay]"))
+    .toHaveAttribute("data-crowded");
   const before = keyTop();
   expect(tip.error).toBe("");
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(false);
