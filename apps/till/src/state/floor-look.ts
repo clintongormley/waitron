@@ -469,7 +469,11 @@ function outlineOf(kinds: readonly MapKind[]): FloorMapOutline | null {
 }
 
 /** "Seated" when a member has a party, then every kind's words; Free's only when it is alone. */
-function describe(kinds: readonly MapKind[], members: readonly TableState[], now: number): string {
+export function describeTable(
+  kinds: readonly MapKind[],
+  members: readonly TableState[],
+  now: number,
+): string {
   const said = kinds.length === 1 ? kinds : kinds.filter((kind) => kind !== "free");
   const words = said.map((kind) =>
     kind === "fire"
@@ -492,7 +496,7 @@ export function mapLook(members: readonly TableState[], now: number): MapLook {
     job: floorJob(top, members, now),
     top,
     kinds,
-    description: describe(kinds, members, now),
+    description: describeTable(kinds, members, now),
   };
 }
 

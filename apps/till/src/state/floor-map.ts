@@ -1,7 +1,7 @@
 import type { FloorMapCopy, FloorMapTable } from "@waitron/ui";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { mapLook } from "./floor-look.js";
+import { describeTable, mapLook } from "./floor-look.js";
 import { canTakeOff, FLOOR_JOIN_SEPARATOR, onTodaysPlan } from "./floor-today.js";
 
 let mapCopy: { locale: string; copy: FloorMapCopy } = {
@@ -17,6 +17,7 @@ export function floorMapCopy(): FloorMapCopy {
       copy: {
         label: t("floor.map_label"),
         allergy: t("floor.allergy"),
+        unsent: (name) => t("shell.table_unsent").replace("{table}", () => name),
         pan: t("floor.map_pan"),
         joinSeparator: FLOOR_JOIN_SEPARATOR,
       },
@@ -26,18 +27,34 @@ export function floorMapCopy(): FloorMapCopy {
 
 type Look = Pick<
   FloorMapTable,
-  "fill" | "outline" | "pulse" | "cue" | "job" | "description" | "allergy" | "canUseDragBin"
+  | "fill"
+  | "outline"
+  | "pulse"
+  | "cue"
+  | "job"
+  | "description"
+  | "allergy"
+  | "unsent"
+  | "canUseDragBin"
 >;
 
 function lookOf(members: readonly TableState[], now: number): Look {
-  const { fill, outline, pulse, cue, job, description } = mapLook(members, now);
+  const { fill, outline, pulse, cue, job, description, kinds, top } = mapLook(members, now);
+  const unsent = kinds.includes("not-sent");
   return {
     fill,
     outline,
     pulse,
-    cue,
-    job,
-    description,
+    cue: top === "not-sent" ? null : cue,
+    job: top === "not-sent" ? null : job,
+    description: unsent
+      ? describeTable(
+          kinds.filter((kind) => kind !== "not-sent"),
+          members,
+          now,
+        )
+      : description,
+    ...(unsent ? { unsent: true } : {}),
     ...(members.some((member) => member.hasAllergy) ? { allergy: true } : {}),
     ...(canTakeOff(members) ? { canUseDragBin: true } : {}),
   };
