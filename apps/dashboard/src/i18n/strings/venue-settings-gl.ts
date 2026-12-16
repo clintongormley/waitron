@@ -65,7 +65,7 @@ export const galicianVenueSettings = {
   "venue_details.taxpayer_domicile": "Domicilio fiscal",
   "venue_details.change_taxpayer_domicile": "Cambia o domicilio fiscal",
   "venue_details.registered_province": "Provincia (opcional)",
-  "venue_details.registered_same": "Igual que o enderezo do local",
+  "venue_details.registered_same": "Usa o enderezo do local",
   "venue_details.registered_same_hint":
     "Copia o enderezo do local ao gardar. Os cambios posteriores no enderezo do local non o cambian.",
   "venue_details.registered_same_unusable":
