@@ -1,10 +1,12 @@
 import { css, html } from "lit";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import type { ProductItemsRoutingPreview, RoutingMove } from "../routing-types.js";
 import type { RouteTarget } from "../routing.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 
 export const routingPreviewStyles = css`
+  ${emptyReadMessageStyles}
   .routing-preview-table {
     overflow: auto;
     max-width: 100%;
@@ -70,7 +72,7 @@ function moveName(move: RoutingMove, periods: ProductItemsRoutingPreview["period
 }
 
 export function routingPreviewTable(preview: ProductItemsRoutingPreview) {
-  if (preview.moves.length === 0) return html`<p>${t("prep.preview_none")}</p>`;
+  if (preview.moves.length === 0) return emptyReadMessage(t("prep.preview_none"));
   const targetName = (target: RouteTarget) =>
     target.kind === "no_preparation"
       ? t("prep.no_preparation")

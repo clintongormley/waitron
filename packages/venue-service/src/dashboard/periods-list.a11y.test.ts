@@ -147,15 +147,23 @@ async function mount(state: string, theme: "light" | "dark", inWindow = false) {
       '<wt-form-actions slot="footer"><wt-button>Close</wt-button></wt-form-actions>',
     );
   } else wrapper.append(screen);
+  const failed = () =>
+    [screen.shadowRoot!, screen.shadowRoot!.querySelector("wt-data-table")?.shadowRoot]
+      .map((root) => root?.querySelector("[data-first-read-failed]"))
+      .find((panel) => panel) ?? null;
   const done = {
-    "load-failed": "[data-test=read-error]",
-    "painted-in-failed": "[data-test=painted-in-error]",
-    empty: "[data-test=no-departments]",
+    "load-failed": failed,
+    "painted-in-failed": failed,
+    empty: () =>
+      screen
+        .shadowRoot!.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector(".empty-read-message") ?? null,
   }[state];
-  if (done) await expect.poll(() => screen.shadowRoot!.querySelector(done)).not.toBeNull();
+  if (done) await expect.poll(done).not.toBeNull();
   else {
     await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+    await expect.poll(() => table.loading).toBe(false);
     await expect.poll(() => table.shadowRoot!.querySelector("[part~=chip]")).not.toBeNull();
     if (state === "floor-plan")
       await expect.poll(() => table.columns.map(({ key }) => key)).toContain("floorPlan");

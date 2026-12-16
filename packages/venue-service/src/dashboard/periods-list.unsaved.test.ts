@@ -79,6 +79,7 @@ async function mount(draftParent?: object) {
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
   const table =
     screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>("wt-data-table")!;
+  await expect.poll(() => table.loading).toBe(false);
   await table.updateComplete;
   table
     .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="period:p1"] a.row-activate')!
@@ -133,6 +134,8 @@ describe.each(["en", "es"])("Periods discard (%s)", (locale) => {
     expect(await discard).toBe(true);
     await expect.poll(() => screen.shadowRoot!.querySelector("period-dialog")).toBeNull();
     expect(unload()).toBe(false);
+    // The back step lands late, and must not land in the next case.
+    await expect.poll(() => location.pathname).toBe("/periods");
   });
   it.each(["before", "after"])(
     "keeps discard protection for an edit made %s reconnect",
@@ -170,6 +173,8 @@ it("the Periods link asks before leaving a changed period", async () => {
   await expect.poll(() => screen.shadowRoot!.querySelector("period-dialog")).toBeNull();
   expect(unload()).toBe(false);
   expect(app.writes).toEqual([]);
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 it("changing only the period's menu protects the draft and restoring it makes it clean", async () => {

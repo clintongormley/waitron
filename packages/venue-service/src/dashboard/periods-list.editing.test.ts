@@ -115,12 +115,22 @@ async function mount(
   hosts.push(el);
   parent.append(el);
   await expect.poll(() => table(el)).not.toBeNull();
+  await expect.poll(() => table(el)!.loading).toBe(false);
   await table(el)!.updateComplete;
   return el;
 }
 function table(el: PeriodsList) {
   return el.shadowRoot!.querySelector<WtDataTable<PeriodRow>>("wt-data-table");
 }
+
+/** Every failed-load panel a person can see, on the page or in its table. */
+function failedPanels(el: PeriodsList) {
+  return [el.shadowRoot!, table(el)?.shadowRoot]
+    .flatMap((root) => [...(root?.querySelectorAll("[data-first-read-failed]") ?? [])])
+    .filter((panel) => panel.checkVisibility());
+}
+const failedWords = (el: PeriodsList) =>
+  failedPanels(el).map((panel) => panel.querySelector("[role=alert]")!.textContent!.trim());
 const tableRefusal = (el: PeriodsList) =>
   table(el)?.querySelector<HTMLElementTagNameMap["wt-banner"]>(
     'wt-banner[variant="floating-dismissible"]',
@@ -351,6 +361,8 @@ it("updates the existing period and preserves every other submitted value", asyn
     },
   ]);
   await expect.poll(() => dialogOf(el)).toBeNull();
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 it("keeps a field refusal under the name and permits retry", async () => {
@@ -416,11 +428,40 @@ it("reports a failed refresh as a load failure after the write closed the dialog
   await change(dialog, "name", "Dinner");
   submit(dialog);
   await expect.poll(() => dialogOf(el)).toBeNull();
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")?.textContent)
-    .toBe("Periods could not be loaded. It will be tried again.");
-  expect(el.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(1);
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  expect(
+    [el.shadowRoot!, table(el)!.shadowRoot!].flatMap((root) => [
+      ...root.querySelectorAll("[role=alert]"),
+    ]),
+  ).toHaveLength(1);
 });
+
+it.each(["p1", undefined])(
+  "shows one panel above the open period page when a read fails (period: %s)",
+  async (id) => {
+    let down = false;
+    const el = await mount((async () => {
+      if (down) throw new Error("offline");
+      return model();
+    }) as DashboardRequest);
+    const dialog = await edit(el, id);
+    expect(failedWords(el)).toEqual([]);
+    down = true;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    const panel = failedPanels(el)[0]!;
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      dialog.getBoundingClientRect().top,
+    );
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    expect(table(el)!.readError).toBeUndefined();
+    expect(dialogOf(el)).toBe(dialog);
+    down = false;
+    panel.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => failedWords(el)).toEqual([]);
+    expect(dialogOf(el)).toBe(dialog);
+  },
+);
 
 it("does not reset an edited period when a background snapshot arrives", async () => {
   const data = model();
@@ -483,12 +524,15 @@ it("blocks duplicate pending writes and read-only submissions", async () => {
   expect(writes).toBe(1);
   resolve();
   await expect.poll(() => dialogOf(el)).toBeNull();
+  await expect.poll(() => location.pathname).toBe("/periods");
   const next = await edit(el, "p1");
   await change(next, "name", "Supper");
   el.readOnly = true;
   submit(next);
   await el.updateComplete;
   expect(writes).toBe(1);
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 it("ignores a late refused save after the screen disconnects", async () => {
@@ -707,6 +751,8 @@ it("sends a colour-only edit through the real period client and closes before a 
     ]);
   await expect.poll(() => dialogOf(el)).toBeNull();
   await expect.poll(() => reads).toBe(2);
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 it("Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {
@@ -810,13 +856,14 @@ it("Add period is disabled until the periods have been read, and after a failed 
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=add-period]")!;
   expect(add().disabled).toBe(true);
   fail(new Error("offline"));
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
   expect(add().disabled).toBe(true);
   add().click();
   await el.updateComplete;
   expect(dialogOf(el)).toBeNull();
   el.api.rereadWatches();
   await expect.poll(() => table(el)).not.toBeNull();
+  await expect.poll(() => table(el)!.rows.length).toBeGreaterThan(0);
   expect(add().disabled).toBe(false);
   expect((await edit(el)).departments?.map(({ id }) => id)).toEqual(["restaurant"]);
 });
@@ -841,6 +888,7 @@ it("opening a period keeps Open in on the list and makes no extra request", asyn
   hosts.push(el);
   document.body.append(el);
   await expect.poll(() => table(el)).not.toBeNull();
+  await expect.poll(() => table(el)!.rows.length).toBeGreaterThan(0);
   await expect.poll(() => paintedReads).toEqual([PAINTED_IN]);
   const dialog = await edit(el, "p1");
   expect(dialog.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
@@ -902,6 +950,7 @@ async function live(write: () => Promise<unknown> = async () => undefined) {
   );
   app.append(screen);
   await expect.poll(() => table(screen)).not.toBeNull();
+  await expect.poll(() => table(screen)!.rows.length).toBeGreaterThan(0);
   async function replace(next: OpeningHoursModel) {
     current = next;
     liveData.invalidate([{ type: "departments" }, { type: "floor_zones" }]);

@@ -1,4 +1,4 @@
-import { isUnreachableReadError, readFailureText } from "@waitron/dashboard-kit";
+import { readFailure } from "@waitron/dashboard-kit";
 import { css } from "lit";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -14,12 +14,7 @@ export const dashboardReadNoticeStyles = css`
 `;
 
 export function dashboardReadError(error: unknown, subject?: string) {
-  const code = codeOf(error);
-  const reason = codeMessage(code, currentLocale(), paramsOf(error));
-  return {
-    message: readFailureText(code, subject, reason),
-    unreachable: isUnreachableReadError(error),
-  };
+  return readFailure(error, subject, codeMessage(codeOf(error), currentLocale(), paramsOf(error)));
 }
 
 export function deletePreviewReadError(error: unknown) {

@@ -1,4 +1,5 @@
 import { currentLocale, pickLocale } from "./i18n.js";
+import { isUnreachableReadError } from "./request.js";
 import { GENERIC_ERROR } from "./strings.js";
 
 const messages: Record<string, { en: string; es: string }> = {
@@ -44,4 +45,16 @@ export function codeOf(error: unknown, fallback = "server.internal"): string {
   const code =
     typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
   return typeof code === "string" ? code : fallback;
+}
+
+/** A failed read's words, and whether the box could not be reached at all. */
+export function readFailure(
+  error: unknown,
+  subject?: string,
+  reason?: string,
+): { message: string; unreachable: boolean } {
+  return {
+    message: readFailureText(codeOf(error), subject, reason),
+    unreachable: isUnreachableReadError(error),
+  };
 }

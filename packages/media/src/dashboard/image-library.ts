@@ -36,8 +36,7 @@ import type {
 import {
   QueryController,
   currentLocale,
-  isUnreachableReadError,
-  readFailureText,
+  readFailure,
   codeMessage,
   codeOf,
   subscribeLocale,
@@ -603,9 +602,9 @@ export class ImageLibrary extends LitElement {
     }
   }
   #loadNotice(error: unknown) {
-    const message = readFailureText(codeOf(error), t("image.load_error"));
+    const failure = readFailure(error, t("image.load_error"));
     return firstReadNotice(
-      isUnreachableReadError(error) ? "unreachable" : { failed: message },
+      failure.unreachable ? "unreachable" : { failed: failure.message },
       readStateCopy(currentLocale()),
       () => this.#load(),
       true,

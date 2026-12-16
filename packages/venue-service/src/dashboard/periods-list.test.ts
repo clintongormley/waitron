@@ -2,7 +2,8 @@ import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { clickRowBlank } from "@waitron/ui/src/test-helpers.js";
-import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, type WtDataTable } from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
@@ -18,6 +19,7 @@ import { VENUE_SERVICE_STRINGS } from "./strings.js";
 const hosts: HTMLElement[] = [];
 beforeEach(async () => {
   setLocale("en");
+  history.replaceState({}, "", "/periods");
   await page.viewport(1280, 900);
 });
 afterEach(() => {
@@ -123,9 +125,13 @@ function answering(
         : structuredClone(await read())) as DashboardRequest;
 }
 
-async function mount(request: DashboardRequest = answering(), readOnly = false) {
+async function mount(
+  request: DashboardRequest = answering(),
+  readOnly = false,
+  liveData?: LiveData,
+) {
   const el = document.createElement("periods-list") as PeriodsList;
-  el.api = new OpeningHoursApi(request);
+  el.api = new OpeningHoursApi(request, liveData);
   el.readOnly = readOnly;
   applyTokens(el);
   hosts.push(el);
@@ -136,9 +142,20 @@ async function mount(request: DashboardRequest = answering(), readOnly = false) 
 function table(el: PeriodsList) {
   return el.shadowRoot!.querySelector<WtDataTable<PeriodRow>>("wt-data-table");
 }
+/** Every failed-load panel a person can see, on the page or in its table. */
+function failedPanels(el: PeriodsList) {
+  return [el.shadowRoot!, table(el)?.shadowRoot]
+    .flatMap((root) => [...(root?.querySelectorAll("[data-first-read-failed]") ?? [])])
+    .filter((panel) => panel.checkVisibility());
+}
+const failedWords = (el: PeriodsList) =>
+  failedPanels(el).map((panel) => panel.querySelector("[role=alert]")!.textContent!.trim());
+const tryAgain = (el: PeriodsList) =>
+  failedPanels(el)[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!;
 async function loaded(el: PeriodsList) {
   await expect.poll(() => table(el)).not.toBeNull();
   const grid = table(el)!;
+  await expect.poll(() => grid.rows.length).toBeGreaterThan(0);
   await grid.updateComplete;
   return grid;
 }
@@ -816,13 +833,13 @@ it("recovers a failed first read and ignores reads that answer after removal", a
       });
     }),
   );
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")!.textContent).toBe(
-    "Periods could not be loaded. It will be tried again.",
-  );
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  expect(table(el)!.readError!.message).toBe("Periods could not be loaded.");
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(table(el)!.shadowRoot);
   el.api.rereadWatches();
   const grid = await loaded(el);
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
+  expect(grid.readError).toBeUndefined();
+  expect(failedWords(el)).toEqual([]);
   el.api.rereadWatches();
   el.remove();
   const data = model();
@@ -834,7 +851,7 @@ it("recovers a failed first read and ignores reads that answer after removal", a
   expect(keys(grid)).toHaveLength(5);
 });
 
-it("says when where periods are painted cannot be read, and clears it on a good read", async () => {
+it("shows one panel when seasons and special days cannot be read, and Try again reads it again", async () => {
   let reads = 0;
   const el = await mount(
     answering(model, () => {
@@ -842,24 +859,521 @@ it("says when where periods are painted cannot be read, and clears it on a good 
       return paintedIn();
     }),
   );
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=painted-in-error]")?.textContent)
-    .toBe("Where periods are painted could not be loaded. It will be tried again.");
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
-  el.api.rereadWatches();
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=painted-in-error]")).toBeNull();
   const grid = await loaded(el);
+  await expect
+    .poll(() => failedWords(el))
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(el.shadowRoot);
+  expect(failedPanels(el)[0]!.closest("[data-test=read-error]")).not.toBeNull();
+  expect(grid.readError).toBeUndefined();
+  tryAgain(el).click();
+  await expect.poll(() => failedWords(el)).toEqual([]);
+  expect(reads).toBe(2);
   await expect.poll(() => grid.shadowRoot!.querySelectorAll("a[part~=chip]").length).toBe(3);
 });
 
-it("explains a venue with no departments", async () => {
+it("draws the table's grey shapes until the periods are first read", async () => {
+  let answer!: (data: OpeningHoursModel) => void;
+  const el = await mount(
+    answering(
+      () =>
+        new Promise((done) => {
+          answer = done;
+        }),
+    ),
+  );
+  expect(table(el)?.loading).toBe(true);
+  await expect
+    .poll(() => table(el)!.shadowRoot!.querySelectorAll("wt-placeholder").length)
+    .toBeGreaterThan(0);
+  answer(model());
+  const grid = await loaded(el);
+  expect(grid.loading).toBe(false);
+  expect(grid.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+});
+
+it.each([false, true])(
+  "Try again reads the periods, where they are painted and the floor plans again (live data: %s)",
+  async (live) => {
+    const reads = { periods: 0, painted: 0, floorPlans: 0 };
+    let down = true;
+    const read = <T>(name: keyof typeof reads, value: () => T) => {
+      reads[name]++;
+      if (down) throw new Error("offline");
+      return value();
+    };
+    const el = await mount(
+      answering(
+        () => read("periods", model),
+        () => read("painted", paintedIn),
+        () => read("floorPlans", noTables),
+      ),
+      false,
+      live ? new LiveData() : undefined,
+    );
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await expect.poll(() => reads).toEqual({ periods: 1, painted: 1, floorPlans: 1 });
+    down = false;
+    tryAgain(el).click();
+    await expect.poll(() => reads).toEqual({ periods: 2, painted: 2, floorPlans: 2 });
+    await loaded(el);
+    await expect.poll(() => failedWords(el)).toEqual([]);
+  },
+);
+
+type ReadName = "periods" | "painted" | "floorPlans";
+/** A screen whose reads each wait until `settle` answers or fails every one of that name sent. */
+async function mountHeld(live: boolean, periods: () => OpeningHoursModel = model) {
+  const waiting: Record<ReadName, ((ok: boolean) => void)[]> = {
+    periods: [],
+    painted: [],
+    floorPlans: [],
+  };
+  const held = <T>(name: ReadName, value: () => T) =>
+    new Promise<T>((done, fail) => {
+      waiting[name].push((ok) => (ok ? done(value()) : fail(new Error("offline"))));
+    });
+  const el = await mount(
+    answering(
+      () => held("periods", periods),
+      () => held("painted", paintedIn),
+      () => held("floorPlans", noTables),
+    ),
+    false,
+    live ? new LiveData() : undefined,
+  );
+  const settle = async (name: ReadName, ok: boolean) => {
+    await expect.poll(() => waiting[name].length).toBeGreaterThan(0);
+    for (const answer of waiting[name].splice(0)) answer(ok);
+  };
+  return { el, settle };
+}
+/** Where the keyboard is, by the panel it can be on. */
+function keyboardAt(el: PeriodsList) {
+  const focused = deepActiveElement();
+  const panel = failedPanels(el).find((drawn) =>
+    composedContains(drawn.querySelector("[data-first-read-retry]")!, focused),
+  );
+  if (!panel) return focused?.localName;
+  const words = panel.querySelector("[role=alert]")!.textContent!.trim();
+  return `${panel.getRootNode() === el.shadowRoot ? "page" : "table"}: ${words}`;
+}
+async function pressTryAgain(el: PeriodsList) {
+  tryAgain(el).focus();
+  expect(composedContains(tryAgain(el), deepActiveElement())).toBe(true);
+  await userEvent.keyboard("{Enter}");
+}
+const IN_TABLE = "table: Periods could not be loaded.";
+const PAINTED_IN_PAGE = "page: The seasons and special days of each period could not be loaded.";
+const PLANS_IN_PAGE = "page: Floor plans could not be loaded.";
+
+it.each([false, true])(
+  "the keyboard follows Try again from the table to the page, and goes to the heading once every read is back (live data: %s)",
+  async (live) => {
+    const { el, settle } = await mountHeld(live);
+    for (const name of ["periods", "painted", "floorPlans"] as const) await settle(name, false);
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await pressTryAgain(el);
+    expect(keyboardAt(el)).toBe(IN_TABLE);
+    await settle("periods", true);
+    await expect.poll(() => keyboardAt(el)).toBe(PAINTED_IN_PAGE);
+    await settle("painted", true);
+    await expect.poll(() => keyboardAt(el)).toBe(PLANS_IN_PAGE);
+    await settle("floorPlans", true);
+    await expect.poll(() => keyboardAt(el)).toBe("h1");
+    expect(failedWords(el)).toEqual([]);
+    expect(getComputedStyle(el.shadowRoot!.querySelector("h1")!).outlineStyle).toBe("none");
+  },
+);
+
+it.each([false, true])(
+  "the keyboard follows Try again from the page into the table (live data: %s)",
+  async (live) => {
+    const { el, settle } = await mountHeld(live);
+    await settle("painted", false);
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
+    await pressTryAgain(el);
+    expect(keyboardAt(el)).toBe(PAINTED_IN_PAGE);
+    await settle("periods", false);
+    await expect.poll(() => keyboardAt(el)).toBe(IN_TABLE);
+  },
+);
+
+it.each([false, true])(
+  "the keyboard goes from the table's Try again straight to the heading when the only failed read is back (live data: %s)",
+  async (live) => {
+    const { el, settle } = await mountHeld(live);
+    await settle("painted", true);
+    await settle("floorPlans", true);
+    await settle("periods", false);
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await pressTryAgain(el);
+    await settle("periods", true);
+    await expect.poll(() => keyboardAt(el)).toBe("h1");
+  },
+);
+
+it("the keyboard follows Try again from the table to the page when there are no departments", async () => {
+  const { el, settle } = await mountHeld(false, () => ({ ...model(), departments: [] }));
+  await settle("painted", false);
+  await settle("periods", false);
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  await pressTryAgain(el);
+  await settle("periods", true);
+  await expect.poll(() => table(el)?.rows).toHaveLength(0);
+  await expect.poll(() => keyboardAt(el)).toBe(PAINTED_IN_PAGE);
+});
+
+/** Holds the table's own draws, which follow the screen's, until the returned function is called. */
+function holdDraws(grid: WtDataTable<PeriodRow>) {
+  const drawn = grid as unknown as { scheduleUpdate?: () => Promise<void> };
+  const prototype = Object.getPrototypeOf(grid) as { scheduleUpdate: () => void };
+  let release!: () => void;
+  const released = new Promise<void>((done) => (release = done));
+  drawn.scheduleUpdate = async () => {
+    await released;
+    prototype.scheduleUpdate.call(grid);
+  };
+  return () => {
+    delete drawn.scheduleUpdate;
+    release();
+  };
+}
+
+/** The keyboard has left the page's Try again for one the table has not drawn yet. */
+async function moveHeldByTable() {
+  const { el, settle } = await mountHeld(false);
+  await settle("painted", false);
+  await expect.poll(() => failedWords(el)).toHaveLength(1);
+  await pressTryAgain(el);
+  const release = holdDraws(table(el)!);
+  await settle("periods", false);
+  await expect.poll(() => failedWords(el)).toEqual([]);
+  expect(keyboardAt(el)).toBe("body");
+  return { el, settle, release };
+}
+const settled = () => new Promise((done) => setTimeout(done, 0));
+
+it("a read that comes back while the keyboard's move waits for the table does not lose the keyboard", async () => {
+  const { el, settle, release } = await moveHeldByTable();
+  el.api.rereadWatches();
+  await settle("periods", true);
+  await expect
+    .poll(() => failedWords(el))
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
+  expect(keyboardAt(el)).toBe("body");
+  release();
+  await expect.poll(() => keyboardAt(el)).toBe(PAINTED_IN_PAGE);
+});
+
+it("the keyboard is not put on a Try again the table is about to take away", async () => {
+  const { el, settle } = await mountHeld(false);
+  await settle("painted", false);
+  await expect.poll(() => failedWords(el)).toHaveLength(1);
+  await pressTryAgain(el);
+  const grid = table(el)!;
+  let finishFirstMove!: () => void;
+  const firstMove = new Promise<boolean>((done) => (finishFirstMove = () => done(true)));
+  Object.defineProperty(grid, "updateComplete", { configurable: true, get: () => firstMove });
+  await settle("periods", false);
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  expect(keyboardAt(el)).toBe("body");
+  Reflect.deleteProperty(grid, "updateComplete");
+  const release = holdDraws(grid);
+  el.api.rereadWatches();
+  await settle("painted", true);
+  await settle("periods", true);
+  await expect.poll(() => grid.readError).toBeUndefined();
+  finishFirstMove();
+  await settled();
+  release();
+  await expect.poll(() => failedWords(el)).toEqual([]);
+  await expect.poll(() => keyboardAt(el)).toBe("h1");
+});
+
+it("leaves the keyboard on a control the person goes to while its move waits for the table", async () => {
+  const { el, release } = await moveHeldByTable();
+  const other = document.createElement("button");
+  hosts.push(other);
+  document.body.append(other);
+  other.focus();
+  release();
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  await settled();
+  expect(deepActiveElement()).toBe(other);
+});
+
+it("a screen taken off the page does not take the keyboard when it is put back", async () => {
+  const { el, release } = await moveHeldByTable();
+  el.remove();
+  document.body.append(el);
+  release();
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  await settled();
+  expect(keyboardAt(el)).toBe("body");
+});
+
+it.each([false, true])(
+  "leaves a person who has left Try again for the page where they are (live data: %s)",
+  async (live) => {
+    const { el, settle } = await mountHeld(live);
+    await settle("painted", false);
+    await settle("floorPlans", true);
+    await settle("periods", false);
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await userEvent.click(tryAgain(el));
+    await userEvent.click(el.shadowRoot!.querySelector(".intro")!, { position: { x: 2, y: 2 } });
+    expect(keyboardAt(el)).toBe("body");
+    await settle("periods", true);
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
+    await settled();
+    expect(keyboardAt(el)).toBe("body");
+    await settle("painted", true);
+    await expect.poll(() => failedWords(el)).toEqual([]);
+    await settled();
+    expect(keyboardAt(el)).toBe("body");
+  },
+);
+
+it("on a period's page, the keyboard goes from Try again to that page's heading, and stays in the form when it is there", async () => {
+  history.replaceState({}, "", "/periods/period/p1");
+  const { el, settle } = await mountHeld(false);
+  await settle("periods", true);
+  await settle("floorPlans", true);
+  await settle("painted", false);
+  await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
+  await expect
+    .poll(() => failedWords(el))
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
+  await pressTryAgain(el);
+  await settle("painted", true);
+  await expect.poll(() => keyboardAt(el)).toBe("h1");
+  expect(deepActiveElement()!.textContent!.trim()).toBe("Lunch");
+
+  el.api.rereadWatches();
+  await settle("painted", false);
+  await expect.poll(() => failedWords(el)).toHaveLength(1);
+  await pressTryAgain(el);
+  const name = dialogOf(el)!.shadowRoot!.querySelector<HTMLElement>("wt-input")!;
+  name.focus();
+  await settle("painted", true);
+  await expect.poll(() => failedWords(el)).toEqual([]);
+  await settled();
+  expect(composedContains(name, deepActiveElement())).toBe(true);
+});
+
+it("says the box cannot be reached when any of the three reads could not reach it", async () => {
+  const el = await mount(
+    answering(
+      () => Promise.reject(new Error("down")),
+      paintedIn,
+      () => Promise.reject({ code: "connection.failed" }),
+    ),
+  );
+  await expect.poll(() => failedWords(el)).toEqual(["Can't reach the box."]);
+});
+
+it("with no departments, a failed periods read replaces the empty sentence with the panel", async () => {
   const data = model();
   data.departments = [];
-  const el = await mount(answering(() => data));
+  let down = false;
+  const el = await mount(
+    answering(() => {
+      if (down) throw new Error("down");
+      return data;
+    }),
+  );
+  const sentence = () => table(el)?.shadowRoot?.querySelector(".empty-read-message") ?? null;
   await expect
-    .poll(() => el.shadowRoot!.textContent)
-    .toContain("No departments yet. Add one in Departments and zones.");
-  expect(table(el)).toBeNull();
+    .poll(() => sentence()?.textContent)
+    .toBe("No departments yet. Add one in Departments and zones.");
+  expect(failedWords(el)).toEqual([]);
+  const grid = table(el)!;
+  const toolbar = grid.shadowRoot!.querySelector("[part=toolbar]")!;
+  expect(toolbar.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(getComputedStyle(sentence()!.closest(".empty")!).borderTopStyle).toBe("solid");
+  down = true;
+  el.api.rereadWatches();
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(grid.shadowRoot);
+  expect(toolbar.isConnected).toBe(true);
+  expect(sentence()).toBeNull();
+  down = false;
+  tryAgain(el).click();
+  await expect.poll(sentence).not.toBeNull();
+  expect(failedWords(el)).toEqual([]);
+});
+
+it.each([1280, 390])(
+  "at %i px, says nothing is there only while the read that would show it is working",
+  async (width) => {
+    await page.viewport(width, 900);
+    const down = { periods: false, painted: false };
+    const el = await mount(
+      answering(
+        () => {
+          if (down.periods) throw new Error("down");
+          const read = withWinterHours();
+          read.departments[2]!.periods = [];
+          return read;
+        },
+        () => {
+          if (down.painted) throw new Error("down");
+          return paintedIn();
+        },
+      ),
+    );
+    const grid = await loaded(el);
+    const phone = width === 390;
+    await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(phone);
+    const shown = () =>
+      grid.shadowRoot!.querySelector<HTMLElement>("tbody")!.innerText.replace(/\s+/g, " ");
+    const absences = () =>
+      ["No periods", "No hours yet.", "Set hours", "Nowhere yet"].filter((words) =>
+        shown().includes(words),
+      );
+    const forPeriods = ["No periods"];
+    const link = ["Set hours"];
+    const forPainted = ["No hours yet.", ...link, ...(phone ? [] : ["Nowhere yet"])];
+    const readThings = () => {
+      for (const words of ["Restaurant", "Lunch", "Christmas set menu", "Bar", "Lunch menu"])
+        expect(shown()).toContain(words);
+      for (const words of ["20:00–00:30", "Summer", "Winter", "Company dinners"])
+        expect(shown()).toContain(words);
+      expect(grid.shadowRoot!.querySelectorAll("wt-row-actions")).toHaveLength(2);
+    };
+    await expect.poll(absences).toEqual([...forPeriods, ...forPainted]);
+    readThings();
+
+    down.periods = true;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await expect.poll(absences).toEqual(forPainted);
+    readThings();
+
+    down.periods = false;
+    down.painted = true;
+    el.api.rereadWatches();
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
+    await expect.poll(absences).toEqual([...forPeriods, ...link]);
+    readThings();
+
+    down.painted = false;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual([]);
+    await expect.poll(absences).toEqual([...forPeriods, ...forPainted]);
+    readThings();
+  },
+);
+
+it.each([1280, 390])(
+  "at %i px, keeps the keyboard on Set hours while where periods are painted cannot be read",
+  async (width) => {
+    await page.viewport(width, 900);
+    let down = false;
+    const el = await mount(
+      answering(withWinterHours, () => {
+        if (down) throw new Error("down");
+        return paintedIn();
+      }),
+    );
+    const grid = await loaded(el);
+    const phone = width === 390;
+    await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(phone);
+    const box = () => cell(grid, "period:p2", phone ? "period" : "hours")!;
+    const setHours = () => box().querySelector<HTMLAnchorElement>("[part=set-hours]");
+    await expect.poll(setHours).not.toBeNull();
+    const link = setHours()!;
+    const href = link.getAttribute("href");
+    const words = () =>
+      (phone ? box().querySelector<HTMLElement>("[part=phone-hours]") : box())?.innerText.trim();
+    expect(words()).toBe("No hours yet. Set hours");
+    const start = box().querySelector("[part~=muted]")!.getBoundingClientRect().left;
+    expect(link.getBoundingClientRect().left).toBeGreaterThan(start);
+    link.focus();
+
+    down = true;
+    el.api.rereadWatches();
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
+    await expect.poll(() => words() ?? "").not.toContain("No hours yet.");
+    expect(deepActiveElement()).toBe(link);
+    expect(setHours()).toBe(link);
+    expect(words()).toBe("Set hours");
+    expect(link.getAttribute("href")).toBe(href);
+    expect(link.getBoundingClientRect().left).toBeCloseTo(start, 1);
+
+    down = false;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual([]);
+    await expect.poll(words).toBe("No hours yet. Set hours");
+    expect(setHours()).toBe(link);
+    expect(deepActiveElement()).toBe(link);
+  },
+);
+
+it.each([
+  { width: 1280, without: "permission to edit" },
+  { width: 390, without: "permission to edit" },
+  { width: 1280, without: "a season" },
+  { width: 390, without: "a season" },
+])(
+  "at $width px without $without, a period's missing hours leave nothing while painting cannot be read",
+  async ({ width, without }) => {
+    await page.viewport(width, 900);
+    let down = false;
+    const el = await mount(
+      answering(
+        () =>
+          without === "a season" ? { ...model(), seasons: [], currentSeasonId: null } : model(),
+        () => {
+          if (down) throw new Error("down");
+          return [{ periodId: "p2", seasons: [], specialDays: [] }];
+        },
+      ),
+      without === "permission to edit",
+    );
+    const grid = await loaded(el);
+    const phone = width === 390;
+    await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(phone);
+    const box = () => cell(grid, "period:p2", phone ? "period" : "hours")!;
+    await expect.poll(() => box().innerText).toContain("No hours yet.");
+    expect(box().innerText).not.toContain("Set hours");
+
+    down = true;
+    el.api.rereadWatches();
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
+    await expect.poll(() => box().innerText).not.toContain("No hours yet.");
+    if (phone) expect(box().querySelector("[part=phone-hours]")).toBeNull();
+    else expect(box().innerText.trim()).toBe("");
+  },
+);
+
+it("with no departments, another failed read shows its panel above the empty sentence", async () => {
+  const data = model();
+  data.departments = [];
+  const el = await mount(
+    answering(
+      () => data,
+      () => Promise.reject(new Error("down")),
+    ),
+  );
+  const sentence = () => table(el)?.shadowRoot?.querySelector(".empty-read-message") ?? null;
+  await expect.poll(sentence).not.toBeNull();
+  await expect
+    .poll(() => failedWords(el))
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
+  const panel = failedPanels(el)[0]!.getBoundingClientRect();
+  expect(panel.bottom).toBeLessThanOrEqual(sentence()!.getBoundingClientRect().top);
 });
 
 it("offers the Galician add action and staff menus column", async () => {
@@ -1115,10 +1629,104 @@ it("the period dialog opened from a row offers the department's sets and sends t
 it("says when the floor plan sets cannot be read", async () => {
   const el = await mount(answering(model, paintedIn, () => Promise.reject(new Error("down"))));
   await loaded(el);
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=floor-plans-error]")?.textContent)
-    .toBe("Floor plans could not be loaded. It will be tried again.");
+  await expect.poll(() => failedWords(el)).toEqual(["Floor plans could not be loaded."]);
+  const grid = table(el)!;
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(el.shadowRoot);
+  expect(keys(grid)).toHaveLength(5);
+  expect(getComputedStyle(grid.shadowRoot!.querySelector("tbody")!).opacity).toBe("1");
 });
+
+it.each([
+  [390, "two departments"],
+  [1280, "two departments"],
+  [390, "one period"],
+  [1280, "one period"],
+] as const)(
+  "at %i px with %s, the panel sits above the table and leaves the first period usable",
+  async (width, venue) => {
+    await page.viewport(width, 900);
+    const data = model();
+    if (venue === "one period") data.departments = data.departments.slice(2);
+    const first = venue === "one period" ? "p3" : "p1";
+    let down = false;
+    const el = await mount(
+      answering(() => {
+        if (down) throw new Error("down");
+        return data;
+      }),
+    );
+    const grid = await loaded(el);
+    down = true;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await grid.updateComplete;
+    const root = grid.shadowRoot!;
+    expect(root.querySelector("tbody")!.checkVisibility()).toBe(true);
+    expect(failedPanels(el)[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      grid.getBoundingClientRect().top,
+    );
+    expect(getComputedStyle(root.querySelector("tbody")!).opacity).toBe("1");
+    const row = root.querySelector(`tr[data-row-key="period:${first}"]`)!;
+    const atCentre = (target: Element) => {
+      const box = target.getBoundingClientRect();
+      return root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const menu = row.querySelector("wt-row-actions")!;
+    expect(atCentre(menu.shadowRoot!.querySelector("button")!)).toBe(menu);
+    const link = row.querySelector<HTMLElement>("a.row-activate")!;
+    expect(atCentre(link)?.closest("tr")).toBe(row);
+    await userEvent.click(link);
+    await expect.poll(() => dialogOf(el)?.period?.id).toBe(first);
+  },
+);
+
+it.each(["arrive", "fail"])(
+  "another failed read leaves the grey shapes until the periods %s",
+  async (outcome) => {
+    let answer!: (data: OpeningHoursModel) => void;
+    let fail!: (error: unknown) => void;
+    const el = await mount(
+      answering(
+        () =>
+          new Promise((resolve, reject) => {
+            answer = resolve;
+            fail = reject;
+          }),
+        () => Promise.reject(new Error("down")),
+      ),
+    );
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
+    const grid = table(el)!;
+    expect(grid.loading).toBe(true);
+    await expect
+      .poll(() => grid.shadowRoot!.querySelectorAll("wt-placeholder").length)
+      .toBeGreaterThan(0);
+    const panelAbove = () => {
+      const [panel, ...others] = failedPanels(el);
+      expect(others).toEqual([]);
+      expect(panel!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        grid.getBoundingClientRect().top,
+      );
+    };
+    panelAbove();
+    if (outcome === "arrive") {
+      answer(model());
+      await loaded(el);
+      await grid.updateComplete;
+      expect(failedWords(el)).toEqual([
+        "The seasons and special days of each period could not be loaded.",
+      ]);
+      panelAbove();
+    } else {
+      fail(new Error("down"));
+      await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+      expect(failedPanels(el)[0]!.getRootNode()).toBe(grid.shadowRoot);
+      expect(grid.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+    }
+  },
+);
 
 it("shows a fixed default by name and a missing plan ID as a dash", async () => {
   const read = () => {
