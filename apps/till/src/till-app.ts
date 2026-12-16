@@ -506,6 +506,7 @@ import type {
   Drill,
   MealEndAnswer,
   MergeInvoiceAsk,
+  BillPaymentInFlight,
   PendingBillPayment,
   PresentedPaying,
   RefreshList,
@@ -2284,10 +2285,7 @@ export class TillApp extends LitElement {
   #billPays = 0;
   #unansweredPayments = new Map<string, PendingBillPayment>();
   #paymentSends = new Map<string, number>();
-  #paymentsOut = new Map<
-    string,
-    { dialogId: number; shown: PendingBillPayment["shown"]; readerStop?: BillReaderStop }
-  >();
+  #paymentsOut = new Map<string, BillPaymentInFlight>();
   readonly #payResults = this.#createPaymentResults(this);
   #createPaymentResults(app: TillApp) {
     return new BillPaymentResults({
@@ -2342,7 +2340,6 @@ export class TillApp extends LitElement {
       : "bill_pay.unconfirmed_elsewhere";
   }
 
-  /** Notes how a sale send for order `id` ended, answering whether its outcome is unknown. */
   #saleSendEnded(id: string, error?: unknown): boolean {
     if (error === undefined || paymentNotRecorded(error)) {
       this.#unansweredSales.delete(id);
@@ -2368,24 +2365,21 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Out on the bill from a dialog other than `dialogId`. */
   #paymentOutElsewhere(billId: string, dialogId: number): boolean {
     const out = this.#paymentsOut.get(billId);
     return out !== undefined && out.dialogId !== dialogId;
   }
-  /** Each bill's latest answer to a press of Print the bill; see {@link PrintBill.answerOnScreen}. */
   @state() private mealEndAnswers: ReadonlyMap<string, MealEndAnswer> = new Map();
-  /** The Print the bill request out, and the sign-in that pressed it; see {@link PrintBill.billPrinting}. */
   @state() private mealEndPrinting: { billId: string; session: number } | null = null;
   @state() private cancelCrediting: CancelCrediting | null = null;
   @state() private billRefunding: BillRefunding | null = null;
   @state() private refundedOn?: BillRefundOutcome;
-  /** The people who can approve the refund being confirmed; set, their PIN prompt is open. */
   @state() private refundApprovers?: StaffMember[];
   @state() private refundApproverError: ApproverRefusal | null = null;
   /** Ends the basket's edit lock taken by the latest {@link TillCounterOrderLoading.reloadCounterOrder} or
    * {@link TillCounterOrderLoading.onPayWaitingOrder}; a no-op once it has ended, and for a lock taken later. */
   #endReloadLock: () => void = () => {};
+  @state() private checkingReaderDialog?: number;
   #directReaderStop?: BillReaderStop &
     ReaderStopControl & { billId: string; dialogId?: number; visible: () => boolean };
 
@@ -2413,7 +2407,11 @@ export class TillApp extends LitElement {
         ...options,
         onSubmission: (submissionId, checking) => {
           options?.onSubmission?.(submissionId, checking);
-          if (checking || !sameSession()) return;
+          if (!sameSession()) return;
+          if (checking) {
+            this.checkingReaderDialog = dialogId;
+            return;
+          }
           const live = {
             billId: req.id,
             dialogId,
@@ -2436,6 +2434,7 @@ export class TillApp extends LitElement {
         return { ...out, noPaymentTaken: true };
       return out;
     } finally {
+      if (this.checkingReaderDialog === dialogId) this.checkingReaderDialog = undefined;
       if (stop !== undefined && this.#directReaderStop === stop) {
         this.#directReaderStop = undefined;
         this.requestUpdate();
@@ -5336,6 +5335,7 @@ export class TillApp extends LitElement {
         @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#paymentChecks.onBillPayPreview(event.detail)}
         @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#paymentChecks.onBillPayQuote(event.detail)}
         @bill-pay-quote-stale=${() => (this.#paymentChecks.quoteRead = undefined)}
+        .checkingReader=${send?.dialogId === open.id && send.checking}
         .readerStop=${stop?.status ?? null}
         .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
         .readerStopRefusal=${stop?.refusal ?? null}
@@ -5551,6 +5551,7 @@ export class TillApp extends LitElement {
       .equipmentSaving=${this.payEquipmentSaving}
       .equipmentErrors=${this.payEquipmentErrors}
       .busy=${this.submitting || (found !== null && this.findBillBusy)}
+      .checkingReader=${this.checkingReaderDialog === open.id}
       .readerStop=${this.#directReaderControl(open.billId, open.id)}
       .pendingSimulationOutcome=${this.cardProvider === "simulator" ? this.api.pendingSimulationOutcome(open.billId) : undefined}
       .refusal=${open.refusal}
@@ -8192,7 +8193,7 @@ export class TillApp extends LitElement {
     };
     const { request, shown } = submission;
     const readerItems = request.items !== undefined && request.entry === "reader";
-    let checking = readerItems && submission.unconfirmed === true;
+    const checking = readerItems && submission.unconfirmed === true;
     let noAnswer = false;
     const settle = (error?: unknown, pending = false) => {
       if (!isLatestSend(this.#paymentSends, key, turn)) return;
@@ -8201,7 +8202,7 @@ export class TillApp extends LitElement {
         pending && submission.pendingRefusal !== undefined
           ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
           : unansweredAfter(submission, error, noAnswer);
-      if (error !== undefined && checking) unanswered = { ...submission, unconfirmed: true };
+      if (error !== undefined && out.checking) unanswered = { ...submission, unconfirmed: true };
       if (error !== undefined && submission.pendingRefusal?.code === "sale.charged_not_recorded")
         unanswered = { ...submission, unconfirmed: true };
       const code = (error as { code?: unknown } | undefined)?.code;
@@ -8237,7 +8238,7 @@ export class TillApp extends LitElement {
       !checking && asked.card?.entry === "reader" && this.#canStopReaderPayment()
         ? { submissionId: request.submissionId, signal: limit.signal, status: "ready" }
         : undefined;
-    const out = { dialogId: open.id, shown, readerStop };
+    const out = { dialogId: open.id, shown, readerStop, checking };
     this.#paymentsOut.set(key, out);
     await this.#box.holdingReload(async () => {
       try {
@@ -8246,14 +8247,14 @@ export class TillApp extends LitElement {
             (signal) =>
               takePayment(api, key, shown.asked.choice, request, {
                 signal,
-                checking,
+                checking: out.checking,
               }),
             limit.signal,
             () => session === this.#operatorSession,
             () => {
               noAnswer = true;
-              if (checking || !readerItems) return;
-              checking = true;
+              if (out.checking || !readerItems) return;
+              out.checking = true;
               out.readerStop = undefined;
               this.requestUpdate();
             },

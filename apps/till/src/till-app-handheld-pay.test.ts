@@ -2139,6 +2139,8 @@ describe("a presented bill on a handheld", () => {
     const { el } = await openPresented({ pay });
     await takeOnReader(el);
     expect(pay).toHaveBeenCalledOnce();
+    const waiting = inPresented(el, "till-card-waiting")!;
+    expect(waiting.shadowRoot!.querySelector("[data-pay-collecting]")).toBeNull();
     expect(inPresented(el, "[data-pay-cancel-reader]")).toBeNull();
   });
 

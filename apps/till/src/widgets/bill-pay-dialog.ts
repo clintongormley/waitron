@@ -180,8 +180,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) lines: PayLine[] = [];
   @property() way?: PayWay;
   @property() amount = "";
-  /** What the last `bill-pay-preview` asked; with {@link preview}, the dialog asks for
-   * confirmation. */
   @property({ attribute: false }) asked: PayRequest | null = null;
   @property({ attribute: false }) preview: AllocationPreview | null = null;
   @property() quoteContext = "";
@@ -200,6 +198,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) otherCardMachines: readonly TillOtherCardMachine[] = [];
   @property({ attribute: false }) otherCardMachineVenue?: string;
   @state() private otherCardMachineId?: string;
+  @property({ type: Boolean }) checkingReader = false;
   @property({ attribute: false }) readerStop: BillReaderStopStatus | null = null;
   @property({ attribute: false }) readerStopRefusal: PayRefusal | null = null;
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
@@ -1983,6 +1982,7 @@ export class TillBillPayDialog extends LitElement {
       return null;
     const guest = this.chosenWay === "share" ? shareTitle(this.#run, Number(this.people)) : "";
     return cardWaitingView(this.#sent, {
+      checking: this.checkingReader,
       heading: t(`bill_pay.way_${this.chosenWay}`),
       subtitle: [this.billName, guest].filter(Boolean).join(" · "),
       notice: this.notice,
@@ -2470,7 +2470,7 @@ export class TillBillPayDialog extends LitElement {
     const ownReceiptAsked = this.#ownReceiptAsked(preview);
     const onReader = asked.card?.entry === "reader";
     const reader = this.handheld && onReader ? this.#readyReader() : null;
-    const waitsForCard = onReader && this.cardReader !== "simulator";
+    const waitsForCard = onReader && !this.checkingReader && this.cardReader !== "simulator";
     return billPayConfirmation({ ...asked, machineName: this.sentMachineName }, preview, cash, {
       scope: this.#scope(),
       warning: itemsReceiptWarning(preview, this),

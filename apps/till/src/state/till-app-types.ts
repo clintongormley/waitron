@@ -1,3 +1,4 @@
+import type { BillReaderStop } from "./bill-reader-stop.js";
 import type { FailedReadView } from "./first-read.js";
 import type { MergeInvoiceQuestion } from "./merge-invoice.js";
 import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dialog.js";
@@ -204,6 +205,13 @@ export interface WholePayment {
   expectedEdit: BillEditExpected | null;
   closeZeroOnReader?: true;
   shownInvoice: ShownInvoice;
+}
+
+export interface BillPaymentInFlight {
+  dialogId: number;
+  shown: PendingBillPayment["shown"];
+  checking: boolean;
+  readerStop?: BillReaderStop;
 }
 
 export interface PendingBillPayment extends Submission<

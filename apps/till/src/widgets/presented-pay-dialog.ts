@@ -211,6 +211,7 @@ export class TillPresentedPayDialog extends LitElement {
   readonly #landscape = new SidewaysFoot(this, "data-quiet-pay-");
   readonly #payFit = quietPayFit(this);
   readonly #demoReader = new DemoReaderStep(this);
+  @property({ type: Boolean }) checkingReader = false;
   @property({ attribute: false }) readerStop?: ReaderStopControl;
   /** The card payment out on a reader. */
   #sent: SentCard | null = null;
@@ -537,6 +538,7 @@ export class TillPresentedPayDialog extends LitElement {
   #cardWaiting(): TemplateResult | null {
     if (!this.busy || this.#sent === null) return null;
     return cardWaitingView(this.#sent, {
+      checking: this.checkingReader,
       heading: t("bill_pay.way_whole"),
       subtitle: this.billName,
       notice: this.notice,

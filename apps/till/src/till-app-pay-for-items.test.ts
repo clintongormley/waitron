@@ -2134,6 +2134,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await expect.poll(() => checkBillReaderPayment.mock.calls.length).toBe(1);
         await el.updateComplete;
         expect(dialog(el)!.readerStop).toBeNull();
+        const waiting = inDialog(el, "till-card-waiting")!;
+        expect.soft(waiting.shadowRoot!.querySelector("[data-pay-collecting]")).toBeNull();
       } finally {
         lookup.resolve(undefined);
       }
@@ -2144,17 +2146,20 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(
       (el as unknown as { orderParty: { revision: number } | null }).orderParty?.revision,
     ).toBe(4);
+    const recheck = deferred<void>();
     const first = payForItems.mock.calls.length;
     if (method === "cash") payForItems.mockResolvedValueOnce(paidOnWo9());
     else {
       expect(first).toBe(1);
       const paid = paidOnWo9({ method: "card", entry: "reader", tendered: null, change: null });
       const { invoice, ...payment } = paid.payment;
-      checkBillReaderPayment.mockResolvedValueOnce({
-        ...payment,
-        paidOn: paid.billId,
-        sourceBalance: paid.sourceBalance,
-      });
+      checkBillReaderPayment.mockReturnValueOnce(
+        recheck.promise.then(() => ({
+          ...payment,
+          paidOn: paid.billId,
+          sourceBalance: paid.sourceBalance,
+        })),
+      );
       vi.mocked(api.getFiledTicket).mockResolvedValueOnce(invoice!);
     }
     expect(text(inDialog(el, "[data-pay-confirm]"))).toContain("Check again");
@@ -2164,6 +2169,12 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
       expect(checkBillReaderPayment).not.toHaveBeenCalled();
     } else {
+      try {
+        await expect.poll(() => checkBillReaderPayment.mock.calls.length).toBe(2);
+        expect(inDialog(el, "[data-pay-collecting]")).toBeNull();
+      } finally {
+        recheck.resolve(undefined);
+      }
       await expect.poll(() => vi.mocked(api.getFiledTicket).mock.calls.length).toBe(1);
       expect(api.getFiledTicket).toHaveBeenCalledWith("wo-9");
       expect(payForItems).toHaveBeenCalledOnce();

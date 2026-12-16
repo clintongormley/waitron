@@ -272,12 +272,14 @@ export function cardWaitingView(
     subtitle,
     notice,
     stop,
+    checking,
     credited,
   }: {
     heading: string;
     subtitle: string;
     notice: PayNotice | null;
     stop?: ReaderStopControl;
+    checking: boolean;
     credited?: string | null;
   },
 ): TemplateResult {
@@ -288,7 +290,7 @@ export function cardWaitingView(
         .amount=${formatMoney(sent.amount, currentLocale())}
         .reader=${sent.readerName}
         .since=${sent.at}
-        .promptForCard=${!readerStopPending(stop?.status)}
+        .promptForCard=${!checking && !readerStopPending(stop?.status)}
       ></till-card-waiting>
       ${stop === undefined ? nothing : waitingStop(stop)} ${payNotice(notice)}
       ${credited == null ? nothing : html`<p class="credited" role="status" data-pay-credited>${credited}</p>`}
