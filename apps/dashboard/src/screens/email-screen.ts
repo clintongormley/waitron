@@ -159,7 +159,7 @@ export class EmailScreen extends LitElement {
   @state() private resumeRequest?: symbol;
   @state() private resumeFeedback?: "resumed" | "failed";
   @state() private retryDraft?: { id: string; recipient: string };
-  @state() private retryBusy?: string;
+  @state() private retryBusy?: { id: string };
   @state() private retryError?: { id: string; code: string };
   readonly #retryResults = new Map<
     string,
@@ -263,9 +263,9 @@ export class EmailScreen extends LitElement {
       return;
     }
     const api = this.api;
-    this.retryBusy = id;
+    const attempt = (this.retryBusy = { id });
     const current = () =>
-      this.isConnected && this.canReadCaptured && this.api === api && this.retryBusy === id;
+      this.isConnected && this.canReadCaptured && this.api === api && this.retryBusy === attempt;
     try {
       const result = await api.retryEmailFailure(id, recipient);
       if (!current()) return;
@@ -299,7 +299,7 @@ export class EmailScreen extends LitElement {
           ? nothing
           : t(`email.retry.${status}`);
     const error = this.retryError?.id === id ? this.retryError.code : undefined;
-    const busy = this.retryBusy === id;
+    const busy = this.retryBusy?.id === id;
     const sendLabel = status === "unknown" ? "email.retry.check_send" : "email.retry.send";
     const draft = this.retryDraft?.id === id ? this.retryDraft : undefined;
     const addressRefused = error === "email.retry_address_mismatch";

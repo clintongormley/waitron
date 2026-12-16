@@ -2,7 +2,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
-import type { EmailFailures, EmailInbox } from "../api/email-theme-api.js";
+import type { EmailFailures, EmailInbox, EmailRetryResult } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { EmailScreen } from "./email-screen.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -988,6 +988,45 @@ describe("email-screen failed loads", () => {
       expect(send).toHaveBeenLastCalledWith("failure-2", "second@example.test");
     },
   );
+
+  it("ignores an earlier Retry email answer while a newer attempt on the same row is still being sent", async () => {
+    const { el, client } = await mountLive(NOT_DELIVERED);
+    let answerEarlier!: (result: EmailRetryResult) => void;
+    let refuseNewer!: (error: unknown) => void;
+    const send = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((resolve) => (answerEarlier = resolve)))
+      .mockReturnValueOnce(new Promise((_resolve, reject) => (refuseNewer = reject)));
+    client.retryEmailFailure = send;
+    const field = page.getByRole("textbox", { name: /Type the full email address/ });
+    const sending = page.getByRole("button", { name: t("email.retry.sending") });
+    const startRetry = async () => {
+      await page.getByRole("button", { name: "Retry email" }).first().click();
+      await field.fill("first@example.test");
+      await page.getByRole("button", { name: "Send retry" }).click();
+      await expect.element(sending).toBeVisible();
+    };
+    await startRetry();
+    el.canReadCaptured = false;
+    await el.updateComplete;
+    el.canReadCaptured = true;
+    await startRetry();
+    expect(send).toHaveBeenCalledTimes(2);
+
+    answerEarlier({ status: "queued" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    const row = q(el, ".failure-row")!;
+    expect(row.querySelector(".retry-form")).not.toBeNull();
+    await expect.element(field).toBeDisabled();
+    await expect.element(sending).toBeVisible();
+
+    refuseNewer({ code: "email.retry_unavailable" });
+    const refusal = page.elementLocator(row).getByText(codeMessage("email.retry_unavailable"));
+    await expect.element(refusal).toBeVisible();
+    expect(row.querySelector(".retry-form")).not.toBeNull();
+    expect(row.textContent).not.toContain(t("email.retry.queued"));
+  });
 
   it.each([
     ["rows", NOT_DELIVERED.entries],
