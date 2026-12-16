@@ -151,6 +151,12 @@ function deferred(): {
   return { promise, answer, refuse };
 }
 
+// A second request in the same room can only run after the first response.
+async function finishRoomTurn(first: ReturnType<typeof deferred>): Promise<void> {
+  first.answer();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function send(target: Element, type: string, detail?: unknown): void {
   target.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 }
@@ -757,19 +763,22 @@ describe("till-floor-screen: a table that needs moving", () => {
   });
   it("on the list sends Leave it here once while it is being sent, however often it is pressed", async () => {
     const api = stubApi();
-    api.leaveHereToday.mockReturnValue(new Promise(() => {}));
+    const first = deferred();
+    api.leaveHereToday.mockReturnValueOnce(first.promise);
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
 
     await pressInWindow(el, "t3", "leave-here");
     await pressInWindow(el, "t3", "leave-here");
+    await finishRoomTurn(first);
 
     expect(api.leaveHereToday).toHaveBeenCalledExactlyOnceWith("t3", 6);
   });
 
   it("on the list sends no Mark moved from the row or its window while Leave it here is being sent", async () => {
     const api = stubApi();
-    api.leaveHereToday.mockReturnValue(new Promise(() => {}));
+    const first = deferred();
+    api.leaveHereToday.mockReturnValueOnce(first.promise);
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
 
@@ -778,13 +787,15 @@ describe("till-floor-screen: a table that needs moving", () => {
     await userEvent.click(rowMarkMoved(el, "t3"), { force: true });
     await settle(el);
     await pressInWindow(el, "t3", "mark-moved");
+    await finishRoomTurn(first);
 
     expect(api.markMovedToday).not.toHaveBeenCalled();
   });
 
   it("on the list ignores a press on the row or in its window while the row's Mark moved is being sent", async () => {
     const api = stubApi();
-    api.markMovedToday.mockReturnValue(new Promise(() => {}));
+    const first = deferred();
+    api.markMovedToday.mockReturnValueOnce(first.promise);
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
 
@@ -793,6 +804,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     rowMarkMoved(el, "t3").click();
     await pressInWindow(el, "t3", "mark-moved");
     await pressInWindow(el, "t3", "leave-here");
+    await finishRoomTurn(first);
 
     expect(api.markMovedToday).toHaveBeenCalledOnce();
     expect(api.leaveHereToday).not.toHaveBeenCalled();
@@ -828,7 +840,8 @@ describe("till-floor-screen: a table that needs moving", () => {
 
   it("sends no Mark moved from the map's question while the row's Leave it here for that table is being sent", async () => {
     const api = stubApi();
-    api.leaveHereToday.mockReturnValue(new Promise(() => {}));
+    const first = deferred();
+    api.leaveHereToday.mockReturnValueOnce(first.promise);
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
     await pressInWindow(el, "t3", "leave-here");
@@ -837,6 +850,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
+    await finishRoomTurn(first);
 
     expect(api.leaveHereToday).toHaveBeenCalledOnce();
     expect(api.markMovedToday).not.toHaveBeenCalled();
