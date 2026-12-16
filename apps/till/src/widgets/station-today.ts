@@ -304,7 +304,7 @@ export class TillStationToday extends LitElement {
     const { count, work, closed, colour } = this.chip!;
     const dot = html`<span class="station-dot" data-station-colour=${colour ?? nothing}></span>`;
     const content = html`${dot}${station.open ? html`${station.name} <span class="muted">${count}</span>` : html`<span class="muted">${closed}</span>`}`;
-    if (!canChange) return html`<span class="chip" part="trigger">${content}</span>`;
+    if (!canChange) return html`<span class="chip">${content}</span>`;
     return html`<wt-row-actions
       class="chip"
       opens-below

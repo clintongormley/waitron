@@ -958,5 +958,14 @@ it("the default chip shows zero without a menu", async () => {
     chip: { colour: "red", count: "0", work: "0 dishes to make", closed: "Grill · Closed" },
   });
   expect(el.shadowRoot!.querySelector(".chip")?.textContent?.replace(/\s+/g, "")).toBe("Grill0");
+  const { el: other } = await mount({ chip: el.chip });
+  const trigger = other
+    .shadowRoot!.querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector("button")!;
+  const shape = (node: Element) => {
+    const style = getComputedStyle(node);
+    return [style.borderRadius, style.paddingInlineStart, style.fontSize, style.minHeight];
+  };
+  expect(shape(el.shadowRoot!.querySelector(".chip")!)).toEqual(shape(trigger));
   expect(el.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
 });

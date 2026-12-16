@@ -805,7 +805,8 @@ selections and what a press does.
 calls `choose` with the picked key. `chipText` replaces the chosen choice's label on the trigger. A
 choice's optional `lang` marks its label with that language, and the trigger's text while it is
 chosen and no `chipText` is set; a choice without one inherits the language around it. The
-trigger's spoken name is `label`, not its text.
+trigger's spoken name is `label`, not its text. For a read-only value beside those controls,
+use `span.chip` with the same styles, as on the default kitchen station.
 
 On a till PIN step, include `pinCirclesStyles` and call `pinCircles({ typed, sent, prompt, line, countdown })` above the keypad. Pass digit counts for `typed` and `sent`. A wrong PIN replaces the prompt with `line` as an alert and turns the circles red. If you cleared the entry, the circles still show how many digits you sent. Pass the seconds left as `countdown`. They appear beside the alert, hidden from screen readers. Use `pinLine({ prompt, line, countdown })` alone above the email code boxes. When Save has its own refusal, put `pinCountdown(seconds)` beside the message above Save.
 

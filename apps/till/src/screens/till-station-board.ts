@@ -370,7 +370,6 @@ function stationToday(
   const { today } = station;
   return html`<till-station-today
     slot=${nameAction || slot === "chip" ? nothing : (slot ?? nothing)}
-    class=${slot === "chip" && today.isDefault ? "chip" : nothing}
     .chip=${slot === "chip" ? stationSummary(station) : undefined}
     ?quiet=${slot === "station-action"}
     .nameAction=${nameAction}
