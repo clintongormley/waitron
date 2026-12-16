@@ -852,6 +852,23 @@ describe("email-screen failed loads", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
   });
 
+  it("moves focus to the heading once the inbox answers Try again, while the failures list is still being read", async () => {
+    const client = api();
+    vi.mocked(client.getEmailInbox).mockRejectedValueOnce(UNREACHABLE);
+    vi.mocked(client.getEmailFailures)
+      .mockRejectedValueOnce(UNREACHABLE)
+      .mockReturnValue(new Promise(() => undefined));
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(q(el, "section h2")).not.toBeNull());
+    expect(panels(el)).toHaveLength(1);
+
+    await pressTryAgain(el, "inbox-read-error");
+
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    expect(client.getEmailFailures).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
+  });
+
   it("shows the failures list's own panel when only that list cannot reach the box", async () => {
     const client = api();
     vi.mocked(client.getEmailFailures).mockRejectedValue(UNREACHABLE);

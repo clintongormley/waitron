@@ -434,10 +434,12 @@ export class EmailScreen extends LitElement {
     return html`<div data-test="inbox-read-error">
       ${dashboardReadNotice(
         failure.error,
-        () =>
-          this.#bothUnreachable
-            ? Promise.all([this.#load(), this.#observeFailures()])
-            : this.#load(),
+        () => {
+          if (this.#bothUnreachable) void this.#observeFailures();
+          // Only the inbox's read: this panel goes when that read succeeds, and the notice places
+          // focus when the returned read ends.
+          return this.#load();
+        },
         t("email.load_failed"),
       )}
     </div>`;
