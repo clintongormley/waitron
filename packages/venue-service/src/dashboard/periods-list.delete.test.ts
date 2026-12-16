@@ -429,7 +429,7 @@ function drawnPanels(el: PeriodsList) {
     ...inWindow.map((panel) => `window: ${words(panel)}`),
   ];
 }
-/** A screen whose box goes out of reach, and comes back for the delete window's read alone. */
+/** A screen whose list read cannot reach the box; each case sets whether the delete window's can. */
 async function unreachableBox() {
   const reach = { list: true, impact: true };
   const gone = { code: "connection.failed" };
@@ -473,7 +473,7 @@ it("shows the page's panel behind the delete window while the window's own read 
   expect(deleteDialog(el)).toBe(dialog);
 });
 
-it("shows the page's panel when a failed deletion is left without its window", async () => {
+it("shows the page's panel when the screen turns read-only and the delete window, whose read failed, goes", async () => {
   const { el, reach } = await unreachableBox();
   reach.impact = false;
   await removePeriod(el);
