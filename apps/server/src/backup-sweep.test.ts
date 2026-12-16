@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { withTransaction, type NodeDatabase } from "@waitron/db";
 import { setupVenue } from "./testing/venue-fixtures.js";
-import { readVenueDetails, writeVenueDetails } from "./venue-details.js";
+import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { resolveVenueClock } from "./report-api.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -1171,13 +1171,7 @@ describe("createBackupSchedule (passes driven with injected archive + sleep)", (
         sleep: async (ms) => {
           sleeps.push(ms);
           if (!edited) {
-            const initial = await withTransaction(suite.db, (tx) => readVenueDetails(tx));
-            await withTransaction(suite.db, (tx) =>
-              writeVenueDetails(tx, {
-                expected: initial.details,
-                changes: { timeZone: "Atlantic/Canary" },
-              }),
-            );
+            await seedBusinessDay(suite.db, { timeZone: "Atlantic/Canary" });
             edited = true;
           }
           now = new Date(now.getTime() + ms);

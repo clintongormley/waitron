@@ -118,7 +118,7 @@ declare module "@waitron/shared" {
     "venue.detail_read_only": { field: string };
     "venue.detail_locked": {
       field: string;
-      reason: "sales" | "orders" | "geography_context" | "business_day_history";
+      reason: "sales" | "geography_context";
     };
     "venue.detail_changed": { field: string };
     "fiscal.clock_drift": { seconds: number };

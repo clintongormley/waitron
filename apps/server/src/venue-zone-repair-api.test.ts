@@ -419,19 +419,24 @@ describe("time-zone repair management boundary", () => {
       if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
-  it("rejects a stale revision and country-excluded preview without leaking the old zone", async () => {
+  it("rejects a stale revision, another zone and a zone in the query without leaking the old zone", async () => {
     const before = rows();
     await refusal(
       await request("POST", { ...body, expectedClockRevision: 10 }),
       409,
       "venue.business_day_changed",
     );
+    await refusal(
+      await request("POST", { ...body, timeZone: "Atlantic/Canary" }),
+      400,
+      "venue.time_zone_invalid",
+    );
     const response = await app.request(
-      `${PATH}?timeZone=Europe%2FLondon`,
+      `${PATH}?timeZone=Europe%2FMadrid`,
       { headers: { origin: ORIGIN, cookie: `waitron_management_session=${token}` } },
       { outgoing },
     );
-    await refusal(response, 400, "venue.time_zone_invalid");
+    await refusal(response, 400, "management.request_invalid");
     expect(rows()).toEqual(before);
     expect(JSON.stringify(logs)).not.toContain(RAW);
     expect(JSON.stringify(logs)).not.toContain(token);
@@ -525,13 +530,10 @@ it("serves a native same-origin browser GET with the dashboard no-referrer polic
     }, PATH);
     expect(seen[0]).toEqual({ method: "GET", origin: undefined, site: "same-origin" });
     expect(read.status).toBe(200);
-    expect(read.body).toMatchObject({ eligible: true, category: "invalid", clockRevision: 1 });
-    const preview = await page.evaluate(async (path) => {
-      const response = await fetch(path + "?timeZone=Europe%2FMadrid", { credentials: "include" });
-      return { status: response.status, body: await response.json() };
-    }, PATH);
-    expect(preview.status).toBe(200);
-    expect(preview.body).toMatchObject({
+    expect(read.body).toMatchObject({
+      eligible: true,
+      category: "invalid",
+      clockRevision: 1,
       preview: { civilDate: "2026-10-15", offsetMinutes: 120 },
     });
     const saved = await page.evaluate(

@@ -6303,7 +6303,7 @@ describe("venue detail edits and configuration boundaries", () => {
       modules: ALL_MODULES,
     });
 
-    await seedBusinessDay(suite.db, { dayCutover: "04:30:00" });
+    await seedBusinessDay(suite.db, { timeZone: "Atlantic/Canary", dayCutover: "04:30:00" });
     const initial = await withTransaction(suite.db, (tx) => readVenueDetails(tx));
     const saved = await withTransaction(suite.db, (tx) =>
       writeVenueDetails(tx, {
@@ -6311,7 +6311,6 @@ describe("venue detail edits and configuration boundaries", () => {
         changes: {
           name: "Corrected source",
           city: "Alcalá de Henares",
-          timeZone: "Atlantic/Canary",
         },
       }),
     );
@@ -6329,6 +6328,7 @@ describe("venue detail edits and configuration boundaries", () => {
     );
     expect(exported.venue).toMatchObject({
       ...saved.model.details,
+      timeZone: "Atlantic/Canary",
       dayCutover: "04:30:00",
     });
     const targetRequest = venue("B33221177");

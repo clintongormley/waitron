@@ -2,7 +2,7 @@ import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/perso
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { createHash } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   BUSINESS_DAY_SETTINGS,
@@ -22,6 +22,7 @@ import {
   readVenueZoneRepair,
 } from "./venue-zone-repair.js";
 import { createAlertRegistry, readHandledAlerts, readOpenAlerts } from "./alerts.js";
+import * as zoneContext from "./venue-zone-context.js";
 import { TradingAdmission } from "./trading-admission.js";
 
 const suite = useVenueDb({
@@ -52,9 +53,9 @@ beforeEach(async () => {
 });
 const confirm = (input: unknown = body) =>
   withTransaction(suite.db, (tx) => confirmVenueZone(tx, scope, token, input, AT));
-const read = (candidate?: string) =>
+const read = () =>
   withTransaction(suite.db, (tx) =>
-    readVenueZoneRepair(tx, scope, token, new TradingAdmission().snapshot(), AT, candidate),
+    readVenueZoneRepair(tx, scope, token, new TradingAdmission().snapshot(), AT),
   );
 const snapshot = () => ({
   venueState: suite.db.all<Record<string, unknown>>(
@@ -70,7 +71,7 @@ const snapshot = () => ({
 
 describe("atomic unusable-zone confirmation", () => {
   it.each([" Europe/Madrid", "Europe/Madrid "])(
-    "repairs unreadable saved %j using an explicitly normalized choice",
+    "repairs unreadable saved %j from a padded confirmation",
     async (timeZone) => {
       await suite.db.run(
         sql`update settings set doc = json_set(doc, '$.timeZone', ${timeZone}) where module = 'business_day'`,
@@ -176,8 +177,8 @@ describe("atomic unusable-zone confirmation", () => {
       expect(snapshot()).toEqual(before);
     },
   );
-  it.each(["Europe/London", "Invalid/Zone", "+02:00", ""])(
-    "refuses country-excluded or unusable candidate %j",
+  it.each(["Atlantic/Canary", "Europe/London", "Invalid/Zone", "+02:00", ""])(
+    "refuses %j for a Madrid venue",
     async (timeZone) => {
       const before = snapshot();
       await expect(confirm({ ...body, timeZone })).rejects.toMatchObject({
@@ -282,7 +283,7 @@ describe("atomic unusable-zone confirmation", () => {
   );
   it("reads a bounded raw context and an independently computed Madrid preview", async () => {
     const before = snapshot();
-    expect(await read("Europe/Madrid")).toEqual({
+    expect(await read()).toEqual({
       nodeId: scope.nodeId,
       legalName: "Test SL",
       country: "ES",
@@ -290,7 +291,6 @@ describe("atomic unusable-zone confirmation", () => {
       category: "invalid",
       eligible: true,
       clockRevision: 1,
-      choices: ["Europe/Madrid", "Atlantic/Canary"],
       suggestion: "Europe/Madrid",
       admission: { state: "unchecked" },
       clock: { dayCutover: "06:00", cutoverChanges: [] },
@@ -336,38 +336,90 @@ describe("atomic unusable-zone confirmation", () => {
       ),
     ).toEqual([]);
   });
-  it("uses the country area's normalized code for the suggestion only", async () => {
+  it("names and confirms only the saved province's zone", async () => {
     await seedVenueSettings(suite.db, { province: " 35 " });
-    expect(await read()).toMatchObject({ suggestion: "Atlantic/Canary", eligible: true });
+    expect(await read()).toMatchObject({
+      suggestion: "Atlantic/Canary",
+      eligible: true,
+      preview: { timeZone: "Atlantic/Canary", timeOfDay: "00:30:00", offsetMinutes: 60 },
+    });
     expect(
       suite.db.all<{ timeZone: string }>(
         sql`select json_extract(doc, '$.timeZone') as timeZone from settings where module = 'business_day'`,
       )[0]!.timeZone,
     ).toBe(RAW);
+    await expect(confirm()).rejects.toMatchObject({ code: "venue.time_zone_invalid" });
+    await confirm({ ...body, timeZone: "Atlantic/Canary" });
+    expect((await readSettings(suite.db, BUSINESS_DAY_SETTINGS)).doc.timeZone).toBe(
+      "Atlantic/Canary",
+    );
   });
-  it("does not invent choices or a suggestion for an unknown stored country", async () => {
+  it.each([null, "Unknown legacy province"])(
+    "falls back to the country's zone for province %j",
+    async (province) => {
+      await seedVenueSettings(suite.db, { province });
+      expect(await read()).toMatchObject({
+        suggestion: "Europe/Madrid",
+        preview: { timeZone: "Europe/Madrid" },
+      });
+      expect(await confirm()).toMatchObject({ repaired: true });
+    },
+  );
+  it("still answers, without a preview, when the saved day starts are damaged", async () => {
+    await suite.db
+      .insert(dayCutoverChanges)
+      .values({ effectiveBusinessDay: "2026-02-30", dayCutover: "05:00:00" });
+    const view = await read();
+    expect(view).toMatchObject({
+      category: "invalid",
+      eligible: true,
+      suggestion: "Europe/Madrid",
+    });
+    expect(view).not.toHaveProperty("preview");
+  });
+  it("surfaces a programming error while building the preview", async () => {
+    const failure = new TypeError("broken preview");
+    const broken = vi.spyOn(zoneContext, "validateRetainedZoneClock").mockRejectedValue(failure);
+    try {
+      await expect(read()).rejects.toBe(failure);
+    } finally {
+      broken.mockRestore();
+    }
+  });
+  it("still answers, without a preview, after a successful save", async () => {
+    await confirm();
+    const view = await read();
+    expect(view).toMatchObject({
+      category: "valid",
+      eligible: false,
+      timeZone: "Europe/Madrid",
+      clockRevision: 2,
+    });
+    expect(view).not.toHaveProperty("preview");
+  });
+  it("names no zone and shows no preview for an unknown stored country", async () => {
     await suite.db.execute(sql`update taxpayer set country = 'ZZ'`);
     const before = snapshot();
-    expect(await read()).toMatchObject({
+    const view = await read();
+    expect(view).toMatchObject({
       country: "ZZ",
       category: "invalid",
       eligible: true,
-      choices: [],
       suggestion: null,
     });
+    expect(view).not.toHaveProperty("preview");
     await expect(confirm()).rejects.toMatchObject({
       code: "venue.time_zone_invalid",
       params: { reason: "country" },
     });
     expect(snapshot()).toEqual(before);
   });
-  it("offers the pack's default when no province was saved without silently saving it", async () => {
+  it("names the pack's default when no province was saved without silently saving it", async () => {
     await suite.db.execute(sql`update taxpayer set country = 'GB'`);
     await seedVenueSettings(suite.db, { province: null });
     const before = snapshot();
     expect(await read()).toMatchObject({
       province: null,
-      choices: ["Europe/London"],
       suggestion: "Europe/London",
       eligible: true,
     });

@@ -49,18 +49,10 @@ export function mountVenueZoneRepairApi(
       if (origin !== expectedOrigin && !sameOriginRead)
         throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
       const session = requireManagementSession(c);
-      const query = c.req.query();
-      if (Object.keys(query).some((key) => key !== "timeZone"))
+      if (Object.keys(c.req.query()).length > 0)
         throw new AppError("management.request_invalid", { field: "query" });
       const model = await withTransaction(deps.db, (tx) =>
-        readVenueZoneRepair(
-          tx,
-          deps.scope,
-          session,
-          deps.admission.snapshot(),
-          deps.now(),
-          query.timeZone,
-        ),
+        readVenueZoneRepair(tx, deps.scope, session, deps.admission.snapshot(), deps.now()),
       );
       return c.json(model);
     }),

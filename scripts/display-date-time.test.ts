@@ -38,7 +38,6 @@ const remaining: Record<string, number> = {
   "apps/server/src/cloud-billing.ts": 2,
   "apps/server/src/drawer-close-ticket.ts": 1,
   "apps/server/src/kitchen-ticket.ts": 1,
-  "apps/server/src/venue-clock-preview.ts": 1,
   "apps/server/src/venue-time-zone.ts": 1,
   "packages/bookings/src/wall-clock.ts": 1,
   "packages/fiscal-verifactu/src/certificate-install.ts": 1,

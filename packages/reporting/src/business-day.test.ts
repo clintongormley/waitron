@@ -306,6 +306,9 @@ describe("businessDayStart", () => {
       ["02:30", "2026-10-25T00:45:00.000Z", "2026-10-24T00:30:00.000Z"],
       // 02:40 winter time, after the second 02:30.
       ["02:30", "2026-10-25T01:40:00.000Z", "2026-10-25T01:30:00.000Z"],
+      // The last instant of each clock-change date, with a day start late that evening.
+      ["23:59", "2026-03-29T21:59:59.999Z", "2026-03-29T21:59:00.000Z"],
+      ["23:59", "2026-10-25T22:59:59.999Z", "2026-10-25T22:59:00.000Z"],
       ["06:00", "2026-03-29T01:10:00.000Z", "2026-03-28T05:00:00.000Z"],
       ["06:00", "2026-03-29T05:00:00.000Z", "2026-03-29T04:00:00.000Z"],
       ["06:00", "2026-10-25T00:45:00.000Z", "2026-10-24T04:00:00.000Z"],
@@ -330,6 +333,17 @@ describe("businessDayStart", () => {
         expect(rows[0]).toEqual({ instant: 1, start: 1, before: 0 });
       },
     );
+  });
+
+  // Havana's clocks jump 00:00 → 01:00 at 2027-03-14T05:00Z, so 00:30 does not exist that day.
+  it("starts a day the evening before when clocks go forward over midnight", () => {
+    expect(
+      businessDayStart(new Date("2027-03-15T03:59:59.999Z"), {
+        cutoverChanges: [],
+        timeZone: "America/Havana",
+        dayCutover: "00:30",
+      }),
+    ).toBe("2027-03-14T04:30:00.000Z");
   });
 
   it("validates the clock before computing (caller precondition, plain Error)", () => {
