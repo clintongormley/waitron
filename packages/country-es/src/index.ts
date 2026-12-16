@@ -7,3 +7,4 @@ export {
   SPAIN_RECIPIENT_IDENTIFIER_LABELS,
   SPAIN_DOCUMENT_ISSUER_NAMES,
 } from "./recipient-identifier.js";
+export { GALICIAN_HOLIDAY_NAMES } from "./data/holiday-names-gl.js";

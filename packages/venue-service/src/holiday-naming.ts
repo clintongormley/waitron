@@ -1,4 +1,5 @@
 // Browser-safe: no server imports.
+import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
 import type { HolidayFact, LocalDate } from "./hours-types.js";
 
 const SCOPE_ORDER: Readonly<Record<HolidayFact["scope"], number>> = {
@@ -18,11 +19,11 @@ export function holidayDisplayName(
   fact: { readonly name: string; readonly englishName?: string },
   language?: string,
 ): string {
-  return language !== undefined && language.split("-")[0] !== "es"
-    ? fact.englishName?.trim()
-      ? fact.englishName
-      : fact.name
-    : fact.name;
+  const locale = language?.split("-")[0];
+  if (locale === undefined || locale === "es" || !fact.englishName?.trim()) return fact.name;
+  return locale === "gl"
+    ? (GALICIAN_HOLIDAY_NAMES.get(fact.englishName) ?? fact.englishName)
+    : fact.englishName;
 }
 
 /** The holiday labels on `date` joined with ` · `, each text once, or `original` when there are none. */
@@ -39,4 +40,8 @@ export function holidayDateName(
       .map((fact) => holidayDisplayName(fact, language)),
   );
   return labels.size === 0 ? original : [...labels].join(" · ");
+}
+
+export function holidayDateNames(facts: readonly HolidayFact[], date: LocalDate) {
+  return ["es", "en", "gl"].map((language) => holidayDateName(facts, date, "", language));
 }

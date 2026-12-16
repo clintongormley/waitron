@@ -1431,7 +1431,7 @@ export const CODE_MESSAGES: Readonly<
   "zone.transfer_pending": {
     en: "Resolve the pending transfers to this zone before deleting it.",
     es: "Resuelve los traslados pendientes a esta zona antes de eliminarla.",
-    "gl-ES": "Hai traslados pendentes a esta zona.",
+    "gl-ES": "Hai traspasos pendentes a esta zona.",
   },
   "zone.profile_in_use": {
     en: "This service zone is still used by a device profile.",
@@ -1446,7 +1446,7 @@ export const CODE_MESSAGES: Readonly<
   "department.transfer_pending": {
     en: "Resolve the pending transfers involving this department before deleting it.",
     es: "Resuelve los traslados pendientes de este departamento antes de eliminarlo.",
-    "gl-ES": "Hai traslados pendentes neste departamento.",
+    "gl-ES": "Hai traspasos pendentes neste departamento.",
   },
   "department.profile_in_use": {
     en: "Move the device profile to another department before deleting this one.",

@@ -23,7 +23,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { layerPaint, layerZonePaint, stepSpan } from "../day-paint.js";
-import { holidayDateName } from "../holiday-naming.js";
+import { holidayDateName, holidayDateNames } from "../holiday-naming.js";
 import type { CalendarColour, HolidayFact, LocalDate } from "../hours-types.js";
 import { isLocalDate, rangeDates } from "../hours-rules.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -581,13 +581,7 @@ export class SpecialDayPainter extends LitElement {
       const name = date ? holidayDateName(this.holidays, date, "", currentLocale()) : "";
       this.adopt(undefined, this.newDates(), name);
       if (name && date)
-        this.offerExisting([
-          ...new Set([
-            name,
-            holidayDateName(this.holidays, date, ""),
-            holidayDateName(this.holidays, date, "", "en"),
-          ]),
-        ]);
+        this.offerExisting([...new Set([name, ...holidayDateNames(this.holidays, date)])]);
       return;
     }
     this.read(id, this.addDate && isLocalDate(this.addDate) ? [this.addDate] : []);

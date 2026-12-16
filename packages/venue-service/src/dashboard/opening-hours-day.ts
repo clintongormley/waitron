@@ -3,7 +3,7 @@ import { css, html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { leftToBrowser } from "@waitron/ui";
 import type { LocalDate } from "../hours-types.js";
-import { holidayDateName } from "../holiday-naming.js";
+import { holidayDateName, holidayDateNames, holidayDisplayName } from "../holiday-naming.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import type { ClosedRange } from "../service-day.js";
 import type { StationsServiceTimes } from "../station-service-times.js";
@@ -59,7 +59,11 @@ export function daySource(day: DaySource | undefined, season: string | undefined
   const specialIsHoliday =
     Boolean(special) &&
     day?.holidays.some(
-      (fact) => fact.date === day.date && (fact.name === special || fact.englishName === special),
+      (fact) =>
+        fact.date === day.date &&
+        (fact.name === special ||
+          fact.englishName === special ||
+          holidayDisplayName(fact, "gl") === special),
     );
   const name = specialIsHoliday ? "" : (holiday ?? "");
   return {
@@ -113,12 +117,10 @@ export interface DayNameLine {
 export function dayNameLines(day: DaySource): DayNameLine[] {
   const holiday = holidayDateName(day.holidays, day.date, "", currentLocale());
   const special = day.specialDay?.name ?? "";
-  const holidayNames = new Set([
-    holidayDateName(day.holidays, day.date, ""),
-    holidayDateName(day.holidays, day.date, "", "en"),
-  ]);
   return [
-    ...(special && !holidayNames.has(special) ? [{ name: special, kind: "special" as const }] : []),
+    ...(special && !holidayDateNames(day.holidays, day.date).includes(special)
+      ? [{ name: special, kind: "special" as const }]
+      : []),
     ...(holiday ? [{ name: holiday, kind: "holiday" as const }] : []),
   ];
 }
