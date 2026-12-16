@@ -1691,7 +1691,7 @@ In [the earlier report](https://github.com/clintongormley/waitron/actions/runs/4
 125 mutations fell before the cut and 209 after it. None crossed it. Recorded durations totalled
 4,353 and 4,280 seconds across workers. Two runtime errors had no duration.
 [The unsplit job](https://github.com/clintongormley/waitron/actions/runs/49662863198/job/153033325594)
-took 45 minutes 49 seconds before #6145 added tests. The 76 jobs include 51 ranges and the same 25 whole-file
+took 45 minutes 49 seconds on a branch without #6145’s tests. The 76 jobs include 51 ranges and the same 25 whole-file
 groups, with `navigation-guard.ts` in job 52 and `page-language.ts` in job 64.
 
 Manual UI-only run [49284598011](https://github.com/clintongormley/waitron/actions/runs/49284598011),
