@@ -440,7 +440,8 @@ export class TableOrderActionWindow {
     return null;
   }
 
-  /** The party's other open bills, one holding a payment included, which Move dishes offers. */
+  /** The party's other open bills, one holding a payment included, which Move dishes offers; never
+   * a cancelled one. */
   otherOpenBills(): PartyBill[] {
     const party = this.options.host.party;
     if (party === null) return [];
@@ -450,7 +451,8 @@ export class TableOrderActionWindow {
         (bill) =>
           bill.workingOrderId !== this.options.host.orderId &&
           bill.partyId === party.id &&
-          bill.status === "open",
+          bill.status === "open" &&
+          bill.cancelled !== true,
       );
   }
 

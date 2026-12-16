@@ -504,6 +504,18 @@ describe("A803 move dishes panel", () => {
     expect(textOf(panel(el)!.querySelector("[data-move-dishes-to-heading]")!)).toBe("Move them to");
   });
 
+  it("leaves out a cancelled bill still holding money, beside an open bill holding a payment", async () => {
+    const el = await mountScreen({
+      bills: [
+        partyBill("wo-2", 2, "32.00"),
+        partyBill("wo-3", 3, "0.00", { total: "0.00", hasPayments: true, cancelled: true }),
+        partyBill("wo-4", 4, "5.00", { total: "10.00", hasPayments: true }),
+      ],
+    });
+    await openMoveDishes(el);
+    expect(destinations(el).map((choice) => choice.dataset.moveDishesTo)).toEqual(["wo-4", "new"]);
+  });
+
   it("offers a bill holding a pending payment, which still owes its total", async () => {
     const el = await mountScreen({
       bills: [

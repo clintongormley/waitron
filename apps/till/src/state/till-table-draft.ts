@@ -2,7 +2,7 @@ import type { DraftScope, LeaveController } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import type { TillSaleResult } from "../api/payments-api.js";
+import type { BillBalance, TillSaleResult } from "../api/payments-api.js";
 import type { FormFactor } from "../layout.js";
 import type { OtherDraft, TakeOverDraftDetail } from "../screens/till-table-order-screen.js";
 import type { ReadBills } from "../till-app-helpers.js";
@@ -42,6 +42,7 @@ interface TillTableDraftHost {
   activeTabId(): string | undefined;
   orderParty(): TableParty | null;
   partyBills(): readonly PartyBill[];
+  billBalance(): BillBalance | null;
   tableProducts(): readonly TillProduct[];
   tableZoneId(): string | undefined;
   tableMenuActive(): boolean;
@@ -302,9 +303,17 @@ export class TillTableDraft {
     const bill = this.host
       .partyBills()
       .find((row) => row.partyId === sync?.partyId && row.workingOrderId === sync.billId);
-    if (sync === undefined || bill === undefined) return;
-    // The box takes no dish on a cancelled bill, which stays open while it holds money.
-    sync.billStatus = bill.status === "open" && bill.cancelled === true ? "abandoned" : bill.status;
+    if (sync === undefined) return;
+    // Either read can fail after the cancel, so the mark on one is enough.
+    const balance = this.host.billBalance();
+    const waiting =
+      balance?.workingOrderId === sync.billId && balance.cancelled === true ? balance : undefined;
+    const known = bill ?? waiting;
+    if (known === undefined) return;
+    // The box takes no dish on a cancelled bill, and one with no receipt stays open while it holds
+    // money.
+    const cancelled = bill?.cancelled === true || waiting !== undefined;
+    sync.billStatus = known.status === "open" && cancelled ? "abandoned" : known.status;
   }
 
   resume(): void {

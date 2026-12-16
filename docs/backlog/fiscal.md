@@ -1439,7 +1439,8 @@ the bill ends with no receipt ever issued (watcher, lane C `questions.md`, 13 De
 or moved to a table) still refuses money held. While it waits, a cancelled bill takes no dishes or
 payments and issues no advance receipt, and the day close skips it. With
 nothing served and no payment on account, the till offers **Cancel and refund** on a table's open
-bill with no receipt that holds money, then opens the refund window._
+bill with no receipt that holds money, then opens the refund window, or with several payments the
+list of them._
 
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
 

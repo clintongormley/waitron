@@ -359,7 +359,11 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     await pay(ordinary, { amount: "5.00" });
     expect((await partyBills(ordinary))[0]).not.toHaveProperty("cancelled");
     await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
-    for (const row of await partyBills(bill)) expect(row).not.toHaveProperty("cancelled");
+    const ended = await partyBills(bill);
+    expect(ended).toContainEqual(
+      expect.objectContaining({ workingOrderId: bill.tabId, status: "abandoned" }),
+    );
+    for (const row of ended) expect(row).not.toHaveProperty("cancelled");
   });
 
   it("waits for a card's tip left behind, then ends when it goes back alone", async () => {
