@@ -1399,7 +1399,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
   the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
   invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual and Email. Convert the remaining first reads and empty lists by area.
-  Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
+  Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
   that lose the box connection together. Check card payments does not while
   its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one
   "Can't reach the box." panel. Until then Email can also show others, from its settings
@@ -1413,10 +1413,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   invoices and copied bills use the same panel; a device profile's printer list uses the shared
   loading shapes and empty sentence. The print job preview and the Demo printer use the panel, shapes
   and empty sentence; the window of numbers when adding a print agent uses the panel and shapes; the
-  printer window and the list of print agents asking to pair use the shapes and empty sentence.
-  Devices' other reads, a device profile's printers and the Printers page's own lists still show a
-  failed read as a red line and need the shared failed-load panel, and the sign-in's session check
-  keeps its own Read again.
+  printer window and the list of print agents asking to pair use the shapes and empty sentence. The
+  Printers page's lists, its windows and its A4 test page's progress use the panel.
+  Devices' other reads and a device profile's printers still show a failed read as a red line and
+  need the shared failed-load panel, and the sign-in's session check keeps its own Read again.
   After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
   again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
   wherever Try again's handler returns the read. Retries that only send an event still drop focus to
