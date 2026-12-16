@@ -109,9 +109,10 @@ const REASONS: Record<string, StringKey> = {
   geography_context: "venue_details.geography_context",
 };
 const nameOf = (field: VenueDetailField) => (field === "name" ? "venueName" : field);
-// Always the full date: "Today" on both clocks would hide that midnight falls between them.
-const clockMoment = (at: string, timeZone: string) =>
-  formatAbsoluteTime(at, currentLocale(), { timeZone });
+// Always the full date, never "Today": the preview says when a future change takes effect.
+const clockMoment = (at: string) => formatAbsoluteTime(at, currentLocale(), { timeZone: "UTC" });
+// The box's own reading: the browser's time zone rules may differ from the box's.
+const boxReading = (day: string, time: string) => clockMoment(`${day}T${time}Z`);
 const AUTOCOMPLETE: Partial<Record<VenueDetailField, string>> = {
   addressLine1: "section-venue address-line1",
   addressLine2: "section-venue address-line2",
@@ -484,7 +485,7 @@ export class VenueDetailsPanel extends LitElement {
         if (sequence === this.#previewSequence) this.clockError = codeMessage(codeOf(error));
       });
   }
-  #clockView(at: string, clock: VenueClockView | null, proposed: boolean): TemplateResult {
+  #clockView(clock: VenueClockView | null, proposed: boolean): TemplateResult {
     return html`<div data-test=${proposed ? "clock-proposed" : "clock-current"}>
       <strong
         >${t(proposed ? "venue_details.proposed_clock" : "venue_details.current_clock")}</strong
@@ -497,7 +498,7 @@ export class VenueDetailsPanel extends LitElement {
                 <dt>${t("venue_details.dayCutover")}</dt>
                 <dd>${clock.dayCutover}</dd>
                 <dt>${t("venue_details.local_time")}</dt>
-                <dd>${clockMoment(at, clock.timeZone)}</dd>
+                <dd>${boxReading(clock.civilDate, clock.timeOfDay)}</dd>
                 <dt>${t("venue_details.business_day")}</dt>
                 <dd>${formatBusinessDate(clock.businessDay)}</dd>
               </dl>
@@ -508,7 +509,7 @@ export class VenueDetailsPanel extends LitElement {
                       (change) =>
                         html`<dl>
                           <dt>${t("venue_details.resolved_cutover")}</dt>
-                          <dd>${clockMoment(change.boundaryAt, clock.timeZone)}</dd>
+                          <dd>${boxReading(change.civilDate, change.boundaryTime)}</dd>
                         </dl>`,
                     )
                   : html`<p>${t("venue_details.no_transitions")}</p>`
@@ -523,9 +524,9 @@ export class VenueDetailsPanel extends LitElement {
         (change) =>
           html`<dl>
             <dt>${t("venue_details.clock_change")}</dt>
-            <dd>${clockMoment(change.at, "UTC")}</dd>
+            <dd>${clockMoment(change.at)}</dd>
             <dt>${t("venue_details.resolved_cutover")}</dt>
-            <dd>${clockMoment(change.boundaryAt, "UTC")}</dd>
+            <dd>${clockMoment(change.boundaryAt)}</dd>
           </dl>`,
       )}`;
   }
@@ -545,17 +546,17 @@ export class VenueDetailsPanel extends LitElement {
       </div>`;
     const { archive, cloud } = preview.backupDeadlines;
     return html`<div data-test="clock-preview">
-      ${this.#clockView(preview.at, preview.current, false)}${this.#clockView(preview.at, preview.proposed, true)}
+      ${this.#clockView(preview.current, false)}${this.#clockView(preview.proposed, true)}
       <p>${t("venue_details.cutover_mapping")}</p>
       <wt-disclosure heading=${t("venue_details.times_in_utc")}>
-        <p>${t("venue_details.preview_at")} ${clockMoment(preview.at, "UTC")}</p>
+        <p>${t("venue_details.preview_at")} ${clockMoment(preview.at)}</p>
         ${this.#utcTransitions(preview.current, "venue_details.current_clock")}
         ${this.#utcTransitions(preview.proposed, "venue_details.proposed_clock")}
         <dl>
           <dt>${t("venue_details.archive_deadline")}</dt>
-          <dd>${archive ? clockMoment(archive, "UTC") : t("venue_details.no_deadline")}</dd>
+          <dd>${archive ? clockMoment(archive) : t("venue_details.no_deadline")}</dd>
           <dt>${t("venue_details.cloud_deadline")}</dt>
-          <dd>${cloud ? clockMoment(cloud, "UTC") : t("venue_details.no_deadline")}</dd>
+          <dd>${cloud ? clockMoment(cloud) : t("venue_details.no_deadline")}</dd>
         </dl>
       </wt-disclosure>
     </div>`;

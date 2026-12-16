@@ -161,13 +161,12 @@ describe("zone confirmation", () => {
     );
     const { el } = await mount();
     expect(q<WtCombobox>(el, "[name=timeZone]").options.map((x) => x.label)).toEqual(labels);
-    expect(q(el, "[data-test=suggestion]").textContent!.trim()).toBe(
-      fill("zone_repair.suggestion", {
-        country: "ES",
-        province: "08",
-        zone: formatVenueZone("Europe/Madrid", "es-ES"),
-      }),
+    const zone = formatVenueZone("Europe/Madrid", "es-ES");
+    const suggestion = q(el, "[data-test=suggestion]").textContent!.trim();
+    expect(suggestion).toBe(
+      fill("zone_repair.suggestion", { country: "ES", province: "08", zone }),
     );
+    expect(suggestion).toContain(` ES 08: ${zone}. `);
   });
   it("suggests the zone to a venue in the Balearic Islands without placing it on the mainland", async () => {
     const { el } = await mount({

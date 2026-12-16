@@ -15,6 +15,7 @@ import { ALL_MODULES } from "./modules.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
 import { readVenueDetails } from "./venue-details.js";
+import { venueClockPreview } from "./venue-clock-preview.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { TrustedClock } from "@waitron/fiscal";
 import { payFreshCounterInCash } from "./testing/bill-payment-fixture.js";
@@ -445,6 +446,20 @@ it("previews a late cutover on both transition days without moving it to the pre
     },
   ]);
 });
+it("dates a day start by its own evening when clocks go forward over midnight", () => {
+  const clock = { timeZone: "America/Havana", dayCutover: "00:30", cutoverChanges: [] };
+  const preview = venueClockPreview(new Date("2026-12-16T12:00:00.000Z"), clock, clock, {
+    archive: null,
+    cloud: null,
+  });
+  expect(preview.proposed.transitions[0]).toEqual({
+    at: "2027-03-14T05:00:00.000Z",
+    civilDate: "2027-03-13",
+    boundaryAt: "2027-03-14T04:30:00.000Z",
+    boundaryTime: "23:30",
+  });
+});
+
 it("can preview a valid replacement for an unreadable saved zone, including a named fixed-offset zone", async () => {
   await suite.db.execute(
     sql`update settings set doc = json_set(doc, '$.timeZone', 'legacy-invalid-zone') where module = 'business_day'`,

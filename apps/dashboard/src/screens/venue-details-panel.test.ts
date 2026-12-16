@@ -45,7 +45,20 @@ function rig(model = venueDetailsFixture()) {
         civilDate: "2026-10-06",
         timeOfDay: "06:30",
         businessDay: "2026-10-06",
-        transitions: [],
+        transitions: [
+          {
+            at: "2026-10-25T01:00:00.000Z",
+            civilDate: "2026-10-25",
+            boundaryAt: "2026-10-25T05:00:00.000Z",
+            boundaryTime: "06:00",
+          },
+          {
+            at: "2027-03-28T01:00:00.000Z",
+            civilDate: "2027-03-28",
+            boundaryAt: "2027-03-28T04:00:00.000Z",
+            boundaryTime: "06:00",
+          },
+        ],
       },
       proposed: {
         ...clock,
@@ -56,8 +69,14 @@ function rig(model = venueDetailsFixture()) {
           {
             at: "2026-10-25T01:00:00.000Z",
             civilDate: "2026-10-25",
-            boundaryAt: "2026-10-25T02:30:00.000Z",
-            boundaryTime: "02:30",
+            boundaryAt: "2026-10-25T06:00:00.000Z",
+            boundaryTime: "06:00",
+          },
+          {
+            at: "2027-03-28T01:00:00.000Z",
+            civilDate: "2027-03-28",
+            boundaryAt: "2027-03-28T05:00:00.000Z",
+            boundaryTime: "06:00",
           },
         ],
       },
@@ -699,7 +718,13 @@ it("shows captured old/new civil and business dates, transition boundaries and r
   expect(utc.heading).toBe("Times in UTC");
   const utcRows = [
     "Clock change: 25 Oct 2026 01:00",
-    "Business day starts: 25 Oct 2026 02:30",
+    "Business day starts: 25 Oct 2026 05:00",
+    "Clock change: 28 Mar 2027 01:00",
+    "Business day starts: 28 Mar 2027 04:00",
+    "Clock change: 25 Oct 2026 01:00",
+    "Business day starts: 25 Oct 2026 06:00",
+    "Clock change: 28 Mar 2027 01:00",
+    "Business day starts: 28 Mar 2027 05:00",
     "Scheduled archive backup: 6 Oct 2026 03:36",
     "Scheduled cloud snapshot: None scheduled",
   ];
@@ -714,13 +739,16 @@ it("shows captured old/new civil and business dates, transition boundaries and r
     "Business day starts at: 06:00",
     "Local date and time: 6 Oct 2026 06:30",
     "Business day: Tue 6 Oct",
+    "Business day starts: 25 Oct 2026 06:00",
+    "Business day starts: 28 Mar 2027 06:00",
   ]);
   expect(rows(q(el, "[data-test=clock-proposed]"))).toEqual([
     "Time zone: Canary Islands (Western European Time)",
     "Business day starts at: 06:00",
     "Local date and time: 6 Oct 2026 05:30",
     "Business day: Mon 5 Oct",
-    "Business day starts: 25 Oct 2026 02:30",
+    "Business day starts: 25 Oct 2026 06:00",
+    "Business day starts: 28 Mar 2027 06:00",
   ]);
   expect(save(el).disabled).toBe(true);
   await click(el, "[data-test=acknowledge]");
@@ -744,12 +772,40 @@ it("dates each clock in its own zone when midnight falls between them", async ()
       civilDate: "2026-12-16",
       timeOfDay: "00:30",
       businessDay: "2026-12-15",
+      transitions: [
+        {
+          at: "2027-03-28T01:00:00.000Z",
+          civilDate: "2027-03-28",
+          boundaryAt: "2027-03-28T04:00:00.000Z",
+          boundaryTime: "06:00",
+        },
+        {
+          at: "2027-10-31T01:00:00.000Z",
+          civilDate: "2027-10-31",
+          boundaryAt: "2027-10-31T05:00:00.000Z",
+          boundaryTime: "06:00",
+        },
+      ],
     },
     proposed: {
       ...answer.proposed,
       civilDate: "2026-12-15",
       timeOfDay: "23:30",
       businessDay: "2026-12-15",
+      transitions: [
+        {
+          at: "2027-03-28T01:00:00.000Z",
+          civilDate: "2027-03-28",
+          boundaryAt: "2027-03-28T05:00:00.000Z",
+          boundaryTime: "06:00",
+        },
+        {
+          at: "2027-10-31T01:00:00.000Z",
+          civilDate: "2027-10-31",
+          boundaryAt: "2027-10-31T06:00:00.000Z",
+          boundaryTime: "06:00",
+        },
+      ],
     },
   });
   const el = await editing(r.api);
@@ -764,6 +820,57 @@ it("dates each clock in its own zone when midnight falls between them", async ()
   expect(shown("clock-proposed")).toEqual([
     `${label("local_time")}: 15 dic 2026 23:30`,
     `${label("business_day")}: mar 15 dic`,
+  ]);
+});
+
+it("shows the box's own readings where its time zone rules differ from the browser's", async () => {
+  setLocale("en-GB");
+  const r = rig(venueDetailsFixture({ dayCutover: "00:30" }));
+  const answer = await r.api.getVenueClockPreview({
+    timeZone: "Atlantic/Canary",
+    dayCutover: "00:30",
+  });
+  // This box keeps the proposed zone an hour ahead of the browser's rules for it, level with Madrid.
+  const reading = {
+    dayCutover: "00:30",
+    civilDate: "2026-12-16",
+    timeOfDay: "00:30",
+    businessDay: "2026-12-16",
+    transitions: [
+      {
+        at: "2027-03-28T01:00:00.000Z",
+        civilDate: "2027-03-28",
+        boundaryAt: "2027-03-27T23:30:00.000Z",
+        boundaryTime: "00:30",
+      },
+      {
+        at: "2027-10-31T01:00:00.000Z",
+        civilDate: "2027-10-31",
+        boundaryAt: "2027-10-30T22:30:00.000Z",
+        boundaryTime: "00:30",
+      },
+    ],
+  };
+  vi.mocked(r.api.getVenueClockPreview).mockResolvedValue({
+    ...answer,
+    at: "2026-12-15T23:30:00.000Z",
+    current: { ...answer.current!, ...reading },
+    proposed: { ...answer.proposed, ...reading },
+  });
+  const el = await editing(r.api);
+  change(el, "timeZone", "Atlantic/Canary");
+  await flush(el);
+  expect(r.api.getVenueClockPreview).toHaveBeenNthCalledWith(2, {
+    timeZone: "Atlantic/Canary",
+    dayCutover: "00:30",
+  });
+  expect(rows(q(el, "[data-test=clock-proposed]"))).toEqual([
+    "Time zone: Canary Islands (Western European Time)",
+    "Business day starts at: 00:30",
+    "Local date and time: 16 Dec 2026 00:30",
+    "Business day: Wed 16 Dec",
+    "Business day starts: 28 Mar 2027 00:30",
+    "Business day starts: 31 Oct 2027 00:30",
   ]);
 });
 
