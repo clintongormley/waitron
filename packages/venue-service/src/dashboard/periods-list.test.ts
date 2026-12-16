@@ -973,6 +973,15 @@ it("with no departments, another failed read shows its panel above the empty sen
   expect(panel.bottom).toBeLessThanOrEqual(sentence()!.getBoundingClientRect().top);
 });
 
+it("frames the empty sentence as a list", async () => {
+  const data = model();
+  data.departments = [];
+  const el = await mount(answering(() => data));
+  const frame = () => el.shadowRoot!.querySelector("[data-test=no-departments]");
+  await expect.poll(frame).not.toBeNull();
+  expect(getComputedStyle(frame()!).borderTopStyle).toBe("solid");
+});
+
 it("explains a venue with no departments", async () => {
   const data = model();
   data.departments = [];

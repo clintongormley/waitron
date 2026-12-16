@@ -604,7 +604,7 @@ export class PeriodsList extends LitElement {
               ${
                 this.readError
                   ? nothing
-                  : html`<div data-test="no-departments">
+                  : html`<div class="empty" data-test="no-departments">
                       ${emptyReadMessage(t("menu.no_departments"))}
                     </div>`
               }`
