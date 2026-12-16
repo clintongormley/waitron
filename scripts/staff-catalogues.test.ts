@@ -1511,6 +1511,24 @@ const topics: {
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
+    name: "Galician product and catalogue refusals",
+    english: {
+      ...productCodeText("en"),
+      ...productDialogCodeText("en"),
+      ...cataloguePageCodeText("en"),
+    },
+    base: {
+      ...productCodeText("gl-ES"),
+      ...productDialogCodeText("gl-ES"),
+      ...cataloguePageCodeText("gl-ES"),
+    },
+  },
+  {
+    name: "Galician duplicate unit with a name",
+    english: localizedCodeText(UNIT_NAME_TAKEN, "en"),
+    base: localizedCodeText(UNIT_NAME_TAKEN, "gl-ES"),
+  },
+  {
     name: "Galician image library",
     english: MEDIA_STRINGS.en,
     base: MEDIA_STRINGS["gl-ES"],
@@ -2478,7 +2496,7 @@ function dashboardOrderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Stri
   );
 }
 
-function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return localizedCodeText(
     {
       "unit.in_use": dashboardCodes["unit.in_use"],
@@ -2488,7 +2506,7 @@ function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strin
   );
 }
 
-function productDialogCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function productDialogCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(options|extras)\.|^(unit\.(invalid|precision_invalid|name_taken|translation_required)|course\.name_taken)$/.test(
@@ -2528,7 +2546,7 @@ function localizedCodeText(
   );
 }
 
-function productCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function productCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(category|allergen|product|media)\.|^(clock\.unconfirmed|course\.not_found|unit\.not_found)$/.test(
