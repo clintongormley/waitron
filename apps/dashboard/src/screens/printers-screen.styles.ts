@@ -164,6 +164,9 @@ export const printersScreenStyles = css`
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
   }
+  [data-test="join-panel"] > wt-button {
+    margin-block-start: var(--wt-space-3);
+  }
   .error {
     color: var(--wt-color-danger);
     margin-top: var(--wt-space-3);

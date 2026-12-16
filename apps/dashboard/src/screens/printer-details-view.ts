@@ -85,6 +85,9 @@ export const printerDetailsStyles = css`
   .printer-details .settings-rows dd {
     margin: 0;
   }
+  .used-by-nothing {
+    ${cardFrameStyles}
+  }
   .used-by a {
     display: inline-flex;
     align-items: flex-start;
@@ -409,7 +412,7 @@ function renderPrints(
     rows,
     after:
       rows.length === 0 && details.usageRead.size === 2
-        ? html`<div data-test="printer-used-by-nothing">
+        ? html`<div class="used-by-nothing" data-test="printer-used-by-nothing">
             ${emptyReadMessage(t("printers.used_by_nothing"))}
           </div>`
         : nothing,

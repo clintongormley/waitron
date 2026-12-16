@@ -29,6 +29,7 @@ import {
   tableTextLinkStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -2564,7 +2565,7 @@ export class PrintersScreen extends LitElement {
             ? this.#joinsLoading.render("join-requests-loading")
             : this.pendingJoins.length === 0
               ? html`<div data-test="no-join-requests">
-                  ${emptyReadMessage(t("printers.join_none"))}
+                  <wt-card>${emptyReadMessage(t("printers.join_none"))}</wt-card>
                 </div>`
               : html`<ol class="pairing-requests" role="list" aria-labelledby="join-waiting-title">
                   ${this.pendingJoins.map((r) => this.#renderJoinRequest(r))}

@@ -449,6 +449,33 @@ async function flush(el: PrintersScreen): Promise<void> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await el.updateComplete;
 }
+/** Checks a sentence sits inside a card's border, centred across it. */
+function expectFramed(sentence: HTMLElement): void {
+  let frame: Element | null = sentence;
+  while (frame && getComputedStyle(frame).borderTopStyle !== "solid")
+    frame = frame.assignedSlot ?? frame.parentElement ?? null;
+  expect(frame, "a frame around the sentence").not.toBeNull();
+  const tokens = document.createElement("div");
+  tokens.style.cssText =
+    "border: 1px solid var(--wt-color-border); border-radius: var(--wt-radius-lg)";
+  sentence.parentElement!.append(tokens);
+  const want = getComputedStyle(tokens);
+  const got = getComputedStyle(frame!);
+  expect([got.borderTopColor, got.borderTopLeftRadius]).toEqual([
+    want.borderTopColor,
+    want.borderTopLeftRadius,
+  ]);
+  tokens.remove();
+  const [outer, inner] = [frame!, sentence].map((node) => node.getBoundingClientRect());
+  // Nothing but the frame's own padding around the sentence, so a window's border does not count.
+  expect(outer!.height - inner!.height).toBeLessThanOrEqual(34);
+  expect(inner!.left - outer!.left).toBeGreaterThanOrEqual(16);
+  expect(Math.abs(inner!.left - outer!.left - (outer!.right - inner!.right))).toBeLessThanOrEqual(
+    1,
+  );
+  expect(getComputedStyle(sentence).textAlign).toBe("center");
+}
+
 /** How many of the join window's grey shapes a person can see. */
 function numberShapesSeen(el: PrintersScreen): number {
   return [
@@ -2746,6 +2773,36 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=no-join-requests] .empty-read-message")).toBe(
       t("printers.join_none", "es-ES"),
     );
+  });
+
+  it("frames the sentence when nothing is waiting to join", async () => {
+    const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([]) });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    expectFramed(q(el, "[data-test=no-join-requests] .empty-read-message")!);
+  });
+
+  it.each([
+    ["one agent asking", () => Promise.resolve(pending), "[data-test=join-row-j1]"],
+    ["nothing asking", () => Promise.resolve([]), "[data-test=no-join-requests]"],
+    ["the list loading", () => new Promise<never>(() => {}), ".read-list-shapes"],
+  ])("leaves a gap above Scan with %s", async (_state, joinRequests, above) => {
+    const api = stubApi({ joinRequests });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "agents");
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    const held = `[data-test=join-panel] ${above}`;
+    await vi.waitFor(() => expect(q(el, held)).not.toBeNull());
+    const gap =
+      q(el, "[data-test=scan-agents]")!.getBoundingClientRect().top -
+      q(el, held)!.getBoundingClientRect().bottom;
+    expect(gap).toBeCloseTo(12, 0);
   });
 
   it("does not say nothing is asking to pair before the list is first read", async () => {
@@ -7289,6 +7346,7 @@ it("says nothing uses a printer that no profile or station names", async () => {
   expect(text(el, "[data-test=printer-used-by-nothing] .empty-read-message")).toBe(
     t("printers.used_by_nothing"),
   );
+  expectFramed(q(el, "[data-test=printer-used-by-nothing] .empty-read-message")!);
 });
 
 async function openUsedByWith(api: DashboardApi): Promise<PrintersScreen> {
