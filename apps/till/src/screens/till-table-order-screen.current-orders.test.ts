@@ -19,6 +19,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
+  beer,
   croquettes,
   current,
   currentGroup,
@@ -199,6 +200,26 @@ describe("Current orders and Sent service", () => {
       setLocale("en");
     },
   );
+
+  it("keeps the sender while preparing and at the pass, omitting a blank name", async () => {
+    const waiting = { ...beer, firedAt: null, requestedAt: fired };
+    const { el } = await mountSent({
+      currentOrders: current({
+        groups: [
+          currentGroup("g1", 1, "fired", [fish, waiting]),
+          currentGroup("g2", 2, "fired", [croquettes], { sentBy: "" }),
+        ],
+      }),
+    });
+    await openSentDish(el, "l-fish");
+    expect(subtitle(el)).toMatch(/ · Preparing · Luis$/);
+    await closeSentSheet(el);
+    await openSentDish(el, "l-beer");
+    expect(subtitle(el)).toMatch(/ · At the pass · Luis$/);
+    await closeSentSheet(el);
+    await openSentDish(el, "l-croq");
+    expect(subtitle(el)).toContain(`Sent ${clockTime(Date.parse(fired))} · ${servedOf("2", "4")}`);
+  });
 
   it("says of each row only what was recorded, and how much of a partly served one is served", async () => {
     const { el } = await mountSent();
