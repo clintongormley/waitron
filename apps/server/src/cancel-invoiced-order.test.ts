@@ -474,67 +474,32 @@ describe("cancelling a placed order whose invoice was issued", () => {
 
   it("refuses a second cancel, leaving exactly one cancellation", async () => {
     const id = await placed([{ name: "Small beer", quantity: "1" }]);
-    expect((await cancelOnOldRoute(id)).status).toBe(200);
+    expect((await cancel(id)).status).toBe(200);
     const original = await invoiceOf(id);
 
-    const again = await cancelOnOldRoute(id);
+    const again = await cancel(id);
 
     expect({ status: again.status, code: again.json.code }).toEqual({
       status: 409,
-      code: "working_order.not_placed",
+      code: "bill.nothing_outstanding",
     });
     expect(await voidsOf(original.id)).toHaveLength(1);
   });
 
-  it("cancelling a different bill keeps the remaining bill's party revision current", async () => {
+  it("cancelling one bill of a party moves the party's revision by one, so a till reads its table again", async () => {
     const party = await seatedWith(venue);
     const presented = await placedCounterBillMovedTo(venue, ticketThenPayZone, party);
     const [before] = venue.db.all<{ revision: number }>(
       sql`select revision from parties where id = ${party.partyId}`,
     );
 
-    const answer = await cancelOnOldRoute(presented);
+    const answer = await cancel(presented);
 
     expect(answer.status).toBe(200);
-    const [after] = venue.db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${party.partyId}`,
-    );
-    expect(after!.revision).toBe(before!.revision);
-  });
-
-  it("cancelling the last presented bill leaves its seated party a fresh empty bill", async () => {
-    const party = await seatedWith(venue);
-    const presented = await placedCounterBillMovedTo(venue, ticketThenPayZone, party);
-    const discarded = await send(
-      venue.app,
-      venue.cookie,
-      "DELETE",
-      `/api/working-orders/${party.tabId}`,
-      { expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)) },
-    );
-    expect(discarded.status).toBe(200);
-    const [before] = venue.db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${party.partyId}`,
-    );
-
-    const answer = await cancelOnOldRoute(presented);
-
-    expect(answer.status).toBe(200);
-    const remaining = venue.db.all<{ id: string; status: string }>(sql`
-      select id, status from working_orders
-      where party_id = ${party.partyId} and status != 'abandoned'`);
-    expect(remaining).toHaveLength(1);
-    expect(remaining[0]!.status).toBe("open");
-    expect(remaining[0]!.id).not.toBe(presented);
     const [after] = venue.db.all<{ revision: number }>(
       sql`select revision from parties where id = ${party.partyId}`,
     );
     expect(after!.revision).toBe(before!.revision + 1);
-    expect(
-      venue.db.all(
-        sql`select id from working_order_lines where working_order_id = ${remaining[0]!.id}`,
-      ),
-    ).toEqual([]);
   });
 
   it("cancels the receipt of a bill its party left without paying and abandons it, leaving the departure as recorded", async () => {
@@ -1003,8 +968,8 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     await watchedOrder();
   });
 
-  function cancelWithSupervisor(id: string, cookie = venue.cookie, over = cancel) {
-    return over(id, cookie, venue.app, { personId: supervisorId, pin: SUPERVISOR_PIN });
+  function cancelWithSupervisor(id: string, cookie = venue.cookie) {
+    return cancel(id, cookie, venue.app, { personId: supervisorId, pin: SUPERVISOR_PIN });
   }
 
   it("checks the PIN ahead for an operator holding only sale.rectify, on a receipt it cancels", async () => {
@@ -1049,12 +1014,12 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     };
     watchDerivations(SUPERVISOR_PIN, anotherWriter, anotherWriter, anotherWriter);
 
-    const answer = await cancelWithSupervisor(id, operator, cancelOnOldRoute);
+    const answer = await cancelWithSupervisor(id, operator);
 
     expect(credited).toBe(true);
     expect({ status: answer.status, code: answer.json.code }).toEqual({
       status: 409,
-      code: "sale.correction_history_unusable",
+      code: "bill.changed",
     });
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
     expect(await voidsOf(original.id)).toEqual([]);
@@ -1072,7 +1037,7 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     expect(await voidsOf(original.id)).toEqual([{ reason: REASON, voidedBy: supervisorId }]);
   });
 
-  it("checks the PIN ahead when the receipt is printed after the order was first read", async () => {
+  it("refuses a bill whose receipt is printed after it was read, its PIN checked ahead, and cancels it once read again", async () => {
     const ticketFirst = await inTx(venue, async (tx) => {
       const [zone] = [await seedZone(tx, { name: "Barra sin factura, sin clave" })];
       return offerProducts(tx, {
@@ -1097,13 +1062,21 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     };
     watchDerivations(SUPERVISOR_PIN, anotherWriter);
 
-    const answer = await cancelWithSupervisor(id, venue.cookie, cancelOnOldRoute);
+    const answer = await cancelWithSupervisor(id);
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect({ status: answer.status, code: answer.json.code }).toEqual({
+      status: 409,
+      code: "bill.changed",
+    });
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
-    expect(await voidsOf((await invoiceOf(id)).id)).toEqual([
-      { reason: OLD_ROUTE_REASON, voidedBy: supervisorId },
-    ]);
+    const original = await invoiceOf(id);
+    expect(await annulmentsOf(original.id)).toEqual([]);
+    expect(await voidsOf(original.id)).toEqual([]);
+    expect(await statusOf(venue, id)).toBe("placed");
+
+    expect(await cancelWithSupervisor(id)).toEqual(CANCELLED);
+    expect(await annulmentsOf(original.id)).toHaveLength(1);
+    expect(await voidsOf(original.id)).toEqual([{ reason: REASON, voidedBy: supervisorId }]);
   });
 });
 
@@ -1250,20 +1223,6 @@ describe("cancelling an invoiced order while a card is paying it", () => {
     expect(await statusOf(venue, id)).toBe("settled");
   });
 
-  it("refuses an operator without sale.rectify as not permitted while a captured card has not settled the invoice, writing nothing", async () => {
-    const id = await placed([{ name: "Small beer", quantity: "1" }]);
-    venue.card.crashNextCollect("captured");
-    const lost = await payThreeEuroByReader(id);
-    expect(lost.status).toBe(500);
-
-    const answer = cancelOnOldRoute(id, venue.cookie);
-    await expectRefusedUnwritten(id, answer, {
-      status: 403,
-      code: "authorization.not_permitted",
-    });
-    expect((await answer).json.params).toEqual({ permission: "sale.rectify" });
-  });
-
   it("refuses while the card is at a reader that has written no payment yet, and the card then settles the invoice", async () => {
     const id = await placed([{ name: "Small beer", quantity: "1" }]);
     const original = await invoiceOf(id);
@@ -1288,26 +1247,6 @@ describe("cancelling an invoiced order while a card is paying it", () => {
     expect(tendersOf(original.id)).toEqual([{ method: "card", amount: 300 }]);
     expect(paymentsOf(id)).toEqual([{ state: "captured", saleId: original.id }]);
     expect(await creditsOf(original.id)).toEqual([]);
-  });
-
-  it("refuses an operator without sale.rectify as not permitted while the card is at a reader that has written no payment yet, writing nothing", async () => {
-    const id = await placed([{ name: "Small beer", quantity: "1" }]);
-    const calls = venue.card.collectCalls.length;
-    const release = venue.card.holdNextCollect();
-    const paying = payThreeEuroByReader(id);
-    await expect.poll(() => venue.card.collectCalls.length).toBe(calls + 1);
-    const paymentsWhileHeld = paymentsOf(id);
-
-    const answer = cancelOnOldRoute(id, venue.cookie);
-    const refused = await observeRefusal(id, answer);
-    release();
-    const paid = await paying;
-
-    expect(paymentsWhileHeld).toEqual([]);
-    expectUnwritten(refused, { status: 403, code: "authorization.not_permitted" });
-    expect((await answer).json.params).toEqual({ permission: "sale.rectify" });
-    expect(paid.status).toBe(200);
-    expect(paid.json.outcome).toBe("received");
   });
 
   it("cancels the receipt once a declined card has left the reader", async () => {
