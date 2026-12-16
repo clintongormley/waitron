@@ -324,11 +324,16 @@ it("a release whose new tables have the drag's crop keeps the view where the dra
 
 it("a drag out and back keeps the grown fit until release", async () => {
   const el = await growingMap([t1]);
+  el.copy = { label: "Tables", joinSeparator: " + " };
+  await el.updateComplete;
   const { from, to } = await holdAndMove(el, "t1", 4, 0);
   expect(widthOf(el, "t1")).toBe(72);
   const scale = widthOf(el, "t1") / 8;
   move(el, to.x - 4 * scale, to.y);
   await settled(el);
+  expect(widthOf(el, "t1")).toBe(72);
+  el.copy = { label: "Dining room", joinSeparator: " + " };
+  await el.updateComplete;
   expect(widthOf(el, "t1")).toBe(72);
   up(el, to.x - 4 * scale, from.y);
   await settled(el);

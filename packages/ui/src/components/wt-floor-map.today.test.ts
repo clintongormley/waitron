@@ -135,22 +135,135 @@ function hold(el: WtFloorMap, x: number, y: number): void {
   vi.advanceTimersByTime(500);
 }
 
+function addBin(el: WtFloorMap) {
+  const bin = document.createElement("div");
+  bin.slot = "drag-bin";
+  bin.style.height = "48px";
+  bin.style.width = "120px";
+  bin.style.marginLeft = "90px";
+  bin.style.transform = "translateY(-120px)";
+  el.append(bin);
+  const removed: FloorMapTap[] = [];
+  el.addEventListener("wt-table-bin-drop", (event) =>
+    removed.push((event as CustomEvent<FloorMapTap>).detail),
+  );
+  return { bin, removed };
+}
+
+it.each([
+  {
+    position: "on the left edge",
+    point: (box: DOMRect) => ({ clientX: box.left, clientY: box.top + box.height / 2 }),
+    inside: true,
+  },
+  {
+    position: "one pixel left of the bin",
+    point: (box: DOMRect) => ({ clientX: box.left - 1, clientY: box.top + box.height / 2 }),
+    inside: false,
+  },
+  {
+    position: "one pixel inside the right edge",
+    point: (box: DOMRect) => ({ clientX: box.right - 1, clientY: box.top + box.height / 2 }),
+    inside: true,
+  },
+  {
+    position: "on the right edge",
+    point: (box: DOMRect) => ({ clientX: box.right, clientY: box.top + box.height / 2 }),
+    inside: false,
+  },
+  {
+    position: "on the top edge",
+    point: (box: DOMRect) => ({ clientX: box.left + box.width / 2, clientY: box.top }),
+    inside: true,
+  },
+  {
+    position: "one pixel above the bin",
+    point: (box: DOMRect) => ({ clientX: box.left + box.width / 2, clientY: box.top - 1 }),
+    inside: false,
+  },
+  {
+    position: "one pixel inside the bottom edge",
+    point: (box: DOMRect) => ({ clientX: box.left + box.width / 2, clientY: box.bottom - 1 }),
+    inside: true,
+  },
+  {
+    position: "on the bottom edge",
+    point: (box: DOMRect) => ({ clientX: box.left + box.width / 2, clientY: box.bottom }),
+    inside: false,
+  },
+])("the bin highlight and drop agree $position", async ({ point, inside }) => {
+  const el = await map([{ ...t1, canUseDragBin: true }, t2]);
+  const { bin, removed } = addBin(el);
+  hold(el, 375, 150);
+  move(el, 230, 150);
+  await el.updateComplete;
+  const box = bin.getBoundingClientRect();
+  expect(box.width).toBe(120);
+  expect(box.height).toBe(48);
+
+  const client = point(box);
+  pointer(window, "pointermove", client);
+  await el.updateComplete;
+  expect(bin.hasAttribute("hot")).toBe(inside);
+  pointer(window, "pointerup", client);
+  expect(removed).toEqual(inside ? [{ tableId: "t1" }] : []);
+  expect(drops.map((drop) => drop.tableId)).toEqual(inside ? [] : ["t1"]);
+});
+
+it("a fixed table's preview clears the bin and stops pointing at the table behind it", async () => {
+  const el = await zoomedDragMap([{ ...fixedT1, canUseDragBin: true }, t2]);
+  el.style.top = "32px";
+  const { bin } = addBin(el);
+  bin.style.marginLeft = "150px";
+  hold(el, 300, 150);
+  move(el, 149, 150);
+  const target = await boxIn(el, bin);
+  expect(part(el, "drag-link")).not.toBeNull();
+
+  move(el, 150, 150);
+  const preview = await boxIn(el, part(el, "ghost")!);
+  expect(preview.top + preview.height).toBe(target.top);
+  expect(part(el, "drag-link")).toBeNull();
+  expect(bin.hasAttribute("hot")).toBe(true);
+
+  move(el, 149, 150);
+  await el.updateComplete;
+  expect(bin.hasAttribute("hot")).toBe(false);
+  up(el, 149, 150);
+});
+
+it("going offline over the bin clears the held table without removing or dropping it", async () => {
+  const el = await zoomedDragMap([{ ...fixedT1, canUseDragBin: true }, t2]);
+  const { bin, removed } = addBin(el);
+  hold(el, 300, 150);
+  move(el, 220, 150);
+  const target = await boxIn(el, bin);
+  const x = target.left + target.width / 2;
+  const y = target.top + target.height / 2;
+  move(el, x, y);
+  await el.updateComplete;
+  expect(bin.hasAttribute("hot")).toBe(true);
+  expect(part(el, "ghost")).not.toBeNull();
+  expect(button(el, "t1").hasAttribute("data-held")).toBe(true);
+
+  el.canDrag = false;
+  el.tableActionsDisabled = true;
+  bin.remove();
+  await el.updateComplete;
+  up(el, x, y);
+  await el.updateComplete;
+  expect(button(el, "t1").hasAttribute("data-held")).toBe(false);
+  expect(part(el, "ghost")).toBeNull();
+  expect(removed).toEqual([]);
+  expect(drops).toEqual([]);
+});
+
 it.each(["bin", "map", "cancel"] as const)(
   "shows the bin only during a drag and finishes on %s",
   async (end) => {
     const source = { ...t1, canUseDragBin: true };
     const el = await map([source, t2]);
-    const bin = document.createElement("div");
-    bin.slot = "drag-bin";
-    bin.style.height = "48px";
-    bin.style.width = "120px";
-    bin.style.marginLeft = "90px";
-    bin.style.transform = "translateY(-120px)";
-    el.append(bin);
-    const removed: unknown[] = [];
-    el.addEventListener("wt-table-bin-drop", (event) =>
-      removed.push((event as CustomEvent).detail),
-    );
+    const { bin, removed } = addBin(el);
 
     down(el, 375, 150);
     up(el, 375, 150);

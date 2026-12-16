@@ -613,6 +613,21 @@ it("names each group of a linked party with no names by its own tables, speaking
   expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4+5+10, Free");
 });
 
+it("changing only the separator updates both the joined name and the spoken party", async () => {
+  const el = await map([
+    t("m10", "Bar 10", { x: 0 }, { linkId: "p", joinId: "j" }),
+    t("m4", "Bar 4", { x: 8 }, { linkId: "p", joinId: "j" }),
+    t("b5", "Bar 5", { x: 16 }, { linkId: "p" }),
+  ]);
+  expect(shownNames(el)).toEqual(["Bar 4+10", "Bar 5"]);
+  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4+5+10, Free");
+
+  el.copy = { joinSeparator: " + " };
+  await el.updateComplete;
+  expect(shownNames(el)).toEqual(["Bar 4 + 10", "Bar 5"]);
+  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4 + 5 + 10, Free");
+});
+
 it("joins a linked party's spoken name with the copy's separator", async () => {
   const el = await map(
     [t("b2", "Bar 2", { x: 0 }, { linkId: "p" }), t("b1", "Bar 1", { x: 8 }, { linkId: "p" })],
