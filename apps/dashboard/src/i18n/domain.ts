@@ -28,9 +28,9 @@ const UNIT_NAMES: NameTable = {
 // These must read as three distinct strings: a screen reader and a colour-blind operator have to
 // tell them apart without relying on colour.
 const ALLERGEN_STATE_NAMES: NameTable = {
-  pending: { en: "Not reviewed", es: "Sin revisar" },
-  none: { en: "None", es: "Ninguno" },
-  declared: { en: "Declared", es: "Declarado" },
+  pending: { en: "Not reviewed", es: "Sin revisar", "gl-ES": "Sen revisar" },
+  none: { en: "None", es: "Ninguno", "gl-ES": "Ningún" },
+  declared: { en: "Declared", es: "Declarado", "gl-ES": "Declarado" },
 };
 
 // Keep the EN/ES names aligned with the shared catalogue (scripts/allergen-names-drift.test.ts).
@@ -294,7 +294,7 @@ export function allergenStateName(value: string, locale: string = currentLocale(
 }
 
 function usesRegionalAllergens(locale: string): boolean {
-  return locale === "ca-ES" || locale === "ca-ES-valencia";
+  return locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES";
 }
 
 export function allergenName(code: string, locale: string = currentLocale()): string {

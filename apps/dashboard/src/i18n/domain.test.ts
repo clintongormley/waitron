@@ -120,6 +120,20 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the shared staff gluten label in %s"
   expect(allergenName("gluten", locale)).toBe("Cereals que continguin gluten");
 });
 
+it("names allergens and their kinds in the Galician editor and summary", () => {
+  expect(allergenName("gluten", "gl-ES")).toBe("Cereais con glute");
+  expect(allergenKindName("almonds", "gl-ES")).toBe("Améndoas");
+  expect(allergenLabel("gluten", { kinds: ["barley"] }, "gl-ES")).toBe(
+    "Cereais con glute (Cebada)",
+  );
+});
+
+it("distinguishes unreviewed products from reviewed ones in Galician filters", () => {
+  expect(["pending", "none", "declared"].map((state) => allergenStateName(state, "gl-ES"))).toEqual(
+    ["Sen revisar", "Ningún", "Declarado"],
+  );
+});
+
 it("uses the Valencian kind in the allergen editor", () => {
   expect(allergenKindName("almonds", "ca-ES-valencia")).toBe("Ametles");
 });
