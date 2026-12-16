@@ -269,16 +269,22 @@ export function fitScale(crop: PlanRect, viewport: { width: number; height: numb
 
 /**
  * A plan fitted to a card `width` px wide, as a `wt-floor-map` with neither `compact` nor `corner`
- * fits it: the map's height, never more than its width or than the plan needs at its largest, and
- * whether every table is drawn large enough to show the area as a map.
+ * fits it: the map's height, never more than its width, than the plan needs at its largest or than
+ * `maxHeight`, and whether every table is drawn large enough to show the area as a map.
  */
 export function fitSmallMap(
   placements: readonly PlanPlacement[],
   width: number,
+  maxHeight = Infinity,
 ): { height: number; isMap: boolean } | null {
   const crop = cropToTables(placements);
   if (crop === null) return null;
-  const height = Math.min(width, (width * crop.height) / crop.width, MAX_FIT_SCALE * crop.height);
+  const height = Math.min(
+    width,
+    (width * crop.height) / crop.width,
+    MAX_FIT_SCALE * crop.height,
+    maxHeight,
+  );
   const scale = Math.min(MAX_FIT_SCALE, fitScale(crop, { width, height }));
   const smallest = Math.min(
     ...placements.map((placement) => {

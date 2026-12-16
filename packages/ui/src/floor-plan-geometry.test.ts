@@ -329,6 +329,13 @@ describe("floor plan geometry", () => {
       expect(fitSmallMap([first, small, last], 270)?.isMap).toBe(false);
     });
 
+    it("is no taller than it may be, and a block once that draws a table under 44 px", () => {
+      const wide = [table(0, 0, 8, 8), table(16, 0, 8, 8)];
+      expect(fitSmallMap(wide, 280, 120.5)).toEqual({ height: 120, isMap: true });
+      expect(fitSmallMap(wide, 280, 66)).toEqual({ height: 66, isMap: true });
+      expect(fitSmallMap(wide, 280, 65.9)).toEqual({ height: 65.9, isMap: false });
+    });
+
     it("has no answer with no tables", () => {
       expect(fitSmallMap([], 358)).toBeNull();
     });

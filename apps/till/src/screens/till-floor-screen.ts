@@ -28,6 +28,7 @@ import {
   floorColumns,
   floorOverview,
   floorOverviewMap,
+  smallMapRoom,
   floorOverviewStyles,
 } from "./floor-overview.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
@@ -109,6 +110,9 @@ export type {
   FloorRefreshDetail,
   TodayAction,
 } from "./till-floor-layout-edits.js";
+
+/** The first All zones card's name button. */
+const OVERVIEW_NAME = ".overview-stack [data-floor-overview-zone]";
 
 @customElement("till-floor-screen")
 export class TillFloorScreen extends LitElement {
@@ -243,9 +247,14 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) live?: TillLiveConnection;
   #rereadTimer?: { stop(): void };
 
-  readonly #overviewWidth = new FirstWidth(
+  readonly #overviewSize = new FirstWidth(
     this,
-    () => this.shadowRoot?.querySelector(".overview-stack [data-floor-overview-zone]") ?? null,
+    () => this.shadowRoot?.querySelector(OVERVIEW_NAME) ?? null,
+    // What the shell scrolls the floor in: no notice, transfer or card on the floor changes it.
+    () => {
+      const page = this.assignedSlot?.parentElement;
+      return page ? [page, this.shadowRoot!.querySelector(`${OVERVIEW_NAME} > span`)!] : [];
+    },
   );
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   readonly #bookingMove = new FloorBookingMove(this, (moved) =>
@@ -627,6 +636,11 @@ export class TillFloorScreen extends LitElement {
     this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
   }
 
+  #smallMapRoom(): number {
+    const [page, name] = this.#overviewSize.heights ?? [];
+    return page === undefined ? Infinity : smallMapRoom(this, page, name!);
+  }
+
   readonly #retryOfflineFloor = () => this.#requestFloorRefresh({ zones: true });
   override render() {
     if (this.collectionStation) return this.#renderStation(this.collectionStation);
@@ -790,7 +804,8 @@ export class TillFloorScreen extends LitElement {
                     this.counterCards,
                     this.openCounterFromCard ?? this.#openCounterFloor,
                     this.#drawnAt,
-                    this.#overviewWidth.width,
+                    this.#overviewSize.width,
+                    this.#smallMapRoom(),
                   )
                 : view === "list"
                   ? jobs === null

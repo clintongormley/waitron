@@ -12,6 +12,9 @@ import { floorCounterCards, floorCounterCardStyles } from "./floor-counter-cards
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import "../widgets/floor-key.js";
 
+/** `cardFrameStyles`' border. */
+const CARD_BORDER_PX = 1;
+
 export interface OverviewRoom extends ZoneTab {
   tables: FloorMapTable[];
 }
@@ -61,8 +64,18 @@ export function floorOverview(
   );
 }
 
+/** The tallest map that shows whole, under its area's name and in its card, on a page `pageHeight`
+ * px high. */
+export function smallMapRoom(host: Element, pageHeight: number, nameHeight: number): number {
+  const styles = getComputedStyle(host);
+  const space = (token: string) => parseFloat(styles.getPropertyValue(token));
+  const cardEdges = 2 * (space("--wt-space-3") + CARD_BORDER_PX);
+  return pageHeight - nameHeight - space("--wt-space-2") - cardEdges;
+}
+
 /** All zones' Map on a phone: one card under another, each area too cramped for a map at
- * `cardWidth` a block. Until that width is known, a card shows only its name and its dot. */
+ * `cardWidth`, and no taller than `mapRoom`, a block. Until that width is known, a card shows only
+ * its name and its dot. */
 export function floorOverviewMap(
   rooms: readonly OverviewRoom[],
   marks: ReadonlyMap<string, ZoneJob>,
@@ -72,6 +85,7 @@ export function floorOverviewMap(
   selectCounter: (id: string) => void,
   now: number,
   cardWidth: number | undefined,
+  mapRoom: number,
 ): TemplateResult {
   return html`<div class="overview-stack">
     ${transfers}
@@ -86,6 +100,7 @@ export function floorOverviewMap(
             : fitSmallMap(
                 room.tables.map(({ placement }) => placement),
                 cardWidth,
+                mapRoom,
               );
         return overviewCard(room, marks, select, fit?.isMap === true, fit ?? undefined);
       },
@@ -303,6 +318,29 @@ export const floorOverviewStyles = css`
     border-color: transparent;
   }
   .overview-room[data-mark]:not(:has(button:focus-visible)) {
+    outline: var(--floor-mark-outline, none);
+    outline-width: var(--wt-field-line-width-active);
+    outline-offset: calc(-1 * var(--wt-field-line-width-active));
+  }
+  /* The fill and the edge fade on a layer behind the name, which stays at full strength. */
+  [data-floor-offline] .overview-room[data-overview-block] {
+    isolation: isolate;
+    background: var(--wt-color-surface);
+    color: var(--wt-color-text);
+  }
+  [data-floor-offline] .overview-room[data-mark]::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--floor-mark-color, transparent);
+    opacity: 0.5;
+  }
+  [data-floor-offline] .overview-room[data-mark]:not(:has(button:focus-visible)) {
+    outline: none;
+  }
+  [data-floor-offline] .overview-room[data-mark]:not(:has(button:focus-visible))::before {
     outline: var(--floor-mark-outline, none);
     outline-width: var(--wt-field-line-width-active);
     outline-offset: calc(-1 * var(--wt-field-line-width-active));

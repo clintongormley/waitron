@@ -21,11 +21,14 @@ import { floorViewChoices } from "../state/floor-view-memory.js";
 import { floorToastStyles } from "../widgets/floor-bar-styles.js";
 import {
   cleanupWidgets,
+  distance,
   drawnLines,
   expectNoA11yViolations,
   mountWidget,
   pageAt,
+  paintedPoints,
   resetPage,
+  rgb,
   rgbContrast,
   tokenColour,
   tokenLength,
@@ -275,8 +278,9 @@ describe("All zones on a phone: the Map page", () => {
     );
   });
 
-  it("fades a block as it fades a small map while the box can't be reached", async () => {
-    const el = await mount();
+  it("fades a small map whole, and a block's fill alone, while the box can't be reached", async () => {
+    const late = { ...cramped[0]!, timingBand: "overdue" as const };
+    const el = await mount({ tables: [roomy, late, cramped[1]!] });
     const faded = () =>
       [smallMap(el, "z1")!, card(el, "z2"), card(el, "z1")].map(
         (piece) => getComputedStyle(piece).opacity,
@@ -285,7 +289,73 @@ describe("All zones on a phone: the Map page", () => {
     expect(faded()).toEqual(["1", "1", "1"]);
     el.offlineAt = now;
     await settle(el);
-    expect(faded()).toEqual(["0.55", "0.55", "1"]);
+    expect(faded()).toEqual(["0.55", "1", "1"]);
+  });
+
+  describe("held sideways", () => {
+    const body = (el: TillFloorScreen) =>
+      el.closest("till-shell")!.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const tall = [tableAt("t5", "z1", 2, 5), tableAt("t6", "z1", 2, 5, 40)];
+    const squarish = [tableAt("t5", "z1", 2), tableAt("t6", "z1", 14, 8, 20)];
+    const wideRow = [2, 14, 26].map((x, at) => tableAt(`t${at + 5}`, "z1", x, 6));
+    const onlyRoom = (inRoom: TableState[]) => ({ zones: [zones[0]!], tables: inRoom });
+
+    it("draws a room as a block when its whole map would not show, and as a map again upright", async () => {
+      const el = await mount(onlyRoom(tall), 667, 900);
+      const shown = () => [smallMap(el, "z1") !== null, isBlock(el, "z1")];
+      expect(shown()).toEqual([true, false]);
+      await page.viewport(667, 375);
+      await settle(el);
+      expect(shown()).toEqual([false, true]);
+      await page.viewport(667, 900);
+      await settle(el);
+      expect(shown()).toEqual([true, false]);
+    });
+
+    it("shrinks a room's map until its card just fills the page", async () => {
+      const el = await mount(onlyRoom(squarish), 667, 375);
+      const inner = nameButton(el, "z1")!.getBoundingClientRect().width;
+      const free = fitSmallMap(
+        squarish.map(({ today }) => today!.placement!),
+        inner,
+      )!;
+      expect(free.height).toBeGreaterThan(body(el).clientHeight);
+      expect(smallMap(el, "z1")).not.toBeNull();
+      expect(
+        Math.abs(card(el, "z1").getBoundingClientRect().height - body(el).clientHeight),
+      ).toBeLessThan(0.05);
+    });
+
+    it("keeps a short wide room's map at its own height, whole on the page", async () => {
+      const el = await mount(onlyRoom(wideRow), 667, 375);
+      expect(smallMap(el, "z1")!.getBoundingClientRect().height).toBeCloseTo(150, 1);
+      expect(card(el, "z1").getBoundingClientRect().height).toBeLessThan(body(el).clientHeight);
+    });
+
+    it("changes no card when the notice or a transfer arrives", async () => {
+      const el = await mount({ zones, tables: [...squarish, ...cramped], counterCards }, 667, 375);
+      const cards = () =>
+        ["z1", "z2"].map((id) => [isBlock(el, id), card(el, id).getBoundingClientRect().height]);
+      const before = cards();
+      expect(before.map(([block]) => block)).toEqual([false, true]);
+      const shown = body(el).clientHeight;
+      Object.assign(el, { offlineAt: now, incomingTransfers: [pendingTransfer] });
+      await settle(el);
+      expect(root(el).querySelector(".first-read-notice")!.checkVisibility()).toBe(true);
+      expect(root(el).querySelectorAll("[data-transfer-job]")).toHaveLength(1);
+      expect([body(el).clientHeight, cards()]).toEqual([shown, before]);
+    });
+
+    it("leaves the page the same height whether its rooms are maps or blocks", async () => {
+      const el = await mount(onlyRoom(squarish), 667, 375);
+      const shown = body(el).clientHeight;
+      expect(body(el).scrollHeight).toBeGreaterThan(shown);
+      el.tables = tall;
+      await settle(el);
+      expect(isBlock(el, "z1")).toBe(true);
+      expect(body(el).scrollHeight).toBe(shown);
+      expect(body(el).clientHeight).toBe(shown);
+    });
   });
 
   it.each([
@@ -426,7 +496,7 @@ describe("All zones on a phone: the Map page", () => {
     noRoomKept.replaceSync("till-shell { --till-body-scrollbar-gutter: auto !important; }");
     const keepRoom = adoptInDocument(noRoomKept);
     const atCutoff = [tableAt("t2", "z2", 2, 6), tableAt("t3", "z2", 36, 6, 30)];
-    const el = await mount({ zones: [zones[1]!], tables: atCutoff }, 390, 400);
+    const el = await mount({ zones: [zones[1]!], tables: atCutoff }, 390, 470);
     const body = giveClassicScrollbar(el);
     const cardWidth = () => nameButton(el, "z2")!.getBoundingClientRect().width;
     const isMapAt = (width: number) =>
@@ -618,6 +688,71 @@ describe("All zones on a phone: a block's colours", () => {
       await expectNoA11yViolations(root(el).querySelector<HTMLElement>(".overview-stack")!);
     },
   );
+
+  it.each(["light", "dark"] as const)(
+    "fades only the fill while the box can't be reached, the name still readable (%s)",
+    async (theme) => {
+      const el = await mount(blocks([...filled, ...plain]), 390, 1400, { theme });
+      const states = [...filled, ...plain].map(([id]) => id);
+      const string = (colour: number[]) => `rgb(${colour.join(", ")})`;
+      const fills = async () => {
+        const at = await paintedPoints(root(el).querySelector<HTMLElement>(".overview-stack")!);
+        return new Map(
+          states.map((id) => {
+            const { right, top, bottom } = card(el, id).getBoundingClientRect();
+            return [id, at(right - 12, (top + bottom) / 2)];
+          }),
+        );
+      };
+      const before = await fills();
+      el.offlineAt = now;
+      await settle(el);
+      const after = await fills();
+      const text = tokenColour(root(el), "--wt-color-text");
+      const surface = rgb(tokenColour(root(el), "--wt-color-surface"));
+      for (const id of states) {
+        const name = getComputedStyle(nameButton(el, id)!).color;
+        expect([name, getComputedStyle(card(el, id)).opacity], id).toEqual([text, "1"]);
+        expect(rgbContrast(name, string(after.get(id)!)), id).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const [id] of filled) {
+        const half = before.get(id)!.map((part, i) => (part + surface[i]!) / 2);
+        expect(distance(after.get(id)!, half), id).toBeLessThan(3);
+        expect(distance(after.get(id)!, before.get(id)!), id).toBeGreaterThan(20);
+      }
+      for (const [id] of plain) expect(after.get(id)!, id).toEqual(before.get(id)!);
+      for (const [id, line] of [
+        ["late collect", "solid"],
+        ["clearing", "dashed"],
+        ["moving", "dashed"],
+      ] as const) {
+        const { outlineStyle, opacity } = getComputedStyle(card(el, id), "::before");
+        expect([outlineStyle, opacity], id).toEqual([line, "0.5"]);
+        expect(getComputedStyle(card(el, id)).outlineStyle, id).toBe("none");
+      }
+    },
+  );
+
+  it("keeps a block's focus ring at full strength while the box can't be reached", async () => {
+    const el = await mount(blocks([...filled, ...plain]));
+    const ring = (id: string) => {
+      const { outlineStyle, outlineColor, outlineWidth, opacity } = getComputedStyle(card(el, id));
+      return [outlineStyle, outlineColor, outlineWidth, opacity];
+    };
+    const rings = async () => {
+      const all = [];
+      for (const id of ["late collect", "clearing", "quiet"]) {
+        await focusByKeyboard(nameButton(el, id)!);
+        all.push([...ring(id), getComputedStyle(card(el, id), "::before").outlineStyle]);
+      }
+      return all;
+    };
+    const before = await rings();
+    expect(before[0]![0]).toBe("solid");
+    el.offlineAt = now;
+    await settle(el);
+    expect(await rings()).toEqual(before);
+  });
 
   it("edges clearing and moving in amber dashes and a collect that has waited too long in solid amber", async () => {
     const el = await mount(blocks([...filled, ...plain]));
