@@ -737,7 +737,8 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   opened portion the dish's state ends the line (`… · Medium · Held`) and the note has a line of
   its own with the speech-bubble icon. A detail that fits the column moves to the next line whole,
   so a line may end in ` ·` but never splits `No salt`. Drawn by `rowMore` and `dotParts`
-  (`apps/till/src/widgets/row-text.ts`, `dot-parts.ts`) from `sent-row.ts`.
+  (`apps/till/src/widgets/row-text.ts`, `dot-parts.ts`) from `sent-row.ts`. The Move dishes picker
+  gives extras and options in the same order and form, for new and sent dishes (#6189).
 - **Rule, folding unsent dishes on the order screen:** unsent dishes fold into one row only when
   they are identical: the same dish, extras, options and kitchen note. The row reads the count and
   the dish (`2 Burger`), and under it one dish's details in the same form as a folded sent row:
@@ -1396,10 +1397,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
   `mockups/2026-12-01-sent-dish-sheets/` phone 1. Built in #6061; on the Counter in #6138.
-  - **Header:** the dish's name, then one muted line with its price each and its state (not sent /
-    fired hh:mm / served hh:mm), then its allergens and diets on their own row through
-    `wt-dish-facts`, chevron at the row's end. The – n + stepper sits at the right (spec §4, owner
-    9 Dec 2026).
+  - **Header:** the dish's name (a weighed new dish's amount comes before it, `0.25 kg Cheese`), then
+    one muted line with its price and its state (not sent / fired hh:mm / served hh:mm), then its
+    allergens and diets on their own row through `wt-dish-facts`, chevron at the row's end. The – n +
+    stepper sits at the right (spec §4, owner 9 Dec 2026). A new dish shows the plain price at one
+    (`€5.00`), `€5.00 each` / `5,00 € c/u` above one, and the price per unit when weighed
+    (`€12.00 / kg`), at a table and on the Counter alike (frames 7 and 8, owner, 9 Dec 2026; #6189).
   - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. A served
     dish has the checkmarked **Served · Undo** / **Servido · Deshacer** button in their place: same
     size and style, same Undo (frame 9; watcher, 14 Dec 2026 17:57). Buttons and stepper sit inside
@@ -1419,7 +1422,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     in #6111).
   - **An opened sent portion** looks like the portions beside it; only its sheet shows that it is
     open (spec §4 and `b4`, "Nothing opens inside the list", owner, 9 Dec 2026; #6111).
-  - **Until A1984's PR 6b:** a new dish has no Move to another bill (watcher, 14 Dec 2026 09:01).
+  - **Move to another bill on a new dish:** a table's new dish that can be edited has it too, between
+    Note and Remove (spec §4, frame 7, owner, 9 Dec 2026; built in #6189). A new dish inside a set
+    menu has no such row (the plan the watcher cleared, 16 Dec 2026 04:50).
 - **Sent-dish sheets (Cancel, Discount, Move to station):**
   `mockups/2026-12-01-sent-dish-sheets/` phones 2–5; the dish's allergens and diets,
   `mockups/2026-12-02-built-twice/dD-chevron-pair.png`. Spec:
@@ -1491,7 +1496,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   whole served dish does. Back returns to the portion's sheet. When the move would leave the bill
   with less than its payments, Move is greyed and the line under the dish says "This bill must keep
   €7.00 for payments received or reserved." (watcher, 15 Dec 2026 04:52 and 05:32, A1984, #6111; no
-  frame). A table's
+  frame). Opened from a new dish, it lists that dish alone, with its extras, then its options, and no
+  "Sent". A row of several opens with all of them chosen and "n on the bill"; one dish, or a weighed
+  one, has its count fixed at one and its price instead. It offers the table's other open bills and
+  New bill, and leaves out Another table. If the dish changes or goes while it is open, it says "No
+  dishes to move". The dishes stay under New order on the bill they move to (watcher, 16 Dec 2026
+  04:50, A1984, #6189). A table's
   long-press sheet on the floor: `till/v` (sheets only). Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §3, §10; till redesign §6. Approved 9 Dec
   (`b2`); 26 Nov (`h`, `v`). Set aside: `till/` `i`, `j`. Under the bill's ⋮, after Discount the
