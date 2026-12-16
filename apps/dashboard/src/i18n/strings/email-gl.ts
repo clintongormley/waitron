@@ -10,6 +10,8 @@ export const galicianEmail = {
   "email.unconfigured":
     "O correo electrónico non está configurado. Non se poden entregar as invitacións nin os correos para restablecer contrasinais.",
   "email.empty": "Aínda non hai mensaxes capturadas.",
+  "email.load_failed": "Non se puido cargar o correo.",
+  "email.message_load_failed": "Non se puido cargar a mensaxe.",
   "email.pause.notice":
     "Waitron Cloud puxo en pausa o correo de pago porque se devolveron demasiadas mensaxes recentes ou se marcaron como correo lixo. Durante a pausa non pode enviar correos de pago, como facturas e informes diarios de vendas.",
   "email.pause.review":
@@ -23,6 +25,7 @@ export const galicianEmail = {
   "email.failures.title": "Non se puido entregar",
   "email.failures.no_address": "Enderezo non dispoñible",
   "email.failures.empty": "Non houbo fallos de entrega nos últimos 31 días.",
+  "email.failures.load_failed": "Non se puideron cargar os fallos de entrega.",
   "email.failures.more": "{count} máis nos últimos 31 días.",
   "email.failures.invoice": "Factura",
   "email.failures.daily_report": "Informe diario de vendas",

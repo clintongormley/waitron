@@ -1364,7 +1364,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   that lose the box connection together. Check card payments does not while
   its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one
   "Can't reach the box." panel. Until then Email can also show a second one, from its settings
-  card. Shared delete previews, My hours and its day, and Till
+  card or an opened message. Shared delete previews, My hours and its day, and Till
   Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
   menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the
   Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
