@@ -906,61 +906,34 @@ Importing, matching or reconciling recovered history, and any missing-history re
 
 _2026-11-26: CANCEL-UNSERVED PR 3 ([plan](../superpowers/plans/2026-11-25-cancel-unserved.md) §5) replaces C126 for a printed bill nothing was served on, nobody paid and that names no customer: the till's **Nothing was served** files a cancellation of the receipt, not a corrective._
 
-**11 November 2026, A840:** Counter's Cancel and credit entry is retired. The
-unpaid-departure move route check refuses a closed party with `party.not_open`
-and finds no invoiced Counter waiting row for that bill. The shared server
-invoice-credit/PIN branch and its financial tests remain: a later cancellation
-of the departed bill requires correction authority and writes its credit note
-(`cancel-invoiced-order.test.ts:838`). The account below records the earlier counter entry.
-_2026-11-26 (CANCEL-UNSERVED PR 3): when the departed bill never held a payment and nothing on it
-was served, the cancel files a cancellation of its receipt under `sale.void` instead; when anything
-was served it is refused (`bill.served_dishes`), and when AEAT refused its receipt and nothing replaced
-it, it is refused (`fiscal.original_refused`)._
+_2026-12-16 (A1986 follow-up 2): the route this entry was built on, `POST /api/working-orders/:id/cancel`,
+and its approver list, `GET /api/cancel-credit-authorizers`, are gone. A bill is cancelled through
+**Close without paying** (`POST /api/bills/:id/close-without-paying`), whose notes are under
+[Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20)._
 _2026-12-02 (A1643 PR 2): on a full invoice naming a customer, the cancel files an R1 to zero in the
 full invoices' corrective series; an invoice already corrected is credited for what it
 stands at._
 
 - **C126 (cancelling an order whose invoice was issued credits it; owner, 2026-10-02, option b,
-  decided without the asesor) — landed as #1030.** `POST /api/working-orders/:id/cancel` (`cancelPlacedOrder`,
-  `apps/server/src/working-order-counter.ts`; the credit in `apps/server/src/cancel-credit.ts`) issues
+  decided without the asesor) — landed as #1030.** The credit (`apps/server/src/cancel-credit.ts`) is
   an R5 corrective invoice, by differences, for the whole invoice. The PIN override is B33
   (#1041). The owner dropped the dashboard Orders screen's "Invoice not credited" mark
   (2026-10-02 ~12:05): such a bill is to show as Cancelled with its credit note. Open:
   - **B32 (the till offers "Cancel and credit"; owner, 2026-10-02 ~12:05) — landed as #1055.**
     The dialog's dismiss button reads "Keep the bill" ("Mantener la cuenta"), not the
     shared "Cancel" beside "Cancel and credit" (owner, 2026-10-02). The owner also kept the
-    cancel's answer empty, so the till goes on reading the credit note's number from the bills.
+    cancel's answer empty.
     _2026-11-26 (CANCEL-UNSERVED PR 3): the owner chose "Say what was filed" — "The till's message
-    is right straight away; your bills rule for the number stays." The cancel answers which record
-    it filed (`{ filed }`); the till still reads the credit note's number from the bills._
-    _2026-12-14 (A1986 pull request 2a): the till no longer calls this route; Close without paying
-    (`/api/bills/:id/close-without-paying`) replaces it, and removing the route is its own pull
-    request. `POST /api/parties/:id/unpaid-departure`, which the till no longer calls either, also
-    records unpaid a settled bill that a refund left owing (`leaveSettledUnpaid`,
+    is right straight away; your bills rule for the number stays." The answer that said it went with
+    the route (2026-12-16)._
+    _2026-12-14 (A1986 pull request 2a): `POST /api/parties/:id/unpaid-departure`, which the till no
+    longer calls, also records unpaid a settled bill that a refund left owing (`leaveSettledUnpaid`,
     `apps/server/src/settled-departure.ts`, #6076), which Close without paying refuses._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
-    unpaid can be cancelled with a credit note at the till.** The waiting list "is drawn only
-    inside the held-orders card" (Task 16, in [till.md](till.md#task-16-981-counter-handover-with-b25-b26-b29-b30)), so a till layout without that card offers no Cancel and
-    credit for counter orders either. How it differs from the table's path, and what is left open:
-    - **The result does not name the credit note.** The table's dialog reads the credit note's
-      number from the party's bills; the waiting list drops a cancelled order, and the cancel's
-      answer is empty, so the dialog says "A credit note was issued and the bill is cancelled"
-      without a number. Naming it would need the number from somewhere new; not decided.
-    - **A cancel that gets no answer is never shown as done.** On the table, the till reads the
-      bills again and shows a bill now cancelled as done. On the counter, an order missing from
-      the list may have been cancelled, or may have left it another way (paid and handed over,
-      say), so the dialog says the cancel may have been made and to check the waiting orders (a
-      new sentence, `cancel_credit.unconfirmed_counter`). The dialog shows this first, and then the
-      till reads the waiting list again.
-    - Unlike the table's button, the counter's does not check for a payment on the order. Two ways
-      of giving a placed counter order a bill payment were tried while building B34 and both were
-      refused: taking the payment on the placed order (`working_order.not_open`), and placing an
-      order already holding one (`bill.payments_received`). Other ways were not looked for. If an
-      order does hold one, the cancel refuses it with `bill.payments_received`, after the
-      `sale.rectify` check, and the dialog says so.
-  - **`GET /api/cancel-credit-authorizers` (B33) lists the active holders of `sale.rectify`.**
-    Every role holding `sale.rectify` today also holds `sale.refund`, `sale.void` and
-    `cash.drawer`, so its cases cannot tell which of those it reads.
+    unpaid can be cancelled with a credit note at the till.**
+    _2026-12-16: the box cancels a Counter order through Close without paying
+    (`apps/server/src/close-without-paying-counter.test.ts`, "the cancel ending on a Counter order");
+    the till opens that screen only for a table's bill (`apps/till/src/screens/close-without-paying.ts`)._
   - **A fully credited bill's original invoice can still be reprinted**, from the till and from
     the dashboard; the server allows it. Whether a reprint should say the invoice was credited is
     not decided.
@@ -1208,6 +1181,18 @@ corrections of one receipt out of order (D9;
 our reading ahead of the adviser's answer to question 1(b) of the 5 December email; an answer asking
 for the dishes reverses it.
 [Plan](../superpowers/plans/2026-12-05-a1884-one-line-corrective.md).
+
+**Cancelling a bill with no receipt and nothing served needs Void sales (the watcher's decision of
+2026-12-16, not the owner's; lane C `questions.md`, 15:47).** The removed cancel route asked for no
+permission there; Close without paying asks for **Void sales**, the signed-in person's or an
+approver's by PIN (`apps/server/src/close-without-paying-cancel.test.ts`, "asks for sale.void alone
+with no receipt").
+
+**A bill already left unpaid is not cancelled (the watcher's decision of 2026-12-16, not the owner's;
+same entry).** The removed route could cancel one; Close without paying refuses it
+(`bill.nothing_outstanding`; `apps/server/src/cancel-invoiced-order.test.ts`, "refuses a bill its
+party left without paying"), and **Reopen bill** credits its receipt
+(`apps/server/src/split-after-print.test.ts`, "Reopen bill on a bill its party left unpaid").
 
 ### A VAT period counts what belongs to it and was recorded by its last day (owner, 2026-11-16 and 2026-11-19)
 
@@ -1807,6 +1792,9 @@ check against a second clock, and dropped the installation code from the sheet; 
 - **A845 (#1895), owner decision 2026-10-17: cancelling an invoiced bill checks the permission first**, as
   the drawer, refund and unpaid-departure routes do: "not permitted" (with the PIN checked and
   counted) comes before any payment refusal.
+  _2026-12-16: the route it was made for is gone. Close without paying refuses a bill it cannot cancel
+  before it asks for the permission (`apps/server/src/cancel-invoiced-order.test.ts`, "lets a refused
+  cancel that never reaches the PIN check leave the wrong-PIN count to go idle")._
 
 - **A741, owner decision 2026-10-15: one large-bill limit of €3,000** (#1774). A sale of exactly
   €3,000.00 is accepted and one of €3,000.01 refused (`simplifiedInvoiceLimit`,

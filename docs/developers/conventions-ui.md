@@ -691,9 +691,9 @@ cases, the “a replay opens nothing more” sale and collect cases in
 
 The owner, 2026-10-01: _"A handheld should be able to do pretty much anything a till can do, it just
 depends on the permissions of the person using the handheld."_ A handheld places, collects and
-cancels like a till; the operator's permissions decide. Placing, and cancelling an order with no
-invoice, check no permission, only a signed-in operator; cancelling an order whose invoice was
-issued needs `sale.void` when the cancel files a cancellation of the receipt (no payment, no
+cancels like a till; the operator's permissions decide. Placing checks no permission, only a
+signed-in operator; cancelling a bill (**Close without paying**) needs `sale.void` when it has no
+receipt or the cancel files a cancellation of the receipt (no payment, no
 customer named, no corrective or replacement; CANCEL-UNSERVED, 2026-11-26) and `sale.rectify` (C126) when it files
 a corrective, neither of which staff hold, from the operator or from someone
 holding it who enters their PIN, as an unpaid departure, a bill refund and opening the drawer accept (B33);
@@ -730,7 +730,7 @@ was (W100).
 - **Cash held in a waiter's float.** Taking cash with an open float credits the signed-in waiter
   and skips the drawer entry and opening, including on a till. The till that refunds the payment
   records the cash out of its own drawer and leaves the waiter's float balance as it was.
-- **The Open drawer button** (`POST /api/drawer/open`, `apps/server/src/till-drawer-and-cancel-routes.ts`) needs a
+- **The Open drawer button** (`POST /api/drawer/open`, `apps/server/src/till-drawer-and-reopen-routes.ts`) needs a
   signed-in session, and a session always belongs to a device. Deleting a device ends its
   sessions, so they answer `session.required`; a session left open on a device turned off outside
   Delete answers `device.unauthorized` (`requireSession`,
@@ -1163,9 +1163,11 @@ status, full JSON body and asynchronous scrypt count for unknown, suspended and 
 Those four route cases do not cover pending people or missing stored credentials. The waiting
 box's carry-on (`waiting-start.test.ts`) tries a wrong password and an unknown email, so it rests
 on identity's cases for a suspended or pending person. The unpaid-departure override
-(`apps/server/src/unpaid-departure.ts`) and cancel override (`apps/server/src/working-order-counter.ts`)
-have wrong-PIN cases, and the cancel also tries a malformed PIN; they rest on identity's cases
-for unknown, suspended or pending people. No listed suite inventories new sign-in routes.
+(`apps/server/src/unpaid-departure.ts`) and Close without paying's
+(`apps/server/src/close-without-paying.ts`) have wrong-PIN cases (`unpaid-departure.test.ts`,
+`close-without-paying-api.test.ts`), and a cancel also tries a malformed PIN
+(`cancel-invoiced-order.test.ts`); they rest on identity's cases for unknown, suspended or pending
+people. No listed suite inventories new sign-in routes.
 
 On a till's PIN sign-in, a person the device's profile does not admit also answers that one code
 (`pin.invalid`) after the same hashing work.

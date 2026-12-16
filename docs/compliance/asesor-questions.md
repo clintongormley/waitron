@@ -1689,7 +1689,7 @@ a later payment is recorded against that invoice. Nothing is held back from the 
 the money is collected. Recovering the VAT on a debt never collected (art. 80.Cuatro) is the
 venue's own business and is not built. *(2026-10-02, C126: cancelling such a bill, by a person
 holding `sale.rectify` or on the PIN of one who does (B33, 2026-10-02), now credits its whole invoice, VAT included, with a corrective invoice,
-unless the cancel is refused (see Q32), and leaves the departure as recorded — see Q32, part (c).)* *(2026-11-26, CANCEL-UNSERVED PR 3: when such a bill never held a payment, names no customer, its receipt was never corrected or replaced and nothing on it was served, the cancel files a cancellation of its receipt under `sale.void` instead; when anything on it was served, the cancel is refused.)* *(2026-12-10, A1986: the box can now leave the unserved dishes off the invoice, or take them off one already issued; see `docs/backlog/fiscal.md`, the note of that date.)* The basis, quoted from the BOE
+unless the cancel is refused (see Q32), and leaves the departure as recorded — see Q32, part (c).)* *(2026-11-26, CANCEL-UNSERVED PR 3: when such a bill never held a payment, names no customer, its receipt was never corrected or replaced and nothing on it was served, the cancel files a cancellation of its receipt under `sale.void` instead; when anything on it was served, the cancel is refused.)* *(2026-12-10, A1986: the box can now leave the unserved dishes off the invoice, or take them off one already issued; see `docs/backlog/fiscal.md`, the note of that date.)* *(2026-12-16, A1986: a bill already recorded as left without paying can no longer be cancelled; **Reopen bill** credits its receipt instead. `cancelPlacedOrder`, which cancelled it, is gone.)* The basis, quoted from the BOE
 consolidated texts fetched 2026-10-01:
 
 - Ley 37/1992 (IVA), art. 75.Uno.2.º — the tax falls due «En las prestaciones de servicios, cuando
@@ -3094,6 +3094,12 @@ arises only for a bill recorded as left without paying (Q28). `cancelPlacedOrder
 The case would return with Q42's shape (a) or Q27(c). The Word copy's 3.5 says so; the Spanish
 formulation below still opens with the retired case.
 
+*2026-12-16 (A1986):* `cancelPlacedOrder` is gone, and a bill is cancelled through **Close without
+paying**, only when nothing on it was served. It annuls the receipt, or files a corrective to zero when the
+receipt names a customer, the bill ever held money or the receipt already has a corrective. A bill with no
+receipt files nothing, and cancelling it now needs the **Void sales** permission. A bill already
+recorded as left without paying is not cancelled; **Reopen bill** credits its receipt (Q28).
+
 The sources, fetched raw on 2026-10-02:
 
 - Ley 37/1992 (IVA), art. 80.Dos: «Cuando por resolución firme, judicial o administrativa o con
@@ -4218,7 +4224,8 @@ make it, whatever AEAT has said about the original: not yet sent, sent with no a
 refused, on this box's chain or a previous main box's. Before, it waited for AEAT's answer. This
 includes a receipt AEAT refused because its date was in the future (error 1112). The owner (27 Nov
 2026): "we don't need to wait for a reply on the old invoice. We can even issue a correction to an
-invoice that the aeat will never accept".
+invoice that the aeat will never accept". *(2026-12-16, A1986: Cancel and credit is gone; a bill is
+cancelled through **Close without paying**.)*
 
 Until A1619 part 2 lands, a refund on a receipt refused for its date is filed at once as a
 corrective by difference, and the date fix (Q64) is then refused (`sale.replacement_not_first`);
