@@ -119,13 +119,17 @@ export class TillHeldOrders extends LitElement {
     } satisfies MoveHeldOrderDetail);
   }
 
-  #scope(order: HeldOrderSummary, label = orderLabel(order)): string {
+  #label(order: HeldOrderSummary): string | null {
+    return orderLabel(order.sentAt == null ? { ...order, label: null } : order);
+  }
+
+  #scope(order: HeldOrderSummary, label = this.#label(order)): string {
     return `#${order.orderNumber}${label ? ` ${label}` : ""}`;
   }
 
   #row(order: HeldOrderSummary): TemplateResult {
     const parked = order.sentAt == null;
-    const label = orderLabel(parked ? { ...order, label: null } : order);
+    const label = this.#label(order);
     const scope = this.#scope(order, label);
     const open = (pay?: true) =>
       this.#emit("retrieve-order", {
@@ -141,7 +145,9 @@ export class TillHeldOrders extends LitElement {
         ? { action: counterListPayButton(amountToPay(order.outstanding), scope, () => open(true)) }
         : {
             amount: order.total,
-            ...(paidInPart(order) ? { amountDue: amountToPay(order.outstanding) } : {}),
+            ...(paidInPart(order)
+              ? { outstanding: parked ? order.outstanding : amountToPay(order.outstanding) }
+              : {}),
           }),
       preparationTiming: this.ready ? undefined : order.preparationTiming,
       minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),

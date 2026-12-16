@@ -832,6 +832,8 @@ it("draws a Counter ticket in the till at 390 px with its top bar on the page's 
     document.querySelector("till-shell")!.shadowRoot!.querySelector(".floor-controls"),
   ).toBeNull();
   expect(foot.bottom).toBe(innerHeight);
+  const menuButton = inShadow(tender, '[data-foot="menu"]');
+  expect(menuButton.getBoundingClientRect().left - foot.left).toBe(12);
   for (let i = 0; i < 20; i++)
     screen.store.addProduct(product(`more-${i}`, `Dish ${i}`, "1.00"), "1");
   await basket.updateComplete;

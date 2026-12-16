@@ -138,24 +138,6 @@ export const orderFootStyles = css`
     align-self: center;
   }
 
-  @container counter-payment (inline-size <= 425px) {
-    [data-counter-order-foot] {
-      --wt-foot-action-font-size: var(--wt-font-size-md);
-    }
-    [data-counter-order-foot] wt-button {
-      --wt-action-padding: 0 var(--wt-space-1);
-    }
-    [data-counter-order-foot] .pay-label {
-      column-gap: var(--wt-space-1);
-    }
-  }
-
-  @media (width <= 440px) {
-    [data-counter-order-foot] {
-      --wt-foot-padding-inline: var(--wt-space-2);
-    }
-  }
-
   [data-counter-round-foot] {
     --wt-foot-padding-inline: var(--wt-space-3);
   }

@@ -3125,7 +3125,8 @@ passwords, PINs, pairing codes and unsaved form contents out of the URL.
 ### Counter list rows
 
 Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for sent orders, moved bills
-and parked orders on the Counter. For a parked row, pass the order to `orderLabel` with `label: null` so the row and its menu keep the source table and hide the collection name.
+and parked orders on the Counter. For a parked row, pass the order to `orderLabel` with `label: null` so the row, its menu and Move to table keep the source table and hide the collection name.
+For a parked order with payments, pass the signed `outstanding` amount. A negative amount shows how much was overpaid.
 Pass the open action, the action or amount,
 and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing. In Preparing, pass
 `preparationTiming`: a late row writes "Late 12 min" in bold amber, a forgotten one "Forgotten 23 min"

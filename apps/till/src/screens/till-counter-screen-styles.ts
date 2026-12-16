@@ -151,7 +151,6 @@ export const counterScreenStyles = [
       color: var(--wt-color-text-muted);
     }
     .payment-cell {
-      container: counter-payment / inline-size;
       grid-column: 2;
       grid-row: 3;
     }
