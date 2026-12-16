@@ -188,15 +188,18 @@ it("uses the same Spanish term for fonts in the selectors, uploads and licence n
   );
 });
 
-it("uses the same Valencian save verb for a style and the menu", async () => {
-  setLocale("ca-ES-valencia");
-  await mount();
-  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
-  const save = page.getByRole("button", { name: t("customer_menu.style.save"), exact: true });
-  await expect.element(save).toBeVisible();
-  const button = (save.element().getRootNode() as ShadowRoot).host;
-  expect(button.textContent?.trim().split(" ")[0]).toBe(t("action.save"));
-});
+it.each(["ca-ES-valencia", "gl-ES"] as const)(
+  "uses the same save verb for a style and the menu in %s",
+  async (locale) => {
+    setLocale(locale);
+    await mount();
+    await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+    const save = page.getByRole("button", { name: t("customer_menu.style.save"), exact: true });
+    await expect.element(save).toBeVisible();
+    const button = (save.element().getRootNode() as ShadowRoot).host;
+    expect(button.textContent?.trim().split(" ")[0]).toBe(t("action.save"));
+  },
+);
 
 it("leaves room around the Catalan Style action row when it wraps", async () => {
   setLocale("ca-ES");
@@ -759,6 +762,22 @@ it("warns when the heading colour is hard to read on the page colour", async () 
   await expect.element(warning).not.toBeInTheDocument();
   await colourField("Heading colour").fill("#eeeeee");
   await expect.element(warning).toBeVisible();
+});
+
+it("joins affected menu names in Galician", async () => {
+  setLocale("gl-ES");
+  const { el } = await mount({
+    getCustomerStyle: async () =>
+      stored({}, [
+        { id: "lunch", name: "Lunch" },
+        { id: "dinner", name: "Dinner" },
+      ]),
+  });
+  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await expect
+    .element(page.getByRole("button", { name: t("customer_menu.style.save"), exact: true }))
+    .toBeVisible();
+  expect(el.shadowRoot!.textContent).toContain("Lunch e Dinner");
 });
 
 it("names no other menu when the style is used by this menu alone", async () => {

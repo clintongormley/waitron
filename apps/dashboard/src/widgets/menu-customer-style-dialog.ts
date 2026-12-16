@@ -43,6 +43,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import type { MenuApi } from "../api/menu-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
+import { conjunctionList } from "../i18n/list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { colourValueField, colourValueStyles } from "./color-field.js";
 import { fixLineStyles } from "./fix-line-styles.js";
@@ -53,10 +54,6 @@ import "./menu-online-preview.js";
 
 function fontLimit(): string {
   return formatBytes(CUSTOMER_MENU_FONT_MAX_BYTES, currentLocale());
-}
-
-function formatNames(names: string[]): string {
-  return new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(names);
 }
 
 const defaultChoice = "venue-default";
@@ -412,7 +409,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const names =
       this.styles?.find(({ isDefault }) => isDefault)?.defaultMenus?.map(({ name }) => name) ?? [];
     return names.length
-      ? fill("customer_menu.style.default_prompt_menus", { name, menus: formatNames(names) })
+      ? fill("customer_menu.style.default_prompt_menus", { name, menus: conjunctionList(names) })
       : fill("customer_menu.style.default_prompt", { name });
   }
 
@@ -431,7 +428,7 @@ export class MenuCustomerStyleDialog extends LitElement {
           ? "customer_menu.style.delete_default_used"
           : "customer_menu.style.delete_in_use",
         {
-          menus: formatNames(names),
+          menus: conjunctionList(names),
         },
       );
     return codeMessage(code);
@@ -666,7 +663,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const text = tokens["--wt-color-text"]!;
     const heading = tokens["--wt-menu-heading-color"] ?? tokens["--wt-color-primary-text"]!;
     const affected = selected.affectedMenus.map(({ name }) => name);
-    const names = formatNames(affected);
+    const names = conjunctionList(affected);
     return html`<div class="layout">
       <div class="fields" ?inert=${paperNaming}>
         <div class="style-choice">

@@ -1511,6 +1511,46 @@ const topics: {
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
+    name: "Galician Dashboard menu structure and prices",
+    english: dashboardMenuStructure(dashboardEnglish),
+    base: dashboardMenuStructure(dashboardGalician),
+  },
+  {
+    name: "Galician Dashboard customer menu refusals",
+    english: customerMenuCodeText("en"),
+    base: customerMenuCodeText("gl-ES"),
+  },
+  {
+    name: "Galician Dashboard menu and section refusals",
+    english: menuCodeText("en"),
+    base: menuCodeText("gl-ES"),
+  },
+  {
+    name: "Galician Dashboard Set menus refusals",
+    english: setMenuCodeText("en"),
+    base: setMenuCodeText("gl-ES"),
+  },
+  {
+    name: "Galician Dashboard Set menus field messages",
+    english: localizedCodeText(SET_MENU_FIELDS, "en"),
+    base: localizedCodeText(SET_MENU_FIELDS, "gl-ES"),
+  },
+  {
+    name: "Galician Dashboard Set menus",
+    english: dashboardSetMenus(dashboardEnglish),
+    base: dashboardSetMenus(dashboardGalician),
+  },
+  {
+    name: "Galician Dashboard menu publication and corrections",
+    english: dashboardMenuPublishing(dashboardEnglish),
+    base: dashboardMenuPublishing(dashboardGalician),
+  },
+  {
+    name: "Galician Dashboard menu editor",
+    english: dashboardMenuEditor(dashboardEnglish),
+    base: dashboardMenuEditor(dashboardGalician),
+  },
+  {
     name: "Galician Dashboard Products",
     sameAsEnglish: [
       "diet.halal",
@@ -1994,7 +2034,7 @@ function dashboardMenuEditor(strings: Strings): Strings {
   );
 }
 
-function customerMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function customerMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) => code.startsWith("customer_menu.")),
   );
@@ -2011,7 +2051,7 @@ function dashboardMenuPublishing(strings: Strings): Strings {
   );
 }
 
-function menuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function menuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(menu|menu_item|menu_section|menu_publication|menu_patch)\.|^menu_period\.delete_replacement$/.test(
@@ -2028,7 +2068,7 @@ function dashboardSetMenus(strings: Strings): Strings {
   );
 }
 
-function setMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function setMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) => code.startsWith("set_menu.")),
   );
@@ -3137,6 +3177,9 @@ it("keeps the Galician wording used across Venue settings, Receipts and Appearan
     "O persoal pode imprimir unha copia en {languages} no punto de venda.",
   );
   expect(dashboardGalician["appearance.title"]).toBe(dashboardGalician["nav.appearance"]);
+  const steps = dashboardGalician["appearance.customer_menu_steps"]!;
+  expect(steps).toContain(`«${dashboardGalician["menus.tab_customer_menu"]}»`);
+  expect(steps).toContain(`«${dashboardGalician["customer_menu.style.open"]}»`);
   expect(dashboardGalician["appearance.look"]).toBe("Deseño");
   expect(dashboardGalician["appearance.brand"]).toBe("Cor da marca");
   expect(dashboardGalician["appearance.preview_product"]).toBe(
@@ -3200,6 +3243,7 @@ it.each(["drawer_entry.permission", "drawer_close.permission"] as const)(
 it.each([
   ["staff.field_display_name", "person.display_name"],
   ["planned.title", "nav.planned_actual"],
+  ["customer_menu.keep_live_link", "permission_sign_in.stop"],
 ] as const)("shares the Galician label between %s and %s", (key, source) => {
   expect(dashboardText(key, "gl-ES")).toBe(dashboardText(source, "gl-ES"));
 });

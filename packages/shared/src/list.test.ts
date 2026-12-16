@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { conjunctionList, disjunctionList } from "./list.js";
+import { conjunctionList, conjunctionListParts, disjunctionList } from "./list.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -11,6 +11,11 @@ it.each([
   ["es-ES", "Wine, Beer y Soup"],
 ])("joins the items as an 'and' list in the locale given (%s)", (locale, joined) => {
   expect(conjunctionList(["Wine", "Beer", "Soup"], locale)).toBe(joined);
+  expect(
+    conjunctionListParts(["Wine", "Beer", "Soup"], locale)
+      .map((part) => part.value)
+      .join(""),
+  ).toBe(joined);
 });
 
 it("keeps Galician join words when the browser lacks Galician list data", () => {
@@ -29,6 +34,13 @@ it("keeps Galician join words when the browser lacks Galician list data", () => 
   expect.soft(conjunctionList(["Pan"], "gl-ES")).toBe("Pan");
   expect.soft(conjunctionList(["Pan", "Queixo"], "gl-ES")).toBe("Pan e Queixo");
   expect.soft(conjunctionList(["Pan", "Queixo", "Sopa"], "gl-ES")).toBe("Pan, Queixo e Sopa");
+  expect(conjunctionListParts(["Pan, Queixo", "Pan", "Sopa"], "gl-ES")).toEqual([
+    { type: "element", value: "Pan, Queixo" },
+    { type: "literal", value: ", " },
+    { type: "element", value: "Pan" },
+    { type: "literal", value: " e " },
+    { type: "element", value: "Sopa" },
+  ]);
   expect(disjunctionList(["Pan", "Queixo", "Sopa"], "gl-ES")).toBe("Pan, Queixo ou Sopa");
 });
 

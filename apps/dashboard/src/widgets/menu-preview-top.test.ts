@@ -56,24 +56,30 @@ it("omits the publication note when no menu includes this menu", async () => {
   });
   expect(el.shadowRoot!.querySelector('[data-test="only-this-menu"]')).toBeNull();
 });
-it("names every includer and links to its Preview", async () => {
-  const { el } = await mountWidget<MenuPreviewPanel>("dashboard-menu-preview", {
-    preview: preview(),
-    menuName: "Drinks",
-    includedBy: [
-      { id: "lunch", name: "Lunch" },
-      { id: "terrace", name: "Terrace" },
-    ],
-  });
-  const note = el.shadowRoot!.querySelector('[data-test="only-this-menu"]');
-  expect(text(note)).toBe(
-    "Lunch and Terrace include this menu. They keep their live version until each of them is published.",
-  );
-  expect([...note!.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
-    "/menus/menu/lunch/view/preview",
-    "/menus/menu/terrace/view/preview",
-  ]);
-});
+it.each(["en", "gl-ES"])(
+  "names every includer and links to its Preview in %s",
+  async (language) => {
+    setLocale(language);
+    const { el } = await mountWidget<MenuPreviewPanel>("dashboard-menu-preview", {
+      preview: preview(),
+      menuName: "Drinks",
+      includedBy: [
+        { id: "lunch", name: "Lunch" },
+        { id: "terrace", name: "Terrace" },
+      ],
+    });
+    const note = el.shadowRoot!.querySelector('[data-test="only-this-menu"]');
+    expect(text(note)).toBe(
+      language === "gl-ES"
+        ? `Lunch e Terrace ${t("menu_preview.includers_note")}`
+        : "Lunch and Terrace include this menu. They keep their live version until each of them is published.",
+    );
+    expect([...note!.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "/menus/menu/lunch/view/preview",
+      "/menus/menu/terrace/view/preview",
+    ]);
+  },
+);
 it.each(["en", "es-ES"])("shows clashes with their prices and sources in %s", async (locale) => {
   const spanish = locale === "es-ES";
   const count = spanish ? 2 : 1;
