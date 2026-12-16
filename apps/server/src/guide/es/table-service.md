@@ -1155,9 +1155,9 @@ se ha enviado nada, **Cerrar sin cobrar** retira de una vez los platos sin envia
 Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
 pagado. Si se registran sin pagar platos servidos de una cuenta que aún no tenía ticket, el ticket de la
 cuenta se imprime en este dispositivo o, si la impresora está desactivada, cuando vuelva a activarse. Una factura
-completa configurada para A4, correo u otra impresora de tickets sale por ahí. Si no se puede
-imprimir ni enviar, aparece en **Avisos** del panel hasta que llegue al cliente: imprímelo allí desde
-**Pedidos**. Cuando
+completa configurada para A4, correo u otra impresora de tickets sale por ahí. Si el documento no se
+puede imprimir ni enviar, aparece en **Avisos** del panel hasta que llegue al cliente: imprímelo allí
+desde **Pedidos**. Cuando
 el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
