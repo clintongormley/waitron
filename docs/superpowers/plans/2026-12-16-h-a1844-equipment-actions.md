@@ -49,9 +49,9 @@ label, one editor, one `history.pushState` and focus back on that row’s ⋮ af
    `/payments/reader/r1` and check Close. In `screens/payments-screen.delete.test.ts` check
    `/payments/view/readers/reader/terrace` even for the switched-off reader. In
    `screens/payments-screen.test.ts` extend “does nothing while a save is still finishing”.
-   While refresh waits, replace the disabled attribute check at line 3105 with `aria-disabled="true"` on `edit-r-1`. Dispatch cancelable, bubbling,
-   composed `click` and `auxclick` (button 1) on the link. Expect both defaults prevented, ⋮ open
-   and editor closed. Retain the busy row check and verify Edit works after release.
+   While the list refreshes, check that Edit has `aria-disabled="true"` and clicking it leaves
+   the editor shut. Retain the busy row check and verify Edit works after the refresh.
+   Payments tests when Edit is disabled. The shared menu tests how it blocks clicks and middle-clicks.
    Manually check keyboard focus and right-click while busy. Keep the browser’s Open in new tab
    and Copy link available as on the row.
    In `screens/payments-screen.ts` extract the encoded row address including optional `view`.
@@ -75,5 +75,5 @@ at 390 and 1024 px, English and Spanish, light and dark, in the PR and to Lane P
 Expect 30–45 added production lines and 65–100 test lines. Stay within Devices 2,370/2,500,
 Device profiles list 431/1,000, Payments 2,530/2,750 and reader columns 310/1,000
 (`wc -l`, `scripts/product-file-size-limits.json`). Leave routing, shared UI, other item mentions
-and Lane D’s screens alone. Keep reader Details in the existing A1844 backlog entry for a later
-address and link. Its window has no address in `payments-screen.ts:909–912`.
+and Lane D’s screens alone. Add the card reader’s Details window to the A1844 backlog entry.
+It still needs an address and link. Its window has no address in `payments-screen.ts:909–912`.
