@@ -3,6 +3,7 @@ import { codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function exportFieldError(passphrase: string, confirm: string) {
+  // Match the minimum in apps/server/src/configuration-export-api.ts.
   if (passphrase.length < 12) return t("backup.configuration.passphrase_error");
   if (passphrase !== confirm) return t("backup.configuration.match_error");
   return null;

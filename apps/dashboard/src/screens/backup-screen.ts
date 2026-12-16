@@ -1081,7 +1081,7 @@ export class BackupScreen extends LitElement {
         >
         </wt-input>
         <wt-form-actions data-test="configuration-actions" .error=${refusal?.message ?? ""}>
-          ${refusal?.review ? (this.canManageMenus ? html`<a class="guide" slot="secondary" href=${refusal.review}>${t("menus.review_publish")}</a>` : this.#adminAction()) : nothing}
+          ${refusal?.review ? (this.canManageMenus ? html`<wt-button variant="secondary" slot="secondary" href=${refusal.review}>${t("menus.review_publish")}</wt-button>` : this.#adminAction()) : nothing}
           <wt-button
             variant="primary"
             data-test="configuration-export"

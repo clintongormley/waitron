@@ -12,9 +12,9 @@ export const catalanBackups = {
   "backup.configuration.download": "Descarrega la configuració",
   "backup.configuration.passphrase_error": "Fes servir almenys 12 caràcters.",
   "backup.configuration.match_error": "Les contrasenyes han de coincidir.",
-  "backup.configuration.menu_changed": "Hi ha canvis sense publicar a {menu}.",
+  "backup.configuration.menu_changed": "L’esborrany de {menu} és diferent de la carta publicada.",
   "backup.configuration.price_changed":
-    "Hi ha un preu sense publicar a {menu}. {dish} costa {draft} a l’esborrany i {live} a la carta publicada.",
+    "A {menu}, {dish} costa {draft} a l’esborrany i {live} a la carta publicada.",
   "backup.configuration.request_error": "No s’ha pogut crear l’exportació de la configuració.",
   "backup.status.state": "Còpies de seguretat",
   "backup.run_now": "Fes una còpia ara",

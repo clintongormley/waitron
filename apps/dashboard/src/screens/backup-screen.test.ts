@@ -1868,10 +1868,25 @@ describe("backup-screen failures and edit-mode prefill", () => {
       expect(await configurationBottom(el)).toContain(formatMoney(price, currentLocale()));
     const actions = q(el, "[data-test=configuration-actions]")!;
     expect(actions.querySelector("[data-test=backup-admin-sign-in]")).not.toBeNull();
-    expect(actions.querySelector("a")).toBeNull();
+    expect(actions.querySelector("wt-button[href]")).toBeNull();
     el.canManageMenus = true;
     await el.updateComplete;
-    expect(actions.querySelector("a")?.getAttribute("href")).toBe("/menus/menu/lunch/view/preview");
+    expect(
+      actions
+        .querySelector("wt-button[href]")
+        ?.shadowRoot?.querySelector("a")
+        ?.getAttribute("href"),
+    ).toBe("/menus/menu/lunch/view/preview");
+    vi.mocked(api.exportConfiguration).mockRejectedValueOnce({
+      code: "configuration_export.menu_changed",
+      params: { menuId: "lunch", menu: "Lunch" },
+    });
+    q(el, "[data-test=configuration-export]")!.click();
+    await vi.waitFor(async () =>
+      expect(await configurationBottom(el)).toBe(
+        t("backup.configuration.menu_changed").replace("{menu}", "Lunch"),
+      ),
+    );
   });
 
   it("explains a failed configuration export without blaming the fields, and keeps the passphrase", async () => {

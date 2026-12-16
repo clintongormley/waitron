@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
 import { randomUUID } from "node:crypto";
 import {
+  setProductVariants,
+  updateMenuItem,
   createProduct,
   updateProduct,
   addProductToMenu,
@@ -452,7 +454,7 @@ describe("configuration export API", () => {
     const venueId = randomUUID(),
       installationId = randomUUID();
     const cloudOrigin = "https://cloud.example.test";
-    const { menuId, soupId } = await withTransaction(suite.db, async (tx) => {
+    const { menuId, soupId, itemId, teaId, large } = await withTransaction(suite.db, async (tx) => {
       const { id } = await createMenu(tx, { name: "Lunch" });
       const soup = await createProduct(tx, {
         name: "Soup",
@@ -460,14 +462,36 @@ describe("configuration export API", () => {
         unitId: null,
         unitPrice: "5.00",
       });
-      await addProductToMenu(tx, { menuId: id, productId: soup.id });
+      const item = await addProductToMenu(tx, { menuId: id, productId: soup.id });
+      const tea = await createProduct(tx, {
+        name: "Tea",
+        categoryId: null,
+        unitId: null,
+        unitPrice: "2.00",
+      });
+      const [large] = await setProductVariants(
+        tx,
+        tea.id,
+        [
+          {
+            name: "Large",
+            customerName: null,
+            kitchenName: null,
+            image: null,
+            unitPrice: "3.00",
+            available: true,
+          },
+        ],
+        "en",
+      );
+      await addProductToMenu(tx, { menuId: id, productId: tea.id });
       const [person] = await tx.select().from(persons);
       await publishMenu(tx, id, (await previewMenu(tx, id)).hash, person!.id);
       await tx
         .update(menus)
         .set({ onlineEnabled: true, onlineAddress: "lunch" })
         .where(sql`${menus.id} = ${id}`);
-      return { menuId: id, soupId: soup.id };
+      return { menuId: id, soupId: soup.id, itemId: item.id, teaId: tea.id, large: large! };
     });
     async function request(
       prepare: boolean,
@@ -560,6 +584,21 @@ describe("configuration export API", () => {
     expect((await request(false, "active")).status).toBe(200);
     await withTransaction(suite.db, (tx) => updateProduct(tx, soupId, { unitPrice: "5.00" }));
     expect((await request(true, "active")).status).toBe(200);
+    await withTransaction(suite.db, (tx) =>
+      updateMenuItem(tx, menuId, itemId, { grossPrice: "5.00" }),
+    );
+    const unchangedPrice = await request(true, "active");
+    expect(unchangedPrice.status).toBe(409);
+    expect((await unchangedPrice.json()).error).toEqual({
+      code: "configuration_export.menu_changed",
+      params: { menuId, menu: "Lunch" },
+    });
+    await withTransaction(suite.db, (tx) =>
+      setProductVariants(tx, teaId, [{ ...large, unitPrice: "3.50" }], "en"),
+    );
+    expect(await (await request(true, "active")).json()).toMatchObject({
+      error: { params: { dish: "Tea · Large", draft: "3.50", live: "3.00" } },
+    });
     bundle.preparation!.menus[0]!.address = "../invalid";
     const invalid = encodeConfigurationBundle(bundle, "a strong passphrase");
     expect(() => decodeConfigurationBundle(invalid, "a strong passphrase")).toThrowError(

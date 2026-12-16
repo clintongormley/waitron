@@ -1465,8 +1465,6 @@ declare module "@waitron/shared" {
      * editing routes translate it to their own request error. `field` carries only the field name,
      * never its value, because certificate fields can contain credentials. */
     "setup.request_invalid": { field: string };
-    /** The configuration export found this box's own stored data or a module's table declarations
-     * unusable; `field` names which part, for the log. */
     "configuration_export.menu_changed": {
       menuId: string;
       menu: string;
@@ -1474,6 +1472,8 @@ declare module "@waitron/shared" {
       draft?: string;
       live?: string;
     };
+    /** The configuration export found this box's own stored data or a module's table declarations
+     * unusable; `field` names which part, for the log. */
     "configuration_export.source_invalid": { field: string };
     "setup.mode_not_allowed": { environment: "production" } | { installationOrigin: "usb" };
     /**
