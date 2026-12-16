@@ -756,6 +756,7 @@ export class TableOrderSentDishes {
       price,
       unitPriceAmount: pricedByUnit ? row.amount : undefined,
       state: sentSliceState(slice!, group),
+      cancelledCharged: slice!.kind === "cancelled_charged",
       fullyServed: row.state === "served",
       served: partlyServed(share) ? servedOfText(share, lead) : undefined,
       allergy: allergyGuestWho(this.options.allergy(), {

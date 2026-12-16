@@ -12,7 +12,7 @@ import type { HandOverRefusal } from "../state/counter-hand-over.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { counterHandOverButton } from "./counter-waiting.js";
 import { dishQuantityText, dishSummaryLabel, quantityText } from "./dish-format.js";
-import { dotPartStyles, dotParts } from "./dot-parts.js";
+import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 import type { PayLine } from "./bill-pay-dialog.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { sentCells } from "./sent-row.js";

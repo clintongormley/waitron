@@ -18,7 +18,7 @@ import { itemsChoiceOf, owesNothing, paysOnNewBill } from "../state/pay-for-item
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
 import { dishSummaryLabel, quantityText, storedExtraLabel } from "./dish-format.js";
-import { dotPartStyles, dotParts } from "./dot-parts.js";
+import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import "./set-menu-bill-view.js";

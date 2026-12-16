@@ -509,6 +509,11 @@ it("A803 portion grouping: a part-served row shows the remaining quantity and it
   expect(openedSentRowPrice(sheet)).toBe("€21.00");
   expect(sheet.subtitle).toContain("€10.50 each");
   expect(sheet.subtitle).toContain("1 of 3 served");
+  await userEvent.click(s(el, "[data-sent-line-void]"));
+  await expect.poll(() => s(el, '[data-sent-part="served"]')).not.toBeNull();
+  expect(facts(el).getAttribute("caption")).toContain("by Luis");
+  expect(text(facts(el))).toContain("1 of 3 served");
+  expect(text(facts(el))).not.toContain("Sent ");
   cleanupWidgets();
 
   const served = await openGrouped("served", {}, 3);
@@ -741,6 +746,7 @@ it("A803 portion grouping: Discount… on a grouped row cancelled with its charg
   });
   const el = await openGrouped("served", { currentOrders });
   expect(facts(el).subtitle).toContain("Cancelled, charged");
+  expect(facts(el).subtitle).not.toContain("Luis");
   const events = capture(el, "adjust");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-comp]"));

@@ -82,7 +82,14 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           expect(facts.querySelector("wt-stepper")!.value).toBe(2);
           const servedOf = t("table.row_served_of");
           if (kind === "fired") {
-            expect(words).toContain(servedOf.replace("{served}", "2").replace("{quantity}", "4"));
+            const count = servedOf.replace("{served}", "2").replace("{quantity}", "4");
+            expect(words).toContain(count);
+            const end = subtitle.lastElementChild ?? subtitle.lastChild!;
+            const range = document.createRange();
+            range.selectNodeContents(end);
+            if (end instanceof Text) range.setStart(end, end.length - count.length);
+            expect(range.toString()).toBe(count);
+            expect(range.getClientRects()).toHaveLength(1);
           } else {
             const between = servedOf.slice(
               servedOf.indexOf("{served}") + "{served}".length,

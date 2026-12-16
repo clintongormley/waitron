@@ -9,7 +9,7 @@ import { moneyPlus } from "../state/bill-payment.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, customGuestTip } from "../state/guest-tip.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { dotPartStyles, dotParts } from "./dot-parts.js";
+import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 
 /** One guest's share of a bill: their place where it is split equally, or `items` where it is the
  * dishes they pay for. */

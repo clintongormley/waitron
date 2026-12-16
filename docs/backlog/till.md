@@ -53,8 +53,8 @@ remain. Spec and full inventory:
 
 ## A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16)
 
-From Square's
-bill, which reads "VICHY CATALAN × 2". (1) Every till screen writes a dish's amount after its name
+For the sender, see [Decisions and deliberate limits](#decisions-and-deliberate-limits).
+Square’s bill reads "VICHY CATALAN × 2". Every till screen should put a dish’s amount after its name
 on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
 A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
 the same line as the dish, not on the next line"); the reason is that "quantities like "0.355 kg"

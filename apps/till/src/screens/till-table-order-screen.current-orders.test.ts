@@ -206,13 +206,16 @@ describe("Current orders and Sent service", () => {
     const { el } = await mountSent({
       currentOrders: current({
         groups: [
-          currentGroup("g1", 1, "fired", [fish, waiting]),
+          currentGroup("g1", 1, "fired", [fish, waiting, steak]),
           currentGroup("g2", 2, "fired", [croquettes], { sentBy: "" }),
         ],
       }),
     });
     await openSentDish(el, "l-fish");
     expect(subtitle(el)).toMatch(/ · Preparing · Luis$/);
+    await closeSentSheet(el);
+    await openSentDish(el, "l-steak");
+    expect(subtitle(el)).toContain(`Sent ${clockTime(Date.parse(fired))} · Luis`);
     await closeSentSheet(el);
     await openSentDish(el, "l-beer");
     expect(subtitle(el)).toMatch(/ · At the pass · Luis$/);
@@ -235,7 +238,7 @@ describe("Current orders and Sent service", () => {
       ["l-beer", "fired", `${t("table.group_ready")} · Luis`],
       ["l-bravas", "fired", `${t("table.group_ready")} · Luis`],
       ["l-fish", "fired", t("table.row_preparing")],
-      ["l-steak", "fired", ""],
+      ["l-steak", "fired", sentTime],
     ] as const) {
       expect(await state(id, kind)).toBe(wanted);
       await closeSentSheet(el);

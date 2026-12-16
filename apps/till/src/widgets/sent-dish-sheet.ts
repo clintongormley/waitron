@@ -130,6 +130,7 @@ export interface SentDishSheetView {
   quantity: string;
   price: string;
   state: TemplateResult | string | typeof nothing;
+  cancelledCharged?: boolean;
   fullyServed?: boolean;
   unitPriceAmount?: string;
   /** "n of m served", where it says something. */
@@ -367,8 +368,10 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   }
   const subtitle = [
     unitPrice,
-    typeof view.state === "string" ? view.state : undefined,
-    view.group?.sentBy,
+    typeof view.state === "string"
+      ? view.state
+      : view.group && groupTime(view.group, "table.group_sent_unnamed"),
+    view.cancelledCharged ? undefined : view.group?.sentBy,
     view.served,
   ]
     .filter(Boolean)
@@ -445,7 +448,7 @@ export function sentSliceState(
   if (kitchen === null || kitchen.firedAt === null) return nothing;
   if (kitchen.state === "ready") return t("table.group_ready");
   if (kitchen.state === "preparing") return t("table.row_preparing");
-  if (group) return groupTime(group, "table.group_sent_unnamed");
+  if (group) return nothing;
   return `${t("table.group_fired")} ${clockTime(Date.parse(kitchen.firedAt))}`;
 }
 
