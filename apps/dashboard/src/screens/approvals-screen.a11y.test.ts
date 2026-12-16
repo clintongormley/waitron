@@ -1,4 +1,4 @@
-import { afterEach, describe, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./approvals-screen.js";
 import type { ApprovalsScreen } from "./approvals-screen.js";
@@ -87,6 +87,32 @@ describe.each(["light", "dark"] as const)("approvals-screen a11y (%s theme)", (t
       theme,
     );
     await flush(el);
+    await expectNoA11yViolations(host);
+  });
+  it("renders the grey shapes accessibly while the queues load", async () => {
+    const api = Object.assign(stubApi(true), {
+      listPendingSwaps: vi.fn(() => new Promise<never>(() => {})),
+    });
+    const { el, host } = await mountWidget<ApprovalsScreen>(
+      "dashboard-approvals-screen",
+      { api },
+      theme,
+    );
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+  it("renders the page's panel and a queue's own panel accessibly", async () => {
+    const api = Object.assign(stubApi(true), {
+      listPendingSwaps: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      listPendingAbsences: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el, host } = await mountWidget<ApprovalsScreen>(
+      "dashboard-approvals-screen",
+      { api },
+      theme,
+    );
+    await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(2);
     await expectNoA11yViolations(host);
   });
 });
