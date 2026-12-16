@@ -1636,13 +1636,13 @@ export function pickerCancel(picker: HTMLElement): HTMLElement {
   return panelBackButton(picker.shadowRoot!.querySelector<HTMLElement>("wt-top-bar")!);
 }
 
-/** Steps a modifier picker's portion stepper, in its foot, to `count` with its own − and +. */
+/** Steps a modifier picker's portion stepper to `count` with its own − and +. */
 export async function stepPortionsTo(
   picker: HTMLElement & { updateComplete: Promise<boolean> },
   count: number,
 ): Promise<void> {
   const stepper = picker.shadowRoot!.querySelector<HTMLElement & { value: number }>(
-    ".dish-options-foot wt-stepper",
+    ".dish-options-quantity",
   )!;
   while (stepper.value !== count) {
     quantityButton(stepper, stepper.value < count ? 1 : -1).click();

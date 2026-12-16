@@ -220,6 +220,7 @@ export const galicianOrderEntry = {
   "modifier.rule_optional": "Opcional",
   "modifier.rule_up_to": "Escolle ata {n}",
   "modifier.rule_up_to_one": "Escolle unha como máximo",
+  "modifier.done": "Feito",
   "modifier.save": "Garda",
   "modifier.save_amount": "Garda · {amount}",
   "modifier.selection_changed": "Un dos extras escollidos xa non está dispoñible.",

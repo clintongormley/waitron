@@ -443,6 +443,32 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
   }
 });
 
+it("removes a draft from Counter Options with the existing Undo", async () => {
+  const { el } = await mountBrowser();
+  el.store.addProduct(salad, "2");
+  el.store.addProduct(wine, "1");
+  await el.updateComplete;
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+  await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="0"]')!);
+  await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
+  const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
+  await picker.updateComplete;
+  const remove =
+    picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-remove-draft]")!;
+  el.busy = true;
+  await expect.poll(() => remove.disabled).toBe(true);
+  el.busy = false;
+  await expect.poll(() => remove.disabled).toBe(false);
+  await userEvent.click(remove);
+  expect(el.store.lines.map((line) => line.product.name)).toEqual(["Wine"]);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+  expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
+    ["Salad", "2"],
+    ["Wine", "1"],
+  ]);
+});
+
 it("forwards active exclusions to the menu browser and counter weighing panel", async () => {
   const filters = { diets: [], exclude: { nuts: "all" as const } };
   const { el, browser } = await mountBrowser({ selectedFilters: filters });

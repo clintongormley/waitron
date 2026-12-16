@@ -3,6 +3,7 @@ import type { OrderSheetInsets } from "../screens/table-action-panel-placement.j
 import { css, html, nothing } from "lit";
 import { sheetBackdropStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -43,7 +44,8 @@ export interface DishOptionsPanelProps {
   inert?: boolean;
   /** What the foot shows before Add, such as a quantity stepper. */
   beforeAdd?: unknown;
-  /** No Add or Save when absent: the foot is left out and only × leaves. */
+  remove?: { disabled: boolean; run: () => void };
+  /** When absent, the foot is left out. */
   addLabel?: string;
   addDisabled: boolean;
   addVariant: "primary" | "secondary";
@@ -87,7 +89,41 @@ export const dishOptionsPanelStyles = [
     .dish-options-panel {
       container-type: inline-size;
       --dish-options-margin: max(0px, (100cqi - var(--wt-form-max-width)) / 2);
-      --dish-options-edge: calc(var(--dish-options-margin) + var(--wt-space-3));
+      --dish-options-inset: var(--wt-space-3);
+      --dish-options-text-inset: var(--wt-space-4);
+      --dish-options-edge: calc(var(--dish-options-margin) + var(--dish-options-inset));
+    }
+
+    .dish-options-panel[data-draft] {
+      --dish-options-inset: var(--wt-menu-row-padding-start);
+      --dish-options-text-inset: var(--dish-options-inset);
+    }
+
+    .draft-options-header {
+      margin-inline: var(--dish-options-edge);
+    }
+
+    /* Align the painted chevron with the name while keeping the whole Back target. */
+    .draft-options-header wt-top-bar {
+      margin-inline-start: calc(var(--wt-space-3) / 2 - var(--dish-options-inset));
+    }
+
+    .draft-options-header wt-top-bar::part(bar) {
+      background: transparent;
+      border-block-end: 0;
+    }
+
+    .draft-options-header wt-top-bar::part(heading) {
+      display: none;
+    }
+
+    .draft-options-header wt-dish-facts {
+      --wt-menu-row-padding-start: 0px;
+    }
+
+    [data-remove-draft] {
+      flex: 1;
+      --wt-action-text: var(--wt-color-danger);
     }
 
     .dish-options-body {
@@ -108,13 +144,15 @@ export const dishOptionsPanelStyles = [
       --wt-tap-min: var(--wt-dish-note-height);
     }
 
+    [data-draft] .dish-options-note {
+      margin: 0 var(--dish-options-inset);
+    }
+
     /* A note at the end needs room to scroll clear of the footer when the keyboard opens. */
     .dish-options-note:last-child {
       margin-block-end: var(--wt-space-3);
     }
 
-    /* Frame f 1's foot: 4 above the buttons, 22 below, 12 at the sides, and a soft shadow above
-       instead of a line, from the shadow colour the menu sheet's edge already uses. */
     .dish-options-foot {
       --wt-foot-padding-inline: var(--dish-options-edge);
       --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
@@ -136,17 +174,17 @@ export const dishOptionsPanelStyles = [
     }
 
     .dish-options-body > .refusal {
-      margin-inline: var(--wt-space-4);
+      margin-inline: var(--dish-options-text-inset);
     }
 
     .dish-options-body > .allergen-removal {
-      margin-inline: var(--wt-space-3);
+      margin-inline: var(--dish-options-inset);
     }
 
     .dish-options-details {
       display: flex;
       flex-direction: column;
-      padding: 0 var(--wt-space-3) var(--wt-space-4);
+      padding: 0 var(--dish-options-inset) var(--wt-space-4);
     }
 
     .dish-options-details:not(:last-child) {
@@ -161,7 +199,7 @@ export const dishOptionsPanelStyles = [
     /* Text starts where the headings' text does; a boxed field keeps the note's edge. */
     .dish-options-details > .refusal,
     .dish-options-details > .retained-extras {
-      padding-inline: var(--wt-space-1);
+      padding-inline: calc(var(--dish-options-text-inset) - var(--dish-options-inset));
     }
 
     .dish-options-body > .dish-options-details > .min-quantity-action {
@@ -178,7 +216,8 @@ export const noteOnOneLine = (note: string) => note.replace(/\s*[\r\n]+\s*/g, "/
 /** The note's `maxlength` matches the server's 200-character note limit. */
 export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
   const { start, end } = props.orderSheetInsets ?? { start: 0, end: 0 };
-  const rising = start > 0;
+  const editingDraft = props.remove !== undefined;
+  const rising = start > 0 || editingDraft;
   return html`<wt-dialog
     ${trackDialog()}
     .open=${props.open}
@@ -190,17 +229,37 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
     .ariaLabel=${props.heading}
     @wt-close=${props.onClosed}
   >
-    <wt-full-screen-panel class="dish-options-panel" ?rising=${rising} .bodyLabel=${props.heading}>
-      <section slot="header">
+    <wt-full-screen-panel
+      class="dish-options-panel"
+      ?data-draft=${editingDraft}
+      ?rising=${rising}
+      .bodyLabel=${props.heading}
+    >
+      <section slot="header" class=${editingDraft ? "draft-options-header" : ""}>
         <wt-top-bar
-          .heading=${props.heading}
-          .subtitle=${props.subtitle}
-          .closeLabel=${t("table.submitted_close")}
+          .heading=${editingDraft ? "" : props.heading}
+          .subtitle=${editingDraft ? "" : props.subtitle}
+          .backLabel=${t("action.back")}
+          back-icon="chevron-left"
           @wt-back=${props.onBack}
         ></wt-top-bar>
+        ${
+          editingDraft
+            ? html`<wt-dish-facts .heading=${props.heading} .subtitle=${props.subtitle}>
+                <div slot="heading-control">${props.beforeAdd ?? nothing}</div>
+              </wt-dish-facts>`
+            : nothing
+        }
       </section>
       <div class="dish-options-body" ?inert=${props.inert ?? false}>
         ${props.choices}
+        ${
+          editingDraft && props.note !== undefined
+            ? html`<div class="choice-heading" aria-hidden="true">
+                <span class="choice-heading-name">${t("line.note.button")}</span>
+              </div>`
+            : nothing
+        }
         ${
           props.note === undefined
             ? nothing
@@ -233,7 +292,17 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
           ? nothing
           : html`<section slot="footer">
               <wt-foot-button-bar class="dish-options-foot" layout="row">
-                ${props.beforeAdd ?? nothing}
+                ${
+                  editingDraft
+                    ? html`<wt-button
+                        data-remove-draft
+                        variant="secondary"
+                        ?disabled=${props.remove?.disabled}
+                        @click=${props.remove?.run}
+                        >${t("action.remove")}</wt-button
+                      >`
+                    : (props.beforeAdd ?? nothing)
+                }
                 <wt-button
                   class="confirm"
                   variant=${props.addVariant}

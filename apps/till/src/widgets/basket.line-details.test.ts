@@ -257,7 +257,7 @@ it("A738 collection inspection without a listing has no editable note or Save", 
     expect(picker.shadowRoot!.textContent).toContain("No salt");
     expect(picker.shadowRoot!.textContent).toContain("Walnuts");
     expect(picker.shadowRoot!.textContent).toContain("Vegan");
-    expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe("Close");
+    expect(pickerCancel(picker).getAttribute("aria-label")).toBe("Back");
     picker.dispatchEvent(
       new CustomEvent("wt-modifier-confirm", {
         detail: { product: dish, note: "Changed", quantity: "3" },
@@ -1040,12 +1040,10 @@ describe("editing a row through the dish options panel", () => {
     return { el, picker: await opened(el) };
   }
 
-  it("a sent row's details show the panel with × only", async () => {
+  it("a sent row's details show the panel with Back only", async () => {
     const { el, picker } = await savedRow("Well rested");
     expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
-    expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
-      t("table.submitted_close"),
-    );
+    expect(pickerCancel(picker).getAttribute("aria-label")).toBe(t("action.back"));
     expect(save(picker)).toBeNull();
     expect(picker.shadowRoot!.querySelector("wt-stepper")).toBeNull();
     expect(picker.shadowRoot!.querySelector('[data-test="line-note"]')).toBeNull();

@@ -683,8 +683,6 @@ think: less is more". Approved drawings and every decision are in the spec
   against b2 frame 6. Use the same leading
   icon size for Full invoice on the Counter's bill menu.
 - **Move draft dishes** to another bill in PR 6b.
-- **A2057. Match the Options editor to b3 frame 10.** Put the stepper at the top and Remove and
-  Done at the foot, and remove × (watcher, 14 Dec 21:05, after the design review of #6061).
 - **One check at Send** in place of two dialogs.
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.

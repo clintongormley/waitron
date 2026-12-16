@@ -3032,7 +3032,7 @@ describe("till-table-order-screen", () => {
     it("opens the note editor on a dish with no choices; saving updates the fresh New order", async () => {
       const { el } = await mountLines([burgerLine], { revision: 7 });
       const picker = await openChange(el, 5);
-      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Burger");
+      expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe("Burger");
       expect(noteBox(picker).value).toBe("");
       const seen = captureChange(el);
 
@@ -3248,20 +3248,21 @@ describe("till-table-order-screen", () => {
         expect(savedChanges(el)).toEqual({ note: "sin sal" });
       });
 
-      it("an answer changed and changed back is compared by value: Save is disabled and sends nothing", async () => {
+      it("changing an answer and restoring it leaves Done able to close without writing", async () => {
         const { el } = await mountWithdrawn();
         const picker = await openChange(el, 5);
         const before = saved(el);
         await pickLabel(picker, "label-medium");
         await pickLabel(picker, "label-rare");
-        const save =
+        const done =
           picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!;
-        await save.updateComplete;
-        expect(save.disabled).toBe(true);
-        expect(save.shadowRoot!.querySelector("button")!.disabled).toBe(true);
+        await done.updateComplete;
+        expect(done.shadowRoot!.querySelector("button")!.disabled).toBe(false);
+        const write = vi.spyOn(el.draftStore!, "setLineDetails");
         const seen = captureChange(el);
-        save.click();
-        await el.updateComplete;
+        done.click();
+        await expect.poll(() => editor(el)).toBeNull();
+        expect(write).not.toHaveBeenCalled();
         expect(seen.event).toBeUndefined();
         expect(saved(el)).toEqual(before);
       });
@@ -3409,7 +3410,7 @@ describe("till-table-order-screen", () => {
       };
       const { el } = await mount({ products: [withVariants], lines: [variantLine], revision: 1 });
       const picker = await openChange(el, 5);
-      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Grande");
+      expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe("Grande");
       // A change cannot move a line to another variant, so no variant has to be chosen to save.
       expect(picker.shadowRoot!.querySelector('[id^="variant-"]')).toBeNull();
       const seen = captureChange(el);

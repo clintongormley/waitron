@@ -244,7 +244,7 @@ async function question(host: PanelHost) {
 }
 
 describe("the dish options panel while adding", () => {
-  it("draws a full-screen window with the dish's name, its tile price and a close at the start", async () => {
+  it("draws a full-screen window with the dish's name, its tile price and Back at the start", async () => {
     const { picker, dialog } = await mount();
     const openWindows = [...picker.shadowRoot!.querySelectorAll("*")].filter(
       (node) => node instanceof WtDialog && node.open,
@@ -254,7 +254,7 @@ describe("the dish options panel while adding", () => {
     const bar = dialog.querySelector("wt-top-bar")!;
     expect(bar.heading).toBe("Sirloin");
     expect(bar.subtitle).toBe(formatMoney("20.00", currentLocale()));
-    expect(bar.closeLabel).toBe(t("table.submitted_close"));
+    expect(pickerCancel(picker).getAttribute("aria-label")).toBe(t("action.back"));
     expect(picker.shadowRoot!.querySelector("wt-full-screen-panel wt-foot-button-bar")).not.toBe(
       null,
     );

@@ -1,10 +1,15 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillDeadEndsSection } from "../widgets/dead-ends-section.js";
-import { cleanupWidgets, pickerCancel, resizeTestWindow } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  pickerCancel,
+  resizeTestWindow,
+  stepPortionsTo,
+} from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   beer,
@@ -95,19 +100,27 @@ async function note(picker: TillModifierPicker, value: string) {
   await picker.updateComplete;
 }
 
-it("opens an unsent dish's existing editor with a staged note and Close, without selecting or sending it", async () => {
+it("stages a quantity and note in Options until staff press Done", async () => {
   const { el } = await holding();
   const original = store(el).lines[0]!;
   let sends = 0;
   el.addEventListener("submit-draft", () => sends++);
   const picker = await open(el);
-  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Beer");
-  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
-    t("table.submitted_close"),
-  );
-  expect(save(picker).disabled).toBe(true);
+  const root = picker.shadowRoot!;
+  const heading = root.querySelector("wt-dish-facts");
+  expect(heading?.heading).toBe("Beer");
+  expect(
+    heading?.querySelector<HTMLElementTagNameMap["wt-stepper"]>(
+      '[slot="heading-control"] wt-stepper',
+    )?.value,
+  ).toBe(2);
+  expect(pickerCancel(picker).getAttribute("aria-label")).toBe("Back");
+  expect(save(picker).textContent!.trim()).toBe("Done");
+  expect(save(picker).disabled).toBe(false);
+  await stepPortionsTo(picker, 3);
   await note(picker, "No ice");
   expect(original.note).toBeUndefined();
+  expect(original.quantity).toBe("2");
   expect(picker.shadowRoot!.querySelector('[name="course"]')).toBeNull();
   expect(save(picker).disabled).toBe(false);
   await userEvent.click(save(picker));
@@ -116,12 +129,57 @@ it("opens an unsent dish's existing editor with a staged note and Close, without
   expect(original.note).toBe("No ice");
   expect(original.courseId).toBeUndefined();
   expect(original.place).toEqual({ kind: "fire" });
-  expect(original.quantity).toBe("2");
+  expect(original.quantity).toBe("3");
   expect(original.product.unitPrice).toBe("3.00");
   expect(sends).toBe(0);
   expect(
     el.shadowRoot!.querySelector('[data-draft-select="0"]')!.getAttribute("aria-checked"),
   ).toBe("false");
+});
+
+it("Done closes an unchanged Options editor without writing the draft", async () => {
+  const { el } = await holding();
+  const picker = await open(el);
+  const write = vi.spyOn(store(el), "setLineDetails");
+  expect(save(picker).disabled).toBe(false);
+  await userEvent.click(save(picker));
+  await expect.poll(() => picker.isConnected).toBe(false);
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("shows a trimmed weight in Options and leaves the draft untouched on Done", async () => {
+  const product = { ...beer, pricingUnit: "weight" as const };
+  const { el } = await mount({ products: [product] });
+  store(el).addProduct(product, "0.350");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  const picker = await open(el);
+  const write = vi.spyOn(store(el), "setLineDetails");
+  const field = picker.shadowRoot!.querySelector("wt-price-input")!;
+  expect(field.value).toBe("0.35");
+  await userEvent.click(save(picker));
+  await expect.poll(() => picker.isConnected).toBe(false);
+  expect(write).not.toHaveBeenCalled();
+  expect(store(el).lines[0]!.quantity).toBe("0.350");
+});
+
+it("Remove clears just the dish in Options, and Undo restores its saved note", async () => {
+  const { el } = await holding();
+  store(el).addProduct(beer, "1", { note: "Second dish" });
+  store(el).setLineExtras(0, { note: "Original note" });
+  await el.updateComplete;
+  const picker = await open(el);
+  await note(picker, "Staged note");
+  const remove = picker.shadowRoot!.querySelector<HTMLElement>("[data-remove-draft]");
+  expect(remove?.textContent?.trim()).toBe("Remove");
+  await userEvent.click(remove!);
+  await expect.poll(() => picker.isConnected).toBe(false);
+  expect(store(el).lines.map((line) => [line.quantity, line.note])).toEqual([["1", "Second dish"]]);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+  expect(store(el).lines.map((line) => [line.quantity, line.note])).toEqual([
+    ["2", "Original note"],
+    ["1", "Second dish"],
+  ]);
 });
 
 it("closing an unsaved note leaves the dish and its arrangement unchanged", async () => {

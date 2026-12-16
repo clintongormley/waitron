@@ -49,7 +49,7 @@ export const dishOptionsRecordedStyles = css`
 
   .dish-facts-text,
   .dish-facts-chips {
-    padding-inline: var(--wt-space-4);
+    padding-inline: var(--dish-options-text-inset);
   }
 
   .dish-facts > .dish-facts-text:first-child {

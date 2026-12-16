@@ -79,8 +79,7 @@ export class OpenDraftRow implements ReactiveController {
       (event as CustomEvent<{ open: boolean }>).detail.open
     )
       return;
-    const basket = target.closest("till-basket") ?? (target.getRootNode() as ShadowRoot).host;
-    if (!basket?.shadowRoot?.querySelector("till-modifier-picker")) this.#closeNew();
+    this.#closeNew();
   };
 
   readonly #tap = (event: Event): void => {

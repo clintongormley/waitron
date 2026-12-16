@@ -423,6 +423,10 @@ export class TableOrderDraftDishes {
           draftParent: this.#host,
           orderInFlight: this.#host.groupCommandBusy,
           openedLine: this.options.openRow.line(store),
+          draftRemoval: {
+            allows: (line) => this.canEditDraftLine(store, line),
+            run: (lines) => void this.removeDraftLines(store, lines),
+          },
           draggedLines: this.options.drag.dragging ? this.options.drag.press?.chosen : undefined,
           selectingLines: this.options.selecting.active
             ? this.options.selected.ticked(store.lines)

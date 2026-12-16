@@ -801,12 +801,14 @@ Tap the arrow beside a dish of several portions to see each one below the total.
 give it its own **Options** or **Note**. Use the arrow again to fold the group. In a folded group's
 sheet, **Options** and **Note** apply to every portion shown in that group.
 
-Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
+In **Options**, use **Note for the kitchen** for instructions such as “Sauce on the side”.
+Tap **Done** to keep your changes, or tap the Back arrow to leave the editor. Tap **Remove**
+to take the dish out of the order. The order offers **Undo**.
 Look for the speech bubble below the dish’s options to read its note on the order.
 
 On **Counter**, adding the same dish with the same choices adds to its row. Tap the row to change
-the quantity or open **Options** or **Note**. Tap **×** to return to the order. To give two portions
-different notes, tap the chevron beside the row and open each portion separately. Use **Pay** as soon as the guest is ready
+the quantity or open **Options** or **Note**. To give two portions different notes, tap the
+chevron beside the row and open each portion separately. Use **Pay** as soon as the guest is ready
 to pay, or **Send** to start preparation first if your counter offers it. Open the sent order from
 **Waiting** to take payment. Use your browser’s Back button to close a separate
 **Pay** window and return to the order. Go back again to leave the order in **Waiting**. On a narrow

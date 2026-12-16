@@ -21,8 +21,7 @@ import {
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
-import { formatMoney } from "@waitron/shared";
+import { fill, setLocale } from "../i18n/t.js";
 import {
   beer,
   burger,
@@ -369,6 +368,19 @@ describe("removing a draft dish from its sheet", () => {
     expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
     expect(controls(el, 1)!.querySelector("[data-draft-open-remove]")).toBeNull();
     expect(step(el, 1, -1).disabled).toBe(true);
+    await userEvent.click(options(el, 1));
+    const editor = picker(el, 1)!;
+    await editor.updateComplete;
+    const remove =
+      editor.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-remove-draft]")!;
+    expect(remove.disabled).toBe(true);
+    el.draftActionsAllowed = true;
+    await expect.poll(() => remove.disabled).toBe(false);
+    el.draftActionsAllowed = false;
+    remove.click();
+    await settled(el);
+    expect(picker(el, 1)).toBe(editor);
+    expect(draft.lines.map((line) => line.product.id)).toEqual(["beer", "flan"]);
   });
 });
 
@@ -473,16 +485,16 @@ it("Options opens the dish's details, and Note opens them with focus in the note
   const dialog = details.shadowRoot!.querySelector("wt-dialog")!;
   expect(dialog.fullScreen).toBe(true);
   expect(details.shadowRoot!.querySelector("wt-modal")).toBeNull();
-  expect(dialog.querySelector("wt-top-bar")!.heading).toBe("Beer");
-  expect(details.shadowRoot!.querySelector(".confirm")!.textContent!.trim()).toBe(
-    fill(t("modifier.save_amount"), { amount: formatMoney("6.00", currentLocale()) }),
-  );
+  expect(dialog.querySelector("wt-dish-facts")!.heading).toBe("Beer");
+  expect(details.shadowRoot!.querySelector(".confirm")!.textContent!.trim()).toBe("Done");
   const noteField = details.shadowRoot!.querySelector('wt-input[data-test="line-note"]');
   expect(noteField).not.toBeNull();
   expect(details.shadowRoot!.activeElement).not.toBe(noteField);
   await userEvent.click(pickerCancel(details));
   await settled(el);
   expect(picker(el, 0)).toBeNull();
+  expect(sheet(el, 0).hasAttribute("data-open")).toBe(false);
+  await tapRow(el, 0);
   await userEvent.click(note(el, 0));
   await settled(el);
   details = picker(el, 0)!;
@@ -493,8 +505,8 @@ it("Options opens the dish's details, and Note opens them with focus in the note
   );
 });
 
-it.each(["Cancel", "Escape"] as const)(
-  "%s on a new dish's Options brings its sheet back, holding the focus, as the details go",
+it.each(["Back", "Escape"] as const)(
+  "%s on a new dish's Options returns focus to the dish on the order as the details go",
   async (how) => {
     const { el } = await open();
     await tapRow(el, 0);
@@ -505,13 +517,14 @@ it.each(["Cancel", "Escape"] as const)(
     await endSlideOf(details);
     const popup = sheet(el, 0).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     basketOf(el, 0).style.setProperty("--wt-duration-move", "9s");
-    if (how === "Cancel") await userEvent.click(pickerCancel(details));
+    if (how === "Back") await userEvent.click(pickerCancel(details));
     else await userEvent.keyboard("{Escape}");
     await settled(el);
     await frames(2);
-    expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([true, false]);
-    expect(options(el, 0)).toBeVisible();
-    expect(popup.matches(":focus-within"), "the focus is in the dish's sheet").toBe(true);
+    expect([popup.matches(":popover-open"), layerLeaving(popup)]).toEqual([false, false]);
+    expect(row(el, 0)).toBeVisible();
+    expect(row(el, 0).matches(":focus")).toBe(true);
+    expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
     if (how === "Escape") await expectSlidesAway(details);
     expect(picker(el, 0)).toBeNull();
   },

@@ -11,6 +11,7 @@ import {
   cleanupWidgets,
   lineNoteBox,
   pageAt,
+  pickerCancel,
   resetPage,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -172,8 +173,12 @@ async function expectOnOrder(order: TillTableOrderScreen): Promise<void> {
 }
 
 /** With no window open, Back from the order shows the menu, and the menu takes a tap. */
-async function backReachesTheMenu(el: TillApp, order: TillTableOrderScreen): Promise<void> {
-  await pressBack(el);
+async function backReachesTheMenu(
+  el: TillApp,
+  order: TillTableOrderScreen,
+  move?: () => void,
+): Promise<void> {
+  await pressBack(el, move);
   await expect.poll(() => shownView(order)).toBe("menu");
   expect(location.pathname).toMatch(/\/bill\/wo-4\/pane\/menu$/);
   expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
@@ -214,24 +219,66 @@ async function expectOnWindowStep(
 const unsavedQuestion = (el: TillApp) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>("wt-unsaved-changes")!;
 
-async function backFromDishSheet(el: TillApp, order: TillTableOrderScreen, base: number) {
-  await expect.poll(openPopovers).toHaveLength(1);
-  await expectOnWindowStep(order, 1, base);
-  await pressBack(el);
+async function expectClosedOptions(order: TillTableOrderScreen, base: number) {
   await expect.poll(openPopovers).toEqual([]);
   await expectWindowSteps(0, base);
   await expectOnOrder(order);
 }
 
+it("Back from Options stays available while a wide order is busy and checks the staged note", async () => {
+  await pageAt(1180, 844);
+  onTestFinished(resetPage);
+  const { el } = await mountApp({}, undefined, "light", true);
+  const order = await openTable(el);
+  await tapDish(el, "Steak");
+  await openDraftLine(order, 0);
+  await flush(el);
+  const editor = picker(order)!;
+  await userEvent.fill(lineNoteBox(editor), "No onions");
+  order.groupCommandBusy = true;
+  await order.updateComplete;
+  const done =
+    editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button.confirm")!;
+  await expect.poll(() => done.disabled).toBe(true);
+  const back = pickerCancel(editor);
+  expect(back.getAttribute("aria-label")).toBe("Back");
+  await userEvent.click(back);
+  const warning = unsavedQuestion(el);
+  await expect.poll(() => warning.open).toBe(true);
+  emit(warning, "wt-unsaved-choice", { decision: "keep" });
+  await expect.poll(() => warning.open).toBe(false);
+  expect(lineNoteBox(editor).value).toBe("No onions");
+  await userEvent.click(back);
+  await expect.poll(() => warning.open).toBe(true);
+  emit(warning, "wt-unsaved-choice", { decision: "discard" });
+  await expect.poll(() => picker(order)).toBeNull();
+  expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
+  expect(draft(el).lines[0]!.note).toBeUndefined();
+});
+
 describe("till-app: Back on a phone's order while a dish's Options is open", () => {
-  it("closes Options, then the dish sheet, then returns to the menu", async () => {
+  it("closes Options to the order, then returns to the menu", async () => {
     const { el, order, base } = await optionsOnPhone();
 
     await pressBack(el);
 
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    await backFromDishSheet(el, order, base);
+    await expectClosedOptions(order, base);
     await backReachesTheMenu(el, order);
+  });
+
+  it.each(["Done", "Remove"])("Back after %s reaches a working menu", async (action) => {
+    const { el, order, base } = await optionsOnPhone();
+    const selector = action === "Done" ? ".confirm" : "[data-remove-draft]";
+    await userEvent.click(picker(order)!.shadowRoot!.querySelector<HTMLElement>(selector)!);
+    await expectClosedOptions(order, base);
+    await pressBack(el);
+    await expect.poll(() => shownView(order)).toBe("menu");
+    expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
+    await tapDish(el, "Flan");
+    expect(draft(el).lines.map((line) => line.product.name)).toEqual(
+      action === "Done" ? ["Steak", "Flan"] : ["Flan"],
+    );
   });
 
   it("asks before dropping a changed note, keeps it when the person stays, and on Discard drops it with Options and stays on the order", async () => {
@@ -255,7 +302,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    await backFromDishSheet(el, order, base);
+    await expectClosedOptions(order, base);
     expect(draft(el).lines.map((line) => line.note ?? null)).toEqual([null]);
     await backReachesTheMenu(el, order);
   });
@@ -280,7 +327,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     await expect.poll(() => warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => openDialogs(document)).toEqual([]);
-    await backFromDishSheet(el, order, base);
+    await expectClosedOptions(order, base);
     await backReachesTheMenu(el, order);
   });
 
@@ -327,7 +374,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Steak"]);
   });
 
-  it("keeps the order and menu entries when Back overtakes Discard above a dish sheet", async () => {
+  it("returns to a working menu when Back overtakes Discard from Options", async () => {
     const { el, order, base } = await optionsOnPhone();
     await userEvent.fill(lineNoteBox(picker(order)!), "No onions");
     await flush(el);
@@ -344,18 +391,12 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     onTestFinished(() => held.mockRestore());
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await expect.poll(() => removal).toBeDefined();
-    expect(openDialogs(document)).toEqual([]);
-    await expect.poll(openPopovers).toHaveLength(1);
+    expect([...openDialogs(document), ...openPopovers()]).toEqual([]);
 
     await pressBack(el);
-    await expectWindowSteps(1, base);
-    await pressBack(el, removal!);
-
-    await expectWindowSteps(0, base);
-    await expectOnOrder(order);
-    await expect.poll(openPopovers).toEqual([]);
+    await expectClosedOptions(order, base);
     expect(draft(el).lines.map((line) => line.note ?? null)).toEqual([null]);
-    await backReachesTheMenu(el, order);
+    await backReachesTheMenu(el, order, removal!);
     expect(guard().position.index).toBe(base - 1);
   });
 });

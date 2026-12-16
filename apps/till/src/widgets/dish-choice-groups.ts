@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { menuSheetHeadingStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentContentLanguages, formatDecimalInput, visuallyHiddenStyles } from "@waitron/ui";
@@ -23,12 +24,12 @@ export const dishChoiceGroupStyles = css`
     justify-content: space-between;
     align-items: baseline;
     gap: var(--wt-space-2);
-    padding: var(--wt-space-4) var(--wt-space-4) var(--wt-space-2);
+    padding: var(--wt-space-4) var(--dish-options-text-inset, var(--wt-space-4)) var(--wt-space-2);
   }
 
   .choice-heading-name {
-    font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
+    ${menuSheetHeadingStyles}
+    padding: 0;
   }
 
   .choice-heading-rule {
@@ -40,7 +41,7 @@ export const dishChoiceGroupStyles = css`
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--wt-space-2);
-    padding-inline: var(--wt-space-3);
+    padding-inline: var(--dish-options-inset, var(--wt-space-3));
   }
 
   /* A name wraps only at its spaces: a word is cut only when it is wider than the whole line, and

@@ -1056,12 +1056,13 @@ describe("till-modifier-picker", () => {
       return getComputedStyle(picker.shadowRoot!.querySelector<HTMLElement>(selector)!);
     }
 
-    it("sets the per-list counter apart from the item names beside it", async () => {
+    it("sets the per-list counter apart from the bold capital group name beside it", async () => {
       const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
       const counter = styleOf(picker, ".choice-heading-rule");
       const name = styleOf(picker, ".choice-heading-name");
-      expect(counter.color).not.toBe(name.color);
-      expect(parseFloat(counter.fontSize)).toBeLessThan(parseFloat(name.fontSize));
+      expect(counter.textTransform).toBe("none");
+      expect(name.textTransform).toBe("uppercase");
+      expect(Number(counter.fontWeight)).toBeLessThan(Number(name.fontWeight));
       // A paragraph with no rule of its own keeps the user agent's 1em margins, which is also the
       // only em-derived spacing this file would carry.
       expect(counter.marginTop).toBe("0px");

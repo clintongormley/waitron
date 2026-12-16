@@ -429,6 +429,31 @@ it("saves Options once for both portions in a folded group from separate splits"
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
 });
 
+it("keeps the folded count on the dish sheet and lets Options remove and restore the whole group", async () => {
+  const { el, draft } = await expandedUnits();
+  draft.addProduct(flan, "1");
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+  await userEvent.click(familyRow(el)!);
+  const basket = familyRow(el)!.closest("till-basket")!;
+  expect(basket.querySelector("wt-stepper")?.value).toBe(3);
+  await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
+  const picker = basket.renderRoot.querySelector("till-modifier-picker")!;
+  await picker.updateComplete;
+  expect(picker.renderRoot.querySelector(".dish-options-quantity")).toBeNull();
+  const remove = picker.renderRoot.querySelector<HTMLElement>("[data-remove-draft]");
+  expect(remove).not.toBeNull();
+  await userEvent.click(remove!);
+  expect(draft.lines.map((line) => line.product.name)).toEqual(["Flan"]);
+  await userEvent.click(el.renderRoot.querySelector<HTMLElement>("[data-undo]")!);
+  expect(draft.lines.map((line) => [line.product.name, line.quantity])).toEqual([
+    ["Beer", "1"],
+    ["Beer", "1"],
+    ["Beer", "1"],
+    ["Flan", "1"],
+  ]);
+});
+
 it("keeps the quantity sheet with the remaining dish when a folded group drops to one", async () => {
   const { el } = await mount();
   const draft = store(el);

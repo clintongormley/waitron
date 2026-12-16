@@ -415,6 +415,11 @@ for (const kind of ["counter", "table"] as const)
           if (screen instanceof TillCounterScreen) {
             if (strip === null) {
               const dish = lineDetail.closest("[data-draft-dish-sheet]")!;
+              const row = dish.querySelector<HTMLElement>("[data-draft-row]")!;
+              await expect.poll(() => row.matches(":focus")).toBe(true);
+              expect(row.getAttribute("aria-expanded")).toBe("false");
+              expect(dish.hasAttribute("data-open")).toBe(false);
+              await userEvent.click(row);
               await expect.poll(() => dish.hasAttribute("data-open")).toBe(true);
               await userEvent.keyboard("{Escape}");
               await expect.poll(() => dish.hasAttribute("data-open")).toBe(false);
