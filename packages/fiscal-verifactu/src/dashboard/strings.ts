@@ -1,3 +1,4 @@
+import { gl } from "./strings-gl.js";
 import { makeT, registerCatalogue, registerCodeMessages } from "@waitron/dashboard-kit";
 
 const en = {
@@ -840,6 +841,7 @@ const es: Record<AeatCertificateKey, string> = {
 export const AEAT_CERTIFICATE_STRINGS = {
   en,
   es,
+  "gl-ES": gl,
   "ca-ES": { "nav.fiscal_filing": "Enviament fiscal", "fiscal_filing.title": "Enviament fiscal" },
 };
 
@@ -849,18 +851,22 @@ export const AEAT_CERTIFICATE_CODE_MESSAGES = {
   "fiscal.certificate_changed": {
     en: "Someone else installed a certificate meanwhile. Close this window to see it.",
     es: "Otra persona ha instalado un certificado mientras tanto. Cierra esta ventana para verlo.",
+    "gl-ES": "Outra persoa instalou un certificado mentres tanto.",
   },
   "fiscal.certificate_too_large": {
     en: en["aeat_certificate.refused.too_large"],
     es: es["aeat_certificate.refused.too_large"],
+    "gl-ES": gl["aeat_certificate.refused.too_large"],
   },
   "fiscal.certificate_not_used": {
     en: en["aeat_certificate.not_filing"],
     es: es["aeat_certificate.not_filing"],
+    "gl-ES": gl["aeat_certificate.not_filing"],
   },
   "fiscal.certificate_request_invalid": {
     en: "Waitron could not read this request.",
     es: "Waitron no ha podido leer esta solicitud.",
+    "gl-ES": "Waitron non puido ler esta solicitude.",
   },
 };
 

@@ -42,6 +42,48 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.keep": "Keep working",
     "conflict_recovery.discard": "Leave and clear key",
   },
+  "gl-ES": {
+    "conflict_recovery.title": "Recuperar a identidade de facturación en conflito",
+    "conflict_recovery.inspect": "Comprobar conflito",
+    "conflict_recovery.stop": "Deter",
+    "conflict_recovery.key_required": "Introduce a chave mestra actual do local.",
+    "conflict_recovery.key_refused": "Rexeitouse a chave mestra.",
+    "conflict_recovery.failed": "Non se puido completar a solicitude. Téntao de novo.",
+    "conflict_recovery.connection_refused":
+      "A recuperación precisa unha conexión segura directa con este servidor.",
+    "conflict_recovery.not_primary":
+      "Este servidor non pode emitir facturas coa súa función actual.",
+    "conflict_recovery.no_conflict":
+      "Este servidor non ten ningún conflito activo de identidade de facturación.",
+    "conflict_recovery.explanation":
+      "Detívose a emisión de facturas porque a identidade de facturación deste servidor entra en conflito cunha resposta de envío ou cunha consulta á AEAT. É posible que unha copia do servidor, un servidor antigo que aínda emite facturas ou outro produto de facturación use a mesma identidade.",
+    "conflict_recovery.preserved":
+      "O cambio conserva os pedidos, os pagamentos e o historial. Os resultados dos envíos e os casos existentes non cambian. O cambio non recupera o historial que falta nin detén outro servidor.",
+    "conflict_recovery.offline": "Desconectei o servidor antigo ou a copia *",
+    "conflict_recovery.parallel": "Ninguén máis está a recuperar esta identidade *",
+    "conflict_recovery.confirm": "Falta confirmar as dúas condicións de illamento.",
+    "conflict_recovery.compare": "Comparar reloxos",
+    "conflict_recovery.switch": "Cambiar identidade",
+    "conflict_recovery.confirm_why":
+      "O servidor non puido comprobar a hora por internet. Comproba que as dúas horas sexan correctas e preme «Confirmar a hora».",
+    "conflict_recovery.confirm_time": "Confirmar a hora",
+    "conflict_recovery.clock_disagrees": "As horas dos reloxos non coinciden.",
+    "conflict_recovery.clock_missing": "Un segundo reloxo non confirmou a hora do servidor.",
+    "conflict_recovery.complete": "Cambiouse a identidade. Novas series de facturación",
+    "conflict_recovery.uncertain":
+      "Non se confirmou o resultado do cambio. «Deter» non pode desfacer un cambio xa aplicado.",
+    "conflict_recovery.restart":
+      "Non se pode continuar con este intento. A emisión de facturas segue detida ata que se confirme o cambio de identidade.",
+    "conflict_recovery.again": "Comezar outro intento",
+    "conflict_recovery.limited": "Hai demasiadas solicitudes de recuperación en curso ou recentes.",
+    "conflict_recovery.wait":
+      "Á espera dun minuto dispoñible. Faltan {seconds} segundos. O servidor compróbao cada cinco segundos. Cando remate a espera, volve comparar os reloxos. O cambio sempre precisa a túa confirmación.",
+    "conflict_recovery.leave_title": "Saír da recuperación?",
+    "conflict_recovery.leave_message":
+      "Ao saír bórranse a chave mestra e as túas confirmacións. Non se desfai un cambio de identidade xa aplicado. Podes volver abrir a recuperación para comprobar o resultado.",
+    "conflict_recovery.keep": "Seguir traballando",
+    "conflict_recovery.discard": "Saír e borrar a chave",
+  },
   es: {
     "conflict_recovery.title": "Recuperar una identidad de facturación en conflicto",
     "conflict_recovery.inspect": "Consultar conflicto",

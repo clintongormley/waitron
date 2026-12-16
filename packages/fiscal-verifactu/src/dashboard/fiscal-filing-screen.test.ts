@@ -2316,3 +2316,9 @@ it("offers localized remembered column choices for waitron.fiscal-filing.cases.t
     setLocale("en");
   }
 });
+
+it("names the Galician filing screen as in the rejection alert", async () => {
+  setLocale("gl-ES");
+  const { screen } = await mount(vi.fn(async () => overview()));
+  expect(flat(screen.shadowRoot!.querySelector("h1"))).toBe("Envío á AEAT");
+});

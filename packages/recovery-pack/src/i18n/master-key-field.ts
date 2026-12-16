@@ -50,7 +50,7 @@ const catalan: MasterKeyFieldWords = {
 };
 
 export const MASTER_KEY_FIELD_WORDS: Record<
-  PackLocale | "ca-ES" | "ca-ES-valencia",
+  PackLocale | "gl-ES" | "ca-ES" | "ca-ES-valencia",
   MasterKeyFieldWords
 > = {
   en: {
@@ -104,6 +104,32 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     cameraFailed: "La cámara no está disponible.",
     camera: "Cámara",
     stopScan: "Dejar de escanear",
+  },
+  "gl-ES": {
+    label: "Chave mestra",
+    button: "Escoller o PDF do paquete de recuperación",
+    visibility: {
+      show: "Amosar a chave",
+      hide: "Agochar a chave",
+      shown: "Chave visible",
+      hidden: "Chave oculta",
+    },
+    loaded: "Chave cargada",
+    notPack: "Este PDF non é un paquete de recuperación.",
+    damaged: "O PDF do paquete de recuperación está danado.",
+    damagedNoScan: "O PDF do paquete de recuperación está danado.",
+    notWhole: "A chave mestra está incompleta.",
+    wrongKey: (keyName) => `A chave mestra é incorrecta. A chave esperada é a do ${keyName}.`,
+    elsewhere: (heldBy) =>
+      heldBy === null
+        ? "Este paquete de recuperación non contén a chave mestra."
+        : `Este paquete de recuperación non contén a chave mestra. Está no paquete de recuperación ${heldBy}.`,
+    scan: "Escanear o paquete de recuperación",
+    scanning: "Pon o código QR da chave mestra diante da cámara.",
+    notKeyCode: "Ese non é o código QR da chave mestra.",
+    cameraFailed: "A cámara non está dispoñible.",
+    camera: "Cámara",
+    stopScan: "Deixar de escanear",
   },
   "ca-ES": catalan,
   "ca-ES-valencia": {

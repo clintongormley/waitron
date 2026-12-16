@@ -226,7 +226,10 @@ interface DashboardContributionBase {
   searchDestinations?: readonly (DashboardSearchDestination | DashboardSettingSearchDestination)[];
   publicPages?: readonly {
     path: string;
-    create(ctx: { request: DashboardRequest; locale: "en" | "es" }): DashboardScreenHandle;
+    create(ctx: {
+      request: DashboardRequest;
+      locale: "en" | "es" | "gl-ES";
+    }): DashboardScreenHandle;
   }[];
 }
 
