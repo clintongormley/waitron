@@ -81,6 +81,14 @@ export const tillLockPhoneStyles = css`
       );
     }
 
+    .chooser-screen:not([data-paired-till]) {
+      max-width: none;
+    }
+
+    .roster.names {
+      margin-inline: calc(-1 * var(--wt-space-4));
+    }
+
     /* The page pads a phone less than the till keeps its text from the edge. */
     .language-corner,
     .screen {
@@ -111,8 +119,8 @@ export const tillLockActionStyles = css`
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    .actions .submit {
-      flex: none;
+    .actions wt-button::part(button) {
+      padding-inline: var(--wt-space-2);
     }
   }
 

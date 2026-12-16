@@ -12,7 +12,18 @@ export const data = (text: string) => JSON.parse(text.split("```json\n")[1]!.spl
 export async function openStrip(app: TillApp) {
   const report = reportOf(app);
   expect(report).not.toBeNull();
-  await userEvent.click(report.shadowRoot!.querySelector<WtButton>("[data-report-problem]")!);
+  const lock = app.shadowRoot!.querySelector("till-lock-screen");
+  if (lock) {
+    await lock.updateComplete;
+    const cancel = lock.shadowRoot!.querySelector<WtButton>(".cancel");
+    if (cancel) await userEvent.click(cancel);
+    const menu = lock.shadowRoot!.querySelector("wt-row-actions")!;
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-report-problem]")!);
+  } else {
+    await userEvent.click(report.shadowRoot!.querySelector<WtButton>("[data-report-problem]")!);
+  }
   await expect.poll(() => dialogOf(app).open).toBe(true);
   return dialogOf(app);
 }

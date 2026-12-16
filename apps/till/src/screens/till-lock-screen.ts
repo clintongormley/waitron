@@ -34,6 +34,7 @@ import { chooserStyles } from "../widgets/chooser-styles.js";
 import { emailCodeDotsStyles } from "../widgets/till-email-code-dots.js";
 import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
+import { signInMenu } from "../widgets/till-shell-menus.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
 import "../widgets/main-server-strip.js";
@@ -580,15 +581,20 @@ export class TillLockScreen extends LitElement {
       : nothing;
     const list = !this.#kitchen() && this.selected === undefined;
     return html`
-      <div class="language-corner">
-        <till-about-button></till-about-button>
-        ${themeChooser()}
-        <wt-language-chooser
-          active=${currentLocale()}
-          .loadLocales=${() => this.api.getLocales().then((r) => r.locales)}
-        ></wt-language-chooser>
-        ${pinScreen ? this.modeBadge : nothing}
-      </div>
+      ${
+        this.#kitchen()
+          ? html`<div class="language-corner">
+              <till-about-button></till-about-button>
+              ${themeChooser()}
+              <wt-language-chooser
+                active=${currentLocale()}
+                .loadLocales=${() => this.api.getLocales().then((r) => r.locales)}
+              ></wt-language-chooser>
+            </div>`
+          : pinScreen
+            ? this.modeBadge
+            : nothing
+      }
       <div
         class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}
         ?data-paired-till=${list && this.deviceId !== undefined}
@@ -609,7 +615,7 @@ export class TillLockScreen extends LitElement {
         }
         ${pinScreen ? nothing : this.#renderNotices()}
         ${
-          this.canChooseDevice
+          this.canChooseDevice && !list
             ? html`<div class="switch-place">
                 <wt-button
                   data-switch-device
@@ -761,7 +767,11 @@ export class TillLockScreen extends LitElement {
   #renderList(notice: TemplateResult | typeof nothing) {
     const pinFeedback = this.pinFeedback || (this.changedOwnPinFor && "visit.pin_changed");
     return html`
-      ${this.#renderHeading("login.pick_operator")} ${notice}
+      <header class="names-bar">
+        ${this.#renderHeading("login.pick_operator")}
+        ${signInMenu(this, this.api, this.canChooseDevice ? () => this.#switchDevice() : undefined)}
+      </header>
+      ${notice}
       ${pinFeedback ? html`<p class="status pin-changed" role="status">${t(pinFeedback)}</p>` : nothing}
       ${this.#renderRoster()}
       ${this.deviceId !== undefined && this.staff !== undefined ? someoneElseButton(() => void this.#findYourself()) : nothing}
@@ -779,7 +789,22 @@ export class TillLockScreen extends LitElement {
           </p>`
         : html`<p class="status">${t("login.no_staff")}</p>`;
     }
-    return operatorRoster(this.staff, (person) => this.#select(person));
+    if (this.deviceId !== undefined)
+      return operatorRoster(this.staff, (person) => this.#select(person));
+    return html`<div class="roster names">
+      ${this.staff.map(
+        (person) =>
+          html`<wt-menu-row
+            class="operator-button"
+            action
+            divider
+            chevron
+            data-person=${person.personId}
+            label=${person.displayName}
+            @click=${() => this.#select(person)}
+          ></wt-menu-row>`,
+      )}
+    </div>`;
   }
 
   #button(selector: string): HTMLElement | null {

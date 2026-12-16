@@ -1905,9 +1905,11 @@ describe("till-app session activity", () => {
     { logo: false, scale: 100 },
     { logo: true, scale: 100 },
     { logo: true, scale: 130 },
+    { logo: true, scale: 100, height: 625 },
+    { logo: true, scale: 130, height: 600 },
   ])(
-    "keeps the phone PIN keys still through notices, a wrong PIN and the wait, and takes a refusal's room from above Log in, which on a sign-in already past its area moves at most the line down and never up (logo $logo, text $scale%)",
-    async ({ logo, scale }) => {
+    "keeps the phone PIN keys still through notices, a wrong PIN and the wait, and takes a refusal's room from above Log in, which on a sign-in already past its area moves at most the line down and never up (logo $logo, text $scale%, height $height)",
+    async ({ logo, scale, height = 735 }) => {
       let refuse!: (reason: unknown) => void;
       const response = new Promise<never>((_resolve, reject) => {
         refuse = reject;
@@ -1928,7 +1930,7 @@ describe("till-app session activity", () => {
       let font: FontFace | undefined;
       try {
         applyTokens(document.documentElement);
-        await pageAt(363, 735, scale);
+        await pageAt(363, height, scale);
         font = await loadPhoneFont();
         const { el, host } = await mountApp({
           login,
@@ -1964,7 +1966,7 @@ describe("till-app session activity", () => {
         const overflowsAtRest =
           pinScreen.lastElementChild!.getBoundingClientRect().bottom >
           pinScreen.getBoundingClientRect().bottom;
-        expect(overflowsAtRest).toBe(logo);
+        expect(overflowsAtRest).toBe(height < 735);
         const fitsStatus = (element = status) => {
           const line = element.getBoundingClientRect();
           for (const rect of textRects(element)) {
@@ -2004,7 +2006,7 @@ describe("till-app session activity", () => {
         await flush(el);
         const refusal = root.querySelector(".form-message")!;
         expect(refusal.textContent).toContain(codeMessage("storage.disk_full"));
-        if (logo) {
+        if (overflowsAtRest) {
           expect(submit.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(restingLogIn - 0.5);
           expect(submit.getBoundingClientRect().bottom).toBeLessThanOrEqual(
             restingLogIn + refusal.getBoundingClientRect().height,
@@ -3802,7 +3804,9 @@ describe("till-app shell navigation", () => {
 
 /** The bottom edges of the till and the screen it shows, and the box of that screen's language button. */
 function edgesOf(el: TillApp, screen: Element) {
-  const chooser = screen.shadowRoot!.querySelector("wt-language-chooser")!;
+  const chooser = screen.shadowRoot!.querySelector(
+    screen.matches("till-lock-screen") ? "wt-row-actions" : "wt-language-chooser",
+  )!;
   return {
     app: el.getBoundingClientRect().bottom,
     screen: screen.getBoundingClientRect().bottom,
@@ -3902,7 +3906,7 @@ describe("till-app fits the page it is given", () => {
     }
   });
 
-  it("keeps the lock screen's language button on the page", async () => {
+  it("keeps the lock screen's menu button on the page", async () => {
     const { el, host } = await mountApp();
     host.style.height = `${PAGE_HEIGHT}px`;
     await flush(el);
@@ -3915,7 +3919,7 @@ describe("till-app fits the page it is given", () => {
     expectChooserOnPage(edges.chooser, pageBox);
   });
 
-  it("keeps the lock screen's language button on the unscrolled screen while its staff list runs past the bottom", async () => {
+  it("keeps the lock screen's menu button on the unscrolled screen while its staff list runs past the bottom", async () => {
     const width = window.innerWidth;
     const height = window.innerHeight;
     const style = document.createElement("style");

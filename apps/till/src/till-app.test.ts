@@ -15886,10 +15886,10 @@ describe("till-app", () => {
         lock(el)!.shadowRoot!.querySelector("wt-language-chooser")!.getAttribute("active"),
       ).toBe("en-GB");
       const chooser = lock(el)!.shadowRoot!.querySelector("wt-language-chooser")!;
-      chooser.shadowRoot!.querySelector<HTMLElement>('[data-test="lang-trigger"]')!.click();
-      await vi.waitFor(() =>
-        expect(chooser.shadowRoot!.querySelector('[data-test="lang-es-ES"]')).not.toBeNull(),
+      await userEvent.click(
+        chooser.closest("wt-row-actions")!.shadowRoot!.querySelector("button")!,
       );
+      await expect.element(page.getByRole("radio", { name: "Español" })).toBeVisible();
     });
 
     it("shows the browser language on the unenrolled device setup screen", async () => {
@@ -16263,7 +16263,11 @@ describe("till-app", () => {
     it("a pick from the lock screen's chooser switches the language without saving it", async () => {
       const { el } = await mountApp();
       await flush(el);
-      await pickLanguage(lock(el)!.shadowRoot!.querySelector("wt-language-chooser")!, "en-GB");
+      const chooser = lock(el)!.shadowRoot!.querySelector("wt-language-chooser")!;
+      await userEvent.click(
+        chooser.closest("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+      );
+      await pickLanguage(chooser, "en-GB");
       await flush(el);
       expect(currentLocale()).toBe("en-GB");
       expect(currentApi.putLocale).not.toHaveBeenCalled();
@@ -16930,11 +16934,11 @@ it("leaves login and pairing actions clear of the language chooser on a narrow s
     });
     await flush(el);
     const screen = el.shadowRoot!.querySelector("till-lock-screen")!;
-    const chooser = screen.shadowRoot!.querySelector("wt-language-chooser")!;
+    const chooser = screen.shadowRoot!.querySelector("wt-row-actions")!;
     window.scrollTo(0, document.documentElement.scrollHeight);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const trigger = chooser
-      .shadowRoot!.querySelector<HTMLElement>('[data-test="lang-trigger"]')!
+      .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!
       .getBoundingClientRect();
     expect(trigger.right).toBeLessThanOrEqual(window.innerWidth);
     el.remove();

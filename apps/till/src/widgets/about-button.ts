@@ -1,5 +1,5 @@
-import { LitElement, css, html } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { LegalAbout } from "@waitron/shared";
 import { t } from "../i18n/t.js";
@@ -18,11 +18,17 @@ export class TillAboutButton extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      :host([external-trigger]) {
+        display: contents;
+      }
       :host {
         display: inline-flex;
       }
     `,
   ];
+
+  @property({ type: Boolean, attribute: "external-trigger", reflect: true }) externalTrigger =
+    false;
 
   @state() private href = "";
   /** The release, `null` until it is read or when the read fails. */
@@ -30,7 +36,7 @@ export class TillAboutButton extends LitElement {
   /** Counts each opening and closing, so a late version read heads only the sheet it was for. */
   #showings = 0;
 
-  #open(): void {
+  open(): void {
     const showing = ++this.#showings;
     this.href = "/legal/declaration";
     this.about = null;
@@ -46,13 +52,17 @@ export class TillAboutButton extends LitElement {
   }
 
   override render() {
-    return html`<wt-button
-        class="about"
-        variant="ghost"
-        aria-label=${t("about.title")}
-        @click=${() => this.#open()}
-        ><span aria-hidden="true">ⓘ</span></wt-button
-      >
+    return html`${
+        this.externalTrigger
+          ? nothing
+          : html`<wt-button
+              class="about"
+              variant="ghost"
+              aria-label=${t("about.title")}
+              @click=${() => this.open()}
+              ><span aria-hidden="true">ⓘ</span></wt-button
+            >`
+      }
       <till-guide-sheet
         .href=${this.href}
         .heading=${this.href === "" ? "" : aboutHeading(this.about)}

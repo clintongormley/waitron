@@ -2023,8 +2023,8 @@ Su columna **Pendiente (EUR)** es lo que quedaba por pagar al cerrar la cuenta.
 ## Practicar con distintos dispositivos en Demostración {#demo-devices}
 
 En un navegador sin emparejar, abre la caja y pulsa **Usar este dispositivo** junto al dispositivo
-que quieras. Si el navegador ya está emparejado, se abre con ese dispositivo. Para cambiarlo, pulsa
-**Elegir otro dispositivo** en la pantalla de acceso. Una pantalla de cocina ofrece la misma opción
+que quieras. Si el navegador ya está emparejado, se abre con ese dispositivo. Para cambiarlo, abre
+**Más** (☰) en la pantalla donde eliges tu nombre y pulsa **Elegir otro dispositivo**. Una pantalla de cocina ofrece la misma opción
 en la parte superior de la pantalla.
 
 Elige dispositivos distintos en cada pestaña para iniciar y cerrar sesión por separado. Las

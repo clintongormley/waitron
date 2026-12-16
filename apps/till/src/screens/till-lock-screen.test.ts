@@ -1,3 +1,4 @@
+import "../till-app-icons.js";
 import { PERSON_HEADER } from "@waitron/shared";
 import type { WtWaitronLockup } from "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -9,7 +10,6 @@ import {
   THEME_STORAGE_KEY,
   VENUE_THEME_STORAGE_KEY,
   type WtPoweredBy,
-  type WtThemeChooser,
   type WtVenueLogo,
 } from "@waitron/ui";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
@@ -22,7 +22,6 @@ import {
   blurAll,
   pageAt,
   resetPage,
-  expectChooserFaces,
   cleanupWidgets,
   mountWidget,
   textFieldsIn,
@@ -58,7 +57,6 @@ function stubApi(
   return {
     listStaff: vi.fn().mockResolvedValue([ana, ben]),
     login: vi.fn().mockResolvedValue({ personId: "p1", permissions: [], locale: null }),
-    // The language chooser rendered in the roster view fetches this only when the operator opens it.
     getLocales: vi.fn().mockResolvedValue({
       locales: [
         { code: "es-ES", label: "Español" },
@@ -94,8 +92,10 @@ async function type(el: TillLockScreen, keys: string): Promise<void> {
 }
 
 const query = (el: TillLockScreen, selector: string) => el.shadowRoot!.querySelector(selector);
-const click = (el: TillLockScreen, selector: string) =>
-  el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+const click = (el: TillLockScreen, selector: string) => {
+  const target = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+  (target.matches("wt-menu-row") ? target.shadowRoot!.querySelector("button")! : target).click();
+};
 
 const visitDone = (el: TillLockScreen) =>
   query(el, "till-account-visit")?.shadowRoot?.querySelector<HTMLElement>("[data-visit-done]") ??
@@ -895,7 +895,7 @@ describe("till-lock-screen", () => {
     await flush(el);
     answer([ana]);
     await flush(el);
-    expect(query(el, '[data-person="p2"]')?.textContent).toContain("Ben");
+    await expect.element(page.getByRole("button", { name: "Ben" })).toBeVisible();
     live.connection.stop();
   });
 
@@ -934,7 +934,7 @@ describe("till-lock-screen", () => {
     expect(listStaff).toHaveBeenCalledOnce();
     answer([ana, ben]);
     await flush(el);
-    expect(query(el, '[data-person="p2"]')?.textContent).toContain("Ben");
+    await expect.element(page.getByRole("button", { name: "Ben" })).toBeVisible();
     live.connection.stop();
   });
 
@@ -949,7 +949,7 @@ describe("till-lock-screen", () => {
     listStaff.mockRejectedValueOnce({ code: "connection.failed" });
     live.change("person_staff_roles");
     await flush(el);
-    expect(query(el, '[data-person="p2"]')?.textContent).toContain("Ben");
+    await expect.element(page.getByRole("button", { name: "Ben" })).toBeVisible();
     expect(query(el, '[role="alert"]')).toBeNull();
     live.connection.stop();
   });
@@ -979,7 +979,7 @@ describe("till-lock-screen", () => {
         theme,
       );
       await flush(el);
-      click(el, 'wt-button.operator-button[data-person="p1"]');
+      click(el, '.operator-button[data-person="p1"]');
       await el.updateComplete;
       await type(el, "012345");
       const top = () => query(el, "till-numeric-pad")!.getBoundingClientRect().top;
@@ -1078,15 +1078,20 @@ describe("till-lock-screen", () => {
     expect(status?.textContent?.trim()).toBeTruthy();
   });
 
-  it("renders each staff member from listStaff() as a wt-button under the pick heading", async () => {
+  it("shows unpaired staff as full-width rows under the pick heading", async () => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
     const api = stubApi();
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(t("login.pick_operator"));
-    const buttons = el.shadowRoot!.querySelectorAll("wt-button.operator-button");
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0]!.textContent).toContain("Ana");
-    expect(buttons[1]!.textContent).toContain("Ben");
+    const rows = el.shadowRoot!.querySelectorAll("wt-menu-row[data-person]");
+    expect(rows).toHaveLength(2);
+    expect(Array.from(rows, (row) => row.getAttribute("label"))).toEqual(["Ana", "Ben"]);
+    expect(rows[0]!.getBoundingClientRect().width).toBeCloseTo(390, 0);
+    expect(getComputedStyle(rows[0]!.shadowRoot!.querySelector("button")!).fontSize).toBe("14px");
+    await page.getByRole("button", { name: "Ben" }).click();
+    expect(query(el, ".pin-heading")!.textContent).toBe("Ben");
   });
 
   it("shows the device name as the heading when one is supplied", async () => {
@@ -1104,7 +1109,7 @@ describe("till-lock-screen", () => {
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(t("login.no_staff"));
-    expect(el.shadowRoot!.querySelectorAll("wt-button.operator-button")).toHaveLength(0);
+    expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(0);
   });
 
   it("shows a load-failed message when listStaff() rejects", async () => {
@@ -1142,7 +1147,7 @@ describe("till-lock-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     expect(query(el, "h1.pin-heading")!.textContent).toContain("Ana");
     expect(query(el, "till-numeric-pad")).not.toBeNull();
@@ -1168,7 +1173,7 @@ describe("till-lock-screen", () => {
     });
     await flush(el);
     expect(query(el, "till-numeric-pad")).toBeNull();
-    expect(el.shadowRoot!.querySelectorAll("wt-button.operator-button")).toHaveLength(2);
+    expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(2);
   });
 
   it("ignores the remembered operator when the localStorage read throws (private window)", async () => {
@@ -1182,7 +1187,7 @@ describe("till-lock-screen", () => {
       });
       await flush(el);
       expect(query(el, "till-numeric-pad")).toBeNull();
-      expect(el.shadowRoot!.querySelectorAll("wt-button.operator-button")).toHaveLength(2);
+      expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(2);
     } finally {
       spy.mockRestore();
     }
@@ -1201,7 +1206,7 @@ describe("till-lock-screen", () => {
       await flush(el);
       const loggedIn = vi.fn();
       el.addEventListener("logged-in", () => loggedIn());
-      click(el, 'wt-button.operator-button[data-person="p1"]');
+      click(el, '.operator-button[data-person="p1"]');
       await el.updateComplete;
       await type(el, "1234");
       click(el, ".submit");
@@ -1220,7 +1225,7 @@ describe("till-lock-screen", () => {
       api: stubApi({ login }),
     });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1235,7 +1240,7 @@ describe("till-lock-screen", () => {
     });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "12");
     expect(query(el, ".cancel")!.textContent?.trim()).toBe("Not Ana $&?");
@@ -1243,7 +1248,7 @@ describe("till-lock-screen", () => {
     await el.updateComplete;
     expect(query(el, "till-numeric-pad")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("login.pick_operator"));
-    expect(el.shadowRoot!.querySelectorAll("wt-button.operator-button")).toHaveLength(2);
+    expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(2);
   });
 
   it("logs in with (personId, pin) and emits logged-in with the confirmed personId, name + permissions", async () => {
@@ -1253,7 +1258,7 @@ describe("till-lock-screen", () => {
     await flush(el);
     const spy = vi.fn();
     el.addEventListener("logged-in", (e) => spy((e as CustomEvent).detail));
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1277,7 +1282,7 @@ describe("till-lock-screen", () => {
     await flush(el);
     const spy = vi.fn();
     el.addEventListener("logged-in", (e) => spy((e as CustomEvent).detail));
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1297,7 +1302,7 @@ describe("till-lock-screen", () => {
     const status = () => query(el, '.pin-line [role="status"]')?.textContent?.trim();
     const submit = () =>
       query(el, "wt-button.submit") as HTMLElement & { disabled: boolean; loading: boolean };
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     expect(status()).toBe(t("login.enter_pin"));
@@ -1320,7 +1325,7 @@ describe("till-lock-screen", () => {
     expect(status()).toBe(t("login.signing_in"));
     click(el, "wt-button.cancel");
     await el.updateComplete;
-    click(el, 'wt-button.operator-button[data-person="p2"]');
+    click(el, '.operator-button[data-person="p2"]');
     await el.updateComplete;
     expect(status()).toBe(t("login.enter_pin"));
   });
@@ -1332,7 +1337,7 @@ describe("till-lock-screen", () => {
       deviceId: "dev1",
     });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1347,7 +1352,7 @@ describe("till-lock-screen", () => {
     await flush(el);
     const spy = vi.fn();
     el.addEventListener("logged-in", (e) => spy((e as CustomEvent).detail));
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1361,115 +1366,53 @@ describe("till-lock-screen", () => {
     });
   });
 
-  it("renders the language chooser in the roster view", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("wt-language-chooser")).not.toBeNull();
-  });
+  it.each([undefined, "paired"])(
+    "opens one settings menu beside the names heading (%s)",
+    async (deviceId) => {
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+        api: stubApi(),
+        deviceId,
+      });
+      await flush(el);
+      const menu = query(el, "wt-row-actions")!;
+      expect(query(el, ".language-corner")).toBeNull();
+      const heading = query(el, "h1")!.getBoundingClientRect();
+      expect(
+        menu.querySelector('wt-icon[slot="trigger"]')?.shadowRoot?.querySelector("path"),
+      ).toBeTruthy();
+      const trigger = menu.getBoundingClientRect();
+      expect(trigger.left).toBeGreaterThanOrEqual(heading.right);
+      expect(trigger.top + trigger.height / 2).toBeCloseTo(heading.top + heading.height / 2, 0);
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await expect.element(page.getByRole("radio", { name: "English" })).toBeVisible();
+      await expect.element(page.getByRole("radio", { name: "Dark" })).toBeVisible();
+      await expect.element(page.getByRole("button", { name: t("about.title") })).toBeVisible();
+      expect(menu.querySelector("[data-switch-device]")).toBeNull();
+      await page.getByRole("button", { name: t("about.title") }).click();
+      await expect
+        .element(page.getByRole("heading", { name: /Waitron/ }), { timeout: 2000 })
+        .toBeVisible();
+    },
+  );
 
-  it("puts the language chooser at the top right, after the theme chooser, above the sign-in content", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
-    await flush(el);
-    const chooser = el.shadowRoot!.querySelector("wt-language-chooser")!;
-    const own = chooser.getBoundingClientRect();
-    const screen = el.getBoundingClientRect();
-    const content = el.shadowRoot!.querySelector(".screen")!.getBoundingClientRect();
-    expect(own.bottom).toBeLessThanOrEqual(content.top);
-    expect(own.top - screen.top).toBeLessThanOrEqual(32);
-    expect(screen.right - own.right).toBeLessThanOrEqual(32);
-    expect(own.left).toBeGreaterThan(screen.left + screen.width / 2);
-  });
-
-  it("shows the theme chooser just before the language chooser, at the top right", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
-    await flush(el);
-    const theme = el.shadowRoot!.querySelector<HTMLElement>("[data-test=theme-chooser]")!;
-    const language = el.shadowRoot!.querySelector("wt-language-chooser")!;
-    const corner = el.shadowRoot!.querySelector(".language-corner")!;
-    expect(theme.parentElement).toBe(corner);
-    expect(theme.nextElementSibling).toBe(language);
-    expect(
-      Math.abs(corner.getBoundingClientRect().right - language.getBoundingClientRect().right),
-    ).toBeLessThanOrEqual(1);
-    expect(theme.getBoundingClientRect().right).toBeLessThanOrEqual(
-      language.getBoundingClientRect().left,
-    );
-    const space1 = parseFloat(getComputedStyle(corner).getPropertyValue("--wt-space-1"));
-    expect(space1).toBe(4);
-    const own = theme.getBoundingClientRect();
-    const next = language.getBoundingClientRect();
-    expect(Math.abs(next.left - own.right - space1)).toBeLessThanOrEqual(1);
-    expect(Math.abs(own.top + own.height / 2 - (next.top + next.height / 2))).toBeLessThanOrEqual(
-      1,
-    );
-  });
-
-  it("the corner has the ⓘ, first", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
-    await flush(el);
-    const corner = el.shadowRoot!.querySelector(".language-corner")!;
-    const about = corner.firstElementChild as HTMLElement & { updateComplete: Promise<unknown> };
-    expect(about.localName).toBe("till-about-button");
-    await about.updateComplete;
-    const info = about.shadowRoot!.querySelector("wt-button.about")!;
-    expect(info.getAttribute("aria-label")).toBe(t("about.title"));
-  });
-
-  it("labels the theme chooser in Spanish", async () => {
+  it("labels the theme choices in Spanish and follows the selected theme", async () => {
     const before = currentLocale();
     setLocale("es-ES");
     try {
       const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
       await flush(el);
-      const chooser = el.shadowRoot!.querySelector<
-        HTMLElement & { updateComplete: Promise<unknown> }
-      >("[data-test=theme-chooser]")!;
-      await chooser.updateComplete;
-      const trigger = chooser.shadowRoot!.querySelector<HTMLElement>("[data-test=theme-trigger]")!;
-      await expect
-        .element(page.elementLocator(trigger.shadowRoot!.querySelector("button")!))
-        .toHaveAccessibleName("Tema: Según el dispositivo");
-    } finally {
-      setLocale(before);
-    }
-  });
-
-  it("redraws its theme chooser when the theme choice changes", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
-    await flush(el);
-    try {
+      await userEvent.click(query(el, "wt-row-actions")!.shadowRoot!.querySelector("button")!);
+      await expect.element(page.getByRole("radiogroup", { name: "Tema" })).toBeVisible();
       chooseTheme("dark");
       await el.updateComplete;
-      expect(
-        el.shadowRoot!.querySelector<WtThemeChooser>("[data-test=theme-chooser]")!.active,
-      ).toBe("dark");
+      await expect
+        .element(page.getByRole("radio", { name: t("theme.dark") }))
+        .toHaveAttribute("aria-checked", "true");
     } finally {
       chooseTheme("device");
       localStorage.removeItem(THEME_STORAGE_KEY);
+      setLocale(before);
     }
-  });
-
-  it("shows the language's full name at 1280 wide and its short code at 390, always named in full", async () => {
-    setLocale("es-ES");
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
-    await flush(el);
-    await expectChooserFaces(el.shadowRoot!.querySelector("wt-language-chooser")!, {
-      wide: { shown: ["Español"], name: "Español" },
-      phone: { shown: ["ES"], name: "ES Español" },
-    });
-  });
-
-  it("keeps the language chooser above the sign-in content", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-      api: stubApi(),
-      serverWaiting: true,
-    });
-    await flush(el);
-    const chooser = el.shadowRoot!.querySelector("wt-language-chooser")!;
-    const content = el.shadowRoot!.querySelector(".screen")!;
-    expect(chooser.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      content.getBoundingClientRect().top,
-    );
   });
 
   it("updates its chooser when the till locale changes while sign-in stays open", async () => {
@@ -1506,12 +1449,8 @@ describe("till-lock-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    const chooser = el.shadowRoot!.querySelector("wt-language-chooser")!;
-    chooser.shadowRoot!.querySelector<HTMLElement>('[data-test="lang-trigger"]')!.click();
-    await vi.waitFor(() => {
-      const menu = chooser.shadowRoot!.querySelector('[role="menu"]');
-      expect(menu?.textContent).toContain("English");
-    });
+    await userEvent.click(query(el, "wt-row-actions")!.shadowRoot!.querySelector("button")!);
+    await expect.element(page.getByRole("radio", { name: "English" })).toBeVisible();
     expect(api.getLocales).toHaveBeenCalledTimes(1);
   });
 
@@ -1528,23 +1467,25 @@ describe("till-lock-screen", () => {
     });
     await flush(el);
     const button = el.shadowRoot!.querySelector<HTMLElement>("[data-switch-device]")!;
-    expect(button.textContent).toContain(t("device.switch"));
+    expect(button.getAttribute("label")).toBe(t("device.switch"));
     let captured: CustomEvent | undefined;
     el.addEventListener("switch-device", (event) => (captured = event as CustomEvent));
-    button.click();
+    button.shadowRoot!.querySelector("button")!.click();
     expect(captured).toBeInstanceOf(CustomEvent);
     expect(captured!.detail).toBeNull();
     expect(captured!.composed).toBe(true);
     expect(captured!.bubbles).toBe(true);
   });
 
-  it("keeps the language chooser available in PIN mode", async () => {
+  it("removes the settings menu and corner buttons in PIN mode", async () => {
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
     await flush(el);
     expect(el.shadowRoot!.querySelector("wt-language-chooser")).not.toBeNull();
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-language-chooser")).not.toBeNull();
+    expect(
+      query(el, "wt-language-chooser, wt-row-actions, till-about-button, wt-theme-chooser"),
+    ).toBeNull();
   });
 
   it("round-trips a leading-zero PIN (e.g. the default 0000) to login unmangled", async () => {
@@ -1553,7 +1494,7 @@ describe("till-lock-screen", () => {
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "0000");
     click(el, ".submit");
@@ -1574,7 +1515,7 @@ describe("till-lock-screen", () => {
       await flush(el);
       const loggedIn = vi.fn();
       el.addEventListener("logged-in", loggedIn);
-      click(el, 'wt-button.operator-button[data-person="p1"]');
+      click(el, '.operator-button[data-person="p1"]');
       await el.updateComplete;
       await type(el, "1234");
       click(el, ".submit");
@@ -1600,7 +1541,7 @@ describe("till-lock-screen", () => {
     const spy = vi.fn();
     el.addEventListener("logged-in", () => spy());
     expect(query(el, "h1")?.textContent?.trim()).toBe(words?.["login.pick_operator"]);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     expect(query(el, ".pin-line")?.textContent?.trim()).toBe(words?.["login.enter_pin"]);
     await type(el, "9999");
@@ -1620,7 +1561,7 @@ describe("till-lock-screen", () => {
         api: stubApi({ login }),
       });
       await flushFake(el);
-      click(el, 'wt-button.operator-button[data-person="p1"]');
+      click(el, '.operator-button[data-person="p1"]');
       await el.updateComplete;
       await type(el, "1234");
       click(el, ".submit");
@@ -1689,7 +1630,7 @@ describe("till-lock-screen", () => {
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1702,7 +1643,7 @@ describe("till-lock-screen", () => {
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1716,7 +1657,7 @@ describe("till-lock-screen", () => {
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1729,7 +1670,7 @@ describe("till-lock-screen", () => {
     const api = stubApi({ login });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     expect(query(el, ".submit")!.hasAttribute("disabled")).toBe(true);
     click(el, ".submit");
@@ -1777,7 +1718,7 @@ describe("till-lock-screen", () => {
     await flush(el);
     const spy = vi.fn();
     el.addEventListener("logged-in", () => spy());
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit"); // login now pending
@@ -1793,7 +1734,7 @@ describe("till-lock-screen", () => {
     const api = stubApi({ login });
     const { el, host } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     click(el, ".submit");
@@ -1801,7 +1742,7 @@ describe("till-lock-screen", () => {
     host.appendChild(el);
     resolveLogin({ personId: "p1" });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await type(el, "1234");
     const submit = query(el, "wt-button.submit") as HTMLElement & {
@@ -1930,8 +1871,8 @@ describe("till-lock-screen", () => {
       setLocale("en-GB");
       const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
       await flush(el);
-      expect(query(el, ".roster")?.textContent).toContain("Ana");
-      click(el, 'wt-button.operator-button[data-person="p1"]');
+      await expect.element(page.getByRole("button", { name: "Ana" })).toBeVisible();
+      click(el, '.operator-button[data-person="p1"]');
       await el.updateComplete;
       expect(query(el, "till-numeric-pad")).not.toBeNull();
       el.salesWait = { reason, checking: false, nextCheckAt: performance.now() + 5_000 };
@@ -2359,7 +2300,7 @@ describe("the venue logo and Powered by on the sign-in", () => {
     const place = logo.parentElement!;
     expect(place.classList.contains("logo-place")).toBe(true);
     expect(screen(el).firstElementChild).toBe(place);
-    const heading = query(el, ".heading")!.getBoundingClientRect();
+    const heading = query(el, ".names-bar")!.getBoundingClientRect();
     const drawn = img.getBoundingClientRect();
     expect(img.naturalWidth).toBeGreaterThan(0);
     expect(drawn.height).toBeCloseTo(96, 0);
@@ -2391,7 +2332,7 @@ describe("the venue logo and Powered by on the sign-in", () => {
     expect(logoOf(el)).toBeNull();
     expect(query(el, ".logo-place")).toBeNull();
     expect(poweredBy(el)).toBeNull();
-    expect(screen(el).firstElementChild!.classList.contains("heading")).toBe(true);
+    expect(screen(el).firstElementChild!.classList.contains("names-bar")).toBe(true);
   });
 
   it("waiting draws an empty 96 px box and no Powered by", async () => {
@@ -2426,7 +2367,7 @@ describe("the venue logo and Powered by on the sign-in", () => {
     expect(logo.shadowRoot!.querySelector("img")).toBeNull();
     expect(logo.getBoundingClientRect().width).toBe(0);
     await flush(el);
-    const heading = query(el, ".heading")!.getBoundingClientRect();
+    const heading = query(el, ".names-bar")!.getBoundingClientRect();
     expect(Math.abs(heading.top - screen(el).getBoundingClientRect().top)).toBeLessThanOrEqual(1);
   });
 
@@ -2454,18 +2395,11 @@ describe("the venue logo and Powered by on the sign-in", () => {
     );
   }
 
-  it("Powered by comes last in .screen, after the names and Switch device, 16 px below it", async () => {
+  it("keeps Powered by 16 px below the names when Switch device moves into the menu", async () => {
     startFrom(withLogo(LIGHT));
-    const { el } = await mountWithLogo({
-      canChooseDevice: true,
-    });
-    expect(query(el, ".roster")).not.toBeNull();
-    const switchDevice = query(el, "[data-switch-device]")!;
-    expect(
-      query(el, ".roster")!.compareDocumentPosition(switchDevice) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    await expectPoweredByLast(el, switchDevice.closest(".switch-place")!);
+    const { el } = await mountWithLogo({ canChooseDevice: true });
+    expect(query(el, "wt-row-actions [data-switch-device]")).not.toBeNull();
+    await expectPoweredByLast(el, query(el, ".roster")!);
   });
 
   it("Powered by comes last after the PIN pad and Switch device", async () => {
@@ -2473,7 +2407,7 @@ describe("the venue logo and Powered by on the sign-in", () => {
     const { el } = await mountWithLogo({
       canChooseDevice: true,
     });
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     const pad = query(el, "till-numeric-pad")!;
     const switchDevice = query(el, "[data-switch-device]")!;
@@ -2521,7 +2455,7 @@ describe("typing on the sign-in PIN pad with a keyboard", () => {
   async function pinFor(api: TillApi): Promise<TillLockScreen> {
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    click(el, 'wt-button.operator-button[data-person="p1"]');
+    click(el, '.operator-button[data-person="p1"]');
     await el.updateComplete;
     await blurAll();
     return el;
@@ -2556,7 +2490,7 @@ describe("typing on the sign-in PIN pad with a keyboard", () => {
     await userEvent.keyboard("12{Escape}");
     await el.updateComplete;
     expect(query(el, "till-numeric-pad")).toBeNull();
-    expect(el.shadowRoot!.querySelectorAll("wt-button.operator-button")).toHaveLength(2);
+    expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(2);
   });
 
   it("Delete empties the PIN", async () => {
@@ -2670,43 +2604,50 @@ describe("the staff chooser and the PIN screen share one frame", () => {
       });
 
       it("draws a short name as tall as a PIN key", async () => {
-        const el = await mountInShell();
+        const el = await mountInShell([ana, ben], { deviceId: "paired" });
+        expect(rect(el, '[data-person="p1"]').top).toBe(rect(el, '[data-person="p2"]').top);
         const name = await visibleButton(el, '[data-person="p1"]');
+        const card = query(el, '[data-person="p1"]')!.shadowRoot!.querySelector("button")!;
+        expect(getComputedStyle(card).fontSize).toBe("16px");
+        expect(getComputedStyle(card).paddingInlineStart).toBe("12px");
         click(el, '[data-person="p1"]');
         await flush(el);
         const key = await keyRect(el);
         expect(name.height).toBeCloseTo(key.height, 0);
       });
 
-      it("puts Choose another device in the same place on both screens", async () => {
+      it("offers Choose another device in the names menu and below the PIN actions", async () => {
         const el = await mountInShell();
-        const onChooser = rect(el, "[data-switch-device]");
+        expect(query(el, "wt-row-actions [data-switch-device]")).not.toBeNull();
         click(el, '[data-person="p1"]');
         await flush(el);
-        const onPin = rect(el, "[data-switch-device]");
-        expect(onChooser.top).toBeCloseTo(onPin.top, 0);
-        expect(onChooser.left).toBeCloseTo(onPin.left, 0);
-        expect(onChooser.width).toBeCloseTo(onPin.width, 0);
+        expect(rect(el, "[data-switch-device]").top).toBeGreaterThanOrEqual(
+          rect(el, ".actions").bottom,
+        );
       });
     });
   }
 
-  it("keeps a long name that wraps inside its button at phone width", async () => {
-    await page.viewport(390, 600);
-    await frame();
-    const long: StaffMember = {
-      personId: "p3",
-      displayName: "Alexandra Elizabeth Montgomery-Fitzgerald of Worthington Hall",
-    };
-    const el = await mountInShell([ana, long]);
-    const range = document.createRange();
-    range.selectNodeContents(query(el, '[data-person="p3"]')!);
-    const label = range.getBoundingClientRect();
-    const button = await visibleButton(el, '[data-person="p3"]');
-    expect(label.height).toBeGreaterThan(30);
-    expect(label.top).toBeGreaterThanOrEqual(button.top);
-    expect(label.bottom).toBeLessThanOrEqual(button.bottom);
-  });
+  it.each(["Administrator", "Alexandra Elizabeth Montgomery-Fitzgerald of Worthington Hall"])(
+    "keeps %s inside its paired card at phone width",
+    async (displayName) => {
+      await page.viewport(390, 600);
+      await frame();
+      const long: StaffMember = {
+        personId: "p3",
+        displayName,
+      };
+      const el = await mountInShell([ana, long], { deviceId: "paired" });
+      const range = document.createRange();
+      range.selectNodeContents(query(el, '[data-person="p3"]')!);
+      const label = range.getBoundingClientRect();
+      const button = await visibleButton(el, '[data-person="p3"]');
+      if (displayName.includes(" ")) expect(label.height).toBeGreaterThan(30);
+      expect(label.right).toBeLessThanOrEqual(button.right);
+      expect(label.top).toBeGreaterThanOrEqual(button.top);
+      expect(label.bottom).toBeLessThanOrEqual(button.bottom);
+    },
+  );
 
   it("shows one connection panel when Kitchen startup also has a boot error", async () => {
     const el = await mountInShell([ana, ben], {
@@ -2734,8 +2675,9 @@ describe("the staff chooser and the PIN screen share one frame", () => {
       displayName: `Person ${i}`,
     }));
     const el = await mountInShell(many);
-    const lastName = rect(el, '[data-person="m29"]');
-    expect(rect(el, "[data-switch-device]").top - lastName.bottom).toBeGreaterThanOrEqual(32);
+    expect(rect(el, "wt-row-actions").bottom).toBeLessThanOrEqual(
+      rect(el, '[data-person="m0"]').top,
+    );
     click(el, '[data-person="m0"]');
     await flush(el);
     expect(

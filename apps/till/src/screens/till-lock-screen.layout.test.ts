@@ -270,6 +270,7 @@ it.each([
   ["low storage", 550, 100],
   ["signed out by another device", 560, 100],
   ["low storage", 650, 130],
+  ["low storage", 620, 130],
 ] as const)(
   "keeps Log in and Not Alex still when the full-disk refusal shows under a %s notice on a 390 × %i px phone in gl-ES at %i per cent text, the keys and then the notice giving up its room",
   async (notice, height, scale) => {
@@ -286,8 +287,8 @@ it.each([
   },
 );
 
-it("keeps every key at 44 px and lets the page scroll to Log in when the full-disk refusal cannot fit, on a 390 × 620 px phone in gl-ES at 130 per cent text", async () => {
-  const { el, rect, resting, keyHeights } = await underNotice("low storage", 620, 130);
+it("keeps every key at 44 px and lets the page scroll to Log in when the full-disk refusal cannot fit, on a 390 × 564 px phone in gl-ES at 130 per cent text", async () => {
+  const { el, rect, resting, keyHeights } = await underNotice("low storage", 564, 130);
 
   for (const key of keyHeights()) expect(key).toBeCloseTo(44, 0);
   expect(rect(".pin-notices").height).toBeLessThan(44);
@@ -298,7 +299,7 @@ it("keeps every key at 44 px and lets the page scroll to Log in when the full-di
     expect(getComputedStyle(part).overflowY).toBe("visible");
   el.shadowRoot!.querySelector(".cancel")!.scrollIntoView({ block: "end" });
   expect(rect(".submit").top).toBeGreaterThanOrEqual(0);
-  expect(rect(".cancel").bottom).toBeLessThanOrEqual(620);
+  expect(rect(".cancel").bottom).toBeLessThanOrEqual(564);
 });
 
 it("keeps Forgot PIN's keys at 48 px when its code is refused on a 390 × 550 px phone", async () => {
@@ -338,7 +339,7 @@ it("keeps Forgot PIN's keys at 48 px when its code is refused on a 390 × 550 px
   for (const height of keyHeights()) expect(height).toBeGreaterThanOrEqual(48);
 });
 
-it("keeps the sign-in's notice, heading and language button 16 px from both edges on a 390 px phone", async () => {
+it("keeps the sign-in's notice, heading and menu button 16 px from both edges on a 390 px phone", async () => {
   await pageAt(PHONE, 844);
   const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
     api: {
@@ -355,7 +356,7 @@ it("keeps the sign-in's notice, heading and language button 16 px from both edge
 
   const notice = part("wt-banner[data-no-box]");
   const heading = part("h1.heading");
-  const language = part("wt-language-chooser");
+  const language = part("wt-row-actions");
 
   expect(notice.left).toBeCloseTo(SIDE, 0);
   expect(notice.right).toBeCloseTo(PHONE - SIDE, 0);

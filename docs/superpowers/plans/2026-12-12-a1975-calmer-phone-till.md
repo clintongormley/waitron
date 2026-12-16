@@ -595,7 +595,9 @@ within the minute.
 
 ## PR 5 · Your name, your PIN, the device and the greeting (~180 product lines)
 
-**Scope.** Names (p0): the device's name at 18, one ☰ at the top right, the names as 14 px rows edge to edge. That
+**Scope.** On paired tills keep the centred device name, two columns of cards with initials and
+Someone else… from s1 (11 Dec). On unpaired tills use p0’s 18 px heading and 14 px rows edge to edge.
+Both have one ☰ at the top right (watcher, 17 Dec 00:19). That
 ☰ (p0b): Language, Theme, Report a problem, About Waitron and, only where the box allows it, Choose another
 device. On the PIN screen keep "Not {name}?" and Log in below Forgot PIN? where recovery is available.
 Keep Back on the recovery code step. No ☰ or corner of buttons on the PIN screen. Clear at 14. Device chooser (p2): one 18 px heading with the same ☰ at the top right (without Choose

@@ -154,8 +154,9 @@ sales right now**, keep it open.
 
 ## Keep a report about a problem {#problem-report}
 
-If the till behaves unexpectedly, open **More** (☰), then **This device** and **Report a problem**. On the sign-in, clock or attendance page, use the button
-above the page when it appears. Open the till over HTTPS to see the button.
+On the screen where you choose your name, open **More** (☰) and choose **Report a problem**.
+After you sign in, open **More**, then **This device** and **Report a problem**. On the clock
+or attendance page, use the button above the page. Open the till over HTTPS to see the option.
 
 If **Send to Waitron Cloud** is available, review the Cloud attachment before sending it. It
 contains error codes, the Waitron version and basic details about the installation. The box tells
