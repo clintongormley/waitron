@@ -102,6 +102,16 @@ export interface StationTab {
   externalHeader: boolean;
 }
 
+export function stationSummary(station: TabStation, cards = kitchenCards(station.queue)) {
+  const toMake = thousandthsToMake(cards);
+  return {
+    count: quantityText(thousandthsToDecimal(toMake)),
+    work: stationWorkLabel(toMake),
+    closed: fill(t("station_today.picker_closed"), { station: station.name }),
+    colour: station.colour,
+  };
+}
+
 export function stationTabs(
   stations: TabStation[],
   tab: StationTab,
@@ -111,16 +121,14 @@ export function stationTabs(
   const tabs = stations.map((station) => {
     const cards = kitchenCards(station.queue);
     const warning = stationWarning(cards, tab.now);
-    const toMake = thousandthsToMake(cards);
-    const count = quantityText(thousandthsToDecimal(toMake));
-    const closed = fill(t("station_today.picker_closed"), { station: station.name });
+    const { count, work, closed } = stationSummary(station, cards);
     const item: TabItem = {
       key: station.id,
       label: station.today.open ? station.name : closed,
       detail: station.today.open ? count : undefined,
       leading: true,
       accessibleLabel: [
-        station.today.open ? `${station.name} ${stationWorkLabel(toMake)}` : closed,
+        station.today.open ? `${station.name} ${work}` : closed,
         warning === "overdue"
           ? t("station.tab_late")
           : warning

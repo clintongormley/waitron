@@ -1,5 +1,5 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { StationThresholds } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -627,6 +627,17 @@ describe.each(["light", "dark"] as const)(
       expect(getComputedStyle(kitchen).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
       expect(queue.shadowRoot!.querySelector("[data-notice-station]")).not.toBeNull();
       await expectNoA11yViolations(host);
+      const menu = el
+        .shadowRoot!.querySelector("till-station-today")!
+        .shadowRoot!.querySelector("wt-row-actions");
+      expect(menu).toBeTruthy();
+      const trigger = menu!.shadowRoot!.querySelector("button")!;
+      trigger.focus();
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => menu!.querySelector("button")!.matches(":focus")).toBe(true);
+      await expectNoA11yViolations(host);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => trigger.matches(":focus")).toBe(true);
     });
   },
 );

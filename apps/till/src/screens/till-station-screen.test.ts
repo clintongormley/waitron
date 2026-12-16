@@ -2434,6 +2434,70 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       },
     );
 
+    it("only controlled available stations get chips and the second opens its own confirmation", async () => {
+      const { el, api } = await mountMerged();
+      const menus = () =>
+        [...el.shadowRoot!.querySelectorAll("till-station-today")].map((c) =>
+          c.shadowRoot!.querySelector("wt-row-actions"),
+        );
+      expect(menus().map((m) => m?.label)).toEqual([
+        "Cocina 2 dishes to make",
+        "Barra 1 dish to make",
+      ]);
+      const menu = menus()[1]!;
+      const read = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "network.error" })
+        .mockResolvedValue({ destinations: [], openDishCount: 0, authorizers: [] });
+      api.deviceStationToday = read;
+      const root = menu.getRootNode() as ShadowRoot;
+      const close = async () => {
+        menu.show();
+        await userEvent.click(menu.querySelector("button")!);
+        await flush(el);
+      };
+      await close();
+      expect(read).toHaveBeenCalledWith("st-2", expect.anything());
+      expect(root.querySelector("[role=alert]")!.getBoundingClientRect().left).toBeCloseTo(
+        menu.getBoundingClientRect().left,
+      );
+      expect(menu.shadowRoot!.querySelector(":popover-open")).toBeNull();
+      expect(root.querySelector("[role=alert]")?.textContent).toBe(codeMessage("network.error"));
+      await close();
+      const dialog = root.querySelector("till-station-today-dialog");
+      expect(dialog?.stationName).toBe("Barra");
+      vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
+        ...twoStations,
+        stations: [twoStations.stations[2]!, twoStations.stations[0]!],
+      });
+      menu.dispatchEvent(
+        new CustomEvent("station-today-changed", { bubbles: true, composed: true }),
+      );
+      await flush(el);
+      expect(menus()[0]).toBe(menu);
+      expect(root.querySelector("till-station-today-dialog")).toBe(dialog);
+    });
+
+    it("drops the open menu when a refresh removes the station", async () => {
+      const { el, api } = await mountMerged();
+      const controls = el.shadowRoot!.querySelectorAll("till-station-today");
+      const menu = controls[1]!.shadowRoot!.querySelector("wt-row-actions");
+      expect(menu).toBeTruthy();
+      menu!.show();
+      expect(menu!.shadowRoot!.querySelector(":popover-open")).toBeTruthy();
+      vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
+        stations: [twoStations.stations[0]!, available("st-3", "Cold", [])],
+      });
+      controls[0]!.dispatchEvent(new CustomEvent("station-today-changed"));
+      await flush(el);
+      expect(menu!.isConnected).toBe(false);
+      expect(
+        el
+          .shadowRoot!.querySelectorAll("till-station-today")[1]!
+          .shadowRoot!.querySelector("wt-row-actions")?.label,
+      ).toBe("Cold 0 dishes to make");
+    });
+
     it("merged shows one queue, oldest first, each order labelled by its station", async () => {
       const { el } = await mountMerged();
       expect(tabsOf(el)).toBeNull();

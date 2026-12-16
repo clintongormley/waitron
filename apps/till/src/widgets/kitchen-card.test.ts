@@ -1,7 +1,7 @@
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { applyTokens } from "@waitron/ui";
 import { html, nothing, render } from "lit";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { commands } from "vitest/browser";
 import { kitchenCard, kitchenCardStyles } from "./kitchen-card.js";
 import { rgbContrast, tokenColour } from "./test-helpers.js";
@@ -159,3 +159,24 @@ it("pulses the forgotten border at the configured speed and stops when reduced m
   expect(getComputedStyle(card).animationName).toBe("none");
   expect(getComputedStyle(card).borderTopColor).toBe(tokenColour(root, "--wt-color-danger"));
 });
+
+it.each(["en-GB", "es-ES"])(
+  "keeps the %s Counter title whole beside a long age or moves the age below",
+  (locale) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
+    const { host, card } = draw({
+      orders: [{ orderNumber: 1, dining: "eat_in", counter: true, places: [] }],
+    });
+    host.style.width = "230px";
+    const label = card.querySelector(".counter")!;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    expect(range.getClientRects()).toHaveLength(1);
+    const title = label.getBoundingClientRect();
+    const age = card.querySelector(".age")!.getBoundingClientRect();
+    expect(age.left >= title.right || age.top >= title.bottom).toBe(true);
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  },
+);

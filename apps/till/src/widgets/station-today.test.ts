@@ -442,7 +442,11 @@ it.each(["open", "closed"] as const)(
   "device %s requires a manager before its first write",
   async (state) => {
     const { el, calls } = await mount(
-      { deviceMode: true, station: { ...station, open: state === "closed" } },
+      {
+        deviceMode: true,
+        chip: { colour: "red", count: "0", work: "0 dishes to make", closed: "Grill · Closed" },
+        station: { ...station, open: state === "closed" },
+      },
       (_path, init) =>
         init.method === "PUT"
           ? new Response(null, { status: 204 })
@@ -450,6 +454,15 @@ it.each(["open", "closed"] as const)(
     );
     let changed = 0;
     el.addEventListener("station-today-changed", () => changed++);
+    const menu = el.shadowRoot!.querySelector("wt-row-actions");
+    expect(menu?.label).toBe(state === "closed" ? "Grill 0 dishes to make" : "Grill · Closed");
+    menu!.show();
+    expect(menu!.querySelector("p")?.textContent?.trim()).toBe(
+      state === "closed" ? "Open · 0 dishes to make" : "Closed for today",
+    );
+    expect(menu!.querySelector("wt-menu-row")?.label).toBe(
+      state === "closed" ? "Close for today" : "Open for today",
+    );
     act(el);
     if (state === "closed") confirm(await dialog(el));
     const pin = await pinStep(el);
@@ -937,4 +950,13 @@ it("refreshes dishes that arrived after the closing read and asks before retryin
     sendsToStationId: "pass",
     openDishes: "leave",
   });
+});
+
+it("the default chip shows zero without a menu", async () => {
+  const { el } = await mount({
+    station: { ...station, isDefault: true },
+    chip: { colour: "red", count: "0", work: "0 dishes to make", closed: "Grill · Closed" },
+  });
+  expect(el.shadowRoot!.querySelector(".chip")?.textContent?.replace(/\s+/g, "")).toBe("Grill0");
+  expect(el.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
 });

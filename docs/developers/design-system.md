@@ -2185,6 +2185,11 @@ its whole border and duration label, and adds a divider when an action is presen
 On Merged, give the card `station` (the name) and `stationColour` for a tag before the order number.
 Pass the name and colour maps keyed by station ID to `overviewList`. It draws a labelled dot for
 each ID in the row’s `stationIds`. A missing colour uses a muted dot and a neutral tag.
+The age moves below the title when they cannot fit together without splitting a word.
+
+On Merged, pass `stationSummary(station)` as the `chip` property of `till-station-today`.
+Keep one instance per available controlled station, keyed by its ID so a refresh keeps the
+confirmation with the station you chose. Leave `chip` unset for the ordinary station controls.
 
 Use `columnHeading` with `kitchenBoardStyles` for Station, Pass and Pass display column buttons.
 Pass the column key, translated name, count, collapsed state and toggle callback. Station can also

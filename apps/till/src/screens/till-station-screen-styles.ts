@@ -45,8 +45,19 @@ export const tillStationScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  .device-station,
   .station-controls {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    justify-content: start;
+    gap: 0 var(--wt-space-2);
+    overflow-x: auto;
+    padding: var(--wt-space-1);
+  }
+  .station-controls till-station-today {
+    display: contents;
+  }
+  .device-station {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-3);

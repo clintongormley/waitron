@@ -1,4 +1,7 @@
 import { localRefusals, localRefusalStyles, refusalBox } from "./refusal-box.js";
+import { choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
+import { stationColourDotStyles } from "./station-colour-dot.js";
+import type { stationSummary } from "./station-tabs.js";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -23,6 +26,74 @@ export class TillStationToday extends LitElement {
   static override styles = [
     localRefusalStyles,
     baseStyles,
+    choiceChipStyles,
+    stationColourDotStyles,
+    css`
+      .chip {
+        grid-row: 1;
+        white-space: nowrap;
+      }
+      span.chip,
+      .chip::part(trigger) {
+        min-height: 48px;
+        font-size: calc(var(--wt-font-size-md) * 19 / 14);
+      }
+      span.chip {
+        display: inline-flex;
+        align-items: center;
+        padding-inline: var(--wt-space-3);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-surface);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .chip [slot="trigger"],
+      span.chip,
+      .station-heading {
+        gap: var(--wt-space-2);
+      }
+      .chip[data-open]::part(trigger) {
+        border-color: currentColor;
+        box-shadow: inset 0 0 0 1px currentColor;
+      }
+      .chip::part(popup) {
+        width: min(300px, calc(100vw - var(--wt-space-6)));
+        padding: 0;
+        white-space: normal;
+      }
+      .station-heading {
+        display: flex;
+        align-items: center;
+        font-size: calc(var(--wt-font-size-md) * 19 / 14);
+        font-weight: var(--wt-font-weight-kitchen-allergy);
+        padding: var(--wt-space-4) var(--wt-space-4) var(--wt-space-1);
+        overflow-wrap: anywhere;
+      }
+      .chip p,
+      .muted {
+        color: var(--wt-color-text-muted);
+      }
+      .chip p {
+        font-size: var(--wt-font-size-lg);
+        padding: 0 var(--wt-space-4) var(--wt-space-3);
+        border-bottom: 1px solid var(--wt-color-border);
+      }
+      .chip button[data-action] {
+        width: 100%;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        padding: 0;
+        --wt-menu-row-height: 52px;
+      }
+      .chip ~ .refusal {
+        grid-row: 2;
+        max-width: min(300px, 80vw);
+      }
+    `,
+
     css`
       .line {
         display: flex;
@@ -42,6 +113,7 @@ export class TillStationToday extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) chip?: ReturnType<typeof stationSummary>;
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) station?: Station;
   @property({ attribute: false }) stations: readonly Pick<Station, "id" | "name">[] = [];
@@ -236,6 +308,31 @@ export class TillStationToday extends LitElement {
       ? t("station_today.closed_by_hand").replace("{station}", () => destination)
       : t("station_today.closed");
   }
+  #stationChip(station: Station, action: string, canChange: boolean) {
+    const { count, work, closed, colour } = this.chip!;
+    const dot = html`<span class="station-dot" data-station-colour=${colour ?? nothing}></span>`;
+    const content = html`${dot}${station.open ? html`${station.name} <span class="muted">${count}</span>` : html`<span class="muted">${closed}</span>`}`;
+    if (!canChange) return html`<span class="chip">${content}</span>`;
+    return html`<wt-row-actions
+      class="chip"
+      opens-below
+      stays-below
+      label=${station.open ? `${station.name} ${work}` : closed}
+      ?disabled=${this.busy}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open)}
+    >
+      <span slot="trigger"
+        >${content}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
+      ></span>
+      <div class="station-heading">${dot}${station.name}</div>
+      <p>${station.open ? `${t("station_today.open")} · ${work}` : t("station_today.closed")}</p>
+      <div role="menu" aria-label=${station.name}>
+        <button role="menuitem" type="button" data-action @click=${() => this.#act()}>
+          <wt-menu-row .label=${action}></wt-menu-row>
+        </button>
+      </div>
+    </wt-row-actions>`;
+  }
   override render() {
     const station = this.station;
     if (!station) return nothing;
@@ -246,80 +343,84 @@ export class TillStationToday extends LitElement {
           () => station.name,
         )
       : t(station.open ? "station_today.close" : "station_today.open_action");
-    return html`<div class="line">
-        ${this.quiet && canChange && station.open ? nothing : html`<p data-status>${this.#line()}</p>`}
-        ${
-          canChange
-            ? html`<wt-button
-                data-action
-                variant=${this.quiet || this.destinations !== null || this.authorizers !== null ? "secondary" : "primary"}
-                ?disabled=${this.busy || this.destinations !== null || this.authorizers !== null}
-                @click=${() => this.#act()}
-                >${action}</wt-button
-              >`
-            : nothing
-        }
-      </div>
-      ${
-        this.refusal && this.destinations === null
-          ? station.open
-            ? html`<p class="refusal" role="alert">${codeMessage(this.refusal)}</p>`
-            : localRefusals(
-                refusalBox(
-                  {
-                    said: codeMessage(this.refusal),
-                    close: () => {
-                      this.refusal = null;
-                    },
+    return html`${
+      this.chip
+        ? this.#stationChip(station, action, canChange)
+        : html`<div class="line">
+            ${this.quiet && canChange && station.open ? nothing : html`<p data-status>${this.#line()}</p>`}
+            ${
+              canChange
+                ? html`<wt-button
+                    data-action
+                    variant=${this.quiet || this.destinations !== null || this.authorizers !== null ? "secondary" : "primary"}
+                    ?disabled=${this.busy || this.destinations !== null || this.authorizers !== null}
+                    @click=${() => this.#act()}
+                    >${action}</wt-button
+                  >`
+                : nothing
+            }
+          </div>`
+    }
+    ${
+      this.refusal && this.destinations === null
+        ? station.open
+          ? html`<p class="refusal" role="alert">${codeMessage(this.refusal)}</p>`
+          : localRefusals(
+              refusalBox(
+                {
+                  said: codeMessage(this.refusal),
+                  close: () => {
+                    this.refusal = null;
                   },
-                  {
-                    resting: () =>
-                      this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this,
-                  },
-                ),
-              )
-          : nothing
-      }
-      ${
-        this.destinations !== null
-          ? html`<till-station-today-dialog
-              .stationName=${station.name}
-              .openDishCount=${this.openDishCount}
-              .destinations=${this.destinations}
-              .busy=${this.busy || this.authorizers !== null}
-              .refusal=${this.refusal}
-              @close=${(e: Event) => {
-                e.stopPropagation();
-                this.#reset();
-              }}
-              @station-today-confirm=${(
-                e: CustomEvent<Pick<StationTodayWrite, "sendsToStationId" | "openDishes">>,
-              ) => {
-                e.stopPropagation();
-                void this.#write({ state: "closed", ...e.detail });
-              }}
-            ></till-station-today-dialog>`
-          : nothing
-      }
-      ${
-        this.authorizers !== null
-          ? html`<till-supervisor-override-dialog
-              .authorizers=${this.authorizers}
-              .error=${this.pinError}
-              @override-cancel=${(e: Event) => {
-                e.stopPropagation();
-                if (!this.busy) {
-                  this.authorizers = null;
-                  this.pinError = null;
-                }
-              }}
-              @override-confirm=${(e: CustomEvent<OverrideConfirmDetail>) => {
-                e.stopPropagation();
-                if (this.#intent) void this.#write(this.#intent, e.detail);
-              }}
-            ></till-supervisor-override-dialog>`
-          : nothing
-      }`;
+                },
+                {
+                  resting: () =>
+                    this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this,
+                },
+              ),
+            )
+        : nothing
+    }
+    ${
+      this.destinations !== null
+        ? html`<till-station-today-dialog
+            .stationName=${station.name}
+            .openDishCount=${this.openDishCount}
+            .destinations=${this.destinations}
+            .busy=${this.busy || this.authorizers !== null}
+            .refusal=${this.refusal}
+            @close=${(e: Event) => {
+              e.stopPropagation();
+              this.#reset();
+            }}
+            @station-today-confirm=${(
+              e: CustomEvent<Pick<StationTodayWrite, "sendsToStationId" | "openDishes">>,
+            ) => {
+              e.stopPropagation();
+              void this.#write({ state: "closed", ...e.detail });
+            }}
+          ></till-station-today-dialog>`
+        : nothing
+    }
+    ${
+      this.authorizers !== null
+        ? html`<till-supervisor-override-dialog
+            .authorizers=${this.authorizers}
+            .error=${this.pinError}
+            @override-cancel=${(e: Event) => {
+              e.stopPropagation();
+              if (!this.busy) {
+                this.authorizers = null;
+                this.pinError = null;
+              }
+            }}
+            @override-confirm=${(e: CustomEvent<OverrideConfirmDetail>) => {
+              e.stopPropagation();
+              if (this.#intent) void this.#write(this.#intent, e.detail);
+            }}
+          ></till-supervisor-override-dialog>`
+        : nothing
+    }`;
   }
 }
 declare global {
