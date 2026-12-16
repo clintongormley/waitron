@@ -24,7 +24,7 @@ describe("signalChips", () => {
     expect(signalChips([{ kind: "held", count: 2 }])).toEqual([]);
   });
 
-  it("says a forgotten wait unless the caller already shows its own Forgotten badge", () => {
+  it("says a forgotten wait unless the caller already shows its own Forgotten mark", () => {
     const forgotten = [{ kind: "long_wait" as const, band: "forgotten" as const }];
     expect(signalChips(forgotten)).toEqual([
       { key: "long-wait", text: "Forgotten", tone: "danger", icon: "floor-timer" },

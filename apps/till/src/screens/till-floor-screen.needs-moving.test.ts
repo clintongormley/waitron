@@ -592,7 +592,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(card(el, "t3").querySelector(".card-open")!.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("speaks today's name and the saved one on a card with no buttons to press", async () => {
+  it("speaks today's name and the saved one on a card without Leave it here and Mark moved", async () => {
     const el = await mount([moving("t3", 12, { name: "Window" })]);
     el.canChangeToday = false;
     await toList(el);

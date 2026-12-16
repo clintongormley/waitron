@@ -1116,9 +1116,9 @@ closing with current empty observations while another party keeps its outbox. Th
 `apps/server/src/finish-party-service.test.ts`; the app cases are in
 `apps/till/src/till-app-parties-closing.test.ts`.
 
-The floor shows each nonempty bill/editor pair. A compact map badge may remain "Unsent" when its
-accessible label names those pairs and the expanded detail shows them, as ownership design §6
-allows. `till-floor-screen.parties.test.ts` checks the list row's Not sent, the map tray's accessible
+The table's details sheet lists each nonempty bill/editor pair, and the accessible label of an
+unplaced table's Unsent mark in the map's tray names them, as ownership design §6 allows; a List row
+says only Not sent. `till-floor-screen.parties.test.ts` checks the list row's Not sent, the map tray's accessible
 label and independent pair updates; `table-details-sheet.test.ts` checks the expanded list. These replace
 Task 8's ownerless-floor follow-up, not its other draft or navigation findings.
 
@@ -2223,7 +2223,7 @@ the whole group. Identical portions regroup when you move them back into the sam
 Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
 party.
 Choose a colour for deliveries on their way. A delivery-only table has no colour of its own: strong
-blue on Map (“Order not sent”), red edge in the List grid.
+blue on Map (“Order not sent”), the same blue on its row's edge in List.
 The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill
 open with Back above the list of choices.
 Table Pay uses the
