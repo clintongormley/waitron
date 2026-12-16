@@ -35,7 +35,7 @@ import {
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
 import { givenBackSql } from "./closed-bill-money.js";
-import { productKey, takeOffAdded, unusable } from "./added-rows.js";
+import { lowerAdded, productKey, unusable } from "./added-rows.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { withWriteUndone } from "./undone-write.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
@@ -51,7 +51,7 @@ export interface ReopenedBillChange {
   lines: RecordSaleLine[];
   /** The bill priced now less the bill as last closed, rate by rate: `partialVatBreakdown`. */
   split: VatBreakdownLine[];
-  /** By line, the dish lines `linkSaleDishes` links it to; none for a line naming a receipt row. */
+  /** By line, the dish lines `linkSaleDishes` links it to; none for a line naming a row. */
   identities: { dishLineIds: string[] }[];
   /** Whether closing files a correction: a split that differs at some rate, or lines at a rate
    * that come to nothing there. */
@@ -69,8 +69,6 @@ interface Charge {
 /** A row of the receipt, or one a correction added, with what corrections since left of it. */
 interface ChargedRow extends Charge {
   row: StoredLine;
-  /** In thousandths. */
-  quantity: number;
   dishLineIds: string[];
   /** In cents, what give-backs took off the row ({@link readClosed}); no change line may take it. */
   goodwill: number;
@@ -98,8 +96,8 @@ interface Draft {
   rate: number;
   gross: number;
   base: number;
-  /** The invoice row this takes from, or the priced row it was made from, for an extra to name its
-   * dish's line. */
+  /** The row this takes from, or the priced row it was made from, for an extra to name its dish's
+   * line. */
   source: string;
   parent: string | null;
   dishLineIds: string[];
@@ -115,17 +113,17 @@ interface Draft {
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
  * Rows are matched by the dish lines they are linked to; a set menu's own row, which is linked to
- * none, by name. A row of the invoice charged less is named by a line taking the difference; a row
- * an earlier reopening added is lowered, and anything charged more or for the first time is added,
- * by a line naming none. Where a rate's split moved though no row is charged differently, the rows
- * whose base moved are taken off and charged again as priced. The invoice's advances are left as
- * they are.
+ * none, by name. A row charged less, the invoice's or one an earlier reopening added, is named by a
+ * line taking the difference; anything charged more or for the first time is added by a line naming
+ * none. Where a rate's split moved though no row is charged differently, the rows whose base moved
+ * are taken off and charged again as priced. The invoice's advances are left as they are.
  *
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
  * whose invoice is no longer its own sale, whose rows carry no dish links: an `AppError`, so a
  * settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
- * corrections took off what no row they match charged, or what `takeOffAdded` cannot take in full,
- * and `bill.dish_holds_goodwill` when a row would be charged less than give-backs took off it.
+ * a correction took money off naming no row, named a row that is none of the bill's, or took off an
+ * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
+ * less than give-backs took off it.
  */
 export async function changeSinceLastClose(
   tx: Transaction,
@@ -285,7 +283,7 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
 
   const bySale = groupBy(rows, ({ line }) => line.saleId);
   const receipt = new Map<string, ChargedRow>();
-  const added: ChargedRow[] = [];
+  const added = new Map<string, ChargedRow>();
   for (const own of bySale.values()) {
     const grosses = receiptGrosses(
       own.map(({ line }) => line),
@@ -297,29 +295,38 @@ async function readClosed(tx: Transaction, invoiceId: SaleId) {
         gross: decimalToCents(grosses.get(line.id)!),
         base: line.lineTotal,
         part: Math.max(line.setMenuPart ?? 0, 0),
-        quantity: line.quantity,
         dishLineIds: dishLines.get(line.id) ?? [],
         goodwill: 0,
       };
-      if (line.saleId === invoiceId) receipt.set(line.id, charged);
-      // A give-back's lines each name the invoice row they take from (`correctionLinesFor`).
-      else if (givenBack.has(line.saleId)) {
-        receipt.get(line.correctsLineId!)!.goodwill -= charged.gross;
+      if (line.saleId === invoiceId) {
+        receipt.set(line.id, charged);
+        continue;
+      }
+      if (line.correctsLineId === null) {
+        if (line.quantity <= 0 || charged.gross < 0) unusable();
+        added.set(line.id, charged);
+        continue;
+      }
+      const addition = added.get(line.correctsLineId);
+      const named = addition ?? receipt.get(line.correctsLineId) ?? unusable();
+      if (givenBack.has(line.saleId)) {
+        named.goodwill -= charged.gross;
         // An advance it put back on the bill is not money given away: the bill no longer deducts it.
         if (line.deductsSaleId !== null) figures = restate(figures, figuresOf(charged));
-      } else if (line.correctsLineId !== null) {
-        const named = receipt.get(line.correctsLineId)!;
+        continue;
+      }
+      if (addition !== undefined) lowerAdded(addition, charged);
+      else {
         named.gross += charged.gross;
         named.base += charged.base;
-        named.part += line.setMenuPart ?? 0;
-      } else if (line.quantity > 0 && charged.gross >= 0) added.push(charged);
-      else if (takeOffAdded(added, charged) !== "taken") unusable();
+      }
+      named.part += line.setMenuPart ?? 0;
     }
   }
   return {
     figures,
     receipt: [...receipt.values()].filter(({ row }) => row.advanceRole === null),
-    added,
+    added: [...added.values()],
   };
 }
 
@@ -427,39 +434,21 @@ function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>, billId: 
     const kept = regrouped ? { gross: 0, base: 0, part: 0 } : now;
     let gross = was.gross - kept.gross;
     let base = was.base - kept.base;
-    let fewer = quantityOf(slot.added) - (regrouped ? 0 : quantityOf(slot.priced));
-    const take = (entry: ChargedRow) => {
+    const lower = (entry: ChargedRow): Draft[] => {
       const off = Math.min(entry.gross, gross);
       const baseOff = off === entry.gross ? entry.base : base;
       if (off > 0 && off > entry.gross - entry.goodwill)
         throw new AppError("bill.dish_holds_goodwill", { workingOrderId: billId });
       gross -= off;
       base -= baseOff;
-      return { off, baseOff };
-    };
-    // What an earlier reopening added goes first, since no line may name it.
-    for (const entry of slot.added) {
-      const { off, baseOff } = take(entry);
-      if (off === 0) continue;
-      const quantity = Math.min(fewer, entry.quantity);
-      fewer -= quantity;
-      lowered.push({
-        ...takenFrom(slot, entry, off, baseOff),
-        dishLineIds: entry.dishLineIds,
-        line: {
-          ...storedLineFacts(entry.row),
-          // A line taking money off needs a quantity below zero, though no dish went.
-          quantity: thousandthsToDecimal(quantity > 0 ? -quantity : -1000),
-        },
-      });
-    }
-    for (const entry of slot.receipt) {
-      const { off, baseOff } = take(entry);
-      if (off === 0) continue;
-      named.push({
-        lineNo: entry.row.lineNo,
-        draft: {
-          ...takenFrom(slot, entry, off, baseOff),
+      if (off === 0) return [];
+      return [
+        {
+          rate: slot.rate,
+          gross: -off,
+          base: -clamp(baseOff, off),
+          source: entry.row.id,
+          parent: entry.row.parentLineId,
           dishLineIds: [],
           line: {
             ...storedLineFacts(entry.row),
@@ -469,23 +458,15 @@ function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>, billId: 
             setMenuPart: partOff(entry, off, kept.part),
           },
         },
-      });
-    }
+      ];
+    };
+    lowered.push(...slot.added.flatMap(lower));
+    for (const entry of slot.receipt)
+      for (const draft of lower(entry)) named.push({ lineNo: entry.row.lineNo, draft });
   }
   const inOrder = (drafts: { lineNo: number; draft: Draft }[]) =>
     drafts.sort((a, b) => a.lineNo - b.lineNo).map(({ draft }) => draft);
   return [...inOrder(named), ...lowered, ...inOrder(raised)];
-}
-
-/** What a line taking `off` from `entry` says whichever row it takes from. */
-function takenFrom(slot: Slot, entry: ChargedRow, off: number, baseOff: number) {
-  return {
-    rate: slot.rate,
-    gross: -off,
-    base: -clamp(baseOff, off),
-    source: entry.row.id,
-    parent: entry.row.parentLineId,
-  };
 }
 
 /** How much of `off`, taken from `entry`, comes off the divided set menu's part it holds, when the
@@ -583,10 +564,6 @@ function sum(charges: readonly Charge[]): Charge {
     }),
     { gross: 0, base: 0, part: 0 },
   );
-}
-
-function quantityOf(entries: readonly { quantity: number }[]): number {
-  return entries.reduce((total, { quantity }) => total + quantity, 0);
 }
 
 function clamp(cents: number, most: number): number {
