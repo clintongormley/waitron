@@ -43,6 +43,21 @@ afterEach(async () => {
   await commands.emulateReducedMotion(false);
 });
 
+it("keeps the station dot and rounded corners when the name wraps", () => {
+  const { root, card } = draw({
+    station: "Downstairs kitchen and pastry counter",
+    stationColour: "blue",
+  });
+  const tag = card.querySelector<HTMLElement>(".station-tag")!;
+  tag.style.width = "140px";
+  expect(tag.getBoundingClientRect().height).toBeGreaterThan(30);
+  expect(getComputedStyle(tag).borderTopLeftRadius).toBe("15px");
+  expect(getComputedStyle(tag).paddingTop).toBe("4px");
+  expect(getComputedStyle(tag.querySelector(".station-dot")!).backgroundColor).toBe(
+    tokenColour(root, "--wt-color-station-blue-dot"),
+  );
+});
+
 it.each([
   ["fresh", false, "--wt-color-border", "--wt-color-badge-neutral-tint", "1px"],
   ["warm", false, "--wt-color-warning", "--wt-color-warning", "3px"],

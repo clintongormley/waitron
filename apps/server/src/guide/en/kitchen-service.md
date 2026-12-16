@@ -228,6 +228,7 @@ number beside each name is how many dishes are left to make. A red dot warns of 
 dot with a halo marks forgotten work. The halo flashes unless you use reduced motion. If tabs run
 off the screen, the most urgent warning on each side appears at that edge. Related dishes from your other controlled or watched stations appear under **Also on this order**.
 Printer problems and order changes from your controlled stations stay visible on every tab.
+In **Merged**, each card names the station preparing those dishes. On that board, the dots beside a dish in **Overview** show which stations share its total.
 
 Use the close or open button for the selected station. In **Tabs**, the button names the station,
 as in **Close Kitchen for today**. Tap **Columns** to arrange that station’s columns. On a till

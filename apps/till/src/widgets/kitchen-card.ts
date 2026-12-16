@@ -1,10 +1,11 @@
-import { formatDayLength, type TimingBand } from "@waitron/shared";
+import { formatDayLength, type StationColour, type TimingBand } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { fill, t } from "../i18n/t.js";
 import { kitchenAllergyMarker } from "./kitchen-allergy-block.js";
 import { ageAccentClasses, forgottenFlashStyles } from "./kitchen-board-parts.js";
+import { stationColourDotStyles } from "./station-colour-dot.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
 import { takeAwayMark, takeAwayMarkStyles } from "./take-away-mark.js";
 
@@ -20,6 +21,8 @@ type Part = TemplateResult | typeof nothing;
 
 interface KitchenCard {
   key: string;
+  station?: string;
+  stationColour?: StationColour;
   orders: readonly CardOrder[];
   groupId?: string;
   groupName?: string;
@@ -65,6 +68,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
           >`
     }
     <span class="ticket-meta">
+      ${card.station === undefined ? nothing : html`<span class="station-tag" data-station-colour=${card.stationColour ?? nothing}><span class="station-dot" aria-hidden="true"></span>${card.station}</span>`}
       ${card.orders.map(
         (order) =>
           html`<span class="ticket-order">
@@ -111,6 +115,7 @@ export function kitchenOrderNote(note: string | null, billTag: string): Part {
 }
 
 export const kitchenCardStyles = [
+  ...stationColourDotStyles,
   orderNumberStyles,
   takeAwayMarkStyles,
   css`
@@ -202,6 +207,26 @@ export const kitchenCardStyles = [
       column-gap: var(--wt-space-4);
       color: var(--wt-color-text-muted);
       font-size: calc(var(--wt-font-size-md) * 16 / 14);
+    }
+
+    .ticket-meta:has(.station-tag) {
+      align-items: center;
+      line-height: 1.25;
+    }
+
+    .station-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--wt-space-2);
+      min-block-size: 30px;
+      min-inline-size: 0;
+      box-sizing: border-box;
+      padding: var(--wt-space-1) var(--wt-space-3);
+      border-radius: 15px;
+      background: var(--station-fill, var(--wt-color-badge-neutral-tint));
+      color: var(--wt-color-text);
+      font-weight: var(--wt-font-weight-bold);
+      overflow-wrap: anywhere;
     }
 
     .ticket-order {

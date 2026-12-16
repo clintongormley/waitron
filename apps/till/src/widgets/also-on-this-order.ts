@@ -3,7 +3,7 @@ import type { StationColour } from "@waitron/shared";
 import type { StationQueueGroup } from "../api/station-queue-types.js";
 import { t } from "../i18n/t.js";
 import { dishLine } from "./dish-format.js";
-import { stationColourDotStyles } from "./kitchen-station-settings.js";
+import { stationColourDotStyles } from "./station-colour-dot.js";
 
 export const alsoOnThisOrderStyles = [
   stationColourDotStyles,

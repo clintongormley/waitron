@@ -588,6 +588,7 @@ describe.each(["light", "dark"] as const)(
             {
               id: "st-2",
               name: "Barra",
+              colour: "grey",
               available: true,
               today: {
                 open: true,
@@ -617,7 +618,13 @@ describe.each(["light", "dark"] as const)(
       const queue = el.shadowRoot!.querySelector("till-station-queue")!;
       await queue.updateComplete;
       expect(el.shadowRoot!.querySelectorAll("till-station-queue")).toHaveLength(1);
-      expect(queue.shadowRoot!.querySelector("[data-line-station]")).not.toBeNull();
+      const tags = [...queue.shadowRoot!.querySelectorAll<HTMLElement>(".station-tag")];
+      const kitchen = tags.find((tag) => tag.textContent?.trim() === "Cocina")!;
+      const bar = tags.find((tag) => tag.textContent?.trim() === "Barra")!;
+      expect(bar.dataset.stationColour).toBe("grey");
+      expect(getComputedStyle(bar).getPropertyValue("--station-fill")).toContain("color-mix");
+      expect(kitchen.hasAttribute("data-station-colour")).toBe(false);
+      expect(getComputedStyle(kitchen).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
       expect(queue.shadowRoot!.querySelector("[data-notice-station]")).not.toBeNull();
       await expectNoA11yViolations(host);
     });

@@ -255,6 +255,7 @@ parpadea salvo si tienes activada la opción de reducir el movimiento. Si hay pe
 pantalla, en cada extremo verás el aviso más urgente de ese lado. Los platos de las demás
 estaciones a tu cargo o en seguimiento aparecen en **También en este pedido**. Los
 problemas de impresión y cambios en los pedidos de tus estaciones se ven en todas las pestañas.
+En **Todo junto**, cada tarjeta indica qué estación prepara esos platos. En el **Resumen** de ese tablero, los puntos junto a cada plato indican a qué estaciones corresponde el total.
 
 Pulsa el botón para cerrar o abrir la estación seleccionada. En **Pestañas**, el botón indica
 el nombre de la estación, como **Cerrar Cocina por hoy**. Toca **Columnas** para ordenar las

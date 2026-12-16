@@ -49,10 +49,20 @@ describe("A669 boards station", () => {
     });
     const ticked = el.shadowRoot!.querySelector('[data-item="ticked"]')!;
     const unticked = el.shadowRoot!.querySelector('[data-item="unticked"]')!;
-    expect(ticked.querySelector("[data-line-station]")!.textContent).toBe("Grill");
-    expect(unticked.querySelector("[data-line-station]")!.textContent).toBe("Bar");
+    expect(
+      ticked.closest(".ticket")!.querySelector(".ticket-meta > .station-tag")!.textContent,
+    ).toBe("Grill");
+    expect(
+      unticked.closest(".ticket")!.querySelector(".ticket-meta > .station-tag")!.textContent,
+    ).toBe("Bar");
     expect(ticked.closest(".ticket")!.querySelector("[data-allergy-marker]")).not.toBeNull();
     expect(unticked.closest(".ticket")!.querySelector("[data-allergy-marker]")).toBeNull();
+    const meta = ticked.closest(".ticket")!.querySelector(".ticket-meta")!;
+    const centres = [".station-tag", ".number", "[data-allergy-marker]"].map((selector) => {
+      const rect = meta.querySelector(selector)!.getBoundingClientRect();
+      return rect.y + rect.height / 2;
+    });
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(1);
     expect(ticked.closest("[data-card]")).not.toBe(unticked.closest("[data-card]"));
   });
 

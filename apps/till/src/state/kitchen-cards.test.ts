@@ -326,6 +326,18 @@ describe("the station's dishes for Overview", () => {
     ]);
   });
 
+  it("lists each contributing station once for a dish, including held portions", () => {
+    const cards = kitchenCards([
+      bill("a", [dish("a1", "20:40", { name: "Burger" })], { stationId: "grill" }),
+      bill("b", [dish("b1", "20:41", { name: "Burger" })], { stationId: "grill" }),
+      bill("c", [held("c1", "20:42", { name: "Burger" })], { stationId: "bar" }),
+    ]);
+
+    expect(overviewRows(overviewDishes(cards))).toEqual([
+      { name: "Burger", making: 2000, held: 1000, stationIds: ["grill", "bar"] },
+    ]);
+  });
+
   it("Overview's making counts add up to the dishes to make", () => {
     const cards = kitchenCards([
       ...scene(),

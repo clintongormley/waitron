@@ -200,7 +200,7 @@ export class TillStationQueue extends LitElement {
   @property({ attribute: false }) notices: KitchenNotice[] = [];
   /** The station these items are AT; a bump without one (its own or its group's) sends nothing. */
   @property() stationId?: string;
-  /** Set for a merged queue: each dish and notice is labelled with its station's name. */
+  @property({ attribute: false }) stationColours?: ReadonlyMap<string, StationColour | undefined>;
   @property({ attribute: false }) stationNames?: ReadonlyMap<string, string>;
   /** For an enrolled device display: collection needs a session, so its button is hidden. */
   @property({ type: Boolean }) advanceOnly = false;
@@ -666,7 +666,7 @@ export class TillStationQueue extends LitElement {
       >
         ${
           chosenDrawn === undefined
-            ? overviewList(rows)
+            ? overviewList(rows, this.stationNames, this.stationColours)
             : this.#columnCards(chosenDrawn, inColumn(chosenDrawn))
         }
       </section>`;
@@ -687,7 +687,7 @@ export class TillStationQueue extends LitElement {
             ${columnHeading(key, this.#columnTitle(key, shown), rowsToMake(rows), collapsed, () =>
               this.#toggleColumn(key),
             )}
-            ${collapsed ? nothing : overviewList(rows)}
+            ${collapsed ? nothing : overviewList(rows, this.stationNames, this.stationColours)}
           </section>`;
         }
         const inColumn = cards.filter(drawn.holds);
@@ -755,7 +755,12 @@ export class TillStationQueue extends LitElement {
         : nothing;
     const badge = !this.#cardBadgeDrawn;
     this.#cardBadgeDrawn = true;
+    const station =
+      first.stationId === undefined ? undefined : this.stationNames?.get(first.stationId);
     return kitchenCard({
+      station,
+      stationColour:
+        first.stationId === undefined ? undefined : this.stationColours?.get(first.stationId),
       key: card.key,
       orders: card.orders.map((order) => ({
         ...order,
@@ -843,12 +848,6 @@ export class TillStationQueue extends LitElement {
     const [item] = members as [StationQueueItem, ...StationQueueItem[]];
     const label = `${parts.quantity} ${parts.name}`;
     const name = members.length === 1 ? item.name : label;
-    const station =
-      group.stationId === undefined ? undefined : this.stationNames?.get(group.stationId);
-    const stationTag =
-      station === undefined
-        ? nothing
-        : html`<span class="line-station" data-line-station>${station}</span>`;
     const move = item.lastMove;
     const attribution =
       move === undefined
@@ -871,7 +870,7 @@ export class TillStationQueue extends LitElement {
     const held = item.firedAt === null;
     const undo = !held && item.state === "ready" && card.column !== "ready";
     const next = () => this.#bump(card, group, members, NEXT[item.state]);
-    const details = html`${state}${stationTag}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}`;
+    const details = html`${state}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}`;
     const content = undo
       ? html`<span class="line-copy">${kitchenDishName(parts, "line", details)}</span>`
       : html`${kitchenDishName(parts, "line")}${details}`;

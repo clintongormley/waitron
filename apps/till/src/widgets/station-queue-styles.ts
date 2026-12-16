@@ -187,7 +187,6 @@ export const stationQueueStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 
-  .line-station,
   .notice-station {
     display: block;
     font-size: var(--wt-font-size-sm);

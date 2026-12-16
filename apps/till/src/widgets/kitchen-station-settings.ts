@@ -1,10 +1,7 @@
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import {
-  stationColourDot,
-  stationColourStyles,
-} from "@waitron/venue-service/dashboard/station-colour-styles";
+import { stationColourDotStyles } from "./station-colour-dot.js";
 import { fill, t } from "../i18n/t.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import type {
@@ -12,16 +9,6 @@ import type {
   StationLayout,
   StationRole,
 } from "../state/station-screen-settings.js";
-
-export const stationColourDotStyles = [
-  stationColourStyles,
-  css`
-    .station-dot {
-      ${stationColourDot}
-      flex: none;
-    }
-  `,
-];
 
 export const kitchenStationSettingsStyles = [
   stationColourDotStyles,

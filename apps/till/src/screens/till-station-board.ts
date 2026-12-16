@@ -346,6 +346,7 @@ function mergedBody(
       .notices=${drawn.flatMap((station) => station.notices)}
       .relatedStationColours=${host.relatedStations}
       .stationNames=${stationNames(drawn)}
+      .stationColours=${new Map(drawn.map((station) => [station.id, station.colour]))}
       .advanceOnly=${true}
       .canMove=${host.canMove()}
       .columns=${host.columnsFor()}

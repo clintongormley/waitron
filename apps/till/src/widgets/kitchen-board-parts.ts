@@ -8,7 +8,12 @@ import {
   nothing,
   unsafeCSS,
 } from "lit";
-import { thousandthsToDecimal, type ProductAllergens, type TimingBand } from "@waitron/shared";
+import {
+  thousandthsToDecimal,
+  type ProductAllergens,
+  type StationColour,
+  type TimingBand,
+} from "@waitron/shared";
 import type { ExpoItem } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
 import {
@@ -388,6 +393,11 @@ export const kitchenBoardStyles = css`
     gap: var(--wt-space-2);
   }
 
+  .overview-name .station-dot {
+    margin-inline-end: var(--wt-space-1);
+    vertical-align: middle;
+  }
+
   .overview-name {
     flex: 1;
     min-width: 0;
@@ -491,12 +501,27 @@ function dishCount(thousandths: number): string {
   return quantityText(thousandthsToDecimal(thousandths));
 }
 
-export function overviewList(rows: readonly OverviewRow[]): TemplateResult {
+export function overviewList(
+  rows: readonly OverviewRow[],
+  names?: ReadonlyMap<string, string>,
+  colours?: ReadonlyMap<string, StationColour | undefined>,
+): TemplateResult {
+  const stations = names ? [...names] : [];
   return html`<ul class="overview" data-overview>
     ${rows.map(
       (row) =>
         html`<li class="overview-row" data-overview-row>
-          <span class="overview-name">${row.name}</span
+          <span class="overview-name"
+            >${stations.map(([id, name]) => {
+              return !row.stationIds?.includes(id)
+                ? nothing
+                : html`<span
+                    class="station-dot"
+                    role="img"
+                    aria-label=${name}
+                    data-station-colour=${colours?.get(id) ?? nothing}
+                  ></span>`;
+            })}${row.name}</span
           ><span class="overview-making" data-overview-making>${dishCount(row.making)}</span>${
             row.held > 0
               ? html`<span class="overview-held" data-overview-held aria-hidden="true"
