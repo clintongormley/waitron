@@ -52,3 +52,16 @@ export async function cancelBillOnTill(
   const request = await cancelBillRequest(db, billId, view.shown, override);
   return { view, ...(await send(app, cookie, "POST", path, request)) };
 }
+
+/** {@link cancelBillOnTill}, except that a refused read does not stop it: the request goes all the
+ * same, as from a till that read the bill earlier, so the answer is the cancel's own. */
+export async function pressCancelOnTill(
+  { app, cookie, db }: { app: Hono; cookie: string; db: Database },
+  billId: string,
+  { override }: { override?: Override } = {},
+): Promise<Answer> {
+  const { view, ...answer } = await cancelBillOnTill({ app, cookie, db }, billId, { override });
+  if (view !== undefined) return answer;
+  const request = await cancelBillRequest(db, billId, "", override);
+  return send(app, cookie, "POST", closeWithoutPayingPath(billId), request);
+}
