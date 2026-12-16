@@ -2,7 +2,7 @@ import type { WtRowActions, WtStepper } from "@waitron/ui";
 import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import { actionSheetPart, endSlide, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { cleanupWidgets, pageAt, pressTick, resetPage } from "../widgets/test-helpers.js";
@@ -381,7 +381,10 @@ it("opens a portion's Options and Note without a quantity stepper", async () => 
   const { el } = await expandedUnits();
   const basket = fold(el)!.closest("till-basket")!;
   await basket.updateComplete;
-  await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="1"]')!);
+  // A position among identically named Beer buttons can point to another portion by tap time.
+  const portion = basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="1"]')!;
+  portion.dataset.testid = "middle-portion";
+  await userEvent.click(page.getByTestId("middle-portion"));
   await expect.poll(() => basket.querySelector('[data-draft-open="1"]')).not.toBeNull();
   const controls = basket.querySelector('[data-draft-open="1"]')!;
   expect(controls.querySelector("[data-draft-open-options]")).toBeVisible();

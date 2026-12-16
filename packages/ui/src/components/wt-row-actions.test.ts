@@ -1010,6 +1010,7 @@ test("the visible bar stays active and its sheet trigger closes on the second ta
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   await userEvent.click(trigger);
   expect(popup.matches(":popover-open")).toBe(true);
+  await endSlide(popup, actionSheetPart(popup));
   el.style.setProperty("--wt-duration-move", "9s");
   await userEvent.click(map);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");

@@ -11149,9 +11149,9 @@ it("A773 keeps the approved refusal when the refused payment's follow-up balance
   await type(el, "amount", "40.00");
   await type(el, "tendered", "40.00");
   await press(el, "[data-pay-continue]");
-  expect(inDialog(el, "wt-form-actions")!.error).toBe(
-    "4 · Bill 1. This bill cannot be paid while it has unsent dishes.",
-  );
+  await expect
+    .poll(() => inDialog(el, "wt-form-actions")?.error)
+    .toBe("4 · Bill 1. This bill cannot be paid while it has unsent dishes.");
 });
 
 describe("till-app: switching bills reads the balance of the bill now shown", () => {
