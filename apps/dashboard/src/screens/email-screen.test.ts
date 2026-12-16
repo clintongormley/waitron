@@ -757,11 +757,9 @@ describe("email-screen failed loads", () => {
     vi.mocked(client.getEmailFailures).mockRejectedValue({ code: "server.internal" });
     const el = await mountApi(client);
     await vi.waitFor(() =>
-      expect(panelWords(el, "inbox-read-error")).toBe("No se pudo cargar el correo."),
+      expect(panelWords(el, "inbox-read-error")).toBe(es["email.load_failed"]),
     );
-    expect(panelWords(el, "failures-read-error")).toBe(
-      "No se pudieron cargar los envíos fallidos.",
-    );
+    expect(panelWords(el, "failures-read-error")).toBe(es["email.failures.load_failed"]);
   });
 
   it("keeps the captured messages usable under a later failed read's panel, and Refresh still reads", async () => {
