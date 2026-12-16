@@ -435,7 +435,8 @@ be found is solid teal from the start.
   nothing else marks it. The main button works until the first
   press; a press that fails puts the field's own sentence under it in red, moves the cursor into the
   field, and only then greys the button until the field is valid. Owner, 13 Dec 2026 (A1988-1,
-  #5909).
+  #5909). A box page without a script shows the message and moves the cursor, but does not grey the
+  button: cleared by the watcher, 15 Dec 2026 23:37, not an owner decision (A2074, #6160).
 - **Tick lists:** a required row in a tick list (`tickListRows`, `packages/ui/src/tick-list.ts`,
   `required: true`) shows the red * 4 px after its label. Why the tick matters sits on the grey line
   directly under the label (`description`), never behind a "?" help, and says what the tick means,
@@ -1212,7 +1213,8 @@ file alone is in `docs/superpowers/specs/`.
 ### Drag, and the box's plain pages
 
 - **Use:** every drag: `packages/ui/src/components/wt-drag-copy.ts`. Every plain page the box serves: `renderBoxPage` (`apps/server/src/guide-pages.ts`), a white card with the logo in its header.
-- **Owner decision:** 2 Dec 2026, `docs/superpowers/specs/2026-12-02-one-drag-look-design.md`; one-of-each spec, Round 13.
+- **Buttons on the box's plain pages:** at most one teal button on a page. On a failed-start page it is "Retry a normal boot", unless the page has another main action, such as Continue on Start again; then Retry is outlined. An action that throws data away or puts the venue's files aside is red, and does not count as the main action. A password form that offers a safe choice (Stop, Keep it stopped) puts it first and the action last, 12 px apart, so Enter in the password field sends the safe choice. Drawn by `BOX_BUTTON_STYLE` and `BOX_FORM_STYLE` (`apps/server/src/guide-pages.ts`).
+- **Owner decision:** 2 Dec 2026, `docs/superpowers/specs/2026-12-02-one-drag-look-design.md`; one-of-each spec, Round 13; teal Retry, the same day's drawing (`pB-recovery-*`). The other button rules: lane P's read and the watcher, 15 Dec 2026 23:32 and 23:37, not an owner decision (A2074, #6160).
 
 ### Setup's restore pages: Review and the confirmations
 
