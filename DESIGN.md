@@ -558,10 +558,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 ### Week and date range
 
 - **Rule:** the days, one short month and the year, both years when the range crosses New Year.
-  English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`. Produced by
-  `formatDateRange` in `packages/shared/src/date-time.ts`. A one-day range is written as a
-  Single day. Special days still leave the year out unless their dates fall in more than one year.
-- **Owner decision:** 7 Dec 2026 (A1907) ([receipts](docs/developers/design-decisions.md#week-and-date-range)).
+  English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`; Galician:
+  `14–20 dec. 2026`, with no "de". Produced by `formatDateRange` in
+  `packages/shared/src/date-time.ts`. A one-day range is written as a Single day. Special days still leave the year out unless their dates fall in more than one year.
+- **Owner decision:** 7 Dec 2026 (A1907); the Galician form, the watcher, 15 Dec 2026, after the
+  Spanish pattern (A2064) ([receipts](docs/developers/design-decisions.md#week-and-date-range)).
 
 ### Time range
 
@@ -1165,7 +1166,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Top bar and title row
 
-- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (24 px, named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. A till Back that returns to the Counter shows the Counter's name (Counter, «Mostrador», «Taulell») and speaks the full phrase ("Back to counter", «Volver al mostrador», «Torna al taulell»), on Station, Pass and My schedule, in every language. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
+- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: ⌂ at the left (24 px, named "Tables"), the title, ⋮ (the bill's menu) at the right; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order, ⌂ is named after the counter and goes back to its list, and the title has no ⌄. A till Back that returns to the Counter shows the Counter's name (Counter, «Mostrador», «Taulell») and speaks the full phrase ("Back to counter", «Volver al mostrador», «Torna al taulell»), on Station, Pass and My schedule, in every language. Menu Add and a dish's Options, sent or unsent, draw Back as the arrow alone, its name spoken and not shown, in place of × (watcher, 15 Dec 2026 06:05). An unsent dish's Options has nothing else in that bar. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
 - **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §1); the Counter's, 9 Dec 2026, A1988 §4.1, and 13 Dec 2026, A2043; Back named after the Counter, as Station and Pass were built (#4934) and the watcher extended to My schedule, 14 Dec 2026 (#6012); dashboard, approved page by page (Card readers, 4 Dec 2026; Printers, `2026-12-01-printers-page-design.md`); no general rule recorded ([receipts](docs/developers/design-decisions.md#top-bar-and-title-row)).
 
 ### Sub-page heading
@@ -1301,9 +1302,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
   §4. Approved 27 Nov; veil 30 Nov. Set aside:
   `period-line-light.png`, `-dark.png`.
-- **Dish options sheet:** `mockups/2026-12-09-order-screen-quieter/b3` frame 10: no course field;
-  a required choice starts unpicked unless the venue set a default. Spec:
+- **Dish options sheet (an unsent dish, at a table or on the Counter):**
+  `mockups/2026-12-09-order-screen-quieter/b3` frame 10. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside: `till/f` 1.
+  Built in #6117.
+  - **Sheet:** it rises from the bottom with a grab bar, inside the order column on a tablet or
+    till. Everything in it keeps the dish sheet's side margins, the arrow included.
+  - **Top:** an icon-only Back arrow on its own line, then the dish's name over its price with the
+    – n + stepper at the right, drawn by `wt-dish-facts` (the arrow's line: watcher, 15 Dec 2026
+    06:05). A weighed dish has no stepper; its amount is typed under the note. A folded group has
+    none either; its count is on the dish sheet.
+  - **Back:** returns to the order, not to the dish sheet, and asks before dropping changes. It
+    stays available while the order is busy (watcher, 15 Dec 2026 06:05).
+  - **Choices:** no course field; a required choice starts unpicked unless the venue set a default.
+    Each group's name, "Note" and "Contains" are group labels: small, bold, capitals, muted. Menu
+    Add and a sent dish's Options draw their group names the same way.
+  - **Foot:** Remove and Done at equal widths. Remove has red text and the ordinary border, and the
+    order's Undo brings the dish back. Done is greyed until every required choice is made (owner,
+    26 Nov 2026, for Add; the same for Done, the cleared A2057 plan) and returns to the order,
+    saving any change.
 - **Set menus on the order:** the price column of `mockups/2026-11-27-set-menus-on-the-till/`
   `sm-ab` 2 (a covered dish says "in menu", a supplement or paid extra "+€5.00", an à la carte dish
   its own price) on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6`

@@ -32,6 +32,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 ## Week and date range
 
 - **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
+- **Decision, the Galician form:** the watcher, 15 Dec 2026 11:09 (`~/waitron-campaign-e/questions.md`, A2064), built in #6116; not an owner decision.
 
 ## Time range
 
@@ -193,6 +194,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 ## Top bar and title row
 
 - **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1, boards `b1`, `b5`); the Counter's, 9 Dec 2026, A1988 §4.1; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
+- **Decision, Back as the arrow alone in Menu Add and a dish's Options:** the watcher, 15 Dec 2026 06:05 (`~/waitron-campaign-k/questions.md`, A2057), built in #6117; not an owner decision.
 
 ## The kitchen device header (Station, Pass and Pass display)
 
