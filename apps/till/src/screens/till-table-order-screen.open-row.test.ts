@@ -188,7 +188,7 @@ it("lines up a draft dish’s title and stepper with its action rows", async () 
   expect(Math.abs(title.left - choiceIcon.left)).toBeLessThan(2);
   expect(surface.right - amount.right).toBeGreaterThanOrEqual(16);
   expect(facts.renderRoot.querySelector('[part="subtitle"]')?.textContent).toContain(
-    "€3.00 · Not sent",
+    "€3.00 each · Not sent",
   );
 });
 
@@ -468,6 +468,8 @@ it("a weighed dish and a set-menu dish get Options and Note but no stepper", asy
     expect(controls(el, index)).not.toBeNull();
     expect(controls(el, index)!.querySelector("[data-draft-open-remove]")).not.toBeNull();
     expect(stepper(el, index)).toBeNull();
+    const facts = controls(el, index)!.querySelector<WtDishFacts>("wt-dish-facts")!;
+    expect(facts.heading).toBe(index === 0 ? `0.25 kg ${ham.name}` : "Flan");
     expect(options(el, index)).not.toBeNull();
     expect(note(el, index)).not.toBeNull();
     await closeDishSheet(el, index);

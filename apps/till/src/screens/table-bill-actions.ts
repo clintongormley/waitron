@@ -1,3 +1,4 @@
+import { resendUnanswered } from "../state/draft-sync.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billWriteError } from "../state/refusal-errors.js";
@@ -685,7 +686,7 @@ export class TableBillActions {
   ): Promise<void> {
     const detail = (event as CustomEvent<MoveDishesDetail>).detail;
     const { lineIds, toBillId, review } = detail;
-    if (this.host.activeTabId === undefined || lineIds.length === 0) return;
+    if (this.host.activeTabId === undefined || (detail.draftLines ?? lineIds).length === 0) return;
     const relocation =
       detail.toTableId === undefined ? undefined : await this.#relocationPrompts.get(detail.prompt);
     if (detail.toTableId !== undefined && relocation == null) return;
@@ -696,6 +697,7 @@ export class TableBillActions {
         toBillId === null ? [this.host.activeTabId] : [this.host.activeTabId, toBillId],
       );
     if (asked === null || !this.host.billCompositionUnchanged(asked)) return;
+    if (detail.draftLines) return this.#moveDraft(asked, detail.draftLines, toBillId, review);
     if (
       confirmed === undefined &&
       detail.part === undefined &&
@@ -795,6 +797,70 @@ export class TableBillActions {
     }
     await this.host.reloadOrder();
     if (this.host.billCompositionCurrent(asked)) await this.host.refreshBillDraft();
+  }
+
+  async #moveDraft(
+    asked: BillComposition,
+    lines: NonNullable<MoveDishesDetail["draftLines"]>,
+    toBillId: string | null,
+    review?: () => void,
+  ) {
+    const { sync, partyId, api, billId } = asked;
+    const live = () =>
+      this.host.billCompositionCurrent(asked) && !this.host.hasLeftOrder(billId, asked.visit);
+    if (!sync) return;
+    const destinationEdit = toBillId === null ? undefined : sync.expectedEditFor(toBillId);
+    if (destinationEdit === null) return;
+    this.host.errorKey = undefined;
+    let refusal: unknown;
+    const outcome = await sync.runCommand(async ({ draftId, expectedEdit }, { signal }) => {
+      const positions = lines.map((line) => sync.store.lines.indexOf(line));
+      const lineIds = sync.lineIds(positions);
+      if (!live() || !draftId || !lineIds || positions.includes(-1))
+        throw { code: "draft.out_of_date" };
+      const command = {
+        expectedEdit,
+        destinationEdit,
+        lineIds,
+        submissionId: crypto.randomUUID(),
+        expectedPartyRevision: asked.revisions.expectedPartyRevision!,
+      };
+      try {
+        return await resendUnanswered(
+          (abort) => api.splitDraft(partyId, draftId, command, { signal: abort }),
+          signal,
+          live,
+        );
+      } catch (error) {
+        refusal = error;
+        throw error;
+      }
+    });
+    if (!live()) return;
+    if (typeof outcome === "object" && "applied" in outcome) {
+      const { source, billId: target } = outcome.applied;
+      if (toBillId === null) this.host.chooseBill(target);
+      if (source.invoice) {
+        this.host.result = source.invoice;
+        this.host.showTicket(billId, true, { surface: "table", cashChange: null });
+      }
+    } else if (typeof outcome === "object") {
+      if (this.conflicts.offerBillEditConflicts(refusal, asked, undefined, review)) return;
+      const bill = this.host.refusedBill(
+        refusal,
+        toBillId === null ? [] : [toBillId],
+        DESTINATION_REFUSALS,
+      );
+      this.host.errorKey =
+        outcome.refused === "tab.not_open"
+          ? "table.move_bill_gone"
+          : { code: outcome.refused, ...(bill === undefined ? {} : { bill }) };
+    } else {
+      this.host.errorKey ??= "table.error";
+      return;
+    }
+    await this.host.reloadOrder();
+    await this.host.refreshFloor();
   }
 
   #movesEveryDish(lineIds: readonly string[]): boolean {

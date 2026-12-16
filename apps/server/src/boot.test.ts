@@ -4041,10 +4041,17 @@ describe("startServer — what a trading boot wires behind its management routes
       required: ["es"],
       official: ["es", "ca", "ca-ES-valencia", "gl", "eu"],
       requiredNote: {
-        area: { en: "Spain", es: "España", "ca-ES": "Espanya", "ca-ES-valencia": "Espanya" },
+        area: {
+          en: "Spain",
+          es: "España",
+          "gl-ES": "España",
+          "ca-ES": "Espanya",
+          "ca-ES-valencia": "Espanya",
+        },
         reason: {
           en: "Waitron keeps Spanish available for customers in Spain.",
           es: "Waitron mantiene disponible el castellano para los clientes en España.",
+          "gl-ES": "Waitron mantén dispoñible o castelán para a clientela de España.",
           "ca-ES": "Waitron manté disponible el castellà per als clients d’Espanya.",
           "ca-ES-valencia": "Waitron manté disponible el castellà per als clients d’Espanya.",
         },

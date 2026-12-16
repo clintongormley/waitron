@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -16,8 +16,9 @@ import type { BillBalance } from "../api/payments-api.js";
 import type { OrderGroup, TabLine } from "../api/kitchen-api.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillPortionPicker } from "../widgets/portion-picker.js";
+import type { OrderLine } from "../state/working-order.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { orderBackButton, resized } from "./till-table-order-screen.test-helpers.js";
+import { beer, orderBackButton, resized } from "./till-table-order-screen.test-helpers.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
@@ -49,6 +50,16 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
   };
 }
 
+const chilled = [
+  {
+    listName: { en: "Glass" },
+    listKitchenName: "GL",
+    listCustomerName: null,
+    labelName: { en: "Chilled" },
+    labelKitchenName: "CH",
+    labelCustomerName: null,
+  },
+];
 const BEERS = [line("c1", 1), line("c2", 2), line("c3", 3), line("c4", 4)];
 const HAM = line("h1", 5, {
   name: "Ham",
@@ -198,6 +209,115 @@ afterEach(() => {
   setLocale("en");
 });
 
+describe("moving new dishes", () => {
+  async function dish(count: string, changes: Partial<OrderLine> = {}) {
+    const draftStore = new DraftStore();
+    draftStore.loadFrom("draft", [
+      { product: beer, quantity: count, place: { kind: "fire" }, ...changes },
+    ]);
+    const el = await mountScreen({ draftStore, tables: [table("t4"), table("other")] });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="0"]')!);
+    const move = () => el.shadowRoot!.querySelector<HTMLButtonElement>("[data-draft-open-move]");
+    expect(move()).not.toBeNull();
+    const subtitle = el.shadowRoot!.querySelector("wt-dish-facts")!.subtitle;
+    await userEvent.click(move()!);
+    await el.updateComplete;
+    return { el, draftStore, move, subtitle };
+  }
+
+  it.each(["out of zone", "locked", "set menu"])(
+    "omits Move for a dish that is %s",
+    async (reason) => {
+      const draftStore = new DraftStore();
+      draftStore.loadFrom("draft", [
+        {
+          product: beer,
+          quantity: "1",
+          place: { kind: "fire" },
+          ...(reason === "set menu" ? { setMenuId: "lunch" } : {}),
+        },
+      ]);
+      const el = await mountScreen({ draftStore });
+      if (reason === "out of zone") el.draftActionsAllowed = false;
+      if (reason === "locked") draftStore.lockEdits();
+      await el.updateComplete;
+      const basket = el.shadowRoot!.querySelector("till-basket")!;
+      const row = basket.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-row="0"]')!;
+      row.click();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[data-draft-open-move]")).toBeNull();
+    },
+  );
+
+  it("chooses two of three new dishes and offers only bills at this table", async () => {
+    const { el, draftStore, subtitle } = await dish("3", {
+      extras: [{ listId: "fruit", productId: "lime", quantity: 1, name: "Lime", price: "0.00" }],
+      optionSnapshots: chilled,
+    });
+    expect.soft(subtitle).toContain("€3.00 each");
+    expect.soft(picker(el).shadowRoot!.textContent).toMatch(/Lime.*Glass: Chilled.*3 on the bill/s);
+    expect(destinations(el).map((choice) => choice.dataset.moveDishesTo)).toEqual([
+      "wo-1",
+      "wo-3",
+      "wo-4",
+      "new",
+    ]);
+    await changeCount(el, "draft", -1);
+    await userEvent.click(destination(el, "wo-1"));
+    const sent = capture(el, "move-dishes");
+    await userEvent.click(confirm(el));
+    expect(draftStore.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
+    expect(sent).toMatchObject([{ toBillId: "wo-1", draftLines: draftStore.lines.slice(0, 2) }]);
+    const saved = draftStore.lines.map((line, i) => {
+      line.draftLineId = String(i);
+      return { ...line };
+    });
+    draftStore.loadFrom("draft", saved);
+    await expect.poll(() => panel(el)).toBeNull();
+    (sent[0] as { review: () => void }).review();
+    await el.updateComplete;
+    expect(pressed(el)).toEqual(["wo-1"]);
+    expect(quantity(el, "draft").value).toBe(2);
+  });
+
+  it("sends no move if the row cannot split into the portions shown", async () => {
+    const { el, draftStore } = await dish("3");
+    await userEvent.click(destination(el, "new"));
+    const sent = capture(el, "move-dishes");
+    vi.spyOn(draftStore, "splitLine").mockImplementationOnce(() => {});
+    await userEvent.click(confirm(el));
+    expect(sent).toEqual([]);
+  });
+
+  it("returns to the new dish on Back", async () => {
+    const { el, move, draftStore } = await dish("3");
+    await userEvent.click(
+      panel(el)!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+    );
+    await expect.poll(() => panel(el)).toBeNull();
+    expect(draftStore.lines.map((line) => line.quantity)).toEqual(["3"]);
+    await expect.poll(() => move()).not.toBeNull();
+    expect(move()).toBeVisible();
+  });
+
+  it("disables Move when the chosen new dish changes", async () => {
+    const { el, draftStore, subtitle } = await dish("0.25", {
+      product: { ...beer, name: "Cheese", pricingUnit: "weight" },
+    });
+    expect.soft(subtitle).toContain("€3.00 / kg");
+    expect.soft(picker(el).shadowRoot!.textContent).toContain("0.25 kg Cheese");
+    await userEvent.click(destination(el, "new"));
+    expect(confirm(el).disabled).toBe(false);
+    draftStore.removeLine(0);
+    expect(draftStore.lines).toHaveLength(0);
+    await el.updateComplete;
+    expect(confirm(el).disabled).toBe(true);
+    await picker(el).updateComplete;
+    expect(picker(el).shadowRoot!.textContent).toContain(t("table.move_dishes_none"));
+  });
+});
+
 describe("A803 move dishes panel", () => {
   it("a dish in a held group, which the server moves and keeps in its group, carries the same mark as Split a table's, from its row alone", async () => {
     const mains = { id: "c-mains", name: "Mains", displayOrder: 2, fireNowZoneIds: [] };
@@ -293,6 +413,7 @@ describe("A803 move dishes panel", () => {
       name: "Iberian ham",
       productId: "ham",
       menuItemId: "ham",
+      unitName: { en: "kg" },
       quantity: "0.320",
       priceQuantity: "0.320",
       unitPrecision: 3,
@@ -301,8 +422,8 @@ describe("A803 move dishes panel", () => {
     });
     const el = await mountScreen({
       lines: [
-        burger("b1", 1),
-        extra("x2", 2, 1, { name: "Cheese", productId: "cheese" }),
+        { ...burger("b1", 1), optionSnapshots: chilled },
+        extra("x2", 2, 1, { name: "Cheese", productId: "cheese", quantity: "2" }),
         burger("b3", 3),
         extra("x4", 4, 3, { name: undefined, productId: "bacon" }),
         ham,
@@ -314,10 +435,10 @@ describe("A803 move dishes panel", () => {
       textOf,
     );
     expect(labels).toHaveLength(3);
-    expect(labels[0]).toContain("Cheese");
+    expect.soft(labels[0]).toMatch(/2 × Cheese.*Glass: Chilled/s);
     expect(labels[0]).not.toContain("bacon");
     expect(labels[1]).toContain("bacon");
-    expect(labels[2]).toContain("Iberian ham ×0.32");
+    expect(labels[2]).toContain("0.32 kg Iberian ham");
   });
 
   it("A1762: lists two Cañas, one made free, as two rows, so either can be moved", async () => {

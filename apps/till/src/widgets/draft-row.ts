@@ -19,7 +19,7 @@ import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badg
 import { endedPeriodWords } from "./last-orders-line.js";
 import { kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { dotPartStyles } from "./dot-parts.js";
-import { optionAnswers, optionNames } from "./option-snapshot.js";
+import { optionNames, staffDishDetails } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import {
   GRIP_WIDTH,
@@ -180,6 +180,13 @@ export const draftRowTap = (store: WorkingOrderStore, line: OrderLine, index: nu
     composed: true,
   });
 
+export function draftDishChoices(line: OrderLine): string[] {
+  return staffDishDetails(
+    [...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(orderExtraLabel),
+    line.optionSnapshots,
+  );
+}
+
 const isCounted = (line: OrderLine) => line.notOffered === true || soldByTheUnit(line.product);
 
 /**
@@ -192,10 +199,7 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
     t("table.select_line"),
     `${lineProductName(line.product)} ${quantity}`,
     ...(guest === undefined ? [] : [guest]),
-    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) =>
-      orderExtraLabel(extra),
-    ),
-    ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
+    ...draftDishChoices(line),
     ...(line.note === undefined ? [] : [line.note]),
   ].join(" · ");
 }

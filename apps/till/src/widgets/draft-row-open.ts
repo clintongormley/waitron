@@ -21,7 +21,7 @@ import type { savedDishView } from "./basket-adjustment-actions.js";
 import { dishFacts as savedFacts, dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
 import { formatMoney } from "@waitron/shared";
-import { quantityText } from "./dish-format.js";
+import { dishSummaryLabel, dishUnitPrice } from "./dish-format.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -193,7 +193,12 @@ export class OpenDraftRow implements ReactiveController {
     store: WorkingOrderStore,
     line: OrderLine,
     index: number,
-    remove?: { allowed: boolean; binWithoutStepper?: boolean; run: () => void },
+    remove?: {
+      move?: (event: Event) => void;
+      allowed: boolean;
+      binWithoutStepper?: boolean;
+      run: () => void;
+    },
     portion = false,
     group?: {
       lines: readonly OrderLine[];
@@ -291,7 +296,13 @@ export class OpenDraftRow implements ReactiveController {
             }}
           ></wt-button>`
         : nothing;
-    const subtitle = `${formatMoney(line.product.unitPrice, currentLocale())} · ${t("floor.job_not_sent")}`;
+    const price = formatMoney(line.product.unitPrice, currentLocale());
+    const unitPrice = soldByTheUnit(line.product)
+      ? count > 1
+        ? dishUnitPrice(price, "")
+        : price
+      : dishUnitPrice(price, unitName(line.product));
+    const subtitle = `${unitPrice} · ${t("floor.job_not_sent")}`;
     return html`<div slot=${slot} data-draft-open=${index}>
       ${
         this.sheet
@@ -302,9 +313,13 @@ export class OpenDraftRow implements ReactiveController {
                   : dishFacts(line.product, {
                       name: stepped
                         ? name
-                        : [quantityText(line.quantity), unitName(line.product), name]
-                            .filter(Boolean)
-                            .join(" "),
+                        : dishSummaryLabel(
+                            name,
+                            line.quantity,
+                            soldByTheUnit(line.product)
+                              ? undefined
+                              : { [currentLocale()]: unitName(line.product) },
+                          ),
                       subtitle,
                       control: stepper,
                     })
@@ -317,6 +332,21 @@ export class OpenDraftRow implements ReactiveController {
       }
       ${this.sheet ? [false, true].map((note) => this.#detailButton(note, disabled, details)) : nothing}
       ${saved?.discount}
+      ${
+        this.sheet && remove?.move
+          ? html`<button
+              type="button"
+              data-row-choice
+              data-sent-action
+              data-draft-open-move
+              @click=${(event: Event) => {
+                if (live()) remove.move?.(event);
+              }}
+            >
+              ${dishSheetAction("menu-move", t("table.move_to_another_bill"), true)}
+            </button>`
+          : nothing
+      }
       ${
         this.sheet && remove?.allowed
           ? html`<button

@@ -70,6 +70,11 @@ interface DraftDishesOptions {
   drag: DraftDrag;
   move: DraftMove;
   openRow: OpenDraftRow;
+  offerMove(
+    store: WorkingOrderStore,
+    lines: readonly OrderLine[],
+    canEdit: (line: OrderLine) => boolean,
+  ): ((event: Event) => void) | undefined;
   selected: OrderSelection;
   selecting: DraftSelecting;
   undo: DraftUndo;
@@ -474,6 +479,9 @@ export class TableOrderDraftDishes {
               index,
               {
                 allowed: current(),
+                move: this.options.offerMove(store, family, (line) =>
+                  this.canEditDraftLine(store, line),
+                ),
                 run: () => {
                   if (current()) void this.removeDraftLines(store, family);
                 },
@@ -553,6 +561,9 @@ export class TableOrderDraftDishes {
           {
             allowed: this.canEditDraftLine(store, line),
             binWithoutStepper: singlePortion,
+            move: this.options.offerMove(store, [line], (item) =>
+              this.canEditDraftLine(store, item),
+            ),
             run: () => void this.removeDraftLines(store, [line]),
           },
           singlePortion,

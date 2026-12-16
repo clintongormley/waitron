@@ -18,9 +18,9 @@ import {
   type PickRow,
   type Picks,
 } from "../state/portion-selection.js";
-import { trimQuantity } from "./dish-format.js";
+import { dishSummaryLabel, trimQuantity } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
-import { optionAnswers } from "./option-snapshot.js";
+import { staffDishDetails } from "./option-snapshot.js";
 
 function marked(name: string, mark: string, id: string): TemplateResult | string {
   return mark === "" ? name : html`${name}<wt-lozenge data-pick-mark=${id}> ${mark}</wt-lozenge>`;
@@ -174,6 +174,12 @@ export class TillPortionPicker extends LitElement {
   @property({ attribute: false }) rows: readonly PickRow[] = [];
   @property({ attribute: false }) picks: Picks = new Set();
   @property() mode: "check" | "quantity" = "check";
+  @property({ attribute: false }) draft?: {
+    name: string;
+    details: string[];
+    price: string;
+    ids: string[];
+  };
   @property({ type: Boolean }) locked = false;
   /** The whole bill is chosen: every row draws ticked with no stepper, whatever `picks` holds, and
    * unticking a row emits the other rows' members. */
@@ -207,7 +213,7 @@ export class TillPortionPicker extends LitElement {
   #emit(next: Picks): void {
     this.dispatchEvent(
       new CustomEvent("portion-picks", {
-        detail: { picks: pickedLineIds(this.rows, next) },
+        detail: { picks: this.draft ? [...next] : pickedLineIds(this.rows, next) },
         bubbles: true,
         composed: true,
       }),
@@ -332,41 +338,58 @@ export class TillPortionPicker extends LitElement {
   #quantityRow(row: PickRow): TemplateResult {
     const line = row.members[0]!;
     const count = pickedCount(row, this.picks);
-    const name = this.#what(line);
+    const name = dishSummaryLabel(this.nameOf(line), line.quantity, line.unitName);
     const contents = this.contentsOf(line);
     const mark = contents === "" ? this.markOf(line) : "";
     const reason = this.#reason(row);
     const details = [
       contents,
       this.menuOf(line),
-      ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
-      ...row.extras.map((extra) => this.#what(extra)),
+      ...staffDishDetails(
+        row.extras.map((extra) =>
+          dishSummaryLabel(this.nameOf(extra), extra.quantity, extra.unitName),
+        ),
+        line.optionSnapshots,
+      ),
       line.sentAt === null ? "" : t("table.sent_title"),
       this.freeOf(row) ? t("comp.free") : "",
       this.locked
         ? this.money(row.each)
         : fill(t("table.pick_on_bill"), { n: String(row.members.length) }),
     ].filter(Boolean);
-    return html`<div
-      class="quantity-row row ${count > 0 ? "selected" : ""}"
-      data-pick-row=${line.id}
-    >
+    return this.#quantity(line.id, name, mark, details, contents, reason, count, row.limit, (n) =>
+      this.#emit(setCount(row, n, this.picks)),
+    );
+  }
+
+  #quantity(
+    id: string,
+    name: string,
+    mark: string,
+    details: string[],
+    contents: string,
+    reason: string,
+    count: number,
+    limit: number,
+    change: (value: number) => void,
+  ) {
+    return html`<div class="quantity-row row ${count > 0 ? "selected" : ""}" data-pick-row=${id}>
       <div class="name">
-        ${marked(name, mark, line.id)}
+        ${marked(name, mark, id)}
         <span class="extra ${contents === "" ? "" : "set-menu-details"}">${dotParts(details)}</span>
       </div>
       <wt-stepper
-        data-pick=${line.id}
+        data-pick=${id}
         .label=${[mark === "" ? name : `${name}, ${mark}`, ...details].join(", ")}
         .value=${live(count)}
         .min=${this.locked ? count : 0}
-        .max=${this.locked ? count : row.limit}
+        .max=${this.locked ? count : limit}
         .decreaseLabel=${(dish: string) => `${t("basket.decrease")} ${dish}`}
         .increaseLabel=${(dish: string) => `${t("basket.increase")} ${dish}`}
         .description=${reason}
         @wt-change=${(event: CustomEvent<{ value: number }>) => {
           event.stopPropagation();
-          if (!this.locked) this.#emit(setCount(row, event.detail.value, this.picks));
+          if (!this.locked) change(event.detail.value);
         }}
       ></wt-stepper>
       ${reason === "" ? nothing : html`<p class="reason">${reason}</p>`}
@@ -374,6 +397,21 @@ export class TillPortionPicker extends LitElement {
   }
 
   override render() {
+    if (this.draft) {
+      const { name, details, price, ids } = this.draft;
+      const detail = this.locked ? price : fill(t("table.pick_on_bill"), { n: String(ids.length) });
+      return this.#quantity(
+        "draft",
+        name,
+        "",
+        [...details, detail],
+        "",
+        "",
+        this.picks.size,
+        ids.length,
+        (n) => this.#emit(new Set(ids.slice(0, n))),
+      );
+    }
     if (this.rows.length === 0) return emptyReadMessage(t("table.move_dishes_none"));
     if (this.mode === "quantity")
       return html`<div>${this.rows.map((row) => this.#quantityRow(row))}</div>`;

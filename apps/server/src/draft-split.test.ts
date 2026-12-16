@@ -1,3 +1,5 @@
+import { recordOrderCancelled } from "./working-order-counter.js";
+import { partyAllergyGuests, allergyLineTicks } from "@waitron/db/schema/venue-service.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -65,7 +67,7 @@ useVenueDb({
   },
 });
 
-async function setup() {
+async function setup(held: boolean | "now" = false) {
   const table = await inTx(venue, (tx) =>
     createTable(tx, { label: `Split-${randomUUID()}`, zoneId: venue.zoneId }),
   );
@@ -90,7 +92,8 @@ async function setup() {
       note: `Dish ${index + 1}`,
       courseId: null,
       noMerge: false,
-      slot: index + 1,
+      slot: held === "now" ? 0 : index + 1,
+      ...(held === true && index === 0 ? { releaseOverride: "hold" } : {}),
       joinGroupId: null,
       afterGroupId: null,
     })),
@@ -192,6 +195,179 @@ async function frozen() {
     tenders: await venue.db.select().from(tenders).orderBy(tenders.id),
   };
 }
+
+describe("moving unsent dishes to an existing bill", () => {
+  async function target(p: Awaited<ReturnType<typeof setup>>, owner?: string) {
+    return inTx(venue, async (tx) => {
+      const billId = randomUUID();
+      await createOpenOrder(tx, venue.cfg, billId, [], null, {
+        partyId: p.partyId,
+        existingService: true,
+        copyServiceContextFrom: p.billId,
+      });
+      const expectedEdit = await readBillEditState(tx, billId);
+      if (!owner) return { edit: expectedEdit, draft: null };
+      return saveDraft(tx, p.partyId, owner, {
+        billId,
+        expectedEdit,
+        draftId: null,
+        revision: 0,
+        lines: p.snapshot.draft!.lines.map((line) => ({ ...line, id: undefined })),
+      });
+    });
+  }
+
+  function resave(partyId: string, { edit, draft }: BillDraftSnapshot) {
+    return inTx(venue, (tx) =>
+      saveDraft(tx, partyId, venue.operatorId, {
+        billId: edit.billId,
+        draftId: edit.draftId,
+        revision: edit.draftRevision!,
+        expectedEdit: edit,
+        lines: draft!.lines,
+      }),
+    );
+  }
+
+  it("appends only the chosen group once and keeps its timing and allergy tick on the next save", async () => {
+    const p = await setup(true);
+    const other = await target(p, venue.operatorId);
+    const [chosen, kept] = p.snapshot.draft!.lines;
+    await inTx(venue, (tx) =>
+      writePartyAllergy(
+        tx,
+        p.partyId,
+        { answer: "allergies", guests: [{ who: "Guest", allergens: { milk: {} }, note: null }] },
+        venue.operatorId,
+      ),
+    );
+    const [guest] = await venue.db
+      .select()
+      .from(partyAllergyGuests)
+      .where(eq(partyAllergyGuests.partyId, p.partyId));
+    const guestId = guest!.id;
+    await venue.db.insert(allergyLineTicks).values({ guestId, draftLineId: chosen!.id });
+    const readLine = async () =>
+      (await venue.db.select().from(orderDraftLines).where(eq(orderDraftLines.id, chosen!.id)))[0]!;
+    const original = await readLine();
+    const body = { ...p.body, lineIds: [chosen!.id], destinationEdit: other.edit };
+    const post = () => send(venue.app, venue.cookie, "POST", p.path, body);
+    const result = await post();
+    expect(result.status).toBe(200);
+    expect(result.json.billId).toBe(other.edit.billId);
+    const { source, destination } = result.json as unknown as {
+      source: BillDraftSnapshot;
+      destination: BillDraftSnapshot;
+    };
+    expect(source.draft!.lines).toEqual([kept]);
+    const combined = [...other.draft!.lines, { ...chosen, slot: 3 }];
+    expect(destination.draft!.lines).toEqual(combined);
+    expect(destination.edit.draftRevision).toBe(other.edit.draftRevision! + 1);
+    expect(await post()).toEqual(result);
+    const changed = await send(venue.app, venue.cookie, "POST", p.path, p.body);
+    expect(changed.json).toMatchObject({ code: "submission.id_reused" });
+    const saved = await resave(p.partyId, destination);
+    expect(saved.draft!.lines).toEqual([
+      ...other.draft!.lines,
+      { ...chosen, slot: 3, noMerge: true },
+    ]);
+    expect(await readLine()).toEqual({
+      ...original,
+      noMerge: true,
+      draftId: other.draft!.id,
+      slot: 3,
+      position: 3,
+      releaseOverride: "hold",
+    });
+    expect(
+      await venue.db.select().from(allergyLineTicks).where(eq(allergyLineTicks.guestId, guestId)),
+    ).toMatchObject([{ draftLineId: chosen!.id }]);
+  });
+
+  it("keeps identical immediate dishes separate on the next save", async () => {
+    const p = await setup("now");
+    const other = await target(p, venue.operatorId);
+    const result = await send(venue.app, venue.cookie, "POST", p.path, {
+      ...p.body,
+      destinationEdit: other.edit,
+    });
+    const { destination } = result.json as unknown as { destination: BillDraftSnapshot };
+    const saved = await resave(p.partyId, destination);
+    expect(saved.draft!.lines.map((line) => line.id)).toEqual([
+      ...other.draft!.lines.map((line) => line.id),
+      ...p.body.lineIds,
+    ]);
+  });
+
+  it("takes an empty bill and releases the emptied source", async () => {
+    const p = await setup();
+    const other = await target(p);
+    const result = await send(venue.app, venue.cookie, "POST", p.path, {
+      ...p.body,
+      lineIds: p.snapshot.draft!.lines.map((line) => line.id),
+      destinationEdit: other.edit,
+    });
+    expect(result.json).toMatchObject({
+      billId: other.edit.billId,
+      source: { draft: null, edit: { editorId: null } },
+      destination: {
+        draft: { lines: p.snapshot.draft!.lines },
+        edit: { editorId: venue.operatorId },
+      },
+    });
+  });
+
+  it.each([
+    ["self", "management.request_invalid"],
+    ["foreign", "bill.other_party"],
+    ["stale", "draft.out_of_date"],
+    ["owned", "draft.taken_over"],
+    ["pending", "order.payment_in_flight"],
+    ["cancelled", "tab.not_open"],
+  ])("leaves both orders unchanged for a %s destination", async (kind, code) => {
+    const p = await setup();
+    const destinationEdit =
+      kind === "self"
+        ? p.snapshot.edit
+        : kind === "foreign"
+          ? (await setup()).snapshot.edit
+          : (await target(p, kind === "owned" ? venue.adminId : undefined)).edit;
+    if (kind === "stale") destinationEdit.editorVersion++;
+    if (kind === "cancelled")
+      await inTx(venue, (tx) =>
+        recordOrderCancelled(
+          tx,
+          venue,
+          venue.cfg,
+          destinationEdit.billId,
+          venue.operatorId,
+          "Guest left",
+        ),
+      );
+    if (kind === "pending")
+      await venue.db.insert(billPayments).values({
+        workingOrderId: destinationEdit.billId,
+        submissionId: randomUUID(),
+        fingerprint: "pending fixture",
+        kind: "contribution",
+        method: "card",
+        applied: 100,
+        state: "pending",
+        requestedBy: venue.operatorId,
+        source: "device",
+        deviceId: venue.deviceId,
+      });
+    const before = await frozen();
+    const result = await send(venue.app, venue.cookie, "POST", p.path, {
+      ...p.body,
+      destinationEdit,
+    });
+    expect(result.json).toMatchObject({ code });
+    if (kind === "owned")
+      expect(result.json).toMatchObject({ params: { conflicts: [destinationEdit] } });
+    expect(await frozen()).toEqual(before);
+  });
+});
 
 describe("splitting a saved outbox to a new bill", () => {
   it("moves the chosen unsent row in place and acquires only the new bill for its editor", async () => {
@@ -431,6 +607,9 @@ describe("splitting a saved outbox to a new bill", () => {
     expect(original!.status).toBe("settled");
     const after = await venue.db.select().from(sales);
     expect(after).toHaveLength(before.length + 1);
+    expect(result.json).toMatchObject({
+      source: { invoice: { invoiceNumber: expect.any(String), total: "3.00" } },
+    });
     const frozenAfter = await frozen();
     expect(await send(venue.app, venue.cookie, "POST", p.path, body)).toEqual(result);
     expect(await frozen()).toEqual(frozenAfter);

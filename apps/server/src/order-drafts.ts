@@ -45,7 +45,7 @@ import {
 } from "./parties.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
-import { createOpenOrder } from "./working-order-open.js";
+import { splitTarget, absorbLines } from "./draft-split-target.js";
 import { screenNote } from "./screen-note.js";
 import { readOrderRevision } from "./working-order-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
@@ -76,7 +76,6 @@ import {
 } from "./set-menu-offers.js";
 import "./errors.js";
 import { refuseCancelledBill } from "./cancelled-bill.js";
-import { readSplitOrderLabel } from "./receipt-order.js";
 import { enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import {
@@ -155,11 +154,17 @@ export async function splitDraft(
   cfg: OriginConfig,
   partyId: string,
   draftId: string,
-  input: PartyCommandArgs & { expectedEdit: BillEditExpected; lineIds: unknown },
+  input: PartyCommandArgs & {
+    expectedEdit: BillEditExpected;
+    destinationEdit?: BillEditExpected;
+    lineIds: unknown;
+  },
   attendance?: AttendanceRecorder,
+  complete?: (billId: string) => Promise<TillSaleResult | null>,
 ): Promise<SplitDraftResult> {
   const id = uuid(draftId, "draftId");
   const expectedEdit = parseBillEditExpected(input.expectedEdit);
+  const destinationEdit = input.destinationEdit;
   if (expectedEdit.draftId !== id) throw invalid("expectedEdit.draftId");
   if (!Array.isArray(input.lineIds) || input.lineIds.length === 0) throw invalid("lineIds");
   const lineIds = input.lineIds.map((value: unknown) => uuid(value, "lineIds"));
@@ -170,7 +175,7 @@ export async function splitDraft(
     { kind: "party", partyId },
     submissionId,
     "draft.split",
-    { partyId, draftId: id, operatorId: input.operatorId, expectedEdit, lineIds },
+    { partyId, draftId: id, operatorId: input.operatorId, expectedEdit, destinationEdit, lineIds },
     async () => {
       const draft = await draftOnParty(tx, id, partyId);
       const billId = uuid(draft.billId, "billId");
@@ -182,29 +187,15 @@ export async function splitDraft(
       const selected = lines.filter((line) => lineIds.includes(line.id));
       if (selected.length !== lineIds.length) throw invalid("lineIds");
       const revision = await checkAndBumpParty(tx, partyId, input.expectedPartyRevision, "open");
-      const newBillId = newId();
-      await createOpenOrder(tx, cfg, newBillId, [], await readSplitOrderLabel(tx, billId), {
-        partyId,
-        existingService: true,
-        copyServiceContextFrom: billId,
-      });
-      await acquireBillEditor(tx, newBillId, input.operatorId, {
-        billId: newBillId,
-        editorVersion: 0,
-        draftId: null,
-        draftRevision: null,
-      });
-      const newDraftId = newId();
-      await tx.insert(orderDrafts).values({
-        id: newDraftId,
-        partyId,
-        billId: newBillId,
-        ownerId: input.operatorId,
-      });
-      await tx
-        .update(orderDraftLines)
-        .set({ draftId: newDraftId })
-        .where(and(eq(orderDraftLines.draftId, id), inArray(orderDraftLines.id, lineIds)));
+      const target = await splitTarget(tx, cfg, partyId, billId, input.operatorId, destinationEdit);
+      const { id: newDraftId, billId: newBillId } = target;
+      if (target.revision !== null)
+        await appendDraftLines(tx, id, { id: newDraftId, revision: target.revision }, lineIds);
+      else
+        await tx
+          .update(orderDraftLines)
+          .set({ draftId: newDraftId })
+          .where(and(eq(orderDraftLines.draftId, id), inArray(orderDraftLines.id, lineIds)));
       const empty = selected.length === lines.length;
       if (empty) await closeBillDraft(tx, billId, input.operatorId, expectedEdit, "discarded");
       else
@@ -213,18 +204,29 @@ export async function splitDraft(
           .set({ revision: draft.revision + 1, updatedAt: nowIso() })
           .where(eq(orderDrafts.id, id));
       const at = nowIso();
-      await recordDraftEvents(
-        tx,
-        attendance === undefined ? undefined : { recorder: attendance, at },
-        {
-          draftId: newDraftId,
-          kind: "draft.created",
-          fromPerson: null,
-          toPerson: input.operatorId,
-          actorId: input.operatorId,
-          detail: { splitFrom: id, lineIds },
-        },
-      );
+      if (target.revision !== null)
+        await captureDraft(
+          tx,
+          attendance,
+          input.operatorId,
+          newDraftId,
+          target.revision + 1,
+          "save",
+          at,
+        );
+      else
+        await recordDraftEvents(
+          tx,
+          attendance === undefined ? undefined : { recorder: attendance, at },
+          {
+            draftId: newDraftId,
+            kind: "draft.created",
+            fromPerson: null,
+            toPerson: input.operatorId,
+            actorId: input.operatorId,
+            detail: { splitFrom: id, lineIds },
+          },
+        );
       if (empty)
         await recordDraftEvents(
           tx,
@@ -239,10 +241,12 @@ export async function splitDraft(
           },
         );
       await captureDraft(tx, attendance, input.operatorId, id, draft.revision + 1, "save", at);
+      const invoice = await complete?.(billId);
       return {
         billId: newBillId,
         revision,
         source: {
+          ...(invoice == null ? {} : { invoice }),
           draft: empty ? null : await readOpenDraft(tx, partyId, id),
           edit: await readBillEditState(tx, billId),
         },
@@ -1371,15 +1375,21 @@ async function addDiscardedDraft(
     actorId,
     detail: { intoDraftId: into.id },
   });
+  await appendDraftLines(tx, fromDraftId, into);
+}
+
+async function appendDraftLines(
+  tx: Transaction,
+  fromDraftId: string,
+  into: { id: string; revision: number },
+  chosen?: string[],
+) {
   const stored = await storedLines(tx, [into.id, fromDraftId]);
-  const combined = absorbLines(
-    stored.filter(({ draftId }) => draftId === into.id).map(({ line }) => line),
-    stored.filter(({ draftId }) => draftId === fromDraftId).map(({ line }) => line),
-  );
+  const combined = absorbLines(stored, into.id, chosen);
   const addedTimes = new Map(stored.map(({ line, addedAt }) => [line.id, addedAt]));
   await replaceLines(
     tx,
-    [into.id, fromDraftId],
+    [into.id],
     into.id,
     combined.map((line) => ({ ...line, addedAt: addedTimes.get(line.id)! })),
   );
@@ -1387,14 +1397,6 @@ async function addDiscardedDraft(
     .update(orderDrafts)
     .set({ revision: into.revision + 1, updatedAt: nowIso() })
     .where(eq(orderDrafts.id, into.id));
-}
-
-function absorbLines(receiving: readonly DraftLine[], absorbed: readonly DraftLine[]): DraftLine[] {
-  const offset = receiving.reduce((maximum, line) => Math.max(maximum, line.slot), 0);
-  return [
-    ...receiving,
-    ...absorbed.map((line) => (line.slot > 0 ? { ...line, slot: line.slot + offset } : line)),
-  ];
 }
 
 type DraftEvent = typeof orderEvents.$inferInsert & {

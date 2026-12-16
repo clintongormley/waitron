@@ -1,4 +1,5 @@
 import { waitForTableExit } from "../test/open-test-table.js";
+import { invoiceOf } from "../test/bill-pay-app.js";
 import { describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { type WtInput } from "@waitron/ui";
@@ -676,6 +677,119 @@ it("keeps direct Send available when the automatic station question fails", asyn
 });
 
 describe("till-app: a table's draft is kept on the server", () => {
+  it.each(["wo-check", null])(
+    "reads the moved dish on the destination and shows the original receipt for %s",
+    async (toBillId) => {
+      const splitDraft = vi.fn(async () => {
+        const saved = server.drafts[0]!;
+        saved.billId = "wo-check";
+        return {
+          billId: "wo-check",
+          revision: 4,
+          source: { ...server.snapshot(null, "wo-4"), invoice: invoiceOf("8.00") },
+          destination: server.snapshot(saved),
+        };
+      });
+      const { el } = await mountApp({
+        splitDraft,
+        getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+      });
+      const order = await openTable(el);
+      await tap(el, "Beer");
+      emit(order, "move-dishes", { lineIds: [], draftLines: [draft(el).lines[0]!], toBillId });
+      await flush(el);
+      expect(splitDraft).toHaveBeenCalledOnce();
+      expect(api.splitDraft.mock.calls[0]![2].destinationEdit).toEqual(
+        toBillId === null
+          ? undefined
+          : { billId: toBillId, draftId: null, draftRevision: null, editorVersion: 0 },
+      );
+      expect(tableOrder(el)!.orderId).toBe(toBillId === null ? "wo-check" : "wo-4");
+      expect(rows(el)).toEqual(toBillId === null ? ["Beer ×1"] : []);
+      await expect
+        .poll(
+          () =>
+            el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result.invoiceNumber,
+        )
+        .toBe("F-0007");
+    },
+  );
+
+  it.each(["order.payment_in_flight", "tab.not_open"] as const)(
+    "explains a refused unsent move for %s",
+    async (code) => {
+      const { el } = await mountApp({
+        getPartyBills: floorPartyBills(undefined, () => ["wo-check"]),
+        splitDraft: vi.fn().mockRejectedValue({ code, workingOrderId: "wo-check", status: 409 }),
+      });
+      const order = await openTable(el);
+      await tap(el, "Beer");
+      emit(order, "move-dishes", {
+        lineIds: [],
+        draftLines: [draft(el).lines[0]!],
+        toBillId: "wo-check",
+      });
+      await flush(el);
+      expect(banner(el)?.textContent).toContain(
+        code === "tab.not_open" ? t("table.move_bill_gone") : "Bill 2: " + codeMessage(code),
+      );
+    },
+  );
+
+  it("saves the unfolded second portion before moving it to a new bill", async () => {
+    const splitDraft = vi.fn().mockRejectedValue({ code: "draft.out_of_date" });
+    const { el } = await mountApp({ splitDraft });
+    const order = await openTable(el);
+    await tap(el, "Beer");
+    await tap(el, "Beer");
+    draft(el).splitLine(0);
+    const second = draft(el).lines[1]!;
+    expect(second.quantity).toBe("1");
+    emit(order, "move-dishes", { lineIds: [], draftLines: [second], toBillId: null });
+    await flush(el);
+    expect(splitDraft).toHaveBeenCalledOnce();
+    const saved = server.drafts[0]!;
+    expect(splitDraft.mock.calls[0]!.slice(0, 3)).toEqual([
+      saved.partyId,
+      saved.id,
+      expect.objectContaining({
+        expectedEdit: expect.objectContaining({ billId: "wo-4", draftId: saved.id }),
+        lineIds: [saved.lines[1]!.id],
+      }),
+    ]);
+  });
+
+  it.each(["offline", "refused"])(
+    "sends no move if the new dish cannot be saved (%s)",
+    async (failure) => {
+      const splitDraft = vi.fn();
+      const { el } = await mountApp({ splitDraft });
+      const order = await openTable(el);
+      await tap(el, "Beer");
+      api.saveDraft.mockRejectedValue(
+        failure === "offline"
+          ? new TypeError("offline")
+          : { code: "tab.portions_too_many", status: 400 },
+      );
+      emit(order, "move-dishes", {
+        lineIds: [],
+        draftLines: [draft(el).lines[0]!],
+        toBillId: null,
+      });
+      await flush(el);
+      expect(api.saveDraft).toHaveBeenCalled();
+      expect(splitDraft).not.toHaveBeenCalled();
+      if (failure === "refused") {
+        expect(banner(el)?.textContent).toContain(codeMessage("tab.portions_too_many"));
+        return;
+      }
+      expect(retainedCandidate(el)?.lines).toMatchObject([
+        { product: { name: "Beer" }, quantity: "1" },
+      ]);
+      expect(draft(el).editsLocked).toBe(true);
+    },
+  );
+
   it("keeps each bill's draft separate when switching and returning", async () => {
     const { el } = await mountApp();
     const order = await openTable(el);

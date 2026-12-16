@@ -269,7 +269,7 @@ export function mountTillDraftRoutes(
         async (tx) => {
           await requireEconomicWrite(tx, deps.cfg, deps.admission);
           await checkZones(tx, session, [{ partyId }]);
-          const split = await splitDraft(
+          return splitDraft(
             tx,
             cfg,
             partyId,
@@ -277,18 +277,21 @@ export function mountTillDraftRoutes(
             {
               ...command,
               expectedEdit: parseBillEditExpected(body.expectedEdit),
+              ...(body.destinationEdit === undefined
+                ? {}
+                : { destinationEdit: parseBillEditExpected(body.destinationEdit) }),
               lineIds: body.lineIds,
             },
             deps.attendance,
+            (billId) =>
+              issueIfFullyPaid(
+                tx,
+                fiscal,
+                sendingCfg(cfg, c, session.device),
+                billId,
+                session.personId,
+              ),
           );
-          await issueIfFullyPaid(
-            tx,
-            fiscal,
-            sendingCfg(cfg, c, session.device),
-            split.source.edit.billId,
-            session.personId,
-          );
-          return split;
         },
         log,
       );
