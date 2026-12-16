@@ -3744,10 +3744,11 @@ weights, not a measured speed improvement.
 [15 December](https://github.com/clintongormley/waitron/actions/runs/49446082768) and
 [16 December](https://github.com/clintongormley/waitron/actions/runs/49699776988).
 Seven jobs failed. Two others (149688427379 and 153096873583) took 11 seconds to check out.
-The remaining checkout steps took at most ten seconds. The logs showed no download HTTP 5xx
+GitHub reported at most ten whole seconds for each remaining checkout step. The logs showed no download HTTP 5xx
 and [GitHub’s incident history](https://www.githubstatus.com/history) showed no overlapping incident.
 
-We kept the medians from `scripts/test-durations.mjs` for 951 of the 953 distinct paths from
+On `e6289cf168d60b7f4f4be26b800debc9acfe9dab`, with only the qualifying logs in `$dir`,
+we kept the medians from `scripts/test-durations.mjs` for 951 of the 953 distinct paths from
 `pnpm --filter @waitron/till exec vitest list --filesOnly --json`. The two missing files
 (`till-floor-screen.refusal-box.test.ts` and `till-table-order-screen.close-without-paying.test.ts`)
 use the table mean of 8.2 seconds. Four qualifying jobs ran drafts in 187.2, 197.4, 203.4 and
@@ -3755,6 +3756,12 @@ use the table mean of 8.2 seconds. Four qualifying jobs ran drafts in 187.2, 197
 `balancedShards` gave 740–974 seconds of file work per group with the old allocation and
 869 seconds per group rounded with the new one. Workers run in parallel, so these sums
 do not predict when a job will finish.
+
+```bash
+pnpm --filter @waitron/till exec vitest list --filesOnly --json > "$dir/list.json"
+node scripts/test-durations.mjs "$dir/measured.json" "$dir"/*.log
+jq --slurpfile list "$dir/list.json" '($list[0] | map(.file | split("/apps/till/")[1]) | INDEX(.)) as $paths | with_entries(select($paths[.key]))' "$dir/measured.json" > apps/till/test-durations.json
+```
 
 **5 December 2026, A1870.** This refresh used 42 passing, coverage-on Till jobs from
 [nightly 45099556798](https://github.com/clintongormley/waitron/actions/runs/45099556798),
