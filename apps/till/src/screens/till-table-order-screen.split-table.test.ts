@@ -1666,7 +1666,12 @@ describe("A803 split: reopening with a refusal", () => {
     expect(q(el, "[data-split-table]")).not.toBeNull();
     expect(focused(el)?.matches("[data-split-table] [data-action-heading]")).toBe(true);
 
+    const panel = q(el, "[data-action-panel]")!;
+    const closed = new Promise((resolve) =>
+      panel.addEventListener("wt-close", resolve, { once: true }),
+    );
     await userEvent.click(panelBackButton(q(el, "[data-action-back]")!));
+    await closed;
     await settled(el);
 
     expect(inPanel(el)).toBe(false);

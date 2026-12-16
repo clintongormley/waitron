@@ -678,7 +678,13 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
       expect(api.getTabLines!.mock.calls.length).toBe(linesRead);
       expect(moveMarks(el)).toEqual(["Held · Mains"]);
 
+      const panel = q(el, "[data-action-panel]")!;
+      const closed = new Promise((resolve) =>
+        panel.addEventListener("wt-close", resolve, { once: true }),
+      );
       await press(el, "[data-action-back]");
+      await closed;
+      await flush(el);
       await press(el, '[data-action="move-dishes"]');
       expect(api.getTabLines!.mock.calls.length).toBe(linesRead);
       expect(moveMarks(el)).toEqual(["Held · Mains"]);
