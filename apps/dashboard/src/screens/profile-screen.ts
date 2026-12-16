@@ -1,5 +1,6 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
+import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   ChangeObserver,
@@ -123,7 +124,7 @@ export class ProfileScreen extends LitElement {
   /** False for a session holding `invoice.inspect` alone, whose PIN change the server refuses. */
   @property({ attribute: false }) tillPin = true;
   @property({ attribute: false }) externalActions = false;
-
+  readonly #detailsSave = createRef<HTMLElement>();
   protected override updated(): void {
     if (this.externalActions && this.mode === "details")
       this.dispatchEvent(new CustomEvent("footer-change"));
@@ -355,7 +356,7 @@ export class ProfileScreen extends LitElement {
       autocomplete=${autocomplete}
       .value=${this.fields[field]}
       error=${this.#fieldErrors[field] ?? ""}
-      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
+      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.#detailsSave.value ?? this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         const prev = this.fields;
@@ -1041,6 +1042,7 @@ export class ProfileScreen extends LitElement {
       >
       <wt-button
         variant=${s.variant}
+        ${ref(this.#detailsSave)}
         data-test="save"
         ?disabled=${s.unchanged || this.busy || form.blocked}
         @click=${() => void this.#save()}

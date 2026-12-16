@@ -151,6 +151,17 @@ it("edits details in the one Account settings window", async () => {
   expect(root.querySelector("[name=telephone]")).toBeNull();
 });
 
+it("saves the edited phone number once on Enter in Account settings", async () => {
+  const saveProfile = vi.fn().mockResolvedValue({ emailVerificationSent: false });
+  const m = await mount({ saveProfile });
+  change(m, "123456");
+  await m.screen.updateComplete;
+  m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(saveProfile).toHaveBeenCalledTimes(1);
+  expect(saveProfile).toHaveBeenCalledWith(expect.objectContaining({ telephone: "123456" }));
+});
+
 it("validates the profile telephone in the session's venue country", async () => {
   const saveProfile = vi.fn();
   const m = await mount({ saveProfile }, "ES");
