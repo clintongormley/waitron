@@ -64,7 +64,7 @@ describe("seedStaff", () => {
     expect(roles).toEqual(new Set(["staff", "supervisor", "manager", "admin"]));
 
     for (const person of persons.filter((p) => p.role !== "admin")) {
-      expect([person.first_names, person.last_names]).toEqual(person.display_name.split(" "));
+      expect([person.first_names, person.last_names].join(" ")).toBe(person.display_name);
       expect(await verifyPin(DEMO_PIN, person.pin_hash)).toBe(true);
     }
 

@@ -243,9 +243,13 @@ describe("devSetup against a real venue directory", () => {
     expect(rows).toEqual([{ address_line1: "1 Main Street" }]);
   });
 
-  it("gives the developer administrator an English display name", async () => {
+  it("gives the developer administrator an English display name and both account names", async () => {
     const rows = await readVenue(async (db) => {
-      const result = await db.execute<{ display_name: string }>(
+      const result = await db.execute<{
+        display_name: string;
+        first_names: string;
+        last_names: string;
+      }>(
         sql`select display_name, first_names, last_names from persons where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin')`,
       );
       return result.rows;
