@@ -111,6 +111,18 @@ it("centres the pencil on the top point of a diamond", async () => {
   expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
 });
 
+it.each([14, 26])("centres a %i px pencil on a diamond too small for a name", async (size) => {
+  const el = await map([t("a", "A", { rotation: 45 }, { unsent: true }), t("b", "B", { y: 128 })]);
+  el.style.setProperty("--wt-floor-pencil-size", size + "px");
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(box.width).toBeCloseTo(24, 0);
+  expect(within(el, "name", "a")).toBeNull();
+  expect(mark.width).toBe(size);
+  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+});
+
 it("A669 draws an allergy mark beside the existing pulse and removes it on refresh", async () => {
   const allergic = t("t1", "T1", {}, { allergy: true, fill: "seated", pulse: "forgotten" });
   const el = await map([allergic, t("t2", "T2", { x: 12 })], {
@@ -1019,4 +1031,66 @@ describe("the whole table shows its state", () => {
     const hit = el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     expect(hit !== null && cue.contains(hit)).toBe(true);
   });
+});
+
+it.each([
+  [15, 8, 0.211325],
+  [30, 8, 0.366025],
+  [30, 16, 0.535898],
+] as const)(
+  "keeps the pencil at the right corner at %i degrees and width %i",
+  async (rotation, width, fraction) => {
+    const el = await map([t("a", "A", { rotation, width }, { unsent: true, allergy: true })]);
+    const box = button(el, "a").getBoundingClientRect();
+    const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+    expect(mark.left + mark.width / 2).toBeCloseTo(box.right, 0);
+    expect(mark.top + mark.height / 2).toBeCloseTo(box.top + box.height * fraction, 0);
+    expect(mark.left).toBeGreaterThan(within(el, "allergy", "a")!.getBoundingClientRect().right);
+  },
+);
+
+it("keeps a joined round table's pencil on its rim", async () => {
+  const el = await map([
+    t("a", "A", { shape: "round" }, { joinId: "j" }),
+    t("b", "B", { y: 8 }, { joinId: "j", unsent: true }),
+  ]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  const radius = box.width / 2;
+  expect(
+    Math.hypot(
+      mark.left + mark.width / 2 - box.left - radius,
+      mark.top + mark.height / 2 - box.top - radius,
+    ),
+  ).toBeCloseTo(radius, 0);
+});
+
+it("places the pencil on the upper member of an uneven join", async () => {
+  const el = await map([
+    t("a", "A", {}, { joinId: "j" }),
+    t("b", "B", { x: 8, y: 4 }, { joinId: "j", unsent: true }),
+  ]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+});
+
+it("keeps the pencil clear of a narrow vertical join", async () => {
+  const el = await map([
+    t("a", "A", { width: 2, height: 5 }, { joinId: "j", unsent: true }),
+    t("b", "B", { width: 2, height: 5, y: 5 }, { joinId: "j" }),
+    t("c", "C", { y: 52 }),
+  ]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2 - box.left - box.width / 2).toBeGreaterThanOrEqual(18.99);
+});
+
+it("keeps a small pencil clear of a turned table's name", async () => {
+  const el = await map([t("a", "D3", { rotation: 30, width: 2, height: 2 }, { unsent: true })]);
+  el.style.setProperty("--wt-floor-pencil-size", "14px");
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2 - box.left - box.width / 2).toBeGreaterThanOrEqual(25.99);
 });

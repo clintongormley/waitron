@@ -1519,3 +1519,24 @@ it("draws the jobs list in List when the frame gives the screen no bottom bar", 
     ),
   ).toEqual([countText(1, "floor.job_free_count", "floor.job_free_one")]);
 });
+
+it("brings back Not sent on a quiet floor without another read", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(now + 59_000);
+  try {
+    const row = { ...seated({}, { unsentDrafts: [unsentDraft] }), floorPerson: "p-sam" };
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [row],
+      zones: [zone],
+      useFloorFooter: true,
+      tablesAnswered: true,
+    });
+    const job = () => el.shadowRoot!.querySelector('[data-job="not-sent"]');
+    expect(job()).toBeNull();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await el.updateComplete;
+    expect(job()).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});

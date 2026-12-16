@@ -27,7 +27,7 @@ import {
   warningWords,
   type TableWarning,
 } from "./table-signals.js";
-import { PRECEDENCE, tableStates, type TableStateKind } from "./table-precedence.js";
+import { PRECEDENCE, notSentAt, tableStates, type TableStateKind } from "./table-precedence.js";
 
 /** `tableStates` never gives `delivery` or `moving`; `mapKinds` adds them. */
 export type MapKind = TableStateKind | "delivery" | "moving";
@@ -541,6 +541,8 @@ export function reminderClock(tables: readonly TableState[], now: number): strin
   return tables
     .flatMap((table) => {
       const parts: string[] = [];
+      const unsent = notSentAt(table);
+      if (Number.isFinite(unsent) && unsent <= now) parts.push(`${table.id}:unsent`);
       const dueAt = reminderDueAt(table.party?.reminder);
       if (dueAt !== Number.POSITIVE_INFINITY)
         parts.push(

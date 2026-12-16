@@ -401,6 +401,42 @@ describe("till-floor-screen: a table's unsent orders", () => {
   const trayMark = (el: TillFloorScreen) =>
     tokenMark(el.shadowRoot!.querySelector<Token>('[data-tray-table="t4"] wt-table-token')!);
 
+  it("names only the unattended bill under the map", async () => {
+    const draft = {
+      billId: "b1",
+      billNumber: 1,
+      ownerId: "a",
+      ownerName: "Alex",
+      lineCount: 2,
+      savedAt: "2026-10-26T12:00:00Z",
+    };
+    const row = {
+      ...seated(
+        {},
+        {
+          unsentDrafts: [
+            draft,
+            { ...draft, billId: "b2", billNumber: 2, ownerId: "s", ownerName: "Sam" },
+          ],
+        },
+      ),
+      floorPerson: "a",
+    };
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      vi.setSystemTime(Date.parse(draft.savedAt) + 59_000);
+      const el = await mountFloor([table({ id: "t5", label: "5", ...onMap }), row]);
+      expect(await trayMark(el)).toBe("Unsent: Bill 1 · Alex has an unsent order: 2 items");
+      await vi.advanceTimersByTimeAsync(2_000);
+      await el.updateComplete;
+      expect(await trayMark(el)).toBe(
+        "Unsent: Bill 1 · Alex has an unsent order: 2 items, Bill 2 · Sam has an unsent order: 2 items",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says Not sent on the table's row in List", async () => {
     const el = await mountFloor([
       seated(

@@ -24,6 +24,7 @@ import * as compactFloor from "../floor-map-compact.js";
 import { floorRingStyles, renderFloorPulse, renderFloorRing } from "../floor-ring.js";
 import "../floor-chips.js";
 import "./wt-icon.js";
+import { pencilPosition } from "./floor-map-pencil.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import {
   inNumberOrder,
@@ -1136,7 +1137,7 @@ export class WtFloorMap extends LitElement {
               part="unsent"
               aria-hidden="true"
               ?data-round=${!merged && first.placement.shape === "round"}
-              ?data-turned=${!merged && first.placement.rotation % 90 !== 0}
+              style=${styleMap(pencilPosition(members, group.box, view.scale, caption !== null))}
             >
               <wt-icon name="floor-unsent"></wt-icon
             ></span>`

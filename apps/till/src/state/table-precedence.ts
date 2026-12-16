@@ -1,3 +1,4 @@
+import type { UnsentDraft } from "../api/drafts-api.js";
 import { worstBand, type TimingBand } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { reminderDueAt } from "./release-reminder.js";
@@ -30,11 +31,22 @@ export function lateBand(table: TableState): TimingBand {
   return worstBand([table.timingBand, longWait?.band ?? "fresh"]);
 }
 
+export type FloorTable = TableState & { floorPerson?: string; ownUnsent?: boolean | undefined };
+
+export function draftMarkAt(table: FloorTable, draft: UnsentDraft): number {
+  if (table.floorPerson === undefined || draft.ownerId === table.floorPerson)
+    return table.ownUnsent === false ? Infinity : -Infinity;
+  return Date.parse(draft.savedAt) + 60_000;
+}
+
+export function notSentAt(table: FloorTable): number {
+  let at = table.ownUnsent ? -Infinity : Infinity;
+  for (const draft of table.party?.unsentDrafts ?? []) at = Math.min(at, draftMarkAt(table, draft));
+  return at;
+}
+
 /** Every state the table is in, in `PRECEDENCE` order. */
-export function tableStates(
-  table: TableState & { unsent?: boolean },
-  now: number,
-): TableStateKind[] {
+export function tableStates(table: FloorTable, now: number): TableStateKind[] {
   const has = (kind: TableState["signals"][number]["kind"]) =>
     table.signals.some((signal) => signal.kind === kind);
   const band = lateBand(table);
@@ -47,7 +59,7 @@ export function tableStates(
   if (has("bill_requested")) active.add("bill");
   if (has("ready") || table.readyToServe > 0) active.add("ready");
   if (has("no_order_yet") || has("quiet_table")) active.add("table-warning");
-  if (table.unsent ?? (table.party?.unsentDrafts.length ?? 0) > 0) active.add("not-sent");
+  if (notSentAt(table) <= now) active.add("not-sent");
   if (band === "warm") active.add("waiting");
   if (table.condition === "needs_clearing") active.add("clearing");
   if (has("held") && !fire) active.add("held");
