@@ -395,7 +395,9 @@ export function createCloudConnection(options: CloudConnectionOptions) {
             throw new AppError("cloud.request_unavailable", {});
           if (
             reportBindingConflict &&
-            (value.error === "business_match_ambiguous" || value.error === "binding_conflict")
+            (value.error === "business_match_ambiguous" ||
+              value.error === "binding_conflict" ||
+              value.error === "placement_conflict")
           )
             throw new AppError("cloud.binding_conflict", {});
         }

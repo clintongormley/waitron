@@ -1908,9 +1908,11 @@ it("returns only emergency display facts and rechecks permission and primary aft
   }
 });
 
-it.each([false, true])(
-  "requires menu management and publishes as the confirming manager (lost reply %s)",
-  async (lost) => {
+it.each(["direct", "lost reply", "draft only"])(
+  "checks permission for the publications and records the confirming manager (%s)",
+  async (scenario) => {
+    const lost = scenario === "lost reply";
+    const draft = scenario === "draft only";
     const f = await cloudFixture(undefined, "production");
     try {
       const manager = await person("manager");
@@ -1938,8 +1940,8 @@ it.each([false, true])(
         venueId: f.venueId,
         installationId: randomUUID(),
         remoteAccess: false,
-        cloudBackups: !lost,
-        menus: [{ id, address: "printed", published: true, online: !lost, hash }],
+        cloudBackups: !lost && !draft,
+        menus: [{ id, address: "printed", published: !draft, online: !lost && !draft, hash }],
       };
       await seedVenueSettings(suite.db, { preparation: source });
       const client = createCloudConnection(f.options);
@@ -2000,6 +2002,12 @@ it.each([false, true])(
           );
         });
       await setRights(["system.manage"]);
+      if (draft) {
+        expect((await confirm()).status).toBe(200);
+        expect((await readVenueSettings(suite.db)).doc.cloudVenueId).toBe(f.venueId);
+        expect(await suite.db.select().from(menuVersions)).toEqual([]);
+        return;
+      }
       const refused = await confirm();
       expect(refused.status).toBe(403);
       expect(await refused.json()).toMatchObject({

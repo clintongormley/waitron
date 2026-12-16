@@ -21,7 +21,7 @@ export async function cloudFixture(
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-cloud-client-"));
   const requests: unknown[][] = [];
   let replyPatch: Record<string, unknown> = {};
-  let conflict = false;
+  let conflict: boolean | "placement_conflict" = false;
   let reject = false;
   let bad = false;
   let approved = false;
@@ -118,7 +118,8 @@ export async function cloudFixture(
       res.end();
       return;
     }
-    if (conflict && values[2] === "complete") return refuse(409, "binding_conflict");
+    if (conflict && values[2] === "complete")
+      return refuse(409, conflict === true ? "binding_conflict" : conflict);
     if (reject) {
       res.writeHead(503);
       res.end("{}");
@@ -205,7 +206,7 @@ export async function cloudFixture(
     onStatus: (fn: () => Promise<void>) => {
       onStatus = fn;
     },
-    conflict: (value: boolean) => {
+    conflict: (value: boolean | "placement_conflict") => {
       conflict = value;
     },
     reject: () => {

@@ -1021,7 +1021,7 @@ it.each(["check", "complete"] as const)(
         ),
       ).rejects.toThrow("Missing menu permission");
       expect(f.requests.map((r) => r[2])).not.toContain("complete");
-      f.conflict(true);
+      f.conflict(retry === "check" ? "placement_conflict" : true);
       await expect(
         client.complete(
           choice,
