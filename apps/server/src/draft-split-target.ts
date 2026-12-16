@@ -122,12 +122,17 @@ export async function keepDraftPlaces(tx: Transaction, draftId: string, partyId:
   };
   if (!ids.some((id) => byId.get(id)?.partyId !== partyId)) return;
   const slots = new Map<string | number, number>();
+  let last = 0;
+  for (const line of lines) {
+    const id = link(line);
+    if (id && byId.get(id)?.partyId === partyId) last = Math.max(last, line.slot);
+  }
   for (const line of lines.sort((a, b) => rank(a) - rank(b) || a.slot - b.slot)) {
     const id = link(line);
     if (id && byId.get(id)?.partyId === partyId) continue;
     if (!id && line.slot === 0) continue;
     const key = line.join ?? line.slot;
-    if (!slots.has(key)) slots.set(key, slots.size + 1);
+    if (!slots.has(key)) slots.set(key, ++last);
     const slot = slots.get(key)!;
     if (!id && slot === line.slot) continue;
     await tx

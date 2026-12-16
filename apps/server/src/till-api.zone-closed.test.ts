@@ -1125,10 +1125,13 @@ describe("moving into closed zones", () => {
       expectedEdits: [],
     };
     at("23:45");
+    const before = await moveRows();
     expect(await request(v, "POST", route, body)).toEqual(refused(v));
+    expect(await moveRows()).toEqual(before);
     const confirmed = await request(v, "POST", route, { ...body, closedZoneId: v.zoneId });
     expect(confirmed).toMatchObject({ status: 200 });
     expect(await request(v, "POST", route, body)).toEqual(confirmed);
+    expect(await closedZoneActivity()).toHaveLength(1);
   });
 
   it.each(["free table", "held table", "counter"])(

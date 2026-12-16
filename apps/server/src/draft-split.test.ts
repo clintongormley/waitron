@@ -211,9 +211,10 @@ function resave(partyId: string, { edit, draft }: BillDraftSnapshot) {
 }
 
 describe("moving unsent dishes to another table", () => {
-  it.each([true, false])(
-    "keeps held dishes in order when their course stays behind (one request %s)",
-    async (direct) => {
+  it.each(["split to table", "split then move bill"])(
+    "%s keeps held dishes in order when their course stays behind",
+    async (route) => {
+      const direct = route === "split to table";
       const p = await setup();
       const { source, snapshot } = await withSentFood(p, false, [], "grouped");
       const saved = await inTx(venue, (tx) =>
@@ -257,15 +258,15 @@ describe("moving unsent dishes to another table", () => {
         );
         expect(moved.status, JSON.stringify(moved.json)).toBe(200);
       }
-      expect(
-        await venue.db
-          .select()
-          .from(orderDraftLines)
-          .where(eq(orderDraftLines.draftId, destination.draft!.id))
-          .orderBy(orderDraftLines.slot),
-      ).toMatchObject([
-        { note: "Dish 1", slot: 1, joinGroupId: null },
-        { note: "Dish 2", slot: 2, afterGroupId: null },
+      const cleared = { joinGroupId: null, beforeGroupId: null, afterGroupId: null };
+      const rows = await venue.db
+        .select()
+        .from(orderDraftLines)
+        .where(eq(orderDraftLines.draftId, destination.draft!.id))
+        .orderBy(orderDraftLines.slot);
+      expect(rows).toMatchObject([
+        { note: "Dish 1", slot: 1, ...cleared },
+        { note: "Dish 2", slot: 2, ...cleared },
       ]);
     },
   );

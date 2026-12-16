@@ -4689,6 +4689,45 @@ describe("fresh drafts alongside existing bill families", () => {
     return { from, billId, draft, groupId, allergy, ...existing };
   }
 
+  it("keeps a copied course's slot separate from a join left behind", async () => {
+    const v = await setupVenue();
+    const { from, billId, draft, groupId } = await movingFamily(v, "held", true);
+    const sent = await inTx(async (tx) =>
+      submitGroups(tx, v.cfg, from.partyId, {
+        billId: from.tabId,
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevision(from.partyId),
+        operatorId: ALEX,
+        groups: [{ lines: [{ menuItemId: v.offer("beer"), quantity: "1" }], release: "hold" }],
+      }),
+    );
+    await save(v, from.partyId, ALEX, draft.id, draft.revision, [
+      { ...item(v, "beer"), id: draft.lines[0]!.id, joinGroupId: sent.groups[0]!.id },
+      { ...item(v, "fish"), id: draft.lines[1]!.id, slot: 1, afterGroupId: groupId },
+    ]);
+    const result = await inTx(async (tx) => {
+      const table = await createTable(tx, { label: "Destination", zoneId: v.zoneId });
+      return moveBill(
+        tx,
+        v.cfg,
+        billId,
+        { tableId: table.id },
+        {
+          operatorId: SAM,
+          partyId: from.partyId,
+          expectedPartyRevision: await partyRevision(from.partyId),
+          otherPartyId: null,
+        },
+      );
+    });
+    const [read] = await draftsOf(result.partyId!);
+    expect(read!.lines[0]!.slot).toBeGreaterThan(read!.lines[1]!.slot);
+    expect(read!.lines[1]!.afterGroupId).toBeTruthy();
+    expect(
+      (await save(v, result.partyId!, ALEX, draft.id, read!.revision, read!.lines)).lines,
+    ).toEqual(read!.lines);
+  });
+
   for (const destination of ["free table", "occupied table", "split table"] as const) {
     it.each(["held", "fired"] as const)(
       `a bill moving to a ${destination} keeps drafts held when a %s group stays behind`,
