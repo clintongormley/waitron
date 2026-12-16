@@ -4,7 +4,7 @@
 
 - `rg -n 'itemEditLink|rowHref|addressCategoryId' apps/dashboard/src packages/ui/src` found
   Open and Edit in `apps/dashboard/src/widgets/variant-table.ts`. Reuse the helper with each
-  list’s row address. A variant here opens its full editor.
+  list’s row address.
 - `packages/ui/src/components/wt-row-actions.ts` handles focus and dismissal for directly
   slotted anchors. `packages/ui/src/item-edit-link.ts` owns ordinary clicks and leaves new-tab
   gestures to the browser. Keep both unchanged. Products excludes ⋮ from row dragging
@@ -34,20 +34,23 @@ default `ownClick`, same `edit-${id}` test id), then rerun to green.
 
 1. In `screens/menus-screen.test.ts` and `screens/set-menus-screen.test.ts`, open ⋮ and check
    `a[data-test="edit-menu-lunch"]` and `a[data-test="edit-daily"]` against `LUNCH_PATH` and
-   `/set-menus/menu/daily`. Click one and press Enter on the other. Expect the named editor and
+   `/set-menus/menu/daily`. Click Open in Menus and press Enter on Open in Set menus. Expect the named editor and
    one history push. In `screens/menus-screen.ts` use `tabAddress(menu.id, "structure")` and in
    `screens/set-menus-screen.ts` use `setMenuAddress(menu.id)`. Both keep `menus.open`, `menu-open`
    and `#open(menu.id)`.
 2. Extend `widgets/product-list.test.ts`’s Edit/Delete cases for bread and variant small.
    Check the Edit anchors against `/products/product/bread` and, with `addressCategoryId` set to `c1`,
    `/products/product/small/category/c1`. Keep menu closure and exactly one matching event.
-   Move 3 px during a click on bread’s row with reordering on (below 5 px,
-   `widgets/tree-drag.ts:344`). Expect one edit. Keep the drop and Available checks.
+   Keep the drop and Available checks. Separately cover the queue’s slight movement case on
+   the unchanged row link. With reordering on, use `userEvent.dragAndDrop` on
+   `tr[data-row-key="bread"] a.row-activate` from x 8 to 11, below 5 px (`widgets/tree-drag.ts:344`).
+   Expect one bread edit, no nonempty `drag-items` and no `drop-items`. Allow the empty selection
+   sent on release (`widgets/product-list.ts:292–299`). This check can pass before the menu edit.
    In `widgets/product-list.ts` use `productAddress(id, this.addressCategoryId)` with
    `(row.variant ?? row.product).id`, `edit-product`, `menu-edit` and the existing phone/desktop labels.
 3. Count `a[href], wt-button` in Menus’ Copy order check, `widgets/product-browser.test.ts`’s
    phone availability case and both order and bounds checks in `widgets/product-list.a11y.test.ts`.
-   Select Copy separately as a typed button for its variant. Rerun all five files, plus
+   Check Copy’s variant on the button selected by `duplicate-menu-lunch` (`menus-screen.test.ts:3214`). Rerun all five files, plus
    `screens/products-screen.test.ts` (category Back), `screens/menus-screen.set-menu.test.ts`
    (direct entry) and `packages/ui/src/item-edit-link.test.ts` (Ctrl/Cmd). Run
    `scripts/product-file-size.test.ts` and Lane H’s unchanged `write-path.e2e.test.ts`,
