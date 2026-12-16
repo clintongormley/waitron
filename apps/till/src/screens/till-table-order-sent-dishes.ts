@@ -319,7 +319,7 @@ export class TableOrderSentDishes {
 
   #sentSlicesRead?: { orders: CurrentOrders; billId: string; slices: SentSlice[] };
 
-  #sentSlices(orders: CurrentOrders): SentSlice[] {
+  sentSlices(orders: CurrentOrders): SentSlice[] {
     const billId = this.#host.orderId ?? "";
     const read = this.#sentSlicesRead;
     if (read?.orders === orders && read.billId === billId) return read.slices;
@@ -405,7 +405,7 @@ export class TableOrderSentDishes {
   #sentPortions(info: SentLineInfo, served = false): SentSlice[] | undefined {
     const lineIds = served ? info.servedLineIds : (info.lineIds ?? [info.lineId]);
     if (lineIds === undefined) return;
-    const slices = this.#sentSlices(this.#host.currentOrders!);
+    const slices = this.sentSlices(this.#host.currentOrders!);
     const kind = served ? "served" : info.kind;
     const members: SentSlice[] = [];
     for (const lineId of lineIds) {

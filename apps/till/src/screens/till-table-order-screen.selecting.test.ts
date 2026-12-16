@@ -1,3 +1,4 @@
+import { sentDetailsButton } from "../../test/open-sent-row.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtRowActions, WtSelectingHeader, WtStepSheet } from "@waitron/ui";
@@ -992,3 +993,55 @@ it("at 390×844 the foot and the Undo bar are both whole, and a tap at Undo land
   const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   expect(el.shadowRoot!.elementFromPoint(at.x, at.y)).toBe(undo);
 });
+
+async function startSent(el: TillTableOrderScreen) {
+  el.party = switcherParty;
+  el.bills = [partyBill("wo-4", 1, "38.50")];
+  await el.updateComplete;
+  const target = await sentDetailsButton(
+    el.shadowRoot!.querySelector("till-sent-orders")!,
+    "l-croq",
+    "fired",
+  );
+  const at = await hold(target);
+  pointer(window, "pointerup", at);
+  vi.useRealTimers();
+  await el.updateComplete;
+  expect(status(el)).toBe("4 selected");
+}
+
+it("sent selection counts both parts of a partly served dish and drops vanished dishes without a draft", async () => {
+  const { el } = await open();
+  el.draftStore = null;
+  await startSent(el);
+  expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
+  (await sentDetailsButton(el.shadowRoot!.querySelector("till-sent-orders")!, "l-coffee")).click();
+  await el.updateComplete;
+  expect(status(el)).toBe("5 selected");
+  el.currentOrders = { ...el.currentOrders!, groups: [], revision: 8 };
+  await el.updateComplete;
+  expect(status(el)).toBe("1 selected");
+  (await sentDetailsButton(el.shadowRoot!.querySelector("till-sent-orders")!, "l-coffee")).click();
+  await el.updateComplete;
+  expect(header(el).open).toBe(false);
+});
+
+it.each(["cancel", "escape", "bill", "settled"])(
+  "%s clears sent selection alongside new dishes",
+  async (end) => {
+    const { el } = await open();
+    await startSent(el);
+    await holdRow(el, 1);
+    expect(ticked(el)).toEqual([]);
+    expect(status(el)).toBe("4 selected");
+    if (end === "cancel") await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+    if (end === "escape") {
+      q(el, "#draft-title").focus();
+      await userEvent.keyboard("{Escape}");
+    }
+    if (end === "bill") el.orderId = "other";
+    if (end === "settled") el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
+    await el.updateComplete;
+    expect(header(el).open).toBe(false);
+  },
+);

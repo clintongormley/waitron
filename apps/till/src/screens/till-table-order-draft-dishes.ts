@@ -56,6 +56,7 @@ interface DraftDishesOptions {
       | "currentOrders"
       | "draftActionsAllowed"
       | "groupCommandBusy"
+      | "sentSelection"
       | "groups"
       | "orderId"
       | "orderingAllowed"
@@ -616,7 +617,12 @@ export class TableOrderDraftDishes {
   }
 
   #tickOff(store: WorkingOrderStore): boolean {
-    return store.editsLocked || store.sending || this.#host.groupCommandBusy;
+    return (
+      this.#host.sentSelection.active ||
+      store.editsLocked ||
+      store.sending ||
+      this.#host.groupCommandBusy
+    );
   }
 
   #draftTick(

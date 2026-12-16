@@ -35,7 +35,7 @@ export class TableOrderDraftControls {
     this.#sources = sources;
     this.openRow = new OpenDraftRow(
       screen,
-      () => screen.groupCommandBusy,
+      () => screen.groupCommandBusy || screen.sentSelection.active,
       sources.store,
       () =>
         (screen.wide && screen.renderRoot.querySelector("[data-draft-pane]")) ||
@@ -58,6 +58,7 @@ export class TableOrderDraftControls {
       {
         store: sources.store,
         canStart: (store) =>
+          !screen.sentSelection.active &&
           screen.isConnected &&
           store === sources.store() &&
           !store.editsLocked &&
@@ -199,6 +200,7 @@ export class TableOrderDraftControls {
 
   canDragDraft(store: WorkingOrderStore): boolean {
     return (
+      !this.#screen.sentSelection.active &&
       this.#screen.isConnected &&
       !this.#screen.tablePayFirst &&
       store === this.#sources.store() &&
