@@ -99,6 +99,8 @@ async function mountFloor(
       },
     ],
     tables,
+    tablesAnswered: true,
+    useFloorFooter: true,
     now,
     ...over,
   });
@@ -106,100 +108,55 @@ async function mountFloor(
 
 const card = (el: TillFloorScreen, id = "t2") =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
-const ringOf = (root: ParentNode) => root.querySelector<HTMLElement>("[data-ring]");
+const groupOf = (el: TillFloorScreen, id = "t2") =>
+  card(el, id)?.closest("wt-disclosure")?.getAttribute("heading") ?? null;
+/** The table's rows in Jobs: each one's job, words, and the names of the icons after them. */
+const rowsOf = (el: TillFloorScreen, id = "t2") =>
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`)].map(
+    (row) => ({
+      job: row.dataset.job,
+      words: row.querySelector(".floor-job-words")!.textContent,
+      marks: [...row.querySelectorAll(".floor-job-marks .visually-hidden")].map((mark) =>
+        mark.textContent!.replace(/^, /, ""),
+      ),
+    }),
+  );
 const pulses = (ring: Element) => [...ring.classList].filter((c) => c.startsWith("wt-pulse-"));
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
-describe("till-floor-screen: the card's ring", () => {
-  it("rings an overdue card in amber, pulsing slowly at the slow token", async () => {
-    const { el, host } = await mountFloor([table({ timingBand: "overdue" })], {
-      reducedMotion: false,
-    });
-    host.style.setProperty("--wt-duration-pulse-slow", "5000ms");
-    const ring = card(el).querySelector<HTMLElement>('[data-ring="overdue"]')!;
-    expect(pulses(ring)).toEqual(["wt-pulse-slow"]);
-    expect(getComputedStyle(ring).animationDuration).toBe("5s");
-    host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
-    const [animation] = ring.getAnimations();
-    animation!.pause();
-    animation!.currentTime = 0;
-    expect(getComputedStyle(ring).color).toBe("rgb(4, 5, 6)");
-    expect(card(el).dataset.top).toBe("overdue");
-    const box = card(el).getBoundingClientRect();
-    const outline = ring.getBoundingClientRect();
-    expect(outline.width).toBeGreaterThan(0);
-    expect(outline.left).toBeGreaterThanOrEqual(box.left);
-    expect(outline.top).toBeGreaterThanOrEqual(box.top);
-    expect(outline.right).toBeLessThanOrEqual(box.right);
-    expect(outline.bottom).toBeLessThanOrEqual(box.bottom);
-  });
+describe("till-floor-screen: a late table's row", () => {
+  it.each([
+    ["overdue", { timingBand: "overdue" }, "Late"],
+    ["forgotten", { timingBand: "forgotten" }, "Forgotten"],
+    ["fire", { party: due }, "Fire the next course · 1 min ago"],
+    ["waiting", { signals: [longWait("warm")] }, "Food on its way"],
+  ] as [string, Partial<TableState>, string][])(
+    "a table in %s leads its row with it",
+    async (job, over, words) => {
+      const { el } = await mountFloor([table(over)]);
+      expect(rowsOf(el)).toEqual([{ job, words, marks: [] }]);
+      expect(card(el)).toBeNull();
+    },
+  );
 
-  it("rings a forgotten card fast, keeps its badge, and dims the ring to the token half-way", async () => {
-    const { el, host } = await mountFloor([table({ timingBand: "forgotten" })], {
-      reducedMotion: false,
-    });
-    host.style.setProperty("--wt-color-danger-pulse-dim", "rgb(9, 8, 7)");
-    host.style.setProperty("--wt-duration-pulse-fast", "2000ms");
-    const ring = card(el).querySelector<HTMLElement>('[data-ring="forgotten"]')!;
-    expect(pulses(ring)).toEqual(["wt-pulse-fast"]);
-    expect(card(el).querySelector("[data-forgotten]")).not.toBeNull();
-    const [animation] = ring.getAnimations();
-    animation!.pause();
-    animation!.currentTime = 1000;
-    expect(getComputedStyle(ring).color).toBe("rgb(9, 8, 7)");
-    expect(getComputedStyle(ring).opacity).toBe("1");
-  });
-
-  it("rings a card whose reminder is due in amber, pulsing slowly", async () => {
-    const { el, host } = await mountFloor([table({ party: due })], { reducedMotion: false });
-    host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
-    const ring = card(el).querySelector<HTMLElement>('[data-ring="fire"]')!;
-    expect(pulses(ring)).toEqual(["wt-pulse-slow"]);
-    const [animation] = ring.getAnimations();
-    animation!.pause();
-    animation!.currentTime = 0;
-    expect(getComputedStyle(ring).boxShadow).toContain("rgb(4, 5, 6)");
-  });
-
-  it("rings a waiting card in steady grey, not amber or blue", async () => {
-    const { el, host } = await mountFloor([table({ signals: [longWait("warm")] })], {
-      reducedMotion: false,
-    });
-    host.style.setProperty("--wt-color-field-line", "rgb(7, 8, 9)");
-    host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
-    host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
-    const ring = card(el).querySelector<HTMLElement>('[data-ring="waiting"]')!;
-    expect(pulses(ring)).toEqual([]);
-    const shadow = getComputedStyle(ring).boxShadow;
-    expect(shadow).toContain("rgb(7, 8, 9)");
-    expect(shadow).not.toContain("rgb(4, 5, 6)");
-    expect(shadow).not.toContain("rgb(1, 2, 3)");
-  });
-
-  it("draws only the ring of the most urgent state that has one", async () => {
-    const { el } = await mountFloor(
-      [
-        table({ timingBand: "forgotten", party: due }),
-        table({
-          id: "t3",
-          label: "Table 3",
-          party: party({ id: "v3", tableIds: ["t3"] }),
-          signals: [{ kind: "bill_requested", requestedAt: past }, longWait("warm")],
-        }),
-      ],
-      { reducedMotion: false },
-    );
-    const rings = card(el).querySelectorAll<HTMLElement>("[data-ring]");
-    expect(rings).toHaveLength(1);
-    expect(rings[0]!.dataset.ring).toBe("forgotten");
-    expect(pulses(rings[0]!)).toEqual(["wt-pulse-fast"]);
-    const waiting = card(el, "t3").querySelectorAll<HTMLElement>("[data-ring]");
-    expect(waiting).toHaveLength(1);
-    expect(waiting[0]!.dataset.ring).toBe("waiting");
-    expect(pulses(waiting[0]!)).toEqual([]);
-    expect(card(el, "t3").dataset.top).toBe("bill");
+  it("leads with the most urgent state and keeps the others as icons", async () => {
+    const { el } = await mountFloor([
+      table({ timingBand: "forgotten", party: due }),
+      table({
+        id: "t3",
+        label: "Table 3",
+        party: party({ id: "v3", tableIds: ["t3"] }),
+        signals: [{ kind: "bill_requested", requestedAt: past }, longWait("warm")],
+      }),
+    ]);
+    expect(rowsOf(el)).toEqual([
+      { job: "forgotten", words: "Forgotten", marks: ["Fire the next course"] },
+    ]);
+    expect(rowsOf(el, "t3")).toEqual([
+      { job: "bill", words: "Wants to pay · 1 min ago", marks: ["Food on its way"] },
+    ]);
   });
 
   it.each([
@@ -207,6 +164,7 @@ describe("till-floor-screen: the card's ring", () => {
       "unavailable",
       { signals: [{ kind: "held_unavailable", groupId: "g3", lineNames: ["Steak"] }] },
     ],
+    ["fire", { party: due }],
     ["bill", { signals: [{ kind: "bill_requested", requestedAt: past }] }],
     ["ready", { readyToServe: 1 }],
     ["table-warning", { signals: [noOrderWarning()] }],
@@ -228,38 +186,26 @@ describe("till-floor-screen: the card's ring", () => {
       },
     ],
   ] as [string, Partial<TableState>][])(
-    "keeps the thin waiting outline under %s",
+    "keeps Food on its way as an icon under %s",
     async (top, over) => {
-      const { el } = await mountFloor(
-        [table({ ...over, signals: [...(over.signals ?? []), longWait("warm")] })],
-        { reducedMotion: false },
-      );
-      const rings = card(el).querySelectorAll<HTMLElement>("[data-ring]");
-      expect(rings).toHaveLength(1);
-      expect(rings[0]!.dataset.ring).toBe("waiting");
-      expect(pulses(rings[0]!)).toEqual([]);
-      expect(card(el).dataset.top).toBe(top);
+      const { el } = await mountFloor([
+        table({ ...over, signals: [...(over.signals ?? []), longWait("warm")] }),
+      ]);
+      expect(rowsOf(el).map(({ job, marks }) => ({ job, marks }))).toEqual([
+        { job: top, marks: ["Food on its way"] },
+      ]);
     },
   );
 
-  it("Time to fire over a wait draws only its own ring", async () => {
-    const { el } = await mountFloor([table({ party: due, signals: [longWait("warm")] })], {
-      reducedMotion: false,
-    });
-    const rings = card(el).querySelectorAll<HTMLElement>("[data-ring]");
-    expect(rings).toHaveLength(1);
-    expect(rings[0]!.dataset.ring).toBe("fire");
-    expect(pulses(rings[0]!)).toEqual(["wt-pulse-slow"]);
-    expect(card(el).dataset.top).toBe("fire");
-  });
-
-  it("rings a bill-and-waiting table the same on the card and in the tray", async () => {
+  it("shows a bill-and-waiting table the same on its row and in the tray", async () => {
     const signals: TableSignal[] = [
       { kind: "bill_requested", requestedAt: past },
       longWait("warm"),
     ];
-    const list = await mountFloor([table({ signals })], { reducedMotion: false });
-    expect(ringOf(card(list.el))!.dataset.ring).toBe("waiting");
+    const list = await mountFloor([table({ signals })]);
+    expect(rowsOf(list.el)).toEqual([
+      { job: "bill", words: "Wants to pay · 1 min ago", marks: ["Food on its way"] },
+    ]);
     cleanupWidgets();
     const map = await mountFloor(
       [
@@ -277,57 +223,19 @@ describe("till-floor-screen: the card's ring", () => {
     expect(rings[0]!.dataset.ring).toBe("waiting");
   });
 
-  it("outlines a card from its wait chip when the floored band has not caught up", async () => {
-    const { el } = await mountFloor(
-      [
-        table({ timingBand: "fresh", signals: [longWait("overdue")] }),
-        table({
-          id: "t3",
-          label: "Table 3",
-          party: party({ id: "v3", tableIds: ["t3"] }),
-          timingBand: "fresh",
-          signals: [longWait("forgotten")],
-        }),
-      ],
-      { reducedMotion: false },
-    );
-    expect(card(el).querySelector('[data-ring="overdue"]')).not.toBeNull();
-    expect(card(el, "t3").querySelector("[data-forgotten]")).not.toBeNull();
-    expect(card(el, "t3").querySelector('[data-chip="long-wait"]')).toBeNull();
-  });
-
-  it("moves nothing under reduced motion: a forgotten card's left edge turns wide and red", async () => {
-    const { el, host } = await mountFloor(
-      [
-        table({ timingBand: "forgotten" }),
-        table({
-          id: "t3",
-          label: "Table 3",
-          party: party({ id: "v3", tableIds: ["t3"] }),
-          timingBand: "overdue",
-        }),
-        table({
-          id: "t4",
-          label: "Table 4",
-          party: party({ id: "v4", tableIds: ["t4"], reminder: { groupId: "g4", dueAt: past } }),
-        }),
-      ],
-      { reducedMotion: true },
-    );
-    host.style.setProperty("--wt-color-danger", "rgb(1, 2, 3)");
-    host.style.setProperty("--wt-space-3", "9px");
-    const forgotten = card(el).querySelector<HTMLElement>('[data-ring="forgotten"]')!;
-    expect(pulses(forgotten)).toEqual([]);
-    expect(card(el).classList.contains("edge-forgotten")).toBe(true);
-    const style = getComputedStyle(card(el));
-    expect(style.borderLeftColor).toBe("rgb(1, 2, 3)");
-    expect(style.borderLeftWidth).toBe("9px");
-    expect(card(el).querySelector("[data-forgotten]")).not.toBeNull();
-    const overdue = card(el, "t3").querySelector<HTMLElement>('[data-ring="overdue"]')!;
-    const fire = card(el, "t4").querySelector<HTMLElement>('[data-ring="fire"]')!;
-    expect(pulses(overdue)).toEqual([]);
-    expect(pulses(fire)).toEqual([]);
-    expect(card(el, "t3").classList.contains("edge-forgotten")).toBe(false);
+  it("leads a row with the wait signal's band when the floored band has not caught up", async () => {
+    const { el } = await mountFloor([
+      table({ timingBand: "fresh", signals: [longWait("overdue")] }),
+      table({
+        id: "t3",
+        label: "Table 3",
+        party: party({ id: "v3", tableIds: ["t3"] }),
+        timingBand: "fresh",
+        signals: [longWait("forgotten")],
+      }),
+    ]);
+    expect(rowsOf(el)).toEqual([{ job: "overdue", words: "Late", marks: [] }]);
+    expect(rowsOf(el, "t3")).toEqual([{ job: "forgotten", words: "Forgotten", marks: [] }]);
   });
 
   it("hands its reduced motion to the unplaced token", async () => {
@@ -378,13 +286,7 @@ describe("till-floor-screen: the card's ring", () => {
   });
 });
 
-describe("till-floor-screen: the card's marks in the order of precedence", () => {
-  const marks = (el: TillFloorScreen, id = "t2") =>
-    [...card(el, id).querySelector(".badges")!.children].map((mark) => {
-      const chip = mark.getAttribute("data-chip");
-      if (chip !== null) return `[data-chip="${chip}"]`;
-      return `[${mark.getAttributeNames().find((name) => name.startsWith("data-"))}]`;
-    });
+describe("till-floor-screen: a row's jobs in the order of precedence", () => {
   const draft = {
     billId: "bill-1",
     billNumber: 1,
@@ -394,7 +296,7 @@ describe("till-floor-screen: the card's marks in the order of precedence", () =>
     savedAt: "2026-10-26T12:00:00.000Z",
   };
 
-  it("lists every mark, most urgent first, and draws nothing after Reserved", async () => {
+  it("leads with the most urgent job and lists the rest as icons in order, the food under To collect", async () => {
     const { el } = await mountFloor([
       table({
         timingBand: "forgotten",
@@ -423,37 +325,34 @@ describe("till-floor-screen: the card's marks in the order of precedence", () =>
         ],
       }),
     ]);
-    expect(marks(el)).toEqual([
-      '[data-chip="ready"]',
-      "[data-forgotten]",
-      '[data-chip="held-unavailable"]',
-      "[data-fire-due]",
-      '[data-chip="bill-requested"]',
-      '[data-chip="table-warning"]',
-      "[data-unsent]",
-      "[data-reserved]",
+    expect(
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-job="ready"]')].map((row) =>
+        row.querySelector(".floor-job-detail")!.textContent!.trim(),
+      ),
+    ).toEqual(["2 ready"]);
+    expect(rowsOf(el)).toEqual([
+      {
+        job: "forgotten",
+        words: "Forgotten",
+        marks: [
+          "Sold out: tell the table",
+          "Fire the next course",
+          "Wants to pay",
+          "Take the order",
+          "Not sent",
+        ],
+      },
     ]);
   });
 
-  it("puts N to serve after the held chip", async () => {
-    const { el } = await mountFloor([
-      table({
-        pendingToServe: 2,
-        party: party({ reminder: { groupId: "g2", dueAt: ahead } }),
-        signals: [{ kind: "held", count: 2 }],
-      }),
-    ]);
-    expect(marks(el)).toEqual(['[data-chip="held"]', "[data-to-serve]"]);
+  it("puts N to serve after Nothing needed on a folded card", async () => {
+    const { el } = await mountFloor([table({ pendingToServe: 2 })]);
+    expect(
+      [...card(el).querySelector(".badges")!.children].map((mark) => mark.textContent!.trim()),
+    ).toEqual(["Nothing needed", "2 to serve"]);
   });
 
-  it("puts N to serve after Reserved", async () => {
-    const { el } = await mountFloor([
-      table({ pendingToServe: 2, nextReservation: { time: "21:30" } }),
-    ]);
-    expect(marks(el)).toEqual(["[data-nothing-needed]", "[data-reserved]", "[data-to-serve]"]);
-  });
-
-  it("puts the overdue chip before the bill and the waiting chip after the unsent order", async () => {
+  it("puts Late before the bill and Food on its way after the unsent order", async () => {
     const { el } = await mountFloor([
       table({
         signals: [{ kind: "bill_requested", requestedAt: past }, longWait("overdue")],
@@ -465,94 +364,43 @@ describe("till-floor-screen: the card's marks in the order of precedence", () =>
         signals: [longWait("warm")],
       }),
     ]);
-    expect(marks(el)).toEqual(['[data-chip="long-wait"]', '[data-chip="bill-requested"]']);
-    expect(marks(el, "t3")).toEqual(["[data-unsent]", '[data-chip="long-wait"]']);
+    expect(rowsOf(el)).toEqual([{ job: "overdue", words: "Late", marks: ["Wants to pay"] }]);
+    expect(rowsOf(el, "t3")).toEqual([
+      { job: "not-sent", words: "Not sent", marks: ["Food on its way"] },
+    ]);
   });
 
-  it("the Forgotten badge and each unsent badge carry their icons, in the text colour", async () => {
+  it("draws one whole Not sent icon for two unsent orders, inside the row at 390 px", async () => {
     await page.viewport(390, 900);
     try {
       const { el, host } = await mountFloor([
-        table({
-          timingBand: "forgotten",
-          party: party({
-            unsentDrafts: [
-              { ...draft, ownerName: "AlexandradelRosariodelasMercedesFernandez" },
-              {
-                billId: "bill-2",
-                billNumber: 2,
-                ownerId: "p-alex",
-                ownerName: "Alex",
-                lineCount: 1,
-                savedAt: "2026-10-26T12:00:00.000Z",
-              },
-            ],
-          }),
-        }),
-      ]);
-      host.style.setProperty("--wt-color-on-danger", "rgb(1, 2, 3)");
-      const timer = card(el).querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-        '[data-forgotten] wt-icon[name="floor-timer"]',
-      )!;
-      expect(timer).not.toBeNull();
-      await timer.updateComplete;
-      expect(getComputedStyle(timer.shadowRoot!.querySelector("svg")!).fill).toBe("rgb(1, 2, 3)");
-      const reference = document.createElement("wt-icon") as HTMLElement & {
-        updateComplete: Promise<unknown>;
-      };
-      reference.setAttribute("name", "floor-unsent");
-      reference.setAttribute("size", "sm");
-      host.append(reference);
-      await reference.updateComplete;
-      const full = reference.getBoundingClientRect().width;
-      expect(full).toBeGreaterThan(0);
-      const unsent = [...card(el).querySelectorAll<HTMLElement>("[data-unsent]")];
-      expect(unsent).toHaveLength(2);
-      for (const mark of unsent) {
-        const icon = mark.querySelector<HTMLElement>('wt-icon[name="floor-unsent"]')!;
-        expect(icon).not.toBeNull();
-        expect(icon.getBoundingClientRect().width).toBe(full);
-      }
-    } finally {
-      await page.viewport(1280, 900);
-    }
-  });
-
-  it("keeps two unsent orders in their own order, inside the card at 390 px", async () => {
-    await page.viewport(390, 900);
-    try {
-      const { el } = await mountFloor([
         table({
           signals: [{ kind: "bill_requested", requestedAt: past }],
           party: party({
             unsentDrafts: [
               { ...draft, ownerName: "AlexandradelRosariodelasMercedesFernandezFernandez" },
-              {
-                billId: "bill-2",
-                billNumber: 2,
-                ownerId: "p-alex",
-                ownerName: "Alex",
-                lineCount: 1,
-                savedAt: "2026-10-26T12:00:00.000Z",
-              },
+              { ...draft, billId: "bill-2", billNumber: 2, lineCount: 1 },
             ],
           }),
         }),
       ]);
-      expect(marks(el)).toEqual(['[data-chip="bill-requested"]', "[data-unsent]", "[data-unsent]"]);
-      const unsent = [...card(el).querySelectorAll<HTMLElement>("[data-unsent]")];
-      expect(unsent.map((mark) => mark.textContent!.replace(/\s+/g, " ").trim())).toEqual([
-        "Bill 1 · AlexandradelRosariodelasMercedesFernandezFernandez has an unsent order: 2 items",
-        "Bill 2 · Alex has an unsent order: 1 item",
+      expect(rowsOf(el)).toEqual([
+        { job: "bill", words: "Wants to pay · 1 min ago", marks: ["Not sent"] },
       ]);
-      const box = card(el).getBoundingClientRect();
-      for (const mark of unsent) {
-        const range = document.createRange();
-        range.selectNodeContents(mark);
-        const bounds = range.getBoundingClientRect();
-        expect(bounds.left).toBeGreaterThanOrEqual(box.left);
-        expect(bounds.right).toBeLessThanOrEqual(box.right);
-      }
+      const reference = document.createElement("wt-icon") as HTMLElement & {
+        updateComplete: Promise<unknown>;
+      };
+      reference.setAttribute("name", "floor-unsent");
+      host.append(reference);
+      await reference.updateComplete;
+      const full = reference.getBoundingClientRect().width;
+      expect(full).toBeGreaterThan(0);
+      const row = el.shadowRoot!.querySelector(".floor-job-rows [data-job-table=t2]")!;
+      const icons = row.querySelectorAll(".floor-job-marks wt-icon");
+      expect([...icons].map((icon) => icon.getAttribute("name"))).toEqual(["floor-unsent"]);
+      const bounds = icons[0]!.getBoundingClientRect();
+      expect(bounds.width).toBe(full);
+      expect(bounds.right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     } finally {
       await page.viewport(1280, 900);
@@ -560,7 +408,7 @@ describe("till-floor-screen: the card's marks in the order of precedence", () =>
   });
 });
 
-describe("till-floor-screen: the calm card", () => {
+describe("till-floor-screen: the folded groups' cards", () => {
   const seated = (
     id: string,
     over: Partial<TableState> = {},
@@ -594,10 +442,11 @@ describe("till-floor-screen: the calm card", () => {
     expect(getComputedStyle(line).color).toBe("rgb(1, 2, 3)");
     expect(getComputedStyle(svg).fill).toBe("rgb(1, 2, 3)");
     expect(calm(el)).toBe(true);
+    expect(groupOf(el)).toBe("1 table seated, nothing needed");
     expect(getComputedStyle(card(el)).borderLeftColor).toBe("rgb(7, 8, 9)");
   });
 
-  it("keeps the solid edge, and no check, once anything is needed", async () => {
+  it("gives a table a row, and no folded card, once anything is needed", async () => {
     const draft = {
       billId: "bill-1",
       billNumber: 1,
@@ -607,7 +456,7 @@ describe("till-floor-screen: the calm card", () => {
       savedAt: "2026-10-26T12:00:00.000Z",
     };
     const ids = ["t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9"];
-    const { el, host } = await mountFloor(
+    const { el } = await mountFloor(
       [
         seated("t2", { timingBand: "overdue" }),
         seated("t3", {
@@ -622,26 +471,27 @@ describe("till-floor-screen: the calm card", () => {
       ],
       { reducedMotion: false },
     );
-    host.style.setProperty("--wt-color-table-calm-edge", "rgb(7, 8, 9)");
-    host.style.setProperty("--wt-color-primary-disabled", "rgb(13, 14, 15)");
-    host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
-    for (const id of ids) {
-      expect(nothingNeeded(el, id), id).toBeNull();
-      expect(calm(el, id), id).toBe(false);
-      expect(getComputedStyle(card(el, id)).borderLeftColor, id).toBe("rgb(10, 11, 12)");
-    }
+    expect(ids.map((id) => [id, card(el, id), rowsOf(el, id).map(({ job }) => job)])).toEqual([
+      ["t2", null, ["overdue"]],
+      ["t3", null, ["unavailable"]],
+      ["t4", null, ["fire"]],
+      ["t5", null, ["bill"]],
+      ["t6", null, ["ready"]],
+      ["t7", null, ["table-warning"]],
+      ["t8", null, ["not-sent"]],
+      ["t9", null, ["waiting"]],
+    ]);
   });
 
-  it("a held course counting down is calm and shows its held chip, not the check", async () => {
+  it("a held course counting down keeps a row of its own, not a folded card", async () => {
     const { el } = await mountFloor([
       table({
         signals: [{ kind: "held", count: 2 }],
         party: party({ reminder: { groupId: "g2", dueAt: ahead } }),
       }),
     ]);
-    expect(nothingNeeded(el)).toBeNull();
-    expect(calm(el)).toBe(true);
-    expect(card(el).querySelector('[data-chip="held"]')).not.toBeNull();
+    expect(card(el)).toBeNull();
+    expect(rowsOf(el)).toEqual([{ job: "held", words: "Held · fire in 10 min", marks: [] }]);
   });
 
   it("a paid party needing nothing shows Paid and Nothing needed", async () => {
@@ -667,6 +517,7 @@ describe("till-floor-screen: the calm card", () => {
     ]);
     expect(calm(el)).toBe(false);
     expect(nothingNeeded(el)).toBeNull();
+    expect(groupOf(el)).toBe("1 table free");
     expect(card(el).textContent).toContain("Free");
   });
 
@@ -681,7 +532,17 @@ describe("till-floor-screen: the calm card", () => {
   });
 
   it("paints Reserved on the map's reserved tokens", async () => {
-    const { el, host } = await mountFloor([table({ nextReservation: { time: "21:30" } })]);
+    const { el, host } = await mountFloor([
+      table({
+        state: "free",
+        condition: "free",
+        hasOpenTab: false,
+        party: null,
+        nextReservation: { time: "21:30" },
+      }),
+    ]);
+    expect(groupOf(el)).toBe("1 table free");
+    expect(card(el).querySelector("[data-reserved]")!.textContent!.trim()).toBe("Reserved 21:30");
     host.style.setProperty("--wt-color-table-reserved", "rgb(7, 8, 9)");
     host.style.setProperty("--wt-color-on-table-reserved", "rgb(10, 11, 12)");
     host.style.setProperty("--wt-color-surface-raised", "rgb(13, 14, 15)");

@@ -1451,3 +1451,22 @@ describe("one row per table", () => {
     ).toEqual(["floor-clear"]);
   });
 });
+
+it("draws the jobs list in List when the frame gives the screen no bottom bar", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [zone],
+    tables: [
+      seated({ signals: [noOrderWarning(new Date(now).toISOString())] }),
+      table({ id: "t5", label: "5" }),
+    ],
+    tablesAnswered: true,
+    now,
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-job-table=t4]")).not.toBeNull();
+  expect(
+    [...root.querySelectorAll("[data-table]")].map(
+      (card) => card.closest("wt-disclosure")?.getAttribute("heading") ?? "no folded group",
+    ),
+  ).toEqual([countText(1, "floor.job_free_count", "floor.job_free_one")]);
+});

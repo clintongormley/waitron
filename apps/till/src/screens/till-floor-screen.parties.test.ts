@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -76,7 +76,10 @@ function seated(over: Partial<TableState> = {}, partyOver: Partial<TableParty> =
   });
 }
 
-async function mountFloor(tables: TableState[]): Promise<TillFloorScreen> {
+async function mountFloor(
+  tables: TableState[],
+  over: Partial<TillFloorScreen> = {},
+): Promise<TillFloorScreen> {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [
       {
@@ -93,12 +96,25 @@ async function mountFloor(tables: TableState[]): Promise<TillFloorScreen> {
       },
     ],
     tables,
+    tablesAnswered: true,
+    useFloorFooter: true,
+    ...over,
   });
   return el;
 }
 
+const rowOf = (el: TillFloorScreen, id: string) =>
+  el.shadowRoot!.querySelector<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`);
+const wordsOf = (el: TillFloorScreen, id: string) =>
+  rowOf(el, id)?.querySelector(".floor-job-words")!.textContent;
 const card = (el: TillFloorScreen, id: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
+/** Opens the folded group the table's card is in, then presses the card. */
+async function pressCard(el: TillFloorScreen, id: string): Promise<void> {
+  const name = card(el, id).closest("wt-disclosure")!.heading;
+  await userEvent.click(page.getByRole("button", { name, exact: true }));
+  await userEvent.click(card(el, id));
+}
 const seatDialog = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillSeatDialog>("till-seat-dialog");
 
@@ -113,12 +129,13 @@ afterEach(cleanupWidgets);
 
 describe("till-floor-screen: seating a party", () => {
   it("opens the seat dialog for a free table instead of opening a tab at once", async () => {
-    const el = await mountFloor([table({ today: today() })]);
-    await toggleFloorView(el);
+    const el = await mountFloor([table({ today: today() })], {
+      viewMemory: { read: () => "list", remember: () => {} },
+    });
     el.canChangeToday = true;
     const opened = capture(el, "open-table");
 
-    card(el, "t4").click();
+    await pressCard(el, "t4");
     await el.updateComplete;
 
     expect(opened).toEqual([]);
@@ -132,7 +149,7 @@ describe("till-floor-screen: seating a party", () => {
     const el = await mountFloor([table()]);
     el.canChangeToday = true;
     const opened = capture(el, "open-table");
-    card(el, "t4").click();
+    await pressCard(el, "t4");
     await el.updateComplete;
 
     const form = seatDialog(el)!;
@@ -151,7 +168,7 @@ describe("till-floor-screen: seating a party", () => {
     const el = await mountFloor([table()]);
     el.canChangeToday = true;
     const opened = capture(el, "open-table");
-    card(el, "t4").click();
+    await pressCard(el, "t4");
     await el.updateComplete;
 
     seatDialog(el)!.dispatchEvent(
@@ -174,7 +191,7 @@ describe("till-floor-screen: seating a party", () => {
     ]);
     const opened = capture(el, "open-table");
 
-    card(el, "t4").click();
+    await pressCard(el, "t4");
     await el.updateComplete;
 
     expect(opened).toEqual([{ tableId: "t4", seated: true }]);
@@ -318,25 +335,26 @@ describe("till-floor-screen: the party's name", () => {
 describe("till-floor-screen: a table needing clearing", () => {
   const clearing = (id: string, label: string) => table({ id, label, condition: "needs_clearing" });
 
-  it("says so on each table that needs clearing, each with Mark cleared", async () => {
-    const el = await mountFloor([clearing("t4", "4"), { ...clearing("t5", "5") }]);
+  it("says so on each table that needs clearing, each with Cleared", async () => {
+    const el = await mountFloor([clearing("t4", "4"), clearing("t5", "5")]);
 
     for (const id of ["t4", "t5"]) {
-      expect(card(el, id).querySelector("[data-needs-clearing]")!.textContent).toBe(
-        t("floor.needs_clearing"),
-      );
-      expect(card(el, id).querySelector("[data-mark-cleared]")!.textContent!.trim()).toBe(
-        t("floor.mark_cleared"),
-      );
+      expect(rowOf(el, id)!.dataset.job).toBe("clearing");
+      expect(wordsOf(el, id)).toBe(t("floor.job_clear"));
+      expect(
+        [...rowOf(el, id)!.querySelectorAll("wt-button")].map((button) =>
+          button.textContent!.trim(),
+        ),
+      ).toEqual([t("floor.job_cleared")]);
+      expect(card(el, id)).toBeNull();
     }
-    expect(card(el, "t5").querySelector(".capacity")).toBeNull();
   });
 
-  it("asks to clear the one table whose Mark cleared was tapped", async () => {
+  it("asks to clear the one table whose Cleared was tapped", async () => {
     const el = await mountFloor([clearing("t4", "4"), clearing("t5", "5")]);
     const cleared = capture(el, "mark-cleared");
 
-    card(el, "t5").querySelector<HTMLElement>("[data-mark-cleared]")!.click();
+    await userEvent.click(rowOf(el, "t5")!.querySelector("wt-button")!);
 
     expect(cleared).toEqual([{ tableId: "t5" }]);
   });
@@ -348,18 +366,20 @@ describe("till-floor-screen: a table needing clearing", () => {
     ]);
 
     for (const id of ["t4", "t5"]) {
-      expect(card(el, id).querySelector("[data-needs-clearing]")).toBeNull();
-      expect(card(el, id).querySelector("[data-mark-cleared]")).toBeNull();
+      expect(rowOf(el, id)).toBeNull();
+      expect(card(el, id).textContent).not.toContain(t("floor.needs_clearing"));
+      expect(card(el, id).querySelector("wt-button")).toBeNull();
     }
   });
 
-  it("neither opens nor seats the table when its card is tapped", async () => {
+  it("asks about clearing, and neither opens nor seats the table, when its row is tapped", async () => {
     const el = await mountFloor([clearing("t4", "4")]);
     const opened = capture(el, "open-table");
 
-    card(el, "t4").click();
+    await userEvent.click(rowOf(el, "t4")!.querySelector(".floor-job-open")!);
     await el.updateComplete;
 
+    expect(el.shadowRoot!.querySelector("[data-clear-dialog]")).not.toBeNull();
     expect(opened).toEqual([]);
     expect(seatDialog(el)).toBeNull();
   });
@@ -367,10 +387,6 @@ describe("till-floor-screen: a table needing clearing", () => {
 
 describe("till-floor-screen: a table's unsent orders", () => {
   const onMap = { today: today() };
-  const marks = (el: TillFloorScreen, id: string) =>
-    [...card(el, id).querySelectorAll<HTMLElement>("[data-unsent]")].map((mark) =>
-      mark.textContent!.replace(/\s+/g, " ").trim(),
-    );
   type Token = HTMLElement & { updateComplete: Promise<unknown> };
   async function tokenMark(token: Token): Promise<string | undefined> {
     await token.updateComplete;
@@ -379,7 +395,10 @@ describe("till-floor-screen: a table's unsent orders", () => {
     );
   }
 
-  it("shows Table 4 with a mark naming who has an unsent order and how many items", async () => {
+  const trayMark = (el: TillFloorScreen) =>
+    tokenMark(el.shadowRoot!.querySelector<Token>('[data-tray-table="t4"] wt-table-token')!);
+
+  it("says Not sent on the table's row in List", async () => {
     const el = await mountFloor([
       seated(
         {},
@@ -397,12 +416,36 @@ describe("till-floor-screen: a table's unsent orders", () => {
         },
       ),
     ]);
+    expect(rowOf(el, "t4")!.dataset.job).toBe("not-sent");
+    expect(wordsOf(el, "t4")).toBe("Not sent");
+  });
 
-    expect(marks(el, "t4")).toEqual(["Bill 1 · Alex has an unsent order: 2 items"]);
+  it("shows Table 4 with a mark naming who has an unsent order and how many items", async () => {
+    const el = await mountFloor([
+      table({ id: "t5", label: "5", ...onMap }),
+      seated(
+        {},
+        {
+          unsentDrafts: [
+            {
+              billId: "bill-1",
+              billNumber: 1,
+              ownerId: "p-alex",
+              ownerName: "Alex",
+              lineCount: 2,
+              savedAt: "2026-10-26T12:00:00.000Z",
+            },
+          ],
+        },
+      ),
+    ]);
+
+    expect(await trayMark(el)).toBe("Unsent: Bill 1 · Alex has an unsent order: 2 items");
   });
 
   it("says one item in the singular", async () => {
     const el = await mountFloor([
+      table({ id: "t5", label: "5", ...onMap }),
       seated(
         {},
         {
@@ -420,11 +463,12 @@ describe("till-floor-screen: a table's unsent orders", () => {
       ),
     ]);
 
-    expect(marks(el, "t4")).toEqual(["Bill 1 · Alex has an unsent order: 1 item"]);
+    expect(await trayMark(el)).toBe("Unsent: Bill 1 · Alex has an unsent order: 1 item");
   });
 
   it("gives each bill with an unsent order a line of its own, in bill order", async () => {
     const el = await mountFloor([
+      table({ id: "t5", label: "5", ...onMap }),
       seated(
         {},
         {
@@ -450,14 +494,14 @@ describe("till-floor-screen: a table's unsent orders", () => {
       ),
     ]);
 
-    expect(marks(el, "t4")).toEqual([
-      "Bill 1 · Alex has an unsent order: 2 items",
-      "Bill 2 · Sam has an unsent order: 1 item",
-    ]);
+    expect(await trayMark(el)).toBe(
+      "Unsent: Bill 1 · Alex has an unsent order: 2 items, Bill 2 · Sam has an unsent order: 1 item",
+    );
   });
 
   it("names no one when the person is unknown", async () => {
     const el = await mountFloor([
+      table({ id: "t5", label: "5", ...onMap }),
       seated(
         {},
         {
@@ -483,15 +527,15 @@ describe("till-floor-screen: a table's unsent orders", () => {
       ),
     ]);
 
-    expect(marks(el, "t4")).toEqual([
-      "Bill 1 · An unsent order: 3 items",
-      "Bill 2 · An unsent order: 1 item",
-    ]);
+    expect(await trayMark(el)).toBe(
+      "Unsent: Bill 1 · An unsent order: 3 items, Bill 2 · An unsent order: 1 item",
+    );
   });
 
   it("says it in Spanish", async () => {
     setLocale("es");
     const el = await mountFloor([
+      table({ id: "t5", label: "5", ...onMap }),
       seated(
         {},
         {
@@ -533,18 +577,18 @@ describe("till-floor-screen: a table's unsent orders", () => {
       ),
     ]);
 
-    expect(marks(el, "t4")).toEqual([
-      "Cuenta 1 · Alex tiene un pedido sin enviar: 2 artículos",
-      "Cuenta 2 · Sam tiene un pedido sin enviar: 1 artículo",
-      "Cuenta 3 · Un pedido sin enviar: 4 artículos",
-      "Cuenta 4 · Un pedido sin enviar: 1 artículo",
-    ]);
+    expect(await trayMark(el)).toBe(
+      "Sin enviar: Cuenta 1 · Alex tiene un pedido sin enviar: 2 artículos, Cuenta 2 · Sam tiene un pedido sin enviar: 1 artículo, Cuenta 3 · Un pedido sin enviar: 4 artículos, Cuenta 4 · Un pedido sin enviar: 1 artículo",
+    );
   });
 
   it("shows no mark when the party has no unsent order", async () => {
-    const el = await mountFloor([seated()]);
+    const list = await mountFloor([seated()]);
+    expect(rowOf(list, "t4")).toBeNull();
+    cleanupWidgets();
 
-    expect(marks(el, "t4")).toEqual([]);
+    const map = await mountFloor([table({ id: "t5", label: "5", ...onMap }), seated()]);
+    expect(await trayMark(map)).toBeUndefined();
   });
 
   it("leaves room in the tray for a hanging mark, above the next row and the tray's edge", async () => {
@@ -638,26 +682,31 @@ describe("till-floor-screen: bill editor pairs", () => {
       savedAt: "2026-10-26T12:00:00.000Z",
     },
   ];
-  const marks = (el: TillFloorScreen) =>
-    [...card(el, "t4").querySelectorAll<HTMLElement>("[data-unsent]")].map((mark) =>
-      mark.textContent!.replace(/\s+/g, " ").trim(),
-    );
+  const placed = () => table({ id: "t5", label: "5", today: today() });
+  const marks = async (el: TillFloorScreen) => {
+    const token = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      '[data-tray-table="t4"] wt-table-token',
+    )!;
+    await token.updateComplete;
+    return token.shadowRoot!.querySelector("[data-unsent]")!.getAttribute("aria-label");
+  };
 
   it("shows equal editor names on independent numbered bills and updates only the changed pair", async () => {
-    const el = await mountFloor([seated({}, { unsentDrafts: pairs })]);
-    expect(marks(el)).toEqual([
-      "Bill 1 · Alex has an unsent order: 2 items",
-      "Bill 2 · Alex has an unsent order: 1 item",
-    ]);
-    el.tables = [seated({}, { unsentDrafts: [{ ...pairs[0]!, ownerName: "Sam" }, pairs[1]!] })];
+    const el = await mountFloor([placed(), seated({}, { unsentDrafts: pairs })]);
+    expect(await marks(el)).toBe(
+      "Unsent: Bill 1 · Alex has an unsent order: 2 items, Bill 2 · Alex has an unsent order: 1 item",
+    );
+    el.tables = [
+      placed(),
+      seated({}, { unsentDrafts: [{ ...pairs[0]!, ownerName: "Sam" }, pairs[1]!] }),
+    ];
     await el.updateComplete;
-    expect(marks(el)).toEqual([
-      "Bill 1 · Sam has an unsent order: 2 items",
-      "Bill 2 · Alex has an unsent order: 1 item",
-    ]);
-    el.tables = [seated({}, { unsentDrafts: [pairs[1]!] })];
+    expect(await marks(el)).toBe(
+      "Unsent: Bill 1 · Sam has an unsent order: 2 items, Bill 2 · Alex has an unsent order: 1 item",
+    );
+    el.tables = [placed(), seated({}, { unsentDrafts: [pairs[1]!] })];
     await el.updateComplete;
-    expect(marks(el)).toEqual(["Bill 2 · Alex has an unsent order: 1 item"]);
+    expect(await marks(el)).toBe("Unsent: Bill 2 · Alex has an unsent order: 1 item");
   });
 
   it("names both numbered bills in a compact map token's accessible unsent label", async () => {
@@ -675,7 +724,7 @@ describe("till-floor-screen: bill editor pairs", () => {
   });
 
   it.each([360, 390])(
-    "keeps long bill editor pairs inside their phone card at %i px",
+    "keeps the row of a table with long bill editor names inside the phone at %i px",
     async (width) => {
       await page.viewport(width, 900);
       try {
@@ -690,14 +739,10 @@ describe("till-floor-screen: bill editor pairs", () => {
             },
           ),
         ]);
-        const box = card(el, "t4").getBoundingClientRect();
-        for (const mark of card(el, "t4").querySelectorAll<HTMLElement>("[data-unsent]")) {
-          const range = document.createRange();
-          range.selectNodeContents(mark);
-          const bounds = range.getBoundingClientRect();
-          expect(bounds.left).toBeGreaterThanOrEqual(box.left);
-          expect(bounds.right).toBeLessThanOrEqual(box.right);
-        }
+        const row = rowOf(el, "t4")!;
+        expect(wordsOf(el, "t4")).toBe("Not sent");
+        expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+        expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       } finally {
         await page.viewport(1280, 900);
@@ -708,12 +753,12 @@ describe("till-floor-screen: bill editor pairs", () => {
   it("keeps both bill labels in Spanish including the unknown-editor fallback", async () => {
     setLocale("es");
     const el = await mountFloor([
+      placed(),
       seated({}, { unsentDrafts: [pairs[0]!, { ...pairs[1]!, ownerName: "" }] }),
     ]);
-    expect(marks(el)).toEqual([
-      "Cuenta 1 · Alex tiene un pedido sin enviar: 2 artículos",
-      "Cuenta 2 · Un pedido sin enviar: 1 artículo",
-    ]);
+    expect(await marks(el)).toBe(
+      "Sin enviar: Cuenta 1 · Alex tiene un pedido sin enviar: 2 artículos, Cuenta 2 · Un pedido sin enviar: 1 artículo",
+    );
   });
 });
 
@@ -741,40 +786,44 @@ describe("till-floor-screen: a party's release reminder", () => {
         },
       ],
       tables,
+      tablesAnswered: true,
+      useFloorFooter: true,
       now: clock === "real" ? undefined : clock,
     });
     return el;
   }
-  const chip = (el: TillFloorScreen, id: string) =>
-    card(el, id).querySelector<HTMLElement>("[data-fire-due]");
+  const fireRow = (el: TillFloorScreen, id: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>(
+      `.floor-job-rows [data-job="fire"][data-job-table="${id}"]`,
+    );
   async function tokenChip(token: Token): Promise<string | undefined> {
     await token.updateComplete;
     return token.shadowRoot!.querySelector("[data-fire-due]")?.textContent?.trim();
   }
 
-  it("marks a table's card when its party's reminder has fallen due", async () => {
+  it("gives a table a Fire row when its party's reminder has fallen due", async () => {
     const el = await mountAt([
       seated({}, { reminder: { groupId: "g2", dueAt: at(-60_000) } }),
       seated({ id: "t5", label: "5" }, { id: "v5", reminder: { groupId: "g2", dueAt: at(0) } }),
     ]);
-    expect(chip(el, "t4")!.textContent!.trim()).toBe("Time to fire");
-    expect(chip(el, "t4")!.closest(".badges")).not.toBeNull();
-    expect(chip(el, "t5")).not.toBeNull();
+    expect(fireRow(el, "t4")).not.toBeNull();
+    expect(wordsOf(el, "t4")).toBe("Fire the next course · 1 min ago");
+    expect(wordsOf(el, "t5")).toBe("Fire the next course · 0 min ago");
   });
 
   it.each([
     ["is not yet due", { groupId: "g2", dueAt: at(60_000) }],
     ["has no time", { groupId: "g2", dueAt: null }],
     ["does not exist", null],
-  ])("shows no mark while the reminder %s", async (_state, reminder) => {
+  ])("gives no Fire row while the reminder %s", async (_state, reminder) => {
     const el = await mountAt([seated({}, { reminder })]);
-    expect(chip(el, "t4")).toBeNull();
+    expect(fireRow(el, "t4")).toBeNull();
   });
 
   it("says it in Spanish", async () => {
     setLocale("es");
     const el = await mountAt([seated({}, { reminder: { groupId: "g2", dueAt: at(-1) } })]);
-    expect(chip(el, "t4")!.textContent!.trim()).toBe("Hora de marchar");
+    expect(wordsOf(el, "t4")).toBe("Marchar el siguiente pase · hace 0 min");
   });
 
   it("marks an unplaced table's token in the map's tray", async () => {
@@ -804,14 +853,14 @@ describe("till-floor-screen: a party's release reminder", () => {
         ],
         "real",
       );
-      expect(chip(el, "t5")).toBeNull();
+      expect(fireRow(el, "t5")).toBeNull();
       await vi.advanceTimersByTimeAsync(60_000);
       await el.updateComplete;
-      expect(chip(el, "t5")).not.toBeNull();
-      expect(chip(el, "t4")).toBeNull();
+      expect(fireRow(el, "t5")).not.toBeNull();
+      expect(fireRow(el, "t4")).toBeNull();
       await vi.advanceTimersByTimeAsync(60_000);
       await el.updateComplete;
-      expect(chip(el, "t4")).not.toBeNull();
+      expect(fireRow(el, "t4")).not.toBeNull();
     });
 
     it.each([
@@ -824,7 +873,7 @@ describe("till-floor-screen: a party's release reminder", () => {
       const redraws = vi.spyOn(el, "requestUpdate");
       await vi.advanceTimersByTimeAsync(1_000);
       expect(redraws).not.toHaveBeenCalled();
-      expect(chip(el, "t4")).toBeNull();
+      expect(fireRow(el, "t4")).toBeNull();
     });
 
     it("does not keep redrawing for a reminder already due", async () => {
@@ -837,7 +886,7 @@ describe("till-floor-screen: a party's release reminder", () => {
       const redraws = vi.spyOn(el, "requestUpdate");
       await vi.advanceTimersByTimeAsync(1_000);
       expect(redraws).not.toHaveBeenCalled();
-      expect(chip(el, "t4")).not.toBeNull();
+      expect(fireRow(el, "t4")).not.toBeNull();
     });
 
     it("marks the table on coming back to the page after its reminder fell due", async () => {
@@ -850,11 +899,11 @@ describe("till-floor-screen: a party's release reminder", () => {
       const parent = el.parentElement!;
       el.remove();
       await vi.advanceTimersByTimeAsync(120_000);
-      expect(chip(el, "t4")).toBeNull();
+      expect(fireRow(el, "t4")).toBeNull();
       parent.append(el);
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
-      expect(chip(el, "t4")).not.toBeNull();
+      expect(fireRow(el, "t4")).not.toBeNull();
     });
 
     it("an update queued before the screen is removed does not restart its reminder timer", async () => {

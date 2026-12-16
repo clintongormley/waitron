@@ -399,24 +399,24 @@ export class FloorTableDialogs {
     return floorWaitingDialog(
       kind,
       kind === "clear" ? this.options.clearing() : this.options.moving(),
-      this.actsOn(kind),
+      this.#actsOn(kind),
       {
         close: () => {
           if (kind === "clear") this.options.setClearing(null);
           else this.options.setMoving(null);
         },
         leaveHere: (table) => this.leaveHere(table),
-        markWaiting: (action, table) => this.markWaiting(action, table),
+        markWaiting: (action, table) => this.#markWaiting(action, table),
       },
       this.#uprightPhone.matches,
     );
   }
 
-  actsOn(kind: Waiting): boolean {
+  #actsOn(kind: Waiting): boolean {
     return kind === "clear" || this.options.host.canChangeToday;
   }
 
-  markWaiting(kind: Waiting, table: TableState): void {
+  #markWaiting(kind: Waiting, table: TableState): void {
     if (kind === "clear") this.markCleared(table);
     else this.markMoved(table);
   }

@@ -18,7 +18,6 @@ import {
 import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
-import { repeat } from "lit/directives/repeat.js";
 import { floorListCard } from "./floor-list-cards.js";
 import type { FloorSeating } from "./floor-seating.js";
 import { floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
@@ -55,7 +54,7 @@ import {
 } from "../widgets/first-read-notice.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { FloorTablePress, floorTablePressStyles } from "./floor-table-press.js";
-import { baseStyles, UrlStateController, floorRingStyles, floorTrayStyles } from "@waitron/ui";
+import { baseStyles, UrlStateController, floorTrayStyles } from "@waitron/ui";
 import type { WtFloorMap } from "@waitron/ui";
 import { fill, t } from "../i18n/t.js";
 import type { FloorDetailsOptions } from "../widgets/floor-table-menu.js";
@@ -69,8 +68,7 @@ import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute } from "../state/floor-look.js";
-import { signalChipStyles } from "../widgets/signal-chips.js";
-import { stepChipStyles, warningAnswerDetail, warningCardStyles } from "../widgets/step-chip.js";
+import { warningAnswerDetail } from "../widgets/step-chip.js";
 import type { WarningReply } from "../widgets/step-chip.js";
 import { FirstWidth } from "../widgets/first-width.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
@@ -126,10 +124,6 @@ export class TillFloorScreen extends LitElement {
     floorRefusalStyles,
     floorOverviewStyles,
     floorZonePagingStyles,
-    floorRingStyles,
-    signalChipStyles,
-    stepChipStyles,
-    warningCardStyles,
     helpAnchorStyles,
     tillFloorScreenStyles,
   ];
@@ -673,11 +667,10 @@ export class TillFloorScreen extends LitElement {
     const overviewMap =
       firstRead === undefined && empty === nothing && this.#zone.overviewView === "map";
     const jobs =
-      (this.wideFloor || ((this.#compactFloor || this.#showAllZones) && view === "list")) &&
+      (this.wideFloor || view === "list") &&
       !overviewMap &&
       firstRead === undefined &&
-      empty === nothing &&
-      (!this.#showAllZones || this.tablesAnswered)
+      empty === nothing
         ? floorJobs(listed, this.#drawnAt, this.#showAllZones ? this.counterCards : [])
         : null;
     const jobList =
@@ -817,23 +810,15 @@ export class TillFloorScreen extends LitElement {
                     this.#smallMapRoom(),
                   )
                 : view === "list"
-                  ? jobs === null
-                    ? html`<div class="grid">
-                        ${repeat(
-                          listed,
-                          ({ id }) => id,
-                          (table) => this.#card(table),
-                        )}
-                      </div>`
-                    : floorOverview(
-                        overviewRooms,
-                        this.#zone.marks,
-                        (key) => this.#selectZone(key),
-                        jobList,
-                        this.#showAllZones ? this.counterCards : [],
-                        this.openCounterFromCard ?? this.#openCounterFloor,
-                        this.#drawnAt,
-                      )
+                  ? floorOverview(
+                      overviewRooms,
+                      this.#zone.marks,
+                      (key) => this.#selectZone(key),
+                      jobList,
+                      this.#showAllZones ? this.counterCards : [],
+                      this.openCounterFromCard ?? this.#openCounterFloor,
+                      this.#drawnAt,
+                    )
                   : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
         ${this.#refusalBox.render(this.refusal, offline)}
@@ -930,25 +915,16 @@ export class TillFloorScreen extends LitElement {
     return jobs === undefined ? map : floorColumns(map, jobs, activeKey);
   }
 
-  #prefersReducedMotion(): boolean {
-    return this.reducedMotion ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
-
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
       tables: this.tables,
       drawnAt: this.#drawnAt,
       offline: this.offlineAt !== undefined,
       pendingAction: this.#layoutEdits.pendingAction(table.id),
-      canAnswerWarnings: this.canAnswerWarnings,
-      answering: this.answeringWarnings,
-      prefersReducedMotion: () => this.#prefersReducedMotion(),
-      fireDue: (shown) => this.#fireDue(shown),
-      actsOn: (kind) => this.#tableDialogs.actsOn(kind),
+      canMove: this.canChangeToday,
       open: (shown) => this.#tableDialogs.openTable(shown),
       leaveHere: (shown) => this.#tableDialogs.leaveHere(shown),
-      markWaiting: (kind, shown) => this.#tableDialogs.markWaiting(kind, shown),
-      answer: (shown, reply) => this.#onWarningAnswer(shown, reply),
+      markMoved: (shown) => this.#tableDialogs.markMoved(shown),
     });
   }
 

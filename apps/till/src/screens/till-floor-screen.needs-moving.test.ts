@@ -137,8 +137,22 @@ async function tap(el: TillFloorScreen, tableId: string): Promise<void> {
   await el.updateComplete;
 }
 
+/** Shows List and opens its folded "free" group, where a free table that needs moving has its card. */
 async function toList(el: TillFloorScreen): Promise<void> {
   await toggleFloorView(el);
+  const group = await vi.waitFor(() => {
+    const found = [...el.shadowRoot!.querySelectorAll("wt-disclosure")].find((each) =>
+      each.querySelector(".state-free"),
+    );
+    expect(found).toBeDefined();
+    return found!;
+  });
+  await userEvent.click(page.getByRole("button", { name: group.heading, exact: true }));
+  await vi.waitFor(() =>
+    expect(
+      group.querySelector<HTMLElement>("[data-table]")!.getBoundingClientRect().height,
+    ).toBeGreaterThan(0),
+  );
 }
 
 async function refuseMarkMoved(el: TillFloorScreen): Promise<void> {
@@ -236,20 +250,21 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(dialog.querySelector("[data-mark-moved]")!.textContent!.trim()).toBe("Marcar movida");
   });
 
-  it("on the list is a plain card reading Needs moving, whose Mark moved sends the room's revision", async () => {
+  it("in the opened free group is a plain card reading Needs moving, whose Mark moved sends the room's revision", async () => {
     const api = stubApi();
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
 
     const plain = card(el, "t3");
     expect(plain.tagName).toBe("DIV");
+    expect(plain.closest("wt-disclosure")!.heading).toBe("2 tables free");
     expect(plain.querySelector("[data-needs-moving]")!.textContent).toBe("Needs moving");
     expect(card(el, "t4").querySelector("[data-needs-moving]")).toBeNull();
 
-    plain.querySelector<HTMLElement>("[data-mark-moved]")!.click();
+    await userEvent.click(cardButton(el, "t3", "mark-moved"));
     await settle(el);
 
-    expect(api.markMovedToday).toHaveBeenCalledWith("t3", 6);
+    expect(api.markMovedToday).toHaveBeenCalledExactlyOnceWith("t3", 6);
   });
 
   it.each(["answers", "refuses", "fails"] as const)(
@@ -299,10 +314,13 @@ describe("till-floor-screen: a table that needs moving", () => {
 
   it("on the list reads Needs clearing while it also needs clearing", async () => {
     const el = await mount([{ ...moving("t3", 12), condition: "needs_clearing" }]);
-    await toList(el);
+    await toggleFloorView(el);
 
-    expect(card(el, "t3").querySelector("[data-needs-clearing]")).not.toBeNull();
-    expect(card(el, "t3").querySelector("[data-needs-moving]")).toBeNull();
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-job-table="t3"]')];
+    expect(rows.map((row) => row.dataset.job)).toEqual(["clearing"]);
+    expect(rows[0]!.querySelector(".floor-job-words")!.textContent).toBe("Clear the table");
+    expect(rows[0]!.textContent).not.toContain("moving");
+    expect(card(el, "t3")).toBeNull();
   });
 
   it("Join with… is not offered on it, and lists it as a target that cannot be picked", async () => {
@@ -549,7 +567,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(footer(el)).toEqual(["Cancelar", "Dejar aquí", "Marcar movida"]);
   });
 
-  it("on the list the card offers Leave it here before Mark moved", async () => {
+  it("in the opened free group the card offers Leave it here before Mark moved", async () => {
     const api = stubApi();
     const el = await mount([moving("t3", 12), planned("t4", 30)], api);
     await toList(el);
@@ -558,11 +576,26 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(
       [...plain.querySelectorAll("wt-button")].map((each) => each.textContent!.trim()),
     ).toEqual(["Leave it here", "Mark moved"]);
-    plain.querySelector<HTMLElement>("[data-leave-here]")!.click();
+    await userEvent.click(cardButton(el, "t3", "leave-here"));
     await settle(el);
 
     expect(api.leaveHereToday).toHaveBeenCalledWith("t3", 6);
     expect(api.markMovedToday).not.toHaveBeenCalled();
+  });
+
+  it("turns the free group's Leave it here and Mark moved off while the box is offline", async () => {
+    const api = stubApi();
+    const el = await mount([moving("t3", 12)], api);
+    await toList(el);
+    const off = () =>
+      (["leave-here", "mark-moved"] as const).map((which) => cardButton(el, "t3", which).disabled);
+    expect(off()).toEqual([false, false]);
+    el.offlineAt = Date.now();
+    await el.updateComplete;
+    expect(off()).toEqual([true, true]);
+    el.canChangeToday = false;
+    await el.updateComplete;
+    expect(card(el, "t3").querySelector(".card-open")!.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("asks the floor to read again once Leave it here is answered", async () => {

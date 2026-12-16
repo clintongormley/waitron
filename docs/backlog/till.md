@@ -583,12 +583,6 @@ small grey icons; the Key names the Held and Not sent ones ([plan](../superpower
 PR 3). What is left:
 
 - **The look of a table that needs moving**, next in lane B's queue after PR 3.
-- **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
-  cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
-  that list. Remove the branch and the cards' Snooze and Checked buttons with it. The cards stay: the
-  list's folded "nothing needed" and "free" groups draw them, and no table there has a warning.
-  Many floor screen tests mount the screen without the till's frame and read these cards: move what
-  staff can still reach to the jobs list or the whole till first.
 
 ## A1975. Calmer phone till screens
 

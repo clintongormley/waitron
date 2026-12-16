@@ -897,8 +897,6 @@
   "src/widgets/station-today-dialog.unsaved.test.ts": 2,
   "src/widgets/station-today.a11y.test.ts": 2.9,
   "src/widgets/station-today.test.ts": 5.9,
-  "src/widgets/step-chip.a11y.test.ts": 1.2,
-  "src/widgets/step-chip.test.ts": 1.7,
   "src/widgets/supervisor-override-dialog.a11y.test.ts": 3.4,
   "src/widgets/supervisor-override-dialog.test.ts": 11.2,
   "src/widgets/supervisor-override-dialog.unsaved.test.ts": 2.6,
