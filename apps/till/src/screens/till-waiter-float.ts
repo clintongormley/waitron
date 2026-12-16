@@ -21,7 +21,7 @@ import type {
   WaiterFloatWithdrawal,
 } from "../api/waiter-float-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { clockTime, countText, currentLocale, t } from "../i18n/t.js";
+import { clockTime, countText, currentLocale, named, t } from "../i18n/t.js";
 import {
   NARROW_LANDSCAPE_PHONE,
   amountEntry,
@@ -296,6 +296,12 @@ export class TillWaiterFloat extends LitElement {
     }
   }
 
+  #drawer() {
+    return this.printerName
+      ? t("drawer_entry.printer").replace("{printer}", () => this.printerName)
+      : "";
+  }
+
   #entry(withdrawal: boolean) {
     const label = t(withdrawal ? "drawer_entry.amount" : "waiter_float.count_amount");
     const entry = amountEntry({
@@ -326,7 +332,7 @@ export class TillWaiterFloat extends LitElement {
         withdrawal
           ? html`<div class="words">
               <span class="from">${t("waiter_float.from")}</span>
-              <wt-card class="from-drawer">${this.printerName}</wt-card>
+              <wt-card class="from-drawer">${this.#drawer()}</wt-card>
             </div>`
           : html`<p class="note">${t("waiter_float.count_note")}</p>`
       }
@@ -403,9 +409,7 @@ export class TillWaiterFloat extends LitElement {
             >`
       }
       <p class="note">
-        ${t("waiter_float.return_note")
-          .replace("{amount}", () => money(count.counted))
-          .replace("{printer}", () => this.printerName)}
+        ${named(this.printerName, t("waiter_float.return_note"), t("waiter_float.return_note_unnamed")).replace("{amount}", () => money(count.counted))}
       </p>`;
   }
 
@@ -423,7 +427,7 @@ export class TillWaiterFloat extends LitElement {
     const subtitle =
       withdrawal || stage === "finished"
         ? this.operatorName
-        : [this.operatorName, ...(stage === "review" ? [] : [this.printerName]), t(step)]
+        : [this.operatorName, ...(stage === "review" ? [] : [this.#drawer()]), t(step)]
             .filter(Boolean)
             .join(" · ");
     const entered = this.#entered();

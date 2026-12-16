@@ -115,7 +115,9 @@ export const catalanHoursAndDrawer = {
   "waiter_float.payments": "{n} pagaments",
   "waiter_float.payment_one": "1 pagament",
   "waiter_float.return_note":
-    "Posa {amount} al calaix «{printer}». La diferència queda registrada a nom teu.",
+    "Posa {amount} al calaix «{name}». La diferència queda registrada a nom teu.",
+  "waiter_float.return_note_unnamed":
+    "Posa {amount} al calaix. La diferència queda registrada a nom teu.",
   "waiter_float.finish": "Acaba · fons liquidat",
   "waiter_float.finished_even": "Fons liquidat. El recompte coincideix.",
   "waiter_float.finished_short": "Fons liquidat. Falten {amount}.",
@@ -174,7 +176,9 @@ export const valencianHoursAndDrawer = {
   "waiter_float.count_note":
     "El calaix s’obri sol. Si continua tancat, obri’l amb la clau. Compta l’efectiu que tens i posa’l en el calaix.",
   "waiter_float.return_note":
-    "Posa {amount} en el calaix «{printer}». La diferència queda registrada a nom teu.",
+    "Posa {amount} en el calaix «{name}». La diferència queda registrada a nom teu.",
+  "waiter_float.return_note_unnamed":
+    "Posa {amount} en el calaix. La diferència queda registrada a nom teu.",
   "waiter_float.finished_even": "Fons liquidat. El recompte coincidix.",
 } satisfies Partial<Record<StringKey, string>>;
 
@@ -292,7 +296,9 @@ export const galicianHoursAndDrawer = {
   "waiter_float.payments": "{n} pagamentos",
   "waiter_float.payment_one": "1 pagamento",
   "waiter_float.return_note":
-    "Mete {amount} no caixón «{printer}». A diferenza queda rexistrada ao teu nome.",
+    "Mete {amount} no caixón «{name}». A diferenza queda rexistrada ao teu nome.",
+  "waiter_float.return_note_unnamed":
+    "Mete {amount} no caixón. A diferenza queda rexistrada ao teu nome.",
   "waiter_float.finish": "Remata · fondo liquidado",
   "waiter_float.finished_even": "Fondo liquidado. O reconto coincide.",
   "waiter_float.finished_short": "Fondo liquidado. Faltan {amount}.",

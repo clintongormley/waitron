@@ -48,7 +48,7 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
     readWaiterFloat: vi.fn().mockResolvedValue({ float: null }),
     withdrawWaiterFloat: withdraw,
     getDeviceEquipment: vi.fn().mockResolvedValue({
-      roles: [{ role: "cash_drawer", resolved: { id: "bar", name: "Bar drawer" } }],
+      roles: [{ role: "cash_drawer", resolved: { id: "bar", name: "Bar" } }],
       drawerPrinterId: "bar",
       opensDrawer: true,
     }),
@@ -154,7 +154,7 @@ it("reveals the expected cash after saving the blind count and submits only one 
   const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
     api,
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName: "Bar",
     operatorName: "Ana Ruiz",
     intent: { floatId: "float", mode: "settle", opener: null },
   });
@@ -224,7 +224,7 @@ it("shows the difference that Finish saved when guest cash arrived after the cou
   const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
     api,
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName: "Bar",
     operatorName: "Ana Ruiz",
     intent: { floatId: "float", mode: "settle", opener: null },
   });
@@ -254,18 +254,18 @@ it("names the drawer when the settlement is refused at another till", async () =
       startWaiterFloatCount: vi.fn().mockRejectedValue({
         code: "waiter_float.settle_at_original_drawer",
         status: 409,
-        printer: "Counter drawer",
+        printer: "Counter",
       }),
     },
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName: "Bar",
     operatorName: "Ana Ruiz",
     intent: { floatId: "float", mode: "settle", opener: null },
   });
   await expect
     .element(
       page.getByText(
-        "This float can only be settled at the drawer where you saved the count (Counter drawer).",
+        "This float can only be settled at the drawer where you saved the count (Counter).",
       ),
       { timeout: 2500 },
     )
@@ -302,7 +302,7 @@ it("keeps the Spanish settlement heading clear of Back at phone width", async ()
         startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }),
       },
       printerId: "bar",
-      printerName: "Main counter drawer",
+      printerName: "Main counter",
       operatorName: "Ana Ruiz",
       intent: { floatId: "float", mode: "settle", opener: null },
     });
@@ -332,11 +332,12 @@ function mountFloat(
   api: ReturnType<typeof floatApi>,
   mode: "withdraw" | "settle",
   floatId: string | null = null,
+  printerName = "Bar",
 ) {
   return mountWidget<TillWaiterFloat>("till-waiter-float", {
     api,
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName,
     operatorName: "Ana Ruiz",
     intent:
       mode === "settle"
@@ -352,7 +353,7 @@ it("goes back to the floor from the top bar without taking a float", async () =>
   const closed = vi.fn();
   el.addEventListener("waiter-float-dismiss", closed);
   await expect.element(page.getByText("From", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("Bar drawer")).toBeVisible();
+  await expect.element(page.getByText("Bar drawer", { exact: true })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Tables" }));
   await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
   expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
@@ -588,6 +589,67 @@ it("shows a settlement's empty count as a grey zero over its muted, centred note
   const hint = getComputedStyle(el.shadowRoot!.querySelector("#float-hint")!);
   expect(hint.textAlign).toBe("center");
   expect(hint.color).toBe(muted);
+});
+
+it.each([
+  ["en-GB", "Bar drawer", "€200.00 goes into the Bar drawer."],
+  ["es-ES", "Cajón de Bar", "Introduce 200,00\u00a0€ en el cajón «Bar»."],
+  ["ca-ES", "Calaix de Bar", "Posa 200,00\u00a0€ al calaix «Bar»."],
+  ["ca-ES-valencia", "Calaix de Bar", "Posa 200,00\u00a0€ en el calaix «Bar»."],
+  ["gl-ES", "Caixón de Bar", "Mete 200,00\u00a0€ no caixón «Bar»."],
+])(
+  "names the drawer as Cash in or out does, and once in the result's sentence, in %s",
+  async (locale, name, sentence) => {
+    setLocale(locale);
+    const from = (await mountTyping("withdraw")).shadowRoot!.querySelector(".from-drawer")!;
+    expect(from.textContent).toBe(name);
+    cleanupWidgets();
+    const { el } = await mountFloat(
+      floatApi({
+        saveWaiterFloatCount: vi
+          .fn()
+          .mockResolvedValue({ count, summary: initial, printerId: "bar", timeZone: "UTC" }),
+      }),
+      "settle",
+    );
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toMatch(
+        new RegExp(`^Ana Ruiz · ${name} · `),
+      ),
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
+    await userEvent.keyboard("200{Enter}");
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".result")).toBeTruthy());
+    const note = el.shadowRoot!.querySelector(".note")!.textContent!.trim();
+    expect(note.slice(0, sentence.length)).toBe(sentence);
+  },
+);
+
+it.each([
+  ["en-GB", "€200.00 goes into the drawer."],
+  ["es-ES", "Introduce 200,00\u00a0€ en el cajón."],
+  ["ca-ES", "Posa 200,00\u00a0€ al calaix."],
+  ["ca-ES-valencia", "Posa 200,00\u00a0€ en el calaix."],
+  ["gl-ES", "Mete 200,00\u00a0€ no caixón."],
+])("names no drawer when the box sent no printer name, in %s", async (locale, sentence) => {
+  setLocale(locale);
+  const saved = { count, summary: initial, printerId: "bar", timeZone: "UTC" };
+  const { el } = await mountFloat(
+    floatApi({ startWaiterFloatCount: vi.fn().mockResolvedValue(saved) }),
+    "settle",
+    null,
+    "",
+  );
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".result")).toBeTruthy());
+  const note = el.shadowRoot!.querySelector(".note")!.textContent!.trim();
+  expect(note.slice(0, sentence.length)).toBe(sentence);
+  cleanupWidgets();
+
+  const { el: counting } = await mountFloat(floatApi(), "settle", null, "");
+  await vi.waitFor(() => expect(counting.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
+  expect(counting.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+    `Ana Ruiz · ${t("drawer_close.step_one")}`,
+  );
 });
 
 it.each(
