@@ -240,43 +240,59 @@ export class PaymentsScreen extends LitElement {
   @state() private readersLoadError: { error: unknown } | null = null;
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
-  #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
+  #addressDetails = false;
+  #requestedReader?: { details: boolean; reader: ReaderRow; opener?: HTMLElement };
   readonly #url = new UrlStateController(this, () => this.#restoreReaderAddress(), dashboardPath);
   readonly #readerHistory = new DialogEntryHistory(this.#url, "reader");
 
   #restoreReaderAddress(): void {
     if (this.surface !== "readers" || this.#url.read("dashboard") !== "payments") return;
     const id = this.#url.read("reader");
-    if (id === this.#addressReader) return;
-    const previous = this.#addressReader;
+    const details = id !== null && this.#url.read("editor") === "details";
+    if (id === this.#addressReader && details === this.#addressDetails) return;
+    if (this.detailsReader) void this.#closeDetails(false);
+    if (this.editor) void this.#closeEditor(false);
+    this.#addressDetails = details;
     this.#linkedReader = this.#addressReader = id;
-    const requested = this.#requestedEdit;
-    if (requested && requested.reader.id === id) {
+    const requested = this.#requestedReader;
+    if (requested && requested.reader.id === id && requested.details === details) {
       this.#linkedReader = null;
-      this.#openEditor(requested.reader, requested.opener);
-    } else if (id === null) {
-      if (previous !== null) void this.#closeEditor(false);
-    } else this.#openLinkedReader();
+      this.#openReader(requested.reader, details, requested.opener);
+    } else if (id !== null) this.#openLinkedReader();
   }
 
   #clearReaderAddress(): void {
     const id = this.#addressReader;
     this.#linkedReader = this.#addressReader = null;
-    if (id !== null) this.#readerHistory.close(id);
+    this.#addressDetails = false;
+    if (id !== null) this.#readerHistory.close(id, ["editor"]);
   }
 
-  async #editFromList(reader: ReaderRow, opener?: HTMLElement): Promise<void> {
-    if (this.#url.read("dashboard") !== "payments" || this.#addressReader === reader.id) {
+  #openReader(reader: ReaderRow, details: boolean, opener?: HTMLElement): void {
+    if (details) this.#openDetails(reader, opener);
+    else this.#openEditor(reader, opener);
+  }
+
+  async #openFromList(reader: ReaderRow, opener?: HTMLElement, details = false): Promise<void> {
+    const sameReader = this.#addressReader === reader.id;
+    if (
+      this.#url.read("dashboard") !== "payments" ||
+      (sameReader && details === this.#addressDetails)
+    ) {
       this.#linkedReader = null;
-      this.#openEditor(reader, opener);
+      this.#openReader(reader, details, opener);
       return;
     }
-    const requested = { reader, opener };
-    this.#requestedEdit = requested;
-    await this.#readerHistory.push(reader.id);
-    if (this.#requestedEdit === requested) {
+    const requested = { reader, opener, details };
+    this.#requestedReader = requested;
+    await this.#readerHistory.writeStep(
+      reader.id,
+      { editor: details ? "details" : null },
+      { start: true, replace: sameReader },
+    );
+    if (this.#requestedReader === requested) {
       this.#restoreReaderAddress();
-      this.#requestedEdit = undefined;
+      this.#requestedReader = undefined;
     }
   }
 
@@ -295,7 +311,7 @@ export class PaymentsScreen extends LitElement {
     if (!reader) {
       this.#showError("payments.linked_reader_missing");
       this.#clearReaderAddress();
-    } else if (this.editor?.reader.id !== id) this.#openEditor(reader);
+    } else this.#openReader(reader, this.#addressDetails);
   }
 
   override updated(): void {
@@ -533,7 +549,8 @@ export class PaymentsScreen extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#linkedReader = this.#addressReader = null;
-    this.#requestedEdit = undefined;
+    this.#addressDetails = false;
+    this.#requestedReader = undefined;
     this.#deleteDialog.close();
     this.#statusVersion++;
     this.#billOperation = undefined;
@@ -910,10 +927,11 @@ export class PaymentsScreen extends LitElement {
     this.detailsReader = reader;
   }
 
-  async #closeDetails(): Promise<void> {
+  async #closeDetails(clearAddress = true): Promise<void> {
     const opener = this.#detailsOpener;
     this.#detailsOpener = undefined;
     this.detailsReader = null;
+    if (clearAddress) this.#clearReaderAddress();
     await this.updateComplete;
     if (this.isConnected && this.detailsReader === null)
       (opener?.isConnected ? opener : this.renderRoot.querySelector<HTMLElement>("h1"))?.focus();
@@ -1033,7 +1051,7 @@ export class PaymentsScreen extends LitElement {
     }
     if (this.detailsReader?.id === id) {
       open = true;
-      void this.#closeDetails();
+      void this.#closeDetails(false);
     }
     if (this.labelReader?.id === id) {
       open = true;
@@ -2093,10 +2111,10 @@ export class PaymentsScreen extends LitElement {
     return status.online ? "online" : "offline";
   }
 
-  readonly #readerHref = (reader: ReaderRow) => {
+  readonly #readerHref = (reader: ReaderRow, editor?: "details") => {
     const view = this.#url.read("view");
     const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
-    return `${list}/reader/${encodePathSegment(reader.id)}`;
+    return `${list}/reader/${encodePathSegment(reader.id)}${editor === "details" ? "/editor/details" : ""}`;
   };
 
   #readerList() {
@@ -2109,9 +2127,8 @@ export class PaymentsScreen extends LitElement {
       status: (reader) => this.statuses.get(reader.id),
       providerName: (providerId) => this.#providerName(providerId),
       href: this.#readerHref,
-      onEdit: (reader, link) => void this.#editFromList(reader, rowMenuTrigger(link)),
-      onDetails: (reader, event) =>
-        this.#openDetails(reader, rowMenuTrigger(event.currentTarget as HTMLElement)),
+      onEdit: (reader, link) => void this.#openFromList(reader, rowMenuTrigger(link)),
+      onDetails: (reader, link) => void this.#openFromList(reader, rowMenuTrigger(link), true),
       onLabel: (reader, window, opener) => {
         this.#labelWindow = window;
         this.#labelOpener = opener;
@@ -2507,7 +2524,7 @@ export class PaymentsScreen extends LitElement {
         .rowKey=${(reader: ReaderRow) => reader.id}
         .rowHref=${this.#readerHref}
         .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
-          if (!this.busy) void this.#editFromList(reader, opener);
+          if (!this.busy) void this.#openFromList(reader, opener);
         }}
         .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
         .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
