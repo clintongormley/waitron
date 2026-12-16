@@ -275,3 +275,18 @@ describe("till-table-details-sheet's actions for today", () => {
     ]);
   });
 });
+
+it("keeps the Join tables keyboard ring inside the scrolling menu", async () => {
+  const el = await mount();
+  const join = button(el, "join-with");
+  await userEvent.keyboard("{ArrowDown}{ArrowUp}");
+  expect(join.matches(":focus-visible")).toBe(true);
+  const style = getComputedStyle(join);
+  const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+  const bounds = join.getBoundingClientRect();
+  const rows = actionSheetPart(el.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!, "rows");
+  const clip = rows.getBoundingClientRect();
+  expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
+  expect(bounds.left - ring).toBeGreaterThanOrEqual(clip.left);
+  expect(bounds.right + ring).toBeLessThanOrEqual(clip.right);
+});

@@ -33,7 +33,7 @@ it.each(["en-GB", "es-ES"])(
     const trigger = menu.shadowRoot!.querySelector("button")!;
     await userEvent.click(trigger);
     await menu.updateComplete;
-    expect(menu.getAttribute("align")).toBe("end");
+    expect(menu.align).toBe("end");
     const push = vi.spyOn(history, "pushState");
     await userEvent.click(edit);
     const modal = await readyReaderEditor(app);

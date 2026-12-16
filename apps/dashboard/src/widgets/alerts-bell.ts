@@ -182,7 +182,6 @@ export class AlertsBell extends LitElement {
     return html`<wt-row-actions
       panel
       icon="bell"
-      align="end"
       .iconSize=${"lg"}
       label=${label}
       data-test="alerts-menu"

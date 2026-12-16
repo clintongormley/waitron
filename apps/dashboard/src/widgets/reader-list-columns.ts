@@ -175,10 +175,7 @@ function actionsColumn(context: ReaderListContext): DataTableColumn<ReaderRow> {
     align: "end",
     pinned: "end",
     cell: (reader) =>
-      html`<wt-row-actions
-        align="end"
-        label=${`${t("payments.reader_col_actions")}: ${reader.name}`}
-      >
+      html`<wt-row-actions label=${`${t("payments.reader_col_actions")}: ${reader.name}`}>
         ${itemEditLink({
           test: `edit-${reader.id}`,
           href: context.href(reader),

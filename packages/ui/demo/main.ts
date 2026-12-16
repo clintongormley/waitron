@@ -227,13 +227,13 @@ const panel = (theme: "light" | "dark") => `
     <wt-floor-plan-canvas style="height: 240px; margin-top: 16px"></wt-floor-plan-canvas>
     <wt-floor-map style="height: 240px; margin-top: 16px"></wt-floor-map>
     <div class="row">
-      <wt-row-actions label="Table 4" bottom-sheet sheet-heading="Table 4">
+      <wt-row-actions align="start" label="Table 4" bottom-sheet sheet-heading="Table 4">
         <span slot="trigger">Table 4</span>
         <wt-menu-row action label="Allergies" value="Nuts" chevron divider></wt-menu-row>
         <wt-menu-row action label="Guests" value="3" chevron divider></wt-menu-row>
         <wt-menu-row action label="Name the party" value="Garcia" chevron></wt-menu-row>
       </wt-row-actions>
-      <wt-row-actions label="Till menu" bottom-sheet style="--wt-menu-sheet-bottom-offset: 80px; --wt-menu-row-height: 46px">
+      <wt-row-actions align="start" label="Till menu" bottom-sheet style="--wt-menu-sheet-bottom-offset: 80px; --wt-menu-row-height: 46px">
         <span slot="trigger">Till menu</span>
         <div data-sheet-heading>Tonight in the dining room</div>
         <wt-menu-row action label="Add a spare table" value="3" chevron divider></wt-menu-row>
@@ -401,7 +401,7 @@ const panel = (theme: "light" | "dark") => `
       <section slot="team">
         <div class="row">
           <h3>Team</h3>
-          <wt-row-actions label="Team actions">
+          <wt-row-actions align="start" label="Team actions">
             <wt-button icon="menu-add" class="create-member">Add team member</wt-button>
           </wt-row-actions>
           <wt-help-switch></wt-help-switch>
@@ -415,7 +415,7 @@ const panel = (theme: "light" | "dark") => `
               >The unit you sell it in.</wt-help-tooltip
             >
           </span>
-          <wt-row-actions label="Menu with help" align="end">
+          <wt-row-actions label="Menu with help">
             <wt-menu-row help="Changes this person's name, role and PIN." help-label="Help: Edit">
               <wt-button icon="menu-edit">Edit</wt-button>
             </wt-menu-row>

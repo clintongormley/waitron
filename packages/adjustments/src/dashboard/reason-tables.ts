@@ -159,10 +159,7 @@ function reasonMenu(
     menu.hide();
     action(menu);
   };
-  return html`<wt-row-actions
-    align="end"
-    label=${`${t("adjustments.column.actions")}: ${reason.name}`}
-  >
+  return html`<wt-row-actions label=${`${t("adjustments.column.actions")}: ${reason.name}`}>
     ${itemEditLink({
       test: `edit-${reason.id}`,
       href,

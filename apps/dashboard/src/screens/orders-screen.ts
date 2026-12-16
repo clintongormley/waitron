@@ -489,7 +489,6 @@ export class OrdersScreen extends LitElement {
             >${
               canPrintFromRow(row)
                 ? html`<wt-row-actions
-                    align="end"
                     label=${`${t("orders.col.actions")}: ${row.invoiceNumber ?? row.label ?? row.id}`}
                     ><wt-button
                       icon="menu-open"

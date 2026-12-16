@@ -79,7 +79,6 @@ export function floorMoreSheet(
     @wt-row-actions-toggle=${toggle}
     data-test="more-menu"
     icon="hamburger"
-    align="end"
     bottom-sheet
     dock-to-bar
     focus-sheet
@@ -468,6 +467,7 @@ export function floorZoneControls(
   const plan = !selectedStation && !allZones && layout?.key === active ? layout : undefined;
   const grouped = tabs.length > 0 && counters.length > 0;
   return html`<wt-row-actions
+      align="start"
       data-floor-zone-chooser
       ?disabled=${disabled}
       bottom-sheet

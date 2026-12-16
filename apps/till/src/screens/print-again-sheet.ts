@@ -329,6 +329,7 @@ export class PrintAgainSheet {
       this.#printerId = view.printers[0]?.id ?? "";
     const printer = view.printers.find((each) => each.id === this.#printerId);
     return html`<wt-row-actions
+      align="start"
       class="print-again"
       panel
       bottom-sheet

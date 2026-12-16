@@ -1433,7 +1433,7 @@ export class ImageLibrary extends LitElement {
                 </p>
                 ${isLowResolution(image) ? html`<p class="photo-warning"><wt-icon name="warning"></wt-icon>${t("image.show_low_resolution")}</p>` : nothing}
               </div>
-              <wt-row-actions align="end" label=${`${t("image.actions")}: ${name}`}>
+              <wt-row-actions label=${`${t("image.actions")}: ${name}`}>
                 <wt-button
                   icon="menu-edit"
                   data-test=${`edit-${image.id}`}

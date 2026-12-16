@@ -95,7 +95,7 @@ export class WtThemeChooser extends LitElement {
   override render() {
     const active: ThemeChoice = isThemeChoice(this.active) ? this.active : "device";
     return html`
-      <wt-row-actions align="end" @wt-row-actions-toggle=${this.#onToggle}>
+      <wt-row-actions @wt-row-actions-toggle=${this.#onToggle}>
         <wt-button
           slot="opener"
           variant="secondary"

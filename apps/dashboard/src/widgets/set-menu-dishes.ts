@@ -338,10 +338,7 @@ export class SetMenuDishes extends LitElement {
         label: t("members.actions"),
         pinned: "end",
         cell: (dish) =>
-          html`<wt-row-actions
-            align="end"
-            label=${fill("menus.set_menu_dish_actions", { name: dish.name })}
-          >
+          html`<wt-row-actions label=${fill("menus.set_menu_dish_actions", { name: dish.name })}>
             ${structureProductEditLink({
               key: dish.menuItemId,
               id: dish.productId,

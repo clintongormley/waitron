@@ -229,7 +229,7 @@ export class WtRowActions extends LitElement {
   @property() icon = "kebab";
   @property() iconSize: WtIconSize = "md";
   /** The trigger edge the popup lines up with; "end" suits a menu at the trailing edge. */
-  @property() align: "start" | "end" = "start";
+  @property() align: "start" | "end" = "end";
   /** Prefer below to leave controls above the trigger visible. Ordinary popups may scroll below.
    * A wide menu sheet tries above when it cannot fit below. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;

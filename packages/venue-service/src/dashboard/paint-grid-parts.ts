@@ -91,10 +91,7 @@ export function columnMenu(
   actions: { copy: () => void; clear: () => void },
   extra: readonly ColumnMenuItem[] = [],
 ) {
-  return html`<wt-row-actions
-    icon="kebab"
-    align="end"
-    label=${t("paint.day_options").replace("{day}", label)}
+  return html`<wt-row-actions icon="kebab" label=${t("paint.day_options").replace("{day}", label)}
     ><wt-button icon="menu-copy" @click=${actions.copy}>${t("paint.copy_to")}</wt-button
     ><wt-button icon="menu-clear" @click=${actions.clear}>${t("paint.clear")}</wt-button
     >${extra.map(

@@ -612,7 +612,7 @@ export class CourseList extends LitElement {
 
   #actions(course: Course): TemplateResult {
     return html`<td class="actions-cell">
-      <wt-row-actions align="end" label=${`${t("kitchen.course_actions")}: ${course.name}`}>
+      <wt-row-actions label=${`${t("kitchen.course_actions")}: ${course.name}`}>
         ${
           this.address
             ? courseMenuLink("course", course.id, () => void this.address?.rename(course.id))

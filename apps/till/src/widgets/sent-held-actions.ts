@@ -44,7 +44,6 @@ export function sentHeldActions(
             slot="end"
             data-group-more=${group.id}
             label=${`${t("shell.more")} · ${groupName(group)}`}
-            align="end"
           >
             ${
               index > 0

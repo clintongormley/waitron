@@ -669,7 +669,7 @@ export class UnitsScreen extends LitElement {
         label: t("units.actions"),
         pinned: "end",
         cell: (unit) => html`
-          <wt-row-actions align="end" label=${`${t("units.actions")}: ${unit.staffName}`}>
+          <wt-row-actions label=${`${t("units.actions")}: ${unit.staffName}`}>
             ${unitMenuLinks(
               unit,
               this.busy,

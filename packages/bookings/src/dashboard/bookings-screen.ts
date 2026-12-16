@@ -677,7 +677,7 @@ export class BookingsScreen extends LitElement {
 
   #phoneActions(b: Booking): TemplateResult | typeof nothing {
     if (b.status !== "booked" && b.status !== "seated" && b.payments.length === 0) return nothing;
-    return html`<wt-row-actions align="end" label=${`${t("booking.actions")}: ${b.contactName}`}>
+    return html`<wt-row-actions label=${`${t("booking.actions")}: ${b.contactName}`}>
       ${
         b.status === "booked"
           ? html`<wt-button

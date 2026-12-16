@@ -425,7 +425,7 @@ const screenCanvasEditor = (el: DashboardApp) =>
 const logoutBtn = (el: DashboardApp) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]");
 const accountMenuTrigger = (el: DashboardApp) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=account-menu]");
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-test=account-menu]");
 const brandBanner = (el: DashboardApp) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=brand-banner]");
 const venueName = (el: DashboardApp) =>
@@ -1040,7 +1040,7 @@ describe("dashboard-app", () => {
     const trailingPadding = Number.parseFloat(getComputedStyle(banner).paddingRight);
     expect(trigger.getBoundingClientRect().right).toBeCloseTo(bannerBox.right - trailingPadding, 0);
     // Anchored at the trailing edge, it must open inward (right edge under the trigger), not off-screen.
-    expect(trigger.getAttribute("align")).toBe("end");
+    expect(trigger.align).toBe("end");
   });
 
   it("puts the full-width banner above both the sidebar and page content", async () => {

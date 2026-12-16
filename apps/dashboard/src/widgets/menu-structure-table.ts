@@ -1542,14 +1542,12 @@ export class MenuStructureTable extends LitElement {
   #actionsCell(row: TableRow) {
     if (row.kind === "root")
       return html`<wt-row-actions
-        align="end"
         data-test="actions-root"
         label=${`${t("members.actions")}: ${row.name}`}
         >${this.#adds([], "top")}</wt-row-actions
       >`;
     if (row.readOnly && row.node.ref.kind !== "product") return nothing;
     return html`<wt-row-actions
-      align="end"
       data-test=${`actions-${row.key}`}
       label=${`${t("members.actions")}: ${row.name}`}
       >${this.#menuItems(row)}</wt-row-actions

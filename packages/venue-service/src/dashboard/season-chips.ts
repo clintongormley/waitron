@@ -153,6 +153,7 @@ export class SeasonChips extends LitElement {
   private actions(season: SeasonChip, label: string) {
     const last = this.seasons.length === 1;
     return html`<wt-row-actions
+      align="start"
       opens-below
       label=${format("season.options", { label })}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) =>

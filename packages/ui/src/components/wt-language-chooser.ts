@@ -265,11 +265,7 @@ export class WtLanguageChooser extends LitElement {
     // The full name sits inside the code part as visually hidden text, so it is read only while the
     // code is drawn and the drawn code stays in the name (WCAG 2.5.3).
     return html`
-      <wt-row-actions
-        align="end"
-        ?stays-below=${this.belowOnly}
-        @wt-row-actions-toggle=${this.#onToggle}
-      >
+      <wt-row-actions ?stays-below=${this.belowOnly} @wt-row-actions-toggle=${this.#onToggle}>
         <wt-button
           slot="opener"
           variant="secondary"

@@ -25,44 +25,6 @@ async function mountActions() {
 }
 
 describe("row actions", () => {
-  it("aligns the popup's left edge under the trigger before the first painted frame", async () => {
-    const { el: table } = await mountWidget<WtDataTable>("wt-data-table", {
-      ariaLabel: "Print agents",
-      rows: [{}],
-      columns: [
-        { key: "name", label: "Name", cell: () => "Kitchen agent" },
-        {
-          key: "actions",
-          label: "Actions",
-          align: "end",
-          cell: () =>
-            html`<dashboard-row-actions label="Agent actions"
-              ><wt-button>Edit</wt-button><wt-button>Delete</wt-button></dashboard-row-actions
-            >`,
-        },
-      ],
-    });
-    // A narrow table leaves room on both sides so alignment is observed, not clamped to the viewport.
-    table.style.width = "240px";
-    table.style.marginTop = "150px";
-    const actions = table.shadowRoot!.querySelector<RowActions>("dashboard-row-actions")!;
-    await actions.updateComplete;
-    const trigger = actions.shadowRoot!.querySelector("button")!;
-    const popup = actions.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-    const firstFrame = new Promise<DOMRect>((resolve) => {
-      trigger.addEventListener(
-        "click",
-        () => requestAnimationFrame(() => resolve(popup.getBoundingClientRect())),
-        { once: true },
-      );
-    });
-    await userEvent.click(trigger);
-    const bounds = await firstFrame;
-    const anchor = trigger.getBoundingClientRect();
-    expect(bounds.top).toBeCloseTo(anchor.bottom + 4, 0);
-    expect(bounds.left).toBeCloseTo(anchor.left, 0);
-  });
-
   it("allows an action to keep the popup open while it asks for confirmation", async () => {
     const { trigger, remove, popup } = await mountActions();
     remove.setAttribute("data-keep-open", "");

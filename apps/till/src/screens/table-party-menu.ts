@@ -94,6 +94,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       ? nothing
       : kitchenNoteActionRow(options.kitchenNote, options.choose, options.kitchenNoteBusy);
   return html`<wt-row-actions
+    align=${options.nested ? "start" : "end"}
     slot=${options.nested ? nothing : "action"}
     class="party-menu table-action-sheet"
     data-party-menu

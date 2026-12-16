@@ -261,10 +261,7 @@ export class ThemesCard extends LitElement {
 
   #menu(row: Row): TemplateResult {
     const view = row.view;
-    return html`<wt-row-actions
-      align="end"
-      label=${`${t("appearance.theme_actions")}: ${row.name}`}
-    >
+    return html`<wt-row-actions label=${`${t("appearance.theme_actions")}: ${row.name}`}>
       ${row.inUse ? nothing : this.#item(row, "use", t("appearance.use_everywhere"), (menu) => this.#askSwitch(row, menu))}
       ${
         view === null

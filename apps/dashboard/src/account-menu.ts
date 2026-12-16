@@ -114,7 +114,6 @@ export function accountMenu(options: {
       : nothing;
   return html`<wt-row-actions
     icon="account-person"
-    align="end"
     .iconSize=${"lg"}
     label=${name ? fill("nav.account_menu_person", { name }) : t("nav.account_menu")}
     data-test="account-menu"

@@ -246,6 +246,9 @@ export const floorTableMenuStyles = css`
   .table-menu-jobs {
     margin-block-start: var(--wt-space-1);
   }
+  .floor-table-menu :is([data-today-action], [data-move-delivery]):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
   .floor-table-menu :is([data-today-action], [data-move-delivery]) {
     display: block;
     inline-size: 100%;

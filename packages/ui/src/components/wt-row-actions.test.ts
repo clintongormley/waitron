@@ -247,7 +247,7 @@ describe("an anchored menu at a scroll boundary", () => {
         width:${windowClip ? clientWidth + 100 : 160}px;
         height:${windowClip ? clientHeight + 100 : 240}px;border:6px solid;overflow:auto">
         <div style="position:relative;width:${2 * clientWidth + 900}px;height:${2 * clientHeight + 900}px">
-          <wt-row-actions label="Menu" style="position:absolute;left:${clientWidth + 250}px;top:${clientHeight + 250}px">
+          <wt-row-actions label="Menu" align="start" style="position:absolute;left:${clientWidth + 250}px;top:${clientHeight + 250}px">
             <button>Edit</button>
           </wt-row-actions>
         </div>
@@ -568,7 +568,7 @@ test("a panel uses the room below a high trigger and keeps that edge as rows arr
   await page.viewport(1280, 900);
   const { el, popup, trigger } = await menuSheet(
     "<button>Edit</button>",
-    'sheet-heading="Bills" style="position: fixed; top: 16px; left: 36px"',
+    'align="start" sheet-heading="Bills" style="position: fixed; top: 16px; left: 36px"',
   );
   const panel = actionSheetPart(popup, "sheet");
   const rows = actionSheetPart(popup, "rows");
@@ -1315,9 +1315,7 @@ describe("row actions", () => {
       "Department actions",
     );
   });
-  async function openInTable(
-    align: "start" | "end" | undefined,
-  ): Promise<{ bounds: DOMRect; anchor: DOMRect }> {
+  async function openInTable(align: "start" | "end" | undefined, direction = "ltr") {
     const { el: table } = await mountWidget<WtDataTable>("wt-data-table", {
       ariaLabel: "Print agents",
       rows: [{}],
@@ -1336,7 +1334,8 @@ describe("row actions", () => {
     });
     // A narrow table leaves room on both sides so alignment is observed, not clamped to the viewport.
     table.style.width = "260px";
-    table.style.marginTop = "150px";
+    table.style.margin = "150px auto";
+    table.dir = direction;
     const actions = table.shadowRoot!.querySelector<WtRowActions>("wt-row-actions")!;
     await actions.updateComplete;
     const trigger = actions.shadowRoot!.querySelector("button")!;
@@ -1349,11 +1348,39 @@ describe("row actions", () => {
       );
     });
     await userEvent.click(trigger);
-    return { bounds: await firstFrame, anchor: trigger.getBoundingClientRect() };
+    return {
+      bounds: await firstFrame,
+      anchor: trigger.getBoundingClientRect(),
+      row: actions.closest("tr")!.getBoundingClientRect(),
+    };
   }
 
-  it("aligns the popup's left edge under the trigger before the first painted frame", async () => {
-    const { bounds, anchor } = await openInTable(undefined);
+  it.each(["ltr", "rtl"])(
+    "opens inside the row by default on the first frame (%s)",
+    async (direction) => {
+      await page.viewport(1024, 900);
+      try {
+        const { bounds, anchor, row } = await openInTable(undefined, direction);
+        expect(anchor.right - bounds.width).toBeGreaterThan(8);
+        expect(anchor.left + bounds.width).toBeLessThan(1024 - 8);
+        expect(bounds.top).toBeCloseTo(anchor.bottom + 4, 0);
+        if (direction === "ltr") {
+          expect(anchor.left + bounds.width).toBeGreaterThan(row.right);
+          expect(bounds.right).toBeLessThanOrEqual(row.right);
+          expect(bounds.right).toBeCloseTo(anchor.right, 0);
+        } else {
+          expect(anchor.right - bounds.width).toBeLessThan(row.left);
+          expect(bounds.left).toBeGreaterThanOrEqual(row.left);
+          expect(bounds.left).toBeCloseTo(anchor.left, 0);
+        }
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
+  it("aligns the popup's left edge under the trigger with explicit start", async () => {
+    const { bounds, anchor } = await openInTable("start");
     expect(bounds.top).toBeCloseTo(anchor.bottom + 4, 0);
     expect(bounds.left).toBeCloseTo(anchor.left, 0);
   });
@@ -1691,12 +1718,12 @@ test("pins the badge to the trigger's top trailing corner", async () => {
   expect(badge.right).toBeCloseTo(trigger.right, 0);
 });
 
-test("a menu given no label ships an unnamed button, and opens from its leading edge", async () => {
+test("a menu given no label ships an unnamed button, and opens from its trailing edge", async () => {
   // Not a virtue: an unlabelled menu's button has no accessible name, and no axe test scans this
   // state. This pins only that no invented English fills the gap.
   const el = (await mount("<wt-row-actions></wt-row-actions>")) as WtRowActions;
   expect(el.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe("");
-  expect(el.align).toBe("start");
+  expect(el.align).toBe("end");
 });
 
 test("show() on a menu just added to the page, before it has rendered, opens nothing", async () => {

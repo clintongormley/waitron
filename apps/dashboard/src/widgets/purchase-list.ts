@@ -101,10 +101,7 @@ export class PurchaseList extends LitElement {
         label: t("purchase.actions"),
         pinned: "end",
         cell: (inv) =>
-          html`<wt-row-actions
-            align="end"
-            label=${`${t("purchase.actions")}: ${inv.supplierInvoiceNumber}`}
-          >
+          html`<wt-row-actions label=${`${t("purchase.actions")}: ${inv.supplierInvoiceNumber}`}>
             ${itemEditLink({
               test: `edit-${inv.id}`,
               href: purchaseAddress(inv.id),

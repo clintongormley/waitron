@@ -1732,7 +1732,6 @@ export class ProductEditor extends LitElement {
       <td data-test="modifier-kind">${kind}</td>
       <td>
         <wt-row-actions
-          align="end"
           label=${`${t("editor.modifier_actions")}: ${name}${SUMMARY_SEPARATOR}${kind}`}
           >${
             this.suspended
