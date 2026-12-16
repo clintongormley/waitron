@@ -245,8 +245,7 @@ export async function refuseRefundInProgress(
   tx: Transaction,
   orderIds: readonly string[],
 ): Promise<void> {
-  // `pending` is written out so that SQLite can choose the partial index on pending tender refunds.
-  const isPending = sql`${refunds.state} = 'pending'`;
+  const isPending = eq(refunds.state, "pending");
   const [pending] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
     .from(billPayments)
