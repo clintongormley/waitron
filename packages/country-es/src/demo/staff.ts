@@ -2,6 +2,8 @@ import type { CountryDemoPerson } from "@waitron/country";
 export const DEMO_STAFF = [
   {
     displayName: "Marta Ruiz",
+    firstNames: "Marta",
+    lastNames: "Ruiz",
     role: "manager",
     jobRoles: ["Waiter", "Manager on duty"],
     email: "manager@demo.waitron.local",
@@ -9,6 +11,8 @@ export const DEMO_STAFF = [
   },
   {
     displayName: "Javier Torres",
+    firstNames: "Javier",
+    lastNames: "Torres",
     role: "supervisor",
     jobRoles: ["Waiter"],
     dashboardLogin: false,
@@ -16,6 +20,8 @@ export const DEMO_STAFF = [
   },
   {
     displayName: "Lucía Fernández",
+    firstNames: "Lucía",
+    lastNames: "Fernández",
     role: "staff",
     jobRoles: ["Waiter"],
     dashboardLogin: false,
@@ -23,6 +29,8 @@ export const DEMO_STAFF = [
   },
   {
     displayName: "Diego Molina",
+    firstNames: "Diego",
+    lastNames: "Molina",
     role: "staff",
     jobRoles: ["Kitchen"],
     dashboardLogin: false,
@@ -30,6 +38,8 @@ export const DEMO_STAFF = [
   },
   {
     displayName: "Sofía Navarro",
+    firstNames: "Sofía",
+    lastNames: "Navarro",
     role: "staff",
     jobRoles: ["Kitchen"],
     dashboardLogin: false,

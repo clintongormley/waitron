@@ -211,6 +211,8 @@ export interface CountryDemoPlacement {
   readonly rotation: number;
 }
 export interface CountryDemoPerson {
+  readonly firstNames: string;
+  readonly lastNames: string;
   readonly jobRoles: readonly string[];
   readonly displayName: string;
   readonly role: string;

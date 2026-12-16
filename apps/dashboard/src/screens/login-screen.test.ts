@@ -1240,6 +1240,10 @@ describe("login-screen", () => {
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
         "[data-test=resend-reset]",
       )!;
+    const login = el.shadowRoot!.querySelector("[data-test=submit]")!;
+    expect(resend().closest("wt-form-actions")!.getBoundingClientRect().top).toBeGreaterThan(
+      login.getBoundingClientRect().bottom,
+    );
     expect(resend().disabled).toBe(true);
     expect(resend().textContent).toContain("60");
     resend().click();

@@ -122,7 +122,7 @@ export class LoginScreen extends LitElement {
       }
 
       wt-form-actions.reset-resend {
-        margin-top: calc(-1 * var(--wt-space-1));
+        margin-top: var(--wt-space-1);
       }
 
       .reset-acknowledgement {
