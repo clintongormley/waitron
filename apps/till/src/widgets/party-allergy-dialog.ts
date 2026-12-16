@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
@@ -96,6 +97,21 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 @customElement("till-party-allergy-dialog")
 export class TillPartyAllergyDialog extends LitElement {
   readonly #allergens = new GuestAllergenGrid(this);
+  // Growing the buttons after flex has broken the line leaves the wrap decision unchanged.
+  readonly #alertSize = new ResizeObserver(([entry]) => {
+    const bar = entry!.target;
+    const [back, proceed] = bar.children;
+    bar.toggleAttribute(
+      "data-stacked",
+      !!back &&
+        !!proceed &&
+        back.getBoundingClientRect().top !== proceed.getBoundingClientRect().top,
+    );
+  });
+  readonly #watchAlert = (bar?: Element) => {
+    this.#alertSize.disconnect();
+    if (bar) this.#alertSize.observe(bar);
+  };
   readonly #place = new OrderColumnPlace(this);
   static override styles = [
     baseStyles,
@@ -896,7 +912,11 @@ export class TillPartyAllergyDialog extends LitElement {
           >${primaryLabel}</wt-button
         >`;
     const actions = html`<wt-form-actions slot="footer" .error=${this.refusal}>
-      <wt-foot-button-bar slot="above" layout="row" ?data-alert=${alert}
+      <wt-foot-button-bar
+        ${ref(alert ? this.#watchAlert : undefined)}
+        slot="above"
+        layout="row"
+        ?data-alert=${alert}
         >${cancelButton}${primaryButton}</wt-foot-button-bar
       >
     </wt-form-actions>`;

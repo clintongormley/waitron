@@ -1231,6 +1231,28 @@ describe("A931 a clash carried by an extra", () => {
   });
 });
 
+it("keeps the Spanish Counter alert on one line or stacks two full-width actions", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  setLocale("es-ES");
+  const read = view("allergies");
+  read.dishes = [{ ...read.dishes[0]!, allergens: { milk: {} }, extras: [] }];
+  const el = await mount("allergies", "check", read);
+  await click(el, "[data-primary]");
+  await click(el, "[data-primary]");
+  const rect = (selector: string) =>
+    el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+  await measured();
+  expect.soft(rect("[data-back]").top).toBe(rect("[data-primary]").top);
+  expect.soft(rect("[data-back]").left).toBe(rect("[data-clash]").left);
+  await page.viewport(360, 844);
+  await measured();
+  expect(rect("[data-back]").bottom).toBeLessThan(rect("[data-primary]").top);
+  for (const selector of ["[data-back]", "[data-primary]"]) {
+    expect.soft(rect(selector).width).toBe(rect("[data-clash]").width);
+  }
+});
+
 it.each(["send", "check"] as const)("%s waits for both table warnings", async (mode) => {
   const read = view("allergies");
   read.snapshot.ticks = [];

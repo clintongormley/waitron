@@ -1851,11 +1851,24 @@ describe("counter pay", () => {
     const sheet = windowOf(el)!.shadowRoot!;
     const editor = sheet.querySelector("till-party-allergy-dialog")!.shadowRoot!;
     const modal = editor.querySelector("wt-step-sheet")!;
+    const rows = modal.shadowRoot!.querySelector('[part="rows"]')!;
+    const title = sheet.querySelector("h2")!;
+    expect.soft(sheet.querySelector("[data-confirm]")!.getBoundingClientRect().height).toBe(52);
+    const titleSize = getComputedStyle(title).fontSize;
     expect(modal.open).toBe(true);
     expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
     sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
     await flush(el, 3);
     expect(editor.querySelector("wt-step-sheet")).toBe(modal);
+    expect
+      .soft(
+        editor.querySelector("wt-input")!.getBoundingClientRect().top -
+          rows.getBoundingClientRect().top,
+      )
+      .toBeGreaterThanOrEqual(4);
+    expect
+      .soft(titleSize)
+      .toBe(getComputedStyle(modal.shadowRoot!.querySelector('[part="heading"]')!).fontSize);
     expect(modal.backLabel).toBe(t("allergy.back"));
     emit(modal, "wt-step-sheet-back");
     await flush(el, 3);
@@ -2461,7 +2474,7 @@ describe("counter pay of a partly paid order", () => {
     expect(first.activeElement).toBe(first.querySelector("[data-allergy-add]"));
     first.querySelector<HTMLElement>("[data-allergy-none]")!.click();
     await flush(el, 3);
-    first.querySelector<HTMLElement>(".check-actions wt-button[variant=link]")!.click();
+    first.querySelector<HTMLElement>("wt-button[slot=link]")!.click();
     await flush(el, 6);
     expect(api.updateWorkingOrder).not.toHaveBeenCalled();
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();

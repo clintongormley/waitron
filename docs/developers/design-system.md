@@ -3275,6 +3275,8 @@ Keep one `till-party-allergy-dialog` in `check` mode for the order check and its
 Pass the order column’s `insets`, a stable `scopeKey` and a `view` with `partyId`, `snapshot` and
 `dishes`. Set `checkHeading` and supply the heading and questions through the heading and default
 slots for the order check. Clear `checkHeading` to show the editor in the same sheet.
+Use `checkSheetRows` in both dialogs to leave room for the first control’s focus ring.
+The alert’s Back and primary action take a full row each when they wrap.
 
 A new Counter order has a null party ID and snapshot. The editor starts with the first guest.
 A clash on a dish or extra opens **Allergy alert** before you return to Pay. Keep the

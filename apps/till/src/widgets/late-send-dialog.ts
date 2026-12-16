@@ -1,7 +1,7 @@
 import type { AllergyPatch, AllergyMoveRead } from "@waitron/module";
 import type { AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
-import { allergenList } from "./party-allergy-steps.js";
+import { allergenList, checkSheetRows } from "./party-allergy-steps.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import type { ClosedZoneQuestion, StationStop } from "../state/late-send.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -12,6 +12,7 @@ import { conjunctionList, PARTY_NAME_MAX, type Dining } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import {
   orderSheetPlacement,
   type OrderSheetInsets,
@@ -68,9 +69,9 @@ let sectionIds = 0;
 export class TillLateSendDialog extends LitElement {
   static override styles = [
     baseStyles,
+    checkSheetRows,
     css`
       .check,
-      .check-actions,
       .answers {
         display: grid;
         gap: var(--wt-space-3);
@@ -85,20 +86,19 @@ export class TillLateSendDialog extends LitElement {
       .summary strong {
         color: var(--wt-color-text);
       }
-      .check-actions {
-        width: 100%;
+      wt-foot-button-bar::part(footer) {
+        padding: 0;
+        border: 0;
+        margin-block-start: var(--wt-space-3);
       }
       h2 {
         margin: 0;
-        padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-2);
-        font-size: var(--wt-font-size-lg);
+        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--wt-space-1)) 0;
+        font-size: var(--wt-font-size-xl);
         font-weight: var(--wt-font-weight-bold);
       }
-      wt-step-sheet::part(rows) {
-        padding-block-start: var(--wt-space-1);
-        scroll-padding-block-start: var(--wt-space-1);
-      }
       .check {
+        padding-inline: var(--wt-space-1);
         gap: var(--wt-space-4);
       }
       .check h3 {
@@ -379,7 +379,7 @@ export class TillLateSendDialog extends LitElement {
             : nothing
         }
         ${check.numberedSend ? html`<p>${t("counter_check.slip")}</p>` : nothing}
-        <div class="check-actions">
+        <wt-foot-button-bar>
           <wt-button
             data-confirm
             variant="primary"
@@ -396,8 +396,8 @@ export class TillLateSendDialog extends LitElement {
             }}
             >${check.action}</wt-button
           >
-          <wt-button variant="link" @click=${cancel}>${t("action.cancel")}</wt-button>
-        </div>
+          <wt-button slot="link" variant="link" @click=${cancel}>${t("action.cancel")}</wt-button>
+        </wt-foot-button-bar>
       </div>
     `;
     if (check.allergy) {
