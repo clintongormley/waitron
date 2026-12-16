@@ -38,7 +38,7 @@ import {
   warningReplies,
   warningReplyText,
   type WarningReply,
-} from "../widgets/step-chip.js";
+} from "../state/warning-replies.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
@@ -575,7 +575,7 @@ export const floorJobListStyles = css`
   .floor-job[data-job="ready"] {
     --job-color: var(--wt-color-success);
   }
-  .floor-job[data-job="clearing"] {
+  .floor-job:is([data-job="clearing"], [data-job="moving"]) {
     border-inline-start-style: dashed;
   }
   .floor-job[data-job="forgotten"] {
@@ -587,7 +587,8 @@ export const floorJobListStyles = css`
     [data-job="unavailable"],
     [data-job="table-warning"],
     [data-job="reserved"],
-    [data-job="clearing"]
+    [data-job="clearing"],
+    [data-job="moving"]
   ) {
     --job-color: var(--wt-color-warning);
   }

@@ -165,31 +165,29 @@ export const tillFloorScreenStyles = css`
     border-left-color: var(--wt-color-success);
   }
 
-  .card.state-open-tab {
-    border-left-color: var(--wt-color-primary);
-  }
-
   .card.calm {
     border-left-color: var(--wt-color-table-calm-edge);
   }
 
-  .card.state-delivery-pending {
-    border-left-color: var(--wt-color-danger);
-  }
-
-  .card.clearing {
+  .card.moving {
     border-left-color: var(--wt-color-warning);
     cursor: default;
   }
 
-  .card.edge-forgotten {
-    border-left-color: var(--wt-color-danger);
-    border-left-width: var(--wt-space-3);
+  .card-open {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
   }
 
-  .badge.forgotten {
-    background: var(--wt-color-danger);
-    color: var(--wt-color-on-danger);
+  .card-open:focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
   }
 
   .card-head {
@@ -241,8 +239,7 @@ export const tillFloorScreenStyles = css`
 
   .lines,
   .party,
-  .occupancy.free,
-  .occupancy.delivery {
+  .occupancy.free {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
@@ -279,34 +276,9 @@ export const tillFloorScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  .calm-line wt-icon,
-  .badge wt-icon {
+  .calm-line wt-icon {
     flex: none;
     color: inherit;
-  }
-
-  /* "N listos" -- kitchen-done, waiting to be carried out. Distinguished from to-serve by
-     the success-coloured border rather than a coloured fill, so the label stays theme text on a
-     neutral chip (the a11y-safe pattern wt-table-token's status chip uses). */
-  .badge.ready {
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-    border: 1px solid var(--wt-color-success);
-  }
-
-  /* Mirrors @waitron/ui's wt-table-token .badge.fire-due. */
-  .badge.fire-due {
-    background: var(--wt-color-warning);
-    color: var(--wt-color-on-warning);
-    border: 1px solid var(--wt-color-warning);
-  }
-
-  .badge.unsent {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-    border: 1px dashed var(--wt-color-warning);
   }
 
   .stations {

@@ -2,7 +2,6 @@ import { waitForTableExit } from "./open-test-table.js";
 import { appRefusal } from "./order-refusal.js";
 import { deviceZonesFixture } from "./device-zones.js";
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   draftServer,
@@ -10,6 +9,7 @@ import {
   mountWidget,
   notingPersonRefusals,
   partyBillOf,
+  revealFloorCard,
   type DraftServer,
 } from "../src/widgets/test-helpers.js";
 import { TillApp } from "../src/till-app.js";
@@ -366,16 +366,11 @@ export async function signIn(
   await flush(el);
 }
 
-export async function revealFloorCard(el: TillApp, narrow: boolean): Promise<HTMLButtonElement> {
+export async function revealTable4(el: TillApp, narrow: boolean): Promise<HTMLButtonElement> {
   const root = () => floor(el)!.shadowRoot!;
   if (narrow) await expect.poll(() => root().querySelector("[data-floor-job-list]")).not.toBeNull();
   const card = root().querySelector<HTMLButtonElement>("[data-table=t4]")!;
-  const section = card.closest<HTMLElementTagNameMap["wt-disclosure"]>("wt-disclosure:not([open])");
-  if (section) {
-    await section.updateComplete;
-    await userEvent.click(section.shadowRoot!.querySelector("button")!);
-    await section.whenSettled();
-  }
+  await revealFloorCard(card);
   return card;
 }
 

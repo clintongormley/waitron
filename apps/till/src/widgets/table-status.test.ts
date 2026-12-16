@@ -5,7 +5,7 @@ import { setLocale } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
 import { CLOSED_NOTICE_GUARD_MS } from "./table-status.js";
 import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
-import { warningAnswerKey } from "./step-chip.js";
+import { warningAnswerKey } from "../state/warning-replies.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { WtToast } from "@waitron/ui";
 

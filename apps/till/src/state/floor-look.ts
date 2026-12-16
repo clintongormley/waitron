@@ -29,7 +29,7 @@ import {
 } from "./table-signals.js";
 import { PRECEDENCE, tableStates, type TableStateKind } from "./table-precedence.js";
 
-/** `delivery` and `moving` are drawn on the map only; the list card does not rank them. */
+/** `tableStates` never gives `delivery` or `moving`; `mapKinds` adds them. */
 export type MapKind = TableStateKind | "delivery" | "moving";
 
 export const MAP_PRECEDENCE: readonly MapKind[] = PRECEDENCE.flatMap((kind): MapKind[] => {
@@ -176,7 +176,7 @@ function unavailableDishes(members: readonly TableState[]): string {
 }
 
 /**
- * A kind's words, as the card says them; a merge's ready count reads from one member. `kind` must
+ * A kind's words; a merge's ready count reads from one member. `kind` must
  * be one of the members' own kinds (from `mapLook` or `mapKinds`) at the same `now`: Held,
  * Unavailable and Reserved read dishes or a booking that only such a member has, and Held only
  * until it is due.

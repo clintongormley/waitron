@@ -5,7 +5,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-details-sheet.js";
 import type { TillTableDetailsSheet } from "./table-details-sheet.js";
-import { warningAnswerKey } from "./step-chip.js";
+import { warningAnswerKey } from "../state/warning-replies.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 
 afterEach(() => {

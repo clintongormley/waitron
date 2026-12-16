@@ -83,7 +83,7 @@ test("the party's name paints from the small-font and bold-weight tokens", async
   expect(getComputedStyle(name).fontWeight).toBe("300");
 });
 
-test("carries the FP-1 state class so its accent colour matches the list card", async () => {
+test("carries its state class, which colours its edge", async () => {
   const el = await mountToken(table({ state: "open-tab" }));
   expect(el.shadowRoot!.querySelector(".card")?.classList.contains("state-open-tab")).toBe(true);
 });

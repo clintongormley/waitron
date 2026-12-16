@@ -1,5 +1,5 @@
 import type { TillApi } from "../api/client.js";
-import { warningAnswerKey, type TableWarningAnswer } from "../widgets/step-chip.js";
+import { warningAnswerKey, type TableWarningAnswer } from "./warning-replies.js";
 import type { CounterError } from "./counter-error.js";
 import { tableWarningError } from "./refusal-errors.js";
 

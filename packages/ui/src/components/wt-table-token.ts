@@ -71,11 +71,10 @@ export class WtTableToken extends LitElement {
       }
 
       /* The forgotten MARKER — a non-colour tell shown UNCONDITIONALLY for a forgotten
-         table (not just under reduced motion, exactly like till-floor-screen's .badge.forgotten text
-         chip: it never animates itself, so an operator who cannot distinguish the accent's colour still
-         sees the escalation). A small CSS-only TRIANGLE — never text, since
-         this package carries no inline copy and a spatial token has no room for a text chip like the
-         list card's — and deliberately a DIFFERENT silhouette from the round .dot/.badge.status
+         table (not just under reduced motion: it never animates itself, so an operator who cannot
+         distinguish the accent's colour still sees the escalation). A small CSS-only TRIANGLE — never
+         text, since this package carries no inline copy and a spatial token has no room for a text
+         chip — and deliberately a DIFFERENT silhouette from the round .dot/.badge.status
          swatch, so it cannot be mistaken for a status marker. Positioned over the card's
          corner via the position: relative on .card above; every dimension is token-driven, never a
          literal length (this package's no-hardcoded-chrome guard bans it). */

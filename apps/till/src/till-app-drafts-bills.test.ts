@@ -56,7 +56,7 @@ import {
   rows,
   retainedCandidate,
   signIn,
-  revealFloorCard,
+  revealTable4,
   openTable,
   press,
   tap,
@@ -2066,7 +2066,7 @@ describe("native app phone order view with mixed dish families", () => {
             setLocale(locale);
             emit(shell(el), "screen-select", { screen: "floor" });
             await flush(el);
-            await userEvent.click(await revealFloorCard(el, true));
+            await userEvent.click(await revealTable4(el, true));
             await expect.poll(() => tableOrder(el)?.draftStore?.lines.length).toBe(3);
             const order = tableOrder(el)!;
             const q = (selector: string) => order.shadowRoot!.querySelector<HTMLElement>(selector)!;

@@ -7,12 +7,11 @@ import {
   mountWidget,
   PHONE_FONT,
   placeGlyphsFractionally,
+  revealFloorCard,
   usePhoneFont,
 } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
-import { en, es } from "../i18n/strings.js";
-import { mapLook } from "../state/floor-look.js";
-import { warningAnswerKey } from "../widgets/step-chip.js";
+import { setLocale, t } from "../i18n/t.js";
+import { warningAnswerKey } from "../state/warning-replies.js";
 import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -97,6 +96,8 @@ async function mount(
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone(options.map ?? false)],
     tables,
+    tablesAnswered: true,
+    useFloorFooter: !options.map,
     canAnswerWarnings: options.canAnswerWarnings ?? true,
     now: options.clock === "real" ? undefined : (options.clock ?? now),
     reducedMotion: true,
@@ -104,12 +105,17 @@ async function mount(
   return el;
 }
 
-const cardOf = (el: TillFloorScreen, id = "t9") =>
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
-const stepChipOf = (el: TillFloorScreen, id = "t9") =>
-  cardOf(el, id).querySelector<HTMLElement>('[data-chip="table-warning"]');
-const doneOf = (el: TillFloorScreen, id = "t9") =>
-  cardOf(el, id).querySelector<HTMLButtonElement>("[data-warning-snooze]");
+const rowOf = (el: TillFloorScreen, id = "t9") =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[data-job-table="${id}"]`)!;
+const openOf = (el: TillFloorScreen, id = "t9") =>
+  rowOf(el, id).querySelector<HTMLButtonElement>(".floor-job-open")!;
+const wordsOf = (el: TillFloorScreen, id = "t9") =>
+  rowOf(el, id).querySelector<HTMLElement>(".floor-job-words")!;
+const answersOf = (el: TillFloorScreen, id = "t9") => [
+  ...rowOf(el, id).querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button"),
+];
+const namesOf = (buttons: HTMLElement[]) =>
+  buttons.map((button) => button.getAttribute("aria-label"));
 
 function textRects(element: HTMLElement, words: string): DOMRect[] {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -125,37 +131,11 @@ function textRects(element: HTMLElement, words: string): DOMRect[] {
   return [];
 }
 
-/** Places the answer buttons' letters as a phone does; call after the cards are drawn. */
+/** Places the answer buttons' letters as a phone does; call after the rows are drawn. */
 function placeAnswerGlyphs(el: TillFloorScreen): void {
-  for (const button of el.shadowRoot!.querySelectorAll(".step-answers > wt-button")) {
+  for (const button of el.shadowRoot!.querySelectorAll(".floor-job-answers > wt-button")) {
     placeGlyphsFractionally(button.shadowRoot!);
   }
-}
-
-/** The right edge of the card's content box, plus 1 px for sub-pixel differences between fonts. */
-function contentRightOf(card: HTMLElement): number {
-  return (
-    card.getBoundingClientRect().left +
-    card.clientLeft +
-    card.clientWidth -
-    parseFloat(getComputedStyle(card).paddingRight) +
-    1
-  );
-}
-
-/** Sizes the screen so its grid is as wide as the narrowest card it draws; returns that width. */
-async function narrowToOneCard(el: TillFloorScreen): Promise<number> {
-  el.style.display = "block";
-  el.style.width = "600px";
-  await el.updateComplete;
-  const grid = el.shadowRoot!.querySelector<HTMLElement>(".grid")!;
-  const probe = grid.appendChild(document.createElement("div"));
-  probe.style.width = "var(--wt-till-table-card-min-width)";
-  const narrowest = probe.getBoundingClientRect().width;
-  probe.remove();
-  el.style.width = `${600 - grid.getBoundingClientRect().width + narrowest}px`;
-  await el.updateComplete;
-  return narrowest;
 }
 
 function record(el: TillFloorScreen, type: string): unknown[] {
@@ -171,50 +151,41 @@ afterEach(() => {
 });
 
 describe("till-floor-screen: a table's order warning", () => {
-  it("draws the card as a box with a cover button named like the map, and the warning with Snooze", async () => {
-    const table = seated({ signals: [noOrderWarning(inMinutes(0))] });
-    const el = await mount([table]);
-    const card = cardOf(el);
-    expect(card.tagName).toBe("DIV");
-    expect(card.classList.contains("step-card")).toBe(true);
-    expect(card.classList.contains("card")).toBe(true);
-    const cover = card.querySelector<HTMLButtonElement>("button.card-open")!;
-    expect(cover.getAttribute("aria-label")).toBe(`T9, ${mapLook([table], now).description}`);
-    expect(cover.getAttribute("aria-label")).toBe("T9, Seated, Take the order · 0 min ago");
-    expect(stepChipOf(el)!.querySelector(".step-name")!.textContent!.trim()).toBe(
-      "Take the order · 0 min ago",
-    );
-    expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · T9");
-    expect(card.querySelectorAll("button button")).toHaveLength(0);
+  it("names the table, its job and the wait on the row, with Snooze beside the row's own button", async () => {
+    const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })]);
+    expect(rowOf(el).dataset.job).toBe("table-warning");
+    expect(rowOf(el).querySelector(".floor-job-name")!.textContent).toBe("T9");
+    expect(wordsOf(el).textContent).toBe("Take the order · 0 min ago");
+    await expect
+      .element(page.getByRole("button", { name: "T9 Take the order · 0 min ago", exact: true }))
+      .toBeVisible();
+    expect(namesOf(answersOf(el))).toEqual(["Snooze 5 min · T9"]);
+    expect(rowOf(el).querySelectorAll("button wt-button, button button")).toHaveLength(0);
   });
 
-  it("names a renamed table's cover by today's name and its saved name, as a plain card reads", async () => {
-    const table = seated({
-      today: { ...today(), placement: null, name: "Window" },
-      signals: [noOrderWarning(inMinutes(0))],
-    });
-    const el = await mount([table]);
-    const cover = cardOf(el).querySelector<HTMLButtonElement>("button.card-open")!;
-    expect(cover.getAttribute("aria-label")).toBe("Window T9, Seated, Take the order · 0 min ago");
-    expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · Window T9");
+  it("names a renamed table's row and its Snooze by today's name", async () => {
+    const el = await mount([
+      seated({
+        today: { ...today(), placement: null, name: "Window" },
+        signals: [noOrderWarning(inMinutes(0))],
+      }),
+    ]);
+    expect(rowOf(el).querySelector(".floor-job-name")!.textContent).toBe("Window");
+    expect(namesOf(answersOf(el))).toEqual(["Snooze 5 min · Window"]);
   });
 
-  it("opens the table from a click on the box and on the cover", async () => {
+  it("opens the table from a click on its row", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })]);
     const opened = record(el, "open-table");
-    cardOf(el).click();
-    await userEvent.click(cardOf(el).querySelector<HTMLButtonElement>("button.card-open")!);
-    expect(opened).toEqual([
-      { tableId: "t9", seated: true },
-      { tableId: "t9", seated: true },
-    ]);
+    await userEvent.click(openOf(el));
+    expect(opened).toEqual([{ tableId: "t9", seated: true }]);
   });
 
   it("sends table-warning-answer with the displayed warning, and does not open the table", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })]);
     const opened = record(el, "open-table");
     const done = record(el, "table-warning-answer");
-    await userEvent.click(doneOf(el)!);
+    await userEvent.click(answersOf(el)[0]!);
     expect(done).toEqual([
       {
         partyId: "p9",
@@ -227,16 +198,14 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(opened).toEqual([]);
   });
 
-  it("offers Checked beside Snooze on a quiet table's chip, and sends each answer", async () => {
+  it("offers Checked after Snooze on a quiet table's row, and sends each answer", async () => {
     const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
     const opened = record(el, "open-table");
     const sent = record(el, "table-warning-answer");
-    const checked = cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
-    expect(checked.getAttribute("aria-label")).toBe("Checked · T9");
-    expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · T9");
-    expect(checked.previousElementSibling).toBe(doneOf(el));
-    await userEvent.click(doneOf(el)!);
-    await userEvent.click(checked);
+    const [snooze, checked] = answersOf(el);
+    expect(namesOf(answersOf(el))).toEqual(["Snooze 5 min · T9", "Checked · T9"]);
+    await userEvent.click(snooze!);
+    await userEvent.click(checked!);
     const warning = { partyId: "p9", kind: "quiet_table", dueAt: inMinutes(0), tableId: "t9" };
     expect(sent).toEqual([
       { ...warning, answer: "snooze" },
@@ -245,37 +214,32 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(opened).toEqual([]);
   });
 
-  it("disables a quiet chip's Checked with Snooze while the box is offline", async () => {
+  it("disables a quiet row's Checked with Snooze while the box is offline", async () => {
     const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
-    const checked = () => cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
-    expect(checked().disabled).toBe(false);
+    const disabled = () => answersOf(el).map((button) => button.disabled);
+    expect(disabled()).toEqual([false, false]);
     el.offlineAt = now;
     await el.updateComplete;
-    expect(checked().disabled).toBe(true);
-    expect(doneOf(el)!.disabled).toBe(true);
+    expect(disabled()).toEqual([true, true]);
   });
 
-  it("disables a quiet chip's answers while an answer to that shown warning is pending", async () => {
+  it("disables a quiet row's answers while an answer to that shown warning is pending", async () => {
     const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
-    const checked = () => cardOf(el).querySelector<HTMLButtonElement>("[data-warning-checked]")!;
+    const disabled = () => answersOf(el).map((button) => button.disabled);
     el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p9", dueAt: inMinutes(-5) })]);
     await el.updateComplete;
-    expect(checked().disabled).toBe(false);
+    expect(disabled()).toEqual([false, false]);
     el.answeringWarnings = new Set([warningAnswerKey({ partyId: "p9", dueAt: inMinutes(0) })]);
     await el.updateComplete;
-    expect(checked().disabled).toBe(true);
-    expect(doneOf(el)!.disabled).toBe(true);
+    expect(disabled()).toEqual([true, true]);
   });
 
-  it("keeps Take the order's chip to Snooze alone", async () => {
-    const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })]);
-    expect(doneOf(el)).not.toBeNull();
-    expect(cardOf(el).querySelector("[data-warning-checked]")).toBeNull();
-  });
-
-  it.each(["no_order_yet", "quiet_table"] as const)(
-    "puts %s in its precedence place among the marks",
-    async (kind) => {
+  it.each([
+    ["no_order_yet", "Take the order"],
+    ["quiet_table", "Check the table"],
+  ] as const)(
+    "puts %s in its precedence place: food to collect, the bill on the row, then its icon",
+    async (kind, words) => {
       const el = await mount([
         seated({
           readyToServe: 2,
@@ -298,362 +262,95 @@ describe("till-floor-screen: a table's order warning", () => {
           ],
         }),
       ]);
-      const marks = [...cardOf(el).querySelector(".badges")!.children].map(
-        (mark) =>
-          mark.getAttribute("data-chip") ??
-          mark.getAttributeNames().find((name) => name.startsWith("data-")),
-      );
-      expect(marks).toEqual(["ready", "bill-requested", "table-warning", "data-reserved"]);
+      const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-job-table="t9"]')];
+      expect(rows.map((row) => row.dataset.job)).toEqual(["ready", "bill"]);
+      expect(
+        [...rows[1]!.querySelectorAll(".floor-job-marks .visually-hidden")].map(
+          (mark) => mark.textContent,
+        ),
+      ).toEqual([`, ${words}`]);
     },
   );
 
-  it("keeps the Spanish warning and its whole action inside a narrow card", async () => {
-    setLocale("es");
-    const el = await mount([
-      seated({
-        signals: [noOrderWarning(inMinutes(0))],
-      }),
-    ]);
-    el.style.width = "150px";
-    el.style.display = "block";
-    await el.updateComplete;
-    const card = cardOf(el).getBoundingClientRect();
-    const chip = stepChipOf(el)!.getBoundingClientRect();
-    const done = doneOf(el)!;
-    const doneBox = done.getBoundingClientRect();
-    expect(done.textContent!.trim()).toBe(es["floor.snooze_warning"]);
-    expect(chip.right).toBeLessThanOrEqual(card.right);
-    expect(doneBox.right).toBeLessThanOrEqual(card.right);
-    expect(done.scrollWidth).toBeLessThanOrEqual(done.clientWidth);
-    const name = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
-    expect(card.width).toBeLessThan(160);
-    expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(card.right);
-  });
-
-  describe("at a till's width", () => {
-    const fourCards = () => [
-      seated({ id: "t1", label: "T1", signals: [noOrderWarning(inMinutes(0))] }),
-      seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
-      seated({ id: "t3", label: "T3", signals: [noOrderWarning(inMinutes(0))] }),
-      seated({ id: "t4", label: "T4" }),
-    ];
-    afterEach(async () => {
-      await page.viewport(1280, 768);
-    });
-
-    it("fits the warning and a whole Snooze action in a narrow card", async () => {
-      await page.viewport(1280, 720);
-      const el = await mount(fourCards());
-      for (const id of ["t1", "t2", "t3"]) {
-        const card = cardOf(el, id).getBoundingClientRect();
-        expect(card.width).toBeLessThan(150);
-        const name = stepChipOf(el, id)!.querySelector<HTMLElement>(".step-name")!;
-        const done = doneOf(el, id)!.getBoundingClientRect();
-        const tap = parseFloat(
-          getComputedStyle(doneOf(el, id)!.shadowRoot!.querySelector("button")!).minHeight,
-        );
-        expect(tap).toBeGreaterThanOrEqual(44);
-        expect(done.width).toBeGreaterThanOrEqual(tap);
-        expect(done.height).toBeGreaterThanOrEqual(tap);
-        expect(done.top).toBeGreaterThanOrEqual(name.getBoundingClientRect().bottom - 1);
-        expect(done.left).toBeGreaterThanOrEqual(card.left);
-        expect(done.right).toBeLessThanOrEqual(card.right);
-        const cardStyle = getComputedStyle(cardOf(el, id));
-        const contentWidth =
-          cardOf(el, id).clientWidth -
-          parseFloat(cardStyle.paddingLeft) -
-          parseFloat(cardStyle.paddingRight);
-        const chip = stepChipOf(el, id)!;
-        // clientWidth rounds to whole pixels.
-        expect(Math.abs(chip.getBoundingClientRect().width - contentWidth)).toBeLessThanOrEqual(1);
-        const words = chip.querySelector<HTMLElement>(".step-chip")!;
-        expect(Math.abs(words.getBoundingClientRect().width - contentWidth)).toBeLessThanOrEqual(1);
-        expect(
-          Math.abs(name.getBoundingClientRect().width - words.clientWidth),
-        ).toBeLessThanOrEqual(1);
-        expect(done.bottom).toBeLessThanOrEqual(card.bottom);
-      }
-    });
-
-    it.each([
-      ["en", en],
-      ["es", es],
-    ] as const)(
-      "keeps the %s timer icon, elapsed minutes and snooze label together on desktop cards",
-      async (locale, words) => {
-        setLocale(locale);
-        await page.viewport(1280, 720);
-        await usePhoneFont();
-        const el = await mount([seated({ signals: [noOrderWarning(inMinutes(-4))] })]);
-        placeAnswerGlyphs(el);
-        const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
-        const icon = label.querySelector("wt-icon")!.getBoundingClientRect();
-        const title = textRects(label, words["floor.take_order"]);
-        const elapsed = textRects(label, locale === "es" ? "hace 4 min" : "4 min ago");
-        const snooze = doneOf(el)!;
-        expect(title).toHaveLength(1);
-        expect(elapsed).toHaveLength(1);
-        expect(textRects(label, "·")).toHaveLength(0);
-        expect(textRects(snooze, "5 min")).toHaveLength(1);
-        expect(icon.bottom).toBeGreaterThan(title[0]!.top);
-        expect(icon.top).toBeLessThan(title[0]!.bottom);
-        expect(icon.right).toBeLessThanOrEqual(title[0]!.left);
-        expect(snooze.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          label.getBoundingClientRect().bottom - 1,
-        );
-      },
-    );
-
-    it.each([
-      ["en", 430],
-      ["es", 430],
-    ] as const)(
-      "fits a quiet card's Snooze and Checked inside a card wider than 180 px (%s, %i px)",
-      async (locale, width) => {
-        setLocale(locale);
-        await page.viewport(width, 720);
+  it.each(
+    (["en", "es", "ca-ES", "ca-ES-valencia"] as const).flatMap((locale) =>
+      ([320, 390, 1280] as const).map((width) => [locale, width] as const),
+    ),
+  )(
+    "keeps the %s warnings and their answers whole, on one line each, inside their rows at %i px",
+    async (locale, width) => {
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      setLocale(locale);
+      try {
+        await page.viewport(width, 900);
         await usePhoneFont();
         const el = await mount([
-          seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
-          seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
-          seated({ id: "t3", label: "T3" }),
+          seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(-4))] }),
+          seated({
+            id: "t2",
+            label: "T2",
+            party: party({ id: "p2" }),
+            signals: [noOrderWarning(inMinutes(-4))],
+          }),
         ]);
         placeAnswerGlyphs(el);
-        const card = cardOf(el, "t1").getBoundingClientRect();
-        expect(card.width).toBeGreaterThan(180);
-        const name = stepChipOf(el, "t1")!.querySelector(".step-name")!.getBoundingClientRect();
-        const answers = [
-          ...cardOf(el, "t1").querySelectorAll<HTMLElement>(
-            "[data-warning-snooze], [data-warning-checked]",
-          ),
-        ];
-        expect(answers).toHaveLength(2);
-        for (const button of answers) {
-          const bounds = button.getBoundingClientRect();
-          expect.soft(bounds.left).toBeGreaterThanOrEqual(card.left);
-          expect.soft(bounds.right).toBeLessThanOrEqual(card.right);
-          expect.soft(bounds.top).toBeGreaterThanOrEqual(name.bottom - 1);
-          expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
-        }
-        expect(stepChipOf(el, "t2")!.querySelectorAll("[data-warning-snooze]")).toHaveLength(1);
-        expect(stepChipOf(el, "t2")!.querySelector("[data-warning-checked]")).toBeNull();
-      },
-    );
-
-    it.each([
-      ["en", 300, "beside"],
-      ["en", 150, "below"],
-      ["es", 150, "below"],
-    ] as const)(
-      "draws a quiet card's answers as shared secondary buttons under its warning (%s, %i px wide screen)",
-      async (locale, width, checkedSits) => {
-        setLocale(locale);
-        await page.viewport(1280, 720);
-        await usePhoneFont();
-        const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
-        placeAnswerGlyphs(el);
-        el.style.display = "block";
-        el.style.width = `${width}px`;
-        await el.updateComplete;
-        const card = cardOf(el);
-        const style = getComputedStyle(card);
-        const contentLeft = card.getBoundingClientRect().left + card.clientLeft;
-        const contentRight = contentRightOf(card);
-        const chip = card.querySelector<HTMLElement>(".step-chip")!;
-        expect(chip.querySelector("button, wt-button")).toBeNull();
-        expect(card.querySelector("button.step-done")).toBeNull();
-        const snooze = doneOf(el)!;
-        const checked = card.querySelector<HTMLElement>("[data-warning-checked]")!;
-        for (const button of [snooze, checked]) {
-          expect(button.localName).toBe("wt-button");
-          expect(button.getAttribute("variant")).toBe("secondary");
-          const bounds = button.getBoundingClientRect();
-          expect.soft(bounds.top).toBeGreaterThanOrEqual(chip.getBoundingClientRect().bottom);
-          expect.soft(bounds.right).toBeLessThanOrEqual(contentRight);
-          expect.soft(bounds.height).toBeGreaterThanOrEqual(44);
-          // Spanish Snooze may take two lines on the narrowest card, which a 150 px screen draws.
-          if (locale === "en" || button === checked) {
-            expect.soft(bounds.height).toBeCloseTo(44, 1);
-          }
-          const inner = button.shadowRoot!.querySelector("button")!;
-          expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
-        }
-        const first = snooze.getBoundingClientRect();
-        const second = checked.getBoundingClientRect();
-        expect(first.left).toBeCloseTo(contentLeft + parseFloat(style.paddingLeft), 0);
-        if (checkedSits === "beside") {
-          expect(second.top).toBeCloseTo(first.top, 0);
-          expect(second.left).toBeGreaterThan(first.right);
-        } else {
-          expect(second.top).toBeGreaterThanOrEqual(first.bottom);
-          expect(second.left).toBeCloseTo(first.left, 0);
-        }
-      },
-    );
-
-    it("ends the cards in a row together, the quiet card's row as tall as that card", async () => {
-      await page.viewport(800, 1280);
-      const el = await mount([
-        seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
-        seated({ id: "t2", label: "T2" }),
-      ]);
-      const [quiet, beside] = ["t1", "t2"].map((id) => cardOf(el, id).getBoundingClientRect());
-      expect(beside!.top).toBeCloseTo(quiet!.top, 0);
-      expect(beside!.bottom).toBeCloseTo(quiet!.bottom, 0);
-    });
-
-    it("draws Take the order's Snooze as Check the table's: a shared button under the words", async () => {
-      await page.viewport(800, 1280);
-      await usePhoneFont();
-      const el = await mount([
-        seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
-        seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
-      ]);
-      placeAnswerGlyphs(el);
-      const [quiet, take] = ["t1", "t2"].map((id) => {
-        const snooze = doneOf(el, id)!;
-        expect(snooze.localName).toBe("wt-button");
-        expect(snooze.getAttribute("variant")).toBe("secondary");
-        expect(snooze.closest(".step-chip")).toBeNull();
-        const words = stepChipOf(el, id)!.querySelector(".step-name")!.getBoundingClientRect();
-        const bounds = snooze.getBoundingClientRect();
-        expect(bounds.top).toBeGreaterThanOrEqual(words.bottom);
-        return { bounds, card: cardOf(el, id).getBoundingClientRect() };
-      });
-      expect(cardOf(el, "t2").querySelector("button.step-done")).toBeNull();
-      expect(take!.bounds.height).toBeCloseTo(quiet!.bounds.height, 1);
-      expect(take!.bounds.left - take!.card.left).toBeCloseTo(
-        quiet!.bounds.left - quiet!.card.left,
-        1,
-      );
-    });
-
-    it.each([
-      ["en", "on one line"],
-      ["ca-ES", "on one line"],
-      ["ca-ES-valencia", "on one line"],
-      ["es", "inside the card"],
-    ] as const)(
-      "keeps the %s Snooze 5 min %s on the narrowest card the grid draws",
-      async (locale, fit) => {
-        setLocale(locale);
-        await usePhoneFont();
-        const el = await mount([
-          seated({ id: "t1", label: "T1", signals: [quietWarning(inMinutes(0))] }),
-          seated({ id: "t2", label: "T2", signals: [noOrderWarning(inMinutes(0))] }),
-        ]);
-        placeAnswerGlyphs(el);
-        const narrowest = await narrowToOneCard(el);
-        for (const id of ["t1", "t2"]) {
-          const card = cardOf(el, id);
-          expect(card.getBoundingClientRect().width).toBeCloseTo(narrowest, 0);
-          const contentRight = contentRightOf(card);
-          const checked = cardOf(el, "t1").querySelector<HTMLElement>("[data-warning-checked]")!;
-          for (const button of [doneOf(el, id)!, checked]) {
+        for (const [id, title, answers] of [
+          ["t1", "floor.check_table", ["floor.snooze_warning", "floor.checked_warning"]],
+          ["t2", "floor.take_order", ["floor.snooze_warning"]],
+        ] as const) {
+          const row = rowOf(el, id).getBoundingClientRect();
+          const words = wordsOf(el, id);
+          const ago = words.querySelector(".floor-job-time")!.textContent!;
+          expect(words.textContent).toBe(`${t(title)} · ${ago}`);
+          expect(ago).toContain("4 min");
+          expect.soft(textRects(words, t(title))).toHaveLength(1);
+          expect.soft(textRects(words, ago)).toHaveLength(1);
+          expect.soft(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
+          const buttons = answersOf(el, id);
+          expect(buttons.map((button) => button.textContent!.trim())).toEqual(
+            answers.map((key) => t(key)),
+          );
+          for (const button of buttons) {
+            expect.soft(button.getAttribute("variant")).toBe("secondary");
             const bounds = button.getBoundingClientRect();
-            if (fit === "on one line" || button === checked) {
-              expect.soft(bounds.height).toBeCloseTo(44, 1);
-            }
-            expect.soft(bounds.right).toBeLessThanOrEqual(contentRight);
+            expect.soft(bounds.top).toBeGreaterThanOrEqual(words.getBoundingClientRect().bottom);
+            expect.soft(bounds.left).toBeGreaterThanOrEqual(row.left);
+            expect.soft(bounds.right).toBeLessThanOrEqual(row.right);
+            expect.soft(bounds.bottom).toBeLessThanOrEqual(row.bottom);
+            expect.soft(bounds.width).toBeGreaterThanOrEqual(44);
+            expect.soft(bounds.height).toBeCloseTo(44, 1);
             const inner = button.shadowRoot!.querySelector("button")!;
             expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
           }
         }
-      },
-    );
-
-    it("keeps the Spanish Snooze on one line on a 150 px card", async () => {
-      setLocale("es");
-      await usePhoneFont();
-      const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
-      placeAnswerGlyphs(el);
-      const narrowest = await narrowToOneCard(el);
-      el.style.width = `${parseFloat(el.style.width) + 150 - narrowest}px`;
-      await el.updateComplete;
-      const card = cardOf(el);
-      expect(card.getBoundingClientRect().width).toBeCloseTo(150, 0);
-      const snooze = doneOf(el)!.getBoundingClientRect();
-      expect.soft(snooze.height).toBeCloseTo(44, 1);
-      expect.soft(snooze.right).toBeLessThanOrEqual(contentRightOf(card));
-    });
-
-    it("wraps Snooze inside the narrowest card in a font too wide for one line", async () => {
-      setLocale("es");
-      await usePhoneFont();
-      const el = await mount([seated({ signals: [quietWarning(inMinutes(0))] })]);
-      const card = cardOf(el);
-      // Stands in for a wider font, such as DejaVu Sans, the `system-ui` of CI's Linux.
-      const snooze = doneOf(el)!;
-      snooze.style.fontSize = "16.5px";
-      await narrowToOneCard(el);
-      expect.soft(textRects(snooze, es["floor.snooze_warning"])).toHaveLength(2);
-      expect.soft(snooze.getBoundingClientRect().right).toBeLessThanOrEqual(contentRightOf(card));
-      const inner = snooze.shadowRoot!.querySelector("button")!;
-      expect.soft(inner.scrollWidth).toBeLessThanOrEqual(inner.clientWidth);
-    });
-
-    it.each([
-      ["en", en],
-      ["es", es],
-    ] as const)("fits the %s warning and Snooze on a 390 px phone", async (locale, words) => {
-      setLocale(locale);
-      await page.viewport(390, 720);
-      const el = await mount(fourCards());
-      const card = cardOf(el, "t1").getBoundingClientRect();
-      const label = stepChipOf(el, "t1")!.querySelector<HTMLElement>(".step-name")!;
-      const snooze = doneOf(el, "t1")!;
-      expect(label.textContent).toContain(words["floor.take_order"]);
-      const title = textRects(label, words["floor.take_order"]);
-      const elapsed = textRects(label, locale === "es" ? "hace 0 min" : "0 min ago");
-      expect(title).toHaveLength(1);
-      expect(elapsed).toHaveLength(1);
-      expect(elapsed[0]!.left).toBeGreaterThanOrEqual(card.left);
-      expect(elapsed[0]!.right).toBeLessThanOrEqual(card.right);
-      expect(snooze.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        label.getBoundingClientRect().bottom - 1,
-      );
-      expect(snooze.getBoundingClientRect().right).toBeLessThanOrEqual(card.right);
-    });
-  });
-
-  it.each([
-    ["en", en],
-    ["es", es],
-  ] as const)(
-    "wraps the %s quiet warning above its minutes on a 390 px phone",
-    async (locale, words) => {
-      setLocale(locale);
-      const viewport = { width: window.innerWidth, height: window.innerHeight };
-      try {
-        await page.viewport(390, 900);
-        const el = await mount([
-          seated({ signals: [{ kind: "quiet_table", dueAt: inMinutes(-4) }] }),
-        ]);
-        const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
-        const title = textRects(label, words["floor.check_table"]);
-        const elapsed = textRects(label, "4 min");
-        expect(label.textContent).not.toContain("4 min ago");
-        expect(label.textContent).not.toContain("hace 4 min");
-        expect(textRects(label, "·")).toHaveLength(0);
-        expect(title).toHaveLength(1);
-        expect(elapsed).toHaveLength(1);
-        expect(elapsed[0]!.top).toBeGreaterThanOrEqual(title[0]!.bottom - 1);
-        expect(elapsed[0]!.left).toBeCloseTo(title[0]!.left, 0);
+        const [snooze, checked] = answersOf(el, "t1").map((button) =>
+          button.getBoundingClientRect(),
+        );
+        if (locale === "es" && width === 320) {
+          expect(checked!.top).toBeGreaterThanOrEqual(snooze!.bottom);
+          expect(checked!.left).toBeCloseTo(snooze!.left, 0);
+        } else {
+          expect(checked!.top).toBeCloseTo(snooze!.top, 0);
+          expect(checked!.left).toBeGreaterThan(snooze!.right);
+        }
+        const alone = answersOf(el, "t2")[0]!.getBoundingClientRect();
+        expect(alone.left).toBeCloseTo(snooze!.left, 1);
+        expect(alone.height).toBeCloseTo(snooze!.height, 1);
       } finally {
         await page.viewport(viewport.width, viewport.height);
       }
     },
   );
 
-  it("keeps the plain chip on a button card when the device cannot take orders", async () => {
+  it("shows the warning without answers when the device cannot take orders, and still opens the table", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })], {
       canAnswerWarnings: false,
     });
-    expect(cardOf(el).tagName).toBe("BUTTON");
-    expect(cardOf(el).classList.contains("card")).toBe(true);
-    expect(stepChipOf(el)!.textContent!.trim()).toBe("Take the order · 0 min ago");
-    expect(doneOf(el)).toBeNull();
-    expect(cardOf(el).querySelector(".card-open")).toBeNull();
+    expect(wordsOf(el).textContent).toBe("Take the order · 0 min ago");
+    expect(answersOf(el)).toEqual([]);
+    const opened = record(el, "open-table");
+    await userEvent.click(openOf(el));
+    expect(opened).toEqual([{ tableId: "t9", seated: true }]);
   });
 
   it("shows an unplaced table's warning as a plain chip on its token", async () => {
@@ -679,7 +376,7 @@ describe("till-floor-screen: a table's order warning", () => {
   });
 
   it.each([true, false])(
-    "hands the table's details canAnswerWarnings %s, as the cards have it",
+    "hands the table's details canAnswerWarnings %s, as the jobs list has it",
     async (canAnswerWarnings) => {
       const el = await mount(
         [seated({ today: today(), signals: [noOrderWarning(inMinutes(0))] })],
@@ -718,26 +415,30 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(sheet.answeringWarnings).toBe(el.answeringWarnings);
   });
 
-  it("keeps a button card for a table with no warning", async () => {
+  it("gives a table with no warning no row, and opens it from its card in the folded group", async () => {
     const el = await mount([seated()]);
-    expect(cardOf(el).tagName).toBe("BUTTON");
-    expect(cardOf(el).querySelector(".card-open")).toBeNull();
+    expect(rowOf(el)).toBeNull();
+    const card = el.shadowRoot!.querySelector<HTMLElement>('wt-disclosure [data-table="t9"]')!;
+    expect(card.closest("wt-disclosure")!.heading).toBe("1 table seated, nothing needed");
+    await revealFloorCard(card);
+    const opened = record(el, "open-table");
+    await userEvent.click(card);
+    expect(opened).toEqual([{ tableId: "t9", seated: true }]);
   });
 
-  it.each(["ready", "bill"] as const)(
-    "keeps the order warning visible beneath %s",
-    async (kind) => {
-      const signals = [
-        noOrderWarning(inMinutes(-5)),
-        ...(kind === "bill"
-          ? [{ kind: "bill_requested" as const, requestedAt: inMinutes(0) }]
-          : []),
-      ];
-      const el = await mount([seated({ signals, readyToServe: kind === "ready" ? 2 : 0 })]);
-      expect(cardOf(el).querySelector('[data-ring="waiting"]')).toBeNull();
-      expect(stepChipOf(el)!.textContent).toContain("Take the order · 5 min ago");
-    },
-  );
+  it.each([
+    ["ready", { readyToServe: 2 }],
+    ["bill", { signals: [{ kind: "bill_requested" as const, requestedAt: inMinutes(0) }] }],
+  ] as const)("keeps the order warning named on the row beneath %s", async (kind, over) => {
+    const el = await mount([
+      seated({
+        ...over,
+        signals: [noOrderWarning(inMinutes(-5)), ...("signals" in over ? over.signals : [])],
+      }),
+    ]);
+    expect(rowOf(el).dataset.job).toBe(kind);
+    expect(rowOf(el).querySelector(".floor-job-marks")!.textContent).toBe(", Take the order");
+  });
 
   it.each([
     ["12px", "14px", "5 min ago"],
@@ -841,7 +542,7 @@ describe("till-floor-screen: a table's order warning", () => {
         }
         await vi.advanceTimersByTimeAsync(map ? 239_999 : 299_999);
         await el.updateComplete;
-        if (!map) expect(cardOf(el).querySelector('[data-ring="waiting"]')).toBeNull();
+        if (!map) expect(wordsOf(el).textContent).toBe("Take the order · 4 min ago");
         await vi.advanceTimersByTimeAsync(1);
         await el.updateComplete;
         if (map) {
@@ -853,12 +554,12 @@ describe("till-floor-screen: a table's order warning", () => {
           expect(row.cue?.text).toBe("5 min ago");
           expect(row.job?.time).toBe("5 min ago");
         } else {
-          expect(cardOf(el).querySelector('[data-ring="waiting"]')).toBeNull();
-          expect(stepChipOf(el)!.textContent).toContain("Take the order · 5 min ago");
+          expect(rowOf(el).dataset.job).toBe("table-warning");
+          expect(wordsOf(el).textContent).toBe("Take the order · 5 min ago");
         }
         await vi.advanceTimersByTimeAsync(60_000);
         await el.updateComplete;
-        if (!map) expect(stepChipOf(el)!.textContent).toContain("Take the order · 6 min ago");
+        if (!map) expect(wordsOf(el).textContent).toBe("Take the order · 6 min ago");
         expect(reads).toEqual([]);
       },
     );

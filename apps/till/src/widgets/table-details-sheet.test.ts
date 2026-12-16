@@ -635,7 +635,7 @@ describe("till-table-details-sheet", () => {
     expect(text(el, "[data-delivery]")).toBe("2 to deliver");
   });
 
-  it("lists the chips in the card's order", async () => {
+  it("lists the chips most urgent first", async () => {
     const el = await mount({
       table: table({
         ...seated,

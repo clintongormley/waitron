@@ -19,8 +19,8 @@ const allowed: Record<string, { count: number; reason: string }> = {
     reason: "kept: the floor map's warning family, drawn to the till redesign's frames",
   },
   "apps/till/src/screens/till-floor-screen-styles.ts": {
-    count: 7,
-    reason: "kept: the floor card's Reserved and warning marks, matching the map",
+    count: 2,
+    reason: "kept: the folded floor card's Reserved mark, matching the map",
   },
   "apps/dashboard/src/widgets/product-list-layout.ts": {
     count: 1,

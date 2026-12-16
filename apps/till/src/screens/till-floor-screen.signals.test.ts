@@ -116,71 +116,94 @@ async function mountFloor(
   return el;
 }
 
-const card = (el: TillFloorScreen, id: string) =>
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-table="${id}"]`)!;
 const words = (nodes: Iterable<Element>) =>
   [...nodes].map((node) => node.textContent!.replace(/\s+/g, " ").trim());
+const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+/** The table's rows in Jobs: to collect by station first, then its own row and that row's icons. */
+const jobsOf = (el: TillFloorScreen, id: string) => {
+  const list = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
+  let station = "";
+  const collect: string[] = [];
+  for (const node of list.querySelectorAll<HTMLElement>(".floor-job-station, [data-job=ready]"))
+    if (node.matches(".floor-job-station")) station = text(node);
+    else if (node.dataset.jobTable === id)
+      collect.push(`${station.split(" ")[0]}: ${text(node.querySelector(".floor-job-detail")!)}`);
+  const row = list.querySelector(`.floor-job-rows [data-job-table="${id}"]`);
+  return {
+    collect,
+    words: row && text(row.querySelector(".floor-job-words")!),
+    marks: row ? words(row.querySelectorAll(".floor-job-marks .visually-hidden")) : [],
+  };
+};
 const chips = (root: ParentNode) => words(root.querySelectorAll("[data-chip]"));
+const tokenChips = async (el: TillFloorScreen) => {
+  const token = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+    '[data-tray-table="t2"] wt-table-token',
+  )!;
+  await token.updateComplete;
+  return chips(token.shadowRoot!);
+};
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("till-floor-screen: the signals at a table", () => {
-  it("shows ready drinks, the course to fire and the bill request side by side on the card", async () => {
+  it("lists ready drinks to collect, and one row for the course to fire and the bill request", async () => {
     const el = await mountFloor([table2]);
-    const badges = card(el, "t2").querySelector(".badges")!;
-    expect(chips(badges)).toEqual(["Bar: 3 ready", "Bill requested"]);
-    expect(badges.querySelector("[data-fire-due]")!.textContent!.trim()).toBe(
-      "Fire the mains · 1 min ago",
-    );
+    expect(jobsOf(el, "t2")).toEqual({
+      collect: ["Bar: 3 ready"],
+      words: "Fire the mains · 1 min ago",
+      marks: [", Wants to pay"],
+    });
   });
 
   it("shows the same chips on an unplaced table's token in the map's tray", async () => {
     const placed = table({ id: "t9", label: "9", party: null, today: today() });
     const el = await mountFloor([placed, table2]);
-    const token = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-      '[data-tray-table="t2"] wt-table-token',
-    )!;
-    await token.updateComplete;
-    expect(chips(token.shadowRoot!)).toEqual(["Bar: 3 ready", "Bill requested"]);
+    expect(await tokenChips(el)).toEqual(["Bar: 3 ready", "Bill requested"]);
   });
 
   it("names every station with dishes ready, each with its own count", async () => {
     const el = await mountFloor([
       table({ signals: [ready(["bar", "Bar", 1], ["kitchen", "Kitchen", 2])] }),
     ]);
-    expect(chips(card(el, "t2"))).toEqual(["Bar: 1 ready", "Kitchen: 2 ready"]);
+    expect(jobsOf(el, "t2")).toEqual({
+      collect: ["Bar: 1 ready", "Kitchen: 2 ready"],
+      words: null,
+      marks: [],
+    });
   });
 
-  it("names the dishes of a held group that can no longer be sold, one chip per group", async () => {
-    const el = await mountFloor([
-      table({
-        signals: [
-          { kind: "held_unavailable", groupId: "g2", lineNames: ["Steak", "Chips"] },
-          { kind: "held_unavailable", groupId: "g3", lineNames: ["Flan"] },
-        ],
-      }),
-    ]);
-    expect(chips(card(el, "t2"))).toEqual(["Unavailable: Steak, Chips", "Unavailable: Flan"]);
+  it("says once that held dishes can no longer be sold, and names them on the token", async () => {
+    const soldOut = table({
+      signals: [
+        { kind: "held_unavailable", groupId: "g2", lineNames: ["Steak", "Chips"] },
+        { kind: "held_unavailable", groupId: "g3", lineNames: ["Flan"] },
+      ],
+    });
+    const placed = table({ id: "t9", label: "9", party: null, today: today() });
+    expect(jobsOf(await mountFloor([soldOut]), "t2")).toEqual({
+      collect: [],
+      words: "Sold out: tell the table",
+      marks: [],
+    });
+    cleanupWidgets();
+    const el = await mountFloor([placed, soldOut]);
+    expect(await tokenChips(el)).toEqual(["Unavailable: Steak, Chips", "Unavailable: Flan"]);
   });
 
   it.each([
     ["warm", "Food on its way"],
     ["overdue", "Late"],
-  ] as const)("says a %s wait in words", async (band, text) => {
-    const el = await mountFloor([table({ signals: [{ kind: "long_wait", band }] })]);
-    expect(chips(card(el, "t2"))).toEqual([text]);
-  });
-
-  it("says a forgotten wait once, with the card's own Forgotten badge", async () => {
+    ["forgotten", "Forgotten"],
+  ] as const)("says a %s wait once, in words", async (band, said) => {
     const el = await mountFloor([
-      table({ timingBand: "forgotten", signals: [{ kind: "long_wait", band: "forgotten" }] }),
+      table({ timingBand: band, signals: [{ kind: "long_wait", band }] }),
     ]);
-    expect(chips(card(el, "t2"))).toEqual([]);
-    expect(words(card(el, "t2").querySelectorAll("[data-forgotten]"))).toEqual(["Forgotten"]);
+    expect(jobsOf(el, "t2")).toEqual({ collect: [], words: said, marks: [] });
   });
 
-  it("lets station-ready chips show the full count without a separate dispatch badge", async () => {
+  it("lists the full count ready at a station once, with no second row for the same food", async () => {
     const readyOnly = table({ readyToServe: 2, signals: [ready(["bar", "Bar", 2])] });
     const enRoute = table({
       id: "t3",
@@ -191,11 +214,8 @@ describe("till-floor-screen: the signals at a table", () => {
       signals: [ready(["bar", "Bar", 1])],
     });
     const el = await mountFloor([readyOnly, enRoute]);
-    expect(card(el, "t2").querySelector("[data-ready]")).toBeNull();
-    expect(chips(card(el, "t2"))).toEqual(["Bar: 2 ready"]);
-    expect(card(el, "t3").querySelector("[data-en-route]")).toBeNull();
-    expect(card(el, "t3").querySelector("[data-ready]")).toBeNull();
-    expect(chips(card(el, "t3"))).toEqual(["Bar: 1 ready"]);
+    expect(jobsOf(el, "t2")).toEqual({ collect: ["Bar: 2 ready"], words: null, marks: [] });
+    expect(jobsOf(el, "t3")).toEqual({ collect: ["Bar: 1 ready"], words: null, marks: [] });
   });
 
   it("says the signals in Spanish", async () => {
@@ -212,21 +232,26 @@ describe("till-floor-screen: the signals at a table", () => {
       }),
     ]);
     const keys = [
+      "table.flash_ready",
+      "table.flash_ready_one",
       "signal.wait_overdue",
-      "signal.unavailable",
-      "signal.bill_requested",
-      "signal.ready_at",
-      "signal.ready_at_one",
+      "floor.job_unavailable",
+      "floor.job_bill",
+      "floor.take_order",
     ] as const;
     for (const key of keys) expect(es[key]).not.toBe(en[key]);
-    expect(chips(card(el, "t2"))).toEqual([
-      es["signal.ready_at"].replace("{station}", "Bar").replace("{n}", "3"),
-      es["signal.ready_at_one"].replace("{station}", "Kitchen"),
-      es["signal.wait_overdue"],
-      es["signal.unavailable"].replace("{items}", "Steak"),
-      es["signal.bill_requested"],
-      `${es["floor.take_order"]} · hace 0 min`,
-    ]);
+    expect(jobsOf(el, "t2")).toEqual({
+      collect: [
+        `Bar: ${es["table.flash_ready"].replace("{n}", "3")}`,
+        `Kitchen: ${es["table.flash_ready_one"]}`,
+      ],
+      words: es["signal.wait_overdue"],
+      marks: [
+        `, ${es["floor.job_unavailable"]}`,
+        `, ${es["floor.job_bill"]}`,
+        `, ${es["floor.take_order"]}`,
+      ],
+    });
   });
 });
 

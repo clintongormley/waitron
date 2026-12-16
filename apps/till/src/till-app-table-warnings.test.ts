@@ -11,7 +11,7 @@ import type { FloorZone, TableState } from "./api/floor-api.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillApp } from "./till-app.js";
-import type { TableWarningAnswer } from "./widgets/step-chip.js";
+import type { TableWarningAnswer } from "./state/warning-replies.js";
 import "./till-app.js";
 import {
   mountApp,

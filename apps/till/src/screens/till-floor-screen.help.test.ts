@@ -285,6 +285,7 @@ describe("Floor's help badges", () => {
     await vi.waitFor(() => expect(opened).toEqual([{ tableId: "t2", seated: true }]));
 
     await toggleFloorView(el);
+    await userEvent.click(page.getByRole("button", { name: "1 table free", exact: true }));
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-table="t1"]')!);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("till-seat-dialog")).not.toBeNull();

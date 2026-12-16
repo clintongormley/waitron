@@ -337,7 +337,7 @@ owner, relayed by the watcher, 2026-10-18); Waiter called (design §4 row 5) can
 A508. Show the owner, on the running till:
 
 - every row of [A757 §4](../superpowers/specs/2026-10-17-a757-table-states-design.md#4-one-order-of-precedence),
-  Forgotten through Free, on the floor map and on the list card, in light and dark, at 390 and
+  Forgotten through Free, on the floor map and in the floor list, in light and dark, at 390 and
   1280 px;
 - the two pulse speeds (fast for Forgotten, slow for Late and Time to fire) and what each looks
   like with reduced motion;
@@ -347,11 +347,7 @@ A508. Show the owner, on the running till:
 - the choices slice 4 made where the pictures are silent (its plan's Open points 4, 8 and 11,
   `docs/superpowers/plans/2026-10-20-a757-4-precedence-pulses.md`; Open point 4's ring no longer
   dims "to 30%" — since A757 slice 4b it dims to a colour, `--wt-color-danger-pulse-dim` or
-  `--wt-color-warning-pulse-dim`), and one point from its look
-  (2026-10-20): at 1280 px every list
-  card in a row stretches to its tallest neighbour, so one busy card makes the calm ones beside it
-  tall and mostly empty. The grid rule behind it dates from 2026-08-21 (`git blame`) and slice 4 did
-  not change it; I believe the stretching predates slice 4.
+  `--wt-color-warning-pulse-dim`);
 - the Open points of slice 4's follow-up, the owner's look changes
   (`docs/superpowers/plans/2026-10-20-a757-4b-owner-look-changes.md`).
 - the choices slice 6 made where the pictures are silent: its plan's Owner points
@@ -392,7 +388,7 @@ A508. Show the owner, on the running till:
   - **The pulse ring reaches 6 px out, after a 2 px gap**, where the design says 7 px and picture 09
     draws a halo with no gap; a table listed later on the map covers a neighbour's ring. Default: as
     built.
-  - **Icons now show on the chips wherever the till lists a table's signals** — the card, the
+  - **Icons now show on the chips wherever the till lists a table's signals** — the
     unplaced token, the details sheet, held orders and the order screen — not only on the floor.
     Default: everywhere.
   - **The till bar's Waiting tab keeps «En espera»**: the owner's answer on #1920 named the floor's
@@ -401,10 +397,9 @@ A508. Show the owner, on the running till:
   - **Needs clearing's dashes, and its zone tab's bar, are the darker warning amber**, not the
     clearing amber the pictures draw, which in light reads 2.03:1 on the map and 1.55:1 on the tab,
     under the 3:1 a mark needs. Default: the warning amber.
-  - **On the map, Time to fire over food on its way draws no Food on its way outline**, as on the
-    card — though on the map Time to fire is a fill and an outside ring, not an outline, so the
-    owner's "beneath a higher state that draws none" could be read the other way. Default: as the
-    card.
+  - **On the map, Time to fire over food on its way draws no Food on its way outline**, though
+    on the map Time to fire is a fill and an outside ring, not an outline, so the owner's "beneath a
+    higher state that draws none" could be read the other way. Default: as built.
   - **A zone tab's Ready words use the largest count at one table, while its delivery words add up
     the zone**: two Terrace tables with 2 and 3 dishes ready read "Terrace, 3 ready". Adding the
     ready counts up would count a merged party twice, since each of its tables carries the party's
@@ -413,10 +408,8 @@ A508. Show the owner, on the running till:
     earlier in the tab order gives the edge mark its icon and is scrolled to**: beyond the right
     end, that is the one nearest the strip; beyond the left end, the one farthest from it. The
     alternative is the one nearest the strip at both ends. Default: as built.
-- two spacing points from A757 slice 2's look (2026-10-20): in the table drawer, "Still to pay at this
-  table" sits right against the "Mark bill requested" button; and at 390 px the floor's list cards
-  started flush against the left edge — seen inside a test frame only, so check the running till
-  first.
+- a spacing point from A757 slice 2's look (2026-10-20): in the table drawer, "Still to pay at this
+  table" sits right against the "Mark bill requested" button.
 
 One owner suggestion is open; settle it here:
 
@@ -560,7 +553,8 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 - **A Quantity box in the Change dish window (a started dish's ⋮ → Change… → The kitchen can change it)** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look-after-a757-lands)
-- **A856. Moving and clearing share a dashed outline on the till map.** Their words say which action to take.
+- **A856. Moving and clearing share a dashed outline on the till map and a dashed edge in its list** (the
+  list's: owner, 2026-12-16). Their words say which action to take.
   Settle the shared outline in the owner's look review.
 - **A859. Till layout banner and floor menu.** Review the banner and the phone menu heading.
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
@@ -582,13 +576,8 @@ same table" and "less is more". The floor list now gives each table one row (a d
 small grey icons; the Key names the Held and Not sent ones ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
 PR 3). What is left:
 
-- **The look of a table that needs moving**, next in lane B's queue after PR 3.
-- **Remove the grid of table cards the till never draws.** `till-floor-screen.ts` still draws List as
-  cards when it has no jobs list (the `jobs === null` branch), but the till's frame always asks for
-  that list. Remove the branch and the cards' Snooze and Checked buttons with it. The cards stay: the
-  list's folded "nothing needed" and "free" groups draw them, and no table there has a warning.
-  Many floor screen tests mount the screen without the till's frame and read these cards: move what
-  staff can still reach to the jobs list or the whole till first.
+- **A free table that needs moving is counted in "N tables free"**, though nobody can be seated at it
+  until it is settled. **Leave it here** has to stay within reach once the count leaves it out.
 
 ## A1975. Calmer phone till screens
 
@@ -1113,10 +1102,10 @@ closing with current empty observations while another party keeps its outbox. Th
 `apps/server/src/finish-party-service.test.ts`; the app cases are in
 `apps/till/src/till-app-parties-closing.test.ts`.
 
-The floor shows each nonempty bill/editor pair. A compact map badge may remain "Unsent" when its
-accessible label names those pairs and the expanded detail shows them, as ownership design §6
-allows. `till-floor-screen.parties.test.ts` checks the card rows, compact accessible label and
-independent pair updates; `table-details-sheet.test.ts` checks the expanded list. These replace
+The table's details sheet lists each nonempty bill/editor pair, and the accessible label of an
+unplaced table's Unsent mark in the map's tray names them, as ownership design §6 allows; a List row
+says only Not sent. `till-floor-screen.parties.test.ts` checks the list row's Not sent, the map tray's accessible
+label and independent pair updates; `table-details-sheet.test.ts` checks the expanded list. These replace
 Task 8's ownerless-floor follow-up, not its other draft or navigation findings.
 
 Your unsent local edits stay separate from the saved order, kept for your person and bill.
@@ -2220,7 +2209,7 @@ the whole group. Identical portions regroup when you move them back into the sam
 Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
 party.
 Choose a colour for deliveries on their way. A delivery-only table has no colour of its own: strong
-blue on Map (“Order not sent”), red edge in the List grid.
+blue on Map (“Order not sent”), the same blue on its row's edge in List.
 The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill
 open with Back above the list of choices.
 Table Pay uses the

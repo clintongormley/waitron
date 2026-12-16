@@ -4,6 +4,7 @@ import { setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
   mountWidget,
+  openFloorGroups,
   toggleFloorView,
   floorRoomControls,
 } from "../widgets/test-helpers.js";
@@ -1018,6 +1019,7 @@ describe("till-floor-screen: today's names", () => {
   it("keeps the covers together on a narrow List card with a renamed table", async () => {
     const el = await mount([planned("t4", 3, { name: "Veranda" }), bar()], stubApi());
     await listView(el);
+    await openFloorGroups(el);
     const head = card(el, "t4").querySelector<HTMLElement>(".card-head")!;
     head.style.inlineSize = "112px";
     const range = document.createRange();
