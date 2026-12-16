@@ -25,12 +25,7 @@ import {
   phoneRowLayoutStyles,
 } from "@waitron/ui/src/phone-row-layout.js";
 import { navigationGuardFor } from "@waitron/ui/src/navigation-guard.js";
-import {
-  codeOf,
-  currentLocale,
-  isUnreachableReadError,
-  readFailureText,
-} from "@waitron/dashboard-kit";
+import { currentLocale, isUnreachableReadError, readFailure } from "@waitron/dashboard-kit";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
@@ -853,6 +848,8 @@ export class FloorPlansScreen extends LitElement {
   override render() {
     const model = this.model;
     const copy = readStateCopy(currentLocale());
+    const failure =
+      this.readError && readFailure(this.readError.error, t("floor_plans.load_error"), "");
     return html`${phoneRowLayoutProbe}
       <div class="title">
         <h1>${t("floor_plans.title")}</h1>
@@ -873,18 +870,10 @@ export class FloorPlansScreen extends LitElement {
           )}
       </p>
       ${
-        this.readError
+        failure
           ? html`<div class="read-notice" data-test="read-error">
               ${firstReadNotice(
-                isUnreachableReadError(this.readError.error)
-                  ? "unreachable"
-                  : {
-                      failed: readFailureText(
-                        codeOf(this.readError.error),
-                        t("floor_plans.load_error"),
-                        "",
-                      ),
-                    },
+                failure.unreachable ? "unreachable" : { failed: failure.message },
                 copy,
                 () => this.api.rereadFloorPlanSets(),
                 true,

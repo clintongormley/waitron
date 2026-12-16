@@ -3,6 +3,7 @@ import {
   codeMessage,
   codeOf,
   hasCodeMessage,
+  readFailure,
   readFailureText,
   registerCodeMessages,
 } from "./codes.js";
@@ -72,6 +73,19 @@ it("shows the supplied subject and includes only a known reason for a failed rea
     "Access was refused.",
   );
   expect(readFailureText("password.invalid", subject, "")).toBe(subject);
+});
+
+it("readFailure names the subject alone for an unknown cause and flags an unreachable box", () => {
+  setLocale("en");
+  const subject = "Periods could not be loaded.";
+  expect(readFailure(new Error("down"), subject)).toEqual({ message: subject, unreachable: false });
+  expect(readFailure({ code: "password.invalid" }, subject)).toEqual({
+    message: "Periods could not be loaded. Incorrect password, try again",
+    unreachable: false,
+  });
+  expect(readFailure({ code: "password.invalid" }, subject, "").message).toBe(subject);
+  expect(readFailure({ code: "connection.failed" }, subject).unreachable).toBe(true);
+  expect(readFailure({ code: "connection.failed", status: 503 }, subject).unreachable).toBe(false);
 });
 
 describe("codeOf", () => {
