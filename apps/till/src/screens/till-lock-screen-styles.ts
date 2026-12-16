@@ -38,6 +38,7 @@ export const tillLockScreenStyles = css`
      What is above gives up exactly this much, so the buttons neither drop nor rise until that
      content reaches its floor. */
   .pin-screen {
+    --wt-till-keypad-clear-font-size: var(--wt-font-size-md);
     --pin-refusal-room: max(
       0px,
       calc(

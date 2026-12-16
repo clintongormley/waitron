@@ -87,6 +87,11 @@ it.each([
       .shadowRoot!.querySelector("till-numeric-pad")!
       .shadowRoot!.querySelector('[data-key="1"]')!
       .getBoundingClientRect().height;
+  const clear = el
+    .shadowRoot!.querySelector("till-numeric-pad")!
+    .shadowRoot!.querySelector('[data-key="clear"]')!
+    .shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(clear).fontSize).toBe("14px");
   const nameBottom = el.shadowRoot!.querySelector(".pin-heading")!.getBoundingClientRect().bottom;
   const promptTop = el
     .shadowRoot!.querySelector('.pin-line [role="status"]')!
