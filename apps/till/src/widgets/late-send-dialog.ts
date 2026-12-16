@@ -1,6 +1,7 @@
 import type { AllergyPatch, AllergyMoveRead } from "@waitron/module";
 import type { AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
+import { allergenList } from "./party-allergy-steps.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import type { ClosedZoneQuestion, StationStop } from "../state/late-send.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -76,6 +77,13 @@ export class TillLateSendDialog extends LitElement {
       }
       .answers {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .summary {
+        color: var(--wt-color-text-muted);
+        overflow-wrap: anywhere;
+      }
+      .summary strong {
+        color: var(--wt-color-text);
       }
       .check-actions {
         width: 100%;
@@ -274,31 +282,25 @@ export class TillLateSendDialog extends LitElement {
           }}
         ></wt-choice-tile>
       </div>
+      ${
+        check.patch?.party?.answer === "allergies"
+          ? html`<div class="summary">
+              ${check.patch.party.guests.map(({ who, allergens }) => html`<strong>${who}</strong>: ${allergenList(allergens)} · `)}
+              <wt-button
+                variant="link"
+                @click=${() => {
+                  this.allergyStep = "editing";
+                }}
+                >${t("allergy.change")}</wt-button
+              >
+            </div>`
+          : nothing
+      }
     </div>`;
   }
 
   #sheet(check: SendCheck) {
     const savedGuests = check.allergy?.snapshot?.answer === "allergies";
-    if (check.allergy && (this.allergyStep === "editing" || (savedGuests && !check.patch)))
-      return html`<till-party-allergy-dialog
-        mode="check"
-        .view=${check.allergy}
-        .staged=${check.patch}
-        scopeKey="counter-pay"
-        @allergy-cancel=${() => {
-          if (savedGuests) return this.#emit("wt-late-send-cancelled");
-          this.allergyStep = "returned";
-        }}
-        @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
-          check.patch = event.detail.patch;
-          if (savedGuests) {
-            if (!check.askName && !check.dining && !this.dishes.length)
-              return this.#emit("wt-late-send-agreed");
-            this.requestUpdate();
-          }
-          this.allergyStep = "returned";
-        }}
-      ></till-party-allergy-dialog>`;
     const name = check.label?.trim() ?? "";
     const error = !check.askName
       ? ""
@@ -311,14 +313,7 @@ export class TillLateSendDialog extends LitElement {
     const ready =
       (!check.allergy || !!check.patch) && !shownError && (!this.dishes.length || this.agreed);
     const cancel = () => this.#emit("wt-late-send-cancelled");
-    return html`<wt-step-sheet
-      ${trackDialog()}
-      modal
-      open
-      aria-label=${check.heading}
-      style=${styleMap(check.insets ? orderSheetPlacement(check.insets) : {})}
-      @wt-step-sheet-dismiss=${cancel}
-    >
+    const questions = html`
       <h2 slot="heading">${check.heading}</h2>
       <div class="check">
         ${
@@ -404,7 +399,50 @@ export class TillLateSendDialog extends LitElement {
           <wt-button variant="link" @click=${cancel}>${t("action.cancel")}</wt-button>
         </div>
       </div>
+    `;
+    if (check.allergy) {
+      const editing = this.allergyStep === "editing" || (savedGuests && !check.patch);
+      return html`<till-party-allergy-dialog
+        mode="check"
+        .insets=${check.insets}
+        .checkHeading=${editing ? undefined : check.heading}
+        @check-cancel=${cancel}
+        .view=${check.allergy}
+        .staged=${check.patch}
+        scopeKey="counter-pay"
+        @allergy-cancel=${() => {
+          if (savedGuests) return this.#emit("wt-late-send-cancelled");
+          this.#returnToCheck();
+        }}
+        @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
+          check.patch = event.detail.patch;
+          if (savedGuests) {
+            if (!check.askName && !check.dining && !this.dishes.length)
+              return this.#emit("wt-late-send-agreed");
+            this.requestUpdate();
+          }
+          this.#returnToCheck();
+        }}
+        >${editing ? nothing : questions}</till-party-allergy-dialog
+      >`;
+    }
+    return html`<wt-step-sheet
+      ${trackDialog()}
+      modal
+      open
+      aria-label=${check.heading}
+      style=${styleMap(check.insets ? orderSheetPlacement(check.insets) : {})}
+      @wt-step-sheet-dismiss=${cancel}
+    >
+      ${questions}
     </wt-step-sheet>`;
+  }
+
+  #returnToCheck() {
+    this.allergyStep = "returned";
+    void this.updateComplete.then(() =>
+      this.shadowRoot!.querySelector<HTMLElement>("[data-allergy-add]")?.focus(),
+    );
   }
 
   override render() {

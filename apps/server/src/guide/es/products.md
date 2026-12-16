@@ -806,6 +806,11 @@ junto a ella o toca el nombre de la mesa y elige **Alergias**. Elige a una perso
 y sus platos, incluidos los que ya has enviado. También puedes eliminar a una persona. Al eliminar
 la última, la respuesta sigue siendo **Alergias** hasta que la cambies.
 
+En el mostrador, si al pulsar **Cobrar** aparece la pregunta sobre alergias, elige **Ninguna**
+o **Añadir alergias**. Indica las alergias de la persona y elige sus platos. **Continuar** te
+devuelve al cobro. Comprueba el nombre y las alergias. Pulsa **Cambiar** para revisar los
+platos antes de cobrar.
+
 Al pasar una cuenta del mostrador a una mesa, también se comprueba la respuesta de esa mesa y se
 ofrecen los platos que llegan. Cancelar deja la cuenta donde está. Si la mesa cambia mientras
 respondes, revisa la información actualizada y vuelve a confirmar antes de completar el traslado.

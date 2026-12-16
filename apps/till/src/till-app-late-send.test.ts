@@ -1826,19 +1826,43 @@ describe("counter pay", () => {
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el, 6);
     const sheet = windowOf(el)!.shadowRoot!;
+    const editor = sheet.querySelector("till-party-allergy-dialog")!.shadowRoot!;
+    const modal = editor.querySelector("wt-step-sheet")!;
+    expect(modal.open).toBe(true);
+    expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
+    sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
+    await flush(el, 3);
+    expect(editor.querySelector("wt-step-sheet")).toBe(modal);
+    expect(modal.backLabel).toBe(t("allergy.back"));
+    emit(modal, "wt-step-sheet-back");
+    await flush(el, 3);
+    expect(sheet.activeElement).toBe(sheet.querySelector("[data-allergy-add]"));
+    expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
     sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
     await flush(el, 3);
     const patch = {
       party,
       ticks: [{ line, guestIndex: 0 }],
     };
-    emit(sheet.querySelector("till-party-allergy-dialog")!, "allergy-confirm", { patch });
+    emit(editor.querySelector("wt-input")!, "wt-change", { value: "May" });
+    editor.querySelector<HTMLElement>('[data-code="milk"]')!.click();
+    await flush(el, 3);
+    editor.querySelector<HTMLElement>("[data-primary]")!.click();
+    await flush(el, 3);
+    editor.querySelector<HTMLElement>("[data-tick]")!.click();
+    await flush(el, 3);
+    editor.querySelector<HTMLElement>("[data-primary]")!.click();
     await flush(el, 3);
     expect(sheet.activeElement).toBe(sheet.querySelector("[data-allergy-add]"));
-    sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
+    expect(editor.querySelector("wt-step-sheet")).toBe(modal);
+    expect(
+      sheet.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-allergy-add]")!.selected,
+    ).toBe(true);
+    expect(sheet.textContent).toContain("May: milk");
+    await userEvent.click(page.getByRole("button", { name: t("allergy.change"), exact: true }));
     await flush(el, 3);
     const reopened = sheet.querySelector("till-party-allergy-dialog")!;
-    expect(reopened.shadowRoot!.querySelector("wt-dialog")?.heading).toContain("May");
+    expect(reopened.shadowRoot!.querySelector("wt-step-sheet")?.heading).toContain("May");
     expect(reopened.shadowRoot!.querySelector("wt-choice-tile")?.selected).toBe(true);
     reopened.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!.click();
     await flush(el, 3);
@@ -2351,11 +2375,11 @@ describe("counter pay of a partly paid order", () => {
 
   it("offers only the new dish to the saved guest on returning to Pay", async () => {
     const { el, editor } = await payWithSavedGuest(true);
-    expect(editor?.querySelector("wt-dialog")?.heading).toContain("May");
+    expect(editor?.querySelector("wt-step-sheet")?.heading).toContain("May");
     expect([...editor!.querySelectorAll("wt-choice-tile")].map((dish) => dish.label)).toEqual([
       "1 × Coffee",
     ]);
-    expect(editor?.querySelector("wt-dialog")?.backLabel).toBe("");
+    expect(editor?.querySelector("wt-step-sheet")?.backLabel).toBe("");
     await userEvent.click(editor!.querySelector("wt-choice-tile")!);
     await flush(el, 2);
     editor!.querySelector<HTMLElement>("[data-primary]")!.click();
@@ -2369,7 +2393,7 @@ describe("counter pay of a partly paid order", () => {
   it("offers an unassigned parked dish to a saved guest", async () => {
     const { editor } = await payWithSavedGuest(false);
     expect(editor?.querySelector("wt-choice-tile")?.label).toBe("1 × Omelette");
-    expect(editor?.querySelector("wt-dialog")?.heading).toContain("May");
+    expect(editor?.querySelector("wt-step-sheet")?.heading).toContain("May");
   });
 
   it("goes straight to bill payment when the numbered order already answered None", async () => {
