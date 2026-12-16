@@ -2296,6 +2296,9 @@ describe("till-station-queue — a merged queue's station labels", () => {
     expect(label(el, "ti-1")).toBe("Cocina");
     expect(label(el, "ti-2")).toBe("Cocina");
     expect(label(el, "ti-3")).toBe("Barra");
+    const tag = el.shadowRoot!.querySelector(".station-tag")!;
+    const number = tag.parentElement!.querySelector(".number")!;
+    expect(textRects(tag).at(-1)!.bottom).toBeCloseTo(textRects(number)[0]!.bottom, 0);
   });
 
   it("shows no station label without station names", async () => {
@@ -4449,42 +4452,48 @@ describe("the Overview column", () => {
     expect(overviewRows(el).map(drawnText)).toEqual(sceneRows);
   });
 
-  it("a merged board counts one dish at two stations in one row", async () => {
-    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [
-        ageBill(1, [named("Sirloin", 10)], { stationId: "st-1" }),
-        ageBill(2, [named("Sirloin", 12)], { stationId: "st-2" }),
-      ],
-      stationNames: new Map([
-        ["st-1", "Grill"],
-        ["st-2", "Plancha"],
-      ]),
-      stationColours: new Map([
-        ["st-1", "red"],
-        ["st-2", "blue"],
-      ]),
-      now: AGE_NOW,
-      columns: layout(),
-    });
-    expect(overviewRows(el).map(drawnText)).toEqual(["Sirloin 2"]);
-    const dots = overviewRows(el)[0]!.querySelectorAll<HTMLElement>(".station-dot");
-    expect(
-      [...dots].map((dot) => [dot.getAttribute("aria-label"), dot.dataset.stationColour]),
-    ).toEqual([
-      ["Grill", "red"],
-      ["Plancha", "blue"],
-    ]);
-    for (const dot of dots) {
-      const tag = el.shadowRoot!.querySelector<HTMLElement>(
-        `.station-tag[data-station-colour="${dot.dataset.stationColour}"]`,
-      )!;
-      expect(tag.textContent?.trim()).toBe(dot.getAttribute("aria-label"));
-      expect(tag.getBoundingClientRect().height).toBe(30);
-      expect(getComputedStyle(tag.querySelector(".station-dot")!).backgroundColor).toBe(
-        getComputedStyle(dot).backgroundColor,
-      );
-    }
-  });
+  it.each([1512, 390])(
+    "a merged board counts one dish at two stations in one row at %i px",
+    async (width) => {
+      await pageAt(width, 844);
+      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [
+          ageBill(1, [named("Sirloin", 10)], { stationId: "st-1" }),
+          ageBill(2, [named("Sirloin", 12)], { stationId: "st-2" }),
+        ],
+        stationNames: new Map([
+          ["st-2", "Plancha"],
+          ["st-1", "Grill"],
+        ]),
+        stationColours: new Map([
+          ["st-1", "red"],
+          ["st-2", "blue"],
+        ]),
+        now: AGE_NOW,
+        columns: layout(),
+      });
+      expect(overviewRows(el).map(drawnText)).toEqual(["Sirloin 2"]);
+      const dots = overviewRows(el)[0]!.querySelectorAll<HTMLElement>(".station-dot");
+      expect(
+        [...dots].map((dot) => [dot.getAttribute("aria-label"), dot.dataset.stationColour]),
+      ).toEqual([
+        ["Plancha", "blue"],
+        ["Grill", "red"],
+      ]);
+      for (const dot of dots) {
+        expect(getComputedStyle(dot).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+        if (width === 390) continue;
+        const tag = el.shadowRoot!.querySelector<HTMLElement>(
+          `.station-tag[data-station-colour="${dot.dataset.stationColour}"]`,
+        )!;
+        expect(tag.textContent?.trim()).toBe(dot.getAttribute("aria-label"));
+        expect(tag.getBoundingClientRect().height).toBe(30);
+        expect(getComputedStyle(tag.querySelector(".station-dot")!).backgroundColor).toBe(
+          getComputedStyle(dot).backgroundColor,
+        );
+      }
+    },
+  );
 
   it("quantities: 1.5 stays exact, and a dish whose unit shows counts one", async () => {
     const { el } = await mountBoard([

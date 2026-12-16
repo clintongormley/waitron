@@ -506,14 +506,14 @@ export function overviewList(
   names?: ReadonlyMap<string, string>,
   colours?: ReadonlyMap<string, StationColour | undefined>,
 ): TemplateResult {
+  const stations = names ? [...names] : [];
   return html`<ul class="overview" data-overview>
     ${rows.map(
       (row) =>
         html`<li class="overview-row" data-overview-row>
           <span class="overview-name"
-            >${row.stationIds?.map((id) => {
-              const name = names?.get(id);
-              return name === undefined
+            >${stations.map(([id, name]) => {
+              return !row.stationIds?.includes(id)
                 ? nothing
                 : html`<span
                     class="station-dot"

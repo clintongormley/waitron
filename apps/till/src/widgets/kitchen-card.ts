@@ -5,6 +5,7 @@ import { rowQuantitiesText } from "./row-quantities.js";
 import { fill, t } from "../i18n/t.js";
 import { kitchenAllergyMarker } from "./kitchen-allergy-block.js";
 import { ageAccentClasses, forgottenFlashStyles } from "./kitchen-board-parts.js";
+import { stationColourDotStyles } from "./kitchen-station-settings.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
 import { takeAwayMark, takeAwayMarkStyles } from "./take-away-mark.js";
 
@@ -114,6 +115,7 @@ export function kitchenOrderNote(note: string | null, billTag: string): Part {
 }
 
 export const kitchenCardStyles = [
+  stationColourDotStyles,
   orderNumberStyles,
   takeAwayMarkStyles,
   css`
@@ -207,14 +209,20 @@ export const kitchenCardStyles = [
       font-size: calc(var(--wt-font-size-md) * 16 / 14);
     }
 
+    .ticket-meta:has(.station-tag) {
+      align-items: center;
+    }
+
     .station-tag {
       display: inline-flex;
       align-items: center;
       gap: var(--wt-space-2);
       min-block-size: 30px;
       min-inline-size: 0;
-      padding-inline: var(--wt-space-3);
-      border-radius: var(--wt-radius-full);
+      box-sizing: border-box;
+      padding: var(--wt-space-1) var(--wt-space-3);
+      line-height: 1.25;
+      border-radius: 15px;
       background: var(--station-fill, var(--wt-color-badge-neutral-tint));
       color: var(--wt-color-text);
       font-weight: var(--wt-font-weight-bold);
