@@ -6720,7 +6720,10 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       });
       await press(el, "[data-pay-next]");
       await choosePayMethod(el, "cash");
-      await takeCash(el, { tendered: "50" });
+      await type(el, "tendered", "50");
+      await press(el, "[data-pay-continue]");
+      await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
+      await press(el, "[data-pay-confirm]");
       const change = t("paid.change").replace("{amount}", money("10.00"));
       await vi.waitFor(() => expect(paidScreen(el)?.extraLine).toBe(change));
       getBillBalance.mockResolvedValue(bothAt("received", paidCash));
@@ -10294,6 +10297,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     await choosePayMethod(el, "cash");
     await type(el, "tendered", "40");
     await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
     await answerOwnReceipt(el, "no");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
