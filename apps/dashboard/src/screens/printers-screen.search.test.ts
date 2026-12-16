@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor, type WtInput } from "@waitron/ui";
 import { fill, setLocale, t } from "../i18n/t.js";
+import { galicianPrinters } from "../i18n/strings/printers-gl.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
   kitchenAgent,
@@ -23,6 +24,31 @@ afterEach(async () => {
 });
 const path = (id: string, editor = "edit", step?: string) =>
   `/printers/view/printers/printer/${id}/editor/${editor}${step ? `/step/${step}` : ""}`;
+
+it("names the print queue in Galician", async () => {
+  await mountPrinterApp({ path: "/printers/view/queue" });
+  setLocale("gl-ES");
+  const queue = page.getByRole("tab", {
+    name: galicianPrinters["printers.jobs_title"],
+    exact: true,
+  });
+  await expect.element(queue).toHaveAttribute("aria-selected", "true");
+});
+
+it("explains the first printer calibration step in Galician", async () => {
+  const { app } = await mountPrinterApp({ path: path("p1", "calibrate", "1") });
+  setLocale("gl-ES");
+  const heading = galicianPrinters["printers.calibrate_named"].replace("{name}", "Kitchen");
+  const description = galicianPrinters["printers.calibration_progress"]
+    .replace("{step}", "1")
+    .replace("{name}", galicianPrinters["printers.calibration_layout"]);
+  await expect.element(page.getByRole("dialog", { name: heading, exact: true })).toBeVisible();
+  expect(
+    printerScreen(app)
+      .shadowRoot!.querySelector("[data-test=edit-printer-modal]")
+      ?.getAttribute("description"),
+  ).toBe(description);
+});
 it.each(["en-GB", "es-ES"])(
   "declarations equal mounted controls and labels in %s",
   async (locale) => {

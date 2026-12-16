@@ -5091,6 +5091,15 @@ describe("add a device", () => {
       "Añadir otro dispositivo",
       "Listo",
     ],
+    [
+      "gl-ES",
+      "Agardando dispositivos…",
+      "Agardando máis dispositivos…",
+      "Emparellouse Bar 2",
+      "O persoal xa pode iniciar sesión neste dispositivo.",
+      "Engade outro dispositivo",
+      "Feito",
+    ],
   ] as const) {
     it(`pauses at a compact confirmation and resumes only on Add another device in ${locale}`, async () => {
       const before = currentLocale();

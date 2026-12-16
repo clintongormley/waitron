@@ -132,7 +132,7 @@ export const galicianSignInAndShell = {
   "nav.no_matches": "Non se atoparon páxinas.",
   "nav.orders": "Pedidos",
   "nav.overview": "Resumo",
-  "nav.payments": "Lectores de tarxeta",
+  "nav.payments": "Lectores de tarxetas",
   "nav.planned_actual": "Previsto e real",
   "nav.printers": "Impresoras",
   "nav.products": "Produtos",
