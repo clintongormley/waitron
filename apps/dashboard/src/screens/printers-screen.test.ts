@@ -6813,6 +6813,23 @@ it("opens the details from the print queue and closes back to the queue", async 
   expect(q(el, "[data-test=job-printer-j1]")!.matches(":focus-within")).toBe(true);
 });
 
+async function checkBrowserClick(el: PrintersScreen, link: HTMLAnchorElement) {
+  const address = location.pathname;
+  const browser = vi.fn((event: Event) => {
+    const available = !event.defaultPrevented;
+    event.preventDefault();
+    return available;
+  });
+  el.addEventListener("click", browser, { once: true });
+  link.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+  );
+  await flush(el);
+  expect(browser).toHaveReturnedWith(true);
+  expect(location.pathname).toBe(address);
+  expect(detailsOpen(el)).toBe(true);
+}
+
 it.each(["printers", "queue"])("opens the details from a printer address on %s", async (view) => {
   history.replaceState(null, "", `/printers/view/${view}/printer/p1`);
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
@@ -6827,18 +6844,7 @@ it.each(["printers", "queue"])("opens the details from a printer address on %s",
   expect(edit?.pathname).toBe(`${address}/editor/edit`);
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
-  el.addEventListener(
-    "click",
-    (event) => {
-      expect(event.defaultPrevented).toBe(false);
-      event.preventDefault();
-    },
-    { once: true },
-  );
-  edit!.dispatchEvent(
-    new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
-  );
-  await flush(el);
+  await checkBrowserClick(el, edit!);
   expect(q(el, '[name="printer-detail-name"]')).toBeNull();
   await userEvent.click(edit!);
   await flush(el);
@@ -6856,6 +6862,8 @@ it("links calibration from Details in the queue", async () => {
   await flush(el);
   const link = q(el, "[data-test=calibrate-printer-details]")!.shadowRoot!.querySelector("a");
   expect(link?.pathname).toBe("/printers/view/queue/printer/p1/editor/calibrate/step/1");
+  await checkBrowserClick(el, link!);
+  expect(q(el, "[data-test=edit-printer-modal]")).toBeNull();
   await userEvent.click(link!);
   await flush(el);
   expect(q(el, "[data-test=edit-printer-modal]")).not.toBeNull();
@@ -16943,6 +16951,8 @@ describe("one table for every printer", () => {
     expect(action.getAttribute("variant")).toBe("primary");
     const edit = action.shadowRoot!.querySelector("a");
     expect(edit?.pathname).toBe("/printers/view/queue/printer/pp%2F2/editor/edit");
+    await checkBrowserClick(el, edit!);
+    expect(detailsHeading(el)).toBe("Back office");
     await userEvent.click(edit!);
     await flush(el);
     expect(detailsHeading(el)).toBe(t("printers.edit_printer"));
