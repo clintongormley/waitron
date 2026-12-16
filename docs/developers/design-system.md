@@ -2112,7 +2112,13 @@ which loads no component.
 `formatQuantityName` from `@waitron/shared` joins a formatted quantity, an optional unit and the
 item name. Use `formatQuantityName("2", "Croquette")` for `2 × Croquette` and
 `formatQuantityName("0,35", "Fish", "kg")` for `0,35 kg Fish`. Pass the quantity with the screen’s
-decimal mark and trailing zeros removed. Dashboard Order details uses the formatter for its item list.
+decimal mark and trailing zeros removed.
+
+For Dashboard Order details and the Fire confirmation, use `formatNameWithQuantity` from
+`@waitron/shared`. Pass the formatted amount first, then the name and optional unit.
+`formatNameWithQuantity("2", "Croquette")` gives `Croquette × 2` and
+`formatNameWithQuantity("1", "Fish", "kg")` gives `Fish 1 kg`. An empty amount or a count of one
+leaves the name alone. Non-breaking spaces keep the amount with the last word.
 
 On kitchen paper, receipts, the printed bill and invoices, `quantityForDisplay` from
 `@waitron/orders-sales/receipt-lines.js` removes trailing zeros and uses the paper language’s decimal
