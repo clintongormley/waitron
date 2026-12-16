@@ -698,20 +698,31 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   - kitchen paper, station tickets and kitchen slips (`2 × Paella`, `0,5 kg Pulpo`, each extra on
     its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one).
     Unlike the screens, a single dish keeps its count there (`1 × Tortilla`), as the kitchen card
-    keeps its amount column. Paper trims its amounts with `trimQuantityForDisplay`
-    (`packages/orders-sales/src/receipt-lines.ts`).
+    keeps its amount column;
+  - receipts, the printed bill and invoices. On the roll a counted amount reads `2 × Gravy`, a
+    measured one `0,35 kg Pescado`, and a credit `-2 × Tarta`. A single dish keeps its count
+    (`1 × Tortilla`), as on kitchen paper. One extra on one dish is its name alone on a simplified
+    receipt. An extra shows its total over its dishes, on the roll, on A4 and on a full invoice: two
+    burgers with two cheese each read `4 × Queso`. Screens and kitchen paper show an extra's amount
+    for one dish. A full invoice's table and every A4 page keep the amount in a column of its own,
+    without `×` (`4`, `0,15 kg`). A venue's own counted unit prints with its name (`2 bot Vino`);
+    only the built-in "each" unit, or a whole amount in a unit named like it, is written as a bare
+    count. Half a dish in such a unit keeps it: `0,5 ud Hamburguesa`. The amount and its unit come
+    from `quantityText` in `packages/orders-sales/src/receipt-figures.ts`.
+
+  Kitchen paper, receipts, the printed bill and invoices trim their amounts with
+  `quantityForDisplay` (`packages/orders-sales/src/receipt-lines.ts`). On the roll, outside a full
+  invoice's table, `quantityLead` (`packages/shared/src/quantity.ts`) writes what goes before a name.
 
   Where a list gives the amount a column of its own (Items, the priced review, Paid's dishes still
   owed), a measured dish shows its unit there (`250 ml` | `Juice`), and every row's amount column
   takes the width of the widest one, up to 40% of the row, as on the order screen. On a row of
   identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
-  Cheese, reads `2 × Cheese`. What still writes its own form and moves to it: the extras on an
-  ordinary set menu's bill, which show the name alone; the plain rows Items Pay's review shows
-  while its prices load, which put `1` before each set menu dish; receipts and invoices
-  (`0,350 kg Pescado`, an extra as `x2`); and the printed bill (A1913, #5993, #6011, #6069, #6079,
-  #6091, #6132). For an invoice with no bill, Order details may show a venue's own counted unit by
-  its short name (`2 bot Wine`), because the invoice's line does not record that the unit is
-  counted (#6118).
+  Cheese, reads `2 × Cheese`. What still writes its own form and moves to it: the plain rows Items
+  Pay's review shows while its prices load, which put `1` before each set menu dish (A1913). For an
+  invoice with no bill, Order details may show a venue's own counted unit by its short name
+  (`2 bot Wine`), because the invoice's line does not record that the unit is counted (#6118). Part
+  of a dish in a unit named like "each" keeps its unit there, as on paper.
 
   **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
   Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
@@ -751,7 +762,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
   Make now and the Counter's order preview.
-- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; Dashboard Order details, the watcher, 15 Dec 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; Dashboard Order details, the watcher, 15 Dec 2026; receipts, the printed bill and invoices, the watcher, 14 and 15 Dec 2026, and an extra's total on the roll, the owner, 24 Nov 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
 
 ### Counts
 
