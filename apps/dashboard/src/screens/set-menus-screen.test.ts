@@ -207,6 +207,7 @@ it("opens the set menu once from the Open link with Enter", async () => {
   await page.getByRole("button", { name: "Actions: Daily menu" }).click();
   const open = table.shadowRoot!.querySelector<HTMLAnchorElement>('a[data-test="edit-daily"]');
   expect(open?.getAttribute("href")).toBe("/set-menus/menu/daily");
+  expect(open?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
   open!.focus();

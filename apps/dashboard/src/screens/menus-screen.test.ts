@@ -1169,6 +1169,7 @@ it("draws the menu's own colour on its Structure root row, and the colour its se
   menu.show();
   const open = menu.querySelector('a[data-test="edit-menu-lunch"]');
   expect(open?.getAttribute("href")).toBe(LUNCH_PATH);
+  expect(open?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
   await userEvent.click(open!);
