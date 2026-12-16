@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { PeriodDeleteImpact } from "./opening-hours-client.js";
 import type { Refusal } from "./refusal.js";
+import { nameListFormatter } from "./painter-labels.js";
 import { format, formatLocale } from "./hours-view.js";
 import { periodHoursDays, type PeriodHours } from "./period-hours-summary.js";
 import { t } from "./strings.js";
@@ -184,7 +185,7 @@ export class PeriodDeleteDialog extends LitElement {
   private summary(impact: PeriodDeleteImpact, name: string) {
     const { department, season, seasonCount, hours } = this.schedule;
     const language = formatLocale();
-    const list = new Intl.ListFormat(language);
+    const list = language === "gl-ES" ? nameListFormatter() : new Intl.ListFormat(language);
     const seasons =
       impact.seasons.length === 4 && seasonCount === 4
         ? t("period.delete_all_seasons")

@@ -486,3 +486,15 @@ it("disables the period choices and Cancel while Delete is in flight", async () 
   expect(transfer.matches(":disabled")).toBe(true);
   expect(getComputedStyle(transfer).opacity).toBe("0.5");
 });
+
+it("joins affected seasons and stations in Galician when deleting a period", async () => {
+  setLocale("gl-ES");
+  const el = await mount(
+    impactOf({
+      seasons: ["Spring", "Summer"],
+      routing: { stations: ["Kitchen", "Bar"], noPreparation: false },
+    }),
+  );
+  expect(body(el)).toContain("Spring e Summer");
+  expect(body(el)).toContain("Bar e Kitchen");
+});

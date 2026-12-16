@@ -5506,6 +5506,7 @@ it("shows an open station without a scheduled closing time", async () => {
 it.each([
   ["en", "Closed for today → Bar", "Switched off", "Today", "Routes"],
   ["es", "Cerrada por hoy → Bar", "Desactivada", "Hoy", "Rutas"],
+  ["gl-ES", "Pechada por hoxe → Bar", "Desactivada", "Hoxe", "Rutas"],
   ["ca-ES", "Tancada per avui → Bar", "Desactivada", "Avui", "Rutes"],
   ["ca-ES-valencia", "Tancada per hui → Bar", "Desactivada", "Hui", "Rutes"],
 ] as const)(

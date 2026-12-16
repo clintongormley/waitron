@@ -1562,6 +1562,11 @@ const topics: {
     base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
   },
   {
+    name: "Galician Dashboard Venue Service",
+    english: VENUE_SERVICE_STRINGS.en,
+    base: VENUE_SERVICE_STRINGS["gl-ES"],
+  },
+  {
     name: "Galician Dashboard Bookings",
     english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
     base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
@@ -3367,4 +3372,10 @@ it("names the Galician filing page consistently in navigation and the rejection 
   const title = filing["fiscal_filing.title"];
   expect(filing["nav.fiscal_filing"]).toBe(title);
   expect(ALERT_MESSAGES["fiscal.registro_rechazado"]!["gl-ES"]).toContain(`«${title}»`);
+});
+
+it("explains station and module refusals in Galician", () => {
+  for (const [key, words] of Object.entries(dashboardCodes)) {
+    if (/^(station|module)\./.test(key)) expect(words["gl-ES"], key).toBeTruthy();
+  }
 });
