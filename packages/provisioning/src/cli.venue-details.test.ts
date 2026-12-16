@@ -95,20 +95,20 @@ it("saves the time zone of the province", async () => {
   ).toEqual([{ zone: "Europe/Madrid" }]);
 });
 
-it.each([
-  ["venue-name", "Another venue"],
-  ["address-line1", "Calle Nueva 2"],
-  ["address-line2", "Upper floor"],
-  ["postal-code", "28014"],
-  ["city", "Alcalá de Henares"],
-  ["province", "Sevilla"],
-  ["day-cutover", "04:30"],
-] as const)(
+it.each<[string, Partial<typeof fields>]>([
+  ["venue-name", { "venue-name": "Another venue" }],
+  ["address-line1", { "address-line1": "Calle Nueva 2" }],
+  ["address-line2", { "address-line2": "Upper floor" }],
+  ["postal-code", { "postal-code": "28014" }],
+  ["city", { city: "Alcalá de Henares" }],
+  ["province and its postcode", { province: "Sevilla", "postal-code": "41001" }],
+  ["day-cutover", { "day-cutover": "04:30" }],
+])(
   "the real CLI refuses a changed %s and preserves venue identity and series",
-  async (field, value) => {
+  async (_what, changes) => {
     expect((await run()).code).toBe(0);
     const before = retained();
-    const refusal = await run({ [field]: value });
+    const refusal = await run(changes);
     expect(refusal.code).toBe(1);
     expect(refusal.lines.filter((line) => line.startsWith("provisioning."))).toEqual([
       "provisioning.second_venue {}",

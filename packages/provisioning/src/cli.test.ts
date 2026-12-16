@@ -366,6 +366,7 @@ describe("runCli venue", () => {
     const gbArgs = VENUE_ARGS.map((arg) =>
       arg === "ES" ? "GB" : arg === "ES-common" ? "GB-vat" : arg === "es-ES" ? "en-GB" : arg,
     );
+    gbArgs[gbArgs.indexOf("--postal-code") + 1] = "SW1A 1AA";
     const code = await runCli([...gbArgs, "--yes"], h.deps);
     expect(code).toBe(0);
 
@@ -507,7 +508,7 @@ describe("runCli venue", () => {
     ["a receipt language the country pack does not offer", replacing("es-ES", "en-GB")],
     [
       "Spanish receipts in Catalonia, whose receipt language is Catalan",
-      replacing("Madrid", "Barcelona"),
+      replacing("Madrid", "Barcelona").map((arg) => (arg === "28001" ? "08001" : arg)),
     ],
   ])("refuses %s before opening the venue", async (_case, args) => {
     const h = harness({ env: VENUE_ENV });
@@ -686,6 +687,20 @@ describe("runCli venue", () => {
     const code = await runCli([...args, "--yes"], h.deps);
     expect(code).toBe(1);
     expect(h.lines).toEqual(['setup.request_invalid {"field":"province"}']);
+    expect(h.applyVenue).not.toHaveBeenCalled();
+    expect(h.openVenue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another province's postcode", "35001", "province"],
+    ["a malformed postcode", "2800", "postalCode"],
+    ["five digits no province has", "99999", "postalCode"],
+  ])("refuses %s, never opening the venue", async (_what, postalCode, field) => {
+    const args = [...VENUE_ARGS];
+    args[args.indexOf("--postal-code") + 1] = postalCode;
+    const h = harness({ env: VENUE_ENV });
+    expect(await runCli([...args, "--yes"], h.deps)).toBe(1);
+    expect(h.lines).toEqual([`setup.request_invalid ${JSON.stringify({ field })}`]);
     expect(h.applyVenue).not.toHaveBeenCalled();
     expect(h.openVenue).not.toHaveBeenCalled();
   });

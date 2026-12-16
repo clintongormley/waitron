@@ -13,7 +13,7 @@ export interface VenueDetailValues {
 export type VenueDetailField = keyof VenueDetailValues;
 export type VenueDetailPatch = Partial<VenueDetailValues>;
 export type DetailReason =
-  "sales" | "geography_context" | "current_details_only" | "holiday_geography" | "clock_effects";
+  "geography_context" | "current_details_only" | "holiday_geography" | "clock_effects";
 export interface VenueDetailsModel {
   businessDayClock: BusinessDayClockModel;
   details: VenueDetailValues;
@@ -21,7 +21,6 @@ export interface VenueDetailsModel {
   /** The registered address full invoices print; null when setup stored none. */
   taxpayerDomicile: string | null;
   bankAccount: BankAccount | null;
-  hasSales: boolean;
   policy: Record<
     VenueDetailField,
     { decision: "allow" | "allow_with_warning" | "refuse"; reasons: DetailReason[] }

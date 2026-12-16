@@ -38,8 +38,8 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 const read = () => withTransaction(suite.db, (tx) => readZoneContext(tx, scope));
-const preview = (zone = "Europe/Madrid", at = AT) =>
-  withTransaction(suite.db, (tx) => validateRetainedZoneClock(tx, scope, zone, at));
+const preview = async (zone = "Europe/Madrid", at = AT) =>
+  validateRetainedZoneClock((await read()).clock, zone, at);
 const retained = () => ({
   venueState: suite.db.all(
     sql`select json_extract(v.doc, '$.fiscalTerritory') as fiscal_territory, json_extract(b.doc, '$.timeZone') as time_zone, c.day_cutover from (select doc from settings where module = 'venue') v join settings b on b.module = 'business_day' join day_cutover_changes c on c.effective_business_day = '2000-01-01'`,
@@ -74,7 +74,6 @@ describe("raw saved zone context", () => {
     expect(await read()).toEqual({
       nodeId: scope.nodeId,
       country: "ES",
-      legalName: "Test SL",
       province: "Madrid",
       savedZone: { kind: "invalid" },
       clock: { timeZone: "Invalid/Zone", dayCutover: "06:00", cutoverChanges: [] },

@@ -176,8 +176,8 @@ describe("venue details HTTP boundary", () => {
   });
 });
 
-describe("fresh authorization and history at the HTTP write", () => {
-  it("rechecks order history since the GET, refuses the whole clock patch and serves a no-op", async () => {
+describe("fresh authorization at the HTTP write", () => {
+  it("refuses a day-start change and the rest of the edit with an open order, and serves a no-op", async () => {
     const model = await initial();
     await withTransaction(suite.db, (tx) => createOpenOrder(tx, venue.cfg, randomUUID(), [], null));
     const locked = await request("PATCH", venue.managerCookie, {
@@ -199,13 +199,7 @@ describe("fresh authorization and history at the HTTP write", () => {
     expect(noOp.status).toBe(200);
     expect(await noOp.json()).toEqual({
       changed: false,
-      model: {
-        ...model,
-        policy: {
-          ...model.policy,
-          dayCutover: { decision: "allow_with_warning", reasons: ["clock_effects"] },
-        },
-      },
+      model,
     });
   });
   it("permits an administrator read and edit", async () => {
@@ -246,7 +240,7 @@ describe("fresh authorization and history at the HTTP write", () => {
   });
 });
 
-it("rechecks a real sale after GET before accepting any clock patch", async () => {
+it("refuses a day-start change and the rest of the edit after a real sale, and serves a no-op", async () => {
   const response = await request("GET", venue.managerCookie);
   expect(response.status).toBe(200);
   const model = await initial();

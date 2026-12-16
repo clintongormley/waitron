@@ -71,14 +71,19 @@ const snapshot = () => ({
 
 describe("atomic unusable-zone confirmation", () => {
   it.each([" Europe/Madrid", "Europe/Madrid "])(
-    "repairs unreadable saved %j from a padded confirmation",
+    "repairs unreadable saved %j, but not from a padded confirmation",
     async (timeZone) => {
       await suite.db.run(
         sql`update settings set doc = json_set(doc, '$.timeZone', ${timeZone}) where module = 'business_day'`,
       );
       expect(await read()).toMatchObject({ category: "invalid", eligible: true });
       const before = snapshot();
-      expect(await confirm({ ...body, timeZone: " Europe/Madrid " })).toEqual({
+      await expect(confirm({ ...body, timeZone: " Europe/Madrid " })).rejects.toMatchObject({
+        code: "venue.time_zone_invalid",
+        params: { reason: "country" },
+      });
+      expect(snapshot()).toEqual(before);
+      expect(await confirm()).toEqual({
         repaired: true,
         clockRevision: 2,
         admission: "restart_required",
@@ -153,9 +158,15 @@ describe("atomic unusable-zone confirmation", () => {
       )[0]!.timeZone,
     ).toBe("Europe/Madrid");
   });
-  it("canonicalizes a country-allowed alias", async () => {
+  it("refuses an alias of the zone it named, and saves that zone", async () => {
     await suite.db.execute(sql`update taxpayer set country = 'GB'`);
-    await confirm({ ...body, timeZone: "GB" });
+    const before = snapshot();
+    await expect(confirm({ ...body, timeZone: "GB" })).rejects.toMatchObject({
+      code: "venue.time_zone_invalid",
+      params: { reason: "country" },
+    });
+    expect(snapshot()).toEqual(before);
+    await confirm({ ...body, timeZone: "Europe/London" });
     expect(
       suite.db.all<{ timeZone: string }>(
         sql`select json_extract(doc, '$.timeZone') as timeZone from settings where module = 'business_day'`,
@@ -183,6 +194,7 @@ describe("atomic unusable-zone confirmation", () => {
       const before = snapshot();
       await expect(confirm({ ...body, timeZone })).rejects.toMatchObject({
         code: "venue.time_zone_invalid",
+        params: { reason: "country" },
       });
       expect(snapshot()).toEqual(before);
     },
@@ -281,22 +293,15 @@ describe("atomic unusable-zone confirmation", () => {
       expect(snapshot()).toEqual(before);
     },
   );
-  it("reads a bounded raw context and an independently computed Madrid preview", async () => {
+  it("reads the zone to confirm and an independently computed Madrid preview", async () => {
     const before = snapshot();
     expect(await read()).toEqual({
-      nodeId: scope.nodeId,
-      legalName: "Test SL",
-      country: "ES",
-      province: "Madrid",
       category: "invalid",
       eligible: true,
       clockRevision: 1,
       suggestion: "Europe/Madrid",
       admission: { state: "unchecked" },
-      clock: { dayCutover: "06:00", cutoverChanges: [] },
       preview: {
-        at: AT.toISOString(),
-        timeZone: "Europe/Madrid",
         civilDate: "2026-10-15",
         timeOfDay: "01:30:00",
         businessDay: "2026-10-14",
@@ -340,7 +345,7 @@ describe("atomic unusable-zone confirmation", () => {
     expect(await read()).toMatchObject({
       suggestion: "Atlantic/Canary",
       eligible: true,
-      preview: { timeZone: "Atlantic/Canary", timeOfDay: "00:30:00" },
+      preview: { timeOfDay: "00:30:00" },
     });
     expect(
       suite.db.all<{ timeZone: string }>(
@@ -359,7 +364,7 @@ describe("atomic unusable-zone confirmation", () => {
       await seedVenueSettings(suite.db, { province });
       expect(await read()).toMatchObject({
         suggestion: "Europe/Madrid",
-        preview: { timeZone: "Europe/Madrid" },
+        preview: { timeOfDay: "01:30:00" },
       });
       expect(await confirm()).toMatchObject({ repaired: true });
     },
@@ -378,7 +383,9 @@ describe("atomic unusable-zone confirmation", () => {
   });
   it("surfaces a programming error while building the preview", async () => {
     const failure = new TypeError("broken preview");
-    const broken = vi.spyOn(zoneContext, "validateRetainedZoneClock").mockRejectedValue(failure);
+    const broken = vi.spyOn(zoneContext, "validateRetainedZoneClock").mockImplementation(() => {
+      throw failure;
+    });
     try {
       await expect(read()).rejects.toBe(failure);
     } finally {
@@ -391,7 +398,6 @@ describe("atomic unusable-zone confirmation", () => {
     expect(view).toMatchObject({
       category: "valid",
       eligible: false,
-      timeZone: "Europe/Madrid",
       clockRevision: 2,
     });
     expect(view).not.toHaveProperty("preview");
@@ -401,7 +407,6 @@ describe("atomic unusable-zone confirmation", () => {
     const before = snapshot();
     const view = await read();
     expect(view).toMatchObject({
-      country: "ZZ",
       category: "invalid",
       eligible: true,
       suggestion: null,
@@ -418,22 +423,17 @@ describe("atomic unusable-zone confirmation", () => {
     await seedVenueSettings(suite.db, { province: null });
     const before = snapshot();
     expect(await read()).toMatchObject({
-      province: null,
       suggestion: "Europe/London",
       eligible: true,
     });
     expect(snapshot()).toEqual(before);
   });
-  it("shows a valid alias as ineligible without exposing raw invalid text", async () => {
+  it("shows a valid alias as ineligible and never exposes raw invalid text", async () => {
     expect(JSON.stringify(await read())).not.toContain(RAW);
     await suite.db.run(
       sql`update settings set doc = json_set(doc, '$.timeZone', ${"US/Eastern"}) where module = 'business_day'`,
     );
-    expect(await read()).toMatchObject({
-      category: "valid",
-      eligible: false,
-      timeZone: "America/New_York",
-    });
+    expect(await read()).toMatchObject({ category: "valid", eligible: false });
   });
 });
 

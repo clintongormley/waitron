@@ -248,7 +248,6 @@ describe("a running venue's account email clock", () => {
         const model = (await (
           await request("/management-api/venue-details")
         ).json()) as VenueDetailsModel;
-        expect(model.hasSales).toBe(false);
         const deadlines = { archive: "2026-10-07T12:00:00.000Z", cloud: null };
         const readDeadlines = async ({ businessDayClock }: VenueDetailsModel) => {
           const query = new URLSearchParams({

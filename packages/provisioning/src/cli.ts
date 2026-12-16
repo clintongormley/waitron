@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { AppError, isAppError, readVariable, type EnvironmentVariableName } from "@waitron/shared";
 import {
   findAdministrativeArea,
+  postalCodeFitsArea,
   resolveAreaTimeZone,
   resolveFiscalJurisdiction,
 } from "@waitron/country";
@@ -265,7 +266,7 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
     assertPasswordLength(adminPassword);
     const installed = runtime?.modules ?? deps.configureVenueModules?.(venueDir) ?? deps.modules;
     const selection = venueFiscalSelection(installed, fiscalTerritory);
-    const timeZone = provinceTimeZone(country, fiscalTerritory, province);
+    const timeZone = addressTimeZone(country, fiscalTerritory, province, postalCode);
     // Hashed here, so no plaintext secret enters the plan, an error param or the output.
     const request: VenueRequest = {
       country,
@@ -580,13 +581,24 @@ async function resolveLocales(supplied: string[] | undefined, deps: CliDeps): Pr
   return answer === "" ? [] : [answer];
 }
 
-function provinceTimeZone(country: string, fiscalTerritory: string, province: string): string {
+function addressTimeZone(
+  country: string,
+  fiscalTerritory: string,
+  province: string,
+  postalCode: string,
+): string {
   const pack = getCountryPack(country);
   if (!pack?.fiscalJurisdictions.some(({ id }) => id === fiscalTerritory)) {
     throw new AppError("provisioning.territory_country_mismatch", { country, fiscalTerritory });
   }
+  if (pack.postalCode?.validate(postalCode).valid === false) {
+    throw new AppError("setup.request_invalid", { field: "postalCode" });
+  }
   const area = findAdministrativeArea(pack, province);
-  if (resolveFiscalJurisdiction(pack, area?.code)?.id !== fiscalTerritory) {
+  if (
+    resolveFiscalJurisdiction(pack, area?.code)?.id !== fiscalTerritory ||
+    !postalCodeFitsArea(pack, postalCode, area)
+  ) {
     throw new AppError("setup.request_invalid", { field: "province" });
   }
   return resolveAreaTimeZone(pack, area);

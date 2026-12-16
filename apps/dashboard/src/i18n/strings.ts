@@ -1679,7 +1679,6 @@ export const en = {
   "venue_details.province_help": "You can’t change the province here.",
   "venue_details.retry_preview": "Retry clock preview",
   "venue_details.geography_context": "This geography cannot be changed here.",
-  "venue_details.sales": "Locked: the venue has recorded sales.",
   "venue_details.changed":
     "This value changed in another session. Cancel to load the latest saved values, then review your change.",
   "venue_details.invalid": "This value is invalid.",
@@ -7018,7 +7017,6 @@ export const es: Record<StringKey, string> = {
   "venue_details.province_help": "Aquí no puedes cambiar la provincia.",
   "venue_details.retry_preview": "Reintentar la vista previa del reloj",
   "venue_details.geography_context": "Esta ubicación no se puede cambiar aquí.",
-  "venue_details.sales": "Bloqueado: el local tiene ventas registradas.",
   "venue_details.changed":
     "Este valor ha cambiado en otra sesión. Pulsa Cancelar para cargar los valores guardados más recientes y después revisa tu cambio.",
   "venue_details.invalid": "Este valor no es válido.",

@@ -37,19 +37,18 @@ it("clears the optional second address line with null", () => {
   expect(venueDetailProblems({ addressLine2: null })).toEqual({});
 });
 
-it("leaves cutover spellings, the time zone and unchanged legacy invalid values out", () => {
-  const saved = venueDetailsFixture({ dayCutover: "06:00:00" }).details;
+it("leaves the province, time zone, day start and unchanged legacy invalid values out", () => {
+  const saved = venueDetailsFixture().details;
   expect(
-    venueDetailPatch(saved, { ...saved, timeZone: "America/New_York", dayCutover: "06:00" }),
+    venueDetailPatch(saved, {
+      ...saved,
+      province: "Sevilla",
+      timeZone: "America/New_York",
+      dayCutover: "04:30",
+    }),
   ).toEqual({});
   const legacy = venueDetailsFixture({ timeZone: "legacy-invalid" }).details;
   expect(venueDetailPatch(legacy, { ...legacy, name: "Changed" })).toEqual({ name: "Changed" });
-});
-
-it("keeps proposed start and city fields relative to the opening snapshot", () => {
-  const saved = venueDetailsFixture().details;
-  const proposal = { ...saved, dayCutover: "04:30", city: "Toledo" };
-  expect(venueDetailPatch(saved, proposal)).toEqual({ dayCutover: "04:30", city: "Toledo" });
 });
 
 it("marks every invalid changed required field", () => {
@@ -59,16 +58,12 @@ it("marks every invalid changed required field", () => {
       addressLine1: "",
       city: "",
       postalCode: "",
-      province: "",
-      dayCutover: "",
     }),
   ).toEqual({
     name: "required",
     addressLine1: "required",
     city: "required",
     postalCode: "required",
-    province: "required",
-    dayCutover: "required",
   });
 });
 
@@ -79,14 +74,3 @@ it.each(["name", "addressLine1", "addressLine2", "city"] as const)(
     expect(venueDetailProblems({ [field]: "😀".repeat(201) })).toEqual({ [field]: "length" });
   },
 );
-
-it.each(["04:00garbage", "25:00", "04:00:01"])("refuses the changed cutover %s", (dayCutover) => {
-  expect(venueDetailProblems({ dayCutover })).toEqual({ dayCutover: "cutover" });
-});
-
-it("normalizes a valid HH:MM:00 cutover", () => {
-  const saved = venueDetailsFixture().details;
-  const patch = venueDetailPatch(saved, { ...saved, dayCutover: " 04:30:00 " });
-  expect(patch).toEqual({ dayCutover: "04:30" });
-  expect(venueDetailProblems(patch)).toEqual({});
-});

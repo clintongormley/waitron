@@ -7,6 +7,7 @@ import type { DashboardApi } from "../api/client.js";
 import {
   cleanupWidgets,
   mountWidget,
+  putBack,
   reattachAfterDetachedUpdate,
 } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -14,24 +15,17 @@ import { es } from "../i18n/strings.js";
 import { VenueZoneRepair } from "./venue-zone-repair.js";
 
 const preview = {
-  at: "2026-10-14T23:30:00.000Z",
-  timeZone: "Europe/Madrid",
   civilDate: "2026-10-15",
   timeOfDay: "01:30:00",
   businessDay: "2026-10-14",
   dayCutover: "06:00",
 };
 const withoutPreview = {
-  nodeId: "node",
-  legalName: "Deli Test SL",
-  country: "ES",
-  province: "08",
   category: "invalid",
   eligible: true,
   clockRevision: 4,
   suggestion: "Europe/Madrid",
   admission: { state: "invalid" },
-  clock: { dayCutover: "05:00", cutoverChanges: [] },
 };
 const status = { ...withoutPreview, preview };
 const repaired = { repaired: true, clockRevision: 5, admission: "restart_required" };
@@ -39,7 +33,6 @@ const valid = {
   ...withoutPreview,
   category: "valid",
   eligible: false,
-  timeZone: "Europe/Madrid",
   clockRevision: 5,
   admission: { state: "restart_required" },
 };
@@ -373,6 +366,40 @@ describe("leaving and returning", () => {
     await expect.poll(() => confirmButton(el)).not.toBeNull();
     expect(refusal(el)).toBe("");
     expect(api.getVenueZoneRepair).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["at once", "after a detached update"] as const)(
+    "reads again when taken out and put back %s during its first read",
+    async (how) => {
+      const lost = deferred<object>();
+      const second = deferred<object>();
+      const read = vi
+        .fn()
+        .mockImplementationOnce(() => lost.promise)
+        .mockImplementationOnce(() => second.promise);
+      const { el } = await mount({ getVenueZoneRepair: read });
+      expect(read).toHaveBeenCalledTimes(1);
+      await putBack(el, how);
+      await settle(el);
+      expect(q(el, "[data-test=retry-status]")).toBeNull();
+      second.resolve(status);
+      await expect.poll(() => confirmButton(el)?.disabled).toBe(false);
+      lost.resolve({ ...status, clockRevision: 1, preview: { ...preview, dayCutover: "01:00" } });
+      await settle(el);
+      expect(facts(el)).toContainEqual(["Day changeover", "06:00"]);
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each([
+    ["without permission", { canConfigure: false }],
+    ["before the box has checked its zone", { admission: { state: "unchecked" } }],
+    ["once a restart is due", { admission: { state: "restart_required" } }],
+  ] as const)("reads nothing when put back %s", async (_case, props) => {
+    const { el, api } = await mount({}, props);
+    await reattachAfterDetachedUpdate(el);
+    await settle(el);
+    expect(api.getVenueZoneRepair).not.toHaveBeenCalled();
   });
 
   it("offers Check status on return and ignores the reply to the press made before leaving", async () => {

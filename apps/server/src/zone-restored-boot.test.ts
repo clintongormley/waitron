@@ -156,7 +156,7 @@ it.each(["archive", "bucket"] as const)(
       });
       const path = "/management-api/venue-details/time-zone-repair";
       const view = await (await request(path)).json();
-      expect(view).toMatchObject({ eligible: true, category: "invalid", nodeId: node.nodeId });
+      expect(view).toMatchObject({ eligible: true, category: "invalid" });
       expect(cardFollowUpJob).not.toHaveBeenCalled();
       expect(attendanceJob).not.toHaveBeenCalled();
       await withMockedKill(async (kills) => {
@@ -189,7 +189,9 @@ it.each(["archive", "bucket"] as const)(
             .select()
             .from(incidents)
             .where(eq(incidents.code, "venue.time_zone_repaired")),
-        ).toHaveLength(1);
+        ).toEqual([
+          expect.objectContaining({ params: expect.objectContaining({ nodeId: node.nodeId }) }),
+        ]);
       } finally {
         await placed.close();
       }

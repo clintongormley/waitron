@@ -239,8 +239,9 @@ WAITRON_ADMIN_PASSWORD='choose-a-strong-one' \
     --yes
 ```
 
-The venue's time zone follows `--province`. A province the country does not have, or one outside
-`--territory`, is refused.
+The venue's time zone follows `--country` and `--province`. For a Spanish venue, a province that does
+not exist, one outside `--territory`, or a postcode that is malformed or belongs to another province,
+is refused.
 
 The command seeds the venue's first **admin** person. `--admin-name`, the required `--admin-email`
 and the optional `--admin-first-names` / `--admin-last-names` are not secrets, so they stay as

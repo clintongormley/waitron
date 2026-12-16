@@ -158,6 +158,10 @@ Appearance (order 90), so Venue settings is the last item of Venue setup.
 below and the paragraph under locked Province. Put the Province explanation beside its label in
 Help. Field refusals still appear under the field, and the time zone keeps its own lock reason.
 
+**15 December 2026 (A2076):** the time zone follows the province and nobody edits it. The
+acknowledge step, the time zone's lock reason, the time-zone change warning and the clock preview
+described below are gone.
+
 - **No acknowledge step for name, postcode or city.** Each change shows its warning as one muted
   line directly under that field, and Save becomes available as soon as the draft changes (the
   Forms contract's usual rule). Shorter words:

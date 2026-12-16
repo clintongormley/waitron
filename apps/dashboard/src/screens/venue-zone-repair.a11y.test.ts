@@ -24,20 +24,13 @@ for (const locale of ["en-GB", "es-ES"] as const)
         let previewed = false;
         let refused = false;
         const status = {
-          nodeId: "node",
-          legalName: "Deli Test SL",
-          country: "ES",
-          province: "08",
           category: "invalid",
           eligible: true,
           clockRevision: 4,
           suggestion: "Europe/Madrid",
           admission: { state: "invalid" },
-          clock: { dayCutover: "06:00", cutoverChanges: [] },
         };
         const preview = {
-          at: "2026-10-14T23:30:00.000Z",
-          timeZone: "Europe/Madrid",
           civilDate: "2026-10-15",
           timeOfDay: "01:30:00",
           businessDay: "2026-10-14",

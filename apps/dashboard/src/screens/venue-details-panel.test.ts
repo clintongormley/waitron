@@ -325,13 +325,13 @@ it("a lock arriving while editing leaves the typed value in its field, with the 
   change(el, "city", "Toledo");
   await flush(el);
   const locked = venueDetailsFixture();
-  locked.hasSales = true;
-  locked.policy.city = { decision: "refuse", reasons: ["sales"] };
-  locked.policy.dayCutover = { decision: "refuse", reasons: ["sales"] };
+  locked.policy.city = { decision: "refuse", reasons: ["geography_context"] };
   r.set(locked);
-  await r.notify(el, "sales");
+  await r.notify(el);
   expect(field(el, "city").value).toBe("Toledo");
-  expect(q(el, "[data-test=reason-city]")?.textContent).toContain("sales");
+  expect(q(el, "[data-test=reason-city]")?.textContent?.trim()).toBe(
+    "This geography cannot be changed here.",
+  );
   await click(el, "[data-test=save]");
   expect(r.api.patchVenueDetails).toHaveBeenCalledWith({
     changes: { city: "Toledo" },
@@ -427,7 +427,7 @@ it("keeps the opening read generation separate from a reopened panel", async () 
   complete(venueDetailsFixture({ name: "Old generation" }));
   await flush(el);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Reopened");
-  expect(api.liveData!.interests).toHaveLength(6);
+  expect(api.liveData!.interests).toHaveLength(4);
   el.remove();
   expect(api.liveData!.interests).toEqual([]);
 });
@@ -694,37 +694,18 @@ it.each([
   },
 );
 
-it.each([
-  ["en-GB", "Locked: the venue has recorded sales.", "recorded sales"],
-  ["es", "Bloqueado: el local tiene ventas registradas.", "ventas registradas"],
-])("says the sales lock once beneath the affected field (%s)", async (locale, sentence, stem) => {
-  setLocale(locale);
-  const r = rig();
-  const el = await editing(r.api);
-  const locked = venueDetailsFixture();
-  locked.hasSales = true;
-  for (const key of ["city", "dayCutover"] as const)
-    locked.policy[key] = { decision: "refuse", reasons: ["sales"] };
-  r.set(locked);
-  await r.notify(el, "sales");
-  const note = q(el, "[data-test=reason-city]")!;
-  expect(count(text(note), stem)).toBe(1);
-  expect(text(note)).toBe(sentence);
-  expect(q(el, "[data-test=reason-dayCutover]")).toBeNull();
-});
-
-it("puts a sales-lock refusal from the server beside its field in words that read on their own", async () => {
+it("puts a lock refusal from the server beside its field in words that read on their own", async () => {
   setLocale("en-GB");
   const { api } = rig();
   vi.mocked(api.patchVenueDetails).mockRejectedValue({
     code: "venue.detail_locked",
-    params: { field: "addressLine1", reason: "sales" },
+    params: { field: "addressLine1", reason: "geography_context" },
   });
   const el = await editing(api);
   change(el, "addressLine1", "Different street");
   await flush(el);
   await click(el, "[data-test=save]");
-  expect(field(el, "addressLine1").error).toBe("Locked: the venue has recorded sales.");
+  expect(field(el, "addressLine1").error).toBe("This geography cannot be changed here.");
   expect(actions(el).error).toBe("1 field is not valid.");
 });
 
@@ -838,7 +819,7 @@ it("puts city below a locked postcode on a wide window", async () => {
   await page.viewport(1280, 800);
   try {
     const locked = venueDetailsFixture();
-    locked.policy.postalCode = { decision: "refuse", reasons: ["sales"] };
+    locked.policy.postalCode = { decision: "refuse", reasons: ["geography_context"] };
     const el = await editing(rig(locked).api);
     const postcode = q(el, "[data-test=locked-postalCode]")!.getBoundingClientRect();
     const city = field(el, "city").getBoundingClientRect();
@@ -881,15 +862,13 @@ it("paints the open Venue card's action row in the card's colour inside the page
 it("describes a locked postcode beneath its row, and a locked province not at all", async () => {
   setLocale("en-GB");
   const locked = venueDetailsFixture();
-  locked.hasSales = true;
-  locked.policy.province = { decision: "refuse", reasons: ["sales"] };
-  locked.policy.postalCode = { decision: "refuse", reasons: ["sales"] };
+  locked.policy.postalCode = { decision: "refuse", reasons: ["geography_context"] };
   const el = await editing(rig(locked).api);
   const province = q(el, "[data-test=locked-province]")!;
   const postcode = q(el, "[data-test=locked-postalCode]")!;
   const note = q(el, "[data-test=reason-postalCode]")!;
   expect(postcode.textContent?.trim()).toBe("28001");
-  expect(note.textContent?.trim()).toBe("Locked: the venue has recorded sales.");
+  expect(note.textContent?.trim()).toBe("This geography cannot be changed here.");
   expect(postcode.getAttribute("aria-describedby")).toBe(note.id);
   expect(province.hasAttribute("aria-describedby")).toBe(false);
   expect(note.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -984,8 +963,8 @@ it("reconnecting while a save is in flight keeps Save disabled, and its answer c
 it.each([
   [
     "under its field",
-    { code: "venue.detail_locked", params: { field: "addressLine1", reason: "sales" } },
-    "Locked: the venue has recorded sales.",
+    { code: "venue.detail_locked", params: { field: "addressLine1", reason: "geography_context" } },
+    "This geography cannot be changed here.",
     "1 field is not valid.",
   ],
   [
@@ -1225,18 +1204,14 @@ it("a save's answer arriving after a newer Retry read never replaces what Retry 
   followUp.resolve(venueDetailsFixture({ addressLine1: "Newer street" }));
 });
 
-it.each([
-  ["en-GB", "geography_context"],
-  ["es", "geography_context"],
-  ["en-GB", "sales"],
-] as const)("explains the %s %s lock beneath its own row", async (locale, reason) => {
+it.each(["en-GB", "es"])("explains a lock beneath its own row (%s)", async (locale) => {
   setLocale(locale);
   const locked = venueDetailsFixture();
-  locked.policy.postalCode = { decision: "refuse", reasons: [reason] };
+  locked.policy.postalCode = { decision: "refuse", reasons: ["geography_context"] };
   const el = await editing(rig(locked).api);
   const row = q(el, "[data-test=locked-postalCode]")!;
   const note = row.parentElement!.nextElementSibling!;
-  expect(note?.textContent?.trim()).toBe(t(`venue_details.${reason}`));
+  expect(note?.textContent?.trim()).toBe(t("venue_details.geography_context"));
   expect(note?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     row.getBoundingClientRect().bottom,
   );

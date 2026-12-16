@@ -120,7 +120,6 @@ describe("time-zone repair management boundary", () => {
       expect(read.status).toBe(200);
       const view = await read.json();
       expect(view).toMatchObject({
-        nodeId: scope.nodeId,
         category: "invalid",
         eligible: true,
         admission: { state: "invalid" },

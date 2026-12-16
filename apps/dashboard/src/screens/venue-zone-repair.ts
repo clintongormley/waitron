@@ -81,15 +81,15 @@ export class VenueZoneRepair extends LitElement {
       this.loadError = null;
       this.ready = false;
       this.complete = this.admission.state === "restart_required";
-      if (this.canConfigure && !this.complete && this.admission.state !== "unchecked")
-        void this.#loadStatus();
+      if (this.#readable) void this.#loadStatus();
     }
   }
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.view && this.canConfigure && !this.complete) {
+    // The first update starts the first read.
+    if (this.hasUpdated && this.#readable) {
       this.busy = false;
-      this.uncertain = true;
+      this.uncertain = this.view !== undefined;
       void this.#loadStatus();
     }
   }
@@ -97,6 +97,9 @@ export class VenueZoneRepair extends LitElement {
     this.#generation++;
     this.#read++;
     super.disconnectedCallback();
+  }
+  get #readable(): boolean {
+    return this.canConfigure && !this.complete && this.admission.state !== "unchecked";
   }
   #active(generation: number): boolean {
     return this.isConnected && generation === this.#generation && this.canConfigure;

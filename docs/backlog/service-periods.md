@@ -314,7 +314,8 @@ the season painter continues saving through the season-week route._
   (owner, 2026-10-17: accepted as built, A755)**, such as "Locked: the venue has recorded sales.",
   and the "· locked" marker beside the field names which field it is, where the mock-up's foot
   named the field in the sentence. **2026-11-30:** A1666 slice 3 (#4791) moved each reason under its
-  own field and removed the "· locked" marker.
+  own field and removed the "· locked" marker. **2026-12-16:** the recorded-sales
+  reason is gone (A2076): no field is locked because of sales.
 
 - **A venue's province never changes (owner, 2026-10-17).** The Venue card shows Province as a
   locked row, and `apps/server/src/venue-details.ts` refuses every province change.
@@ -400,7 +401,7 @@ the season painter continues saving through the season-week route._
 - **A9 wages** will read the calendar's holiday facts through its own composition contract;
   nothing in Hours computes pay. (A261 step 5, Hours, #1298.)
 - **Step 7 time zone and cutover** (A261). Venue settings refuses every time-zone change (A2076),
-  and the day start changes only through a dated change (A495). Hours keeps wall times and date
+  and the day start changes only in its own editor, from the next changeover (A788). Hours keeps wall times and date
   keys as stored and reads again on a `locations` change; allowing a zone change would need its
   own decision on what stored hours mean.
   _2026-11-14 (A1308 5h):_ the old table is removed; see the [drop plan](https://github.com/clintongormley/waitron/blob/0a049fa0ff84a09bb0eb863af66338c63ebeb087/docs/superpowers/plans/2026-11-08-a1308-5h-locations-drop.md).

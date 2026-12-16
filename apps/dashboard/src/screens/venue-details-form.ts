@@ -1,22 +1,19 @@
 import { getCountryPack } from "@waitron/country-packs";
 import type { VenueDetailPatch, VenueDetailValues, VenueDetailField } from "../api/venue-api.js";
 
-export const VENUE_DETAIL_FIELDS: readonly VenueDetailField[] = [
+export type EditableVenueField = Exclude<VenueDetailField, "province" | "timeZone" | "dayCutover">;
+export const VENUE_DETAIL_FIELDS: readonly EditableVenueField[] = [
   "name",
   "addressLine1",
   "addressLine2",
   "postalCode",
   "city",
-  "province",
-  "dayCutover",
 ];
-const CUTOVER = /^([01]\d|2[0-3]):[0-5]\d(?::00)?$/;
 
-function normalized(field: VenueDetailField, value: string | null): string | null {
+function normalized(field: EditableVenueField, value: string | null): string | null {
   if (value === null) return null;
   const text = value.normalize("NFC").trim();
   if (field === "addressLine2" && text === "") return null;
-  if (field === "dayCutover" && CUTOVER.test(text)) return text.slice(0, 5);
   return text;
 }
 
@@ -37,8 +34,8 @@ export function venueDetailPatch(
 export function venueDetailProblems(
   patch: VenueDetailPatch,
   country?: string,
-): Partial<Record<VenueDetailField, string>> {
-  const problems: Partial<Record<VenueDetailField, string>> = {};
+): Partial<Record<EditableVenueField, string>> {
+  const problems: Partial<Record<EditableVenueField, string>> = {};
   for (const field of VENUE_DETAIL_FIELDS) {
     const value = patch[field];
     if (value === undefined) continue;
@@ -52,7 +49,6 @@ export function venueDetailProblems(
       const result = getCountryPack(country)?.postalCode?.validate(value);
       if (result?.valid === false) problems[field] = "postcode";
     }
-    if (field === "dayCutover" && !CUTOVER.test(value)) problems[field] = "cutover";
   }
   return problems;
 }

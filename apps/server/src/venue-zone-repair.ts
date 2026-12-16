@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { incidents, BUSINESS_DAY_SETTINGS, saveSettings, type Transaction } from "@waitron/db";
 import { findAdministrativeArea, resolveAreaTimeZone } from "@waitron/country";
-import { getCountryPack, requireCountryTimeZone } from "@waitron/country-packs";
+import { getCountryPack } from "@waitron/country-packs";
 import type { IssueScope } from "@waitron/fiscal";
 import { authorizeManager } from "@waitron/identity";
 import type { AlertEventClaim } from "@waitron/module";
@@ -12,6 +12,7 @@ import {
   hasCode,
   isAppError,
   timeZoneOffsetMinutes,
+  type BusinessDayClock,
 } from "@waitron/shared";
 import {
   readZoneContext,
@@ -60,20 +61,13 @@ function zoneToConfirm({ country, province }: ZoneContext): string | null {
 }
 
 /** Undefined when the saved day starts or this Node's zone data cannot give a local time. */
-async function readLocalTimePreview(
-  tx: Transaction,
-  scope: IssueScope,
-  timeZone: string,
-  at: Date,
-) {
+function localTimePreview(retained: BusinessDayClock, timeZone: string, at: Date) {
   try {
-    const clock = await validateRetainedZoneClock(tx, scope, timeZone, at);
+    const clock = validateRetainedZoneClock(retained, timeZone, at);
     const offsetMinutes = timeZoneOffsetMinutes(timeZone, at);
     const civil = new Date(at.getTime() + offsetMinutes * 60_000).toISOString();
     const businessDay = businessDayAt(clock, at);
     return {
-      at: at.toISOString(),
-      timeZone,
       civilDate: civil.slice(0, 10),
       timeOfDay: civil.slice(11, 19),
       businessDay,
@@ -108,10 +102,10 @@ export async function confirmVenueZone(
     throw new AppError("venue.time_zone_repair_not_needed", {});
   if (request.expectedClockRevision !== context.clockRevision)
     throw new AppError("venue.business_day_changed", {});
-  const timeZone = requireCountryTimeZone(context.country, request.timeZone);
-  if (timeZone !== requireCountryTimeZone(context.country, zoneToConfirm(context)))
+  const suggestion = zoneToConfirm(context);
+  if (suggestion === null || request.timeZone !== suggestion)
     throw new AppError("venue.time_zone_invalid", { reason: "country" });
-  await validateRetainedZoneClock(tx, scope, timeZone, at);
+  const { timeZone } = validateRetainedZoneClock(context.clock, suggestion, at);
   const { revision: clockRevision } = await saveSettings(tx, BUSINESS_DAY_SETTINGS, {
     doc: { timeZone },
     expectedRevision: context.clockRevision,
@@ -145,25 +139,17 @@ export async function readVenueZoneRepair(
 ) {
   await authorizeManager(tx, { managementSessionId: session, permission: "venue.configure" });
   const context = await readZoneContext(tx, scope);
-  const { nodeId, legalName, country, province, savedZone, clockRevision } = context;
+  const { savedZone, clockRevision, clock } = context;
   const suggestion = zoneToConfirm(context);
   const eligible = savedZone.kind !== "valid";
   const preview =
-    eligible && suggestion !== null
-      ? await readLocalTimePreview(tx, scope, suggestion, at)
-      : undefined;
+    eligible && suggestion !== null ? localTimePreview(clock, suggestion, at) : undefined;
   return {
-    nodeId,
-    legalName,
-    country,
-    province,
     category: savedZone.kind,
     eligible,
     clockRevision,
-    ...(savedZone.kind === "valid" ? { timeZone: savedZone.timeZone } : {}),
     suggestion,
     admission,
-    clock: { dayCutover: context.clock.dayCutover, cutoverChanges: context.clock.cutoverChanges },
     ...(preview === undefined ? {} : { preview }),
   };
 }

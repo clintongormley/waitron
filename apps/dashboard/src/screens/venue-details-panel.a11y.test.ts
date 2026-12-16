@@ -43,9 +43,7 @@ it.each(cases)(
           : {},
       );
       if (state === "locked") {
-        model.hasSales = true;
-        model.policy.postalCode = { decision: "refuse", reasons: ["sales"] };
-        model.policy.dayCutover = { decision: "refuse", reasons: ["sales"] };
+        model.policy.postalCode = { decision: "refuse", reasons: ["geography_context"] };
       }
       const api = {
         liveData: new LiveData(),

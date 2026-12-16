@@ -6805,9 +6805,11 @@ asserting that every raw reader was exercised.
 `classifyTimeZone` continues normalizing new input, including the original padded-input case.
 `classifySavedTimeZone` asks the runtime about the stored spelling. Raw context, fiscal clocks,
 provisioning reuse and recovery comparison consume the latter; request,
-candidate and country-list inputs retain normalization. Missing blanks, runtime-supported aliases
-and unexpected runtime failures retain their separate outcomes. Repair stores an explicitly chosen
-canonical name; old raw rows are not silently rewritten. The focused shared, boot, repair,
+candidate and country-list inputs retain normalization. Since 2026-12-16 (A2076) the repair's
+confirmation is the exception: it must be exactly the zone the page offered, so a padded name or an
+alias is refused. Missing blanks, runtime-supported aliases
+and unexpected runtime failures retain their separate outcomes. Repair stores the canonical
+name a person confirmed; old raw rows are not silently rewritten. The focused shared, boot, repair,
 provisioning and recovery tests retain legitimate controls as well as the padded refusals.
 
 The admission check is not a universal audit of every timezone consumer or boot duty. The boot
@@ -7100,7 +7102,7 @@ to supply the description.
 **2026-11-11, A1308 slice 5d:** fiscal territory and the temporary operation description also live in
 `settings.venue`; vb6 removes the description. Read the saved time zone verbatim from
 `settings.business_day`, including an invalid or empty string so the zone repair can see it.
-Its revision is the clock revision: setup starts at 1, and a time-zone edit, dated-start edit or
+Its revision is the clock revision: setup starts at 1, and a dated-start edit or
 repair saves that document through `saveSettings`. New input is checked by those writers.
 `readVenueClockAndPlace` reads both documents and the dated starts in one statement. Day-start
 rows reject updates; a daily close covering the preceding business day also prevents deletion.

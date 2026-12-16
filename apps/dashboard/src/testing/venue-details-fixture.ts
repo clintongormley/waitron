@@ -28,7 +28,6 @@ export function venueDetailsFixture(details: Partial<VenueDetailValues> = {}): V
     issuer: { country: "ES", legalName: "Issuer SL", taxId: "B12345678" },
     taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
     bankAccount: null,
-    hasSales: false,
     policy: {
       name: { decision: "allow_with_warning", reasons: ["current_details_only"] },
       addressLine1: { decision: "allow", reasons: [] },

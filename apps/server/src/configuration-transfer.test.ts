@@ -6410,6 +6410,7 @@ describe("venue detail edits and configuration boundaries", () => {
         dayCutover: "01:30:00",
       };
       const beforeSales = suite.db.all(sql`select * from sales`);
+      expect(beforeSales.length > 0).toBe(history);
       const beforeSeries = suite.db.all(sql`select * from invoice_series`);
       await withTransaction(suite.db, (tx) =>
         importConfigurationTables(
@@ -6422,7 +6423,6 @@ describe("venue detail edits and configuration boundaries", () => {
       const after = await withTransaction(suite.db, (tx) => readVenueDetails(tx));
       expect(after.details).toEqual(initial.details);
       expect(after.issuer).toEqual(initial.issuer);
-      expect(after.hasSales).toBe(history);
       expect(suite.db.all(sql`select * from sales`)).toEqual(beforeSales);
       expect(suite.db.all(sql`select * from invoice_series`)).toEqual(beforeSeries);
     },

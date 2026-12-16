@@ -32,30 +32,19 @@ export type VenueDetailField = keyof VenueDetailValues;
 export type VenueDetailPatch = Partial<VenueDetailValues>;
 
 export type DetailReason =
-  "sales" | "geography_context" | "current_details_only" | "holiday_geography" | "clock_effects";
+  "geography_context" | "current_details_only" | "holiday_geography" | "clock_effects";
 
 export type TradingAdmissionView = {
   state: "ready" | "unchecked" | "missing" | "invalid" | "restart_required";
 };
 
 export interface ZoneRepairView {
-  nodeId: string;
-  legalName: string;
-  country: string;
-  province: string | null;
   category: "missing" | "invalid" | "valid";
   eligible: boolean;
   clockRevision: number;
-  timeZone?: string;
   suggestion: string | null;
   admission: TradingAdmissionView;
-  clock: {
-    dayCutover: string;
-    cutoverChanges: { effectiveBusinessDay: string; dayCutover: string }[];
-  };
   preview?: {
-    at: string;
-    timeZone: string;
     civilDate: string;
     timeOfDay: string;
     businessDay: string;
@@ -69,7 +58,6 @@ export interface VenueDetailsModel {
   issuer: { country: string; legalName: string; taxId: string };
   taxpayerDomicile: string | null;
   bankAccount: { iban: string; bankName: string | null } | null;
-  hasSales: boolean;
   policy: Record<
     VenueDetailField,
     { decision: "allow" | "allow_with_warning" | "refuse"; reasons: DetailReason[] }

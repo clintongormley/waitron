@@ -46,6 +46,7 @@ import {
   VENUE_DETAIL_FIELDS,
   venueDetailPatch,
   venueDetailProblems,
+  type EditableVenueField,
 } from "./venue-details-form.js";
 import "./bank-account-dialog.js";
 import "./legal-name-dialog.js";
@@ -68,7 +69,7 @@ function withTaxpayerField(
   }
 }
 
-const LABELS: Record<VenueDetailField, StringKey> = {
+const LABELS: Record<EditableVenueField | "province" | "timeZone", StringKey> = {
   name: "venue_details.name",
   addressLine1: "venue_details.addressLine1",
   addressLine2: "venue_details.addressLine2",
@@ -76,29 +77,26 @@ const LABELS: Record<VenueDetailField, StringKey> = {
   city: "venue_details.city",
   province: "venue_details.province",
   timeZone: "venue_details.timeZone",
-  dayCutover: "venue_details.dayCutover",
 };
 const PROBLEMS: Record<string, StringKey> = {
   required: "venue_details.required",
   length: "venue_details.length",
-  cutover: "venue_details.cutover",
   postcode: "venue_details.postcode_invalid",
   postcode_province: "venue_details.postcode_province",
   country_unavailable: "venue_details.geography_context",
 };
 const REASONS: Record<string, StringKey> = {
-  sales: "venue_details.sales",
   geography_context: "venue_details.geography_context",
 };
-const nameOf = (field: VenueDetailField) => (field === "name" ? "venueName" : field);
-const AUTOCOMPLETE: Partial<Record<VenueDetailField, string>> = {
+const nameOf = (field: EditableVenueField) => (field === "name" ? "venueName" : field);
+const AUTOCOMPLETE: Partial<Record<EditableVenueField, string>> = {
   addressLine1: "section-venue address-line1",
   addressLine2: "section-venue address-line2",
   postalCode: "section-venue postal-code",
   city: "section-venue address-level2",
 };
 /** The fields a chosen address fills; the province is never among them, as the server locks it. */
-const SEARCH_FILLS: readonly VenueDetailField[] = [
+const SEARCH_FILLS: readonly EditableVenueField[] = [
   "addressLine1",
   "addressLine2",
   "postalCode",
@@ -389,7 +387,7 @@ export class VenueDetailsPanel extends LitElement {
   #problems(patch = this.#patch()): ReturnType<typeof venueDetailProblems> {
     return venueDetailProblems(patch, this.model?.issuer.country);
   }
-  #change(field: VenueDetailField, event: CustomEvent<{ value: string }>): void {
+  #change(field: EditableVenueField, event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     if (SEARCH_FILLS.includes(field)) {
       if (field !== "addressLine1") this.#cancelAddressSearch();
@@ -483,8 +481,8 @@ export class VenueDetailsPanel extends LitElement {
       this.#feedback.newRefusal();
       if (
         typeof field === "string" &&
-        VENUE_DETAIL_FIELDS.includes(field as VenueDetailField) &&
-        this.shadowRoot!.querySelector(`[name="${nameOf(field as VenueDetailField)}"]`)
+        VENUE_DETAIL_FIELDS.includes(field as EditableVenueField) &&
+        this.shadowRoot!.querySelector(`[name="${nameOf(field as EditableVenueField)}"]`)
       ) {
         this.errors = { [field]: message };
         this.submitting = false;
@@ -496,10 +494,9 @@ export class VenueDetailsPanel extends LitElement {
     }
     if (this.isConnected) this.#readAfterAnswer();
   }
-  #lockReason(field: VenueDetailField): TemplateResult | typeof nothing {
+  #lockReason(field: EditableVenueField): TemplateResult | typeof nothing {
     const policy = this.model!.policy[field];
-    if (policy.decision !== "refuse" || field === "province" || field === "timeZone")
-      return nothing;
+    if (policy.decision !== "refuse") return nothing;
     return html`<p class="lock-reason" id=${`reason-${field}`} data-test=${`reason-${field}`}>
       ${policy.reasons.flatMap((reason) => (REASONS[reason] ? [t(REASONS[reason]!)] : [])).join(" ")}
     </p>`;
@@ -519,7 +516,30 @@ export class VenueDetailsPanel extends LitElement {
     for (const line of place) lines.push(html`<div class="address-line">${line}</div>`);
     return lines.length ? lines : [html`<div>${t("venue_details.unset")}</div>`];
   }
-  #field(field: VenueDetailField): TemplateResult {
+  #readOnlyRow(
+    field: "province" | "timeZone",
+    value: string,
+    label: string | TemplateResult = t(LABELS[field]),
+  ): TemplateResult {
+    return html`<div>
+      ${settingsRows([
+        { label, value: value || t("venue_details.unset"), dataTest: `locked-${field}` },
+      ])}
+    </div>`;
+  }
+  #provinceLabel(): TemplateResult {
+    const label = t(LABELS.province);
+    return html`<span class="province-label"
+      >${label}<wt-help-tooltip
+        mode="help-mode"
+        aria-label=${fill("help.badge_label", { part: label })}
+        guide-href=${guideHref("venue.address")}
+        guide-label=${t("help.guide_link")}
+        >${t("venue_details.province_help")}</wt-help-tooltip
+      ></span
+    >`;
+  }
+  #field(field: EditableVenueField): TemplateResult {
     const expected = this.#expected;
     const generation = this.#generation;
     const change = (event: CustomEvent<{ value: string }>) => {
@@ -533,22 +553,10 @@ export class VenueDetailsPanel extends LitElement {
       return html`<div>
         ${settingsRows([
           {
-            label:
-              field === "province"
-                ? html`<span class="province-label"
-                    >${label}<wt-help-tooltip
-                      mode="help-mode"
-                      aria-label=${fill("help.badge_label", { part: label })}
-                      guide-href=${guideHref("venue.address")}
-                      guide-label=${t("help.guide_link")}
-                      >${t("venue_details.province_help")}</wt-help-tooltip
-                    ></span
-                  >`
-                : label,
-            value:
-              (field === "timeZone" ? formatVenueZone(value) : value) || t("venue_details.unset"),
+            label,
+            value: value || t("venue_details.unset"),
             dataTest: `locked-${field}`,
-            describedBy: reason === nothing ? undefined : `reason-${field}`,
+            describedBy: `reason-${field}`,
           },
         ])}${reason}
       </div>`;
@@ -561,7 +569,7 @@ export class VenueDetailsPanel extends LitElement {
       <wt-input
         name=${nameOf(field)}
         autocomplete=${AUTOCOMPLETE[field] ?? nothing}
-        label=${t(LABELS[field])}
+        label=${label}
         .value=${value}
         ?required=${required}
         ?disabled=${this.submitting}
@@ -571,7 +579,7 @@ export class VenueDetailsPanel extends LitElement {
       ${reason}
     </div>`;
   }
-  #isLockedRow(field: VenueDetailField): boolean {
+  #isLockedRow(field: EditableVenueField): boolean {
     return this.model!.policy[field].decision === "refuse" && this.#patch()[field] === undefined;
   }
   #street(
@@ -609,7 +617,7 @@ export class VenueDetailsPanel extends LitElement {
   }
   #fields(): TemplateResult {
     const pair = !this.#isLockedRow("postalCode") && !this.#isLockedRow("city");
-    const field = (name: VenueDetailField) => this.#field(name);
+    const field = (name: EditableVenueField) => this.#field(name);
     return html`<div class="fields">
       ${field("name")} ${field("addressLine1")} ${field("addressLine2")}
       ${
@@ -617,7 +625,8 @@ export class VenueDetailsPanel extends LitElement {
           ? html`<div class="pair">${field("postalCode")} ${field("city")}</div>`
           : html`${field("postalCode")} ${field("city")}`
       }
-      ${field("province")} ${field("timeZone")}
+      ${this.#readOnlyRow("province", this.draft!.province ?? "", this.#provinceLabel())}
+      ${this.#readOnlyRow("timeZone", formatVenueZone(this.draft!.timeZone))}
     </div>`;
   }
   readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {

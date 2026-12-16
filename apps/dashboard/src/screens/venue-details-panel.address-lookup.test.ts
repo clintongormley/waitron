@@ -229,7 +229,7 @@ it.each(["postalCode", "city"] as const)(
   "offers no address search while the %s is locked",
   async (locked) => {
     const model = venueDetailsFixture();
-    model.policy[locked] = { decision: "refuse", reasons: ["sales"] };
+    model.policy[locked] = { decision: "refuse", reasons: ["geography_context"] };
     const el = await editing(apiFor(model));
     expect(lookup(el)!.provider).toBeUndefined();
   },

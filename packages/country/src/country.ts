@@ -331,6 +331,18 @@ export function findAdministrativeAreaByPostalCode(
   return match?.area;
 }
 
+/** Always true in a country with no areas. */
+export function postalCodeFitsArea(
+  pack: CountryPack,
+  postalCode: string,
+  area: AdministrativeArea | undefined,
+): boolean {
+  if (pack.administrativeAreas.length === 0) return true;
+  return (
+    area !== undefined && findAdministrativeAreaByPostalCode(pack, postalCode)?.code === area.code
+  );
+}
+
 export function resolveAreaTimeZone(
   pack: CountryPack,
   area: AdministrativeArea | undefined,

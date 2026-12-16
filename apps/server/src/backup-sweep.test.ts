@@ -1147,7 +1147,7 @@ describe("createBackupSchedule (passes driven with injected archive + sleep)", (
     expect(sleeps).toBe(0);
   });
 
-  it("keeps an existing backup deadline through a venue edit and uses the saved clock next cycle", async () => {
+  it("keeps an existing backup deadline through a zone change and uses the saved clock next cycle", async () => {
     const venue = await setupVenue(suite.db);
     const controller = new AbortController();
     const backend = new FakeBackend("clock-edit");

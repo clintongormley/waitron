@@ -55,8 +55,9 @@ usage: waitron-provision <command> [options]
 
 Most venue options are prompted for when omitted. `--full-series-code` defaults to `F` and
 `--full-corrective-series-code` to `FR`, both without a prompt.
-The venue's time zone follows `--province`. A province the country does not have, or one outside
-`--territory`, is refused.
+The venue's time zone follows `--country` and `--province`. For a Spanish venue, a province that does
+not exist, one outside `--territory`, or a postcode that is malformed or belongs to another province,
+is refused.
 `--admin-first-names` and `--admin-last-names` are read from flags but never prompted for, so a
 script that already drives `venue` non-interactively is not stopped by those questions.
 
