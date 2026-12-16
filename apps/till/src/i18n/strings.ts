@@ -1526,7 +1526,6 @@ export const en = {
   "floor.key_borders": "Borders",
   "floor.key_icons": "Icons",
   "floor.key_seated": "Seated, nothing needed",
-  "floor.key_unsent_detail": "Or dishes to deliver",
   "floor.key_needs_you": "Needs you",
   "floor.key_needs_you_detail":
     "Fire the next course, an item sold out, take the order, check the table",
@@ -4612,7 +4611,6 @@ export const es: Record<StringKey, string> = {
   "floor.key_borders": "Bordes",
   "floor.key_icons": "Iconos",
   "floor.key_seated": "Ocupada, sin tareas",
-  "floor.key_unsent_detail": "O platos por entregar",
   "floor.key_needs_you": "Necesita atención",
   "floor.key_needs_you_detail":
     "Marchar el siguiente pase, un plato agotado, tomar nota, pasar por la mesa",

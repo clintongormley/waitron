@@ -162,7 +162,7 @@ describe("till-floor-key", () => {
       "Free",
       "Reserved",
       "Seated, nothing needed",
-      "Not sent Or dishes to deliver",
+      "Not sent",
       "Wants to pay",
       "Collect ready dishes",
       "Needs you Fire the next course, an item sold out, take the order, check the table",

@@ -473,8 +473,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
-- **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Built after
-  A1974 PR 3; it changes how bills move.
+- **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Paid
+  orders with food still to serve remain.
   [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
 
 - **A2081. Check the remaining amount screens against Required.** Guest tips, refunds,

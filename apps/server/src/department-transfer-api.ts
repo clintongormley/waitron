@@ -23,6 +23,12 @@ import { requireSession } from "./till-session.js";
 import { checkZones, inScope, readZoneScope } from "./zone-access.js";
 import { readOrderStateCounts, type OrderStateCounts } from "./order-state-counts.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
+import { holderOf, partyRevision } from "./parties.js";
+import { moveBill } from "./move-bill.js";
+import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { sendingCfg } from "./made-here.js";
+import { requestCfg } from "./request-config.js";
 import "./errors.js";
 
 function uuid(value: unknown, field: string): string {
@@ -263,12 +269,43 @@ export function mountDepartmentTransferApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const receiver = await actor(tx, session);
         await checkZones(tx, receiver, [{ zoneId }]);
-        return VENUE_SERVICE.acceptDepartmentTransfer(tx, requestId, receiver, {
+        const zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, receiver.personId);
+        const accepted = await VENUE_SERVICE.acceptDepartmentTransfer(tx, requestId, receiver, {
           tabRevision,
           zoneId,
           tableId,
-          zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, receiver.personId),
+          zoneConfirmation,
         });
+        if (tableId === null) return accepted;
+
+        const { tabId } = accepted;
+        if (await isReopenedIn(tx, null, tabId))
+          throw new AppError("department_transfer.structure_unsupported", { tabId });
+        // The receiver chooses a table, regardless of who is seated there at acceptance.
+        const otherPartyId = await holderOf(tx, tableId);
+        const bills = otherPartyId === null ? [] : await readPartyBillIds(tx, [otherPartyId]);
+        const expectedEdits = [];
+        for (const id of [tabId, ...bills].sort())
+          expectedEdits.push(await readBillEditState(tx, id));
+        await moveBill(
+          tx,
+          sendingCfg(requestCfg(deps.cfg, session), c, session.device),
+          tabId,
+          { tableId },
+          {
+            partyId: null,
+            otherPartyId,
+            expectedOtherPartyRevision:
+              otherPartyId === null ? undefined : await partyRevision(tx, otherPartyId),
+            expectedEdits,
+            operatorId: receiver.personId,
+            zoneConfirmation,
+          },
+          deps.attendance === undefined
+            ? undefined
+            : { recorder: deps.attendance, clock: deps.clock },
+        );
+        return accepted;
       });
       return c.json(result);
     }),

@@ -1158,7 +1158,7 @@ describe("departmental tab transfers", () => {
     ).toEqual([v.request]);
   });
 
-  it("assigns an explicitly chosen active destination table without moving a party", async () => {
+  it("leaves seating and the revision to the table move when accepting at a table", async () => {
     const v = await pending();
     const [table] = await withTransaction(suite.db, (tx) =>
       tx.insert(diningTables).values({ zoneId: v.bz, label: randomUUID() }).returning(),
@@ -1169,7 +1169,7 @@ describe("departmental tab transfers", () => {
       .where(eq(diningTables.id, table!.id));
     await accept(v, 0, v.bz, table!.id);
     const [tab] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, v.tab));
-    expect(tab).toMatchObject({ deliveryTableId: table!.id, partyId: null, revision: 1 });
+    expect(tab).toMatchObject({ deliveryTableId: null, partyId: null, revision: 0 });
   });
   it("refuses a table in another zone", async () => {
     const v = await pending();
