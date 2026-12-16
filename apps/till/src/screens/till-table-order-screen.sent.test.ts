@@ -394,24 +394,24 @@ it("keeps a due group's Fire behind the same confirmation", async () => {
 });
 
 it.each([
-  ["en", "held", "It goes to the station now: 0.375 × Fish 1.5, 2 × small, 2 × Bread"],
+  ["en", "held", "It goes to the station now: Fish 1.5, 2 × small × 0.375, Bread × 2"],
   [
     "es",
     "held",
-    es["table.fire_group_body"].replace("{summary}", "0,375 × Fish 1.5, 2 × small, 2 × Bread"),
+    es["table.fire_group_body"].replace("{summary}", "Fish 1.5, 2 × small × 0,375, Bread × 2"),
   ],
-  ["en", "reminder", "It goes to the station now: 0.375 × Fish 1.5, 2 × small, 2 × Bread"],
+  ["en", "reminder", "It goes to the station now: Fish 1.5, 2 × small × 0.375, Bread × 2"],
   [
     "es",
     "reminder",
-    es["table.fire_group_body"].replace("{summary}", "0,375 × Fish 1.5, 2 × small, 2 × Bread"),
+    es["table.fire_group_body"].replace("{summary}", "Fish 1.5, 2 × small × 0,375, Bread × 2"),
   ],
 ] as const)("shows %s quantities before the native %s Fire", async (locale, entry, expected) => {
   setLocale(locale);
   const held = {
     ...groups[2]!,
     lineIds: ["own-fish", "other-fish", "bread"],
-    summary: "0.375 × Fish 1.5, 2 × small, 2 × Bread",
+    summary: "Fish 1.5, 2 × small\u00a0×\u00a00.375, Bread\u00a0×\u00a02",
   };
   const { el } = await sent({
     groups: [held],
@@ -457,7 +457,7 @@ it("neither lists nor offers to Fire another bill's dish in a held group that is
   const held = {
     ...groups[2]!,
     lineIds: ["own-croq", "other-hake"],
-    summary: "2 × Croquettes, 1 × Hake",
+    summary: "Croquettes\u00a0×\u00a02, Hake",
   };
   const { el } = await sent({
     groups: [held],
@@ -477,7 +477,7 @@ it("neither lists nor offers to Fire another bill's dish in a held group that is
   expect(panel(el).shadowRoot!.querySelectorAll("[data-companion]")).toHaveLength(0);
   await click(el, "[data-reminder-fire]");
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "It goes to the station now: 2 × Croquettes",
+    "It goes to the station now: Croquettes × 2",
   );
 });
 
@@ -490,14 +490,14 @@ it("keeps Fire's server summary when its dishes go to the kitchen while it is op
       ungrouped: [],
     });
   const { el } = await sent({
-    groups: [{ ...groups[2]!, lineIds: ["own-croq"], summary: "2 × Croquettes" }],
+    groups: [{ ...groups[2]!, lineIds: ["own-croq"], summary: "Croquettes\u00a0×\u00a02" }],
     currentOrders: orders(false),
   });
   await click(el, "[data-reminder-fire]");
   el.currentOrders = orders(true);
   await el.updateComplete;
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "It goes to the station now: 2 × Croquettes",
+    "It goes to the station now: Croquettes × 2",
   );
 });
 
@@ -507,23 +507,23 @@ it("retains every dish in Fire's server summary when the structured read lacks a
       {
         ...groups[2]!,
         lineIds: ["l-flan", "missing-other-bill-line"],
-        summary: "2 × Flan, 0.125 × Fish",
+        summary: "Flan\u00a0×\u00a02, Fish\u00a0×\u00a00.125",
       },
     ],
   });
   await click(el, "[data-reminder-fire]");
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "It goes to the station now: 2 × Flan, 0.125 × Fish",
+    "It goes to the station now: Flan × 2, Fish × 0.125",
   );
 });
 
 it("retains Fire's server quantity when the structured read has the same line with an older quantity", async () => {
   const { el } = await sent({
-    groups: [{ ...groups[2]!, lineIds: ["l-flan"], summary: "3 × Flan" }],
+    groups: [{ ...groups[2]!, lineIds: ["l-flan"], summary: "Flan\u00a0×\u00a03" }],
   });
   await click(el, "[data-reminder-fire]");
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "It goes to the station now: 3 × Flan",
+    "It goes to the station now: Flan × 3",
   );
 });
 

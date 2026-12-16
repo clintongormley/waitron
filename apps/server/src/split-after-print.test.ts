@@ -1104,7 +1104,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
         (answer) => answer.json.groups as { summary: string; lineIds: string[] }[],
       );
     const before = await groups();
-    expect(before.map((group) => group.summary)).toEqual(["1 × Red wine bottle, 1 × Tarta"]);
+    expect(before.map((group) => group.summary)).toEqual(["Red wine bottle, Tarta"]);
 
     const answer = await split(party.tabId);
 
@@ -1112,7 +1112,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     const copies = (await dishesOf(answer.json.billId as string)).map((line) => line.id);
     expect(
       (await groups()).map(({ summary, lineIds }) => ({ summary, lineIds: [...lineIds].sort() })),
-    ).toEqual([{ summary: "1 × Red wine bottle, 1 × Tarta", lineIds: copies.sort() }]);
+    ).toEqual([{ summary: "Red wine bottle, Tarta", lineIds: copies.sort() }]);
   });
 });
 

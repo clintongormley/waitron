@@ -22,7 +22,7 @@ import {
   MONEY_SCALE,
   QUANTITY_SCALE,
   divideDecimal,
-  formatQuantityName,
+  formatNameWithQuantity,
   perDishOptionQuantity,
 } from "@waitron/shared";
 import { inArray, and, eq, ne, asc, isNull, sql, or, type SQL, notInArray } from "drizzle-orm";
@@ -64,7 +64,6 @@ export interface OrderGroup {
   ready?: true;
   lineIds: string[];
   courseIds: string[];
-  /** The dishes by staff name, e.g. "2 × Steak, 1 × Fish". */
   summary: string;
 }
 /** The party's groups in sequence, removed ones left out, with the party's revision. */
@@ -181,7 +180,7 @@ export async function readGroups(
       ],
       summary: [...counts]
         .map(([label, quantity]) =>
-          formatQuantityName(trimQuantityForDisplay(thousandthsToDecimal(quantity)), label),
+          formatNameWithQuantity(trimQuantityForDisplay(thousandthsToDecimal(quantity)), label),
         )
         .join(", "),
     };

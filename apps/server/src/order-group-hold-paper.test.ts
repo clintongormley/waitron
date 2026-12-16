@@ -748,7 +748,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await saveWhole(v, s.tabId, [...(await keptLines(v, s.tabId)), line(v, "fish")], MIA);
 
       const created = (await groupsOf(s.partyId)).groups.at(-1)!;
-      expect(created.summary).toBe("1 × Fish");
+      expect(created.summary).toBe("Fish");
       expect(await printedSince(v, 1)).toEqual([
         ["*** HOLD ***", ...(await head(v, s)), "GROUP 2 · MAINS", `1 × ${DISHES.fish.kitchen}`],
       ]);
