@@ -449,6 +449,13 @@ async function flush(el: PrintersScreen): Promise<void> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await el.updateComplete;
 }
+/** How many of the join window's grey shapes a person can see. */
+function numberShapesSeen(el: PrintersScreen): number {
+  return [
+    ...el.shadowRoot!.querySelectorAll("[data-test=join-numbers-loading] wt-placeholder"),
+  ].filter((shape) => shape.checkVisibility({ visibilityProperty: true })).length;
+}
+
 function deepQuery(root: ShadowRoot | HTMLElement, sel: string): HTMLElement | null {
   const found = root.querySelector<HTMLElement>(sel);
   if (found) return found;
@@ -3160,10 +3167,100 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(q(el, "[data-test=join-dialog] [data-test=join-numbers-loading]")).not.toBeNull();
-    await vi.waitFor(() =>
-      expect(q(el, "[data-test=join-numbers-loading] wt-placeholder")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(numberShapesSeen(el)).toBe(3));
+    expect(q(el, "[data-test=join-numbers-loading] [role=group]")).toBeNull();
+    expect(q(el, "[data-test=join-numbers-loading] [aria-labelledby]")).toBeNull();
   });
+
+  it.each([
+    [390, "en-GB"],
+    [1280, "en-GB"],
+    [390, "es-ES"],
+    [1280, "es-ES"],
+  ])(
+    "keeps the join window one size from opening to its numbers at %i px in %s",
+    async (width, locale) => {
+      const before = currentLocale();
+      const { innerWidth, innerHeight } = window;
+      setLocale(locale);
+      await page.viewport(width, 800);
+      onTestFinished(async () => {
+        vi.useRealTimers();
+        setLocale(before);
+        await page.viewport(innerWidth, innerHeight);
+      });
+      let answer!: (value: { choices: string[] }) => void;
+      const api = stubApi({
+        joinChallenge: () => new Promise((resolve) => (answer = resolve)),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+
+      const drawn = async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await el.updateComplete;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      };
+      const prompt = () =>
+        [...q(el, "[data-test=join-dialog]")!.querySelectorAll("p")].find(
+          (line) => line.textContent === t("printers.join_match_prompt"),
+        );
+      const measure = () => {
+        const box = q(el, "[data-test=join-dialog]")!
+          .shadowRoot!.querySelector("dialog")!
+          .getBoundingClientRect();
+        const line = prompt()!.getBoundingClientRect();
+        return { width: box.width, height: box.height, promptTop: line.top - box.top };
+      };
+      const expectSame = (now: ReturnType<typeof measure>, then: ReturnType<typeof measure>) => {
+        for (const side of ["width", "height", "promptTop"] as const)
+          expect(Math.abs(now[side] - then[side]), side).toBeLessThanOrEqual(2);
+      };
+
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      q(el, "[data-test=join-review-j1]")!.click();
+      await drawn();
+      expect(numberShapesSeen(el)).toBe(0);
+      expect(prompt()).toBeDefined();
+      const quiet = measure();
+
+      vi.advanceTimersByTime(300);
+      await drawn();
+      expect(numberShapesSeen(el)).toBe(3);
+      const shapes = measure();
+      const shapeBoxes = [
+        ...q(el, "[data-test=join-numbers-loading]")!.querySelectorAll("wt-placeholder"),
+      ].map((shape) => shape.getBoundingClientRect());
+
+      vi.advanceTimersByTime(4_700);
+      await drawn();
+      expect(
+        text(el, "[data-test=join-numbers-loading] [data-stage=waiting] [role=status]"),
+      ).not.toBe("");
+      const waiting = measure();
+
+      vi.useRealTimers();
+      answer({ choices: ["12", "47", "83"] });
+      await flush(el);
+      const numbers = measure();
+      const buttons = [...el.shadowRoot!.querySelectorAll("[data-choice]")].map((button) =>
+        button.getBoundingClientRect(),
+      );
+      expect(buttons).toHaveLength(3);
+
+      expectSame(quiet, numbers);
+      expectSame(shapes, numbers);
+      expectSame(waiting, numbers);
+      shapeBoxes.forEach((shape, index) => {
+        // A button is as wide as its own digits, and a 1 is narrower than a 0.
+        expect(Math.abs(shape.width - buttons[index]!.width)).toBeLessThanOrEqual(8);
+        expect(Math.abs(shape.height - buttons[index]!.height)).toBeLessThanOrEqual(2);
+        expect(Math.abs(shape.top - buttons[index]!.top)).toBeLessThanOrEqual(2);
+      });
+    },
+  );
 
   it("draws the numbers' failed read as the panel in the join window, and Try again reads them", async () => {
     const api = stubApi({
@@ -3214,9 +3311,7 @@ describe("printers-screen", () => {
     await flush(el);
     q(el, "[data-test=join-dialog] [data-first-read-retry]")!.click();
 
-    await vi.waitFor(() =>
-      expect(q(el, "[data-test=join-numbers-loading] wt-placeholder")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(numberShapesSeen(el)).toBe(3));
     expect(q(el, "[data-test=join-dialog] [data-first-read-failed]")).toBeNull();
   });
 

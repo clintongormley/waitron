@@ -29,6 +29,7 @@ import {
   tableTextLinkStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -160,6 +161,8 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { printersScreenStyles } from "./printers-screen.styles.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 import { pageSize, printerDetailsStyles, renderPrinterDetails } from "./printer-details-view.js";
@@ -2400,6 +2403,38 @@ export class PrintersScreen extends LitElement {
     });
   }
 
+  /** The row keeps the numbers' space from the start, so the window does not change size. */
+  #renderNumbersLoading(): TemplateResult {
+    const view = this.#numbersRead.view;
+    return html`<div class="numbers-loading" data-test="join-numbers-loading">
+      <div class="choices" ?data-quiet=${view === "quiet"}>
+        <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
+        ><wt-placeholder></wt-placeholder>
+      </div>
+      ${firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)}
+    </div>`;
+  }
+
+  #renderNumbers(request: JoinRequestRow, choices: string[]): TemplateResult {
+    return html`<div class="choices" role="group" aria-labelledby="join-match-prompt">
+      ${choices.map(
+        // `size="lg"`: the number has to be legible across the room, against the agent's setup
+        // page — that is the whole job of a two-digit code.
+        (number) =>
+          html`<wt-button
+            variant="secondary"
+            size="lg"
+            data-choice=${number}
+            ?disabled=${this.submitting}
+            ?loading=${this.acceptingChoice === number}
+            aria-label=${fill("printers.join_choice_label", { number })}
+            @click=${() => void this.#accept(request, number)}
+            >${number}</wt-button
+          >`,
+      )}
+    </div>`;
+  }
+
   /** Tapping a number is the accept, so there is no separate Accept control; a wrong tap denies the
    * request. */
   #renderAcceptDialog(): TemplateResult | typeof nothing {
@@ -2414,34 +2449,16 @@ export class PrintersScreen extends LitElement {
     >
       <p class="label" data-test="join-dialog-label">${request.label}</p>
       ${
-        choices === undefined
-          ? this.numbersFailure
-            ? dashboardReadNotice(
-                this.numbersFailure.error,
-                () => this.#readNumbers(request.id),
-                t("devices.numbers_load_failed"),
-              )
-            : this.joinError === null
-              ? this.#numbersRead.render("join-numbers-loading")
-              : nothing
-          : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
-              <div class="choices" role="group" aria-labelledby="join-match-prompt">
-                ${choices.map(
-                  // `size="lg"`: the number has to be legible across the room, against the agent's setup
-                  // page — that is the whole job of a two-digit code.
-                  (number) =>
-                    html`<wt-button
-                      variant="secondary"
-                      size="lg"
-                      data-choice=${number}
-                      ?disabled=${this.submitting}
-                      ?loading=${this.acceptingChoice === number}
-                      aria-label=${fill("printers.join_choice_label", { number })}
-                      @click=${() => void this.#accept(request, number)}
-                      >${number}</wt-button
-                    >`,
-                )}
-              </div>`
+        choices === undefined && this.numbersFailure
+          ? dashboardReadNotice(
+              this.numbersFailure.error,
+              () => this.#readNumbers(request.id),
+              t("devices.numbers_load_failed"),
+            )
+          : choices === undefined && this.joinError !== null
+            ? nothing
+            : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
+                ${choices === undefined ? this.#renderNumbersLoading() : this.#renderNumbers(request, choices)}`
       }
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.joinError))}
         ><wt-button
