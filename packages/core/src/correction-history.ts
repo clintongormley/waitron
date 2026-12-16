@@ -31,15 +31,17 @@ import {
 import {
   correctionTargetFor,
   earlierCorrectionsOf,
+  rowsAddedBy,
   type EarlierCorrections,
 } from "./correction-target.js";
-import { deductionsTaken, type TakenCents } from "./deductions-taken.js";
+import { deductionsTaken, type EarlierRowCents, type TakenCents } from "./deductions-taken.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import {
   filedVersionOf,
   sameFigures,
   storedFigures,
   versionFigureColumns,
+  type StoredSplit,
   type VersionFigures,
 } from "./restatement-figures.js";
 import { storedLineFacts } from "./sale-line-rows.js";
@@ -124,7 +126,8 @@ export interface CorrectableLine {
   credited?: Decimal;
 }
 
-/** The invoice's lines with what is left to correct of each, refused as
+/** The invoice's lines, then those earlier corrections added, with what is left to correct of each,
+ * refused as
  * `previewCorrectionAmounts` refuses the invoice; with `backOut`, as a correction backing its
  * advances out reads them (`CorrectionSelection.backOut`). */
 export async function readCorrectableLines(
@@ -261,8 +264,8 @@ async function admittedHistory(
  * correction's filing state, for `allocateCorrectionAmounts`. Refused with
  * `sale.correction_history_unusable` when what is stored cannot be read as amounts: the sale is
  * itself a correction other than a replacement, a line has no stored gross, an earlier correction's line names no invoice
- * line, an earlier correction's lines disagree with its own stored split, which the writer
- * would later check a new split against, or an earlier correction's line names a deduction line
+ * line and adds none (`rowsAddedBy`), an earlier correction's lines disagree with its own stored
+ * split, which the writer would later check a new split against, or an earlier correction's line names a deduction line
  * without reversing it whole or after another has. A line of 0.00, base 0.00, at a rate that
  * split leaves out agrees with it.
  */
@@ -322,8 +325,8 @@ export async function refuseMovedFigures(
 
 /**
  * {@link readCorrectionAmountHistory}'s history, refused as it is, with what it was read from: the
- * invoice's stored lines, its and its earlier corrections' stored figures, and, by invoice line,
- * the cents those corrections took off a divided set menu's part. `taken` holds the pieces of
+ * invoice's stored lines, then those its earlier corrections added, numbered on from its own; its
+ * and its earlier corrections' stored figures; and, by invoice line, the cents those corrections took off a divided set menu's part. `taken` holds the pieces of
  * `history.consumed` that its deduction lines took off the meal. `stored`, when given, is what
  * `readStored` read of `saleId` in this transaction. A deduction line an earlier correction reversed
  * takes nothing; with `backOut`, neither does any other, and those are `standingDeductions`.
@@ -344,15 +347,20 @@ export async function readCorrectionHistorySources(
 }> {
   const { sale, corrections, earlierLines } = stored ?? (await readStored(tx, saleId));
 
-  const lines = await tx
+  const own = await tx
     .select()
     .from(saleLines)
     .where(eq(saleLines.saleId, saleId))
     .orderBy(saleLines.lineNo);
-  if (lines.some((line) => line.lineGross === null)) unusable();
-  if (earlierLines.some((line) => line.lineGross === null || line.correctsLineId === null)) {
-    unusable();
-  }
+  const added = await rowsAddedBy(tx, { corrections, lines: earlierLines });
+  const lastLineNo = own.at(-1)?.lineNo ?? 0;
+  const lines = [
+    ...own,
+    ...added.map((line, index) => ({ ...line, lineNo: lastLineNo + index + 1 })),
+  ];
+  if ([...lines, ...earlierLines].some((line) => line.lineGross === null)) unusable();
+  const takings = earlierLines.filter((line) => line.correctsLineId !== null);
+  if (earlierLines.length - takings.length !== added.length) unusable();
   for (const correction of corrections) {
     const groups = new Map<number, { base: number; gross: number; money: boolean }>();
     for (const line of earlierLines.filter((entry) => entry.saleId === correction.id)) {
@@ -403,10 +411,11 @@ export async function readCorrectionHistorySources(
     (deduction) => !earlierLines.some((line) => line.correctsLineId === deduction.id),
   );
   const { vatBreakdown, taken: deducted } = mealView(
-    sale.vatBreakdown,
+    withAdded(sale.vatBreakdown, added),
     meal,
     deductions,
     backOut ? [] : standingDeductions,
+    takings,
   );
   const taken = deducted.map((piece) => ({
     saleLineId: piece.saleLineId,
@@ -427,7 +436,7 @@ export async function readCorrectionHistorySources(
     vatBreakdown,
     consumed: [
       ...taken,
-      ...earlierLines
+      ...takings
         .filter((line) => !reversesDeduction(line))
         .map((line) => ({
           saleLineId: line.correctsLineId!,
@@ -439,7 +448,7 @@ export async function readCorrectionHistorySources(
     ],
   };
   const partsTaken = new Map<string, number>();
-  for (const line of earlierLines) {
+  for (const line of takings) {
     if (line.setMenuPart === null) continue;
     const id = line.correctsLineId!;
     partsTaken.set(id, (partsTaken.get(id) ?? 0) - line.setMenuPart);
@@ -447,7 +456,7 @@ export async function readCorrectionHistorySources(
   return {
     history,
     invoiceLines: lines,
-    earlierLines,
+    earlierLines: takings,
     partsTaken,
     figures: [sale, ...corrections],
     taken,
@@ -455,18 +464,46 @@ export async function readCorrectionHistorySources(
   };
 }
 
+/** The split `stored` with the rows corrections added counted at their rates, once each. A group at
+ * 0.00 stays: an advance can cover a rate whole whose dishes the split must still hold. Shared by
+ * the calculator's history and the correction writer's check, which must agree. */
+export function withAdded(stored: StoredSplit, added: readonly InvoiceLine[]): StoredSplit {
+  if (added.length === 0) return stored;
+  const rateOf = (group: StoredSplit[number]) => decimalToBasisPoints(decimal(group.rate));
+  const newRates = new Set(added.map((line) => line.vatRate));
+  for (const group of stored) newRates.delete(rateOf(group));
+  const nothing = [...newRates].map((rate) => ({
+    rate: basisPointsToDecimal(rate),
+    base: "0.00",
+    tax: "0.00",
+  }));
+  return [...stored, ...nothing].map((group, index, groups) => {
+    const rate = rateOf(group);
+    const first = groups.findIndex((other) => rateOf(other) === rate) === index;
+    const atRate = first ? added.filter((line) => line.vatRate === rate) : [];
+    const base = atRate.reduce((sum, line) => sum + line.lineTotal, 0);
+    const tax = atRate.reduce((sum, line) => sum + line.lineGross! - line.lineTotal, 0);
+    return {
+      rate: group.rate,
+      base: centsToDecimal(decimalToCents(decimal(group.base)) + base),
+      tax: centsToDecimal(decimalToCents(decimal(group.tax)) + tax),
+    };
+  });
+}
+
 /**
  * The invoice as the allocator reads it: an invoice that takes advances off holds its meal, at
  * each rate its stored split plus what its deduction lines take off, and each deduction is
- * something already taken from the meal (`deductionsTaken`) when it is one of `taking`. A rate only
- * a deduction line holds drops out, and must then net to nothing. An invoice with no deduction line
- * reads as stored.
+ * something already taken from what `earlier` left of the meal (`deductionsTaken`) when it is one of
+ * `taking`. A rate only a deduction line holds drops out, and must then net to nothing. An invoice
+ * with no deduction line reads as stored.
  */
 function mealView(
-  stored: readonly { rate: string; base: string; tax: string }[],
+  stored: StoredSplit,
   meal: readonly InvoiceLine[],
   deductions: readonly InvoiceLine[],
   taking: readonly InvoiceLine[],
+  earlier: readonly EarlierRowCents[],
 ): { vatBreakdown: CorrectionAmountHistory["vatBreakdown"]; taken: TakenCents[] } {
   if (deductions.length === 0) {
     return {
@@ -509,6 +546,7 @@ function mealView(
       base: line.lineTotal,
       gross: line.lineGross!,
     })),
+    earlier,
   );
   return { vatBreakdown, taken };
 }

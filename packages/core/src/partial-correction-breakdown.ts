@@ -22,6 +22,8 @@ export interface PartialCorrectionHistory {
   invoiceBreakdown: readonly { rate: string; base: string; tax: string }[];
   /** In line order. */
   invoiceLines: ReadonlyMap<string, InvoiceLineFacts>;
+  /** Each earlier correction's split; unless this one closes a reopened bill, one more entry takes
+   * out what they added. */
   earlierBreakdowns: readonly (readonly { rate: string; base: string; tax: string }[])[];
   earlierLines: readonly {
     correctsLineId: string | null;
@@ -49,7 +51,7 @@ interface Group {
 
 /**
  * The supplied split, checked against the correction's own total and lines, at the cent and
- * sorted by rate. Every amount is signed as filed. A line naming an invoice line is a dish row,
+ * sorted by rate. Every amount is signed as filed. A line naming a line is a dish row,
  * its gross below zero and its base at or below it, or a deduction reversed: gross above zero, its
  * base within nothing and that gross and its unit price at or below zero (`checkDeductionReversals`
  * checks one naming a deduction reverses it whole; `checkPartialCorrectionHistory` refuses one
@@ -187,9 +189,10 @@ export function checkDeductionReversals(
  * invoice breakdown without exactly one group at a deduction's rate or at a rate where every line
  * names an invoice line; or, at such a rate, earlier corrections and what deduction lines take from
  * the meal together took more base or VAT than the invoice holds there with its advances added
- * back. Every line naming an invoice line is known to name a line of the invoice. With
- * `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing from
- * the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
+ * back. The invoice's lines here include those earlier corrections added; unless this one closes a
+ * reopened bill, so does its split (`withAdded`), and they are no line of an earlier correction.
+ * With `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing
+ * from the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
@@ -311,8 +314,8 @@ export function checkPartialCorrectionHistory(
 /**
  * The invoice read as its meal, as `readCorrectionHistorySources` reads it for the calculator: what
  * a deduction line takes off at its rate is added back to the invoice's split, and what it takes
- * from the meal counts as taken already (`deductionsTaken`), unless it is one of `reversed`. On a
- * correction closing a reopened bill no deduction line takes anything.
+ * from what earlier corrections left of the meal counts as taken already (`deductionsTaken`), unless
+ * it is one of `reversed`. On a correction closing a reopened bill no deduction line takes anything.
  */
 function mealOf(
   history: PartialCorrectionHistory,
@@ -355,6 +358,7 @@ function mealOf(
           base: line.lineTotal,
           gross: line.lineGross!,
         })),
+      history.earlierLines,
     ),
   };
 }

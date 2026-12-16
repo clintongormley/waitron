@@ -1,15 +1,20 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { invoiceSeries, sales, taxpayer, withTransaction, workingOrderLines } from "@waitron/db";
+import { invoiceSeries, saleLines, sales, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { centsToDecimal, saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import {
+  centsToDecimal,
+  decimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+} from "@waitron/shared";
 import type { GiveBackView } from "./give-back-read.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { composeInvoiceEmail } from "./invoice-email.js";
@@ -17,9 +22,8 @@ import { layoutA4Invoice } from "./invoice-layout.js";
 import { copyOfSale, renderSaleCopy } from "./orders-invoice-pdf.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { formatMoney } from "./receipt-money.js";
-import { linkSaleDishes } from "./order-portions.js";
 import { layOutSaleReceipt } from "./receipt-print.js";
-import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, r1, restatedR1 } from "./testing/full-invoice-give-back.js";
@@ -258,10 +262,31 @@ describe("an R1 giving a full invoice back to zero", () => {
   });
 });
 
-/** Adds `quantity` coffees (2.20 each at 10%) to the full invoice `saleId` on a line naming none of
- * its rows, or takes them off for a quantity below zero, as a reopened bill's close files it; with
- * `dishLineId`, linked to that dish line. */
-async function addCoffee(saleId: string, quantity = 1, dishLineId?: string): Promise<string> {
+/** Corrects the full invoice `saleId` by coffees at 2.20, adding `quantity` naming none of its rows,
+ * as a reopened bill's close files it. */
+function addCoffee(saleId: string, quantity = 1): Promise<string> {
+  return correctCoffee(saleId, [{ quantity, charged: quantity }]);
+}
+
+/** Corrects the full invoice `saleId` by one coffee off each of the rows the corrections `added`
+ * added, each line naming its row, as a reopened bill's close files it. */
+async function takeCoffeesOff(saleId: string, ...added: string[]): Promise<string> {
+  const rows = await venue.db.select().from(saleLines).where(inArray(saleLines.saleId, added));
+  return correctCoffee(
+    saleId,
+    added.map((id) => {
+      const row = rows.find((each) => each.saleId === id)!;
+      return { quantity: -row.quantity / 1000, charged: -1, correctsLineId: row.id };
+    }),
+  );
+}
+
+/** Files a correction of `saleId` with a line for each of `rows`, charging `charged` coffees. */
+async function correctCoffee(
+  saleId: string,
+  rows: { quantity: number; charged: number; correctsLineId?: string }[],
+): Promise<string> {
+  const charged = rows.reduce((total, row) => total + row.charged, 0);
   return withTransaction(venue.db, async (tx) => {
     const session = await loginWithPin(tx, {
       deviceId: venue.deviceId,
@@ -284,24 +309,28 @@ async function addCoffee(saleId: string, quantity = 1, dishLineId?: string): Pro
       seriesId: brandSeriesId(series!.id),
       fullInvoice: true,
       correctsSaleId: brandSaleId(saleId),
-      total: centsToDecimal(220 * quantity),
-      lines: [
+      total: centsToDecimal(220 * charged),
+      lines: rows.map((row, index) => ({
+        lineNo: index + 1,
+        name: "Coffee",
+        descriptions: { "es-ES": "Cafe" },
+        quantity: String(row.quantity),
+        unitPrice: "2.00",
+        vatRate: "10.00",
+        lineTotal: centsToDecimal(200 * row.charged),
+        lineGross: centsToDecimal(220 * row.charged),
+        correctsLineId: row.correctsLineId ?? null,
+      })),
+      partialVatBreakdown: [
         {
-          lineNo: 1,
-          name: "Coffee",
-          descriptions: { "es-ES": "Cafe" },
-          quantity: String(quantity),
-          unitPrice: "2.00",
-          vatRate: "10.00",
-          lineTotal: centsToDecimal(200 * quantity),
-          lineGross: centsToDecimal(220 * quantity),
+          rate: decimal("10.00"),
+          base: centsToDecimal(200 * charged),
+          tax: centsToDecimal(20 * charged),
         },
       ],
       clock: venue.clock,
       authz: { sessionId: session.id },
     });
-    if (dishLineId !== undefined)
-      await linkSaleDishes(tx, corrective, [{ dishLineIds: [dishLineId] }]);
     return corrective;
   });
 }
@@ -328,18 +357,13 @@ describe("an R1 restating a full invoice with a dish added naming none of its ro
     }
   });
 
-  // Coffees added on two reopenings, one and then two, and two taken off: the first row is gone and
+  // Coffees added on two reopenings, one and then two, and one taken off each: the first row is gone and
   // the second keeps one coffee, 2.00 and 0.20, so the bill restates at 39.20 as above.
   it("prints what is left of a dish added on two reopenings and taken off in part, base and VAT with it", async () => {
     const { saleId } = await steakAndSalad();
-    const orderId = await tabWith(venue, "Small beer");
-    const [dish] = await venue.db
-      .select({ id: workingOrderLines.id })
-      .from(workingOrderLines)
-      .where(eq(workingOrderLines.workingOrderId, orderId));
-    await addCoffee(saleId, 1, dish!.id);
-    await addCoffee(saleId, 2, dish!.id);
-    const corrective = await addCoffee(saleId, -2, dish!.id);
+    const one = await addCoffee(saleId, 1);
+    const two = await addCoffee(saleId, 2);
+    const corrective = await takeCoffeesOff(saleId, one, two);
     const document = await emailDocument(corrective);
     expect(linesOf(document)).toEqual([
       { gross: "25.00", listGross: undefined, adjustments: undefined },

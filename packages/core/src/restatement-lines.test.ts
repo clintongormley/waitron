@@ -107,7 +107,7 @@ describe("restatesWithinLines", () => {
     ).toBe(true);
   });
 
-  it("leaves a row naming a line not on the invoice to its own refusal", () => {
+  it("does not check a row naming a line not on the invoice", () => {
     const elsewhere = taking(5000, null);
     expect(
       answer([{ ...elsewhere, rows: [{ ...elsewhere.rows[0]!, correctsLineId: "other" }] }]),

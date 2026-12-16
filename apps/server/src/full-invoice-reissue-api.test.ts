@@ -1177,3 +1177,52 @@ describe("Make it a full invoice on a receipt whose bill is reopened in place", 
     expect(written()).toEqual(before);
   });
 });
+
+describe("Make it a full invoice on a receipt whose bill was reopened for another dish", () => {
+  it("credits and repeats every dish, the added one too, at what the goodwill left of it", async () => {
+    const { saleId, billId } = await receipt();
+    const reopened = await reopenInPlace(venue, billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, billId, [
+        { menuItemId: venue.offerFor("Croquettes"), quantity: "1" },
+      ]),
+    );
+    await fixture.payPart(venue, billId, { cash: "10.00" });
+    await givenBack(saleId, "6.00");
+
+    const shown = await preview(saleId);
+
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json).toMatchObject({
+      total: "13.00",
+      lines: [
+        { name: "Small beer", quantity: "1.000", lineGross: "2.05", lineTotal: "1.86" },
+        { name: "Small beer", quantity: "2.000", lineGross: "4.11", lineTotal: "3.74" },
+        { name: "Croquettes", quantity: "1.000", lineGross: "6.84", lineTotal: "6.22" },
+      ],
+    });
+    const made = await write(saleId, request({ medium: "receipt" }));
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = made.json as Record<string, string>;
+    expect(filedInvoiceOf(venue.db, invoiceSaleId!)).toMatchObject({
+      kind: "F1",
+      total: "13.00",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "11.82", vat: "1.18" })],
+    });
+    expect(filedInvoiceOf(venue.db, creditSaleId!)).toMatchObject({
+      total: "-13.00",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "-11.82", vat: "-1.18" })],
+    });
+    expect(
+      venue.db.all(
+        sql`select name, line_gross as gross from sale_lines
+            where sale_id = ${creditSaleId} order by line_no`,
+      ),
+    ).toEqual([
+      { name: "Small beer", gross: -205 },
+      { name: "Small beer", gross: -411 },
+      { name: "Croquettes", gross: -684 },
+    ]);
+  });
+});

@@ -318,10 +318,10 @@ export const saleLines = table(
     // only: no fiscal record reads it.
     listUnitPriceGross: money("list_unit_price_gross"),
     classification: json<SaleLineClassification>("classification"),
-    // On a corrective invoice's line, the line of the corrected invoice it reverses or adjusts;
-    // null on an ordinary sale's line, and on a partial correction's line that
-    // names none. The key accepts any `sale_lines` row: `recordCorrection` refuses a line not on the
-    // corrected invoice, and `saleLineRows` stores null for any other sale.
+    // On a corrective invoice's line, the line it reverses or adjusts: the corrected invoice's, or
+    // one an earlier correction added. Null on an ordinary sale's line, and on a partial
+    // correction's line that names none. The key accepts any `sale_lines` row: `recordCorrection`
+    // refuses any other line, and `saleLineRows` stores null for any other sale.
     correctsLineId: id("corrects_line_id"),
     // Marks a line about an advance; every `deduction` line, and no other, names that advance's sale
     // in `deducts_sale_id`.

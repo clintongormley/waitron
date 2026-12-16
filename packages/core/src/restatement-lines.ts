@@ -23,8 +23,7 @@ export interface SaleRows {
  * discount only between nothing and that price. A deduction line (a gross below zero) is taken
  * nothing or exactly all, reversed whole. False when `change` takes a line past one; earlier
  * versions already past a limit are refused with `sale.correction_history_unusable`. A row's gross
- * taken off a share is its `setMenuPart`; a row naming a line not on the invoice is left to
- * `sale.correction_line_not_on_invoice`.
+ * taken off a share is its `setMenuPart`; a row naming a line not on the invoice is not checked.
  */
 export function restatesWithinLines(
   invoice: { rows: readonly (Row & { id: string })[]; vatBreakdown: StoredSplit },

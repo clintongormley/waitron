@@ -167,11 +167,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   that closes by itself prints its correction even on a till whose profile may not print receipts
   (`apps/server/src/bill-reopen-close.ts`).
   Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a and 3f.
-- **A1950: goodwill on a bill that was reopened and had a dish added files no correction** (fiscal;
-  the owner lands it). The guest gets the money back, but no corrected receipt is filed and the
-  closed bill then shows that amount as still to pay. Core's reading of earlier corrections
-  (`packages/core/src/correction-history.ts`) refuses a row that is not on the first receipt. To fix
-  in a pull request of its own before the till offers Reopen (part 3-i-a of the
+- **A1950: cancelling a discounted dish on a bill reopened in place files its money at the wrong VAT
+  rates** (fiscal; the owner lands it). The total filed is right. Burger 16.50 at 10% and wine 22.00
+  at 21%, 0.50 off the burger, then the burger cancelled after a reopening: -6.57 is filed at 10% and
+  -9.43 at 21%, where -16.00 at 10% is right. `deleteDishes`
+  (`apps/server/src/working-order-removal.ts`) keeps the dish at price 0 with its menu price, so
+  `shareFreeItems` (`packages/menu/src/pricing.ts`) shares the bill's money over it as if it were
+  given free. To fix before the till offers Reopen (part 3-i-a of the
   [one refund window plan](superpowers/plans/2026-12-08-one-refund-window.md)).
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
@@ -1025,6 +1027,14 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
   [Detail](backlog/workforce.md#a588-a-solver-drafts-the-rota-as-a-paid-waitron-cloud-feature-owner-2026-10-22).
 
 ### Purchasing, recipes, stock and reports
+
+- **Top sellers still counts 3 when one of 3 dishes sold on one line is cancelled; the right answer is
+  2.** The money is right. A line's dishes come off the count only once all its money is back, for a
+  dish on the receipt and, since A1950, for one a reopening added. Pinned as the known fault by "KNOWN
+  FAULT: still counts 3 when one of 3 added in one row is cancelled" in
+  `packages/reporting/src/top-sellers.test.ts`. A dish on a receipt is also still counted as sold
+  when part of its money is given back, the receipt is then replaced, and the rest is given back on
+  the replacement; no test pins that one.
 
 - **Qualify the accountant workbook with a real accountant's import trial** before claiming
   support for a named accounting program. The period workbook is available from

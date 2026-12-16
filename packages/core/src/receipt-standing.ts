@@ -46,7 +46,8 @@ export interface ReceiptStanding {
    * unless a line with something left or a line taking an advance off stands at it, or a line at
    * 0.00 that refunds did not take to nothing does where `standsAs` filed a 0.00 group. */
   vatBreakdown: VatBreakdownLine[];
-  /** The lines with what is left of each, at their own line numbers. With `keepDeductions` a line
+  /** The lines with what is left of each, at their own line numbers, one an earlier correction added
+   * numbered on from the receipt's. With `keepDeductions` a line
    * taking an advance off that no corrective reversed is kept as filed and the lines sum to
    * `vatBreakdown` at each rate; without it that line is left out and the lines need not sum to
    * it. A line refunds took to nothing (a priced line, or a divided set menu's row whose dishes'
@@ -84,7 +85,7 @@ export async function receiptStandingOf(
   ).standing;
 }
 
-/** {@link receiptStandingOf}'s answer with the receipt's stored lines it was read from. `stored`,
+/** {@link receiptStandingOf}'s answer with the stored lines it was read from. `stored`,
  * when given, stands for what `readStored` would read of `standsAs` in this transaction. Without
  * `keepDeductions`, a line taking an advance off is left out and, unless a corrective reversed it,
  * what it took off is counted as taken from the meal's lines, as refunds read it. Without `keepGivenBack`, a line refunds took to

@@ -137,9 +137,10 @@ declare module "@waitron/shared" {
       breakdownGross: string;
     };
     /** Thrown by `recordCorrection` when the corrective line `lineNo` names, as the line it
-     * reverses or adjusts, `correctsLineId`, which is not a line of the invoice `saleId` being
-     * corrected; a whole credit of an invoice already holding corrections refuses such a line with
-     * `sale.correction_not_whole` instead. Refused before a number is allocated. */
+     * reverses or adjusts, `correctsLineId`, which is neither a line of the invoice `saleId` being
+     * corrected nor one an earlier correction of it added; a whole credit of an invoice already
+     * holding corrections refuses such a line with `sale.correction_not_whole` instead. Refused
+     * before a number is allocated. */
     "sale.correction_line_not_on_invoice": {
       saleId: string;
       lineNo: number;

@@ -25,8 +25,8 @@ function reaches(money: SQL, returned: SQL): SQL {
  *
  * Same predicates as the VAT roll-up (`issuedSalesClause`, `reversedSalesClause`); corrections
  * other than a replacement or the credit of a full invoice reissued by Change customer are NOT
- * excluded — their negative lines net the total down. A correction line naming no line nets its
- * own quantity down too. One naming an original line (one that corrects nothing) takes back that
+ * excluded — their negative lines net the total down. A correction line naming no line counts
+ * its own quantity, signed. One naming a line takes back that
  * line's quantity only if it is the correction, in issue order
  * (time, then invoice number), at which the line's corrections first add up to its money (gross
  * where the line stored one, else net); any other counts no dishes. The sum leaves out a
@@ -38,7 +38,8 @@ function reaches(money: SQL, returned: SQL): SQL {
  *
  * A divided takeaway set menu's dishes count at what they sold for: the net that goes with each
  * dish row's part of the set menu's price counts under the set menu it was divided from (a
- * corrective's, under the original sale's), shared by price when that sale has several.
+ * corrective's, under that of the sale holding the line it names), shared by price when that sale has
+ * several.
  *
  * Invalid inputs are a caller precondition and throw a plain `Error` before any query runs.
  */
@@ -83,7 +84,8 @@ export async function computeTopSellers(
         ${nodeClause}
     ),
     -- A dish row's part of a divided set menu's price, as net (rounded half away from zero), and
-    -- the sale whose set menu it was divided from: the original sale, for a corrective's row.
+    -- the sale whose set menu it was divided from: for a row naming a line, the sale
+    -- holding that line.
     moved as (
       select l.id, l.sign, l.sale_id, coalesce(o.sale_id, l.sale_id) as owner_sale,
         cast(round(1.0 * l.line_total * l.set_menu_part / l.line_gross) as integer) as net
@@ -133,7 +135,8 @@ export async function computeTopSellers(
             else coalesce(cl.line_gross, 0) end)
           from sales cs
           join sale_lines cl on cl.sale_id = cs.id
-          where cs.corrects_sale_id = il.sale_id and cl.corrects_line_id = il.id
+          where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = dt.corrects_sale_id)
+            and cl.corrects_line_id = il.id
             and (cs.issued_at, cs.invoice_number, cs.id, cl.line_no)
               < (ds.issued_at, ds.invoice_number, ds.id, l.line_no)
             and not exists (
@@ -144,6 +147,9 @@ export async function computeTopSellers(
       left join moved m on m.id = l.id and m.sign = l.sign
       left join sale_lines il on il.id = l.corrects_line_id
       left join sales ds on ds.id = l.sale_id
+      -- A replacement's corrections may name a line that a correction of the receipt it replaced
+      -- added.
+      left join sales dt on dt.id = ds.corrects_sale_id
     ),
     scoped as (
       select name, variant_name,

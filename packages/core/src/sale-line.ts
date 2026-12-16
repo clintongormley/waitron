@@ -54,10 +54,10 @@ export interface RecordSaleLine {
   listUnitPriceGross?: string | null;
   /** The line's reporting snapshot, recorded when it was added. */
   classification?: SaleLineClassification | null;
-  /** The original invoice line this corrective line reverses or adjusts. Only `recordCorrection`
-   * stores it (`recordSale` stores null), and it refuses one that is not a
-   * line of the invoice it corrects. On a whole-invoice credit every line must name one, a
-   * different one each, and be it reversed (same product, minus its quantity and line total), and
+  /** The line this corrective line reverses or adjusts. Only `recordCorrection` stores it
+   * (`recordSale` stores null), and it refuses one that is neither a line of the invoice it
+   * corrects nor one an earlier correction added. On a whole-invoice credit every line must name
+   * one, a different one each, and be it reversed (same product, minus its quantity and line total), and
    * every invoice line must be named; on a partial correction it is optional. */
   correctsLineId?: string | null;
   /** Marks a line about an advance; every `deduction` line, and no other, names that advance's sale

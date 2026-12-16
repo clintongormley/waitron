@@ -40,3 +40,30 @@ it("skips a line with nothing in it and a deduction that takes nothing off", () 
   ]);
   expect(deductionsTaken(meal, [{ rate: 1000, base: 0, gross: 0 }])).toEqual([]);
 });
+
+it("takes the deduction from what earlier corrections left of each line, its deductions' own rows apart", () => {
+  const meal = [line("a", 1000, 1818, 2000), line("b", 1000, 1818, 2000), line("c", 1000, 95, 105)];
+  const off = (correctsLineId: string | null, lineTotal: number, lineGross: number) => ({
+    correctsLineId,
+    lineTotal,
+    lineGross,
+  });
+  const deduction = [{ rate: 1000, base: -1727, gross: -1900 }];
+
+  expect(deductionsTaken(meal, deduction, [off("c", -95, -105), off("b", -909, -1000)])).toEqual([
+    { saleLineId: "b", rate: 1000, base: 1000, gross: 1000 },
+    { saleLineId: "a", rate: 1000, base: 727, gross: 900 },
+  ]);
+  expect(deductionsTaken(meal, deduction, [off("the deduction", 1727, 1900)])).toEqual(
+    deductionsTaken(meal, deduction, []),
+  );
+});
+
+it("takes no more than earlier corrections left of the meal, base and VAT", () => {
+  const meal = [line("a", 1000, 1818, 2000)];
+  const earlier = [{ correctsLineId: "a", lineTotal: -1364, lineGross: -1500 }];
+
+  expect(deductionsTaken(meal, [{ rate: 1000, base: -909, gross: -1000 }], earlier)).toEqual([
+    { saleLineId: "a", rate: 1000, base: 454, gross: 500 },
+  ]);
+});

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { billReopenings, sales } from "@waitron/db";
+import { billReopenings, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -67,7 +67,7 @@ useVenueDb({
 
 const venue = () => advanceVenue.venue;
 const { settledCardBill, tenderOf, discountDish, refund } = settledBillSteps(venue);
-const { giveBack, press, pressBody } = advanceBills(() => advanceVenue);
+const { advance, giveBack, payRest, press, pressBody, seated } = advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
@@ -111,14 +111,60 @@ const closedHowOf = (billId: string) =>
       .where(eq(billReopenings.workingOrderId, billId)),
   );
 
+/** The corrections of `saleId` as filed, oldest first: each one's total, its base and VAT by rate,
+ * and its lines' gross, each with the row it names, by name and by the receipt or the correction,
+ * counted from 1, that holds it. */
+function corrections(saleId: string) {
+  const { db } = venue();
+  const money = (cents: number) => (cents / 100).toFixed(2);
+  const filed = db.all<{ id: string; total: number; vat: string }>(
+    sql`select id, total, vat_breakdown as vat from sales
+      where corrects_sale_id = ${saleId} order by rowid`,
+  );
+  const holders = [saleId, ...filed.map(({ id }) => id)];
+  return filed.map(({ id, total, vat }) => ({
+    total: money(total),
+    vat: (JSON.parse(vat) as { rate: string; base: string; tax: string }[]).map(
+      ({ rate, base, tax }) => [rate, base, tax],
+    ),
+    lines: db
+      .all<{ name: string; gross: number; named: string | null; holder: string | null }>(
+        sql`select line.name, line.line_gross as gross, named.name as named,
+            named.sale_id as holder
+          from sale_lines line left join sale_lines named on named.id = line.corrects_line_id
+          where line.sale_id = ${id} order by line.line_no`,
+      )
+      .map(({ name, gross, named, holder }) => [
+        name,
+        money(gross),
+        named === null ? "adds" : `${named}, ${holders.indexOf(holder!) || "receipt"}`,
+      ]),
+  }));
+}
+
+const closedMoneyOf = async (billId: string) =>
+  (await inTx(venue(), (tx) => closedBillMoney(tx, [billId]))).get(billId);
+
+/** Cancels the last dish named `name` on the reopened bill, its charge with it. */
+async function cancelDish(billId: string, name: string) {
+  const dish = (await dishesOf(venue(), billId)).filter((row) => row.name === name).at(-1)!;
+  ok(
+    await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, dish.lineNo, "1", {
+      reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, CANCEL_REASON)),
+    }),
+  );
+}
+
 /** Adds one €6.50 Flan to the bill and sends it, through the till's routes. */
-async function sendFlan(partyId: string, billId: string) {
+const sendFlan = (partyId: string, billId: string) => sendDish(partyId, billId, flan);
+
+async function sendDish(partyId: string, billId: string, menuItemId: string) {
   const saved = await send(venue().app, venue().cookie, "PUT", `/api/parties/${partyId}/drafts`, {
     billId,
     draftId: null,
     revision: 0,
     expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
-    lines: [{ menuItemId: flan, quantity: "1" }],
+    lines: [{ menuItemId, quantity: "1" }],
   });
   ok(saved);
   const draft = saved.json.draft as { id: string; revision: number; lines: { id: string }[] };
@@ -178,6 +224,201 @@ describe("closing a bill reopened after a goodwill refund", () => {
         order by rowid desc limit 1`,
     );
     expect(restated).toEqual({ total: 2650 });
+  });
+});
+
+/** A €30.00 card bill, settled, then reopened for a €6.50 Flan paid in cash, which closed it. */
+async function closedWithFlanAdded() {
+  const bill = await settledCardBill();
+  const saleId = await ownSale(bill.tabId);
+  ok(await reopenInPlace(venue(), bill.tabId));
+  await sendFlan(bill.partyId, bill.tabId);
+  await takeContribution(venue(), bill.tabId, "6.50", { method: "cash" });
+  expect(await statusOf(venue(), bill.tabId)).toBe("settled");
+  expect(await correctionTotals(saleId)).toEqual(["6.50"]);
+  return { ...bill, saleId };
+}
+
+const FLAN_ADDED = {
+  total: "6.50",
+  vat: [["10.00", "5.91", "0.59"]],
+  lines: [["Flan", "6.50", "adds"]],
+};
+
+describe("goodwill on a bill closed again after a reopening added a dish", () => {
+  it("files the €10.00 given back, so the bill owes nothing", async () => {
+    const { tabId, cardId, saleId } = await closedWithFlanAdded();
+
+    await giveBack(saleId, "10.00", (await tenderOf(cardId)).id);
+
+    expect(corrections(saleId)).toEqual([
+      FLAN_ADDED,
+      {
+        total: "-10.00",
+        vat: [["10.00", "-9.09", "-0.91"]],
+        lines: [
+          ["Octopus", "-5.48", "Octopus, receipt"],
+          ["Croquettes", "-2.74", "Croquettes, receipt"],
+          ["Flan", "-1.78", "Flan, 1"],
+        ],
+      },
+    ]);
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 2650, owed: 0 });
+  });
+
+  it("files the added dish cancelled on a second reopening against the row that added it, €6.50 due to the guest", async () => {
+    const { tabId, saleId } = await closedWithFlanAdded();
+    ok(await reopenInPlace(venue(), tabId));
+    await cancelDish(tabId, "Flan");
+
+    ok(await close(tabId, "print"));
+
+    expect(corrections(saleId)).toEqual([
+      FLAN_ADDED,
+      {
+        total: "-6.50",
+        vat: [["10.00", "-5.91", "-0.59"]],
+        lines: [["Flan", "-6.50", "Flan, 1"]],
+      },
+    ]);
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3650, owed: -650 });
+  });
+
+  it("files €2.00 off the added dish on a later reopening, and goodwill again over what is left", async () => {
+    const { tabId, cardId, saleId } = await closedWithFlanAdded();
+    await giveBack(saleId, "10.00", (await tenderOf(cardId)).id);
+    ok(await reopenInPlace(venue(), tabId));
+    ok(await discountDish(tabId, "Flan", "2.00"));
+    ok(await close(tabId, "print"));
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 2650, owed: -200 });
+
+    await giveBack(saleId, "3.00", (await tenderOf(cardId)).id);
+
+    expect(corrections(saleId).slice(2)).toEqual([
+      {
+        total: "-2.00",
+        vat: [["10.00", "-1.82", "-0.18"]],
+        lines: [["Flan", "-2.00", "Flan, 1"]],
+      },
+      {
+        total: "-3.00",
+        vat: [["10.00", "-2.73", "-0.27"]],
+        lines: [
+          ["Octopus", "-1.64", "Octopus, receipt"],
+          ["Croquettes", "-0.82", "Croquettes, receipt"],
+          ["Flan", "-0.54", "Flan, 1"],
+        ],
+      },
+    ]);
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 2350, owed: -200 });
+  });
+});
+
+describe("goodwill on a bill reopened after its receipt took an advance off", () => {
+  /** Three €20.00 Salad bowls and a €1.05 Bread roll, €19.00 of it paid in advance on a receipt of
+   * its own and the rest in cash. */
+  async function paidWithAdvance() {
+    const tabId = await seated("Salad bowl", "Salad bowl", "Salad bowl", "Bread roll");
+    await advance(tabId, "19.00");
+    await payRest(tabId, "42.05");
+    return { tabId, saleId: await ownSale(tabId) };
+  }
+
+  /** {@link paidWithAdvance}, then reopened for a €5.00 Small plate paid in cash, which closed it. */
+  async function closedWithPlateAdded() {
+    const bill = await paidWithAdvance();
+    ok(await reopenInPlace(venue(), bill.tabId));
+    const [party] = await inTx(venue(), (tx) =>
+      tx
+        .select({ id: workingOrders.partyId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, bill.tabId)),
+    );
+    await sendDish(party!.id!, bill.tabId, advanceVenue.offerFor("Small plate"));
+    await takeContribution(venue(), bill.tabId, "5.00", { method: "cash" });
+    expect(await statusOf(venue(), bill.tabId)).toBe("settled");
+    return bill;
+  }
+
+  const PLATE_ADDED = {
+    total: "5.00",
+    vat: [["10.00", "4.55", "0.45"]],
+    lines: [["Small plate", "5.00", "adds"]],
+  };
+
+  it("files goodwill over the salads after the roll was cancelled", async () => {
+    const { tabId, saleId } = await paidWithAdvance();
+    ok(await reopenInPlace(venue(), tabId));
+    await cancelDish(tabId, "Bread roll");
+    ok(await close(tabId, "print"));
+
+    await giveBack(saleId, "10.00");
+
+    expect(corrections(saleId)).toEqual([
+      {
+        total: "-1.05",
+        vat: [["10.00", "-0.95", "-0.10"]],
+        lines: [["Bread roll", "-1.05", "Bread roll, receipt"]],
+      },
+      {
+        total: "-10.00",
+        vat: [["10.00", "-9.10", "-0.90"]],
+        lines: [
+          ["Salad bowl", "-4.50", "Salad bowl, receipt"],
+          ["Salad bowl", "-4.50", "Salad bowl, receipt"],
+          ["Salad bowl", "-1.00", "Salad bowl, receipt"],
+        ],
+      },
+    ]);
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3205, owed: -105 });
+  });
+
+  it("files goodwill after a dish was added", async () => {
+    const { tabId, saleId } = await closedWithPlateAdded();
+
+    await giveBack(saleId, "10.00");
+
+    expect(corrections(saleId)).toEqual([
+      PLATE_ADDED,
+      {
+        total: "-10.00",
+        vat: [["10.00", "-9.09", "-0.91"]],
+        lines: [
+          ["Salad bowl", "-3.34", "Salad bowl, receipt"],
+          ["Salad bowl", "-3.33", "Salad bowl, receipt"],
+          ["Salad bowl", "-3.33", "Salad bowl, receipt"],
+        ],
+      },
+    ]);
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3705, owed: 0 });
+  });
+
+  it("files goodwill after a dish was added and then cancelled", async () => {
+    const { tabId, saleId } = await closedWithPlateAdded();
+    ok(await reopenInPlace(venue(), tabId));
+    await cancelDish(tabId, "Small plate");
+    ok(await close(tabId, "print"));
+
+    await giveBack(saleId, "10.00");
+
+    expect(corrections(saleId)).toEqual([
+      PLATE_ADDED,
+      {
+        total: "-5.00",
+        vat: [["10.00", "-4.55", "-0.45"]],
+        lines: [["Small plate", "-5.00", "Small plate, 1"]],
+      },
+      {
+        total: "-10.00",
+        vat: [["10.00", "-9.09", "-0.91"]],
+        lines: [
+          ["Salad bowl", "-3.98", "Salad bowl, receipt"],
+          ["Salad bowl", "-3.97", "Salad bowl, receipt"],
+          ["Salad bowl", "-2.05", "Salad bowl, receipt"],
+        ],
+      },
+    ]);
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3705, owed: -500 });
   });
 });
 
@@ -328,8 +569,6 @@ describe("a bill reopened after a refund that named a dish and left it on the bi
 describe("what a bill reopened after a refund owes", () => {
   const moneyOf = async (billId: string) =>
     (await inTx(venue(), (tx) => reopenedBillMoney(tx, [billId]))).get(billId);
-  const closedMoneyOf = async (billId: string) =>
-    (await inTx(venue(), (tx) => closedBillMoney(tx, [billId]))).get(billId);
   const balanceOf = (billId: string) =>
     inTx(venue(), (tx) => readBillBalance(tx, billId, { now: new Date() }));
   async function partyBillOf(partyId: string, billId: string) {

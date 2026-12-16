@@ -6,6 +6,7 @@ import { insertInChunks, allocateInvoiceNumber, saleLines, saleVoids, sales } fr
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
+  basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
   decimal,
@@ -46,6 +47,7 @@ import {
   correctionTargetFor,
   earlierCorrectionsOf,
   latestVersionOf,
+  rowsAddedBy,
   type EarlierCorrections,
 } from "./correction-target.js";
 import {
@@ -55,7 +57,7 @@ import {
   type Figures,
   type StoredSplit,
 } from "./restatement-figures.js";
-import { refuseMovedFigures, type StoredHistory } from "./correction-history.js";
+import { refuseMovedFigures, withAdded, type StoredHistory } from "./correction-history.js";
 import { restatesWithinLines } from "./restatement-lines.js";
 import {
   checkPartialCorrectionBreakdown,
@@ -86,7 +88,7 @@ export interface RecordCorrectionInput {
    * (`sale.series_wrong_purpose`); none is provisioned here. */
   seriesId: SeriesId;
   /** The earlier sale being corrected; the correction is filed against the invoice
-   * `correctionTargetFor` answers, whose lines `correctsLineId` then names. */
+   * `correctionTargetFor` answers. */
   correctsSaleId: SaleId;
   /**
    * The corrective invoice's own, already-signed total: negative for a reversal, which
@@ -120,7 +122,7 @@ export interface RecordCorrectionInput {
   keepDeductions?: true;
   /**
    * The exact VAT split of a partial correction, signed as filed, stored and filed in place of
-   * one derived from `lines`. Each line must then state its gross, and each that names an invoice
+   * one derived from `lines`. Each line must then state its gross, and each that names a
    * line names a different one, which it takes from; a line naming none adds a dish or takes money
    * off. Refused together with `wholeInvoice`.
    */
@@ -183,8 +185,9 @@ export interface RecordCorrectionInput {
  * derived breakdown's `sale.total_mismatch` refusal comes before all three; a whole-invoice
  * credit's refusals come after the gate and `sale.correction_exceeds_total`, because they read
  * what is on the invoice, and before the number, a line value the converters refuse (overflow,
- * or not a decimal) included. A line naming, as the line it reverses, one that is not on the
- * invoice being corrected is refused with `sale.correction_line_not_on_invoice` after all of those
+ * or not a decimal) included. A line naming, as the line it reverses, one neither on the
+ * invoice being corrected nor added by an earlier correction is refused with
+ * `sale.correction_line_not_on_invoice` after all of those
  * and before the number (on a whole credit of an invoice already holding corrections, with
  * `sale.correction_not_whole` instead); then a whole-invoice credit of an invoice nothing corrects yet whose
  * lines do not reverse it line for line is refused with `sale.correction_line_not_reversed`, also
@@ -195,8 +198,9 @@ export interface RecordCorrectionInput {
  * the number, with the same code when it disagrees with the invoice or the corrections already
  * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
- * or not; without `partialVatBreakdown` they may name the same one, and with it each that names one
- * names a different invoice line. A restatement whose earlier versions already take an invoice line past
+ * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
+ * correction added (`sale.correction_breakdown_invalid`), and with it each that names one names a
+ * different line. A restatement whose earlier versions already take an invoice line past
  * its price is refused with `sale.correction_history_unusable` after all of those and before the
  * number; then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
@@ -355,15 +359,16 @@ export async function recordCorrection(
   const wholeLineRows =
     input.wholeInvoice === true ? saleLineRows("", lines, { corrective: true }) : undefined;
 
-  // standingCredit's lines name the invoice's own lines.
+  const added = standing === null ? await rowsAddedBy(tx, earlier) : [];
+  // standingCredit's lines name the invoice's own lines or ones earlier corrections added.
   const onInvoice =
     standing === null &&
     (wholeLineRows !== undefined ||
       partial !== undefined ||
       lines.some((line) => line.correctsLineId != null))
       ? new Map(
-          (
-            await tx
+          [
+            ...(await tx
               .select({
                 id: saleLines.id,
                 quantity: saleLines.quantity,
@@ -377,8 +382,9 @@ export async function recordCorrection(
               })
               .from(saleLines)
               .where(eq(saleLines.saleId, correctsSaleId))
-              .orderBy(saleLines.lineNo)
-          ).map((row) => [row.id, row]),
+              .orderBy(saleLines.lineNo)),
+            ...added,
+          ].map((row) => [row.id, row]),
         )
       : undefined;
   if (onInvoice !== undefined) {
@@ -390,6 +396,10 @@ export async function recordCorrection(
           correctsLineId: line.correctsLineId,
         });
       }
+      // Only a checked split caps what is taken off a row an earlier correction added.
+      if (partial === undefined && added.some((row) => row.id === line.correctsLineId)) {
+        throw new AppError("sale.correction_breakdown_invalid", {});
+      }
     }
     if (wholeLineRows !== undefined) {
       assertReversesLineForLine(correctsSaleId, wholeLineRows, onInvoice);
@@ -398,17 +408,30 @@ export async function recordCorrection(
     }
   }
   if (partial !== undefined) {
+    const closesReopening = "reopeningId" in input.authz;
+    // As the preview reads them, the rows corrections added are the invoice's, not those corrections'.
+    // A close keeps them as theirs: counted as the invoice's, a close after others that took more VAT
+    // or base at a rate than it holds would be refused.
+    const charged = closesReopening ? [] : added;
+    const chargedIds = new Set(charged.map((row) => row.id));
     checkPartialCorrectionHistory(
       input.lines,
       partial,
       {
-        invoiceBreakdown: original.vatBreakdown,
+        invoiceBreakdown: withAdded(original.vatBreakdown, charged),
         // Read above whenever a split is supplied.
         invoiceLines: onInvoice!,
-        earlierBreakdowns: earlier.corrections.map((row) => row.vatBreakdown),
-        earlierLines: earlier.lines,
+        earlierBreakdowns: [
+          ...earlier.corrections.map((row) => row.vatBreakdown),
+          charged.map((row) => ({
+            rate: basisPointsToDecimal(row.vatRate),
+            base: centsToDecimal(-row.lineTotal),
+            tax: centsToDecimal(row.lineTotal - row.lineGross!),
+          })),
+        ],
+        earlierLines: earlier.lines.filter((line) => !chargedIds.has(line.id)),
       },
-      { closesReopening: "reopeningId" in input.authz },
+      { closesReopening },
     );
   }
 

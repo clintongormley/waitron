@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -22,6 +22,7 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import { clockAt, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { previewCorrectionAmounts } from "./correction-history.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale, type RecordSaleLine } from "./record-sale.js";
 
@@ -384,10 +385,10 @@ describe("what closing a reopened bill may file that no other correction may (A1
   }
 
   async function filedAsReopening(
-    bill: { billId: string; saleId: SaleId },
+    bill: { billId: string; saleId: SaleId; versionId?: SaleId },
     input: Omit<RecordCorrectionInput, "authz">,
   ) {
-    const reopeningId = await reopen(bill.billId, bill.saleId);
+    const reopeningId = await reopen(bill.billId, bill.versionId ?? bill.saleId);
     const filed = await withTransaction(suite.db, (tx) =>
       recordCorrection(tx, backend, { ...input, authz: { reopeningId } }),
     );
@@ -409,18 +410,21 @@ describe("what closing a reopened bill may file that no other correction may (A1
   }
 
   /** The same correction asked for by a manager signed in on a till, no reopening behind it. */
-  async function refusedFromTill(input: Omit<RecordCorrectionInput, "authz">) {
+  async function fileFromTill(input: Omit<RecordCorrectionInput, "authz">) {
     const till = (await seedDevice(suite.db, {})).deviceId;
     const session = await withTransaction(suite.db, (tx) =>
       loginWithPin(tx, { deviceId: till, personId: managerId, pin: "2468" }),
     );
     return withTransaction(suite.db, (tx) =>
       recordCorrection(tx, backend, { ...input, authz: { sessionId: session.id } }),
-    ).then(
+    );
+  }
+
+  const refusedFromTill = (input: Omit<RecordCorrectionInput, "authz">) =>
+    fileFromTill(input).then(
       () => undefined,
       (caught: unknown) => caught,
     );
-  }
 
   const INVALID = { code: "sale.correction_breakdown_invalid" };
 
@@ -501,6 +505,295 @@ describe("what closing a reopened bill may file that no other correction may (A1
       vatBreakdown: [{ rate: "10.00", base: "-1.26", tax: "-0.12" }],
       restatedTotal: 1242,
       restatedVatBreakdown: [{ rate: "10.00", base: "11.31", tax: "1.11" }],
+    });
+  });
+
+  const row = (lineNo: number, name: string, base: string, gross: string): RecordSaleLine => ({
+    lineNo,
+    name,
+    descriptions: { "es-ES": name },
+    quantity: "1",
+    unitPrice: gross.replace("-", ""),
+    vatRate: "10.00",
+    lineTotal: base,
+    lineGross: gross,
+  });
+
+  type Bill = Awaited<ReturnType<typeof sell>>;
+
+  /** Files `input` as the correction closing `bill`, reopened from the version `from`. */
+  async function closeWith(
+    bill: Bill,
+    from: SaleId,
+    input: Omit<RecordCorrectionInput, "authz">,
+  ): Promise<SaleId> {
+    const { id } = await filedAsReopening({ ...bill, versionId: from }, input);
+    await suite.db
+      .update(billReopenings)
+      .set({ closedAt: AT, closedBy: staffId, closedHow: "printed", correctiveSaleId: id })
+      .where(and(eq(billReopenings.workingOrderId, bill.billId), isNull(billReopenings.closedAt)));
+    await suite.db
+      .update(workingOrders)
+      .set({ status: "placed" })
+      .where(eq(workingOrders.id, bill.billId));
+    return brandSaleId(id);
+  }
+
+  /** Gives 10.00 back from a till as the preview shares it, answering what each line gave. */
+  async function tenBack(bill: Bill) {
+    const shown = await withTransaction(suite.db, (tx) =>
+      previewCorrectionAmounts(tx, backend, bill.saleId, seed.nodeId, {
+        gross: decimal("10.00"),
+      }),
+    );
+    const [{ base, tax }] = shown.vatBreakdown as [(typeof shown.vatBreakdown)[0]];
+    await fileFromTill({
+      ...draft(bill, [], [`-${base}`, `-${tax}`]),
+      lines: shown.lines,
+    });
+    return {
+      split: [base, tax],
+      taken: shown.lines.map((line) => [line.correctsLineId, line.lineGross]),
+    };
+  }
+
+  describe("goodwill once a reopening has taken a dish off a bill with an advance", () => {
+    /** Three Salads at 20.00 and a Roll at 1.05, less 19.00 paid on account: 42.05. */
+    async function saladsAndRoll() {
+      const advance = await sell(
+        [
+          {
+            ...row(1, "Payment on account", "17.27", "19.00"),
+            advanceRole: "payment_on_account",
+          },
+        ],
+        "19.00",
+        [["10.00", "17.27", "1.73"]],
+      );
+      return sell(
+        [
+          row(1, "Salad", "18.18", "20.00"),
+          row(2, "Salad", "18.18", "20.00"),
+          row(3, "Salad", "18.18", "20.00"),
+          row(4, "Roll", "0.95", "1.05"),
+          {
+            ...row(5, "Payment on account", "-17.27", "-19.00"),
+            unitPrice: "-19.00",
+            advanceRole: "deduction",
+            deductsSaleId: advance.saleId,
+          },
+        ],
+        "42.05",
+        [["10.00", "38.22", "3.83"]],
+      );
+    }
+
+    const rollOff: Taken[] = [[3, "Roll", "-0.95", "-1.05"]];
+
+    it("shares 10.00 over the three Salads once the Roll is off, the advance taken from the last", async () => {
+      const bill = await saladsAndRoll();
+      await closeWith(bill, bill.saleId, draft(bill, rollOff, ["-0.95", "-0.10"]));
+
+      expect(await tenBack(bill)).toEqual({
+        split: ["9.10", "0.90"],
+        taken: [
+          [bill.ids[0], "-4.50"],
+          [bill.ids[1], "-4.50"],
+          [bill.ids[2], "-1.00"],
+        ],
+      });
+    });
+
+    it("refuses from a till a cent more off the last Salad than the advance left of it", async () => {
+      const bill = await saladsAndRoll();
+      await closeWith(bill, bill.saleId, draft(bill, rollOff, ["-0.95", "-0.10"]));
+      const saladOff = (base: string, gross: string, tax: string) =>
+        draft(bill, [[2, "Salad", base, gross]], [base, tax]);
+
+      expect(await refusedFromTill(saladOff("-0.93", "-1.01", "-0.08"))).toMatchObject(INVALID);
+      await fileFromTill(saladOff("-0.92", "-1.00", "-0.08"));
+    });
+
+    it("shares 10.00 after a dish one reopening added is taken off by the next", async () => {
+      const bill = await saladsAndRoll();
+      const addition = await closeWith(bill, bill.saleId, {
+        ...draft(bill, [], ["4.55", "0.45"]),
+        lines: [row(1, "Small plate", "4.55", "5.00")],
+      });
+      const [plate] = await suite.db
+        .select({ id: saleLines.id })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, addition));
+      await closeWith(bill, addition, {
+        ...draft(bill, [], ["-4.55", "-0.45"]),
+        lines: [
+          { ...row(1, "Small plate", "-4.55", "-5.00"), quantity: "-1", correctsLineId: plate!.id },
+        ],
+      });
+
+      expect((await tenBack(bill)).taken).toEqual([
+        [bill.ids[0], "-3.98"],
+        [bill.ids[1], "-3.97"],
+        [bill.ids[2], "-2.05"],
+      ]);
+    });
+  });
+
+  describe("an ordinary correction after a reopening added a dish", () => {
+    const addedRow = async (addition: SaleId) =>
+      (
+        await suite.db
+          .select({ id: saleLines.id })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, addition))
+      )[0]!.id;
+
+    /** `bill` reopened to add `name` at `rate` for `base` and `gross`; `takeOff` drafts a correction
+     * naming the added row alone. */
+    async function withDish(
+      bill: Bill,
+      name: string,
+      rate: string,
+      [base, tax, gross]: [string, string, string],
+    ) {
+      const at = (line: RecordSaleLine, split: [string, string]) => ({
+        ...draft(bill, [], split),
+        lines: [{ ...line, vatRate: rate }],
+        partialVatBreakdown: [
+          { rate: decimal(rate), base: decimal(split[0]), tax: decimal(split[1]) },
+        ],
+      });
+      const addition = await closeWith(
+        bill,
+        bill.saleId,
+        at(row(1, name, base, gross), [base, tax]),
+      );
+      const id = await addedRow(addition);
+      const takeOff = (split: [string, string]) => {
+        const off = addDecimal(decimal(split[0]), decimal(split[1]));
+        return at({ ...row(1, name, split[0], off), quantity: "-1", correctsLineId: id }, split);
+      };
+      return { addition, id, takeOff };
+    }
+
+    const splitShown = async (bill: Bill, gross: string, lineIds: string[]) =>
+      (
+        await withTransaction(suite.db, (tx) =>
+          previewCorrectionAmounts(tx, backend, bill.saleId, seed.nodeId, {
+            gross: decimal(gross),
+            lineIds,
+          }),
+        )
+      ).vatBreakdown;
+
+    it("takes a €5.00 dish added at 10% back off as -4.55/-0.45, and refuses it as -5.00 of base and no VAT", async () => {
+      const bill = await sixRows();
+      const plate = await withDish(bill, "Small plate", "10.00", ["4.55", "0.45", "5.00"]);
+
+      expect(await refusedFromTill(plate.takeOff(["-5.00", "0.00"]))).toMatchObject(INVALID);
+      expect(await splitShown(bill, "5.00", [plate.id])).toEqual([
+        { rate: "10.00", base: "4.55", tax: "0.45" },
+      ]);
+      await fileFromTill(plate.takeOff(["-4.55", "-0.45"]));
+    });
+
+    it("takes €0.44 twice off a €2.42 coffee added at 21%, a rate the receipt had none of, and refuses the second all as VAT", async () => {
+      const bill = await sixRows();
+      const added = await withDish(bill, "Coffee", "21.00", ["2.00", "0.42", "2.42"]);
+      await fileFromTill(added.takeOff(["-0.36", "-0.08"]));
+
+      expect(await refusedFromTill(added.takeOff(["0.00", "-0.44"]))).toMatchObject(INVALID);
+      expect(await splitShown(bill, "0.44", [added.id])).toEqual([
+        { rate: "21.00", base: "0.37", tax: "0.07" },
+      ]);
+      await fileFromTill(added.takeOff(["-0.37", "-0.07"]));
+    });
+
+    it("shares 10.00 as shown after a second reopening lowered the added dish by 2.00", async () => {
+      const bill = await sixRows();
+      const plate = await withDish(bill, "Small plate", "10.00", ["4.55", "0.45", "5.00"]);
+      await closeWith(bill, plate.addition, plate.takeOff(["-1.82", "-0.18"]));
+
+      expect(await tenBack(bill)).toEqual({
+        split: ["9.09", "0.91"],
+        taken: ["-0.67", "-0.67", "-0.66", "-1.78", "-1.78", "-1.78", "-2.66"].map(
+          (gross, index) => [[...bill.ids, plate.id][index], gross],
+        ),
+      });
+    });
+
+    it("caps a line naming no row at what the rate charged, the added dish counted once, on a receipt stored with two groups there", async () => {
+      const bill = await sell(
+        [row(1, "Rice", "10.00", "11.00"), { ...row(2, "Wine", "4.55", "5.50"), vatRate: "21.00" }],
+        "16.50",
+        [
+          ["10.00", "6.00", "0.60"],
+          ["10.00", "4.00", "0.40"],
+          ["21.00", "4.55", "0.95"],
+        ],
+      );
+      await withDish(bill, "Small plate", "10.00", ["4.55", "0.45", "5.00"]);
+      const unnamed = (base: string, tax: string, gross: string) => ({
+        ...draft(bill, [], [base, tax]),
+        lines: [{ ...row(1, "Adjustment", base, gross), quantity: "-1" }],
+      });
+
+      expect(await refusedFromTill(unnamed("-14.55", "-1.46", "-16.01"))).toMatchObject(INVALID);
+      await fileFromTill(unnamed("-14.55", "-1.45", "-16.00"));
+    });
+
+    it("gives €3.00 and then the rest back where an advance covers 10% whole and a dish was added there, and refuses a cent moved from base to VAT", async () => {
+      const advance = await sell(
+        [
+          {
+            ...row(1, "Payment on account", "10.00", "11.00"),
+            advanceRole: "payment_on_account",
+          },
+        ],
+        "11.00",
+        [["10.00", "10.00", "1.00"]],
+      );
+      const bill = await sell(
+        [
+          row(1, "Rice", "10.00", "11.00"),
+          { ...row(2, "Wine", "4.55", "5.50"), vatRate: "21.00" },
+          {
+            ...row(3, "Payment on account", "-10.00", "-11.00"),
+            unitPrice: "-11.00",
+            advanceRole: "deduction",
+            deductsSaleId: advance.saleId,
+          },
+        ],
+        "5.50",
+        [
+          ["10.00", "0.00", "0.00"],
+          ["21.00", "4.55", "0.95"],
+        ],
+      );
+      await withDish(bill, "Small plate", "10.00", ["4.55", "0.45", "5.00"]);
+      const offRice = (split: [string, string], gross: string) =>
+        draft(bill, [[0, "Rice", split[0], gross]], split);
+
+      expect(await splitShown(bill, "3.00", [bill.ids[0]!])).toEqual([
+        { rate: "10.00", base: "2.73", tax: "0.27" },
+      ]);
+      expect(await refusedFromTill(offRice(["-2.72", "-0.28"], "-3.00"))).toMatchObject(INVALID);
+      await fileFromTill(offRice(["-2.73", "-0.27"], "-3.00"));
+      expect(await splitShown(bill, "2.00", [bill.ids[0]!])).toEqual([
+        { rate: "10.00", base: "1.82", tax: "0.18" },
+      ]);
+      await fileFromTill(offRice(["-1.82", "-0.18"], "-2.00"));
+    });
+
+    it("still closes a reopened bill whose splits at an added dish's rate are not the share-out's", async () => {
+      const bill = await sixRows();
+      const added = await withDish(bill, "Coffee", "21.00", ["2.00", "0.42", "2.42"]);
+      const allVat = added.takeOff(["0.00", "-0.44"]);
+      expect(await refusedFromTill(allVat)).toMatchObject(INVALID);
+
+      await closeWith(bill, added.addition, allVat);
+      // 21% has now given back €0.44 of VAT of the €0.42 the coffee carried.
+      await closeWith(bill, added.addition, added.takeOff(["-0.36", "-0.08"]));
     });
   });
 });
