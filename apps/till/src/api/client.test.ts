@@ -2111,6 +2111,25 @@ describe("TillApi", () => {
     expect(wholeBillSendUnanswered(error)).toBe(unanswered);
   });
 
+  it("starts a fresh payment after a lookup confirms the reader failed", async () => {
+    const fetchStub = wholeBillReplies("placed", "10.00", undefined, () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const api = new TillApi("", fetchStub);
+    const pay = () => api.pay({ id: "wo1", lines: [], expectedEdit: null, shownInvoice: null });
+    await expect(pay()).rejects.toThrow(TypeError);
+    const { submissionId } = postedBodies(fetchStub)[0];
+    fetchStub
+      .mockResolvedValueOnce(jsonResponse({ outcome: "failed", billId: "wo1" }))
+      .mockResolvedValueOnce(
+        jsonResponse({ status: "placed", payments: [{ submissionId, state: "failed" }] }),
+      );
+    expect(await pay()).toMatchObject({ outcome: "declined" });
+    await pay();
+    expect(fetchStub.mock.calls[5]![0]).toBe("/api/working-orders/wo1/payments");
+    expect(JSON.parse(fetchStub.mock.calls[5]![1].body).submissionId).not.toBe(submissionId);
+  });
+
   it("checks a lost reader request until the box finds it, then reads the settled ticket", async () => {
     const ticket = { invoiceNumber: "A/7" };
     const fetchStub = wholeBillReplies("placed", "10.00", undefined, () => {

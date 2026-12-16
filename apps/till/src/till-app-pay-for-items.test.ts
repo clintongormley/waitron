@@ -2108,7 +2108,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   it.each(["cash", "card"] as const)("Check again recovers %s Items", async (method) => {
     let party = 3;
     const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const checkBillReaderPayment = vi.fn().mockResolvedValue(undefined);
+    const lookup = deferred<void>();
+    const checkBillReaderPayment = vi.fn().mockReturnValueOnce(lookup.promise);
     const { el } = await mountApp({
       ...(method === "card" ? withReader("sumup_cloud") : {}),
       getTablesState: vi.fn(async () => [heldTable({ revision: party })]),
@@ -2127,6 +2128,15 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     } else {
       await type(el, "tendered", "50");
       await press(el, "[data-pay-continue]");
+    }
+    if (method === "card") {
+      try {
+        await expect.poll(() => checkBillReaderPayment.mock.calls.length).toBe(1);
+        await el.updateComplete;
+        expect(dialog(el)!.readerStop).toBeNull();
+      } finally {
+        lookup.resolve(undefined);
+      }
     }
     await expect
       .poll(() => formError(el) ?? "", { timeout: 10_000 })

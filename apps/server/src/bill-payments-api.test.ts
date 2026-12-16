@@ -5789,6 +5789,17 @@ describe("the ticket after a refund", () => {
 });
 
 describe("checking a card payment again", () => {
+  it("does not report cash as a reader charge", async () => {
+    const billId = await bill120();
+    const submissionId = randomUUID();
+    expect((await contribute(billId, "10.00", submissionId)).status).toBe(200);
+    const checked = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${submissionId}/check`,
+    );
+    expect(checked.json).toEqual({ outcome: "unknown" });
+  });
+
   it("keeps a missing submission unknown without starting a payment", async () => {
     const billId = await bill120();
     const result = await request(
