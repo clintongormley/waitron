@@ -191,7 +191,6 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   [Audit](backlog/self-service-refusals.md#fiscal-reply).
 
 - **A1089: fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open.
-  Keep the time zone refusal to what failed ([Refusal line](../DESIGN.md#refusal-line)).
   [Audit](backlog/self-service-refusals.md#fiscal-cases).
 
 - **A1089: fiscal integrity and validation alerts need evidence-preserving next steps.** Replace support-only guidance without editing records or treating every warning as a proven Waitron bug. A substantial missing recovery workflow requires an owner decision.
