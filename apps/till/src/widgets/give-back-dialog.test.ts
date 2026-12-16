@@ -2327,7 +2327,7 @@ describe("sending", () => {
       const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
       el.fullInvoice = true;
       await el.updateComplete;
-      expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
+      expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill or receipt.");
       expect(printerSaid(el)).toBe("");
     });
   });
@@ -2340,7 +2340,7 @@ describe("sending", () => {
     expect(outcomeText(el)).not.toContain("Find a bill");
     el.fullInvoice = true;
     await el.updateComplete;
-    expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
+    expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill or receipt.");
   });
 
   /** A card correction of €5.00 whose answer marks it a cancellation, with `corrective` filed. */
@@ -2371,7 +2371,7 @@ describe("sending", () => {
   it("names a full invoice's correction that cancels it a cancellation invoice, with its number", async () => {
     const el = await cancelled(sentCorrective(null));
     expect(outcomeText(el)).toContain("Cancellation invoice R/7");
-    expect(outcomeText(el)).toContain("Cancellation invoice: available in Find a bill.");
+    expect(outcomeText(el)).toContain("Cancellation invoice: available in Find a bill or receipt.");
     expect(outcomeText(el)).not.toContain(t("give_back.print_later_invoice"));
     expect(outcomeText(el)).not.toContain("Invoice correction R/7");
   });

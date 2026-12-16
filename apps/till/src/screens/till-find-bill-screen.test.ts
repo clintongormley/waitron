@@ -160,7 +160,7 @@ it("shows the Galician bill list and keeps staff names in the filter", async () 
   const { el } = await mount(answering([transactionRow()]), "gl-ES");
   await ready(el);
 
-  expect(topBar(el).heading).toBe("Busca unha conta");
+  expect(topBar(el).heading).toBe("Busca unha conta ou tícket");
   const staff = await openSheet(el, "staff");
   expect(rowLabel(staff.querySelector('[data-choice="any"]')!)).toBe("Calquera persoa");
   expect(rowLabel(staff.querySelector('[data-choice="staff-2"]')!)).toBe("Former worker");
