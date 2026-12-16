@@ -58,12 +58,6 @@ export const periodsListStyles = css`
     max-inline-size: calc(28 * var(--wt-space-5));
     color: var(--wt-color-text-muted);
   }
-  .empty {
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-lg);
-    background: var(--wt-color-surface);
-    padding-inline: var(--wt-space-4);
-  }
   .read-notice {
     margin-block-end: var(--wt-space-4);
   }

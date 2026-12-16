@@ -154,7 +154,10 @@ async function mount(state: string, theme: "light" | "dark", inWindow = false) {
   const done = {
     "load-failed": failed,
     "painted-in-failed": failed,
-    empty: () => screen.shadowRoot!.querySelector("[data-test=no-departments] .empty-read-message"),
+    empty: () =>
+      screen
+        .shadowRoot!.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector(".empty-read-message") ?? null,
   }[state];
   if (done) await expect.poll(done).not.toBeNull();
   else {

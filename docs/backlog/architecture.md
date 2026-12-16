@@ -24,7 +24,10 @@ library picker and filtered results, the Rota without active areas, Hours approv
 case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
 Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
 the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
-invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual and Email. Convert the remaining first reads and empty lists by area.
+invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual, Email and
+Periods, whose one panel speaks for its three reads. In an open period, Last orders still shows a
+red line alongside the panel when the box is unreachable. Part 3d moves that read to the shared panel.
+Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while
 its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one
@@ -47,7 +50,7 @@ need the shared failed-load panel, and the sign-in's session check keeps its own
 After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
 again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
 wherever Try again's handler returns the read. Retries that only send an event still drop focus to
-the page body: shared delete previews, Hours, attendance questions, attendance corrections, Hours
+the page body: Hours, attendance questions, attendance corrections, Hours
 approvals, the menu preview, the till's Hours, Clock in, device zones and the lock screen's kitchen
 read, and the reasons list when refunding a bill. So do Menus' publish-status table and the till
 account's clock, whose Try again does not hand back the read.

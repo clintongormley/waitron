@@ -838,7 +838,7 @@ const en = {
   "period.add_button": "Add period",
   "period.column.period": "Period",
   "period.load_error": "Periods could not be loaded.",
-  "period.painted_in_error": "Where periods are painted could not be loaded.",
+  "period.painted_in_error": "The seasons and special days of each period could not be loaded.",
   "period.customer_menu": "Customer menu",
   "period.menus": "Menus",
   "period.staff_menus_hint": "Menus only staff can order from",
@@ -1919,7 +1919,8 @@ const es: Record<keyof typeof en, string> = {
   "period.add_button": "Añadir periodo",
   "period.column.period": "Periodo",
   "period.load_error": "No se pudieron cargar los periodos.",
-  "period.painted_in_error": "No se pudo cargar dónde se pintan los periodos.",
+  "period.painted_in_error":
+    "No se pudieron cargar las temporadas y los días especiales de cada periodo.",
   "period.customer_menu": "Carta de clientes",
   "period.menus": "Cartas",
   "period.staff_menus_hint": "Cartas que solo puede pedir el personal",

@@ -851,7 +851,7 @@ it("recovers a failed first read and ignores reads that answer after removal", a
   expect(keys(grid)).toHaveLength(5);
 });
 
-it("shows one panel when where periods are painted cannot be read, and Try again reads it again", async () => {
+it("shows one panel when seasons and special days cannot be read, and Try again reads it again", async () => {
   let reads = 0;
   const el = await mount(
     answering(model, () => {
@@ -862,7 +862,7 @@ it("shows one panel when where periods are painted cannot be read, and Try again
   const grid = await loaded(el);
   await expect
     .poll(() => failedWords(el))
-    .toEqual(["Where periods are painted could not be loaded."]);
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
   expect(failedPanels(el)[0]!.getRootNode()).toBe(el.shadowRoot);
   expect(failedPanels(el)[0]!.closest("[data-test=read-error]")).not.toBeNull();
   expect(grid.readError).toBeUndefined();
@@ -964,7 +964,7 @@ async function pressTryAgain(el: PeriodsList) {
   await userEvent.keyboard("{Enter}");
 }
 const IN_TABLE = "table: Periods could not be loaded.";
-const PAINTED_IN_PAGE = "page: Where periods are painted could not be loaded.";
+const PAINTED_IN_PAGE = "page: The seasons and special days of each period could not be loaded.";
 const PLANS_IN_PAGE = "page: Floor plans could not be loaded.";
 
 it.each([false, true])(
@@ -993,7 +993,7 @@ it.each([false, true])(
     await settle("painted", false);
     await expect
       .poll(() => failedWords(el))
-      .toEqual(["Where periods are painted could not be loaded."]);
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
     await pressTryAgain(el);
     expect(keyboardAt(el)).toBe(PAINTED_IN_PAGE);
     await settle("periods", false);
@@ -1015,14 +1015,14 @@ it.each([false, true])(
   },
 );
 
-it("the keyboard follows Try again out of a table that goes because there are no departments", async () => {
+it("the keyboard follows Try again from the table to the page when there are no departments", async () => {
   const { el, settle } = await mountHeld(false, () => ({ ...model(), departments: [] }));
   await settle("painted", false);
   await settle("periods", false);
   await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
   await pressTryAgain(el);
   await settle("periods", true);
-  await expect.poll(() => table(el)).toBeNull();
+  await expect.poll(() => table(el)?.rows).toHaveLength(0);
   await expect.poll(() => keyboardAt(el)).toBe(PAINTED_IN_PAGE);
 });
 
@@ -1062,7 +1062,7 @@ it("a read that comes back while the keyboard's move waits for the table does no
   await settle("periods", true);
   await expect
     .poll(() => failedWords(el))
-    .toEqual(["Where periods are painted could not be loaded."]);
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
   expect(keyboardAt(el)).toBe("body");
   release();
   await expect.poll(() => keyboardAt(el)).toBe(PAINTED_IN_PAGE);
@@ -1129,7 +1129,7 @@ it.each([false, true])(
     await settle("periods", true);
     await expect
       .poll(() => failedWords(el))
-      .toEqual(["Where periods are painted could not be loaded."]);
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
     await settled();
     expect(keyboardAt(el)).toBe("body");
     await settle("painted", true);
@@ -1148,7 +1148,7 @@ it("on a period's page, the keyboard goes from Try again to that page's heading,
   await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   await expect
     .poll(() => failedWords(el))
-    .toEqual(["Where periods are painted could not be loaded."]);
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
   await pressTryAgain(el);
   await settle("painted", true);
   await expect.poll(() => keyboardAt(el)).toBe("h1");
@@ -1187,15 +1187,20 @@ it("with no departments, a failed periods read replaces the empty sentence with 
       return data;
     }),
   );
-  const sentence = () =>
-    el.shadowRoot!.querySelector("[data-test=no-departments] .empty-read-message");
+  const sentence = () => table(el)?.shadowRoot?.querySelector(".empty-read-message") ?? null;
   await expect
     .poll(() => sentence()?.textContent)
     .toBe("No departments yet. Add one in Departments and zones.");
   expect(failedWords(el)).toEqual([]);
+  const grid = table(el)!;
+  const toolbar = grid.shadowRoot!.querySelector("[part=toolbar]")!;
+  expect(toolbar.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(getComputedStyle(sentence()!.closest(".empty")!).borderTopStyle).toBe("solid");
   down = true;
   el.api.rereadWatches();
   await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(grid.shadowRoot);
+  expect(toolbar.isConnected).toBe(true);
   expect(sentence()).toBeNull();
   down = false;
   tryAgain(el).click();
@@ -1255,7 +1260,7 @@ it.each([1280, 390])(
     el.api.rereadWatches();
     await expect
       .poll(() => failedWords(el))
-      .toEqual(["Where periods are painted could not be loaded."]);
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
     await expect.poll(absences).toEqual([...forPeriods, ...link]);
     readThings();
 
@@ -1297,7 +1302,7 @@ it.each([1280, 390])(
     el.api.rereadWatches();
     await expect
       .poll(() => failedWords(el))
-      .toEqual(["Where periods are painted could not be loaded."]);
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
     await expect.poll(() => words() ?? "").not.toContain("No hours yet.");
     expect(deepActiveElement()).toBe(link);
     expect(setHours()).toBe(link);
@@ -1346,7 +1351,7 @@ it.each([
     el.api.rereadWatches();
     await expect
       .poll(() => failedWords(el))
-      .toEqual(["Where periods are painted could not be loaded."]);
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
     await expect.poll(() => box().innerText).not.toContain("No hours yet.");
     if (phone) expect(box().querySelector("[part=phone-hours]")).toBeNull();
     else expect(box().innerText.trim()).toBe("");
@@ -1362,33 +1367,13 @@ it("with no departments, another failed read shows its panel above the empty sen
       () => Promise.reject(new Error("down")),
     ),
   );
-  const sentence = () =>
-    el.shadowRoot!.querySelector("[data-test=no-departments] .empty-read-message");
+  const sentence = () => table(el)?.shadowRoot?.querySelector(".empty-read-message") ?? null;
   await expect.poll(sentence).not.toBeNull();
   await expect
     .poll(() => failedWords(el))
-    .toEqual(["Where periods are painted could not be loaded."]);
+    .toEqual(["The seasons and special days of each period could not be loaded."]);
   const panel = failedPanels(el)[0]!.getBoundingClientRect();
   expect(panel.bottom).toBeLessThanOrEqual(sentence()!.getBoundingClientRect().top);
-});
-
-it("frames the empty sentence as a list", async () => {
-  const data = model();
-  data.departments = [];
-  const el = await mount(answering(() => data));
-  const frame = () => el.shadowRoot!.querySelector("[data-test=no-departments]");
-  await expect.poll(frame).not.toBeNull();
-  expect(getComputedStyle(frame()!).borderTopStyle).toBe("solid");
-});
-
-it("explains a venue with no departments", async () => {
-  const data = model();
-  data.departments = [];
-  const el = await mount(answering(() => data));
-  await expect
-    .poll(() => el.shadowRoot!.textContent)
-    .toContain("No departments yet. Add one in Departments and zones.");
-  expect(table(el)).toBeNull();
 });
 
 it("Spanish: the heading, the add button, the column headings and the not-painted note", async () => {
@@ -1700,7 +1685,7 @@ it.each(["arrive", "fail"])(
     );
     await expect
       .poll(() => failedWords(el))
-      .toEqual(["Where periods are painted could not be loaded."]);
+      .toEqual(["The seasons and special days of each period could not be loaded."]);
     const grid = table(el)!;
     expect(grid.loading).toBe(true);
     await expect
@@ -1718,7 +1703,9 @@ it.each(["arrive", "fail"])(
       answer(model());
       await loaded(el);
       await grid.updateComplete;
-      expect(failedWords(el)).toEqual(["Where periods are painted could not be loaded."]);
+      expect(failedWords(el)).toEqual([
+        "The seasons and special days of each period could not be loaded.",
+      ]);
       panelAbove();
     } else {
       fail(new Error("down"));
