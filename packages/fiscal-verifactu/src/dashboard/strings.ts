@@ -323,7 +323,17 @@ const en = {
     "The box is waiting for its time to be confirmed. Confirm it on a till or on the Box status page, then send again.",
   "fiscal_filing.refused.clock_unusable":
     "The box's clock is wrong, so nothing was sent. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet; until then, or if the service is not running, set it on the Box status page, then send again.",
-  "fiscal_filing.refused.time_zone": "The venue's time zone is not ready, so nothing was sent.",
+  "fiscal_filing.refused.time_zone":
+    "The box could not check the venue's time zone. Nothing was sent.",
+  "fiscal_filing.refused.zone_missing": "The venue has no time zone set. Nothing was sent.",
+  "fiscal_filing.refused.zone_invalid":
+    "The box cannot recognise the venue's saved time zone. Nothing was sent.",
+  "fiscal_filing.refused.zone_restart":
+    "The box needs to restart to use the saved time zone. Nothing was sent.",
+  "fiscal_filing.refused.zone_unchecked":
+    "The box has not checked the venue's time zone yet. Nothing was sent.",
+  "fiscal_filing.refused.zone_box": "This box has no registration at the venue. Nothing was sent.",
+  "fiscal_filing.refused.set_zone": "Set time zone",
   "fiscal_filing.refused.not_main":
     "This box no longer files the venue's invoices. Open this page on the box that does.",
   "fiscal_filing.refused.changed":
@@ -748,7 +758,18 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.clock_unusable":
     "La hora del servidor es incorrecta, así que no se ha enviado nada. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet; mientras tanto, o si el servicio no funciona, ponla en hora en Estado del servidor y envía de nuevo.",
   "fiscal_filing.refused.time_zone":
-    "La zona horaria del local no está lista, así que no se ha enviado nada.",
+    "El servidor no ha podido comprobar la zona horaria del local. No se ha enviado nada.",
+  "fiscal_filing.refused.zone_missing":
+    "El local no tiene una zona horaria definida. No se ha enviado nada.",
+  "fiscal_filing.refused.zone_invalid":
+    "El servidor no reconoce la zona horaria guardada para el local. No se ha enviado nada.",
+  "fiscal_filing.refused.zone_restart":
+    "El servidor necesita reiniciarse para usar la zona horaria guardada. No se ha enviado nada.",
+  "fiscal_filing.refused.zone_unchecked":
+    "El servidor aún no ha comprobado la zona horaria del local. No se ha enviado nada.",
+  "fiscal_filing.refused.zone_box":
+    "Este servidor no está registrado en el local. No se ha enviado nada.",
+  "fiscal_filing.refused.set_zone": "Definir zona horaria",
   "fiscal_filing.refused.not_main":
     "Este servidor ya no presenta las facturas del local. Abre esta página en el servidor que las presenta.",
   "fiscal_filing.refused.changed":

@@ -34,7 +34,7 @@ export const REFUSAL_WORDS: Record<RemedyRefusal, AeatCertificateKey> = {
   "chain.append_contention": "fiscal_filing.refused.try_again",
   "sif.not_registered": "fiscal_filing.refused.setup",
   "venue.time_zone_invalid": "fiscal_filing.refused.time_zone",
-  "venue.time_zone_target_invalid": "fiscal_filing.refused.time_zone",
+  "venue.time_zone_target_invalid": "fiscal_filing.refused.zone_box",
   "fiscal.operation_date_invalid": "fiscal_filing.refused.operation_date",
   "sale.replacement_not_first": "fiscal_filing.refused.replacement_not_first",
   "bill.reopened": "fiscal_filing.refused.bill_reopened",
@@ -46,6 +46,12 @@ export const REFUSAL_WORDS: Record<RemedyRefusal, AeatCertificateKey> = {
   "sale.correction_breakdown_invalid": "fiscal_filing.refused.correction_breakdown",
 };
 
-export function refusalKey(code: string): AeatCertificateKey | undefined {
+export function refusalKey(code: string, reason?: unknown): AeatCertificateKey | undefined {
+  if (code === "venue.time_zone_not_ready" || code === "venue.time_zone_invalid") {
+    if (reason === "missing") return "fiscal_filing.refused.zone_missing";
+    if (reason === "invalid") return "fiscal_filing.refused.zone_invalid";
+    if (reason === "restart_required") return "fiscal_filing.refused.zone_restart";
+    if (reason === "unchecked") return "fiscal_filing.refused.zone_unchecked";
+  }
   return Object.hasOwn(REFUSAL_WORDS, code) ? REFUSAL_WORDS[code as RemedyRefusal] : undefined;
 }
