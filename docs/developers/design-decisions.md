@@ -185,7 +185,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 ## The floor map's Key (till)
 
-- **Owner decision:** 1 Dec 2026, "looks good" and "should we call them borders instead of marks?" (`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026, "we're missing a key as to what the colours etc mean on each floor map screen". The row on All zones, the map's words, the panel beside the button and hiding under a notice: as built in #5688, none recorded from the owner.
+- **Owner decision:** 1 Dec 2026, "looks good" and "should we call them borders instead of marks?" (`docs/superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026, "we're missing a key as to what the colours etc mean on each floor map screen". The row on All zones, the map's words, the panel beside the button and hiding under "Can't reach the box": as built in #5688, none recorded from the owner. Staying visible during a refusal: the watcher, 16 Dec 2026 01:49 (`~/waitron-campaign-c/questions.md`, "WATCHER 2026-12-16 01:49"), built in #6181.
 
 ## Answering "Check the table" (till)
 
