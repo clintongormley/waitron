@@ -1079,10 +1079,10 @@ If a guest leaves without paying, or the guests leave before anything is served,
 open **⋮** and choose **Close without paying**. It lists the bill’s dishes in three
 groups, with totals: **Served** stays on the bill; **Sent** and **Held** come off. If any dish was served, the button records what the served dishes
 still owe as unpaid; any amount already paid is kept. If nothing was served, the button cancels the bill, or
-reads **Cancel and refund** when payments were taken. On a bill with a receipt, **Cancel and refund**
+reads **Cancel and refund** when payments were taken. **Cancel and refund**
 cancels it and then opens the refund window, which gives back the payment's money and card tip together;
-with more than one payment, it opens the list of payments to refund. On a bill with no receipt yet,
-or one where a payment has its own receipt or invoice, **Cancel and refund** is unavailable while the bill holds payments, and the till says **This bill
+with more than one payment, it opens the list of payments to refund. If a payment has its own receipt
+or invoice, **Cancel and refund** is unavailable while the bill holds payments, and the till says **This bill
 holds payments.** Without **Void sales**, or **Issue corrective
 receipts and invoices** where a receipt or invoice has to be corrected, choose someone who
 has it and ask them to enter their PIN. With nothing sent yet, **Close without paying** takes the unsent dishes off

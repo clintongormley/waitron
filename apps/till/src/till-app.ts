@@ -7113,6 +7113,7 @@ export class TillApp extends LitElement {
       partyRequest: (...args) => app.#partyRequest(...args),
       payInvoiceFacts: (...args) => app.#payInvoiceFacts(...args),
       refreshBillDraft: (...args) => app.#tableDraftFlow.refresh(...args),
+      rereadBillDraftNow: () => app.#tableDraftFlow.rereadNow(),
       rereadAmounts: (...args: Parameters<TableBillActionsHost["rereadAmounts"]>) =>
         app.#tableReads.rereadAmounts(...args),
       resend: app.#box.resend.bind(app.#box),

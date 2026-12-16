@@ -962,8 +962,8 @@ declare module "@waitron/shared" {
      * single-payment routes, placing it and merging it with another bill are refused while it has
      * any pending or received bill payment, even one given back in full; abandoning it and finishing its table are refused while it still holds money,
      * except by Reopen bill, which moves the money to the reopened bill. Close without paying's
-     * cancel refuses a bill holding a payment on account, or holding any money before it has a
-     * receipt.
+     * cancel refuses a bill holding a payment on account, or a placed bill with no receipt that
+     * holds any money.
      */
     "bill.payments_received": { workingOrderId: string };
     /** The bill has been presented (placed), so it takes no new order. */
@@ -1144,8 +1144,8 @@ declare module "@waitron/shared" {
     };
     // The four `booking.*` codes are declared in @waitron/bookings/src/errors.ts.
     /**
-     * A tab verb found the order it was asked to modify is not open, or is absent; or, for a verb
-     * on a party's bills, is an open order of no party: a counter order.
+     * A tab verb found the order it was asked to modify is not open, is cancelled, or is absent;
+     * or, for a verb on a party's bills, is an open order of no party: a counter order.
      */
     "tab.not_open": { tabId: string };
     "tab.cancel_context_changed": { context: CancellationContext };

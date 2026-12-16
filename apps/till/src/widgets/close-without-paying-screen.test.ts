@@ -337,17 +337,17 @@ describe("till-close-without-paying", () => {
     ["payments", { payments: [{ method: "card", amount: "20.00" }], paid: "20.00" }, "€20.00"],
     ["only a tip", { tips: "2.00" }, "€2.00"],
   ])(
-    "refuses up front to cancel a bill with no receipt holding %s, in red with Back",
+    "cancels and refunds a bill with no receipt holding %s, live with no red line",
     async (_, held, refund) => {
       const el = await mount({ view: cancelView({ ...held, unpaid: "-20.00" }) });
       const heard: string[] = [];
       el.addEventListener("confirm", () => heard.push("confirm"));
 
-      expect(refusalLine(el)).toBe("This bill holds payments.");
-      expect(footButtons(el).map(text)).toEqual(["Back", `Cancel and refund ${refund}`]);
-      expect(main(el).disabled).toBe(true);
+      expect(root(el).querySelector("[data-error]")).toBeNull();
+      expect(footButtons(el).map(text)).toEqual([`Cancel and refund ${refund}`]);
+      expect(main(el).disabled).toBe(false);
       main(el).click();
-      expect(heard).toEqual([]);
+      expect(heard).toEqual(["confirm"]);
     },
   );
 

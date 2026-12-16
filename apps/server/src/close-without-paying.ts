@@ -47,13 +47,7 @@ import { reasonNameIn, voidTargetOf } from "./adjustments-apply.js";
 import { approverOf } from "./approver-pin.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
-import {
-  readHeld,
-  refuseBillHoldingMoney,
-  stillOwedOf,
-  stillOwedOnIssuedBill,
-  tipsHeld,
-} from "./bill-payment-rows.js";
+import { readHeld, stillOwedOf, stillOwedOnIssuedBill, tipsHeld } from "./bill-payment-rows.js";
 import { latestHeldAcceptance } from "./bill-payment-settlement.js";
 import { cancelPermission } from "./cancel-credit.js";
 import {
@@ -530,7 +524,7 @@ async function workOutWithNoReceipt(
   cfg: DeviceRequestConfig,
   { workingOrderId: billId, status }: ClosingBill,
   operatorId: string,
-  { onAccount, paid }: Paid,
+  { onAccount, paid, tips }: Paid,
 ): Promise<Worked<CloseWithNoReceipt>> {
   const unserved = (await handedOver(tx, billId)) ? [] : await unservedDishes(tx, billId);
   const stays = status !== "open" && unserved.length > 0;
@@ -564,6 +558,7 @@ async function workOutWithNoReceipt(
   const total = stays ? 0 : decimalToCents(await storedOrderTotal(tx, billId));
   const unpaid = total - paid;
   const covered = ending === "unpaid" && paid > 0 && unpaid <= 0;
+  const refusesMoney = onAccount || (status === "placed" && paid + tips > 0);
   const left =
     ending === "cancel"
       ? { dishes: [], stored: [], served: [] }
@@ -589,7 +584,7 @@ async function workOutWithNoReceipt(
       unpaid: centsToDecimal(unpaid),
       correctedReceiptPrints: false,
       refusal:
-        ending === "cancel" && onAccount
+        ending === "cancel" && refusesMoney
           ? { code: "bill.payments_received" }
           : covered
             ? { code: "bill.served_dishes_paid" }
@@ -787,8 +782,6 @@ export async function closeWithoutPaying(
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
       refuseStaleRevision(billId, prepared, req);
       if (cancels) {
-        if (prepared.saleId === null && bill.status === "placed")
-          await refuseBillHoldingMoney(tx, [billId]);
         await refusePendingItemsPayment(tx, [billId]);
         approvedBy = await approved(prepared.rights[0]!);
       }

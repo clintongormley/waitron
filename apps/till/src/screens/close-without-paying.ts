@@ -55,6 +55,7 @@ export interface CloseWithoutPayingHost {
   loadPartyBills(): Promise<unknown>;
   retakePartyFromFloor(): Promise<boolean>;
   refreshBillDraft(): Promise<void>;
+  rereadBillDraftNow(): Promise<void>;
   sayDone(words: string): void;
   /** Opens the refund window for a cancelled bill's money, answering the id of the payment window
    * it opened through, if any. */
@@ -111,10 +112,9 @@ export function closeRequest({
   };
 }
 
-/** A cancel of a bill with a receipt that leaves its guests' money, tips included, to be given back. */
+/** A cancel that leaves its guests' money, tips included, to be given back. */
 const holdsMoney = (view: CloseWithoutPayingView | null): view is CloseWithoutPayingView =>
   view?.ending === "cancel" &&
-  view.receipt !== null &&
   (compareDecimal(decimal(view.paid), decimal("0")) > 0 ||
     compareDecimal(decimal(view.tips), decimal("0")) > 0);
 
@@ -355,8 +355,10 @@ export class CloseWithoutPaying {
     if (state === "closed") await this.host.onTableClosed(closing.partyId, visit, sent);
     else if (!this.host.hasLeftParty(closing.partyId, sent)) {
       await this.host.rereadAmounts(closing.billId, visit);
-      if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId)
+      if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId) {
+        void this.host.rereadBillDraftNow();
         await this.#refund(closing.view.paid, { surface: "table", billId: closing.billId, visit });
+      }
     }
   }
 

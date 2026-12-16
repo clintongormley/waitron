@@ -431,6 +431,12 @@ export class TillTableDraft {
     }
   }
 
+  /** Replaces a read already out, which may have been answered before the caller's change. A bill's
+   * first read is left to answer: replaced, it would say the dishes could not be read. */
+  async rereadNow(): Promise<void> {
+    if (this.#draftReady) await this.#draftSync?.load({ waitLimitMs: this.floorLimitMs });
+  }
+
   drop(): void {
     clearTimeout(this.#billDraftTimer);
     this.#draftSync?.drop();

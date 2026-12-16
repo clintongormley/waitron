@@ -337,6 +337,16 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
     await expectEndedUnsold(bill, before);
   });
 
+  it("says it is cancelled in its balance while it waits, not once it has ended", async () => {
+    const { bill, ids } = await unprinted({ amount: "5.00" });
+    const balance = () => getBillBalance(venue, bill.tabId, { now: new Date() });
+    expect(await balance()).toMatchObject({ status: "open", cancelled: true });
+    await giveBack(bill, ids[0]!, { applied: "5.00", overpaid: true });
+    const ended = await balance();
+    expect(ended.status).toBe("abandoned");
+    expect(ended).not.toHaveProperty("cancelled");
+  });
+
   it("waits for a card's tip left behind, then ends when it goes back alone", async () => {
     const tipped = { amount: "5.00", tip: "1.00", method: "manual" } as const;
     const { bill, ids, before } = await unprinted(tipped);

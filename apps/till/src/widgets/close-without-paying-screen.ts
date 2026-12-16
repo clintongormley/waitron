@@ -57,16 +57,6 @@ function unmatched(dishes: CloseDish[], earlier: CloseDish[]): boolean[] {
 const refundOf = (view: CloseWithoutPayingView) =>
   toScale(addDecimal(decimal(view.paid), decimal(view.tips)), MONEY_SCALE);
 
-/** The box's refusal, or the till's own: it offers no cancel of a bill with no receipt that holds
- * money. */
-function viewRefusal(view: CloseWithoutPayingView | null): string | null {
-  if (view === null) return null;
-  if (view.refusal !== null) return view.refusal.code;
-  return view.ending === "cancel" && view.receipt === null && isAboveZero(refundOf(view))
-    ? "bill.payments_received"
-    : null;
-}
-
 /** The bold last total: Unpaid, or Refund on a cancel holding money; none on a cancel holding none. */
 function bottomLine(view: CloseWithoutPayingView): { label: StringKey; amount: string } | null {
   if (view.ending === "unpaid")
@@ -274,7 +264,7 @@ export class TillCloseWithoutPaying extends LitElement {
   }
 
   #confirm(): void {
-    if (this.busy || viewRefusal(this.view) !== null) return;
+    if (this.busy || this.view?.refusal != null) return;
     this.#emit("confirm");
   }
 
@@ -396,7 +386,7 @@ export class TillCloseWithoutPaying extends LitElement {
   }
 
   #foot(view: CloseWithoutPayingView | null): TemplateResult {
-    const code = this.refusal ?? viewRefusal(view);
+    const code = this.refusal ?? view?.refusal?.code ?? null;
     const said = this.#refusalText(code);
     const withBack = said !== "";
     return html`<wt-foot-button-bar slot="footer" layout=${withBack ? "row" : nothing}>
@@ -428,7 +418,7 @@ export class TillCloseWithoutPaying extends LitElement {
               variant=${view.ending === "cancel" ? "danger" : "primary"}
               data-close-confirm
               .loading=${this.busy}
-              .disabled=${this.busy || viewRefusal(view) !== null}
+              .disabled=${this.busy || view?.refusal != null}
               @click=${() => this.#confirm()}
               >${this.#mainLabel(view)}</wt-button
             >`
