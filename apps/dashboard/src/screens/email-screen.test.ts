@@ -970,6 +970,9 @@ describe("email-screen failed loads", () => {
       if (error === UNREACHABLE) vi.mocked(client.getEmailInbox).mockRejectedValue(error);
       liveData.refresh();
       await vi.waitFor(() => {
+        expect(vi.mocked(client.getEmailFailures).mock.settledResults.at(-1)?.type).toBe(
+          "rejected",
+        );
         expect(panelWords(el, panel)).toBeTruthy();
         expect(panels(el)).toHaveLength(1);
       });
