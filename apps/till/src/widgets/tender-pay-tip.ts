@@ -11,6 +11,7 @@ import { amountEntry } from "./till-amount-entry.js";
  */
 /** The tip runs to the screen's edges, so its error starts where its label does. */
 export const tipEntryStyles = css`
+  .tip-input::after,
   .tip-input::part(error) {
     padding-inline: var(--wt-space-3);
   }
@@ -30,6 +31,7 @@ export function tipEntry(
     className: "tip-input",
     label: t("card.tip"),
     value,
+    reserveError: t("bill_pay.tip_invalid"),
     error: invalid ? t("bill_pay.tip_invalid") : "",
     disabled,
     change,

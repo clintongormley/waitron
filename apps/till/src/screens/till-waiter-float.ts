@@ -25,6 +25,7 @@ import { clockTime, countText, currentLocale, named, t } from "../i18n/t.js";
 import {
   NARROW_LANDSCAPE_PHONE,
   SMALL_LANDSCAPE_PHONE,
+  AmountFeedback,
   amountEntry,
   centeredAmountColumnStyles,
   centeredAmountEntryStyles,
@@ -179,6 +180,7 @@ export class TillWaiterFloat extends LitElement {
   @property() operatorName = "";
   @state() private stage: "withdraw" | "start" | "count" | "review" | "recount" | "finished" =
     "withdraw";
+  readonly #feedback = new AmountFeedback(this);
   @state() private input = "";
   @state() private quick?: string;
   @state() private saved?: SavedWaiterFloatCount;
@@ -191,6 +193,7 @@ export class TillWaiterFloat extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("intent")) {
+      this.#feedback.reset();
       if (this.intent.mode === "settle") this.stage = "start";
       else this.#choose("100");
     }
@@ -228,6 +231,7 @@ export class TillWaiterFloat extends LitElement {
   }
 
   async #stage(stage: typeof this.stage) {
+    this.#feedback.reset();
     this.stage = stage;
     this.input = "";
     this.error = "";
@@ -244,7 +248,7 @@ export class TillWaiterFloat extends LitElement {
     const entered = this.#entered();
     const { stage, printerId, intent } = this;
     if ((stage === "withdraw" || stage === "count" || stage === "recount") && entered === null)
-      return;
+      return this.#feedback.refuse(this.renderRoot);
     this.error = "";
     this.switchOperator = false;
     this.busy = true;
@@ -308,6 +312,14 @@ export class TillWaiterFloat extends LitElement {
       : "";
   }
 
+  #amountError() {
+    return this.#feedback.error(
+      this.#entered() === null
+        ? t(this.stage === "withdraw" ? "drawer_entry.amount_error" : "drawer_close.amount")
+        : "",
+    );
+  }
+
   #entry(withdrawal: boolean) {
     const label = t(withdrawal ? "drawer_entry.amount" : "waiter_float.count_amount");
     const entry = amountEntry({
@@ -316,7 +328,7 @@ export class TillWaiterFloat extends LitElement {
       value: this.quick === undefined ? this.input : "",
       placeholder: this.quick ?? "0.00",
       placeholderChosen: this.quick !== undefined,
-      error: this.input !== "" && this.#entered() === null ? t("drawer_close.amount") : "",
+      error: this.#amountError(),
       compact: true,
       centered: true,
       disabled: this.busy,
@@ -449,7 +461,7 @@ export class TillWaiterFloat extends LitElement {
                 : "drawer_close.save_count",
         );
     const actionable =
-      stage === "start" || stage === "review" || stage === "finished" || entered !== null;
+      stage === "start" || stage === "review" || stage === "finished" || !this.#amountError();
     return html` <wt-dialog
       ${trackDialog()}
       full-screen
@@ -490,7 +502,7 @@ export class TillWaiterFloat extends LitElement {
           ${this.switchOperator ? html`<wt-button variant="secondary" @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}>${t("action.logout")}</wt-button>` : nothing}
           <wt-button
             data-float-save
-            variant=${actionable || this.busy ? "primary" : "secondary"}
+            variant="primary"
             .disabled=${!actionable || this.busy}
             .loading=${this.busy}
             @click=${() => void this.#save()}

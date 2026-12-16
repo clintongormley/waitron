@@ -1,7 +1,8 @@
+import "../screens/till-drawer-cash.js";
 import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage, tokenColour } from "./test-helpers.js";
 import {
   amountEntry,
@@ -510,4 +511,50 @@ it("writes the field and the keypad's decimal mark in a given locale, and in the
   expect(await shown()).toEqual(["80.50", "."]);
   draw("");
   expect(await shown()).toEqual(["80.50", "."]);
+});
+
+async function zeroCash() {
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>("till-drawer-cash", {
+    api: {
+      saveDrawerEntry: async () => {
+        throw new Error("Unexpected save");
+      },
+    },
+    printerId: "bar",
+  });
+  const root = el.shadowRoot!;
+  await userEvent.click(root.querySelector("wt-choice-tile")!.shadowRoot!.querySelector("button")!);
+  const amount = root.querySelector("wt-price-input")!;
+  const input = amount.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(
+    root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "Change",
+  );
+  await userEvent.fill(input, "0");
+  return {
+    amount,
+    input,
+    save: root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-cash-action=save]")!,
+  };
+}
+it("keeps the first press available with no amount error", async () => {
+  const { amount, save } = await zeroCash();
+  expect(amount.error).toBe("");
+  expect(save.disabled).toBe(false);
+});
+it("focuses the invalid amount and blocks another press", async () => {
+  const { amount, input, save } = await zeroCash();
+  await userEvent.click(save);
+  expect(amount.error).toBe(t("drawer_entry.amount_error"));
+  expect(amount.shadowRoot!.activeElement).toBe(input);
+  expect(save.disabled).toBe(true);
+});
+it("allows a corrected amount", async () => {
+  const { input, amount, save } = await zeroCash();
+  expect(save.disabled).toBe(false);
+  await userEvent.click(save);
+  expect(save.disabled).toBe(true);
+  await userEvent.fill(input, "0.50");
+  expect(amount.error).toBe("");
+  expect(save.disabled).toBe(false);
 });

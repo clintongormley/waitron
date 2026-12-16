@@ -160,7 +160,7 @@ it("keeps the count blind until the keypad entry is saved and lets staff count a
     printerId: "bar",
     opensDrawer: true,
   });
-  await vi.waitFor(() => expect(action(el, "count")).toHaveProperty("disabled", true));
+  await vi.waitFor(() => expect(action(el, "count")).toHaveProperty("disabled", false));
   const pad = el.shadowRoot!.querySelector("till-numeric-pad");
   expect(pad).not.toBeNull();
   for (const key of "412.30") {
@@ -181,7 +181,7 @@ it("keeps the count blind until the keypad entry is saved and lets staff count a
   expect(words(el)).not.toMatch(/[-−]\u2060?€2\.70/);
   await press(el, "recount");
   expect(words(el)).not.toContain("€415.00");
-  expect(action(el, "count")).toHaveProperty("disabled", true);
+  expect(action(el, "count")).toHaveProperty("disabled", false);
   await userEvent.keyboard("417");
   await press(el, "count");
   await vi.waitFor(() => expect(words(el)).toMatch(/Over by\s*€2\.00/));
@@ -221,7 +221,9 @@ it("accepts zero counted and zero left and shows the saved close figures", async
   await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
   const left =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=amountLeft]")!;
-  expect(left.error).toBe("Enter an amount no greater than the cash available.");
+  expect(left.error).toBe("");
+  await press(el, "finish");
+  expect(left.error).toBe("The amount exceeds the cash available.");
   expect(left.shadowRoot?.querySelector('[part="currency"]')?.textContent).toBe("€");
   expect(action(el, "finish")).toHaveProperty("disabled", true);
   expect(requests.finishDrawerClose).not.toHaveBeenCalled();
@@ -537,12 +539,13 @@ it("refuses an amount with more than two decimal places without saving", async (
   });
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
   await fill(el, "counted", "4.567");
+  await press(el, "count");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
         'wt-price-input[name="counted"]',
       )?.error,
-    ).toBe("Enter a cash amount with up to two decimal places."),
+    ).toBe("The amount must be zero or more with up to two decimal places."),
   );
   expect(footerError(el)).toBeUndefined();
   expect((action(el, "count") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
@@ -739,9 +742,9 @@ it("types the amount left on the till keypad, replacing the last close's amount,
   expect(left.value).toBe("5.00");
   for (const name of ["5", "0"]) await key(name);
   expect(left.value).toBe("50");
-  await vi.waitFor(() =>
-    expect(left.error).toBe("Enter an amount no greater than the cash available."),
-  );
+  expect(left.error).toBe("");
+  await press(el, "finish");
+  await vi.waitFor(() => expect(left.error).toBe("The amount exceeds the cash available."));
   expect(footerError(el)).toBeUndefined();
   expect((action(el, "finish") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
   await userEvent.keyboard("{Enter}");
@@ -805,9 +808,9 @@ it("keeps the For the bank row while the amount left is refused, with a dash in 
   )!;
   expect(words(el)).toMatch(/For the bank\s*€37\.00/);
   await fill(el, "amountLeft", "50");
-  await vi.waitFor(() =>
-    expect(left.error).toBe("Enter an amount no greater than the cash available."),
-  );
+  expect(left.error).toBe("");
+  await press(el, "finish");
+  await vi.waitFor(() => expect(left.error).toBe("The amount exceeds the cash available."));
   expect(words(el)).toMatch(/For the bank\s*–/);
   await fill(el, "amountLeft", "");
   await el.updateComplete;

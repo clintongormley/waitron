@@ -2796,11 +2796,15 @@ describe("Counter card tip on the till keypad", () => {
     expect(sent).toEqual([{ tip: "2.5" }]);
   });
 
-  it("marks a tip it cannot use as it is typed, with Card disabled and nothing collected", async () => {
+  it("marks a tip it cannot use on press, with Card disabled and nothing collected", async () => {
     const el = await mountTip("stripe_on_device");
     const sent: unknown[] = [];
     el.addEventListener("collect-card", (event) => sent.push((event as CustomEvent).detail));
     await type(el, "1.234");
+    expect(query(el, ".pay-card")).toHaveProperty("disabled", false);
+    expect(query(el, ".tip-input")).toHaveProperty("error", "");
+    click(el, ".pay-card");
+    await el.updateComplete;
     expect((query(el, ".tip-input") as HTMLElement & { error: string }).error).toBe(
       t("bill_pay.tip_invalid"),
     );
@@ -2815,6 +2819,8 @@ describe("Counter card tip on the till keypad", () => {
     const bottom = () => query(el, ".form-message")?.textContent?.trim() ?? "";
     expect(bottom()).toBe("");
     await type(el, "1.234");
+    click(el, ".pay-card");
+    await el.updateComplete;
     expect((query(el, ".tip-input") as HTMLElement & { error: string }).error).toBe(
       t("bill_pay.tip_invalid"),
     );
@@ -2827,6 +2833,8 @@ describe("Counter card tip on the till keypad", () => {
   it("starts a refused tip's error at the label's inset, not at the field's edge", async () => {
     const el = await mountTip("stripe_on_device");
     await type(el, "1.234");
+    click(el, ".pay-card");
+    await el.updateComplete;
     const tip = query(el, ".tip-input") as HTMLElement & { updateComplete: Promise<unknown> };
     await tip.updateComplete;
     const label = tip.shadowRoot!.querySelector(".field-label")!.getBoundingClientRect();
@@ -2875,6 +2883,10 @@ describe("Counter card tip on the till keypad", () => {
     click(el, ".pay-card");
     await el.updateComplete;
     await type(el, "1.234");
+    expect(query(el, ".confirm")).toHaveProperty("disabled", false);
+    expect(query(el, ".tip-input")).toHaveProperty("error", "");
+    click(el, ".confirm");
+    await el.updateComplete;
     expect((query(el, ".tip-input") as HTMLElement & { error: string }).error).toBe(
       t("bill_pay.tip_invalid"),
     );
@@ -2888,6 +2900,8 @@ describe("Counter card tip on the till keypad", () => {
   it("does not ask to fix the tip once the payment window hides it", async () => {
     const el = await mountTip("stripe_on_device");
     await type(el, "1.234");
+    click(el, ".pay-card");
+    await el.updateComplete;
     expect((query(el, ".tip-input") as HTMLElement & { error: string }).error).toBe(
       t("bill_pay.tip_invalid"),
     );

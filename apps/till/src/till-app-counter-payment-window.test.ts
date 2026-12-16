@@ -3139,12 +3139,15 @@ it.each(["docked", "separate"])(
     await choosePayWay(el, "contribution");
     expect(amount()).not.toBeNull();
     expect(location.pathname).toBe(payPath.replace(/pay$/, "amount"));
+    expect(review()?.disabled).toBe(false);
+    await press(el, "[data-amount-continue]");
     expect(review()?.disabled).toBe(true);
     await userEvent.keyboard("{Escape}");
     await expect.poll(amount).toBeNull();
     expect(location.pathname).toBe(payPath);
 
     await choosePayWay(el, "contribution");
+    expect(review()?.disabled).toBe(false);
     await type(el, "amount", "10.25");
     expect(text(inDialog(el, "[data-amount-remainder] strong"))).toBe(money("24.75"));
     await press(el, "[data-amount-continue]");

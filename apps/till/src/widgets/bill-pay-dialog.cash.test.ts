@@ -2049,3 +2049,64 @@ describe("in a phone's font", () => {
     },
   );
 });
+
+it.each([
+  [390, 844],
+  [360, 640],
+  [844, 390],
+  [1024, 768],
+])("keeps the number keys still after a late decline at %i by %i", async (width, height) => {
+  await page.viewport(width, height);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount({
+    handheld: true,
+    takesReaderCard: true,
+    takesCash: true,
+    cardReader: "stripe_terminal",
+  });
+  const first = { change: null, paymentId: "p1", pending: "20.00" };
+  el.taken = first;
+  el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+  await el.updateComplete;
+  find(el, "[data-pay-next]")!.click();
+  await el.updateComplete;
+  await openAmount(el);
+  find(el, "till-numeric-pad")!.focus();
+  await userEvent.keyboard("12");
+  await el.updateComplete;
+  expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "12");
+  const top = () =>
+    find(el, "till-numeric-pad")!
+      .shadowRoot!.querySelector('[data-key="1"]')!
+      .getBoundingClientRect().top;
+  expect(find(el, "[data-pay-uncertain]")).not.toBeNull();
+  await new Promise(requestAnimationFrame);
+  const before = top();
+  el.taken = null;
+  el.notice = {
+    message: t("bill_pay.late_not_charged").replace("{amount}", money("20.00")),
+    tone: "error",
+  };
+  el.cardEnded(first, false);
+  el.balance = { ...el.balance!, reserved: "0.00", outstanding: "80.52" };
+  await el.updateComplete;
+  expect(find(el, "[data-pay-uncertain]")).toBeNull();
+  await new Promise(requestAnimationFrame);
+  expect(top()).toBe(before);
+  expect(find(el, "till-numeric-pad")!.matches(":focus-within")).toBe(true);
+  expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "12");
+});
+
+it("checks a blank contribution on Pay before advancing", async () => {
+  const el = await mount();
+  await openAmount(el);
+  const pay = find(el, "[data-amount-continue]")!;
+  expect(pay).toHaveProperty("disabled", false);
+  pay.click();
+  await el.updateComplete;
+  expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty(
+    "error",
+    t("bill_pay.amount_invalid"),
+  );
+  expect(pay).toHaveProperty("disabled", true);
+});

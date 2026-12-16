@@ -2,7 +2,19 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import { typedAmount, type PayChoice } from "../state/bill-payment.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
+import { AmountFeedback } from "./till-amount-entry.js";
 import { PEOPLE } from "./split-equally-pay.js";
+
+export class PayFeedback extends AmountFeedback {
+  editedTendered = false;
+
+  visible(errors: Map<Field, string>) {
+    if (!this.attempted)
+      for (const field of errors.keys())
+        if (field !== "tendered" || !this.editedTendered) errors.delete(field);
+    return errors;
+  }
+}
 
 /** What Pay's form holds, each amount as typed; `cardTip` is empty where no tip is taken. */
 export interface PayFieldValues {

@@ -41,6 +41,7 @@ export const catalanHoursAndDrawer = {
 
   "drawer_entry.title": "Entrada o sortida d’efectiu",
   "drawer_entry.direction": "Moviment d’efectiu",
+  "drawer_entry.direction_error": "Falta indicar si és una entrada o una sortida.",
   "drawer_entry.in": "Entrada",
   "drawer_entry.out": "Sortida",
   "drawer_entry.amount": "Import",
@@ -222,6 +223,7 @@ export const galicianHoursAndDrawer = {
   "clock.logout_failed": "A túa saída quedou rexistrada. Este dispositivo está bloqueado.",
   "drawer_entry.title": "Entrada ou saída de efectivo",
   "drawer_entry.direction": "Movemento de efectivo",
+  "drawer_entry.direction_error": "Falta indicar se é unha entrada ou unha saída.",
   "drawer_entry.in": "Entrada",
   "drawer_entry.out": "Saída",
   "drawer_entry.amount": "Importe",

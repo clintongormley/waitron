@@ -9,6 +9,8 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { ownInvoiceAt, separateDocumentLabel, type OwnReceiptView } from "./pay-own-invoice.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
+  type AmountFeedback,
+  centeredAmountColumnStyles,
   amountEntry,
   centeredAmountEntryStyles,
   keypadAmountEntryStyles,
@@ -22,14 +24,21 @@ export const amountPayStyles = css`
 
   .amount-pay {
     --wt-amount-pay-text: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
-    display: grid;
-    gap: var(--wt-space-2);
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100cqb;
+    box-sizing: border-box;
     max-inline-size: var(--wt-menu-sheet-panel-width);
     margin-inline: auto;
     padding: var(--wt-space-3) var(--wt-space-4);
   }
 
+  [data-amount-pay]::part(body) {
+    container-type: size;
+  }
+  ${centeredAmountColumnStyles(".amount-pay-layout", ".amount-pay-entry")}
   .amount-pay-figures {
+    overflow-anchor: none;
     display: grid;
     align-content: start;
     gap: var(--wt-space-2);
@@ -68,21 +77,24 @@ export const amountPayStyles = css`
   }
 
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
-    .amount-pay > till-numeric-pad {
+    .amount-pay-entry > till-numeric-pad {
       max-inline-size: none;
     }
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .amount-pay-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .amount-pay {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
+      padding: 0;
       max-inline-size: none;
     }
   }
 `;
 
 interface AmountPaySource extends OwnReceiptView {
+  shadowRoot: ShadowRoot | null;
   balance: BillBalance | null;
   billName: string;
   ownReceiptOffered: boolean;
@@ -100,7 +112,17 @@ interface AmountPay {
   review: () => void;
 }
 
-export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateResult {
+export function amountPay(
+  source: AmountPaySource,
+  feedback: AmountFeedback,
+  screen: AmountPay,
+): TemplateResult {
+  // On a short phone the figures and keys may already fill the panel. Keep the
+  // figures' space for this step if an earlier card's warning disappears.
+  const figures = source.shadowRoot?.querySelector<HTMLElement>(".amount-pay-figures");
+  const reserved = figures?.querySelector("[data-pay-uncertain]")
+    ? figures.offsetHeight + "px"
+    : figures?.style.minBlockSize;
   const money = (amount: string) => formatMoney(amount, currentLocale());
   const amount = typedMoney(screen.value);
   const outstanding = source.balance?.outstanding;
@@ -113,9 +135,19 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
     compareDecimal(amount, decimal("0")) > 0 &&
     outstanding !== undefined &&
     compareDecimal(decimal(outstanding), decimal("0")) > 0;
+  const error = feedback.error(
+    amount !== null && compareDecimal(amount, decimal("0")) > 0 ? "" : t("bill_pay.amount_invalid"),
+  );
   const disabled = source.busy || source.confirmationLocked;
+  const blocked =
+    disabled ||
+    outstanding === undefined ||
+    compareDecimal(decimal(outstanding), decimal("0")) <= 0 ||
+    !!error;
   const review = () => {
-    if (payable && !disabled) screen.review();
+    if (blocked) return;
+    if (!payable) return feedback.refuse(source.shadowRoot!);
+    screen.review();
   };
   const title = t("bill_pay.way_contribution");
   const question = t("bill_pay.amount_question");
@@ -126,6 +158,7 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
     name: "amount",
     label: question,
     value: screen.value,
+    error,
     placeholder: "0.00",
     compact: true,
     centered: true,
@@ -154,48 +187,55 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
       @wt-back=${screen.back}
     ></wt-top-bar>
     <div class="amount-pay">
-      <div class="amount-pay-figures">
-        ${screen.notices} ${entry.label} ${entry.field}
-        <div class="amount-pay-remainder" data-amount-remainder>
-          <span>${t("bill_pay.amount_remainder")}</span>
-          <strong
-            >${remainder === null ? "–" : money(compareDecimal(remainder, decimal("0")) > 0 ? remainder : "0")}</strong
+      <div class="amount-pay-layout">
+        <div class="amount-pay-entry">
+          <div
+            class="amount-pay-figures"
+            style=${reserved ? `min-block-size:${reserved}` : nothing}
           >
-        </div>
-        <div class="amount-pay-receipt" data-amount-receipt>
-          ${
-            receipt
-              ? html`<wt-segmented-control
-                  name="ownReceipt"
-                  equal-width
-                  hide-label
-                  .label=${t("bill_pay.receipt_for_amount")}
-                  .options=${[
-                    { value: "part", label: t("bill_pay.amount_part_payment") },
-                    {
-                      value: "separate",
-                      label: separateDocumentLabel(source.savedInvoice, ownInvoice),
-                    },
-                  ]}
-                  .value=${screen.ownReceipt === true ? "separate" : "part"}
-                  .disabled=${disabled}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                    event.stopPropagation();
-                    screen.receipt(event.detail.value === "separate");
-                  }}
-                ></wt-segmented-control>`
-              : nothing
-          }
+            ${screen.notices} ${entry.label} ${entry.field}
+            <div class="amount-pay-remainder" data-amount-remainder>
+              <span>${t("bill_pay.amount_remainder")}</span>
+              <strong
+                >${remainder === null ? "–" : money(compareDecimal(remainder, decimal("0")) > 0 ? remainder : "0")}</strong
+              >
+            </div>
+            <div class="amount-pay-receipt" data-amount-receipt>
+              ${
+                receipt
+                  ? html`<wt-segmented-control
+                      name="ownReceipt"
+                      equal-width
+                      hide-label
+                      .label=${t("bill_pay.receipt_for_amount")}
+                      .options=${[
+                        { value: "part", label: t("bill_pay.amount_part_payment") },
+                        {
+                          value: "separate",
+                          label: separateDocumentLabel(source.savedInvoice, ownInvoice),
+                        },
+                      ]}
+                      .value=${screen.ownReceipt === true ? "separate" : "part"}
+                      .disabled=${disabled}
+                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                        event.stopPropagation();
+                        screen.receipt(event.detail.value === "separate");
+                      }}
+                    ></wt-segmented-control>`
+                  : nothing
+              }
+            </div>
+          </div>
+          ${entry.pad}
         </div>
       </div>
-      ${entry.pad}
     </div>
     <div class="amount-pay-footer" slot="footer">
       <wt-foot-button-bar
         >${screen.feedback}<wt-button
           data-amount-continue
           variant="primary"
-          .disabled=${!payable || disabled}
+          .disabled=${blocked}
           @click=${review}
           >${payable ? fill(t("bill_pay.amount_pay"), { amount: money(amount) }) : t("action.pay")}</wt-button
         ></wt-foot-button-bar
