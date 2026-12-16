@@ -1295,7 +1295,8 @@ To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Co
 also open **Department transfers** and choose **View current tab** beside the incoming request. Check
 **Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
 choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
-If you choose a table, the order becomes a bill there and keeps any payments. If the table
+If you choose a table, confirm any allergies when asked. The order becomes a bill there
+and keeps any payments. If the table
 already has a bill, the new bill stays separate.
 
 To refuse the transfer, choose **Decline transfer**, enter the **Reason for declining** and tap **Save**.

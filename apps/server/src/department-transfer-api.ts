@@ -16,7 +16,11 @@ import { asObject } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { Logger } from "./logger.js";
-import { parseClosedZoneConfirmation, requireRevision } from "./till-request-fields.js";
+import {
+  moveCommand,
+  parseClosedZoneConfirmation,
+  requireRevision,
+} from "./till-request-fields.js";
 import { type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
@@ -24,11 +28,12 @@ import { checkZones, inScope, readZoneScope } from "./zone-access.js";
 import { readOrderStateCounts, type OrderStateCounts } from "./order-state-counts.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import { holderOf, partyRevision } from "./parties.js";
-import { moveBill } from "./move-bill.js";
+import { moveBill, previewBillMoveAllergy } from "./move-bill.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
+import { refuseTakenOff } from "./floor-today-table.js";
 import "./errors.js";
 
 function uuid(value: unknown, field: string): string {
@@ -101,6 +106,24 @@ async function withCounts<T extends TransferRow>(
     const tab = visible(row) ? counts.get(row.tabId) : undefined;
     return tab === undefined ? row : { ...row, counts: tab };
   });
+}
+
+async function tableMove(tx: Transaction, tabId: string, tableId: string, operatorId: string) {
+  await refuseTakenOff(tx, [tableId]);
+  if (await isReopenedIn(tx, null, tabId))
+    throw new AppError("department_transfer.structure_unsupported", { tabId });
+  const otherPartyId = await holderOf(tx, tableId);
+  const bills = otherPartyId === null ? [] : await readPartyBillIds(tx, [otherPartyId]);
+  const expectedEdits = [];
+  for (const id of [tabId, ...bills].sort()) expectedEdits.push(await readBillEditState(tx, id));
+  return {
+    partyId: null,
+    otherPartyId,
+    expectedOtherPartyRevision:
+      otherPartyId === null ? undefined : await partyRevision(tx, otherPartyId),
+    expectedEdits,
+    operatorId,
+  };
 }
 
 export function mountDepartmentTransferApi(
@@ -257,6 +280,27 @@ export function mountDepartmentTransferApi(
       return c.json(result);
     }),
   );
+  app.post("/api/department-transfers/:id/allergy-preview", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const requestId = uuid(c.req.param("id"), "requestId");
+      const tableId = uuid(asObject(await readRawJsonBody<unknown>(c)).tableId, "tableId");
+      return c.json(
+        await withTransaction(deps.db, async (tx) => {
+          const receiver = await actor(tx, session);
+          const { tabId } = await VENUE_SERVICE.readIncomingDepartmentTransfer(
+            tx,
+            requestId,
+            receiver,
+          );
+          await checkZones(tx, receiver, [{ tableId }]);
+          const command = await tableMove(tx, tabId, tableId, receiver.personId);
+          const view = await previewBillMoveAllergy(tx, tabId, tableId, command);
+          return { ...view, expectedOtherPartyRevision: command.expectedOtherPartyRevision };
+        }),
+      );
+    }),
+  );
   app.post("/api/department-transfers/:id/accept", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
@@ -279,28 +323,24 @@ export function mountDepartmentTransferApi(
         if (tableId === null) return accepted;
 
         const { tabId } = accepted;
-        if (await isReopenedIn(tx, null, tabId))
-          throw new AppError("department_transfer.structure_unsupported", { tabId });
-        // The receiver chooses a table, regardless of who is seated there at acceptance.
-        const otherPartyId = await holderOf(tx, tableId);
-        const bills = otherPartyId === null ? [] : await readPartyBillIds(tx, [otherPartyId]);
-        const expectedEdits = [];
-        for (const id of [tabId, ...bills].sort())
-          expectedEdits.push(await readBillEditState(tx, id));
+        const command = await tableMove(tx, tabId, tableId, receiver.personId);
+        const move =
+          body.allergy === undefined
+            ? command
+            : moveCommand(receiver.personId, {
+                partyId: null,
+                otherPartyId: body.otherPartyId,
+                expectedOtherPartyRevision: body.expectedOtherPartyRevision,
+                expectedEdits: command.expectedEdits,
+                submissionId: requestId,
+                allergy: body.allergy,
+              });
         await moveBill(
           tx,
           sendingCfg(requestCfg(deps.cfg, session), c, session.device),
           tabId,
           { tableId },
-          {
-            partyId: null,
-            otherPartyId,
-            expectedOtherPartyRevision:
-              otherPartyId === null ? undefined : await partyRevision(tx, otherPartyId),
-            expectedEdits,
-            operatorId: receiver.personId,
-            zoneConfirmation,
-          },
+          { ...move, zoneConfirmation },
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock },

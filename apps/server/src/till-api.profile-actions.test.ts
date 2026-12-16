@@ -674,6 +674,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       "GET /api/department-transfers/:id",
       "GET /api/working-orders/:id/department-transfers",
       "POST /api/working-orders/:id/department-transfers",
+      "POST /api/department-transfers/:id/allergy-preview",
       "POST /api/department-transfers/:id/accept",
       "POST /api/department-transfers/:id/decline",
       "POST /api/department-transfers/:id/withdraw",

@@ -20,6 +20,7 @@ import {
   deviceProfiles,
   parties,
   devices,
+  diningTables,
   floorResetTables,
   workingOrders,
   workingOrderLines,
@@ -564,7 +565,7 @@ describe("department transfer till writes", () => {
     });
     expect((await state(f.tab)).requests[0]!.status).toBe("pending");
   });
-  for (const action of ["request", "withdraw", "accept", "decline"] as const)
+  for (const action of ["request", "withdraw", "accept", "allergy-preview", "decline"] as const)
     it(`refuses ${action} without the take-orders profile action`, async () => {
       const f = await ready();
       const id = action === "request" ? null : await pending(f);
@@ -758,6 +759,59 @@ describe("department transfer till writes", () => {
       body: { error: { code: "service_zone.not_allowed" } },
     });
     expect((await state(f.tab)).requests[0]!.status).toBe("pending");
+  });
+
+  it("keeps the request pending if the table was taken off today's floor", async () => {
+    const f = await ready();
+    const tableId = await v.table(randomUUID(), f.bz);
+    const id = await pending(f);
+    await inTx(v, (tx) =>
+      tx.update(diningTables).set({ takenOff: true }).where(eq(diningTables.id, tableId)),
+    );
+    const before = await state(f.tab);
+    const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: 0,
+      zoneId: f.bz,
+      tableId,
+    });
+    expect(result.body).toMatchObject({ error: { code: "table.taken_off" } });
+    expect(await state(f.tab)).toEqual(before);
+    expect(await inTx(v, (tx) => holderOf(tx, tableId))).toBeNull();
+  });
+
+  it("seats a parked Counter order and sends its burger once", async () => {
+    const f = await ready();
+    await inTx(v, (tx) => setDepartmentSalePolicyField(tx, f.a, "orderStart", "counter"));
+    f.tab = await counterOrder(v, "Burger");
+    await inTx(v, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
+    const tableId = await v.table(randomUUID(), f.bz);
+    const id = await pending(f);
+    const before = await state(f.tab);
+    expect(before.tab).toMatchObject({ allergyAnswer: null, partyId: null });
+    expect(before.context.serviceMode).toBe("prepay");
+    const preview = resolutionPath(id, "allergy-preview");
+    expect((await post(f.other.cookie, preview, { tableId })).status).toBe(403);
+    const outside = await v.table(randomUUID(), f.az);
+    expect(await post(f.desk.cookie, preview, { tableId: outside })).toMatchObject({
+      status: 403,
+      body: { error: { code: "service_zone.not_allowed" } },
+    });
+    const read = await post(f.desk.cookie, preview, { tableId });
+    expect(read.body).toMatchObject({ billId: f.tab, tableId, partyId: null, snapshot: null });
+    expect(await state(f.tab)).toEqual(before);
+    const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      otherPartyId: read.body.partyId,
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      revision: before.tab!.revision,
+      zoneId: f.bz,
+      tableId,
+    });
+    expect(result.body).toMatchObject({ status: "accepted" });
+    expect(
+      await inTx(v, (tx) =>
+        ticketItemsWithBill(tx).where(eq(workingOrderLines.workingOrderId, f.tab)),
+      ),
+    ).toHaveLength(1);
   });
 
   it.each(["part-paid", "reopened"])(

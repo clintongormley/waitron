@@ -1,3 +1,4 @@
+import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import type { TicketState } from "./kitchen-api.js";
 import { type OrderStateCounts, OrdersApi } from "./orders-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
@@ -128,9 +129,27 @@ export class DepartmentTransfersApi extends OrdersApi {
       "POST",
     );
   }
+  previewTransferAllergy(
+    requestId: string,
+    tableId: string,
+  ): Promise<AllergyMoveRead & { expectedOtherPartyRevision?: number }> {
+    return this.#request(
+      `/api/department-transfers/${encodeURIComponent(requestId)}/allergy-preview`,
+      "POST",
+      { tableId },
+    );
+  }
   acceptDepartmentTransfer(
     requestId: string,
-    choice: { revision: number; zoneId: string; tableId: string | null; closedZoneId?: string },
+    choice: {
+      revision: number;
+      zoneId: string;
+      tableId: string | null;
+      closedZoneId?: string;
+      allergy?: AllergyPatch;
+      otherPartyId?: string | null;
+      expectedOtherPartyRevision?: number;
+    },
   ): Promise<DepartmentTransfer> {
     return this.#request(
       `/api/department-transfers/${encodeURIComponent(requestId)}/accept`,

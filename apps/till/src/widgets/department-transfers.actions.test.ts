@@ -114,6 +114,16 @@ async function mount(
 ) {
   const writes: { url: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
+    if (String(url).endsWith("/incoming-1/allergy-preview")) {
+      expect(JSON.parse(String(init?.body))).toEqual({ tableId: "table-one" });
+      return json({
+        billId: request.tabId,
+        tableId: "table-one",
+        partyId: null,
+        snapshot: null,
+        dishes: [],
+      });
+    }
     if (init?.method === "POST") {
       writes.push({ url: String(url), body: JSON.parse(String(init.body)) });
       return refusal
@@ -450,11 +460,24 @@ it("acceptance sends a selected table in its chosen zone", async () => {
   ]);
   await change(el, "tableId", "table-one");
   click(el, "[data-save-transfer]");
+  const dialog = await vi.waitFor(() => {
+    const node = el.shadowRoot!.querySelector("till-party-allergy-dialog");
+    expect(node).not.toBeNull();
+    return node!;
+  });
+  expect(writes).toEqual([]);
+  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
   await vi.waitFor(() =>
     expect(writes).toEqual([
       {
         url: "/api/department-transfers/incoming-1/accept",
-        body: { revision: 9, zoneId: "terrace", tableId: "table-one" },
+        body: {
+          revision: 9,
+          zoneId: "terrace",
+          tableId: "table-one",
+          otherPartyId: null,
+          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+        },
       },
     ]),
   );

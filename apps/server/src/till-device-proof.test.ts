@@ -453,6 +453,7 @@ const actionRoutes = [
   ["GET", "/api/department-transfers/:id", 401],
   ["POST", "/api/working-orders/:id/department-transfers", 401],
   ["POST", "/api/department-transfers/:id/withdraw", 401],
+  ["POST", "/api/department-transfers/:id/allergy-preview", 401],
   ["POST", "/api/department-transfers/:id/accept", 401],
   ["POST", "/api/department-transfers/:id/decline", 401],
   ["POST", "/api/tables/:id/today/move", 401],

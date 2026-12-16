@@ -292,6 +292,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Esta destinació no pot rebre el traspàs.",
     "gl-ES": "Ese destino non pode recibir o traspaso.",
   },
+  "department_transfer.structure_unsupported": {
+    en: "This bill cannot be transferred.",
+    es: "Esta cuenta no se puede traspasar.",
+    "ca-ES": "Aquest compte no es pot traspassar.",
+    "ca-ES-valencia": "Aquest compte no es pot traspassar.",
+    "gl-ES": "Esta conta non se pode traspasar.",
+  },
   "department_transfer.desk_unavailable": {
     en: "That department has no usable receiving desk.",
     es: "Ese departamento no tiene un mostrador receptor disponible.",

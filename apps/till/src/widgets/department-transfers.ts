@@ -1,3 +1,6 @@
+import type { AllergyPatch } from "@waitron/module";
+import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
+import "./party-allergy-dialog.js";
 import type { OrderLine } from "../state/working-order.js";
 import { dishQuantityText } from "./dish-format.js";
 import { lineProductName } from "./product-name.js";
@@ -184,7 +187,15 @@ export class TillDepartmentTransfers extends LitElement {
     return [this.zoneId, this.tableId, this.reason.trim(), this.destinationDepartmentId];
   }
 
+  @state() private allergy?: {
+    view: Awaited<ReturnType<TillApi["previewTransferAllergy"]>>;
+    key: string;
+    answer: (patch: AllergyPatch | null) => void;
+  };
+
   #resetAction(): void {
+    this.allergy?.answer(null);
+    this.allergy = undefined;
     this.#tableRead?.abort();
     this.#tableRead = undefined;
     this.#scope?.dispose();
@@ -381,17 +392,40 @@ export class TillDepartmentTransfers extends LitElement {
             zoneId: this.zoneId,
             tableId: this.tableId || null,
           };
+          const current = () => this.#write === identity && this.open && this.api === api;
+          let move = {};
+          if (choice.tableId) {
+            const view = await api.previewTransferAllergy(requestId, choice.tableId);
+            if (!current()) return;
+            const key = crypto.randomUUID();
+            const allergy =
+              view.snapshot?.answer === "none"
+                ? { ticks: [] }
+                : await new Promise<AllergyPatch | null>((answer) => {
+                    this.allergy = { view, key, answer };
+                  });
+            if (!current() || !allergy) return;
+            move = {
+              allergy,
+              otherPartyId: view.partyId,
+              expectedOtherPartyRevision: view.expectedOtherPartyRevision,
+            };
+          }
           const write = (closedZoneId?: string) =>
             api.acceptDepartmentTransfer(requestId, {
               ...choice,
+              ...move,
               ...(closedZoneId === undefined ? {} : { closedZoneId }),
             });
-          const current = () => this.#write === identity && this.open && this.api === api;
           const result =
             this.showLateSendPrompt === undefined
               ? await write()
               : await writeWithClosedZone(write, this.showLateSendPrompt, current);
           if (result === undefined) return;
+          if (current() && this.allergy)
+            await this.shadowRoot!.querySelector("till-party-allergy-dialog")?.closeSaved(
+              this.allergy.key,
+            );
         } else await this.api.declineDepartmentTransfer(detail.request.id, this.reason.trim());
       }
       if (this.#write !== identity) return;
@@ -426,6 +460,7 @@ export class TillDepartmentTransfers extends LitElement {
       } else this.actionError = message;
     } finally {
       if (this.#write === identity) {
+        this.allergy = undefined;
         this.busy = false;
         this.#saving = false;
       }
@@ -792,8 +827,23 @@ export class TillDepartmentTransfers extends LitElement {
   override render() {
     const snapshot = this.snapshot;
     if (snapshot === undefined) return nothing;
+    const dialog = this.allergy;
     const fromJob = this.entry !== undefined && this.entry.requestId === this.selected;
     return html`
+      ${
+        dialog
+          ? html`<till-party-allergy-dialog
+              .view=${dialog.view}
+              .scopeKey=${dialog.key}
+              .draftParent=${this}
+              @allergy-confirm=${(e: CustomEvent<AllergyConfirmDetail>) => {
+                e.stopPropagation();
+                if (e.detail.scopeKey === dialog.key) dialog.answer(e.detail.patch);
+              }}
+              @allergy-cancel=${() => dialog.answer(null)}
+            ></till-party-allergy-dialog>`
+          : nothing
+      }
       ${
         snapshot.notifications.length === 0
           ? nothing
