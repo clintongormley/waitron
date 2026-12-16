@@ -1040,7 +1040,8 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **A2003. Public Demo pilot and going live (owner, 2026-12-11).** Verify public Demo signup on a
   released on-prem box after following its trust guide, before opening signup in Cloud.
-  Live import keeps the same taxpayer’s printed menu paths offline. Connect still needs to switch
+  Prepare checks published menus before export. Live import saves each carried menu’s fingerprint
+  and keeps the same taxpayer’s printed paths offline. Connect still needs to check for edits, switch
   the Cloud venue, republish the menus and restore online addresses, Remote access and daily Cloud
   backups where enabled. Verify the printed link and restore a backup with Lane G.
   [Go-live plan](superpowers/plans/2026-12-16-i-a2003-preparation-go-live.md)

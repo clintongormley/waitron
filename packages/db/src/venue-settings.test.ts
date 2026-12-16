@@ -43,7 +43,12 @@ describe("the venue document", () => {
       cloudBackups: false,
       menus: [menu],
     };
-    const saved = { ...source, nodeId: randomUUID() };
+    const saved = { ...source, nodeId: randomUUID(), menus: [{ ...menu, hash: "a".repeat(64) }] };
+    expect(api.isPreparationSource({ ...saved, menus: [menu] }, true)).toBe(false);
+    expect(api.isPreparationSource({ ...source, menus: saved.menus })).toBe(false);
+    expect(
+      api.isPreparationSource({ ...saved, menus: [{ ...menu, hash: "x".repeat(64) }] }, true),
+    ).toBe(false);
     expect(api.VENUE_SETTINGS.parse({ ...doc, preparation: saved })).toEqual({
       ok: true,
       doc: { ...doc, preparation: saved },

@@ -48,6 +48,9 @@ export const galicianBackups = {
   "backup.configuration.download": "Descarga a configuración",
   "backup.configuration.passphrase_error": "Usa polo menos 12 caracteres.",
   "backup.configuration.match_error": "As frases de acceso deben coincidir.",
+  "backup.configuration.menu_changed": "O borrador de {menu} difire da carta publicada.",
+  "backup.configuration.price_changed":
+    "En {menu}, {dish} custa {draft} no borrador e {live} na carta publicada.",
   "backup.configuration.request_error": "Non se puido crear a exportación da configuración.",
   "backup.status.state": galicianSignInAndShell["nav.backup"],
   "backup.run_now": "Fai unha copia agora",

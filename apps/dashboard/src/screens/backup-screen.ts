@@ -1,3 +1,4 @@
+import { exportFieldError, exportRefusal } from "./configuration-export.js";
 import { guideHref } from "../help-guide.js";
 import {
   BUCKET_FIELDS,
@@ -64,10 +65,6 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-
-/** Mirrors the configuration export route's floor (`apps/server/src/configuration-export-api.ts`);
- * the server stays the authority. */
-const MIN_PASSPHRASE_LENGTH = 12;
 
 interface ArchiveDraft {
   mode: "configure" | "settings";
@@ -333,7 +330,8 @@ export class BackupScreen extends LitElement {
   @state() private configurationPassphrase = "";
   @state() private configurationConfirm = "";
   readonly #configurationFeedback = new FormFeedback(this);
-  @state() private configurationRequestFailed = false;
+  @property({ type: Boolean }) canManageMenus = false;
+  @state() private configurationFailure: { error: unknown } | null = null;
   @state() private exportingConfiguration = false;
 
   @state() private streamPermissionRefused = false;
@@ -946,17 +944,13 @@ export class BackupScreen extends LitElement {
   }
 
   #configurationFieldError(): string | null {
-    if (this.configurationPassphrase.length < MIN_PASSPHRASE_LENGTH)
-      return t("backup.configuration.passphrase_error");
-    if (this.configurationPassphrase !== this.configurationConfirm)
-      return t("backup.configuration.match_error");
-    return null;
+    return exportFieldError(this.configurationPassphrase, this.configurationConfirm);
   }
 
   async #exportConfiguration(): Promise<void> {
     if (this.exportingConfiguration) return;
     this.#disarmTurnOff();
-    this.configurationRequestFailed = false;
+    this.configurationFailure = null;
     this.#configurationFeedback.press();
     if (this.#configurationFieldError() !== null) {
       void this.#configurationFeedback.focus(this.shadowRoot!);
@@ -974,8 +968,8 @@ export class BackupScreen extends LitElement {
       if (this.configurationConfirm === submitted.confirm) this.configurationConfirm = "";
       scope?.commit({ passphrase: "", confirm: "" });
       this.#configurationFeedback.reset();
-    } catch {
-      if (generation === this.#generation) this.configurationRequestFailed = true;
+    } catch (error) {
+      if (generation === this.#generation) this.configurationFailure = { error };
     } finally {
       if (generation === this.#generation) this.exportingConfiguration = false;
     }
@@ -1049,7 +1043,7 @@ export class BackupScreen extends LitElement {
     const fieldMessage = this.#configurationFeedback.attempted
       ? this.#configurationFieldError()
       : null;
-    const bottom = this.configurationRequestFailed ? t("backup.configuration.request_error") : "";
+    const refusal = this.configurationFailure && exportRefusal(this.configurationFailure.error);
     return html`
       <section class="card" aria-labelledby="configuration-export-title">
         <h2 id="configuration-export-title">${t("backup.configuration.title")}</h2>
@@ -1086,7 +1080,8 @@ export class BackupScreen extends LitElement {
           }}
         >
         </wt-input>
-        <wt-form-actions data-test="configuration-actions" .error=${bottom}>
+        <wt-form-actions data-test="configuration-actions" .error=${refusal?.message ?? ""}>
+          ${refusal?.review ? (this.canManageMenus ? html`<wt-button variant="secondary" slot="secondary" href=${refusal.review}>${t("menus.review_publish")}</wt-button>` : this.#adminAction()) : nothing}
           <wt-button
             variant="primary"
             data-test="configuration-export"

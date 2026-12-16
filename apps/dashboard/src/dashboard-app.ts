@@ -3703,6 +3703,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-cloud-services-screen>`;
       case "backup":
         return html`<dashboard-backup-screen
+          .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}
           .api=${this.api}
           .canManage=${this.#sessionPermissions.includes("system.manage")}
           .onboardingIntent=${this.onboardingIntent}

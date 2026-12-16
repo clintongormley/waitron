@@ -7,10 +7,16 @@ import { Agent } from "undici";
 import { Hono } from "hono";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
-import { invoiceSeries, stampDeployment, withTransaction } from "@waitron/db";
+import { openVenueDatabase, invoiceSeries, stampDeployment, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { randomUUID } from "node:crypto";
-import { createMenu, createProduct } from "@waitron/menu";
+import {
+  addProductToMenu,
+  publishMenu,
+  previewMenu,
+  createMenu,
+  createProduct,
+} from "@waitron/menu";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { allocationInstallations } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { persons } from "@waitron/identity";
@@ -151,13 +157,16 @@ async function configurationArtifact() {
   );
   await withTransaction(source.db, async (tx) => {
     await advanceSeriesTo(tx, created.nodeId, 42);
-    await createMenu(tx, { name: "Lunch" });
-    await createProduct(tx, {
+    const menu = await createMenu(tx, { name: "Lunch" });
+    const product = await createProduct(tx, {
       categoryId: null,
       name: "Imported gazpacho",
       pricingUnit: "each",
       unitPrice: "7.25",
     });
+    await addProductToMenu(tx, { menuId: menu.id, productId: product.id });
+    const [person] = await tx.select().from(persons);
+    await publishMenu(tx, menu.id, (await previewMenu(tx, menu.id)).hash, person!.id);
   });
   expect(
     (await source.db.select(seriesWithNextNumber).from(invoiceSeries)).map(
@@ -415,12 +424,28 @@ it.each([
           expect(menu.online_enabled).toBe(0);
           expect(menu.online_address).toBe(carry ? "printed" : null);
           expect(settings.cloudVenueId).toBeNull();
+          if (carry) {
+            const store = await openVenueDatabase(venueDir);
+            try {
+              const preview = await previewMenu(store.venue, String(menu.id));
+              expect(Object.values(preview.document.offers)).toMatchObject([{ unitPrice: "7.25" }]);
+              expect(settings.preparation.menus[0].hash).toBe(preview.hash);
+            } finally {
+              await store.close();
+            }
+          }
           expect(settings.preparation).toEqual(
             carry
               ? {
                   ...source,
                   nodeId: reopened.prepare("select id from nodes").get()!.id,
-                  menus: [{ ...source.menus[0], id: menu.id }],
+                  menus: [
+                    {
+                      ...source.menus[0],
+                      id: menu.id,
+                      hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+                    },
+                  ],
                 }
               : undefined,
           );
