@@ -8,7 +8,6 @@ import { t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
   drillControls,
-  floorBarTable,
   floorControls,
   pageFromCounter,
   floorMoreRow,
@@ -26,7 +25,6 @@ import type { FormFactor } from "../layout.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { TillClockState } from "../api/attendance-api.js";
 import type { ManagerPinStaff } from "../api/device-session-api.js";
-import type { BarTable } from "../state/bar-tables.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
@@ -47,7 +45,6 @@ import {
 } from "./till-shell-menus.js";
 import { tillShellStyles } from "./till-shell-styles.js";
 import { edgeHidesHeader, markCounterRise, markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
-import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
 import { WaiterFloatReader, type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
@@ -55,9 +52,6 @@ import type { ManagerPinOptions } from "./till-manager-pin.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
 import { signedInAccountStyles, type SignedInAccount } from "./till-signed-in-account.js";
-
-/** The table buttons' fade spans this many `--wt-space-6`, as `wt-tabs`'s does. */
-const FADE_SPACES = 2;
 
 export type ShellAffordance = "station" | "expo" | "schedule" | "find-bill";
 
@@ -162,7 +156,6 @@ export class TillShell extends LitElement {
     baseStyles,
     actionChoiceStyles,
     chooserStyles,
-    edgeFadeStyles,
     floorBarStyles,
     floorClockStyles,
     tillShellStyles,
@@ -232,8 +225,6 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) transferAvailable = false;
   @property({ attribute: false }) floorTransferActionable?: boolean;
   @property({ attribute: false }) affordances: ShellAffordance[] = [];
-  @property({ attribute: false }) barTables: readonly BarTable[] = [];
-  @property({ attribute: false }) tableShortcutsDisabled = false;
   @property({ attribute: false }) loadLocales?: () => Promise<{ code: string; label: string }[]>;
   /** Suppresses the whole operator `<header>`: a kitchen display shows its board, no operator
    * chrome (owner decision 2026-09-04). */
@@ -279,21 +270,11 @@ export class TillShell extends LitElement {
     this.#observer = undefined;
     if (this.#floorControls) this.#emit("floor-controls-resized", 0);
     this.#floorControls = undefined;
-    this.#stripObserver?.disconnect();
-    this.#stripObserver = undefined;
-    this.#watchedStrip = undefined;
-    this.#watchedTable = undefined;
-    this.#overflowFrame.cancel();
   }
 
   @state() private counterLogoRoom = false;
   readonly #venueLogo = new VenueLogoController(this);
-  #revealedBar?: string;
   #observer?: ResizeObserver;
-  #stripObserver?: ResizeObserver;
-  readonly #overflowFrame = oncePerFrame(() => this.#markOverflow());
-  #watchedStrip?: Element;
-  #watchedTable?: Element;
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
@@ -306,66 +287,6 @@ export class TillShell extends LitElement {
     this.#observe();
     markCounterRise(this);
     void this.#measureCounterLogo();
-    if (changed.has("barTables")) {
-      void this.#revealSelectedTable();
-      this.#overflowFrame.schedule();
-    }
-  }
-
-  /** Scrolls the strip, never the page, to show the selected table's button whenever the buttons
-   * change, once the bar's own elements have drawn and so given the strip its width. */
-  async #revealSelectedTable(): Promise<void> {
-    const bar = JSON.stringify(this.barTables);
-    if (bar === this.#revealedBar) return;
-    this.#revealedBar = bar;
-    const tableId = this.barTables.find((table) => table.current)?.tableId;
-    if (tableId === undefined) return;
-    await this.updateComplete;
-    if (bar !== this.#revealedBar) return;
-    // No button while the bar is not drawn (a kiosk, a kitchen screen); the strip's observer
-    // reveals it once the strip is drawn.
-    const button = this.renderRoot.querySelector<HTMLElement>(
-      `[data-bar-table="${CSS.escape(tableId)}"]`,
-    );
-    if (!button) return;
-    const strip = button.parentElement!;
-    const fade = this.#sizeFade();
-    const rtl = getComputedStyle(strip).direction === "rtl";
-    const box = button.getBoundingClientRect();
-    const view = strip.getBoundingClientRect();
-    // A button wider than the strip shows its start, so its name reads from the beginning.
-    if (box.width > view.width) {
-      strip.scrollLeft += rtl ? box.right - view.right : box.left - view.left;
-    } else {
-      // Stop short of a faded end wherever another button lies beyond it, so that one is the faint one.
-      const before = button.previousElementSibling ? fade : 0;
-      const after = button.nextElementSibling ? fade : 0;
-      const toLeft = box.left - view.left - (rtl ? after : before);
-      const toRight = box.right - view.right + (rtl ? before : after);
-      if (rtl ? toRight > 0 : toLeft < 0) strip.scrollLeft += rtl ? toRight : toLeft;
-      else if (rtl ? toLeft < 0 : toRight > 0) strip.scrollLeft += rtl ? toLeft : toRight;
-    }
-    this.#markOverflow();
-  }
-
-  /** Never wider than half the room beside the selected table's button, so the reveal can place
-   * that button clear of both fades; full width while no table's button is selected. */
-  #sizeFade(): number {
-    const strip = this.renderRoot.querySelector<HTMLElement>(".bar-tables");
-    if (!strip) return 0;
-    const full = parseFloat(getComputedStyle(strip).getPropertyValue("--wt-space-6")) * FADE_SPACES;
-    const selected = strip.querySelector('[aria-current="true"]');
-    const room = selected
-      ? strip.getBoundingClientRect().width - selected.getBoundingClientRect().width
-      : Infinity;
-    const fade = Math.max(0, Math.min(full, room / 2));
-    strip.style.setProperty("--fade-width", `${fade}px`);
-    return fade;
-  }
-
-  #markOverflow(): void {
-    for (const strip of this.renderRoot.querySelectorAll<HTMLElement>(".bar-tables.edge-fade"))
-      markOverflow(strip);
   }
 
   #observe(): void {
@@ -390,32 +311,6 @@ export class TillShell extends LitElement {
       if (controls) this.#observer.observe(controls, { box: "border-box" });
       else this.#emit("floor-controls-resized", 0);
       this.#floorControls = controls;
-    }
-    this.#observeStrip();
-  }
-
-  /** A strip that changes width can leave the selected table's button outside it, so its reveal
-   * runs again then; a redraw at the same width leaves a person's own scroll alone. */
-  #observeStrip(): void {
-    const strip = this.renderRoot.querySelector(".bar-tables") ?? undefined;
-    this.#stripObserver ??= new ResizeObserver((entries) => {
-      if (entries.some((entry) => entry.target === this.#watchedStrip)) {
-        this.#revealedBar = undefined;
-        void this.#revealSelectedTable();
-      }
-      this.#sizeFade();
-      this.#markOverflow();
-    });
-    if (strip !== this.#watchedStrip) {
-      if (this.#watchedStrip) this.#stripObserver.unobserve(this.#watchedStrip);
-      if (strip) this.#stripObserver.observe(strip);
-      this.#watchedStrip = strip;
-    }
-    const table = strip?.querySelector('[aria-current="true"]') ?? undefined;
-    if (table !== this.#watchedTable) {
-      if (this.#watchedTable) this.#stripObserver.unobserve(this.#watchedTable);
-      if (table) this.#stripObserver.observe(table, { box: "border-box" });
-      this.#watchedTable = table;
     }
   }
 
@@ -446,15 +341,6 @@ export class TillShell extends LitElement {
 
   #drawsCorner(): boolean {
     return this.#barless() && !this.kitchenDeviceHeader && this.loadLocales !== undefined;
-  }
-
-  #tableShortcuts(tables: readonly BarTable[]): TemplateResult | typeof nothing {
-    if (tables.length === 0) return nothing;
-    return html`<nav class="table-shortcuts" aria-label=${t("floor.table_shortcuts")}>
-      <div class="bar-tables edge-fade" @scroll=${this.#overflowFrame.schedule}>
-        ${tables.map((table) => floorBarTable(table, () => this.#emit("open-bar-table", { tableId: table.tableId, held: table.held }), this.tableShortcutsDisabled))}
-      </div>
-    </nav>`;
   }
 
   override render(): TemplateResult {
@@ -497,19 +383,8 @@ export class TillShell extends LitElement {
       floor.wideFloor = !this.isNarrowFloor;
       floor.openCounterFromCard = this.openFloorCounter;
     }
-    const shortcuts =
-      bottomFloor && this.formFactor !== "till"
-        ? this.barTables.filter(
-            ({ current, tableId }) =>
-              !this.isNarrowFloor || current || !bottomFloor.coversDraft(tableId),
-          )
-        : [];
     const till = this.formFactor === "till";
     const counterSession = counterFooter && till && !this.phone && this.operatorName !== "";
-    const findBillShortcuts =
-      !till &&
-      this.barTables.length > 0 &&
-      this.drillNodes?.some((node) => node.matches("till-find-bill-screen:not([hidden])"));
     const wideFloor = bottomFloor !== null && !this.isNarrowFloor;
     const barSession = wideFloor || counterSession || (fallbackFooter && !this.isNarrowFloor);
     const brand =
@@ -518,15 +393,12 @@ export class TillShell extends LitElement {
         : !till && fallbackFooter && !this.phone && !this.starting
           ? brandMark(this.#venueLogo.state, this.legalName)
           : nothing;
-    const floorShortcuts = this.#tableShortcuts(shortcuts);
     const { managerPin, managerPinSelection } = this;
     return html`
       <div class="shell" ?data-fallback-controls=${fallbackFooter}>
         ${
-          brand !== nothing || (!wideFloor && floorShortcuts !== nothing)
-            ? html`<header class="head" ?data-logo-header=${till}>
-                ${brand} ${wideFloor ? nothing : floorShortcuts}
-              </header>`
+          brand !== nothing
+            ? html`<header class="head" ?data-logo-header=${till}>${brand}</header>`
             : nothing
         }
         ${
@@ -569,13 +441,9 @@ export class TillShell extends LitElement {
                 ${floorMenu(menus, barSession)}`,
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
-                wideFloor ? floorShortcuts : nothing,
               )
             : drillFooter
-              ? drillControls(
-                  floorMenu(menus),
-                  findBillShortcuts ? this.#tableShortcuts(this.barTables) : nothing,
-                )
+              ? drillControls(floorMenu(menus))
               : nothing
         }
       </div>

@@ -340,8 +340,6 @@ Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fe
 Desde un recibo o justificante de devolución, pulsa **Buscar cuenta** o el botón Atrás del
 navegador para volver a tu búsqueda.
 
-En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa.
-
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Buscar cuenta o ticket** para revisar su ticket con el formato de papel de 80 mm.
@@ -875,11 +873,10 @@ los platos sin enviar antes de cobrar de nuevo.
 
 Toca una mesa en **Mapa** o, entre las tareas de la sala, su fila con **Sin enviar**,
 para volver a tus platos sin enviar. Si la mesa muestra **Sin enviar**, su fila en **Para recoger**
-también los abre, entre las tareas o al elegir su estación en **Para recoger** en el selector de zonas. En una pantalla estrecha, abre **Lista** para ver las tareas y
-busca **✎** en la barra superior de Mesas si la sala no está a la
-vista, si los platos solo están guardados en este dispositivo o si Mesas no se pudo actualizar.
-Para las mesas unidas, el acceso directo junta sus nombres cortos con **+**, como en **✎ T4 + T5**.
-En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde tengas platos sin enviar.
+también los abre, entre las tareas o al elegir su estación en **Para recoger** en el selector de zonas. En una pantalla estrecha, abre **Lista** para ver las tareas.
+
+Si la mesa está en otra sala, elige esa sala en **Mesas**. En el mapa, un lápiz en la esquina
+indica que hay platos sin enviar. Las mesas unidas comparten un solo lápiz.
 
 ## Abrir Mesas o la carta cuando el servidor tarda {#floor-first-read}
 
@@ -1007,8 +1004,7 @@ ya calculado, su modalidad queda fijada.
 
 ## Dar a una mesa un nombre corto {#short-names}
 
-Un móvil o una tableta muestra el nombre corto de una mesa en los botones de mesa de la barra y en
-la barra Listo, donde hay poco espacio, y las tarjetas de la [pantalla de
+Un móvil o una tableta muestra el nombre corto de una mesa en la barra Listo, donde hay poco espacio, y las tarjetas de la [pantalla de
 la estación](kitchen-service.md#kitchen-screen) y del [pase](kitchen-service.md#pass-screen) nombran su
 mesa por él. En el mapa de la caja, una zona muestra todas sus mesas por su nombre corto cuando
 alguna es demasiado pequeña para su nombre completo, y el **Plano de sala** del panel hace lo mismo.

@@ -86,8 +86,6 @@ import {
   type FloorJobSettled,
 } from "../state/floor-job-actions.js";
 
-import { needsClearing } from "./floor-table-indicators.js";
-
 import {
   FloorLayoutEdits,
   type FloorJoinRefusal,
@@ -614,18 +612,6 @@ export class TillFloorScreen extends LitElement {
   pagingDots() {
     return floorZoneDots(this.#pagingRooms(), this.#zone?.activeKey, this.#showAllZones, (to) =>
       this.#pageZone(to),
-    );
-  }
-
-  coversDraft(tableId: string): boolean {
-    const table = this.#zone?.listed.find(({ id }) => id === tableId);
-    return (
-      !this.floorReadFailed &&
-      this.firstRead === undefined &&
-      table?.party != null &&
-      !needsMovingToday(table) &&
-      !needsClearing(table) &&
-      this.hasFloorDraft?.(table.party) === true
     );
   }
 

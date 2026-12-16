@@ -15,7 +15,6 @@ import {
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import { helpBadgeLabel, helpText, type HelpKey } from "../i18n/help-strings.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
-import type { BarTable } from "../state/bar-tables.js";
 import {
   floorJob,
   kindWords,
@@ -264,7 +263,6 @@ export function floorControls(
   menu: TemplateResult,
   now: number,
   emit: (type: string, detail?: unknown) => void,
-  shortcuts: TemplateResult | typeof nothing = nothing,
 ): TemplateResult {
   const openCounter = shell.openFloorCounter;
   const context = shell.counterFloorContext;
@@ -316,7 +314,7 @@ export function floorControls(
     ?data-wide-floor-controls=${floor?.wideFloor === true}
   >
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
-    ${dots}${shortcuts}
+    ${dots}
     <footer data-floor-bar class="floor-bar" role="presentation">
       ${
         onlyZone !== undefined
@@ -343,30 +341,9 @@ export function floorControls(
   </div>`;
 }
 
-export function floorBarTable(
-  table: BarTable,
-  open: () => void,
-  disabled: boolean,
-): TemplateResult {
-  return html`<button
-    type="button"
-    class="bar-table"
-    data-bar-table=${table.tableId}
-    aria-current=${table.current ? "true" : nothing}
-    aria-disabled=${disabled ? "true" : nothing}
-    aria-label=${table.unsent ? t("shell.table_unsent").replace("{table}", () => table.name) : nothing}
-    @click=${disabled ? nothing : open}
-  >
-    ${table.unsent ? html`<wt-icon name="floor-unsent" aria-hidden="true"></wt-icon>` : nothing}${table.name}
-  </button>`;
-}
-
-export function drillControls(
-  menu: TemplateResult,
-  shortcuts: TemplateResult | typeof nothing,
-): TemplateResult {
+export function drillControls(menu: TemplateResult): TemplateResult {
   return html`<div class="floor-controls" data-drill-controls>
-    <footer class="floor-bar">${shortcuts}${menu}</footer>
+    <footer class="floor-bar">${menu}</footer>
   </div>`;
 }
 

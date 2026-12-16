@@ -1092,7 +1092,7 @@ export class TillApp extends LitElement {
   /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
   @state() private floorAllZones = false;
-  /** The last floor read that answered: a failed {@link #reloadTables} empties `tables`, not the bar. */
+  /** The last floor read that answered: a failed {@link #reloadTables} empties `tables` while the offline floor keeps this copy. */
   @state() private barFloor: TableState[] = [];
   /** An enrolled KDS display: no login, boots straight into its queue. Set only by {@link #boot}. */
   @state() private deviceMode = false;
@@ -1484,7 +1484,6 @@ export class TillApp extends LitElement {
     tableDraft: () => this.#tableDraft(),
     drilling: () => this.drill !== undefined,
     requestLeave: (proceed) => this.#requestLeave(proceed),
-    openTable: (event) => this.#onOpenTable(event),
     orderScreen: () => this.renderRoot.querySelector("till-table-order-screen"),
     partyBills: () => this.partyBills,
     showBills: (bills) => {
@@ -3480,7 +3479,6 @@ export class TillApp extends LitElement {
           () => replaced() || this.#orderVisit !== visit,
           undefined,
           shownEarly,
-          false,
           undefined,
           undefined,
           null,
@@ -10259,11 +10257,6 @@ export class TillApp extends LitElement {
                           .checkTimesCount=${this.#ownTime.checkTimesCount}
                           .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
-                          .barTables=${signingIn ? [] : this.#billNavigation.barTables()}
-                          .tableShortcutsDisabled=${staleFloorShown}
-                          @open-bar-table=${(
-                            event: CustomEvent<{ tableId: string; held: boolean }>,
-                          ) => this.#billNavigation.onOpenBarTable(event.detail)}
                           .kiosk=${this.deviceMode}
                           .kitchenDeviceHeader=${this.deviceMode && this.#activeTab() === "kitchen" && this.kitchenScreenNotice === undefined}
                           .canChooseDevice=${this.#canChooseKitchenDevice()}

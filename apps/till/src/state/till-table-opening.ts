@@ -336,12 +336,11 @@ export class TillTableOpening {
       name: partyName,
       bookingId,
       withTableIds,
-      fromBar = false,
       billId,
       draft,
       floorAction,
     } = detail;
-    const table = this.#openingFloor(fromBar).find((row) => row.id === tableId);
+    const table = this.host.tables().find((row) => row.id === tableId);
     if (
       floorAction !== undefined &&
       (this.host.activeTab() !== "floor" ||
@@ -389,7 +388,6 @@ export class TillTableOpening {
         abandoned,
         carried,
         true,
-        fromBar,
         floorAction?.kind === "pay"
           ? floorAction.billId
           : draft && table?.party != null
@@ -419,10 +417,6 @@ export class TillTableOpening {
     }
   }
 
-  #openingFloor(fromBar: boolean): readonly TableState[] {
-    return fromBar ? this.host.barFloor() : this.host.tables();
-  }
-
   /** An undefined guest count resumes the existing party. */
   async openTable(
     tableId: string,
@@ -432,7 +426,6 @@ export class TillTableOpening {
     left: () => boolean = () => false,
     carried?: { note: string | null; lines: OrderLine[]; carrier: string; dining: Dining | null },
     shownEarly = false,
-    fromBar = false,
     billId?: string,
     partyName?: string,
     address?: TableAddress | null,
@@ -440,7 +433,7 @@ export class TillTableOpening {
   ): Promise<void> {
     try {
       const session = this.host.operatorSession();
-      const table = this.#openingFloor(fromBar).find((candidate) => candidate.id === tableId);
+      const table = this.host.tables().find((candidate) => candidate.id === tableId);
       const heldZone = this.host.menuPoll().running ? (table?.zoneId ?? undefined) : undefined;
       const held =
         heldZone === undefined ? undefined : this.host.menuOffers().heldZoneOffers(heldZone);
@@ -542,7 +535,7 @@ export class TillTableOpening {
       this.#openClaimed = Math.max(this.#openClaimed, offerRequest);
       this.host.clearRefusals();
       if (guestCount === undefined) {
-        const party = newestOpeningParty(table, this.#openingFloor(fromBar));
+        const party = newestOpeningParty(table, this.host.tables());
         if (
           address == null ||
           party?.id !== this.host.orderParty()?.id ||

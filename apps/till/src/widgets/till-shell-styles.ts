@@ -49,20 +49,6 @@ export const tillShellStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  .table-shortcuts {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .bar-tables {
-    display: flex;
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
-
   :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
     max-width: calc(var(--wt-tap-min) * 6);
   }
@@ -74,42 +60,6 @@ export const tillShellStyles = css`
   [data-counter-controls] .floor-bar .clock-dot {
     flex: none;
   }
-  .bar-table {
-    flex: none;
-    white-space: nowrap;
-    min-height: var(--wt-tap-min);
-    padding: var(--wt-space-2) var(--wt-space-4);
-    border: 1px solid transparent;
-    border-radius: var(--wt-radius-md);
-    background: transparent;
-    color: var(--wt-color-text);
-    font: inherit;
-    font-weight: var(--wt-font-weight-bold);
-    cursor: pointer;
-  }
-
-  .bar-table[aria-disabled="true"] {
-    color: var(--wt-color-text-muted);
-    cursor: default;
-  }
-
-  .bar-table > wt-icon {
-    color: inherit;
-  }
-
-  .bar-table:not([aria-disabled="true"]):hover {
-    background: var(--wt-color-surface-raised);
-  }
-
-  .bar-table[aria-current="true"] {
-    background: var(--wt-color-surface-raised);
-    border-color: var(--wt-color-border);
-  }
-
-  .bar-table:focus-visible {
-    outline-offset: calc(-1 * var(--wt-focus-offset));
-  }
-
   .operator {
     font-weight: var(--wt-font-weight-bold);
     display: inline-flex;

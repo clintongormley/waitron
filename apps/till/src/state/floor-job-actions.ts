@@ -22,7 +22,6 @@ export interface OpenTableDetail {
   name?: string;
   bookingId?: string;
   withTableIds?: string[];
-  fromBar?: boolean;
   billId?: string;
   draft?: true;
   floorAction?: FloorOrderAction;

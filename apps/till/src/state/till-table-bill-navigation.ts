@@ -1,14 +1,5 @@
 import { afterLeaving, type LeftBill } from "./foot-amounts.js";
-import {
-  barBillToOpen,
-  barTables,
-  localBill,
-  NO_BAR_TABLES,
-  type BarLocal,
-  type BarTable,
-  type HeldBill,
-  type LocalBill,
-} from "./bar-tables.js";
+import { barBillToOpen, localBill, type LocalBill } from "./bar-tables.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { SwitchBillDetail, TillTableOrderScreen } from "../screens/till-table-order-screen.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
@@ -22,7 +13,6 @@ export interface TableBillNavigationHost extends TillTableOpeningHost {
   tableDraft(): WorkingOrderStore | null;
   drilling(): boolean;
   requestLeave(proceed: () => void | Promise<void>): void;
-  openTable(event: Event): Promise<void>;
   orderScreen(): TillTableOrderScreen | null;
   partyBills(): PartyBill[];
   showBills(bills: PartyBill[]): void;
@@ -40,41 +30,7 @@ export class TableBillNavigation {
     private readonly opener: TillTableOpening,
   ) {}
 
-  /** Kept while its contents are unchanged: a new array makes the shell step back and refit. */
-  #barTableList: readonly BarTable[] = NO_BAR_TABLES;
-  #barTableJson = "[]";
-  #barTableFloor?: readonly TableState[];
-  #barTableInputs = "";
-
-  /** The handheld bar's buttons (D4, D13), the same array while they are unchanged. A floor read
-   * replaces `barFloor` rather than changing it in place, so its identity stands for its contents. */
-  barTables(): readonly BarTable[] {
-    if (this.host.formFactor() === "till") return NO_BAR_TABLES;
-    const opening = this.host.openingTableId();
-    const local: BarLocal = {
-      held: this.#heldBill(),
-      released: this.host.releasedBills(),
-      opening:
-        opening === undefined
-          ? undefined
-          : { tableId: opening, onScreen: this.host.orderScreenShown() },
-    };
-    const inputs = JSON.stringify([this.host.sessionPersonId(), local]);
-    if (this.host.barFloor() === this.#barTableFloor && inputs === this.#barTableInputs)
-      return this.#barTableList;
-    this.#barTableFloor = this.host.barFloor();
-    this.#barTableInputs = inputs;
-    const next = barTables(this.host.barFloor(), this.host.sessionPersonId(), local);
-    const json = JSON.stringify(next);
-    if (json !== this.#barTableJson) {
-      this.#barTableJson = json;
-      this.#barTableList = next;
-    }
-    return this.#barTableList;
-  }
-
-  /** D4: the held table's bill, judged by its store's lines and whether another person took it. */
-  #heldBill(): HeldBill | null {
+  #heldBill(): LocalBill | null {
     const tableId = this.host.activeTableId();
     if (tableId === undefined) return null;
     const party = this.host.orderParty();
@@ -86,10 +42,7 @@ export class TableBillNavigation {
     // Until its draft is read, the bill has no answer of its own and the floor read decides for it.
     const known = store !== null || (sync?.candidate ?? null) !== null;
     const billId = party === null || !known ? null : (this.host.activeTabId() ?? null);
-    return {
-      ...localBill({ partyId: party?.id ?? null, tableId, billId }, store, sync),
-      onScreen: this.host.orderScreenShown(),
-    };
+    return localBill({ partyId: party?.id ?? null, tableId, billId }, store, sync);
   }
 
   floorDraftBill(party: TableParty): string | undefined {
@@ -120,6 +73,8 @@ export class TableBillNavigation {
     });
   }
 
+  readonly hasFloorDraft = (party: TableParty): boolean => this.floorDraftBill(party) !== undefined;
+
   resumeTable(tableId: string): boolean {
     if (this.host.activeTableId() !== tableId || this.host.openingTableId() !== undefined)
       return false;
@@ -127,38 +82,18 @@ export class TableBillNavigation {
     if (!table || table.zoneId !== this.host.tableZoneId()) return false;
     const party = table.party ?? this.host.newlySeated(table);
     if (!party || party.id !== this.host.orderParty()?.id) return false;
-    this.onOpenBarTable({ tableId, held: true });
+    if (this.host.activeTab() === this.host.tableOrderTabKey() && !this.host.drilling())
+      return true;
+    this.host.requestLeave(async () => {
+      this.opener.showOrderScreen();
+      await this.#showHeldBill(tableId);
+      this.host.setShownOnVisit(this.host.orderVisit());
+      await this.opener.writeTableAddress(undefined);
+    });
     return true;
   }
 
-  readonly hasFloorDraft = (party: TableParty): boolean => this.floorDraftBill(party) !== undefined;
-
-  onOpenBarTable({ tableId, held }: { tableId: string; held: boolean }): void {
-    if (held) {
-      if (this.host.activeTab() === this.host.tableOrderTabKey() && !this.host.drilling()) return;
-      this.host.requestLeave(async () => {
-        this.opener.showOrderScreen();
-        await this.#showHeldBarBill(tableId);
-        this.host.setShownOnVisit(this.host.orderVisit());
-        await this.opener.writeTableAddress(undefined);
-      });
-      return;
-    }
-    const party = this.host.barFloor().find((table) => table.id === tableId)?.party;
-    const billId =
-      party == null
-        ? undefined
-        : barBillToOpen(party, this.host.sessionPersonId(), this.host.releasedBills());
-    this.host.requestLeave(() =>
-      this.host.openTable(
-        new CustomEvent("open-table", {
-          detail: { tableId, seated: true, fromBar: true, billId },
-        }),
-      ),
-    );
-  }
-
-  async #showHeldBarBill(tableId: string): Promise<void> {
+  async #showHeldBill(tableId: string): Promise<void> {
     const party = this.host.barFloor().find((table) => table.id === tableId)?.party;
     const held = this.#heldBill();
     if (party == null || held === null) return;

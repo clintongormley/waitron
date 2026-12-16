@@ -322,8 +322,6 @@ If the list fails to load, choose **Try again**. Your search and date choice sta
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to
 your search.
 
-On a handheld, tap a table shortcut beside **More** to open that table.
-
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Find a bill or receipt** to check its receipt in the 80 mm paper layout. The receipt uses
@@ -829,11 +827,10 @@ Send or remove the unsent dishes before taking the next payment.
 
 Tap a table on **Map**, or its row among the room's jobs that shows **Not sent**,
 to reopen your unsent dishes. When the table shows **Not sent**, its row under **To collect** opens them
-too, among the jobs or after you choose its station under **To collect** in the zone picker. On a narrow Tables screen, open **List** to see the jobs, and look for
-**✎** at the top of Tables when the room is off screen, when the dishes
-are saved only on this device, or when Tables could not refresh. For tables pushed together, the
-shortcut joins their short names with **+**, as in **✎ T4 + T5**. On a wide handheld Tables screen,
-use **✎** to return to any table where you have unsent dishes.
+too, among the jobs or after you choose its station under **To collect** in the zone picker. On a narrow screen, open **List** to see the jobs.
+
+If the table is in another room, choose that room in **Tables**. On the map, a pencil in the
+corner marks a table with unsent dishes. Tables pushed together share one pencil.
 
 ## Open Tables or the menu when the box is slow {#floor-first-read}
 
@@ -953,7 +950,7 @@ under **Parked**. Once you save an order with a priced set menu, its dining choi
 
 ## Give a table a short name {#short-names}
 
-A phone or tablet shows a table's short name in the bar's table buttons and the Ready bar, where
+A phone or tablet shows a table's short name in the Ready bar, where
 space is tight, and the cards on the [station screen](kitchen-service.md#kitchen-screen) and the
 [pass](kitchen-service.md#pass-screen) name their table by it. On the till's map, a zone shows every
 table by its short name when any of its tables is too small for its full name, and so does the

@@ -332,30 +332,6 @@ const draft = (el: TillApp) => tableOrder(el)!.draftStore!;
 const unsentRow = (tableName: string) =>
   page.getByRole("button", { name: new RegExp(`^${tableName}\\b.*Not sent`) });
 
-/** Table shortcuts use brackets for the table on screen and ✎ for unsent dishes. */
-function bar(el: TillApp): string[] {
-  return [...shell(el).shadowRoot!.querySelectorAll<HTMLElement>("[data-bar-table]")].map((tab) => {
-    const icon = tab.querySelector('wt-icon[name="floor-unsent"]') === null ? "" : "✎ ";
-    const label = `${icon}${tab.textContent!.trim()}`;
-    return tab.getAttribute("aria-current") === "true" ? `[${label}]` : label;
-  });
-}
-
-const shortcuts = (el: TillApp) =>
-  shell(el).barTables.map(({ name, unsent, current }) => {
-    const label = unsent ? `✎ ${name}` : name;
-    return current ? `[${label}]` : label;
-  });
-
-const selected = (el: TillApp) =>
-  shell(el)
-    .barTables.filter((table) => table.current)
-    .map((table) => table.name);
-
-function barButton(el: TillApp, tableId: string): HTMLElement {
-  return shell(el).shadowRoot!.querySelector<HTMLElement>(`[data-bar-table="${tableId}"]`)!;
-}
-
 async function signIn(el: TillApp, personId = "p1", displayName = "Ana"): Promise<void> {
   server.personId = personId;
   server.personName = displayName;
@@ -407,27 +383,7 @@ afterEach(async () => {
   history.replaceState(null, "", "/");
 });
 
-describe("till-app: a handheld's bar buttons for this person's tables", () => {
-  it("shows ✎ T4 on the Floor for this person’s unsent order in a room off screen", async () => {
-    const { el } = await mountApp({
-      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z2"])),
-      getTablesState: vi.fn().mockResolvedValue([table4With("p1"), { ...table9, zoneId: "z2" }]),
-    });
-    await flush(el);
-    await signIn(el);
-    await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
-
-    await userEvent.keyboard("{Tab}");
-    expect(shell(el).shadowRoot!.activeElement).toBe(barButton(el, "t4"));
-    await userEvent.keyboard("{Enter}");
-    await flush(el, 6);
-    expect(tableOrder(el)?.checkVisibility()).toBe(true);
-    expect(tableOrder(el)?.party?.id).toBe("v1");
-    expect(selected(el)).toEqual(["T4"]);
-  });
-
-  /** Wait for the successful Send to empty the draft before reading the floor shortcut. */
+describe("till-app: reopening tables on a handheld", () => {
   async function sendAllFromT9(
     formFactor: FormFactor,
     width: number,
@@ -455,14 +411,15 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
   const activeScreen = (el: TillApp) =>
     (shell(el) as HTMLElement & { activeScreen?: string }).activeScreen;
 
-  it("stays on T9 after sending everything from Order, with no unsent shortcut", async () => {
+  it("stays on T9 after sending everything from Order, with an empty draft", async () => {
     try {
       const el = await sendAllFromT9(phone, 390, 844, '[data-draft-action="send-all"]');
       expect(api.submitDraft).toHaveBeenCalledTimes(1);
       expect(activeScreen(el)).toBe("order");
       expect(tableOrder(el)?.checkVisibility()).toBe(true);
       expect(shownView(tableOrder(el)!)).toBe("order");
-      expect(shortcuts(el)).toEqual(["[T9]"]);
+      expect(tableOrder(el)?.activeTableId).toBe("t9");
+      expect(draft(el).lines).toHaveLength(0);
     } finally {
       await resetPage();
     }
@@ -543,26 +500,31 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     }
   });
 
-  it("shows no button for another person's unsent order", async () => {
+  it("marks another person’s unsent order without treating it as mine", async () => {
     const { el } = await mountApp({
       getTablesState: vi.fn().mockResolvedValue([table4With("p2"), table9]),
     });
     await flush(el);
     await signIn(el);
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
+    await expect.element(unsentRow("T4")).toBeVisible();
+    expect(floor(el)!.hasFloorDraft!(floor(el)!.tables[0]!.party!)).toBe(false);
   });
 
   it("marks the open table as unsent from the first dish added until it is removed", async () => {
     const { el } = await mountApp();
     await openTable(el);
-    expect(shortcuts(el)).toEqual(["[T4]"]);
+    expect(draft(el).lines).toHaveLength(0);
     await tap(el, "Beer");
-    expect(shortcuts(el)).toEqual(["[✎ T4]"]);
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).toBeVisible();
+    await unsentRow("T4").click();
+    await flush(el);
     draft(el).removeLine(0);
     await flush(el);
-    expect(shortcuts(el)).toEqual(["[T4]"]);
-    expect(tableOrder(el)?.checkVisibility()).toBe(true);
+    expect(draft(el).lines).toHaveLength(0);
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
   it("reopens the same draft when the floor has not caught up with seating T4", async () => {
@@ -599,15 +561,14 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(api.getTablesState).toHaveBeenCalledTimes(reads);
   });
 
-  it("leaves no Floor shortcut when the order has nothing of this person’s unsent", async () => {
+  it("shows no Not sent row when the order has nothing of this person’s unsent", async () => {
     const { el } = await mountApp();
     await openTable(el);
-    expect(shortcuts(el)).toEqual(["[T4]"]);
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
-  it("opens another table's button as a Floor tap does, closing an open overlay", async () => {
+  it("opens another table as a Floor tap does, closing an open overlay", async () => {
     const { el } = await mountApp({
       getTablesState: vi.fn().mockResolvedValue([table4, table9WithAnas]),
     });
@@ -620,14 +581,16 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     const offerReads = api.listZoneOffers!.mock.calls.length;
 
     const controls = shell(el).shadowRoot!.querySelector("[data-drill-controls]")!;
-    await page.elementLocator(controls).getByRole("button", { name: /T9/ }).click();
+    expect(controls.querySelector("[data-bar-table]")).toBeNull();
+    expect(controls.querySelector(".floor-bar > wt-row-actions:only-child")).not.toBeNull();
+    emit(shell(el), "open-table", { tableId: "t9", seated: true, draft: true });
     await flush(el, 6);
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility() ?? false).toBe(
       false,
     );
     expect(tableOrder(el)?.party?.id).toBe("v9");
     expect(api.listZoneOffers!.mock.calls.length).toBeGreaterThan(offerReads);
-    expect(selected(el)).toEqual(["T9"]);
+    expect(tableOrder(el)?.activeTableId).toBe("t9");
     const order = tableOrder(el)!;
     await showView(order, "order", { ifShown: true });
     expect(
@@ -656,7 +619,9 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     const findBillPath = location.pathname;
     expect(findBillPath).toContain("/view/find-bill");
     const controls = shell(el).shadowRoot!.querySelector("[data-drill-controls]")!;
-    await page.elementLocator(controls).getByRole("button", { name: /T9/ }).click();
+    expect(controls.querySelector("[data-bar-table]")).toBeNull();
+    expect(controls.querySelector(".floor-bar > wt-row-actions:only-child")).not.toBeNull();
+    emit(shell(el), "open-table", { tableId: "t9", seated: true, draft: true });
     await flush(el, 6);
     await showView(tableOrder(el)!, "order", { ifShown: true });
     await userEvent.click(orderBackButton(tableOrder(el)!));
@@ -695,7 +660,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(tableOrder(el)).toBeNull();
   });
 
-  it("clears the unsent mark at once when another device takes the open bill", async () => {
+  it("locks edits when another device takes the open bill", async () => {
     const { el } = await mountApp();
     await openTable(el);
     await tap(el, "Beer");
@@ -706,13 +671,13 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     server.takeOver("v1", anas.id, anas.revision);
     server.personId = "p1";
     server.personName = "Ana";
-    expect(shortcuts(el)).toEqual(["[✎ T4]"]);
 
     await tap(el, "Flan");
     await waitForSave();
     await flush(el);
     expect(draft(el).editsLocked).toBe(true);
-    expect(shortcuts(el)).toEqual(["[T4]"]);
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
   it("shows T4 as Not sent on Floor after a failed save", async () => {
@@ -727,27 +692,9 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(draft(el).editsLocked).toBe(true);
     expect(draft(el).lines).toHaveLength(0);
     expect(tableOrder(el)!.retainedDraft?.lines).toHaveLength(1);
-    expect(shortcuts(el)).toEqual(["[✎ T4]"]);
     await toFloor(el);
     await flush(el);
     await expect.element(unsentRow("T4")).toBeVisible();
-  });
-
-  it("hands the shell the same array when a redraw changes no button", async () => {
-    const { el } = await mountApp();
-    await openTable(el);
-    await tap(el, "Beer");
-    const shown = shell(el).barTables;
-    expect(shown).toHaveLength(1);
-    const updated = vi.spyOn(
-      shell(el) as unknown as { updated(changed: Map<string, unknown>): void },
-      "updated",
-    );
-    await tap(el, "Flan");
-    expect(draft(el).lines).toHaveLength(2);
-    expect(updated).toHaveBeenCalled();
-    expect(shell(el).barTables).toBe(shown);
-    expect(updated.mock.calls.filter(([changed]) => changed.has("barTables"))).toEqual([]);
   });
 
   it("selects the table being opened while it loads", async () => {
@@ -764,17 +711,16 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     });
     await openTable(el);
     await tap(el, "Beer");
-    expect(shortcuts(el)).toEqual(["[✎ T4]", "✎ T9"]);
 
     await openRoomDraft(el, "z2", "T9");
     await flush(el);
     expect(api.listZoneOffers).toHaveBeenLastCalledWith("z2", { signal: expect.any(AbortSignal) });
-    expect(selected(el)).toEqual(["T9"]);
+    expect(tableOrder(el)?.openingTable?.id).toBe("t9");
 
     await openRoomDraft(el, "z1", "T4");
     await flush(el, 6);
     expect(tableOrder(el)?.party?.id).toBe("v1");
-    expect(selected(el)).toEqual(["T4"]);
+    expect(tableOrder(el)?.activeTableId).toBe("t4");
   });
 
   it("returns to Floor after T9 fails to open and can still reopen T4 without a menu read", async () => {
@@ -796,16 +742,14 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(api.listZoneOffers).toHaveBeenLastCalledWith("z2", { signal: expect.any(AbortSignal) });
     expect(tableOrder(el)).toBeNull();
     expect(floor(el)).not.toBeNull();
-    expect(shortcuts(el)).toEqual(["✎ T4", "✎ T9"]);
 
     const offerReads = api.listZoneOffers!.mock.calls.length;
     await openRoomDraft(el, "z1", "T4");
     await flush(el, 6);
     expect(api.listZoneOffers).toHaveBeenCalledTimes(offerReads);
-    expect(shortcuts(el)).toEqual(["[✎ T4]", "✎ T9"]);
   });
 
-  it("keeps ✎ T9 while T9's draft loads after its Not sent row is tapped", async () => {
+  it("loads the saved dishes after tapping T9’s Not sent row", async () => {
     const { el } = await mountApp();
     await openTable(el, "t9");
     await tap(el, "Beer");
@@ -815,7 +759,6 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
     await flush(el);
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
 
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -825,22 +768,11 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
       return read(partyId, ...rest);
     });
     await unsentRow("T9").click();
-    const shown: string[][] = [];
-    const arrays = new Set<unknown>();
-    for (let i = 0; i < 8; i++) {
-      await flush(el, 1);
-      shown.push(shortcuts(el));
-      arrays.add(shell(el).barTables);
-    }
+    await flush(el, 8);
     expect(api.listDrafts).toHaveBeenCalledWith("v9", expect.anything());
-    expect(shown).toEqual(shown.map(() => ["[✎ T9]"]));
-    expect(arrays.size).toBe(1);
-
     release();
     await flush(el, 6);
     expect(draft(el).lines).toHaveLength(1);
-    expect(shortcuts(el)).toEqual(["[✎ T9]"]);
-    expect(arrays.has(shell(el).barTables)).toBe(true);
   });
 
   it.each([
@@ -864,23 +796,25 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     },
   );
 
-  it("rebuilds the buttons for the next person", async () => {
+  it("refreshes Not sent for the next person", async () => {
     const { el } = await mountApp({
-      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z2"])),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"])),
       getTablesState: vi.fn().mockResolvedValue([table4With("p1"), { ...table9, zoneId: "z2" }]),
     });
     await flush(el);
     await signIn(el);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
+    await expect.element(unsentRow("T4")).toBeVisible();
+    expect(floor(el)!.hasFloorDraft!(floor(el)!.tables[0]!.party!)).toBe(true);
     emit(shell(el), "logout");
     await flush(el);
     await signIn(el, "p2", "Sam");
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
+    await expect.element(unsentRow("T4")).toBeVisible();
+    expect(floor(el)!.hasFloorDraft!(floor(el)!.tables[0]!.party!)).toBe(false);
   });
 
-  it("keeps a hidden zone's table's ✎ button", async () => {
+  it("keeps hidden tables out of both the floor and its shortcuts", async () => {
     const { el } = await mountApp({
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z2"])),
       getTablesState: vi.fn().mockResolvedValue([table4With("p1"), table("t5", "T5", null, "z2")]),
@@ -888,10 +822,13 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await flush(el);
     await signIn(el);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
+    await page.getByRole("button", { name: /1 table free/ }).click({ timeout: 1500 });
+    expect(floor(el)!.shadowRoot!.querySelector('[data-table="t5"]')).not.toBeNull();
+    expect(floor(el)!.shadowRoot!.querySelector('[data-table="t4"]')).toBeNull();
+    expect(shell(el).shadowRoot!.querySelector("[data-bar-table]")).toBeNull();
   });
 
-  it("keeps ✎ T9 when a later floor read fails", async () => {
+  it("shows a stale floor when a later read fails", async () => {
     const { el } = await mountApp({
       getTablesState: vi.fn().mockResolvedValue([table4, table("t5", "T5", null), table9WithAnas]),
       seatTable: vi.fn().mockResolvedValue({ tabId: "wo-5", partyId: "v5", revision: 1 }),
@@ -899,7 +836,6 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await flush(el);
     await signIn(el);
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
     api.getTablesState!.mockRejectedValue(new TypeError("Failed to fetch"));
 
     // Seating re-reads the floor through `#reloadTables`, which empties `tables` when it fails.
@@ -907,9 +843,8 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await flush(el, 6);
     expect(api.seatTable).toHaveBeenCalledOnce();
     expect(api.getTablesState!.mock.settledResults.at(-1)?.type).toBe("rejected");
-    expect(shortcuts(el)).toEqual(["[T5]", "✎ T9"]);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T9"]);
+    expect(floor(el)?.offlineAt).toBeDefined();
   });
 
   it("names a party another device moved by its new table, and its Not sent row opens that table", async () => {
@@ -923,12 +858,10 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     });
     api.getTablesState!.mockResolvedValue([table("t4", "T4", null), table("t9", "T9", moved)]);
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
-    expect(shell(el).barTables.map((button) => button.tableId)).toEqual(["t9"]);
 
     await unsentRow("T9").click();
     await flush(el, 6);
-    expect(selected(el)).toEqual(["T9"]);
+    expect(tableOrder(el)?.activeTableId).toBe("t9");
     expect(tableOrder(el)?.party?.id).toBe("v1");
     expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Beer"]);
   });
@@ -957,11 +890,10 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     });
     api.getTablesState!.mockResolvedValue([table("t4", "T4", since)]);
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
 
     await unsentRow("T4").click();
     await flush(el, 6);
-    expect(selected(el)).toEqual(["T4"]);
+    expect(tableOrder(el)?.activeTableId).toBe("t4");
     expect(tableOrder(el)?.party?.id).toBe("v-new");
   });
 
@@ -969,12 +901,11 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     const { el } = await mountApp();
     await openTable(el);
     await tap(el, "Beer");
-    expect(shortcuts(el)).toEqual(["[✎ T4]"]);
     const since = party({ id: "v-new", openingBillId: "wo-new", unsentDrafts: [] });
     api.getTablesState!.mockResolvedValue([table("t4", "T4", since)]);
     await toFloor(el);
     expect(floor(el)?.tables[0]?.party?.id).toBe("v-new");
-    expect(bar(el)).toEqual([]);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
   it("opens the Floor screen when Floor is tapped on an Order screen with no bill", async () => {
@@ -998,7 +929,6 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await flush(el);
     expect(tableOrder(el)?.orderId).toBeUndefined();
     expect(floor(el)).toBeNull();
-    expect(bar(el)).toEqual([]);
     await page.getByRole("button", { name: "Tables", exact: true }).click();
     await flush(el);
     expect(floor(el)).not.toBeNull();
@@ -1008,7 +938,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
   });
 });
 
-describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
+describe("till-app: the bill a table opens", () => {
   /** T4's party with Bill 1 (`wo-4`, the floor's opening bill) and Bill 2 (`wo-5`). */
   const twoBills = {
     getPartyBills: floorPartyBills(undefined, (id) => (id === "v1" ? ["wo-5"] : [])),
@@ -1021,65 +951,59 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     billNumber,
   });
 
-  it.each(["list", "map", "tray"])(
-    "opens the saved bill from the %s and keeps the shortcut for a room off screen",
-    async (view) => {
-      await pageAt(390, 844);
-      server.bills.add("wo-5");
-      const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
-      const { el } = await mountApp({
-        ...twoBills,
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: "pos" }),
-        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
-        getTablesState: vi.fn().mockResolvedValue([
-          {
-            ...t4,
-            today: {
-              placement:
-                view === "tray"
-                  ? null
-                  : { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
-              seats: 4,
-              fixed: false,
-              takenOff: false,
-              joinId: null,
-              joinSeats: null,
-              zoneRevision: 0,
-            },
+  it.each(["list", "map", "tray"])("opens the saved bill from the %s", async (view) => {
+    await pageAt(390, 844);
+    server.bills.add("wo-5");
+    const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
+    const { el } = await mountApp({
+      ...twoBills,
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: "pos" }),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
+      getTablesState: vi.fn().mockResolvedValue([
+        {
+          ...t4,
+          today: {
+            placement:
+              view === "tray"
+                ? null
+                : { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+            seats: 4,
+            fixed: false,
+            takenOff: false,
+            joinId: null,
+            joinSeats: null,
+            zoneRevision: 0,
           },
-          { ...table9WithAnas, zoneId: "z2" },
-        ]),
-      });
-      await signIn(el);
-      await toFloor(el);
+        },
+        { ...table9WithAnas, zoneId: "z2" },
+      ]),
+    });
+    await signIn(el);
+    await toFloor(el);
 
-      const changeView = page.getByRole("button", {
-        name: view === "list" ? "List" : "Map",
-        exact: true,
-      });
-      if (changeView.query() !== null) await changeView.click();
-      await vi.waitFor(() => expect(barButton(el, "t4")).toBeNull());
-      if (view === "list") {
-        await page.getByRole("button", { name: /^T4\b.*Not sent/ }).click({ timeout: 1_000 });
-      } else if (view === "tray") {
-        floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();
-      } else {
-        const tableOnMap = () =>
-          floor(el)
-            ?.shadowRoot?.querySelector("wt-floor-map")
-            ?.shadowRoot?.querySelector<HTMLElement>('[data-table-id="t4"]');
-        await vi.waitFor(() => expect(tableOnMap()).toBeInstanceOf(HTMLElement));
-        await userEvent.click(tableOnMap()!);
-      }
-      await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-5"));
-      expect(bar(el)).toEqual([]);
-      await toFloor(el);
-      await vi.waitFor(() => expect(barButton(el, "t4")).toBeNull());
-      expect(barButton(el, "t9")).not.toBeNull();
-    },
-  );
+    const changeView = page.getByRole("button", {
+      name: view === "list" ? "List" : "Map",
+      exact: true,
+    });
+    if (changeView.query() !== null) await changeView.click();
+    if (view === "list") {
+      await page.getByRole("button", { name: /^T4\b.*Not sent/ }).click({ timeout: 1_000 });
+    } else if (view === "tray") {
+      floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();
+    } else {
+      const tableOnMap = () =>
+        floor(el)
+          ?.shadowRoot?.querySelector("wt-floor-map")
+          ?.shadowRoot?.querySelector<HTMLElement>('[data-table-id="t4"]');
+      await vi.waitFor(() => expect(tableOnMap()).toBeInstanceOf(HTMLElement));
+      await userEvent.click(tableOnMap()!);
+    }
+    await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-5"));
+    await toFloor(el);
+    expect(shell(el).shadowRoot!.querySelector("[data-bar-table]")).toBeNull();
+  });
 
   it.each(["clearing", "moving"])("still opens a draft on a table awaiting %s", async (job) => {
     server.bills.add("wo-5");
@@ -1122,7 +1046,7 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     await toFloor(el);
     await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
-    expect(selected(el)).toEqual(["T4"]);
+    expect(tableOrder(el)?.activeTableId).toBe("t4");
     expect(tableOrder(el)?.party?.id).toBe("v1");
     expect(tableOrder(el)?.orderId).toBe("wo-5");
   });
@@ -1171,7 +1095,6 @@ describe("till-app: a till's bar", () => {
     await openTable(el);
     await tap(el, "Beer");
     expect(shell(el).shadowRoot!.querySelectorAll("[data-bar-table]")).toHaveLength(0);
-    expect(shell(el).barTables).toEqual([]);
   });
 });
 
@@ -1207,7 +1130,7 @@ function holdNextTablesRead(tables: TableState[], count = 1): () => void {
   return release;
 }
 
-describe("till-app: a table left for another keeps its button", () => {
+describe("till-app: Not sent after leaving a table", () => {
   /** Ana at T4 with Beer added, T9 with a saved draft, and T4's save held open. */
   async function leaveT4ForT9(formFactor: FormFactor = phone, overrides = {}) {
     const { el } = await mountApp(
@@ -1228,40 +1151,40 @@ describe("till-app: a table left for another keeps its button", () => {
 
   it("keeps T4 marked unsent while its save is out after T9 opens", async () => {
     const { el, answer } = await leaveT4ForT9();
-    expect(shortcuts(el)).toEqual(["[✎ T4]", "✎ T9"]);
     await openT9(el);
-    expect(shortcuts(el)).toContain("✎ T4");
     await flush(el, 6);
     expect(api.saveDraft).toHaveBeenCalledOnce();
     expect(tableOrder(el)?.party?.id).toBe("v9");
-    expect(selected(el)).toEqual(["T9"]);
-    expect(shortcuts(el)).toContain("✎ T4");
+    expect(tableOrder(el)?.activeTableId).toBe("t9");
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).toBeVisible();
     answer();
     await flush(el, 6);
   });
 
-  it("keeps ✎ T4 after the save answers, until a floor read started later says so", async () => {
+  it("shows T4 as Not sent after the save answers, until a floor read started later says so", async () => {
     const { el, answer } = await leaveT4ForT9();
     await openT9(el);
     await flush(el, 6);
     const reads = api.getTablesState!.mock.calls.length;
-    // Both returning to Floor and releasing the draft can start a read after the save.
-    const answerRead = holdNextTablesRead([table4With("p1"), table9WithAnas], 2);
+    const saved = [table4With("p1"), table9WithAnas];
+    api.getTablesState!.mockResolvedValue(saved);
+    const answerRead = holdNextTablesRead(saved, 2);
     answer();
     await flush(el, 6);
     expect(api.getTablesState!.mock.calls.length).toBeGreaterThan(reads);
-    expect(shortcuts(el)).toContain("✎ T4");
+    await toFloor(el);
     answerRead();
     await flush(el, 6);
-    expect(shortcuts(el)).toContain("✎ T4");
+    expect(unsentRow("T4").query()).not.toBeNull();
 
-    // From here the floor read decides for T4.
     api.getTablesState!.mockResolvedValue([table4, table9WithAnas]);
-    await toFloor(el);
-    expect(bar(el)).not.toContain("✎ T4");
+    emit(floor(el)!, "floor-refresh", { poll: true });
+    await flush(el, 6);
+    expect(unsentRow("T4").query()).toBeNull();
   });
 
-  it("drops T4's button at once when its last dish was removed before leaving, and the later read keeps it gone", async () => {
+  it("drops T4's Not sent row at once when its last dish was removed before leaving, and the later read keeps it gone", async () => {
     const { el } = await mountApp({
       getTablesState: vi.fn().mockResolvedValue([table4, table9WithAnas]),
     });
@@ -1272,35 +1195,33 @@ describe("till-app: a table left for another keeps its button", () => {
     await toFloor(el);
     await unsentRow("T4").click();
     await flush(el);
-    expect(shortcuts(el)).toEqual(["[✎ T4]", "✎ T9"]);
 
     const answer = holdNextSave();
     draft(el).removeLine(0);
     await flush(el, 1);
     await openT9(el);
-    expect(shortcuts(el).some((tab) => tab.includes("T4"))).toBe(false);
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
     api.getTablesState!.mockResolvedValue([table4, table9WithAnas]);
     const reads = api.getTablesState!.mock.calls.length;
     answer();
     await flush(el, 6);
     expect(api.getTablesState!.mock.calls.length).toBeGreaterThan(reads);
-    expect(shortcuts(el).some((tab) => tab.includes("T4"))).toBe(false);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
-  it("keeps ✎ T4 while T4's save has failed", async () => {
+  it("shows T4 as Not sent while T4's save has failed", async () => {
     const { el, answer } = await leaveT4ForT9();
     await openT9(el);
     await flush(el, 6);
     answer("failed");
     await flush(el, 6);
-    expect(shortcuts(el)).toContain("✎ T4");
 
     await toFloor(el);
     await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
     expect(tableOrder(el)?.party?.id).toBe("v1");
     expect(tableOrder(el)!.retainedDraft?.lines.map((line) => line.product.name)).toEqual(["Beer"]);
-    expect(shortcuts(el)).toContain("[✎ T4]");
   });
 
   it("a till starts no extra floor read when a draft is released", async () => {
@@ -1316,7 +1237,7 @@ describe("till-app: a table left for another keeps its button", () => {
     expect(api.getTablesState).toHaveBeenCalledTimes(reads);
   });
 
-  it("drops T4's kept button and re-reads the floor when T4's save is refused", async () => {
+  it("drops T4's Not sent row and re-reads the floor when T4's save is refused", async () => {
     const { el, answer } = await leaveT4ForT9();
     await openT9(el);
     await flush(el, 6);
@@ -1332,10 +1253,11 @@ describe("till-app: a table left for another keeps its button", () => {
     answer({ code: "draft.taken_over", ownerName: "Sam" });
     await flush(el, 6);
     expect(api.getTablesState!.mock.calls.length).toBeGreaterThan(reads);
-    expect(shortcuts(el).some((tab) => tab.includes("T4"))).toBe(false);
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
     answerRead();
     await flush(el, 6);
-    expect(shortcuts(el).some((tab) => tab.includes("T4"))).toBe(false);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
   it.each<[string, SaveAnswer]>([
@@ -1357,11 +1279,11 @@ describe("till-app: a table left for another keeps its button", () => {
 
       await signIn(el);
       await toFloor(el);
-      expect(shell(el).shadowRoot!.querySelector("[data-bar-table]")).toBeNull();
+      await expect.element(unsentRow("T4")).not.toBeInTheDocument();
     },
   );
 
-  it("keeps ✎ T4 when T4's save had already failed before leaving", async () => {
+  it("shows T4 as Not sent when T4's save had already failed before leaving", async () => {
     const { el } = await mountApp({
       getTablesState: vi.fn().mockResolvedValue([table4, table9WithAnas]),
       saveDraft: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
@@ -1373,21 +1295,20 @@ describe("till-app: a table left for another keeps its button", () => {
     expect(draft(el).lines).toHaveLength(0);
     expect(tableOrder(el)!.retainedDraft?.lines).toHaveLength(1);
     await openT9(el);
-    expect(shortcuts(el)).toContain("✎ T4");
     await flush(el, 6);
-    expect(shortcuts(el)).toContain("✎ T4");
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).toBeVisible();
   });
 
-  /** T4 left for T9 with Beer unsaved: T4's save fails and its button stays. */
+  /** T4 left for T9 with Beer unsaved: T4's save fails. */
   async function failT4Save(el: TillApp, answer: (answer?: SaveAnswer) => void): Promise<void> {
     await openT9(el);
     await flush(el, 6);
     answer("failed");
     await flush(el, 6);
-    expect(shortcuts(el)).toContain("✎ T4");
   }
 
-  it("drops T4's kept button once T4 is reopened, its kept copy discarded and T4 left again", async () => {
+  it("drops T4's Not sent row once T4 is reopened, its kept copy discarded and T4 left again", async () => {
     const { el, answer } = await leaveT4ForT9();
     await failT4Save(el, answer);
     await toFloor(el);
@@ -1404,10 +1325,11 @@ describe("till-app: a table left for another keeps its button", () => {
     await flush(el, 6);
     expect(tableOrder(el)?.party?.id).toBe("v9");
     expect(api.getTablesState!.mock.calls.length).toBeGreaterThan(reads);
-    expect(shortcuts(el).some((tab) => tab.includes("T4"))).toBe(false);
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
-  it("gives the next person no button for the last person's kept table after a restart with no sign-out", async () => {
+  it("shows the next person no Not sent row for the last person's kept table after a restart with no sign-out", async () => {
     const { el, answer } = await leaveT4ForT9();
     await failT4Save(el, answer);
     emit(shell(el), "device-unauthorized");
@@ -1415,10 +1337,10 @@ describe("till-app: a table left for another keeps its button", () => {
     expect(lock(el)).not.toBeNull();
     await signIn(el, "p2", "Sam");
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
-  it("drops the kept button when the server changes", async () => {
+  it("drops the Not sent row when the server changes", async () => {
     const data = new Map<string, string>();
     const router = new ServerRouter({
       origin: "https://box.deli.test",
@@ -1445,10 +1367,10 @@ describe("till-app: a table left for another keeps its button", () => {
     await flush(el, 6);
     await signIn(el);
     await toFloor(el);
-    expect(bar(el)).toEqual([]);
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
-  it("lets only a floor read started after the save answered drop the kept button", async () => {
+  it("lets only a floor read started after the save answered drop the Not sent row", async () => {
     const { el, answer } = await leaveT4ForT9();
     await openT9(el);
     await flush(el, 6);
@@ -1463,13 +1385,13 @@ describe("till-app: a table left for another keeps its button", () => {
 
     answerBefore();
     await flush(el, 6);
-    expect(shortcuts(el)).toContain("✎ T4");
+    await expect.element(unsentRow("T4")).toBeVisible();
     answerAfter();
     await flush(el, 6);
-    expect(bar(el)).not.toContain("✎ T4");
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
-  it("keeps ✎ T4 when a floor read after its save fails", async () => {
+  it("shows the floor offline when the read after saving fails", async () => {
     const { el, answer } = await leaveT4ForT9(phone, {
       getTablesState: vi.fn().mockResolvedValue([table4, table("t5", "T5", null), table9WithAnas]),
       seatTable: vi.fn().mockResolvedValue({ tabId: "wo-5", partyId: "v5", revision: 1 }),
@@ -1479,7 +1401,6 @@ describe("till-app: a table left for another keeps its button", () => {
     api.getTablesState!.mockRejectedValue(new TypeError("Failed to fetch"));
     answer();
     await flush(el, 6);
-    expect(shortcuts(el)).toContain("✎ T4");
 
     // Seating re-reads the floor through `#reloadTables`, which applies a failed read as no tables.
     await toFloor(el);
@@ -1487,7 +1408,8 @@ describe("till-app: a table left for another keeps its button", () => {
     await flush(el, 6);
     expect(api.seatTable).toHaveBeenCalledOnce();
     expect(api.getTablesState!.mock.settledResults.at(-1)?.type).toBe("rejected");
-    expect(shortcuts(el)).toContain("✎ T4");
+    await toFloor(el);
+    expect(floor(el)?.offlineAt).toBeDefined();
   });
 
   it("opens T4's saved dishes after retrying a refused floor read", async () => {
