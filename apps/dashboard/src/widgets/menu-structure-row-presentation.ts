@@ -3,9 +3,7 @@ import { countOf } from "./count-text.js";
 
 export const structureRowStyles = css`
   wt-data-table {
-    --structure-clash-width: calc(
-      var(--wt-price-field-width) + var(--wt-space-6) + var(--wt-space-5)
-    );
+    --structure-clash-width: calc(var(--wt-price-field-width) + 2 * var(--wt-space-6));
     --tree-arrow-width: calc(var(--wt-space-4) + var(--wt-space-1));
     --arrow-offset: var(--wt-space-4);
     --structure-arrow-slot: max(var(--wt-space-1), var(--tree-arrow-width) - var(--arrow-offset));
