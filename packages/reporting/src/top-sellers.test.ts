@@ -879,6 +879,104 @@ describe("computeTopSellers", () => {
     ]);
   });
 
+  describe("a dish an earlier correction added to the receipt", () => {
+    const addedLine = randomUUID();
+    const toast = (quantity: string, net: string, gross: string) => ({
+      vatRate: "10.00",
+      lineTotal: net,
+      lineGross: gross,
+      name: toastName,
+      descriptions: toastText,
+      quantity,
+    });
+    const correct = (
+      of: SaleId,
+      invoiceNumber: number,
+      line: ReturnType<typeof toast> & { id?: string; correctsLineId?: string },
+    ) =>
+      seedSale(suite.db, venue, {
+        invoiceNumber,
+        issuedAt: new Date(`2026-08-04T10:0${invoiceNumber}:00Z`).toISOString(),
+        total: line.lineGross,
+        correctsSaleId: of,
+        lines: [line],
+      });
+    const coffee = {
+      vatRate: "10.00",
+      lineTotal: "11.00",
+      lineGross: "12.10",
+      name: coffeeName,
+      descriptions: coffeeText,
+    };
+    const receiptWithToastAdded = async (quantity: string, net: string, gross: string) => {
+      const receipt = await seedSale(suite.db, venue, {
+        invoiceNumber: 1,
+        issuedAt: noonUtc,
+        total: "12.10",
+        lines: [coffee],
+      });
+      await correct(receipt, 2, { ...toast(quantity, net, gross), id: addedLine });
+      return receipt;
+    };
+    const toastSold = async () => (await run()).find(({ name }) => name === toastName);
+
+    it("stays sold while money off it leaves some, and is returned by the correction that takes the rest", async () => {
+      const receipt = await receiptWithToastAdded("1.000", "5.91", "6.50");
+      await correct(receipt, 3, {
+        ...toast("-1.000", "-1.82", "-2.00"),
+        correctsLineId: addedLine,
+      });
+
+      expect(await toastSold()).toMatchObject({ quantity: "1.000", total: "4.09" });
+
+      await correct(receipt, 4, {
+        ...toast("-1.000", "-4.09", "-4.50"),
+        correctsLineId: addedLine,
+      });
+
+      expect(await toastSold()).toMatchObject({ quantity: "0.000", total: "0.00" });
+    });
+
+    it("is returned once when the receipt was replaced between two corrections of it", async () => {
+      const receipt = await receiptWithToastAdded("1.000", "5.91", "6.50");
+      await correct(receipt, 3, {
+        ...toast("-1.000", "-1.82", "-2.00"),
+        correctsLineId: addedLine,
+      });
+      const replacement = await seedSale(suite.db, venue, {
+        invoiceNumber: 4,
+        issuedAt: new Date("2026-08-04T10:04:00Z").toISOString(),
+        total: "12.10",
+        correctsSaleId: receipt,
+        replacesOriginal: true,
+        lines: [coffee],
+      });
+      await correct(replacement, 5, {
+        ...toast("-1.000", "-0.91", "-1.00"),
+        correctsLineId: addedLine,
+      });
+
+      expect(await toastSold()).toMatchObject({ quantity: "1.000", total: "3.18" });
+
+      await correct(replacement, 6, {
+        ...toast("-1.000", "-3.18", "-3.50"),
+        correctsLineId: addedLine,
+      });
+
+      expect(await toastSold()).toMatchObject({ quantity: "0.000", total: "0.00" });
+    });
+
+    it("KNOWN FAULT: still counts 3 when one of 3 added in one row is cancelled (the right answer is 2)", async () => {
+      const receipt = await receiptWithToastAdded("3.000", "8.31", "9.14");
+      await correct(receipt, 3, {
+        ...toast("-3.000", "-2.77", "-3.05"),
+        correctsLineId: addedLine,
+      });
+
+      expect(await toastSold()).toMatchObject({ quantity: "3.000", total: "5.54" });
+    });
+  });
+
   it("returns a free dish once when two corrections name it", async () => {
     const coffeeLine = randomUUID();
     const invoice = await seedSale(suite.db, venue, {

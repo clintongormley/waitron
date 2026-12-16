@@ -162,9 +162,18 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "packages/reporting/src/top-sellers.ts",
-    fragment: "cs.corrects_sale_id = il.sale_id and cl.corrects_line_id = il.id",
+    fragment:
+      "where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = dt.corrects_sale_id)",
     lines: 1,
-    reason: "nets corrective lines against the invoice line they name; a replacement's name none",
+    reason:
+      "nets corrective lines against the line they name, the invoice's own or one an earlier correction added; a replacement's name none",
+  },
+  {
+    file: "packages/reporting/src/top-sellers.ts",
+    fragment: "left join sales dt on dt.id = ds.corrects_sale_id",
+    lines: 1,
+    reason:
+      "finds the invoice a corrective corrects, to reach the one it replaced; it sums nothing",
   },
   {
     file: "apps/server/src/corrective-delivery.ts",
