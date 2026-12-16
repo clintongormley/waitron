@@ -435,9 +435,12 @@ describe("A669 allergy dialog", () => {
     });
     const results = confirmations(el);
     const cancelled = vi.fn();
+    const outerClose = vi.fn();
+    el.addEventListener("wt-close", outerClose);
     el.addEventListener("allergy-cancel", cancelled);
     await click(el, "[data-cancel]");
     await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce());
+    expect(outerClose).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
     expect(results).toEqual([]);
   });

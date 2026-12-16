@@ -1278,8 +1278,8 @@ For package distribution and the four-minute target, use the
 [CI job layout](developers/ci-and-gates.md#ci-job-layout-and-scheduling) and the
 [duration-table refresh instructions](developers/ci-and-gates.md#package-duration-tables).
 [A2079](backlog/ci.md#ci-incidents-to-watch) still needs a passing Till coverage merge. All nine
-groups passed, but statement coverage was 97.97%, below the required 98%. Check the full
-run with the allergy and unpaid bill cancellation tests.
+groups passed, but statement coverage was 97.97%, below the required 98%. Check the next
+full run with the new Back and Cancel tests for allergies and Close without paying.
 Check the next two scheduled UI runs for another canvas stall.
 The [A1740 plan](superpowers/plans/2026-12-01-a1740-typecheck-split.md#one-pull-request) records
 the main-run timing check for the two typecheck jobs.

@@ -219,11 +219,17 @@ it("backs out of approval and dismisses Close without paying without closing the
     }),
   );
   await press(el);
-  emit(approval(el)!, "override-cancel", {});
+  const outerCancel = vi.fn();
+  el.shadowRoot!.addEventListener("override-cancel", outerCancel);
+  emit(approval(el)!, "override-cancel");
+  expect(outerCancel).not.toHaveBeenCalled();
   await flush(el, 6);
   expect(approval(el)).toBeNull();
   expect(screen(el)!.view).toEqual({ ...unpaidView, needs: ["sale.void"] });
+  const outerClose = vi.fn();
+  screen(el)!.addEventListener("wt-close", outerClose);
   await screen(el)!.shadowRoot!.querySelector("wt-dialog")!.requestClose("escape");
+  expect(outerClose).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(screen(el)).toBeNull());
   expect(tableOrder(el)).not.toBeNull();
   expect(api.closeWithoutPaying).not.toHaveBeenCalled();
