@@ -228,10 +228,6 @@ export const floorMapStyles = css`
     width: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
     height: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
   }
-  [part="unsent"][data-turned] {
-    top: min(0px, 50% - var(--pencil-clearance) - 1px);
-    right: 50%;
-  }
   [part="unsent"][data-round] {
     --pencil-inset: min(14.645%, 50% - var(--pencil-clearance));
   }

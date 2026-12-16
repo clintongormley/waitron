@@ -1,3 +1,4 @@
+import { notSentAt } from "../state/table-precedence.js";
 import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
@@ -457,6 +458,8 @@ export class TillFloorScreen extends LitElement {
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
     const cueZones = this.useFloorFooter ? new Set(zone?.tabs.map(({ key }) => key)) : undefined;
     for (const table of this.tables) {
+      const unsent = notSentAt(table);
+      if (unsent > this.#drawnAt) next = Math.min(next, unsent);
       const hasCue = table.zoneId !== null && cueZones?.has(table.zoneId);
       next = Math.min(
         next,

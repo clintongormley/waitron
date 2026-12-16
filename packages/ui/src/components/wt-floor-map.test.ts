@@ -1020,3 +1020,22 @@ describe("the whole table shows its state", () => {
     expect(hit !== null && cue.contains(hit)).toBe(true);
   });
 });
+
+it("anchors the pencil to the upper corner of a square turned 30 degrees", async () => {
+  const el = await map([t("a", "A", { rotation: 30 }, { unsent: true })]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width * 0.3660254, 0);
+  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+});
+
+it("places the pencil on the upper member of an uneven join", async () => {
+  const el = await map([
+    t("a", "A", {}, { joinId: "j" }),
+    t("b", "B", { x: 8, y: 4 }, { joinId: "j", unsent: true }),
+  ]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+});

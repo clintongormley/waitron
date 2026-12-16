@@ -1,3 +1,4 @@
+import type { FloorTable } from "./table-precedence.js";
 import { afterLeaving, type LeftBill } from "./foot-amounts.js";
 import { barBillToOpen, localBill, type LocalBill } from "./bar-tables.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -54,32 +55,44 @@ export class TableBillNavigation {
   }
 
   #source?: TableState[];
-  #shown: (TableState & { unsent?: boolean })[] = [];
+  #shown: FloorTable[] = [];
 
   floorTables(tables: TableState[]): TableState[] {
-    if (this.host.formFactor() === "till") return tables;
-    const held = this.#heldBill();
-    const local = this.host.releasedBills();
+    const fixed = this.host.formFactor() === "till";
+    const held = fixed ? null : this.#heldBill();
+    const local = fixed ? [] : this.host.releasedBills();
     if (held !== null) local.push(held);
-    if (!local.length) return tables;
-    const person = this.host.sessionPersonId();
-    const shown = tables.map<TableState & { unsent?: boolean }>((table) => {
-      const party = table.party ?? this.host.newlySeated(table);
-      if (!party || !local.some((bill) => bill.partyId === party.id)) return table;
+    const floorPerson = this.host.sessionPersonId();
+    const shown = tables.map<FloorTable>((table) => {
+      const party = table.party ?? (local.length ? this.host.newlySeated(table) : null);
+      if (!party) return table;
+      if (!local.some((bill) => bill.partyId === party.id))
+        return party.unsentDrafts.length ? { ...table, floorPerson } : table;
       // Only this person's bills can be superseded by edits on this device.
-      const unsent =
-        party.unsentDrafts.some((draft) => draft.ownerId !== person) ||
-        barBillToOpen(party, person, local) !== undefined;
+      const ownUnsent = barBillToOpen(party, floorPerson, local) !== undefined;
       if (!table.party)
-        return { ...table, party, unsent, state: "open-tab", condition: "held", hasOpenTab: true };
-      return unsent === party.unsentDrafts.length > 0 ? table : { ...table, unsent };
+        return {
+          ...table,
+          party,
+          floorPerson,
+          ownUnsent,
+          state: "open-tab",
+          condition: "held",
+          hasOpenTab: true,
+        };
+      return { ...table, floorPerson, ownUnsent };
     });
-    // The map refits on a new array. For the same floor read only the local party and mark vary.
+    // The map refits on a new array. Keep it stable between reads and local changes.
     if (
       this.#source === tables &&
-      shown.every(
-        (row, i) => row.party === this.#shown[i]!.party && row.unsent === this.#shown[i]!.unsent,
-      )
+      shown.every((row, i) => {
+        const previous = this.#shown[i]!;
+        return (
+          row.party === previous.party &&
+          row.floorPerson === previous.floorPerson &&
+          row.ownUnsent === previous.ownUnsent
+        );
+      })
     )
       return this.#shown;
     this.#source = tables;

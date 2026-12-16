@@ -245,3 +245,18 @@ describe("byPrecedence", () => {
     expect(items[0]?.[0]).toBe("n to serve");
   });
 });
+
+it("waits a minute only for another person's order and shows the first unattended bill", () => {
+  const recent = { ...unsent, savedAt: inMinutes(0) };
+  const earlier = { ...unsent, billId: "wo-2", savedAt: inMinutes(-2) };
+  const state = (person: string, drafts = [recent], own?: boolean) => {
+    const visit = party({ unsentDrafts: drafts });
+    return { ...table({ party: visit }), floorPerson: person, ownUnsent: own };
+  };
+  expect(tableStates(state("p-sam"), now + 59_000)).toEqual(["nothing-needed"]);
+  expect(tableStates(state("p-sam"), now + 61_000)).toEqual(["not-sent"]);
+  expect(tableStates(state("p-alex"), now)).toEqual(["not-sent"]);
+  expect(tableStates(state("p-sam", [recent, earlier]), now)).toEqual(["not-sent"]);
+  expect(tableStates(state("p-sam", [recent], true), now)).toEqual(["not-sent"]);
+  expect(tableStates(state("p-alex", [recent], false), now)).toEqual(["nothing-needed"]);
+});
