@@ -1413,8 +1413,8 @@ refunded; then it ends as cancelled, filing nothing more. It refuses a payment o
 and not closed again (`bill.reopened`). The Cancellations report gives each dish the reason "Bill
 cancelled" («Cuenta anulada»)._
 
-- _A printed bill with a payment on account and nothing served can be closed unpaid only after its
-  dishes are marked served: the
+- _A printed bill with a payment on account and nothing served is refused by Close without paying
+  (`bill.payments_received`) until its dishes are marked served; it can then be recorded unpaid: the
   [refund spec](../superpowers/specs/2026-12-08-one-refund-window-design.md)'s §2.5 covers it,
   built as the overpaid-bills plan's PR 3 (watcher, lane C `questions.md`, 12 December 21:11)._
 

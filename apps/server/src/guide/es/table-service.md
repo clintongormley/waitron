@@ -1143,7 +1143,8 @@ plato, el botón registra sin pagar lo que aún deben los platos servidos; lo ya
 nada, el botón cancela la cuenta, o dice **Cancelar y devolver** si ya se cobraron pagos. En una
 cuenta con ticket, **Cancelar y devolver** la cancela y después abre la ventana de devolución, que
 devuelve juntos el dinero del pago y su propina con tarjeta; con más de un pago, abre la lista de
-pagos para devolver. En una cuenta aún sin ticket, **Cancelar y devolver** no está disponible
+pagos para devolver. En una cuenta aún sin ticket, o con un pago
+que tiene su propio ticket o factura, **Cancelar y devolver** no está disponible
 mientras la cuenta tenga pagos, y la caja indica **Esta cuenta tiene pagos.** Sin
 **Anular ventas**, o sin **Emitir tickets y facturas rectificativos** cuando hay que corregir un
 ticket o una factura, elige a alguien que lo tenga y pídele que introduzca su PIN. Si aún no

@@ -1080,7 +1080,7 @@ still owe as unpaid; any amount already paid is kept. If nothing was served, the
 reads **Cancel and refund** when payments were taken. On a bill with a receipt, **Cancel and refund**
 cancels it and then opens the refund window, which gives back the payment's money and card tip together;
 with more than one payment, it opens the list of payments to refund. On a bill with no receipt yet,
-**Cancel and refund** is unavailable while the bill holds payments, and the till says **This bill
+or one where a payment has its own receipt or invoice, **Cancel and refund** is unavailable while the bill holds payments, and the till says **This bill
 holds payments.** Without **Void sales**, or **Issue corrective
 receipts and invoices** where a receipt or invoice has to be corrected, choose someone who
 has it and ask them to enter their PIN. With nothing sent yet, **Close without paying** takes the unsent dishes off
