@@ -122,9 +122,6 @@ export const printersScreenStyles = css`
     display: grid;
     gap: var(--wt-space-3);
   }
-  .empty {
-    color: var(--wt-color-text-muted);
-  }
   .label {
     font-weight: var(--wt-font-weight-bold);
     color: var(--wt-color-text);
@@ -143,10 +140,8 @@ export const printersScreenStyles = css`
     align-items: center;
     flex-wrap: wrap;
   }
-  .choices {
-    display: flex;
-    gap: var(--wt-space-3);
-    flex-wrap: wrap;
+  [data-test="join-panel"] > wt-button {
+    margin-block-start: var(--wt-space-3);
   }
   .error {
     color: var(--wt-color-danger);

@@ -261,8 +261,97 @@ describe("print job preview", () => {
       open: true,
       preview: { ...preview, text: "", qrData: [], blocks: [] },
     });
-    expect(el.shadowRoot!.textContent).toContain(t("printers.preview_empty"));
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-test=preview-empty] .empty-read-message")
+        ?.textContent?.trim(),
+    ).toBe(t("printers.preview_empty"));
     expect(el.shadowRoot!.querySelector("pre")).toBeNull();
+  });
+
+  it("draws grey shapes while the printout loads, and no words", async () => {
+    const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+      open: true,
+      loading: true,
+    });
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("[data-test=preview-loading] wt-placeholder"),
+      ).not.toBeNull(),
+    );
+    const said = [...el.shadowRoot!.querySelectorAll("[role=status]")];
+    expect(said.map((status) => status.textContent!.trim())).toEqual([""]);
+  });
+
+  it("draws a failed printout read as the shared panel, and Try again calls the read", async () => {
+    const retry = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+      open: true,
+      failure: { error: { code: "server.internal" } },
+      retry,
+    });
+    const panel = el.shadowRoot!.querySelector(
+      "[data-test=preview-error] [data-first-read-failed]",
+    );
+    expect(panel?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      t("printers.preview_failed"),
+    );
+    panel!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the box cannot be reached", async () => {
+    const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+      open: true,
+      failure: { error: { code: "connection.failed" } },
+    });
+    expect(
+      el.shadowRoot!.querySelector("[data-test=preview-error] [data-stage=unreachable]"),
+    ).not.toBeNull();
+  });
+
+  it.each([
+    ["the grey shapes", { loading: true }, ".read-list-shapes"],
+    [
+      "the failed panel",
+      { failure: { error: { code: "server.internal" } }, retry: () => Promise.resolve() },
+      "[data-first-read-failed]",
+    ],
+    [
+      "the no-connection panel",
+      { failure: { error: { code: "connection.failed" } }, retry: () => Promise.resolve() },
+      "[data-stage=unreachable]",
+    ],
+  ])("starts %s as far under the job details as the printout", async (_state, state, drawn) => {
+    const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+      open: true,
+      job: {
+        id: "job",
+        printerId: "printer",
+        printerName: "Kitchen",
+        status: "done",
+        canResend: true,
+        attempts: 1,
+        lastError: null,
+        createdAt: "2026-11-06T13:00:00.000Z",
+        deliveredAt: "2026-11-06T13:09:05.000Z",
+        printout: { kind: "receipt", detail: "Table 3" },
+        reprintRule: "own",
+        reprintPrinterIds: [],
+        stuck: false,
+      },
+      preview,
+    });
+    const root = el.shadowRoot!;
+    const under = (selector: string) =>
+      root.querySelector(selector)!.getBoundingClientRect().top -
+      root.querySelector(".summary")!.getBoundingClientRect().bottom;
+    const printout = under(".paper-viewport");
+    expect(printout).toBeGreaterThan(0);
+
+    Object.assign(el, { preview: null, ...state });
+    await vi.waitFor(() => expect(root.querySelector(drawn)).not.toBeNull());
+    expect(under(drawn)).toBeCloseTo(printout, 0);
   });
 
   it("starts closed without a selected preview", async () => {

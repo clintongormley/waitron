@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { DemoPrinterScreen } from "./demo-printer-screen.js";
-import { setLocale } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
+import { setLocale, t } from "../i18n/t.js";
 import { PrintPaper } from "../widgets/print-paper.js";
 
 afterEach(() => {
@@ -119,6 +120,10 @@ function gate<T>() {
 const printed = (el: DemoPrinterScreen) =>
   el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=printed-job]");
 const alertOf = (el: DemoPrinterScreen) => el.shadowRoot!.querySelector('[role="alert"]');
+const panelOf = (el: DemoPrinterScreen) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]");
+const retryOf = (el: DemoPrinterScreen) =>
+  panelOf(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!;
 
 it("shows why the printed jobs could not be read, and clears it once a refresh reads them", async () => {
   setLocale("en-GB");
@@ -129,10 +134,99 @@ it("shows why the printed jobs could not be read, and clears it once a refresh r
   const { el } = await mountWidget<DemoPrinterScreen>("dashboard-demo-printer-screen", {
     api: { listDemoPrinterJobs } as unknown as DashboardApi,
   });
-  await vi.waitFor(() => expect(alertOf(el)?.textContent).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() => expect(panelOf(el)?.dataset["stage"]).toBe("unreachable"));
+  expect(panelOf(el)!.classList).toContain("inline");
+  expect(alertOf(el)!.textContent).toContain(readStateCopy("en-GB").unreachable);
+  expect(el.shadowRoot!.textContent).not.toContain(t("demo_printer.empty"));
+  expect(printed(el)).toHaveLength(0);
   el.shadowRoot!.querySelector("wt-button")!.click();
   await vi.waitFor(() => expect(printed(el)).toHaveLength(1));
-  expect(alertOf(el)).toBeNull();
+  expect(panelOf(el)).toBeNull();
+});
+
+it("draws grey shapes, not 'Nothing has printed yet.', until the first read answers", async () => {
+  const first = gate<unknown[]>();
+  const { el } = await mountWidget<DemoPrinterScreen>("dashboard-demo-printer-screen", {
+    api: { listDemoPrinterJobs: () => first.promise } as unknown as DashboardApi,
+  });
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector("[data-test=demo-printer-loading] wt-placeholder"),
+    ).not.toBeNull(),
+  );
+  expect(el.shadowRoot!.textContent).not.toContain(t("demo_printer.empty"));
+  first.resolve([]);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-card > .empty-read-message")?.textContent).toBe(
+      t("demo_printer.empty"),
+    ),
+  );
+  expect(el.shadowRoot!.querySelector("[data-test=demo-printer-loading]")).toBeNull();
+});
+
+it("draws a failed first read in place of the list, and Try again reads again and moves focus to the heading", async () => {
+  let answer: () => Promise<unknown> = () => Promise.reject({ code: "server.internal" });
+  const listDemoPrinterJobs = vi.fn(() => answer());
+  const { el } = await mountWidget<DemoPrinterScreen>("dashboard-demo-printer-screen", {
+    api: { listDemoPrinterJobs } as unknown as DashboardApi,
+  });
+  await vi.waitFor(() =>
+    expect(panelOf(el)?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      t("demo_printer.load_failed"),
+    ),
+  );
+  expect(panelOf(el)!.classList).toContain("inline");
+  retryOf(el).focus();
+  answer = () => Promise.resolve([documentJob("ticket", "Kitchen ticket\n")]);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(printed(el)).toHaveLength(1));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1")),
+  );
+});
+
+it("puts a failed later read in place of the empty sentence", async () => {
+  let answer: () => Promise<unknown> = () => Promise.resolve([]);
+  const listDemoPrinterJobs = vi.fn(() => answer());
+  const { el } = await mountWidget<DemoPrinterScreen>("dashboard-demo-printer-screen", {
+    api: { listDemoPrinterJobs } as unknown as DashboardApi,
+  });
+  const empty = () => el.shadowRoot!.querySelector(".empty-read-message");
+  await vi.waitFor(() => expect(empty()).not.toBeNull());
+  answer = () => Promise.reject({ code: "server.internal" });
+  el.shadowRoot!.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(panelOf(el)).not.toBeNull());
+  expect(panelOf(el)!.classList).toContain("inline");
+  expect(empty()).toBeNull();
+  answer = () => Promise.resolve([]);
+  el.shadowRoot!.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(empty()).not.toBeNull());
+  expect(panelOf(el)).toBeNull();
+});
+
+it("floats a later failed read's panel over the greyed jobs it keeps", async () => {
+  const oneJob = () => Promise.resolve([documentJob("ticket", "Kitchen ticket\n")]);
+  let answer: () => Promise<unknown> = oneJob;
+  const listDemoPrinterJobs = vi.fn(() => answer());
+  const { el } = await mountWidget<DemoPrinterScreen>("dashboard-demo-printer-screen", {
+    api: { listDemoPrinterJobs } as unknown as DashboardApi,
+  });
+  await vi.waitFor(() => expect(printed(el)).toHaveLength(1));
+  const job = printed(el)[0]!;
+  const kept = el.shadowRoot!.querySelector(".jobs")!.parentElement!;
+  expect(getComputedStyle(kept).opacity).toBe("1");
+  answer = () => Promise.reject({ code: "connection.failed" });
+  el.shadowRoot!.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(panelOf(el)?.dataset["stage"]).toBe("unreachable"));
+  expect(panelOf(el)!.classList).not.toContain("inline");
+  expect(printed(el)[0]).toBe(job);
+  expect(Number(getComputedStyle(kept).opacity)).toBeLessThan(1);
+  expect(panelOf(el)!.getBoundingClientRect().top).toBe(kept.getBoundingClientRect().top);
+  answer = oneJob;
+  retryOf(el).click();
+  await vi.waitFor(() => expect(panelOf(el)).toBeNull());
+  expect(printed(el)[0]).toBe(job);
+  expect(getComputedStyle(kept).opacity).toBe("1");
 });
 
 it("reads through the background client when the API has one", async () => {

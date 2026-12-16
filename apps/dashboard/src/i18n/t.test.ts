@@ -189,14 +189,30 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "explains that a refused pairing needs a new request in %s",
-  (locale) => {
-    expect(codeMessage("device.join_mismatch", locale)).toContain(
-      "El dispositiu ho ha de tornar a demanar",
-    );
-  },
-);
+it.each([
+  ["en", "That number did not match, so the request was refused."],
+  ["es", "Ese número no coincide, así que se rechazó la solicitud."],
+  ["ca-ES", "El número no coincideix i s’ha rebutjat la sol·licitud."],
+  ["ca-ES-valencia", "El número no coincidix i s’ha rebutjat la sol·licitud."],
+  ["gl-ES", "O número non coincidiu e rexeitouse a solicitude."],
+])("says only what failed after a wrong pairing number in %s", (locale, message) => {
+  expect(codeMessage("device.join_mismatch", locale)).toBe(message);
+});
+
+it.each([
+  ["en", "Tap the number the print agent is showing."],
+  ["es", "Pulsa el número que muestra el agente de impresión."],
+  ["ca-ES", "Toca el número que es mostra a l’agent d’impressió."],
+  ["ca-ES-valencia", "Toca el número que es mostra a l’agent d’impressió."],
+  ["gl-ES", "Toca o número que amosa o axente de impresión."],
+])("ends the print agent's number prompt with a full stop in %s", (locale, prompt) => {
+  expect(t("printers.join_match_prompt", locale)).toBe(prompt);
+});
+
+it("calls what the Demo printer printed the same in its failed load as in its button in Galician", () => {
+  expect(t("demo_printer.refresh", "gl-ES")).toBe("Actualiza as impresións");
+  expect(t("demo_printer.load_failed", "gl-ES")).toBe("Non se puideron cargar as impresións.");
+});
 
 it.each([
   ["ca-ES", "El perfil d’aquest dispositiu no permet aquesta acció."],

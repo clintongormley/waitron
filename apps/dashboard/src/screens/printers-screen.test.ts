@@ -33,6 +33,7 @@ import {
   rowBlankSpot,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
+import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -449,6 +450,40 @@ async function flush(el: PrintersScreen): Promise<void> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await el.updateComplete;
 }
+/** Checks a sentence sits inside a card's border, centred across it. */
+function expectFramed(sentence: HTMLElement): void {
+  let frame: Element | null = sentence;
+  while (frame && getComputedStyle(frame).borderTopStyle !== "solid")
+    frame = frame.assignedSlot ?? frame.parentElement ?? null;
+  expect(frame, "a frame around the sentence").not.toBeNull();
+  const tokens = document.createElement("div");
+  tokens.style.cssText =
+    "border: 1px solid var(--wt-color-border); border-radius: var(--wt-radius-lg)";
+  sentence.parentElement!.append(tokens);
+  const want = getComputedStyle(tokens);
+  const got = getComputedStyle(frame!);
+  expect([got.borderTopColor, got.borderTopLeftRadius]).toEqual([
+    want.borderTopColor,
+    want.borderTopLeftRadius,
+  ]);
+  tokens.remove();
+  const [outer, inner] = [frame!, sentence].map((node) => node.getBoundingClientRect());
+  // Nothing but the frame's own padding around the sentence, so a window's border does not count.
+  expect(outer!.height - inner!.height).toBeLessThanOrEqual(34);
+  expect(inner!.left - outer!.left).toBeGreaterThanOrEqual(16);
+  expect(Math.abs(inner!.left - outer!.left - (outer!.right - inner!.right))).toBeLessThanOrEqual(
+    1,
+  );
+  expect(getComputedStyle(sentence).textAlign).toBe("center");
+}
+
+/** How many of the join window's grey shapes a person can see. */
+function numberShapesSeen(el: PrintersScreen): number {
+  return [
+    ...el.shadowRoot!.querySelectorAll("[data-test=join-numbers-loading] wt-placeholder"),
+  ].filter((shape) => shape.checkVisibility({ visibilityProperty: true })).length;
+}
+
 function deepQuery(root: ShadowRoot | HTMLElement, sel: string): HTMLElement | null {
   const found = root.querySelector<HTMLElement>(sel);
   if (found) return found;
@@ -2736,6 +2771,125 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=no-join-requests]")).toBe(t("printers.join_none", "es-ES"));
+    expect(text(el, "[data-test=no-join-requests] .empty-read-message")).toBe(
+      t("printers.join_none", "es-ES"),
+    );
+  });
+
+  it("frames the sentence when nothing is waiting to join", async () => {
+    const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([]) });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    expectFramed(q(el, "[data-test=no-join-requests] .empty-read-message")!);
+  });
+
+  it.each([
+    ["one agent asking", () => Promise.resolve(pending), "[data-test=join-row-j1]"],
+    ["nothing asking", () => Promise.resolve([]), "[data-test=no-join-requests]"],
+    ["the list loading", () => new Promise<never>(() => {}), ".read-list-shapes"],
+  ])("leaves a gap above Scan with %s", async (_state, joinRequests, above) => {
+    const api = stubApi({ joinRequests });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "agents");
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    const held = `[data-test=join-panel] ${above}`;
+    await vi.waitFor(() => expect(q(el, held)).not.toBeNull());
+    const gap =
+      q(el, "[data-test=scan-agents]")!.getBoundingClientRect().top -
+      q(el, held)!.getBoundingClientRect().bottom;
+    expect(gap).toBeCloseTo(12, 0);
+  });
+
+  it("does not say nothing is asking to pair before the list is first read", async () => {
+    let answer!: (rows: JoinRequestRow[]) => void;
+    const read = new Promise<JoinRequestRow[]>((resolve) => {
+      answer = resolve;
+    });
+    const api = stubApi({ joinRequests: vi.fn().mockReturnValue(read) });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "agents");
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=no-join-requests]")).toBeNull();
+    expect(q(el, "[data-test=join-requests-loading]")).not.toBeNull();
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=join-requests-loading] wt-placeholder")).not.toBeNull(),
+    );
+
+    answer([]);
+    await flush(el);
+    expect(text(el, "[data-test=no-join-requests] .empty-read-message")).toBe(
+      t("printers.join_none", "es-ES"),
+    );
+    expect(q(el, "[data-test=join-requests-loading]")).toBeNull();
+  });
+
+  it("draws no grey shapes for the waiting agents beside the window's failed read", async () => {
+    const api = stubApi({ joinRequests: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "agents");
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    // Longer than the wait before the shapes are drawn.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await flush(el);
+
+    expect(q(el, "[data-test=new-agent-modal]")!.textContent).toContain(
+      t("printers.refresh_failed", "es-ES"),
+    );
+    expect(q(el, "[data-test=no-join-requests]")).toBeNull();
+    expect(q(el, "[data-test=join-requests-loading] wt-placeholder")).toBeNull();
+  });
+
+  it("draws the waiting agents again when the window's own scan answers after the page's read failed", async () => {
+    const api = stubApi({
+      joinRequests: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(pending),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "agents");
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=join-row-j1]")).not.toBeNull();
+  });
+
+  it("keeps the waiting list drawn while the page reads again after Add", async () => {
+    const retained = { ...agents[0]!, active: false };
+    const api = stubApi({
+      listAgents: vi.fn().mockResolvedValue([retained, agents[1]!]),
+      allowAgent: vi.fn(async () => {
+        vi.mocked(api.joinRequests).mockReturnValue(new Promise(() => {}));
+      }),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    const reads = vi.mocked(api.joinRequests).mock.calls.length;
+    const closed = dialogClosed(q(el, "[data-test=new-agent-modal]")!);
+    q(el, "[data-test=allow-agent-a1]")!.click();
+    await closed;
+    await vi.waitFor(() =>
+      expect(vi.mocked(api.joinRequests).mock.calls.length).toBeGreaterThan(reads),
+    );
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=join-row-j1]")).not.toBeNull();
+    expect(q(el, "[data-test=join-requests-loading]")).toBeNull();
   });
 
   it("offers full-size Deny then Pair on the waiting print agent", async () => {
@@ -2810,35 +2964,95 @@ describe("printers-screen", () => {
     expect(api.joinRequests).toHaveBeenCalledTimes(3);
   });
 
-  it("shows the tapped number as sending, and holds the other numbers, until the accept answers", async () => {
-    let answer!: () => void;
-    const api = stubApi({
-      acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
-        new Promise<void>((resolve) => {
-          answer = resolve;
-        }),
-      ),
-    });
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
-    q(el, "[data-test=open-add-agent]")!.click();
-    await flush(el);
-    q(el, "[data-test=join-review-j1]")!.click();
-    await flush(el);
+  it.each([
+    [320, "default"],
+    [320, "130%"],
+    [390, "default"],
+    [390, "130%"],
+  ] as const)(
+    "shows the tapped number as sending, and holds the other numbers, until the accept answers, at %i px with %s text",
+    async (width, textSize) => {
+      const text130 = textSize === "130%";
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(async () => {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+          (sheet) => sheet !== TEXT_130_SHEET,
+        );
+        await page.viewport(innerWidth, innerHeight);
+      });
+      await page.viewport(width, 844);
+      if (text130) document.adoptedStyleSheets = [...document.adoptedStyleSheets, TEXT_130_SHEET];
+      let answer!: () => void;
+      const api = stubApi({
+        acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
+          new Promise<void>((resolve) => {
+            answer = resolve;
+          }),
+        ),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await flush(el);
 
-    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
-    await flush(el);
-    const choice = (number: string) =>
-      q(el, `[data-choice="${number}"]`) as import("@waitron/ui").WtButton;
-    expect(choice(REAL_NUMBER).loading).toBe(true);
-    for (const other of CHOICES.filter((number) => number !== REAL_NUMBER)) {
-      expect(choice(other).loading).toBe(false);
-      expect(choice(other).disabled).toBe(true);
-    }
-    answer();
-    await flush(el);
-    expect(q(el, "[data-test=join-dialog]")).toBeNull();
-  });
+      const choice = (number: string) =>
+        q(el, `[data-choice="${number}"]`) as import("@waitron/ui").WtButton;
+      const boxes = () =>
+        CHOICES.map((number) => {
+          const { left, top, width, height } = choice(number).getBoundingClientRect();
+          return { left, top, width, height };
+        });
+      const before = boxes();
+      const modal = q(el, "[data-test=join-dialog]")!
+        .shadowRoot!.querySelector("dialog")!
+        .getBoundingClientRect();
+      expect(before[0]!.left).toBeGreaterThan(modal.left);
+      expect(before[2]!.left + before[2]!.width).toBeLessThan(modal.right);
+      // The digits' ink: the text's own box is taller than the line it is drawn on.
+      const digits = () => {
+        const range = document.createRange();
+        range.selectNodeContents(choice(REAL_NUMBER));
+        const { left, right, top } = range.getBoundingClientRect();
+        const { fontWeight, fontSize, fontFamily } = getComputedStyle(
+          choice(REAL_NUMBER).shadowRoot!.querySelector("button")!,
+        );
+        const pen = document.createElement("canvas").getContext("2d")!;
+        pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        const ink = pen.measureText(REAL_NUMBER);
+        const baseline = top + ink.fontBoundingBoxAscent;
+        return {
+          left,
+          right,
+          top: baseline - ink.actualBoundingBoxAscent,
+          bottom: baseline + ink.actualBoundingBoxDescent,
+        };
+      };
+      q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+      await flush(el);
+      expect(choice(REAL_NUMBER).loading).toBe(true);
+      const spinner = choice(REAL_NUMBER)
+        .shadowRoot!.querySelector("wt-spinner")!
+        .getBoundingClientRect();
+      expect(boxes()).toEqual(before);
+      const button = choice(REAL_NUMBER).getBoundingClientRect();
+      const clear = 4;
+      for (const [name, part] of Object.entries({ spinner, digits: digits() })) {
+        expect(part.left, name).toBeGreaterThanOrEqual(button.left + clear);
+        expect(part.right, name).toBeLessThanOrEqual(button.right - clear);
+        expect(part.top, name).toBeGreaterThanOrEqual(button.top + clear);
+        expect(part.bottom, name).toBeLessThanOrEqual(button.bottom - clear);
+      }
+      for (const other of CHOICES.filter((number) => number !== REAL_NUMBER)) {
+        expect(choice(other).loading).toBe(false);
+        expect(choice(other).disabled).toBe(true);
+      }
+      answer();
+      await flush(el);
+      expect(q(el, "[data-test=join-dialog]")).toBeNull();
+    },
+  );
 
   it.each(["approval", "denial"])(
     "lets an in-flight agent %s finish before releasing the pairing hold",
@@ -2881,7 +3095,7 @@ describe("printers-screen", () => {
   );
 
   // A wrong tap has already denied the request server-side.
-  it("treats a mismatch as terminal: the row goes, and the banner tells them to ask again", async () => {
+  it("treats a mismatch as terminal: the row goes, and the banner says the number did not match", async () => {
     const api = stubApi({
       acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue({ code: "device.join_mismatch" }),
       joinRequests: vi
@@ -2926,7 +3140,410 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(q(el, "[data-test=join-dialog]")).toBeTruthy();
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("server.internal");
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe(
+      codeMessage("server.internal", "es-ES"),
+    );
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe("");
+  });
+
+  it("clears an accept refusal when the join window is opened again", async () => {
+    const api = stubApi({
+      acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe(
+      codeMessage("server.internal", "es-ES"),
+    );
+    q(el, "[data-test=join-cancel]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe("");
+  });
+
+  /** Opens Add a print agent with its poll held: each `pollJoins` is one read. */
+  async function openPolledAgentModal(api: DashboardApi): Promise<PrintersScreen> {
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      el.remove();
+      vi.useRealTimers();
+    });
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    return el;
+  }
+  async function pollJoins(el: PrintersScreen): Promise<void> {
+    const reads = vi.mocked(el.api.joinRequests).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
+    expect(el.api.joinRequests).toHaveBeenCalledTimes(reads + 1);
+    await flush(el);
+  }
+
+  it("keeps the join window and its refusal when the request then leaves the waiting list", async () => {
+    const api = stubApi({
+      acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue({ code: "join_request.not_found" }),
+    });
+    const el = await openPolledAgentModal(api);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
+    const refusal = codeMessage("join_request.not_found", "es-ES");
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe(refusal);
+
+    vi.mocked(api.joinRequests).mockResolvedValue([]);
+    await pollJoins(el);
+
+    expect(q(el, "[data-test=join-row-j1]")).toBeNull();
+    expect(q(el, "[data-test=join-dialog]")).not.toBeNull();
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe(refusal);
+
+    q(el, "[data-test=join-cancel]")!.click();
+    await flush(el);
+    expect(q(el, "[data-test=join-dialog]")).toBeNull();
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe("");
+  });
+
+  it("shows an accept refusal in the join window when the request left the waiting list while the number was sent", async () => {
+    let refuse!: (error: unknown) => void;
+    const api = stubApi({
+      acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
+        new Promise<void>((_, reject) => {
+          refuse = reject;
+        }),
+      ),
+    });
+    const el = await openPolledAgentModal(api);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
+    vi.mocked(api.joinRequests).mockResolvedValue([]);
+    await pollJoins(el);
+    expect(q(el, "[data-test=join-row-j1]")).toBeNull();
+
+    refuse({ code: "join_request.not_found" });
+    await flush(el);
+
+    expect(q(el, "[data-test=join-dialog]")).not.toBeNull();
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe(
+      codeMessage("join_request.not_found", "es-ES"),
+    );
+  });
+
+  it("shows a numbers refusal in the join window when the request left the waiting list while they were read", async () => {
+    let refuse!: (error: unknown) => void;
+    const api = stubApi({
+      joinChallenge: vi.fn().mockReturnValue(
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+      ),
+    });
+    const el = await openPolledAgentModal(api);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    vi.mocked(api.joinRequests).mockResolvedValue([]);
+    await pollJoins(el);
+    expect(q(el, "[data-test=join-row-j1]")).toBeNull();
+
+    refuse({ code: "join_request.not_found" });
+    await flush(el);
+
+    expect(q(el, "[data-test=join-dialog]")).not.toBeNull();
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe(
+      codeMessage("join_request.not_found", "es-ES"),
+    );
+  });
+
+  describe("a number's late answer for one agent while another agent's join window is open", () => {
+    const second: JoinRequestRow = { ...pending[0]!, id: "j2", label: "Second agent" };
+
+    async function sendThenOpenSecond() {
+      let accept!: () => void;
+      let refuse!: (error: unknown) => void;
+      const api = stubApi({
+        joinRequests: vi.fn().mockResolvedValue([...pending, second]),
+        acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
+          new Promise<void>((resolve, reject) => {
+            accept = resolve;
+            refuse = reject;
+          }),
+        ),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await flush(el);
+      q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+      await flush(el);
+      q(el, "[data-test=join-cancel]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j2]")!.click();
+      await flush(el);
+      expect(text(el, "[data-test=join-dialog-label]")).toBe("Second agent");
+      vi.mocked(api.joinRequests).mockResolvedValue([second]);
+      return { el, accept, refuse };
+    }
+
+    it("keeps the second window open when the first agent's number is accepted", async () => {
+      const { el, accept } = await sendThenOpenSecond();
+
+      accept();
+      await flush(el);
+
+      expect(q(el, "[data-test=join-row-j1]")).toBeNull();
+      expect(text(el, "[data-test=join-dialog-label]")).toBe("Second agent");
+      expect(el.shadowRoot!.querySelectorAll("[data-choice]")).toHaveLength(3);
+    });
+
+    it("keeps the second window open when the first agent's number was wrong, and says so at Add a print agent's foot", async () => {
+      const { el, refuse } = await sendThenOpenSecond();
+
+      refuse({ code: "device.join_mismatch" });
+      await flush(el);
+
+      expect(q(el, "[data-test=join-row-j1]")).toBeNull();
+      expect(text(el, "[data-test=join-dialog-label]")).toBe("Second agent");
+      expect(await bottomOf(el, footerOf("join-dialog"))).toBe("");
+      expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe(
+        codeMessage("device.join_mismatch", "es-ES"),
+      );
+    });
+
+    it("keeps another refusal of the first agent's number out of the second window", async () => {
+      const { el, refuse } = await sendThenOpenSecond();
+
+      refuse({ code: "server.internal" });
+      await flush(el);
+
+      expect(text(el, "[data-test=join-dialog-label]")).toBe("Second agent");
+      expect(await bottomOf(el, footerOf("join-dialog"))).toBe("");
+      expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe(
+        codeMessage("server.internal", "es-ES"),
+      );
+    });
+  });
+
+  it.each(["accepted", "wrong"])(
+    "closes a join window reopened for the same request once its number is %s",
+    async (answered) => {
+      let accept!: () => void;
+      let refuse!: (error: unknown) => void;
+      const api = stubApi({
+        acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
+          new Promise<void>((resolve, reject) => {
+            accept = resolve;
+            refuse = reject;
+          }),
+        ),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await flush(el);
+      q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+      await flush(el);
+      q(el, "[data-test=join-cancel]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await flush(el);
+      expect(q(el, "[data-test=join-dialog]")).not.toBeNull();
+
+      if (answered === "accepted") accept();
+      else refuse({ code: "device.join_mismatch" });
+      await flush(el);
+
+      expect(q(el, "[data-test=join-dialog]")).toBeNull();
+    },
+  );
+
+  describe("Add a print agent's poll fails", () => {
+    const refreshError = (el: PrintersScreen) =>
+      text(el, "[data-test=new-agent-modal] [data-test=printer-refresh-error] .error");
+    const failure = (code: string) =>
+      `${t("printers.refresh_failed", "es-ES")} ${codeMessage(code, "es-ES")}`;
+
+    it("takes its failure back when a later poll answers", async () => {
+      const api = stubApi();
+      const el = await openPolledAgentModal(api);
+      vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
+      await pollJoins(el);
+      expect(refreshError(el)).toBe(failure("connection.failed"));
+
+      vi.mocked(api.joinRequests).mockResolvedValue([]);
+      await pollJoins(el);
+
+      expect(q(el, "[data-test=no-join-requests]")).not.toBeNull();
+      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+    });
+
+    it.each(["connection.failed", "server.internal"])(
+      "keeps a page read's earlier %s failure when the poll answers again",
+      async (pageCode) => {
+        const api = stubApi({ listAgents: vi.fn().mockRejectedValue({ code: pageCode }) });
+        const el = await openPolledAgentModal(api);
+        expect(refreshError(el)).toBe(failure(pageCode));
+        vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
+        await pollJoins(el);
+        expect(refreshError(el)).toBe(failure("connection.failed"));
+
+        vi.mocked(api.joinRequests).mockResolvedValue([]);
+        await pollJoins(el);
+
+        expect(refreshError(el)).toBe(failure(pageCode));
+      },
+    );
+
+    it("keeps a page read's failure that came after the poll's with the same code", async () => {
+      let failPage!: (error: unknown) => void;
+      const api = stubApi({
+        listAgents: vi.fn().mockReturnValue(
+          new Promise((_, reject) => {
+            failPage = reject;
+          }),
+        ),
+      });
+      const el = await openPolledAgentModal(api);
+      vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
+      await pollJoins(el);
+      failPage({ code: "connection.failed" });
+      await flush(el);
+
+      vi.mocked(api.joinRequests).mockResolvedValue([]);
+      await pollJoins(el);
+
+      expect(refreshError(el)).toBe(failure("connection.failed"));
+    });
+
+    it("draws no grey shapes beside its failure while the page's own read is still out", async () => {
+      const api = stubApi({
+        joinRequests: vi
+          .fn()
+          .mockReturnValueOnce(new Promise(() => {}))
+          .mockRejectedValue({ code: "connection.failed" }),
+      });
+      const el = await openPolledAgentModal(api);
+      expect(refreshError(el)).toBe(failure("connection.failed"));
+      // Longer than the wait before the shapes are drawn.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await flush(el);
+
+      expect(q(el, "[data-test=join-requests-loading]")).not.toBeNull();
+      expect(q(el, "[data-test=join-requests-loading] wt-placeholder")).toBeNull();
+    });
+
+    it("leaves no failure of its own on the page once the window closes", async () => {
+      const api = stubApi();
+      const el = await openPolledAgentModal(api);
+      vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
+      await pollJoins(el);
+      expect(refreshError(el)).toBe(failure("connection.failed"));
+
+      await clickAndAwaitClose(el, "new-agent-modal", "cancel-new-agent");
+      await flush(el);
+
+      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+    });
+
+    it("takes its failure back when Refresh lists reads the page again", async () => {
+      const api = stubApi();
+      const el = await openPolledAgentModal(api);
+      vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
+      await pollJoins(el);
+      expect(refreshError(el)).toBe(failure("connection.failed"));
+      vi.mocked(api.joinRequests).mockResolvedValue(pending);
+
+      q(el, "[data-test=refresh-printer-lists]")!.click();
+      await flush(el);
+
+      expect(q(el, "[data-test=printer-refresh-error]")).toBeNull();
+    });
+  });
+
+  it("clears an accept refusal while another tapped number is being sent", async () => {
+    const api = stubApi({
+      acceptPrintAgentJoinRequest: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockReturnValue(new Promise(() => {})),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
+    expect(await bottomOf(el, footerOf("join-dialog"))).not.toBe("");
+
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
+
+    expect(api.acceptPrintAgentJoinRequest).toHaveBeenCalledTimes(2);
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe("");
+  });
+
+  it("shows an accept refusal at Add a print agent's foot once the join window has closed", async () => {
+    let refuse!: (error: unknown) => void;
+    const api = stubApi({
+      acceptPrintAgentJoinRequest: vi.fn().mockReturnValue(
+        new Promise<void>((_, reject) => {
+          refuse = reject;
+        }),
+      ),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
+    q(el, "[data-test=join-cancel]")!.click();
+    await flush(el);
+
+    refuse({ code: "server.internal" });
+    await flush(el);
+
+    expect(q(el, "[data-test=join-dialog]")).toBeNull();
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe(
+      codeMessage("server.internal", "es-ES"),
+    );
+  });
+
+  it("shows a failed list read after an accepted number at Add a print agent's foot", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    vi.mocked(api.listAgents).mockRejectedValue({ code: "connection.failed" });
+
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=join-dialog]")).toBeNull();
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe(
+      codeMessage("connection.failed", "es-ES"),
+    );
   });
 
   it("reopens a row without re-fetching its numbers — the set is fixed server-side", async () => {
@@ -2959,7 +3576,457 @@ describe("printers-screen", () => {
     q(el, "[data-test=join-review-j1]")!.click();
     await flush(el);
 
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("join_request.not_found");
+    expect(q(el, "[data-test=join-dialog]")).not.toBeNull();
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe(
+      codeMessage("join_request.not_found", "es-ES"),
+    );
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe("");
+    expect(q(el, "[data-test=join-numbers-loading]")).toBeNull();
+  });
+
+  it("draws grey shapes while the numbers load", async () => {
+    const api = stubApi({ joinChallenge: vi.fn().mockReturnValue(new Promise(() => {})) });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=join-dialog] [data-test=join-numbers-loading]")).not.toBeNull();
+    await vi.waitFor(() => expect(numberShapesSeen(el)).toBe(3));
+    expect(q(el, "[data-test=join-numbers-loading] [role=group]")).toBeNull();
+    expect(q(el, "[data-test=join-numbers-loading] [aria-labelledby]")).toBeNull();
+  });
+
+  it.each([
+    [390, "en-GB"],
+    [1280, "en-GB"],
+    [390, "es-ES"],
+    [1280, "es-ES"],
+  ])(
+    "keeps the join window one size from opening to its numbers at %i px in %s",
+    async (width, locale) => {
+      const before = currentLocale();
+      const { innerWidth, innerHeight } = window;
+      setLocale(locale);
+      await page.viewport(width, 800);
+      onTestFinished(async () => {
+        vi.useRealTimers();
+        setLocale(before);
+        await page.viewport(innerWidth, innerHeight);
+      });
+      let answer!: (value: { choices: string[] }) => void;
+      const api = stubApi({
+        joinChallenge: () => new Promise((resolve) => (answer = resolve)),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+
+      const drawn = async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await el.updateComplete;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      };
+      const prompt = () =>
+        [...q(el, "[data-test=join-dialog]")!.querySelectorAll("p")].find(
+          (line) => line.textContent === t("printers.join_match_prompt"),
+        );
+      const measure = () => {
+        const box = q(el, "[data-test=join-dialog]")!
+          .shadowRoot!.querySelector("dialog")!
+          .getBoundingClientRect();
+        const line = prompt()!.getBoundingClientRect();
+        return { width: box.width, height: box.height, promptTop: line.top - box.top };
+      };
+      const expectSame = (now: ReturnType<typeof measure>, then: ReturnType<typeof measure>) => {
+        for (const side of ["width", "height", "promptTop"] as const)
+          expect(Math.abs(now[side] - then[side]), side).toBeLessThanOrEqual(1);
+      };
+
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      q(el, "[data-test=join-review-j1]")!.click();
+      await drawn();
+      expect(numberShapesSeen(el)).toBe(0);
+      expect(prompt()).toBeDefined();
+      const quiet = measure();
+
+      vi.advanceTimersByTime(300);
+      await drawn();
+      expect(numberShapesSeen(el)).toBe(3);
+      const shapes = measure();
+      const shapeBoxes = [
+        ...q(el, "[data-test=join-numbers-loading]")!.querySelectorAll("wt-placeholder"),
+      ].map((shape) => shape.getBoundingClientRect());
+
+      vi.advanceTimersByTime(4_700);
+      await drawn();
+      expect(
+        text(el, "[data-test=join-numbers-loading] [data-stage=waiting] [role=status]"),
+      ).not.toBe("");
+      const notice = q(
+        el,
+        "[data-test=join-numbers-loading] [data-stage=waiting]",
+      )!.getBoundingClientRect();
+      for (const shape of shapeBoxes) {
+        expect(notice.top).toBeLessThanOrEqual(shape.top);
+        expect(notice.bottom).toBeGreaterThanOrEqual(shape.bottom);
+      }
+      expect(numberShapesSeen(el)).toBe(0);
+      const waiting = measure();
+
+      vi.useRealTimers();
+      answer({ choices: ["12", "47", "83"] });
+      await flush(el);
+      const numbers = measure();
+      const buttons = [...el.shadowRoot!.querySelectorAll("[data-choice]")].map((button) =>
+        button.getBoundingClientRect(),
+      );
+      expect(buttons).toHaveLength(3);
+
+      expectSame(quiet, numbers);
+      expectSame(shapes, numbers);
+      expectSame(waiting, numbers);
+      shapeBoxes.forEach((shape, index) => {
+        for (const side of ["left", "top", "width", "height"] as const)
+          expect(Math.abs(shape[side] - buttons[index]![side]), side).toBeLessThanOrEqual(1);
+      });
+      // devices-screen.test.ts pins Devices' numbers to the same sizes.
+      for (const button of buttons) {
+        expect(button.width).toBeCloseTo(width === 390 ? 108 : 120, 0);
+        expect(button.height).toBeCloseTo(96, 0);
+      }
+      const number = q(el, "[data-choice]")!.shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(number).fontSize).toBe("44px");
+      const body = q(el, "[data-test=join-dialog-label]")!.getBoundingClientRect();
+      expect(buttons[0]!.left - body.left).toBeCloseTo(body.right - buttons[2]!.right, 0);
+    },
+  );
+
+  describe.each([390, 1280])("the join window at %i px", (width) => {
+    const gone = { code: "join_request.not_found" };
+    const internal = { code: "server.internal" };
+    const down = { code: "connection.failed" };
+    const refusalShown = async (el: PrintersScreen) =>
+      expect(await bottomOf(el, footerOf("join-dialog"))).not.toBe("");
+
+    it.each<[string, Partial<DashboardApi>, (el: PrintersScreen) => void | Promise<void>]>([
+      [
+        "its numbers load",
+        { joinChallenge: () => new Promise(() => {}) },
+        (el) => expect(numberShapesSeen(el)).toBe(3),
+      ],
+      [
+        "its numbers show",
+        {},
+        (el) => expect(el.shadowRoot!.querySelectorAll("[data-choice]")).toHaveLength(3),
+      ],
+      [
+        "the box cannot be reached",
+        { joinChallenge: vi.fn().mockRejectedValue(down) },
+        (el) => expect(q(el, "[data-test=join-dialog] [data-stage=unreachable]")).not.toBeNull(),
+      ],
+      [
+        "the numbers cannot be loaded",
+        { joinChallenge: vi.fn().mockRejectedValue(internal) },
+        (el) => expect(q(el, "[data-test=join-dialog] [data-stage=failed]")).not.toBeNull(),
+      ],
+      ["the numbers are refused", { joinChallenge: vi.fn().mockRejectedValue(gone) }, refusalShown],
+      [
+        "the tapped number is refused",
+        { acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue(internal) },
+        async (el) => {
+          q(el, `[data-choice="${REAL_NUMBER}"]`)?.click();
+          await refusalShown(el);
+        },
+      ],
+    ])("is as wide as Devices' and fits its content when %s", async (_state, over, shown) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 800);
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+        api: stubApi(over),
+      });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await vi.waitFor(() => shown(el));
+
+      // devices-screen.test.ts pins Devices' number step to this size.
+      const standard = document.createElement("wt-modal");
+      standard.size = "standard";
+      standard.open = true;
+      host.append(standard);
+      await standard.updateComplete;
+      const bounds = (modal: HTMLElement) =>
+        modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      const join = bounds(q(el, "[data-test=join-dialog]")!);
+      expect(join.width).toBeGreaterThan(300);
+      expect(join.width).toBeCloseTo(bounds(standard).width, 0);
+      expect(join.height).toBeLessThan(400);
+    });
+  });
+
+  it("gives the join window's Cancel the outline Add an agent's Close has, in line with the title", async () => {
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+
+    const button = (test: string) =>
+      q(el, `[data-test=${test}]`)!.shadowRoot!.querySelector("button")!;
+    const outline = (test: string) => {
+      const { borderTopColor, borderTopStyle, borderTopWidth } = getComputedStyle(button(test));
+      return { borderTopColor, borderTopStyle, borderTopWidth };
+    };
+    expect(outline("join-cancel")).toEqual(outline("cancel-new-agent"));
+    expect(text(el, "[data-test=join-cancel]")).toBe(t("action.cancel", "es-ES"));
+    expect(
+      q(el, "[data-test=join-dialog]")!.querySelectorAll("wt-form-actions > wt-button"),
+    ).toHaveLength(1);
+    const label = q(el, "[data-test=join-dialog-label]")!.getBoundingClientRect();
+    expect(button("join-cancel").getBoundingClientRect().left).toBeCloseTo(label.left, 0);
+  });
+
+  it.each<[string, (el: PrintersScreen) => unknown]>([
+    ["Cancel", (el) => userEvent.click(q(el, "[data-test=join-cancel]")!)],
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    ["a wrong number", (el) => userEvent.click(q(el, '[data-choice="12"]')!)],
+  ])(
+    "hides Add an agent behind the join window, and shows it again after %s",
+    async (_way, leave) => {
+      const api = stubApi({
+        acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue({ code: "device.join_mismatch" }),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      const behind = q(el, "[data-test=new-agent-modal]")!.shadowRoot!.querySelector("dialog")!;
+      const seen = () => ({
+        open: behind.open,
+        opacity: getComputedStyle(behind).opacity,
+        scrim: getComputedStyle(behind, "::backdrop").backgroundColor,
+      });
+      const alone = seen();
+      expect(alone).toMatchObject({ open: true, opacity: "1" });
+      expect(alone.scrim).not.toBe("rgba(0, 0, 0, 0)");
+
+      await userEvent.click(q(el, "[data-test=join-review-j1]")!);
+      await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
+      expect(seen()).toEqual({ open: true, opacity: "0", scrim: "rgba(0, 0, 0, 0)" });
+
+      await leave(el);
+      await vi.waitFor(() => expect(q(el, "[data-test=join-dialog]")).toBeNull());
+      await vi.waitFor(() => expect(seen()).toEqual(alone));
+    },
+  );
+
+  it("closes only the join window on Escape and puts focus back on the request's Pair", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    await userEvent.click(q(el, "[data-test=join-review-j1]")!);
+    await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
+
+    await userEvent.keyboard("{Escape}");
+
+    await vi.waitFor(() => expect(q(el, "[data-test=join-dialog]")).toBeNull());
+    expect(q(el, "[data-test=new-agent-modal]")).not.toBeNull();
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=join-review-j1]")),
+    );
+  });
+
+  it("draws the numbers' failed read as the panel in the join window, and Try again reads them", async () => {
+    const api = stubApi({
+      joinChallenge: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue({ choices: CHOICES }),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+
+    expect(q(el, "[data-test=join-dialog] [data-stage=unreachable]")).not.toBeNull();
+    expect(q(el, "[data-test=join-numbers-loading]")).toBeNull();
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe("");
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe("");
+
+    q(el, "[data-test=join-dialog] [data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelectorAll("[data-choice]")).toHaveLength(3),
+    );
+    expect(api.joinChallenge).toHaveBeenCalledTimes(2);
+    expect(q(el, "[data-test=join-dialog] [data-first-read-failed]")).toBeNull();
+    const dialog = q(el, "[data-test=join-dialog]")!;
+    await vi.waitFor(() =>
+      expect(dialog.shadowRoot!.activeElement?.textContent?.trim()).toBe(
+        t("printers.join_dialog_title", "es-ES"),
+      ),
+    );
+  });
+
+  it("draws grey shapes in place of the panel while Try again reads the numbers", async () => {
+    const api = stubApi({
+      joinChallenge: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockReturnValue(new Promise(() => {})),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-dialog] [data-first-read-retry]")!.click();
+
+    await vi.waitFor(() => expect(numberShapesSeen(el)).toBe(3));
+    expect(q(el, "[data-test=join-dialog] [data-first-read-failed]")).toBeNull();
+  });
+
+  it("draws a numbers read that fails with server.internal as the panel, not a red line", async () => {
+    const api = stubApi({
+      joinChallenge: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+
+    expect(text(el, "[data-test=join-dialog] [data-first-read-failed] [role=alert]")).toBe(
+      t("devices.numbers_load_failed", "es-ES"),
+    );
+    expect(await bottomOf(el, footerOf("join-dialog"))).toBe("");
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe("");
+  });
+
+  it("drops a numbers refusal that arrives after the join window closed", async () => {
+    let refuse!: (error: unknown) => void;
+    const api = stubApi({
+      joinChallenge: vi.fn().mockReturnValue(
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+      ),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-cancel]")!.click();
+    await flush(el);
+
+    refuse({ code: "join_request.not_found" });
+    await flush(el);
+
+    const { errorKey, joinError } = el as unknown as {
+      errorKey: string | null;
+      joinError: string | null;
+    };
+    expect({ errorKey, joinError }).toEqual({ errorKey: null, joinError: null });
+    expect(await bottomOf(el, footerOf("new-agent-modal"))).toBe("");
+  });
+
+  it.each([
+    ["panel", "connection.failed"],
+    ["red line", "join_request.not_found"],
+  ])(
+    "drops the first numbers read's late %s once the join window is opened again for the same request",
+    async (_drawn, code) => {
+      let refuseFirst!: (error: unknown) => void;
+      let answerSecond!: (value: { choices: string[] }) => void;
+      const api = stubApi({
+        joinChallenge: vi
+          .fn()
+          .mockReturnValueOnce(
+            new Promise((_, reject) => {
+              refuseFirst = reject;
+            }),
+          )
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              answerSecond = resolve;
+            }),
+          ),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-cancel]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await flush(el);
+      expect(api.joinChallenge).toHaveBeenCalledTimes(2);
+
+      refuseFirst({ code });
+      await flush(el);
+
+      expect(q(el, "[data-test=join-dialog] [data-first-read-failed]")).toBeNull();
+      expect(await bottomOf(el, footerOf("join-dialog"))).toBe("");
+      expect(q(el, "[data-test=join-numbers-loading]")).not.toBeNull();
+
+      answerSecond({ choices: CHOICES });
+      await flush(el);
+      expect(el.shadowRoot!.querySelectorAll("[data-choice]")).toHaveLength(3);
+    },
+  );
+
+  it("keeps the numbers already shown in place when the first read answers after the second", async () => {
+    const answers: ((value: { choices: string[] }) => void)[] = [];
+    const api = stubApi({
+      joinChallenge: vi.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve);
+          }),
+      ),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-cancel]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    const shown = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice]")].map(
+        (button) => button.dataset.choice,
+      );
+
+    answers[1]!({ choices: CHOICES });
+    await flush(el);
+    expect(shown()).toEqual(CHOICES);
+
+    answers[0]!({ choices: [...CHOICES].reverse() });
+    await flush(el);
+    expect(shown()).toEqual(CHOICES);
   });
 
   it("shows none of the retired generate-code controls", async () => {
@@ -5098,6 +6165,9 @@ it("shows a failed agent rename and lets Cancel discard the draft", async () => 
   );
 });
 
+const previewDialog = (el: PrintersScreen) =>
+  q(el, "dashboard-print-job-preview") as HTMLElementTagNameMap["dashboard-print-job-preview"];
+
 it("opens the selected job preview and closes it", async () => {
   const api = stubApi();
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
@@ -5213,7 +6283,11 @@ it.each([false, true])(
     await vi.waitFor(() =>
       expect(text(el, "[data-test=preview-status]")).toBe(jobStatusName("printing")),
     );
-    expect(text(el, "[data-test=preview-error]")).toBe(codeMessage("server.internal"));
+    const panel = q(el, "[data-test=preview-error] [data-first-read-failed]");
+    expect(panel?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      t("printers.preview_failed"),
+    );
+    expect(panel?.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(q(el, "dashboard-print-job-preview")!.shadowRoot!.querySelector(".paper")).toBeNull();
     next!.click();
     await flush(el);
@@ -5295,7 +6369,7 @@ it("shows a late reprint refusal inside the preview after stepping to another jo
   expect(await formMessageOf(actions)).toBeNull();
 });
 
-it("reports a failed job preview request", async () => {
+it("opens the preview with the panel when the first View fails for an unknown reason", async () => {
   const api = stubApi({
     getPrintJobPreview: vi.fn().mockRejectedValue({ code: "server.internal" }),
   });
@@ -5303,7 +6377,71 @@ it("reports a failed job preview request", async () => {
   await flush(el);
   q(el, "[data-test=view-job-j1]")!.click();
   await flush(el);
-  expect(text(el, "[role=alert]")).toContain(codeMessage("server.internal", "es-ES"));
+  expect(previewDialog(el).open).toBe(true);
+  expect(text(el, "[data-test=preview-error] [data-first-read-failed] [role=alert]")).toBe(
+    t("printers.preview_failed", "es-ES"),
+  );
+  expect(el.shadowRoot!.querySelector("p.error[role=alert]")).toBeNull();
+});
+
+it("opens the preview with the panel when the first View cannot reach the box, and Try again draws the printout", async () => {
+  const api = stubApi();
+  vi.mocked(api.getPrintJobPreview).mockRejectedValueOnce({ code: "connection.failed" });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  const preview = previewDialog(el);
+  expect(preview.open).toBe(true);
+  expect(q(el, "[data-test=preview-error] [data-stage=unreachable]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("p.error[role=alert]")).toBeNull();
+  q(el, "[data-test=preview-error] [data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await flush(el);
+  expect(vi.mocked(api.getPrintJobPreview).mock.calls).toEqual([["j1"], ["j1"]]);
+  expect(preview.shadowRoot!.querySelector(".paper")).not.toBeNull();
+  expect(q(el, "[data-test=preview-error]")).toBeNull();
+  expect(preview.next).toBe(true);
+});
+
+it("keeps the window shut and shows the page's line when the first View is refused for its own reason", async () => {
+  const api = stubApi({
+    getPrintJobPreview: vi.fn().mockRejectedValue({ code: "printer.not_visible" }),
+  });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  expect(previewDialog(el).open).toBe(false);
+  expect(el.shadowRoot!.querySelector("p.error[role=alert]")?.textContent).toContain(
+    codeMessage("printer.not_visible", "es-ES"),
+  );
+});
+
+it("moves focus to the preview's heading once Try again has read the printout", async () => {
+  const api = stubApi();
+  const getPreview = vi.mocked(api.getPrintJobPreview);
+  const sample = await getPreview("sample");
+  getPreview
+    .mockClear()
+    .mockResolvedValueOnce(sample)
+    .mockRejectedValueOnce({ code: "server.internal" });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  q(el, "[data-test=preview-next]")!.click();
+  await flush(el);
+  q(el, "[data-test=preview-error] [data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await flush(el);
+  expect(getPreview.mock.calls).toEqual([["j1"], ["j2"], ["j2"]]);
+  const preview = previewDialog(el);
+  expect(preview.shadowRoot!.querySelector(".paper")).not.toBeNull();
+  const modal = preview.shadowRoot!.querySelector("wt-modal")!;
+  await vi.waitFor(() =>
+    expect(modal.shadowRoot!.activeElement).toBe(modal.shadowRoot!.querySelector("h2")),
+  );
 });
 
 it("guards repeated Add presses while pending, allows Test Print, and permits retry after failure", async () => {
@@ -5697,7 +6835,13 @@ it("says a printer named in the address does not exist, once both lists are read
   });
   await flush(el);
   expect(detailsOpen(el)).toBe(true);
-  expect(text(el, "[data-test=printer-details-modal]")).toContain(t("printers.table_loading"));
+  expect(q(el, "[data-test=printer-details-loading]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(
+      q(el, "[data-test=printer-details-loading]")!.querySelector("wt-placeholder"),
+    ).not.toBeNull(),
+  );
+  expect(text(el, "[data-test=printer-details-modal]")).not.toContain(t("printers.table_loading"));
   release(printers);
   await flush(el);
   expect(detailsOpen(el)).toBe(false);
@@ -6809,6 +7953,10 @@ it("says nothing uses a printer that no profile or station names", async () => {
   expect(section.querySelector("h3")!.textContent!.trim()).toBe(t("printers.list_prints"));
   expect(section.querySelector("dl dt")).toBeNull();
   expect(text(el, "[data-test=printer-used-by-nothing]")).toBe(t("printers.used_by_nothing"));
+  expect(text(el, "[data-test=printer-used-by-nothing] .empty-read-message")).toBe(
+    t("printers.used_by_nothing"),
+  );
+  expectFramed(q(el, "[data-test=printer-used-by-nothing] .empty-read-message")!);
 });
 
 async function openUsedByWith(api: DashboardApi): Promise<PrintersScreen> {

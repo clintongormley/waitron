@@ -183,6 +183,9 @@ After:
   is the only way to refuse from the dashboard: neither Back nor closing the Add a device dialog
   ever sends a deny. After a wrong number, the message says: "The device has to ask again: on the
   device, press Try again."
+  _2026-12-16, A1799: the [5 December refusal rule](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)
+  replaced that ending: the message says only "That number did not match, so the request was
+  refused."_
 - **m4:** the same title, a green "✓ {number} matches." (F20), the Name field, then **What will it
   be used for?** as one choice per profile showing the profile's **name and kind only** ("Till,
   phone or tablet" or "Kitchen screen", A1849's words) (F13, decision 8). A returning (deleted)
@@ -248,6 +251,7 @@ unchanged: an agent already keeps asking until **Add an agent** is open
   then tap this number."; "This agent no longer has approval… approve the new join in the
   dashboard" says it is no longer paired and to pair it again. "Join a new network" is about Wi-Fi
   and stays.
+- 2026-12-16, A1799: `printers.join_none` ends with a full stop, "Nothing asking to pair."
 - 2026-12-06, A1879: the lost-pairing refusal says “This print agent is no longer paired.”
   The watcher applied the owner's [5 December refusal wording decision](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left).
   The print agent shows Save when you can edit its box address. If its container fixes the address,

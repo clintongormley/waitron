@@ -1458,20 +1458,18 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese dispositivo xa non existe.",
   },
   "device.join_mismatch": {
-    en: "That number did not match, so the request was refused — the device has to ask again",
-    es: "Ese número no coincide, así que se rechazó la solicitud. El dispositivo debe solicitarlo de nuevo",
-    "ca-ES":
-      "El número no coincideix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
-    "ca-ES-valencia":
-      "El número no coincidix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
+    en: "That number did not match, so the request was refused.",
+    es: "Ese número no coincide, así que se rechazó la solicitud.",
+    "ca-ES": "El número no coincideix i s’ha rebutjat la sol·licitud.",
+    "ca-ES-valencia": "El número no coincidix i s’ha rebutjat la sol·licitud.",
     "gl-ES": "O número non coincidiu e rexeitouse a solicitude.",
   },
   "join_request.not_found": {
-    en: "That request is no longer waiting",
-    es: "Esa solicitud ya no está esperando",
-    "ca-ES": "Aquesta sol·licitud ja no està pendent",
-    "ca-ES-valencia": "Esta sol·licitud ja no està pendent",
-    "gl-ES": "Esa solicitude xa non está pendente",
+    en: "That request is no longer waiting.",
+    es: "Esa solicitud ya no está esperando.",
+    "ca-ES": "Aquesta sol·licitud ja no està pendent.",
+    "ca-ES-valencia": "Esta sol·licitud ja no està pendent.",
+    "gl-ES": "Esa solicitude xa non está pendente.",
   },
   "device.pairing_hold_lapsed": {
     en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again.",
@@ -1484,11 +1482,11 @@ export const CODE_MESSAGES: Readonly<
       "Esta xanela xa non acepta solicitudes. É posible que as solicitudes pendentes caducasen.",
   },
   "join_request.claimed": {
-    en: "Another manager is pairing this device",
-    es: "Otro responsable está emparejando este dispositivo",
-    "ca-ES": "Un altre responsable està aparellant aquest dispositiu",
-    "ca-ES-valencia": "Un altre responsable està aparellant este dispositiu",
-    "gl-ES": "Outra persoa responsable está a emparellar este dispositivo",
+    en: "Another manager is pairing this device.",
+    es: "Otro responsable está emparejando este dispositivo.",
+    "ca-ES": "Un altre responsable està aparellant aquest dispositiu.",
+    "ca-ES-valencia": "Un altre responsable està aparellant este dispositiu.",
+    "gl-ES": "Outra persoa responsable está a emparellar este dispositivo.",
   },
   // Also the answer for an id that is gone or already approved, such as a repeated submit after success.
   "join_request.unclaimed": {
