@@ -348,7 +348,8 @@ export class PrintersScreen extends LitElement {
     },
   );
   #loadFailed = false;
-  @state() private discoveredUnread = false;
+  /** Why the last search or status read of the found printers failed, until a read of them answers. */
+  @state() private discoveredError: string | null = null;
 
   @state() private view = "";
   @state() private queuePrinter: { id: string; name: string } | null = null;
@@ -901,8 +902,6 @@ export class PrintersScreen extends LitElement {
   /** `#readCount` at the live query's last answer. The query starts its next read only after that
    * answer (`#schedule`, `packages/dashboard-kit/src/live-data.ts`), so the read began later. */
   #liveReadFloor = 0;
-  /** The refresh error a failed status read showed, so the next good read can take it back. */
-  #commandReadError: string | null = null;
   /** Not `submitting`: the listen runs for seconds and must not block Add or Register. */
   @state() private scanning = false;
   @state() private probeHost = "";
@@ -964,7 +963,8 @@ export class PrintersScreen extends LitElement {
   @state() private testPagesPrinting: ReadonlySet<string> = new Set();
   /** The printer a test page was last sent to, while its notice shows. */
   @state() private testPageSent: string | null = null;
-  /** The last failure of a read made outside `#queries`, which holds its own reads' failures. */
+  /** The last failure of a read of the A4 printers made outside `#queries`, which holds its own
+   * reads' failures. */
   @state() private refreshErrorKey: string | null = null;
   /** Add an agent's own failed poll, apart from `refreshErrorKey` so that its recovery never clears
    * another read's failure, even one with the same code. */
@@ -1090,8 +1090,7 @@ export class PrintersScreen extends LitElement {
     "wt-data-table, [data-test=printer-refresh-error]",
     async () => {
       this.armedDenyId = null;
-      // The found printers' table can draw the panel with no code to show.
-      this.#retriedError = this.#shownRefreshError ?? codeOf(undefined);
+      this.#retriedError = this.#shownRefreshError;
       this.refreshErrorKey = null;
       void this.#watchLists(this.#startReads(this.#jobsPageAsked));
       await this.#testPages.readAgain();
@@ -1447,7 +1446,7 @@ export class PrintersScreen extends LitElement {
 
   // Keep successful additions hidden even if the subsequent inventory refresh fails.
   #setDiscovered(devices: DiscoveredPrinter[]): void {
-    this.discoveredUnread = false;
+    this.discoveredError = null;
     this.discovered = devices.map((device) => ({
       ...device,
       alreadyRegistered: device.alreadyRegistered || this.#registeredDevices.has(deviceKey(device)),
@@ -1569,8 +1568,7 @@ export class PrintersScreen extends LitElement {
       await this.#loadDiscovered(epoch, true);
     } catch (error) {
       if (epoch !== this.#scanEpoch) return;
-      this.refreshErrorKey = codeOf(error);
-      this.discoveredUnread = true;
+      this.discoveredError = codeOf(error);
       this.probeStatus = "idle";
       this.#endScan();
       return;
@@ -1956,20 +1954,12 @@ export class PrintersScreen extends LitElement {
     try {
       devices = await (this.api.background ?? this.api).listDiscoveredPrinters();
     } catch (error) {
-      if (epoch === this.#commandEpoch) {
-        this.#commandReadError = codeOf(error);
-        this.refreshErrorKey = this.#commandReadError;
-        this.discoveredUnread = true;
-      }
+      if (epoch === this.#commandEpoch) this.discoveredError = codeOf(error);
     }
     if (epoch !== this.#commandEpoch) return;
     this.#commandReadInFlight = false;
-    if (devices) {
-      if (this.#commandReadError !== null && this.refreshErrorKey === this.#commandReadError)
-        this.refreshErrorKey = null;
-      this.#commandReadError = null;
-      this.#setDiscovered(devices);
-    } else this.#absorbCommands([]);
+    if (devices) this.#setDiscovered(devices);
+    else this.#absorbCommands([]);
     this.#settleCommandPoll();
   }
 
@@ -1992,7 +1982,6 @@ export class PrintersScreen extends LitElement {
     this.#commandEpoch++;
     this.#commandClock.stop();
     this.#commandReadInFlight = false;
-    this.#commandReadError = null;
   }
 
   #noticeGone(key: string, id: string): void {
@@ -2186,7 +2175,7 @@ export class PrintersScreen extends LitElement {
         <wt-spinner decorative size="sm"></wt-spinner>
         ${fill("printers.pair_again_looking", { printer: printer.name })}
       </p>`;
-    else if (this.errorKey === null && !this.discoveredUnread)
+    else if (this.errorKey === null && this.discoveredError === null)
       status = html`<p data-test="pair-again-status">
         ${fill("printers.pair_again_missing", { printer: printer.name })}
       </p>`;
@@ -4235,25 +4224,17 @@ export class PrintersScreen extends LitElement {
 
   /** An empty list whose read failed never says there is nothing: it draws the failed-load panel or,
    * where another panel speaks for it, is left out. */
-  #readTable(
-    unread: { error: unknown } | undefined,
-    toldElsewhere: boolean,
-    table: (readError?: TableReadError) => TemplateResult,
-  ): TemplateResult | typeof nothing {
-    if (unread === undefined) return table();
-    if (toldElsewhere) return nothing;
-    return table({
-      ...dashboardReadError(unread.error, t("printers.refresh_failed")),
-      retry: this.#retry.start,
-    });
-  }
-
   #tabTable(
     tab: string,
     unread: { error: unknown } | undefined,
     table: (readError?: TableReadError) => TemplateResult,
   ): TemplateResult | typeof nothing {
-    return this.#readTable(unread, tab !== this.#shownTab || this.#windowShowsRefreshError, table);
+    if (unread === undefined) return table();
+    if (tab !== this.#shownTab || this.#windowShowsRefreshError) return nothing;
+    return table({
+      ...dashboardReadError(unread.error, t("printers.refresh_failed")),
+      retry: this.#retry.start,
+    });
   }
 
   /** The failed read of the tab's own table. */
@@ -4288,6 +4269,8 @@ export class PrintersScreen extends LitElement {
       this.agentPollError ??
       this.refreshErrorKey ??
       (read ? codeOf(read.error) : null) ??
+      // After `read`, so that a failure of Try again's own read of them shows instead.
+      this.discoveredError ??
       this.#testPages.readError ??
       this.#retriedError
     );
@@ -4928,32 +4911,29 @@ export class PrintersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${this.#readTable(
-        rows.length + lost.size > 0
-          ? undefined
-          : (this.#queries.failure("listDiscoveredPrinters") ??
-              (this.discoveredUnread ? { error: undefined } : undefined)),
-        this.#shownRefreshError !== null,
-        (readError) =>
-          html`<wt-data-table
-            noMatchesMessage=${tableNoMatches()}
-            data-test="discovered-table"
-            wrap-to-fit
-            aria-label=${t("printers.discovered_title")}
-            .columns=${columns}
-            .rows=${displayed}
-            .rowCellParts=${() => "found-printer-cell"}
-            .rowKey=${rowKey}
-            .emptyMessage=${t(
-              addable.length < found.length
-                ? "printers.discovered_all_added"
-                : this.scanning
-                  ? "printers.scan_empty"
-                  : "printers.no_discovered",
-            )}
-            .readError=${readError}
-          ></wt-data-table>`,
-      )}
+      ${
+        // The window's own panel speaks for a failed read.
+        rows.length + lost.size === 0 &&
+        (this.discoveredError !== null || this.#queries.failing("listDiscoveredPrinters"))
+          ? nothing
+          : html`<wt-data-table
+              noMatchesMessage=${tableNoMatches()}
+              data-test="discovered-table"
+              wrap-to-fit
+              aria-label=${t("printers.discovered_title")}
+              .columns=${columns}
+              .rows=${displayed}
+              .rowCellParts=${() => "found-printer-cell"}
+              .rowKey=${rowKey}
+              .emptyMessage=${t(
+                addable.length < found.length
+                  ? "printers.discovered_all_added"
+                  : this.scanning
+                    ? "printers.scan_empty"
+                    : "printers.no_discovered",
+              )}
+            ></wt-data-table>`
+      }
       <wt-disclosure
         class="probe-panel"
         data-test="probe-panel"

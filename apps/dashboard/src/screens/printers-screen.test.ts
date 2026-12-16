@@ -8237,8 +8237,13 @@ describe.each([
     const { prints, before } = await openThenFail("p1", barPrints());
     expect(before).toContain("Bar");
     expect(before).toContain(t("printers.prints_no_tills"));
-    expect(prints()).toContain("Bar");
     if (read === "listPrinterStationNames") expect(prints()).toBe(before);
+    else
+      expect(prints().split(/\s{2,}/)).toEqual([
+        t("printers.list_prints"),
+        t("printers.list_kitchen_tickets"),
+        "Bar",
+      ]);
   });
 
   if (read === "listPrinterProfiles")
@@ -10630,7 +10635,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
       expect(onlyRetry(el).loading).toBe(false);
     });
 
-    it("holds the panel that the found printers' own table drew, with the keyboard on it, until the last read answers", async () => {
+    it("holds the panel of a failed search for printers, with the keyboard on it, until the last read answers", async () => {
       const stations = later<PrinterStationName[]>();
       const passive = vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
       const profiles = vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
@@ -10653,7 +10658,15 @@ describe("printers-screen tabs, tables and refresh edges", () => {
       profiles.mockResolvedValue(printerProfiles);
       passive.mockResolvedValue([]);
       api.liveData.invalidate([{ type: "device_profiles" }]);
-      await vi.waitFor(() => expect(tablePanel(el, "discovered-table")).toBeTruthy());
+      await vi.waitFor(() => expect(profiles).toHaveBeenCalledTimes(2));
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([
+        q(
+          el,
+          "[data-test=new-printer-modal] [data-test=printer-refresh-error] [data-first-read-failed]",
+        ),
+      ]);
+      expect(q(el, "[data-test=discovered-table]")).toBeNull();
 
       onlyRetry(el).focus();
       await userEvent.keyboard("{Enter}");
@@ -13760,6 +13773,26 @@ describe("printers-screen Bluetooth pairing", () => {
       expect(text(el, sel(`discovered-command-a1:${OTHER}`))).toBe(t("printers.bluetooth_pairing"));
     });
 
+    it("takes a failed status read's panel away when the page's own read of the found printers answers", async () => {
+      const liveData = new LiveData();
+      const { el, passive } = await mountQuiet([barPrinter], { liveData });
+      await submitPair(el);
+      passive.mockRejectedValue({ code: "connection.failed" });
+      await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!).map(panelWords)).toEqual([unreachable()]);
+
+      passive.mockResolvedValue([barPrinter]);
+      const reads = passive.mock.calls.length;
+      liveData.invalidate([{ type: "printer_discovery" }]);
+      await vi.waitFor(() => expect(passive).toHaveBeenCalledTimes(reads + 1));
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
+      expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(
+        t("printers.bluetooth_pairing"),
+      );
+    });
+
     it("stops reading for a succeeded pairing's paired report when Add a printer closes, and offers Pair and add on reopening", async () => {
       const { el, passive } = await mountQuiet([barPrinter]);
       passive.mockResolvedValue([succeeded()]);
@@ -13788,11 +13821,15 @@ describe("printers-screen Bluetooth pairing", () => {
     const restore = { name: off.name, transport: "bluetooth", localKey: ADDRESS };
 
     /** Mounts with `off` listed; the scan's own reads answer `scan`, the status poll's `passive`. */
-    async function mountOff(scan: DiscoveredPrinter[]) {
+    async function mountOff(
+      scan: DiscoveredPrinter[],
+      overrides: Partial<DashboardApi> & { liveData?: LiveData } = {},
+    ) {
       const passive = vi.fn<() => Promise<DiscoveredPrinter[]>>().mockResolvedValue(scan);
       const mounted = await mountPairing(scan, {
         listPrinters: vi.fn().mockResolvedValue([...printers, off]),
         background: stubApi({ listDiscoveredPrinters: passive }),
+        ...overrides,
       });
       vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
       await selectTab(mounted.el, "printers");
@@ -13891,11 +13928,15 @@ describe("printers-screen Bluetooth pairing", () => {
           el,
           `${sel("pair-again-modal")} ${sel("printer-refresh-error")} [data-first-read-failed]`,
         );
-      async function failLaterRead() {
-        const mounted = await mountOff([]);
-        const { el, passive } = mounted;
+      async function failLaterRead(
+        overrides?: Parameters<typeof mountOff>[1],
+        whileLooking?: (el: PrintersScreen, api: DashboardApi) => Promise<void>,
+      ) {
+        const mounted = await mountOff([], overrides);
+        const { el, api, passive } = mounted;
         await pairAgain(el);
         expect(text(el, sel("pair-again-status"))).toBe(looking());
+        await whileLooking?.(el, api);
         passive.mockRejectedValue({ code: "connection.failed" });
         await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
         await flush(el);
@@ -13927,6 +13968,57 @@ describe("printers-screen Bluetooth pairing", () => {
         await vi.advanceTimersByTimeAsync(SCAN_LISTEN_MS + SCAN_POLL_MS);
         await flush(el);
         expect(text(el, sel("pair-again-status"))).toBe(missing());
+      });
+
+      it("keeps the panel, and the sentence out, when another list that failed the same way answers", async () => {
+        const liveData = new LiveData();
+        const readProfiles = async (el: PrintersScreen, api: DashboardApi) => {
+          const { listPrinterProfiles } = api.background!;
+          const reads = vi.mocked(listPrinterProfiles).mock.calls.length;
+          liveData.invalidate([{ type: "device_profiles" }]);
+          await vi.waitFor(() => expect(listPrinterProfiles).toHaveBeenCalledTimes(reads + 1));
+          await flush(el);
+        };
+        const { el, api } = await failLaterRead({ liveData }, async (el, api) => {
+          vi.mocked(api.background!.listPrinterProfiles).mockRejectedValueOnce({
+            code: "connection.failed",
+          });
+          await readProfiles(el, api);
+          expect(panelWords(panel(el))).toBe(unreachable());
+        });
+        await readProfiles(el, api);
+        expect(panelWords(panel(el))).toBe(unreachable());
+        expect(text(el, sel("pair-again-modal"))).not.toContain(missing());
+      });
+
+      it("takes the panel away and says the printer was not found when the page's own read answers without it", async () => {
+        const liveData = new LiveData();
+        const { el, passive } = await failLaterRead({ liveData });
+        passive.mockResolvedValue([]);
+        const reads = passive.mock.calls.length;
+        liveData.invalidate([{ type: "printer_discovery" }]);
+        await vi.waitFor(() => expect(passive).toHaveBeenCalledTimes(reads + 1));
+        await flush(el);
+        expect(text(el, sel("pair-again-status"))).toBe(missing());
+        expect(readPanels(el.shadowRoot!)).toEqual([]);
+
+        await clickAndAwaitClose(el, "pair-again-modal", "cancel-pair-again");
+        await flush(el);
+        expect(q(el, sel("pair-again-modal"))).toBeNull();
+        expect(readPanels(el.shadowRoot!)).toEqual([]);
+      });
+
+      it("says what Try again's own read failed with, not what the search failed with", async () => {
+        const { el, api } = await failLaterRead();
+        vi.mocked(api.listDiscoveredPrinters).mockRejectedValue({ code: "server.internal" });
+        vi.mocked(api.background!.listDiscoveredPrinters).mockRejectedValue({
+          code: "server.internal",
+        });
+        retryIn(panel(el))!.click();
+        await vi.waitFor(() => expect(panelWords(panel(el))).toBe(t("printers.refresh_failed")));
+        await flush(el);
+        expect(retryIn(panel(el))!.loading).toBe(false);
+        expect(text(el, sel("pair-again-modal"))).not.toContain(missing());
       });
     });
 
