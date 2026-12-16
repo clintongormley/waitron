@@ -248,7 +248,7 @@ const logout = (el: HTMLElement) =>
     (button) => button.textContent?.trim() === en["action.logout"],
   ) as HTMLElement | undefined;
 
-it("holds drawer Save while an edited cash amount is invalid", async () => {
+it.each(["12.501", ""])("holds drawer Save for invalid amount %s", async (value) => {
   const saveDrawerEntry = vi.fn<TillApi["saveDrawerEntry"]>().mockResolvedValue({
     id: "entry",
     printerId: "bar",
@@ -264,9 +264,9 @@ it("holds drawer Save while an edited cash amount is invalid", async () => {
   );
   expect(field).not.toBeNull();
   const native = field!.shadowRoot!.querySelector("input")!;
-  await userEvent.fill(native, "12.501");
+  await userEvent.fill(native, value);
   await userEvent.click(action(el, "save"));
-  expect(field!.error).toBe(en["drawer_entry.amount_error"]);
+  expect(field!.error).toBe(en[value ? "drawer_entry.amount_error" : "amount.required"]);
   expect(key.getBoundingClientRect().top).toBe(before);
   expect(action(el, "save").disabled).toBe(true);
   await userEvent.fill(native, "12.50");

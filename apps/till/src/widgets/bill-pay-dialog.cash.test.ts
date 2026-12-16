@@ -2077,10 +2077,7 @@ it.each([
   await userEvent.keyboard("12");
   await el.updateComplete;
   expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "12");
-  const top = () =>
-    find(el, "till-numeric-pad")!
-      .shadowRoot!.querySelector('[data-key="1"]')!
-      .getBoundingClientRect().top;
+  const top = () => keyBoxes(el).map((key) => key.top);
   expect(find(el, "[data-pay-uncertain]")).not.toBeNull();
   await new Promise(requestAnimationFrame);
   const before = top();
@@ -2100,13 +2097,13 @@ it.each([
   await el.updateComplete;
   expect(find(el, "[data-pay-uncertain]")).toBeNull();
   await new Promise(requestAnimationFrame);
-  expect(top()).toBe(before);
+  expect(top()).toEqual(before);
   expect(find(el, "till-numeric-pad")!.matches(":focus-within")).toBe(true);
   expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "12");
   expect(find(el, ".amount-pay-figures .form-message")?.textContent?.trim()).toBe(message);
   await userEvent.keyboard("3");
   await new Promise(requestAnimationFrame);
-  expect(top()).toBe(before);
+  expect(top()).toEqual(before);
   expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "123");
 });
 

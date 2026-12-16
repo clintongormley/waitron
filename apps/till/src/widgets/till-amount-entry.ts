@@ -130,7 +130,15 @@ export const centeredAmountEntryStyles = css`
 export const typedAmountEntryStyles = css`
   /* Reserve the local sentence at its wrapping width so a correction cannot lift
      the keypad under a finger. Only a failed press exposes the actual error. */
-  wt-price-input[data-reserve-error]:not([data-amount-error])::after {
+  wt-price-input[data-reserve-error] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  wt-price-input[data-reserve-error]::part(error),
+  wt-price-input[data-reserve-error]::after {
+    grid-area: 2 / 1;
+  }
+  wt-price-input[data-reserve-error]::after {
     content: attr(data-reserve-error);
     visibility: hidden;
     display: block;
