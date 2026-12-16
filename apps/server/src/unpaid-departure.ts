@@ -106,6 +106,7 @@ export async function recordUnpaidDeparture(
   if (target?.status === "settled" && (await settledBillOwing(tx, req.billId)) !== undefined)
     return leaveSettledUnpaid(
       tx,
+      deps.backend,
       cfg,
       partyId,
       req,

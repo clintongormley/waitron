@@ -750,6 +750,41 @@ describe("a table gone without paying", () => {
     expect(await deliveriesOf(sale.id)).toEqual([]);
   });
 
+  /** Pays the bill in full and gives 5.00 back, so that the closed bill owes it. */
+  async function paidThenOwing(billId: string) {
+    const paymentId = await payPart(venue, billId, { cash: "12.00" });
+    await refundCashAsManager(venue, billId, paymentId!, "5.00");
+  }
+
+  it("prints once a paid bill's receipt, not queued yet when a refund left it owing", async () => {
+    const { sale } = await depart(paidThenOwing);
+
+    expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
+    expect((await owedPass()).queued).not.toContain(sale.id);
+  });
+
+  it("lists that receipt once when the till has lost its printer since the payment", async () => {
+    const { sale } = await depart(async (billId) => {
+      await paidThenOwing(billId);
+      await withPrinter(false);
+    });
+
+    expect(await receiptsOf(sale.id)).toEqual([]);
+    expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+  });
+
+  it("prints nothing more for a paid bill whose receipt was queued before", async () => {
+    const { sale } = await depart(async (billId) => {
+      await paidThenOwing(billId);
+      expect((await owedPass()).queued).toContain((await saleOf(billId))!.id);
+    });
+
+    expect(await receiptsOf(sale.id)).toHaveLength(1);
+    expect(await deliveriesOf(sale.id)).toEqual([]);
+  });
+
   it("settles a bill given away in full and prints it once", async () => {
     const { sale } = await depart((billId) => seedGivenAwayLine(venue, billId, 1));
 
