@@ -59,9 +59,16 @@ async function paintedBands(el: WtFloorMap, shape: Element, rows: number[]) {
 
 describe.each(["light", "dark"] as const)("forced colours in %s", (theme) => {
   it("keeps separate forgotten, held and keyboard focus lines around a joined table", async () => {
-    const joined = { joinId: "joined", pulse: "forgotten", outline: "overdue" } as const;
+    const joined = {
+      unsent: true,
+      joinId: "joined",
+      pulse: "forgotten",
+      outline: "overdue",
+    } as const;
     const el = await map(theme, [table("A", 0, joined), table("B", 4, joined), table("C", 9)]);
     const selected = button(el, "A");
+    const pencil = selected.querySelector('[part="unsent"]')!;
+    expect(getComputedStyle(pencil).color).not.toBe(getComputedStyle(pencil).backgroundColor);
     await userEvent.keyboard("{Tab}");
     // Isolate the visible held state from pointer timing and drag movement.
     selected.setAttribute("data-held", "");

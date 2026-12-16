@@ -163,7 +163,7 @@ export const floorMapStyles = css`
       pointer-events: none;
     }
 
-    :is([part="allergy"], .ring, .pulse) {
+    :is([part="allergy"], [part="unsent"], .ring, .pulse) {
       visibility: hidden;
     }
   }
@@ -189,7 +189,8 @@ export const floorMapStyles = css`
     border-radius: 50%;
   }
 
-  [part="allergy"] {
+  [part="allergy"],
+  [part="unsent"] {
     position: absolute;
     z-index: 2;
     top: 0;
@@ -206,6 +207,24 @@ export const floorMapStyles = css`
     font-weight: var(--wt-font-weight-bold);
     transform: translate(-50%, -50%);
     pointer-events: none;
+  }
+  [part="unsent"] {
+    left: auto;
+    right: 0;
+    transform: translate(50%, -50%);
+    width: calc(var(--wt-space-1) * 6.5);
+    height: calc(var(--wt-space-1) * 6.5);
+    background-color: var(--wt-color-surface);
+    border-color: var(--wt-color-field-line);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-sm);
+  }
+  [part="unsent"][data-turned] {
+    right: 50%;
+  }
+  [part="unsent"][data-round] {
+    top: 14.645%;
+    right: 14.645%;
   }
   [data-swipe-preview] {
     position: absolute;

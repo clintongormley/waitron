@@ -110,8 +110,11 @@ export class FloorMapCorner implements ReactiveController {
     crop: PlanRect,
     inset: number,
     placements: readonly PlanPlacement[],
+    radius: number,
   ): Fit {
     const size = this.size();
-    return size === null ? fit : fitClearOfCorner(fit, size, map, crop, inset, placements);
+    if (size === null) return fit;
+    const corner = { width: size.width + radius, height: size.height + radius };
+    return fitClearOfCorner(fit, corner, map, crop, inset, placements);
   }
 }

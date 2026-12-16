@@ -252,3 +252,13 @@ it("draws the next room in a swipe where it will be once paged to", async () => 
   const landed = await map(full);
   previewed.forEach((box, i) => expect(box.top).toBeCloseTo(boxes(landed.el)[i]!.top, 1));
 });
+
+it("keeps the unsent pencil below the Key when the top right table gains an order", async () => {
+  const { el } = await map(full);
+  el.tables = full.map((table) => ({ ...table, unsent: table.id === "t3" }));
+  await settled(el);
+  const mark = button(el, "t3").querySelector('[part="unsent"]')!;
+  expect(mark.getBoundingClientRect().top - el.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    43.99,
+  );
+});

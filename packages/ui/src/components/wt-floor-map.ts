@@ -83,12 +83,14 @@ export interface FloorMapTable {
   /** Read after the name: "Seated, 2 ready". */
   description: string;
   allergy?: boolean;
+  unsent?: boolean;
 }
 
 export interface FloorMapCopy {
   /** The tables' group name. */
   label: string;
   allergy: string;
+  unsent?: (name: string) => string;
   pan?: string;
   joinSeparator?: string;
 }
@@ -954,7 +956,10 @@ export class WtFloorMap extends LitElement {
     const scale = Math.max(0, Math.min(MAX_FIT_SCALE, fitScale(crop, room)));
     const centred = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
     const placements = this.tables.map((table) => table.placement);
-    return this.#corner.clear(centred, size, crop, inset, placements);
+    const radius = this.tables.some((table) => table.unsent)
+      ? parseFloat(styles.getPropertyValue("--wt-space-1")) * 3.25
+      : 0;
+    return this.#corner.clear(centred, size, crop, inset, placements, radius);
   }
 
   #fitView(): void {
@@ -1089,6 +1094,7 @@ export class WtFloorMap extends LitElement {
     const merged = members.length > 1;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
     const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
+    const unsent = members.some((member) => member.unsent);
     const allergy = members.some((member) => member.allergy);
     const ownName =
       caption !== null && caption.name !== label ? `${label}, ${caption.name}` : label;
@@ -1104,7 +1110,7 @@ export class WtFloorMap extends LitElement {
       tabindex=${tabStop ? 0 : -1}
       aria-disabled=${this.tableActionsDisabled ? "true" : nothing}
       aria-label=${[
-        spokenName,
+        unsent ? (this.copy.unsent?.(spokenName) ?? `${spokenName} unsent`) : spokenName,
         ...(job !== null
           ? [job.text, ...(job.time === undefined ? [] : [job.time])]
           : cue === null || cue.text === ""
@@ -1125,6 +1131,18 @@ export class WtFloorMap extends LitElement {
       })}
     >
       ${members.map((m) => this.#renderShape(m, box, view.scale, still, target))}
+      ${
+        unsent
+          ? html`<span
+              part="unsent"
+              aria-hidden="true"
+              ?data-round=${!merged && first.placement.shape === "round"}
+              ?data-turned=${!merged && first.placement.rotation % 90 !== 0}
+            >
+              <wt-icon name="floor-unsent"></wt-icon
+            ></span>`
+          : nothing
+      }
       ${allergy ? html`<span part="allergy" aria-hidden="true">!</span>` : nothing}
       ${drag !== null && dropTarget !== null ? nothing : (caption?.content ?? nothing)}
     </button>`;

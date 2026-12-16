@@ -52,6 +52,33 @@ const button = (el: WtFloorMap, id: string) =>
 const within = (el: WtFloorMap, part: string, id: string) =>
   button(el, id).querySelector<HTMLElement>(`[part="${part}"]`);
 
+it("marks a joined table once for unsent dishes alongside its allergy and service state", async () => {
+  const el = await map(
+    [
+      t("a", "A", {}, { joinId: "j", allergy: true, description: "Forgotten" }),
+      t("b", "B", { x: 8 }, { joinId: "j", unsent: true }),
+      t("c", "C", { x: 20 }),
+    ],
+    { copy: { label: "Tables", allergy: "Allergy", unsent: (name) => name + " pending" } },
+  );
+  expect(el.shadowRoot!.querySelectorAll('[part="unsent"]')).toHaveLength(1);
+  const mark = within(el, "unsent", "a")!;
+  expect(mark.querySelector("wt-icon")?.getAttribute("name")).toBe("floor-unsent");
+  expect(mark.getBoundingClientRect().right).toBeGreaterThan(
+    button(el, "a").getBoundingClientRect().right,
+  );
+  expect(button(el, "a").ariaLabel).toBe("A+B pending, Forgotten, Allergy");
+  expect(button(el, "c").ariaLabel).toBe("C, Free");
+});
+
+it("centres the pencil on the top point of a diamond", async () => {
+  const el = await map([t("a", "A", { rotation: 45 }, { unsent: true })]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+});
+
 it("A669 draws an allergy mark beside the existing pulse and removes it on refresh", async () => {
   const allergic = t("t1", "T1", {}, { allergy: true, fill: "seated", pulse: "forgotten" });
   const el = await map([allergic, t("t2", "T2", { x: 12 })], {
