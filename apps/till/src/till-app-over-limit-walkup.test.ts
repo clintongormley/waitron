@@ -540,6 +540,46 @@ describe("an over-limit walk-up at the Counter", () => {
     );
   });
 
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])(
+    "at %i px wide, Full invoice under the refusal in the foot has an ordinary button's side padding and text size",
+    async (width, height) => {
+      await page.viewport(width, height);
+      const el = await mount(fakeBox());
+      counter(el).store.addProduct(
+        {
+          ...product,
+          menuItemId: `offer-${product.id}`,
+          menuId,
+          pricingUnit: "each",
+          unitPrice: product.price,
+          category: null,
+          allergens: null,
+        },
+        "1",
+      );
+      await flush(el);
+      await pressPay(el);
+      const button = refusalFullInvoice(el)!;
+      expect(button.closest("[data-counter-order-foot]")).not.toBeNull();
+
+      const ordinary = document.createElement("wt-button");
+      ordinary.setAttribute("variant", "secondary");
+      ordinary.textContent = button.textContent;
+      el.shadowRoot!.append(ordinary);
+      await ordinary.updateComplete;
+      const look = (host: Element) => {
+        const { paddingInlineStart, paddingInlineEnd, fontSize } = getComputedStyle(
+          host.shadowRoot!.querySelector("button")!,
+        );
+        return { paddingInlineStart, paddingInlineEnd, fontSize };
+      };
+      expect(look(button)).toEqual(look(ordinary));
+    },
+  );
+
   it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {
     const box = fakeBox();
     box.api.getTill.mockResolvedValue({

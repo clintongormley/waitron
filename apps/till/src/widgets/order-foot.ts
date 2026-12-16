@@ -59,6 +59,13 @@ export const drawsCounterFoot = (foot: CounterFoot | undefined, payOffered: bool
 export const refusalLineStyles = [
   formMessageStyles,
   refusalPartStyles,
+  css`
+    /* As specific as the Counter foot's own padding rules, so a root lists these styles after
+       orderFootStyles. */
+    .error-action wt-button {
+      --wt-action-padding: initial;
+    }
+  `,
 ];
 
 /** For the shadow root `renderOrderFoot` draws into. */
