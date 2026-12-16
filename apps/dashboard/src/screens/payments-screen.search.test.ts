@@ -96,76 +96,87 @@ it("opens the draggable reader row link and returns focus on Back", async () => 
   expect(location.pathname).toBe("/payments/reader/r1");
 });
 
-it.each([
-  ["", "r1"],
-  ["/editor/details", "r1"],
-  ["/editor/details", "r2"],
-])(
-  "while Forward waits for a failed read at r1%s, opens only the addressed window after editing %s",
-  async (suffix, target) => {
-    let failing = false;
-    const { app, api } = await mountReaderApp({
-      readers: [reader, { ...reader, id: "r2", name: "Garden" }],
-      respond: (path) =>
-        failing && path === "/management-api/payments/readers"
-          ? Promise.resolve(
-              new Response(JSON.stringify({ code: "connection.failed" }), { status: 503 }),
-            )
-          : undefined,
-    });
-    const screen = readerScreen(app);
-    const link = () =>
+async function forwardWithFailedRead(suffix: string) {
+  let failing = false;
+  const { app, api } = await mountReaderApp({
+    readers: [reader, { ...reader, id: "r2", name: "Garden" }],
+    respond: (path) =>
+      failing && path === "/management-api/payments/readers"
+        ? Promise.resolve(
+            new Response(JSON.stringify({ code: "connection.failed" }), { status: 503 }),
+          )
+        : undefined,
+  });
+  const screen = readerScreen(app);
+  const link = () =>
+    screen
+      .shadowRoot!.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLElement>("tbody a.row-activate");
+  await expect.poll(link).toBeTruthy();
+  if (suffix) {
+    (deep(screen.shadowRoot!, "[data-test=details-r1]") as HTMLElement).click();
+    await expect
+      .poll(() => screen.shadowRoot!.querySelector("dashboard-reader-details-dialog"))
+      .toBeTruthy();
+  } else {
+    await userEvent.click(link()!, { position: { x: 8, y: 12 } });
+    await readyReaderEditor(app);
+  }
+  expect(location.pathname).toBe("/payments/reader/r1" + suffix);
+
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/payments");
+  failing = true;
+  api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
+  await expect
+    .poll(() =>
       screen
         .shadowRoot!.querySelector("wt-data-table")
-        ?.shadowRoot?.querySelector<HTMLElement>("tbody a.row-activate");
-    await expect.poll(link).toBeTruthy();
-    if (suffix) {
-      (deep(screen.shadowRoot!, "[data-test=details-r1]") as HTMLElement).click();
-      await expect
-        .poll(() => screen.shadowRoot!.querySelector("dashboard-reader-details-dialog"))
-        .toBeTruthy();
-    } else {
-      await userEvent.click(link()!, { position: { x: 8, y: 12 } });
-      await readyReaderEditor(app);
-    }
-    expect(location.pathname).toBe("/payments/reader/r1" + suffix);
+        ?.shadowRoot?.querySelector("[data-first-read-failed] [role=alert]"),
+    )
+    .toBeTruthy();
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/payments/reader/r1" + suffix);
+  expect(screen.shadowRoot!.querySelector("dashboard-reader-details-dialog")).toBeNull();
+  expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
 
-    history.back();
-    await expect.poll(() => location.pathname).toBe("/payments");
-    failing = true;
-    api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
-    await expect
-      .poll(() =>
-        screen
-          .shadowRoot!.querySelector("wt-data-table")
-          ?.shadowRoot?.querySelector("[data-first-read-failed] [role=alert]"),
-      )
-      .toBeTruthy();
-    history.forward();
-    await expect.poll(() => location.pathname).toBe("/payments/reader/r1" + suffix);
-    expect(screen.shadowRoot!.querySelector("dashboard-reader-details-dialog")).toBeNull();
-    expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
-
-    if (target === "r2") {
-      const other = deep(
-        screen.shadowRoot!,
-        'tbody a.row-activate[href="/payments/reader/r2"]',
-      ) as HTMLElement;
-      other.focus();
-      await userEvent.keyboard("{Enter}");
-      const modal = await readyReaderEditor(app);
-      expect(modal.querySelector("[name=reader-name]")).toHaveProperty("value", "Garden");
+  return {
+    app,
+    screen,
+    link,
+    recover() {
       failing = false;
       api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
-      history.back();
-      const details = () => screen.shadowRoot!.querySelector("dashboard-reader-details-dialog");
-      await expect.poll(() => details()?.name).toBe("Counter");
-      expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
-      history.forward();
-      await readyReaderEditor(app);
-      expect(details()).toBeNull();
-      return;
-    }
+    },
+  };
+}
+
+it("keeps only the addressed reader window open when Back and Forward switch readers", async () => {
+  const { app, screen, recover } = await forwardWithFailedRead("/editor/details");
+  const other = deep(
+    screen.shadowRoot!,
+    'tbody a.row-activate[href="/payments/reader/r2"]',
+  ) as HTMLElement;
+  other.focus();
+  await userEvent.keyboard("{Enter}");
+  const modal = await readyReaderEditor(app);
+  expect(modal.querySelector("[name=reader-name]")).toHaveProperty("value", "Garden");
+  recover();
+  history.back();
+  const details = () => screen.shadowRoot!.querySelector("dashboard-reader-details-dialog");
+  await expect.poll(() => details()?.name).toBe("Counter");
+  expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
+  await expect.poll(() => screen.shadowRoot!.activeElement).toBe(details());
+  history.forward();
+  const reopened = await readyReaderEditor(app);
+  await expect.poll(() => screen.shadowRoot!.activeElement).toBe(reopened);
+  expect(details()).toBeNull();
+});
+
+it.each(["", "/editor/details"])(
+  "opens the displayed row for Edit when Forward waits for a failed read at r1%s",
+  async (suffix) => {
+    const { app, link } = await forwardWithFailedRead(suffix);
     const push = vi.spyOn(history, "pushState");
     link()!.focus();
     await userEvent.keyboard("{Enter}");
