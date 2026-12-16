@@ -2759,6 +2759,10 @@ async function bootServer(
   const testPages = createPageTestPages(undefined, () =>
     publishState(liveEvents, "print_jobs", log),
   );
+  // Read once: rows naming this box as destination appear only in a promotion, which restarts it.
+  const takenOverFrom = await readTakenOverFrom(db, tradingContext.nodeId);
+  const collectionOwners = () =>
+    sweepOwners(tradingContext.nodeId, readSingletonRole(), takenOverFrom);
   mountTillApi(
     app,
     {
@@ -2774,6 +2778,7 @@ async function bootServer(
       tableRemovals,
       secureCookies,
       cardProvider: cardSimulator,
+      collectionOwners,
       refundSimulator: cardSimulator,
       pool: cardPool,
       paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
@@ -4736,8 +4741,6 @@ async function bootServer(
     }),
   );
 
-  // Read once: rows naming this box as destination appear only in a promotion, which restarts it.
-  const takenOverFrom = await readTakenOverFrom(db, tradingContext.nodeId);
   const refundProviderFor = refundProvidersOf({
     simulator: cardSimulator,
     pool: cardPool,
@@ -4754,7 +4757,7 @@ async function bootServer(
               contributions: CARD_PROVIDERS,
               simulator: cardSimulator,
             }),
-        owners: () => sweepOwners(tradingContext.nodeId, readSingletonRole(), takenOverFrom),
+        owners: collectionOwners,
         settle: (stopSignal) =>
           settlePendingBillPayments(
             {

@@ -5788,6 +5788,18 @@ describe("the ticket after a refund", () => {
   });
 });
 
+describe("checking a card payment again", () => {
+  it("keeps a missing submission unknown without starting a payment", async () => {
+    const billId = await bill120();
+    const result = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${randomUUID()}/check`,
+    );
+    expect(result).toEqual({ status: 200, json: { outcome: "unknown" } });
+    expect(await paymentRows(billId)).toEqual([]);
+  });
+});
+
 describe("a payment no card provider stands behind", () => {
   it("refuses a refund of a card payment with no provider row as unsupported, changing nothing", async () => {
     const billId = await bill120();
@@ -5931,6 +5943,16 @@ describe("a reader payment on a device that changes profile while it is starting
         );
         return `${SESSION_COOKIE}=${other.token}; ${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
       },
+      check: (submissionId: string, id = billId) =>
+        app.request(`/api/working-orders/${id}/payments/${submissionId}/check`, {
+          method: "POST",
+          headers: { cookie },
+        }),
+      loseReader: () =>
+        suite.db
+          .update(cardReaders)
+          .set({ heldByDeviceId: null })
+          .where(eq(cardReaders.id, reader!.id)),
       cancel: (submissionId: string, as = cookie) =>
         app.request(
           `/api/working-orders/${billId}/payments/${encodeURIComponent(submissionId)}/cancel`,
@@ -6060,6 +6082,24 @@ describe("a reader payment on a device that changes profile while it is starting
       outcome: "declined",
       requestId: "reader-payment",
     });
+  });
+
+  it("checks only the named bill after losing the reader and records the charge once", async () => {
+    const { billId, client, pay, check, loseReader } = await readerOnStripe();
+    const submission = randomUUID();
+    client.throwOnPollNext();
+    await pay("30.00", submission);
+    expect(await billPaymentStates(billId)).toEqual([{ state: "pending" }]);
+    await loseReader();
+    const other = await check(submission, await bill120());
+    expect(other.status).toBe(200);
+    expect(await other.json()).toEqual({ outcome: "unknown" });
+    expect(await billPaymentStates(billId)).toEqual([{ state: "pending" }]);
+    for (let i = 0; i < 2; i++) {
+      expect(await (await check(submission)).json()).toMatchObject({ outcome: "received", billId });
+    }
+    expect(await billPaymentStates(billId)).toEqual([{ state: "received" }]);
+    expect(client.processedReaders).toHaveLength(1);
   });
 
   it("charges the card and receives the bill payment when the device stays on its profile", async () => {

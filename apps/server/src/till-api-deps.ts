@@ -8,7 +8,11 @@ import type {
   ModuleTimeRecordExport,
   TableRemoval,
 } from "@waitron/module";
-import type { PaymentProvider, CardProviderContribution } from "@waitron/payments";
+import type {
+  CollectionOwners,
+  PaymentProvider,
+  CardProviderContribution,
+} from "@waitron/payments";
 import type { AddressLookupAccess } from "./address-lookup-api.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
@@ -40,6 +44,7 @@ export interface TillApiDeps {
    * its reader's `provider`.
    */
   cardProvider?: PaymentProvider;
+  collectionOwners?: () => CollectionOwners;
   refundSimulator?: PaymentProvider;
   /**
    * Optional only for suites that never reach the reader-pay path; a live boot always supplies it.
