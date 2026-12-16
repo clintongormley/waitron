@@ -54,7 +54,7 @@
   --wt-dropdown-row-height: 48px;
   --wt-menu-row-height: 52px;
   --wt-menu-row-label-size: 1rem;
-  --wt-font-size-till-action: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  --wt-font-size-till-action: var(--wt-menu-row-label-size);
   --wt-menu-row-icon-size: 20px;
   --wt-menu-row-padding-start: 20px;
   --wt-menu-row-gap: var(--wt-space-2);

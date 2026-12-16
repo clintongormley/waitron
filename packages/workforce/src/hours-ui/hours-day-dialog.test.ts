@@ -741,3 +741,11 @@ it.each([
   const bar = el.shadowRoot!.querySelector("wt-top-bar") as HTMLElement & { backLabel: string };
   expect(bar.backLabel).toBe(label);
 });
+
+it("keeps day times at the menu size outside the till when body text grows", async () => {
+  const { el } = await mount({ view: twoRows() });
+  const root = el.closest<HTMLElement>("[data-wt-theme-root]")!;
+  root.style.setProperty("--wt-font-size-md", "18px");
+  root.style.setProperty("--wt-font-size-lg", "23px");
+  expect(rowLook(el).time).toBe("16px");
+});
