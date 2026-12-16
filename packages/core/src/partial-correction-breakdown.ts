@@ -311,8 +311,8 @@ export function checkPartialCorrectionHistory(
 /**
  * The invoice read as its meal, as `readCorrectionHistorySources` reads it for the calculator: what
  * a deduction line takes off at its rate is added back to the invoice's split, and what it takes
- * from the meal counts as taken already (`deductionsTaken`), unless it is one of `reversed`. On a
- * correction closing a reopened bill no deduction line takes anything.
+ * from what earlier corrections left of the meal counts as taken already (`deductionsTaken`), unless
+ * it is one of `reversed`. On a correction closing a reopened bill no deduction line takes anything.
  */
 function mealOf(
   history: PartialCorrectionHistory,
@@ -355,6 +355,7 @@ function mealOf(
           base: line.lineTotal,
           gross: line.lineGross!,
         })),
+      history.earlierLines,
     ),
   };
 }

@@ -34,7 +34,7 @@ import {
   rowsAddedBy,
   type EarlierCorrections,
 } from "./correction-target.js";
-import { deductionsTaken, type TakenCents } from "./deductions-taken.js";
+import { deductionsTaken, type EarlierRowCents, type TakenCents } from "./deductions-taken.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import {
   filedVersionOf,
@@ -414,6 +414,7 @@ export async function readCorrectionHistorySources(
     meal,
     deductions,
     backOut ? [] : standingDeductions,
+    takings,
   );
   const taken = deducted.map((piece) => ({
     saleLineId: piece.saleLineId,
@@ -489,15 +490,16 @@ function withAdded(stored: StoredSplit, added: readonly InvoiceLine[]): StoredSp
 /**
  * The invoice as the allocator reads it: an invoice that takes advances off holds its meal, at
  * each rate its stored split plus what its deduction lines take off, and each deduction is
- * something already taken from the meal (`deductionsTaken`) when it is one of `taking`. A rate only
- * a deduction line holds drops out, and must then net to nothing. An invoice with no deduction line
- * reads as stored.
+ * something already taken from what `earlier` left of the meal (`deductionsTaken`) when it is one of
+ * `taking`. A rate only a deduction line holds drops out, and must then net to nothing. An invoice
+ * with no deduction line reads as stored.
  */
 function mealView(
   stored: StoredSplit,
   meal: readonly InvoiceLine[],
   deductions: readonly InvoiceLine[],
   taking: readonly InvoiceLine[],
+  earlier: readonly EarlierRowCents[],
 ): { vatBreakdown: CorrectionAmountHistory["vatBreakdown"]; taken: TakenCents[] } {
   if (deductions.length === 0) {
     return {
@@ -540,6 +542,7 @@ function mealView(
       base: line.lineTotal,
       gross: line.lineGross!,
     })),
+    earlier,
   );
   return { vatBreakdown, taken };
 }

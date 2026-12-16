@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -22,6 +22,7 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import { clockAt, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { previewCorrectionAmounts } from "./correction-history.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale, type RecordSaleLine } from "./record-sale.js";
 
@@ -384,10 +385,10 @@ describe("what closing a reopened bill may file that no other correction may (A1
   }
 
   async function filedAsReopening(
-    bill: { billId: string; saleId: SaleId },
+    bill: { billId: string; saleId: SaleId; versionId?: SaleId },
     input: Omit<RecordCorrectionInput, "authz">,
   ) {
-    const reopeningId = await reopen(bill.billId, bill.saleId);
+    const reopeningId = await reopen(bill.billId, bill.versionId ?? bill.saleId);
     const filed = await withTransaction(suite.db, (tx) =>
       recordCorrection(tx, backend, { ...input, authz: { reopeningId } }),
     );
@@ -409,18 +410,21 @@ describe("what closing a reopened bill may file that no other correction may (A1
   }
 
   /** The same correction asked for by a manager signed in on a till, no reopening behind it. */
-  async function refusedFromTill(input: Omit<RecordCorrectionInput, "authz">) {
+  async function fileFromTill(input: Omit<RecordCorrectionInput, "authz">) {
     const till = (await seedDevice(suite.db, {})).deviceId;
     const session = await withTransaction(suite.db, (tx) =>
       loginWithPin(tx, { deviceId: till, personId: managerId, pin: "2468" }),
     );
     return withTransaction(suite.db, (tx) =>
       recordCorrection(tx, backend, { ...input, authz: { sessionId: session.id } }),
-    ).then(
+    );
+  }
+
+  const refusedFromTill = (input: Omit<RecordCorrectionInput, "authz">) =>
+    fileFromTill(input).then(
       () => undefined,
       (caught: unknown) => caught,
     );
-  }
 
   const INVALID = { code: "sale.correction_breakdown_invalid" };
 
@@ -501,6 +505,139 @@ describe("what closing a reopened bill may file that no other correction may (A1
       vatBreakdown: [{ rate: "10.00", base: "-1.26", tax: "-0.12" }],
       restatedTotal: 1242,
       restatedVatBreakdown: [{ rate: "10.00", base: "11.31", tax: "1.11" }],
+    });
+  });
+
+  describe("goodwill once a reopening has taken a dish off a bill with an advance", () => {
+    const row = (lineNo: number, name: string, base: string, gross: string): RecordSaleLine => ({
+      lineNo,
+      name,
+      descriptions: { "es-ES": name },
+      quantity: "1",
+      unitPrice: gross.replace("-", ""),
+      vatRate: "10.00",
+      lineTotal: base,
+      lineGross: gross,
+    });
+
+    /** Three Salads at 20.00 and a Roll at 1.05, less 19.00 paid on account: 42.05. */
+    async function saladsAndRoll() {
+      const advance = await sell(
+        [
+          {
+            ...row(1, "Payment on account", "17.27", "19.00"),
+            advanceRole: "payment_on_account",
+          },
+        ],
+        "19.00",
+        [["10.00", "17.27", "1.73"]],
+      );
+      return sell(
+        [
+          row(1, "Salad", "18.18", "20.00"),
+          row(2, "Salad", "18.18", "20.00"),
+          row(3, "Salad", "18.18", "20.00"),
+          row(4, "Roll", "0.95", "1.05"),
+          {
+            ...row(5, "Payment on account", "-17.27", "-19.00"),
+            unitPrice: "-19.00",
+            advanceRole: "deduction",
+            deductsSaleId: advance.saleId,
+          },
+        ],
+        "42.05",
+        [["10.00", "38.22", "3.83"]],
+      );
+    }
+
+    type Bill = Awaited<ReturnType<typeof saladsAndRoll>>;
+
+    /** Files `input` as the correction closing `bill`, reopened from the version `from`. */
+    async function closeWith(
+      bill: Bill,
+      from: SaleId,
+      input: Omit<RecordCorrectionInput, "authz">,
+    ): Promise<SaleId> {
+      const { id } = await filedAsReopening({ ...bill, versionId: from }, input);
+      await suite.db
+        .update(billReopenings)
+        .set({ closedAt: AT, closedBy: staffId, closedHow: "printed", correctiveSaleId: id })
+        .where(
+          and(eq(billReopenings.workingOrderId, bill.billId), isNull(billReopenings.closedAt)),
+        );
+      await suite.db
+        .update(workingOrders)
+        .set({ status: "placed" })
+        .where(eq(workingOrders.id, bill.billId));
+      return brandSaleId(id);
+    }
+
+    /** Gives 10.00 back from a till as the preview shares it, answering what each line gave. */
+    async function tenBack(bill: Bill) {
+      const shown = await withTransaction(suite.db, (tx) =>
+        previewCorrectionAmounts(tx, backend, bill.saleId, seed.nodeId, {
+          gross: decimal("10.00"),
+        }),
+      );
+      const [{ base, tax }] = shown.vatBreakdown as [(typeof shown.vatBreakdown)[0]];
+      await fileFromTill({
+        ...draft(bill, [], [`-${base}`, `-${tax}`]),
+        lines: shown.lines,
+      });
+      return {
+        split: [base, tax],
+        taken: shown.lines.map((line) => [line.correctsLineId, line.lineGross]),
+      };
+    }
+
+    const rollOff: Taken[] = [[3, "Roll", "-0.95", "-1.05"]];
+
+    it("shares 10.00 over the three Salads once the Roll is off, the advance taken from the last", async () => {
+      const bill = await saladsAndRoll();
+      await closeWith(bill, bill.saleId, draft(bill, rollOff, ["-0.95", "-0.10"]));
+
+      expect(await tenBack(bill)).toEqual({
+        split: ["9.10", "0.90"],
+        taken: [
+          [bill.ids[0], "-4.50"],
+          [bill.ids[1], "-4.50"],
+          [bill.ids[2], "-1.00"],
+        ],
+      });
+    });
+
+    it("refuses from a till a cent more off the last Salad than the advance left of it", async () => {
+      const bill = await saladsAndRoll();
+      await closeWith(bill, bill.saleId, draft(bill, rollOff, ["-0.95", "-0.10"]));
+      const saladOff = (base: string, gross: string, tax: string) =>
+        draft(bill, [[2, "Salad", base, gross]], [base, tax]);
+
+      expect(await refusedFromTill(saladOff("-0.93", "-1.01", "-0.08"))).toMatchObject(INVALID);
+      await fileFromTill(saladOff("-0.92", "-1.00", "-0.08"));
+    });
+
+    it("shares 10.00 after a dish one reopening added is taken off by the next", async () => {
+      const bill = await saladsAndRoll();
+      const addition = await closeWith(bill, bill.saleId, {
+        ...draft(bill, [], ["4.55", "0.45"]),
+        lines: [row(1, "Small plate", "4.55", "5.00")],
+      });
+      const [plate] = await suite.db
+        .select({ id: saleLines.id })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, addition));
+      await closeWith(bill, addition, {
+        ...draft(bill, [], ["-4.55", "-0.45"]),
+        lines: [
+          { ...row(1, "Small plate", "-4.55", "-5.00"), quantity: "-1", correctsLineId: plate!.id },
+        ],
+      });
+
+      expect((await tenBack(bill)).taken).toEqual([
+        [bill.ids[0], "-3.98"],
+        [bill.ids[1], "-3.97"],
+        [bill.ids[2], "-2.05"],
+      ]);
     });
   });
 });

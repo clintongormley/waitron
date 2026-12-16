@@ -13,6 +13,13 @@ export interface DeductionCents {
   gross: number;
 }
 
+/** A row of an earlier correction, what it takes off stored below zero. */
+export interface EarlierRowCents {
+  correctsLineId: string | null;
+  lineTotal: number;
+  lineGross: number | null;
+}
+
 export interface TakenCents {
   saleLineId: string;
   rate: number;
@@ -21,15 +28,25 @@ export interface TakenCents {
 }
 
 /**
- * What an invoice's deduction lines take from its meal, read as corrections already taken. At
- * each rate it is never more than the meal holds there, and its tax never more than the meal's
- * tax there; it is spread over that rate's meal lines from the last back. `meal` is in line order.
+ * What an invoice's deduction lines take from its meal, read as corrections already taken: from
+ * what the rows of `earlier` left of each line they name, a row with no gross counted as taking no
+ * gross. At each rate it is never more than is left there, and its tax never more than the tax left
+ * there; it is spread over that rate's lines from the last back. `charged` is in line order.
  * Shared by the calculator's history and the correction writer's check, which must agree.
  */
 export function deductionsTaken(
-  meal: readonly MealLineCents[],
+  charged: readonly MealLineCents[],
   deductions: readonly DeductionCents[],
+  earlier: readonly EarlierRowCents[] = [],
 ): TakenCents[] {
+  const meal = charged.map((line) => {
+    const rows = earlier.filter((row) => row.correctsLineId === line.id);
+    return {
+      ...line,
+      base: line.base + sum(rows.map((row) => row.lineTotal)),
+      gross: line.gross + sum(rows.map((row) => row.lineGross ?? 0)),
+    };
+  });
   const taken: TakenCents[] = [];
   for (const rate of new Set(deductions.map((deduction) => deduction.rate))) {
     const lines = meal.filter((line) => line.rate === rate);
