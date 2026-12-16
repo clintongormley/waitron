@@ -238,7 +238,7 @@ it.each([
   [390, 844],
   [740, 360],
 ] as const)(
-  "at %i×%i draws a refused refund as the line below the choice of refund",
+  "at %i×%i draws a refused refund as the line 16 px under the last choice of refund",
   async (width, height) => {
     await viewport(width, height);
     const api = fakeGiveBackApi();
@@ -272,7 +272,8 @@ it.each([
     const line = (await formMessageOf(actions))!;
     expect(line.getAttribute("role")).toBe("alert");
     expect(line.textContent!.trim()).toBe(actions.error);
-    expect(top(line)).toBeGreaterThanOrEqual(bottom(choice()!));
+    const last = [...root.querySelectorAll("[data-choice]")].at(-1)!;
+    await expect.poll(() => top(line) - bottom(last)).toBe(16);
   },
 );
 
