@@ -34,12 +34,7 @@ import {
 import type { ReleaseReminder } from "./kitchen-api.js";
 import type { ServiceZoneSummary, DiningChoice } from "./menu-api.js";
 import type { BillEditExpected, KitchenNoteSnapshot } from "./order-types.js";
-import type {
-  ShownInvoice,
-  TillSaleResult,
-  UnpaidDepartureRequest,
-  UnpaidDepartureResult,
-} from "./payments-api.js";
+import type { ShownInvoice, TillSaleResult } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 /** `POST /api/parties/:id/end-meal`: Print the bill, issuing one bill's ticket before payment.
@@ -519,29 +514,8 @@ export class FloorApi extends InvoiceDeliveryApi {
       options.signal,
     );
   }
-  recordUnpaidDeparture(
-    partyId: string,
-    request: UnpaidDepartureRequest,
-    options: ReadOptions = {},
-  ): Promise<UnpaidDepartureResult> {
-    return this.#request(
-      `/api/parties/${partyId}/unpaid-departure`,
-      "POST",
-      request,
-      options.signal,
-    );
-  }
   endMeal(partyId: string, request: EndMealRequest, options: ReadOptions = {}): Promise<EndedMeal> {
     return this.#request(`/api/parties/${partyId}/end-meal`, "POST", request, options.signal);
-  }
-  /** Who may approve an unpaid departure → `GET /api/unpaid-departure-authorizers`. */
-  listUnpaidDepartureAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
-    return this.#request<StaffMember[]>(
-      "/api/unpaid-departure-authorizers",
-      "GET",
-      undefined,
-      options.signal,
-    );
   }
   closeDeferred(billId: string, request: CloseDeferredRequest): Promise<CloseDeferredResult> {
     return this.#request(

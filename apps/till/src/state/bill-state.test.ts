@@ -372,7 +372,7 @@ describe("stillOwed", () => {
       expect(stillOwed(paidOnReceipt)).toBe("52.00");
     });
 
-    it("reads the box's 52.00 (Record unpaid departure's amount)", () => {
+    it("reads the box's 52.00", () => {
       expect(stillOwed(printed)).toBe("52.00");
     });
   });

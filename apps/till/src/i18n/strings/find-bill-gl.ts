@@ -119,7 +119,6 @@ export const galicianFindBill = {
   "find_page.joined_card_digits": "tarxeta ··{last4}",
   "action.print_receipt": "Imprime o tícket",
   "action.reprint": "Imprime de novo",
-  "cancel_credit.approvers_failed": "Non se puido cargar a lista de persoas que o poden autorizar.",
   "cancel_credit.done_action": "Feito",
   "cancel_credit.keep": "Conserva a conta",
   "cancel_credit.refused_payment_in_flight": "Nesta conta hai un pagamento con tarxeta pendente.",

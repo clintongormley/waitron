@@ -277,6 +277,21 @@ describe("a printed bill cancelled while its guests' money is held", () => {
     expect(recordCount()).toBe(before);
     await expectWaiting(bill, saleId);
   });
+
+  it("says it is cancelled in its balance while it waits, and an ordinary printed bill does not", async () => {
+    const printed = await nothingServed();
+    await pay(printed, { amount: "5.00" });
+    await print(printed);
+
+    const { bill } = await waiting({ amount: "5.00" });
+    expect(await getBillBalance(venue, bill.tabId, { now: new Date() })).toMatchObject({
+      status: "placed",
+      cancelled: true,
+    });
+    const ordinary = await getBillBalance(venue, printed.tabId, { now: new Date() });
+    expect(ordinary.status).toBe("placed");
+    expect(ordinary).not.toHaveProperty("cancelled");
+  });
 });
 
 /** A bill holding these payments, cancelled with no receipt: it stays open, holding them. */

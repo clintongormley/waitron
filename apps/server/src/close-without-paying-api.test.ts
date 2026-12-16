@@ -63,6 +63,7 @@ import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
   inTx,
+  pay,
   placeByHand,
   revisionOf,
   split,
@@ -206,7 +207,11 @@ it("shows Served, Sent and Held and writes nothing", async () => {
   expect(everyRow()).toEqual(before);
   expect(shown).toEqual({
     ending: "unpaid",
-    receipt: { number: expect.stringMatching(/^A/), issuedAt: expect.any(String) },
+    receipt: {
+      number: expect.stringMatching(/^A/),
+      issuedAt: expect.any(String),
+      printedAt: null,
+    },
     served: group("26.50", ["Daily menu", "19.00"], ["Sirloin", "0.00"], ["Soup", "7.50"]),
     sent: {
       ...group("15.00", ["Soup", "0.00", "kept"], ["Soup", "7.50"], ["Soup", "7.50"]),
@@ -257,6 +262,45 @@ it("answers the cancel ending when nothing was served, money paid or not", async
   await compSpecLine(spec, spread.tabId, (await rowNamed(spread, "Red wine bottle")).id);
   await print(spread);
   expect(await read(spread, neither)).toMatchObject(filesNothing);
+});
+
+describe("whether the receipt printed", () => {
+  async function soupServed() {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup" }]);
+    await serve(bill, "Soup");
+    return bill;
+  }
+
+  it("gives the time its original receipt printed, and none before", async () => {
+    const bill = await soupServed();
+    const saleId = await print(bill);
+    const { issuedAt } = (await read(bill)).receipt as { issuedAt: string };
+    expect((await read(bill)).receipt).toMatchObject({ issuedAt, printedAt: null });
+    const deliveredAt = new Date(Date.parse(issuedAt) + 40 * 60_000).toISOString();
+    await inTx(venue, (tx) =>
+      tx.update(printJobs).set({ status: "done", deliveredAt }).where(eq(printJobs.saleId, saleId)),
+    );
+    expect((await read(bill)).receipt).toMatchObject({ issuedAt, printedAt: deliveredAt });
+  });
+
+  it("says not printed for a receipt the close of day issued", async () => {
+    const bill = await soupServed();
+    const venueClock = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
+    expect(
+      await inTx(venue, (tx) =>
+        issueBillAtClose(tx, specDeps(spec), closeOfDayConfig(venue.cfg), bill.tabId, {
+          dayStartedAt: new Date(Date.now() + 1000),
+          venueClock,
+        }),
+      ),
+    ).toMatchObject({ kind: "issued" });
+    expect((await read(bill)).receipt).toEqual({
+      number: expect.stringMatching(/^A/),
+      issuedAt: expect.any(String),
+      printedAt: null,
+    });
+  });
 });
 
 describe("what was paid", () => {
@@ -1582,6 +1626,21 @@ describe("closing it", () => {
     });
   });
 
+  it("closes when its receipt finished printing after it was read", async () => {
+    const bill = await soupServed(["Soup"]);
+    const saleId = await print(bill);
+    const shown = (await read(bill)).shown as string;
+    await inTx(venue, (tx) =>
+      tx
+        .update(printJobs)
+        .set({ status: "done", deliveredAt: new Date().toISOString() })
+        .where(eq(printJobs.saleId, saleId)),
+    );
+    expect((await read(bill)).receipt).toMatchObject({ printedAt: expect.any(String) });
+    await closed(bill, { shown });
+    expect(await partyState(bill)).toBe("closed");
+  });
+
   it("takes the unpaid ending only on a bill with a dish served, and no ending it does not know", async () => {
     const bill = await seated();
     await sendDishes(bill, [{ name: "Burger" }]);
@@ -2169,6 +2228,40 @@ describe("closing it", () => {
       const editorOf = async ({ tabId }: CloseBill) =>
         (await inTx(venue, (tx) => readBillEditState(tx, tabId))).editorId;
       expect([await editorOf(bill), await editorOf(other)]).toEqual([null, waiter]);
+    });
+
+    it.each([
+      ["as read", "closed"],
+      ["changed since it was read", "open"],
+    ] as const)(
+      "another bill's edit state %s: closes this bill all the same, the party %s",
+      async (_, state) => {
+        const bill = await soupServed(["Soup", "Burger", "Paella"]);
+        await serve(bill, "Paella");
+        const other = { ...bill, tabId: await split(venue, bill.partyId, bill.tabId, [3]) };
+        await print(other);
+        await pay(venue, other.tabId, "100.00");
+        expect(await statusOf(venue, other.tabId)).toBe("settled");
+        const request = await requestFor(bill);
+        if (state === "open")
+          await venue.db
+            .update(workingOrders)
+            .set({ editorVersion: sql`${workingOrders.editorVersion} + 1` })
+            .where(eq(workingOrders.id, other.tabId));
+        const { status, body } = await post(bill, request);
+        expect(status, JSON.stringify(body)).toBe(200);
+        expect(body).toMatchObject({ state, departures: [{ amount: "6.00" }] });
+      },
+    );
+
+    it("refuses when this bill's edit state changed since it was read", async () => {
+      const bill = await soupServed(["Soup", "Burger"]);
+      const request = await requestFor(bill);
+      await venue.db
+        .update(workingOrders)
+        .set({ editorVersion: sql`${workingOrders.editorVersion} + 1` })
+        .where(eq(workingOrders.id, bill.tabId));
+      await refuses(bill, request, { status: 409, code: "draft.out_of_date" });
     });
 
     it("lists a dish only saved on the bill under Held, then discards it, filing nothing for it", async () => {

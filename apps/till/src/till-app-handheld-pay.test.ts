@@ -10613,7 +10613,7 @@ describe("till-app: Finish table refused from the ⋮ on a handheld opened from 
         })
         .toBe(true);
       await openTableMenu(order);
-      const record = inOrder(order, "[data-table-menu] [data-record-departure]")!;
+      const record = inOrder(order, '[data-table-menu] [data-action="close-without-paying"]')!;
       await slidIn(actionSheetPart(inOrder(order, "[data-table-menu]")!.shadowRoot!));
       expect(record.checkVisibility()).toBe(true);
       const box = record.getBoundingClientRect();

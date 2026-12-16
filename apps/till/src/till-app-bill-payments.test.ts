@@ -3232,21 +3232,6 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     },
   );
 
-  it("Left without paying is refused while a part payment is out, and no departure window opens", async () => {
-    const takeBillPayment = vi.fn(() => new Promise<BillPaymentResult>(() => {}));
-    const { el } = await mountApp({ takeBillPayment });
-    await openTable(el);
-    await contribute(el);
-    await closeBillPay(el);
-    expect(el.shadowRoot!.textContent).not.toContain(t("bill_pay.sending"));
-
-    emit(tableOrder(el), "record-unpaid-departure", { workingOrderId: "wo-4" });
-    await flush(el);
-
-    expect(el.shadowRoot!.textContent).toContain(t("bill_pay.sending"));
-    expect(el.shadowRoot!.querySelector("till-unpaid-departure-dialog")).toBeNull();
-  });
-
   it.each(["pay-tab", "Find a bill's Pay"])(
     "a whole payment through %s, refused for a part payment that got no answer after its dialog closed, says to reopen that payment",
     async (event) => {

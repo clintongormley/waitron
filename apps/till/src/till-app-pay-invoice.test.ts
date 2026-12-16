@@ -1,6 +1,7 @@
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import type { CloseWithoutPayingView } from "./api/client.js";
 import {
   BAR_PRINTER,
   balanceOf,
@@ -1233,6 +1234,25 @@ describe("Defer payment while Pay is busy with an invoice save", () => {
 
 const CHANGED = { code: "invoice.choice_changed", status: 409, workingOrderId: "wo-4" };
 
+const closeView: CloseWithoutPayingView = {
+  ending: "unpaid",
+  receipt: null,
+  served: {
+    total: "30.00",
+    dishes: [{ lineId: "l1", name: "Lunch", quantity: "1", amount: "30.00", chargeKept: false }],
+  },
+  sent: { total: "0.00", dishes: [], cancelSlip: false },
+  held: { total: "0.00", dishes: [], cancelSlip: false },
+  payments: [],
+  paid: "0.00",
+  tips: "0.00",
+  unpaid: "30.00",
+  correctedReceiptPrints: false,
+  needs: [],
+  refusal: null,
+  shown: "shown-1",
+};
+
 /** Table 4's bill reads as a full invoice until `refuse` is sent, which another till's Receipt
  * instead has beaten: the box refuses it, and the bill reads as a receipt from then on. */
 function turnedIntoReceipt(over: Partial<PartyBill> = {}) {
@@ -1499,29 +1519,23 @@ describe.each(["en", "es"] as const)(
       await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
     });
 
-    it("an unpaid departure says so and reads the bill again", async () => {
+    it("Close without paying says so and reads the bill again", async () => {
       const bills = turnedIntoReceipt();
       const api = stubApi({
         ...tillIn(),
         getPartyBills: bills.getPartyBills,
-        recordUnpaidDeparture: bills.refuse,
+        readCloseWithoutPaying: vi.fn().mockResolvedValue(closeView),
+        closeWithoutPaying: bills.refuse,
       });
       const { el } = await mountWidget<TillApp>("till-app", { api });
       const screen = await openTable(el);
-      emit(screen, "record-unpaid-departure", { workingOrderId: "wo-4" });
-      await flush(el);
-      const editor = el.shadowRoot!.querySelector("till-unpaid-departure-dialog")!;
-      const field = editor
-        .shadowRoot!.querySelector('wt-input[name="reason"]')!
-        .shadowRoot!.querySelector("input")!;
-      field.value = "Guests left";
-      field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-      await flush(el);
-      editor.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]")!.click();
+      emit(screen, "close-without-paying", { workingOrderId: "wo-4" });
+      await flush(el, 5);
+      const closing = el.shadowRoot!.querySelector("till-close-without-paying")!;
+      closing.shadowRoot!.querySelector<HTMLElement>("[data-close-confirm]")!.click();
       await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
-      expect(shownIn(bills.refuse.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
       await expect
-        .poll(() => editor.shadowRoot!.querySelector('[role="alert"][data-error]')?.textContent)
+        .poll(() => closing.shadowRoot!.querySelector("[slot=message]")?.textContent?.trim())
         .toBe(words);
       await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
     });

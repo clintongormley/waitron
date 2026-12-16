@@ -903,6 +903,39 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
   }
 
   it.each([
+    { width: 1024, height: 768, panelInset: 604 },
+    { width: 390, height: 844, panelInset: 0 },
+  ])(
+    "keeps the window's content inside it at $width wide, docked at $panelInset",
+    async ({ width, height, panelInset }) => {
+      await pageAt(width, height);
+      const el = await mount({ payment: cardWithTip, panelInset });
+      await settled(el);
+      const scroller = root(el)
+        .querySelector("wt-dialog")!
+        .shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
+      const room =
+        scroller.getBoundingClientRect().right -
+        parseFloat(getComputedStyle(scroller).paddingRight);
+      expect(body(el).getBoundingClientRect().right).toBeLessThanOrEqual(room + 0.5);
+      expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+    },
+  );
+
+  it("keeps the till's form column width where the window has room for it", async () => {
+    await pageAt(1280, 800);
+    const el = await mount({ payment: cardWithTip });
+    await settled(el);
+    const probe = document.createElement("div");
+    probe.style.inlineSize = "var(--wt-till-form-column-width)";
+    root(el).append(probe);
+    const column = probe.getBoundingClientRect().width;
+    probe.remove();
+    expect(column).toBeGreaterThan(0);
+    expect(body(el).getBoundingClientRect().width).toBeCloseTo(column);
+  });
+
+  it.each([
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
   ])("opens with the chosen payment visible at $width × $height", async ({ width, height }) => {
@@ -1147,7 +1180,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
 
   it.each([
     { width: 1024, height: 768, expected: 384 },
-    { width: 390, height: 844, expected: 0.9 * 390 - 2 * 24 },
+    { width: 390, height: 844, expected: 0.9 * 390 - 2 * 1 - 2 * 24 },
   ])(
     "keeps the window $expected px wide inside at $width px, with the whole payment or part of it",
     async ({ width, height, expected }) => {

@@ -211,8 +211,8 @@ customer to pay a second time.
 When a table customer needs an invoice in their name, choose **Full invoice** for the bill and
 enter their identifier, legal name and complete address, then choose **Use full invoice**, before the bill is printed
 or takes its final payment. The saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
-or printing it with **Print the bill** issues the invoice; recording an unpaid departure also issues
-it, leaving the amount unpaid. A bill still open when the business day ends is issued then.
+or printing it with **Print the bill** issues the invoice; recording it unpaid with **Close without
+paying** also issues it, leaving the amount unpaid. A bill still open when the business day ends is issued then.
 
 At a table, open **Full invoice** from **⋮** at the top of the order. You can also choose
 **Full invoice instead** in **Pay**. After you save a customer, Pay shows their name with **Change**.
@@ -1075,14 +1075,20 @@ If a bill is overpaid, settle it in the **Finish table** window. Choose **Refund
 when offered. **Keep as tip** shows what the card payments can hold. Refund any excess that remains.
 When each bill is settled, choose **Finish table** again.
 
-If a guest leaves without paying, select their bill, open **⋮**, then choose **Record unpaid
-departure** under that bill. Check its amount and give a reason. Tap **Back** to return to the bill
-before recording it. If approval is needed, choose a supervisor or manager and ask them to enter
-their PIN.
+If a guest leaves without paying, or the guests leave before anything is served, select their bill,
+open **⋮** and choose **Close without paying**. It lists the bill’s dishes in three
+groups, with totals: **Served** stays on the bill; **Sent** and **Held** come off. If any dish was served, the button records what the served dishes
+still owe as unpaid; any amount already paid is kept. If nothing was served, the button cancels the bill, or
+reads **Cancel and refund** when payments were taken. On a bill with a receipt, **Cancel and refund**
+cancels it and then opens the refund window, which gives back the payment's money and card tip together;
+with more than one payment, it opens the list of payments to refund. On a bill with no receipt yet,
+or one where a payment has its own receipt or invoice, **Cancel and refund** is unavailable while the bill holds payments, and the till says **This bill
+holds payments.** Without **Void sales**, or **Issue corrective
+receipts and invoices** where a receipt or invoice has to be corrected, choose someone who
+has it and ask them to enter their PIN. With nothing sent yet, **Close without paying** takes the unsent dishes off
+at once, with **Undo**.
 
-Only that bill’s unserved food is stopped, with cancellation slips for the station. The other bills
-keep their food, so you can still serve a paid guest’s dessert. What is still owed on the bill is
-recorded as unpaid; any amount already paid is kept. When the guest comes back to pay, open the bill
+The other bills keep their food, so you can still serve a paid guest’s dessert. When the guest comes back to pay, open the bill
 from the bills strip at the top of **Find a bill** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
@@ -1091,11 +1097,10 @@ If the guests come back to split the bill, or it was recorded by mistake, reopen
 is still open, open **⋮** and choose **Reopen bill** under that bill. Once the table has closed, open
 the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** or a free or seated
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
-and is paid there like any other. Dishes stopped when the bill was recorded as unpaid stay stopped on
-the reopened bill and are still charged. To take that charge off, use **Discount…** on the dish.
+and is paid there like any other.
 
 A table's bill still open when the business day ends gets its receipt then, without printing. Take its
-payment with **Pay**, or record an unpaid departure. A bill with dishes held or not yet sent stays
+payment with **Pay**, or record it unpaid with **Close without paying**. A bill with dishes held or not yet sent stays
 open. A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an
@@ -1159,14 +1164,8 @@ among the sent dishes at the top of the order and choose **Discount…**.
 If the money already paid is exactly the reopened bill's total, the new receipt is issued at once and
 the bill is paid.
 
-If the guests leave before anything is served, open **⋮** and choose **Nothing was served**. It is
-offered on a printed bill that has taken no payment. Get the paper receipt
-back from the guests, give a reason and confirm. Waitron cancels the receipt, and the kitchen is told
-to stop the bill's dishes. You need **Void sales** for this; if you do not have it, choose someone
-who does and ask them to enter their PIN. On a full invoice, the customer keeps the paper: a
-cancellation invoice to them cancels it, and you need **Issue corrective receipts and invoices**
-instead. If anything on the bill was served, the till lists those
-dishes instead: take payment, or use **Reopen bill** where it is offered.
+If the guests leave before anything is served, choose **Close without paying** from **⋮**. Where a
+receipt or invoice has to be corrected, this needs **Issue corrective receipts and invoices**.
 
 When a guest has already paid part of the bill with
 [a receipt or invoice of their own](table-service.md#pay-window), the bill lists the dishes, then that payment

@@ -24,7 +24,6 @@ import { completedFor, previewFor } from "./widgets/give-back-dialog.test-helper
 import type { GiveBackRequest, GiveBackView, GiveBackWrite } from "./api/give-back-types.js";
 import type { PartyBill, TableState } from "./api/floor-api.js";
 import type { BillRefundView, BillBalance } from "./api/payments-api.js";
-import type { CancelFiled } from "./api/orders-api.js";
 import {
   seated,
   table4,
@@ -41,7 +40,6 @@ import {
   flush,
   emit,
   lock,
-  shell,
   floor,
   toFloor,
   tableOrder,
@@ -51,774 +49,6 @@ import {
   held,
 } from "../test/party-app-fixture.js";
 import { shownFootRefusal } from "./widgets/refusal-box.test-helpers.js";
-
-describe("till-app: cancelling an invoiced bill", () => {
-  const invoiced: PartyBill = {
-    ...checkBill,
-    status: "placed",
-    receiptAvailable: true,
-    receiptLanguage: "es",
-    invoiceNumber: "A/12",
-    correctives: [],
-  };
-  const cancelled: PartyBill = {
-    ...invoiced,
-    billNumber: null,
-    status: "abandoned",
-    outstanding: "0.00",
-    correctives: ["R/3"],
-  };
-  const dialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillCancelCreditDialog>("till-cancel-credit-dialog");
-  const approval = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
-      "till-supervisor-override-dialog[data-cancel-credit-approval]",
-    );
-  const bottom = (el: TillApp) =>
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-      .error;
-  const doneText = (el: TillApp) =>
-    dialog(el)!
-      .shadowRoot!.querySelector("[data-cancel-credit-done]")
-      ?.textContent?.replace(/\s+/g, " ")
-      .trim() ?? null;
-  const offered = (el: TillApp) =>
-    tableOrder(el)!.shadowRoot!.querySelector("[data-cancel-credit]");
-
-  /** The server's side of the party's bills: `cancelOrder` cancels the bill unless it rejects,
-   * answering that it filed `filed`; the corrective's number is R/3. */
-  function billServer(
-    cancel: (id: string) => Promise<void> = async () => {},
-    filed: CancelFiled = "corrective",
-  ) {
-    let bills: PartyBill[] = [tabBill, invoiced];
-    let readsFail = false;
-    return {
-      getPartyBills: vi.fn(async () => {
-        if (readsFail) throw new TypeError("Failed to fetch");
-        return bills;
-      }),
-      cancelOrder: vi.fn(async (id: string) => {
-        await cancel(id);
-        bills = [tabBill, filed === "corrective" ? cancelled : { ...cancelled, correctives: [] }];
-        return { filed };
-      }),
-      cancelBehindTheScenes: () => {
-        bills = [tabBill, cancelled];
-      },
-      failReads: () => {
-        readsFail = true;
-      },
-    };
-  }
-
-  /** The table is opened and the invoiced bill's Nothing was served is pressed. */
-  async function openCancel(overrides: Record<string, unknown> = {}) {
-    const mounted = await mountApp({
-      listCancelCreditAuthorizers: vi
-        .fn()
-        .mockResolvedValue([{ personId: "sup-1", displayName: "Luis" }]),
-      ...billServer(),
-      ...overrides,
-    });
-    await openPartyTable(mounted.el);
-    await pressCancelCredit(mounted.el);
-    return mounted;
-  }
-
-  /** The invoiced bill is put on screen, and the ⋮'s Nothing was served is pressed. */
-  async function pressCancelCredit(el: TillApp): Promise<void> {
-    const order = tableOrder(el)!;
-    if (order.orderId !== "wo-check") {
-      await switchToBill(order, "wo-check");
-      await flush(el);
-    }
-    order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-cancel-credit]")!.click();
-    await flush(el);
-  }
-
-  async function typeReason(el: TillApp, reason: string): Promise<void> {
-    const input = dialog(el)!
-      .shadowRoot!.querySelector('wt-input[name="reason"]')!
-      .shadowRoot!.querySelector("input")!;
-    input.value = reason;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-  }
-
-  async function confirmCancel(el: TillApp): Promise<void> {
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
-    await flush(el, 6);
-  }
-
-  it("uses the full invoice's words, naming its customer, once the bill's receipt was made one", async () => {
-    const swapped = { ...invoiced, latestCustomer: "Acme SL" };
-    const { el } = await openCancel({
-      getPartyBills: vi.fn().mockResolvedValue([tabBill, swapped]),
-    });
-
-    expect(dialog(el)!.customer).toBe("Acme SL");
-    expect(dialog(el)!.shadowRoot!.textContent).toContain("Acme SL");
-  });
-
-  it("names the customer the full invoice was moved to, not the one the bill chose", async () => {
-    const moved: PartyBill = {
-      ...invoiced,
-      invoiceType: "F1",
-      recipient: {
-        taxId: "B12345674",
-        legalName: "Harbour Foods SL",
-        address: "2 Main Street, 28013 Madrid",
-        countryCode: "ES",
-      },
-      latestCustomer: "Lighthouse Supplies SA",
-    };
-    const { el } = await openCancel({
-      getPartyBills: vi.fn().mockResolvedValue([tabBill, moved]),
-    });
-
-    expect(dialog(el)!.customer).toBe("Lighthouse Supplies SA");
-  });
-
-  it("opens over the table naming the bill's invoice, and sends nothing yet", async () => {
-    const { el } = await openCancel();
-
-    expect(dialog(el)!.invoiceNumber).toBe("A/12");
-    expect(api.cancelOrder).not.toHaveBeenCalled();
-  });
-
-  it("with the permission, sends the reason alone and names the corrective the bills now carry", async () => {
-    const { el } = await openCancel();
-
-    await typeReason(el, "  Charged to the wrong table ");
-    await confirmCancel(el);
-
-    expect(api.cancelOrder).toHaveBeenCalledOnce();
-    expect(vi.mocked(api.cancelOrder).mock.calls[0]).toEqual([
-      "wo-check",
-      "Charged to the wrong table",
-      undefined,
-      { signal: expect.any(AbortSignal) },
-    ]);
-    expect(doneText(el)).toBe(t("cancel_credit.done").replace("{number}", "R/3"));
-    expect(offered(el)).toBeNull();
-
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-finished]")!.click();
-    await flush(el);
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it("without the permission, asks someone who may issue corrective receipts and invoices for their PIN and sends it with the same reason", async () => {
-    let refuse = true;
-    const server = billServer(async () => {
-      if (refuse) {
-        refuse = false;
-        throw { code: "authorization.not_permitted", status: 403 };
-      }
-    });
-    const { el } = await openCancel({ ...server, openDrawer: vi.fn() });
-
-    await typeReason(el, "Wrong table");
-    await confirmCancel(el);
-
-    expect(api.listCancelCreditAuthorizers).toHaveBeenCalledOnce();
-    expect(approval(el)!.authorizers).toEqual([{ personId: "sup-1", displayName: "Luis" }]);
-    emit(approval(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
-    await flush(el, 6);
-
-    expect(server.cancelOrder).toHaveBeenCalledTimes(2);
-    expect(server.cancelOrder.mock.calls[1]).toEqual([
-      "wo-check",
-      "Wrong table",
-      { personId: "sup-1", pin: "4321" },
-      { signal: expect.any(AbortSignal) },
-    ]);
-    expect(approval(el)).toBeNull();
-    expect(doneText(el)).toBe(t("cancel_credit.done").replace("{number}", "R/3"));
-    expect(api.openDrawer).not.toHaveBeenCalled();
-  });
-
-  it("shows a wrong PIN in the PIN prompt, and sends nothing more", async () => {
-    let sends = 0;
-    const server = billServer(async () => {
-      sends++;
-      throw sends === 1
-        ? { code: "authorization.not_permitted", status: 403 }
-        : { code: "pin.invalid", status: 401 };
-    });
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-    await confirmCancel(el);
-
-    emit(approval(el)!, "override-confirm", { personId: "sup-1", pin: "0000" });
-    await flush(el, 6);
-
-    expect(server.cancelOrder).toHaveBeenCalledTimes(2);
-    expect(approval(el)!.error).toEqual({ code: "pin.invalid", personId: "sup-1" });
-    expect(doneText(el)).toBeNull();
-  });
-
-  it.each([
-    ["bill.payments_received", "cancel_credit.refused_payments"],
-    ["order.payment_in_flight", "cancel_credit.refused_payment_in_flight"],
-  ] as const)(
-    "closes the PIN prompt and keeps the dialog open with %s's sentence when it follows the approver's PIN, and reads the bills again",
-    async (code, key) => {
-      let sends = 0;
-      const server = billServer(async () => {
-        sends++;
-        throw sends === 1
-          ? { code: "authorization.not_permitted", status: 403 }
-          : { code, status: 409 };
-      });
-      const { el } = await openCancel(server);
-      const billReads = server.getPartyBills.mock.calls.length;
-      await typeReason(el, "Wrong table");
-      await confirmCancel(el);
-
-      emit(approval(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
-      await flush(el, 6);
-
-      expect(server.cancelOrder).toHaveBeenCalledTimes(2);
-      expect(approval(el)).toBeNull();
-      expect(dialog(el)).not.toBeNull();
-      expect(bottom(el)).toBe(t(key));
-      expect(doneText(el)).toBeNull();
-      expect(server.getPartyBills).toHaveBeenCalledTimes(billReads + 1);
-    },
-  );
-
-  it("Cancel on the PIN prompt closes it, leaves the dialog open and sends nothing more", async () => {
-    const server = billServer(async () => {
-      throw { code: "authorization.not_permitted", status: 403 };
-    });
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-    await confirmCancel(el);
-
-    emit(approval(el)!, "override-cancel");
-    await flush(el);
-
-    expect(approval(el)).toBeNull();
-    expect(dialog(el)).not.toBeNull();
-    expect(server.cancelOrder).toHaveBeenCalledOnce();
-  });
-
-  it("says who can approve it could not be read, and opens no PIN prompt", async () => {
-    const { el } = await openCancel({
-      ...billServer(async () => {
-        throw { code: "authorization.not_permitted", status: 403 };
-      }),
-      listCancelCreditAuthorizers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
-    });
-    await typeReason(el, "Wrong table");
-
-    await confirmCancel(el);
-
-    expect(approval(el)).toBeNull();
-    expect(bottom(el)).toBe(t("cancel_credit.approvers_failed"));
-  });
-
-  it("gives up reading who can approve it at the time limit, and says it could not be read", async () => {
-    const { el } = await openCancel({
-      ...billServer(async () => {
-        throw { code: "authorization.not_permitted", status: 403 };
-      }),
-      listCancelCreditAuthorizers: vi.fn(
-        (options?: { signal?: AbortSignal }) =>
-          new Promise((_resolve, reject) =>
-            options?.signal?.addEventListener("abort", () =>
-              reject(new DOMException("aborted", "AbortError")),
-            ),
-          ),
-      ),
-    });
-    await typeReason(el, "Wrong table");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      await confirmCancel(el);
-      await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
-      await flush(el, 6);
-      expect(dialog(el)!.busy).toBe(true);
-
-      await vi.advanceTimersByTimeAsync(1);
-      await flush(el, 6);
-
-      expect(dialog(el)!.busy).toBe(false);
-      expect(approval(el)).toBeNull();
-      expect(bottom(el)).toBe(t("cancel_credit.approvers_failed"));
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it.each([
-    ["bill.payments_received", "cancel_credit.refused_payments"],
-    ["order.payment_in_flight", "cancel_credit.refused_payment_in_flight"],
-    ["series.no_corrective_for_node", null],
-    ["device.unauthorized", null],
-    ["sale.correction_exceeds_total", null],
-    ["sale.correction_not_whole", null],
-    ["working_order.not_placed", null],
-    ["fiscal.original_unanswered", null],
-    ["fiscal.original_refused", null],
-  ] as const)(
-    "keeps the dialog open with %s's sentence, and reads the bills again",
-    async (code, key) => {
-      const server = billServer(async () => {
-        throw { code, status: 409 };
-      });
-      const { el } = await openCancel(server);
-      const billReads = server.getPartyBills.mock.calls.length;
-      await typeReason(el, "Wrong table");
-
-      await confirmCancel(el);
-
-      expect(server.cancelOrder).toHaveBeenCalledOnce();
-      expect(bottom(el)).toBe(key === null ? codeMessage(code) : t(key));
-      expect(doneText(el)).toBeNull();
-      expect(server.getPartyBills).toHaveBeenCalledTimes(billReads + 1);
-    },
-  );
-
-  it("when the cancel got no answer and the bills read again show it cancelled, says so without sending it again", async () => {
-    const server = billServer();
-    server.cancelOrder.mockImplementationOnce(async () => {
-      server.cancelBehindTheScenes();
-      throw new TypeError("Failed to fetch");
-    });
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-
-    await confirmCancel(el);
-
-    expect(server.cancelOrder).toHaveBeenCalledOnce();
-    expect(doneText(el)).toBe(t("cancel_credit.done").replace("{number}", "R/3"));
-  });
-
-  it("when the cancel got no answer and the bill still waits for payment, says it may have been made, without sending it again", async () => {
-    const server = billServer();
-    server.cancelOrder.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-
-    await confirmCancel(el);
-
-    expect(server.cancelOrder).toHaveBeenCalledOnce();
-    expect(bottom(el)).toBe(t("cancel_credit.unconfirmed"));
-    expect(doneText(el)).toBeNull();
-  });
-
-  it("a second press refused as no longer waiting, once the first cancel that got no answer has landed, names the corrective", async () => {
-    const server = billServer();
-    server.cancelOrder.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    server.cancelOrder.mockImplementationOnce(async () => {
-      throw { code: "working_order.not_placed", status: 409 };
-    });
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-    await confirmCancel(el);
-    expect(bottom(el)).toBe(t("cancel_credit.unconfirmed"));
-
-    server.cancelBehindTheScenes();
-    await confirmCancel(el);
-
-    expect(server.cancelOrder).toHaveBeenCalledTimes(2);
-    expect(doneText(el)).toBe(t("cancel_credit.done").replace("{number}", "R/3"));
-  });
-
-  it("a cancel refused as no longer waiting shows that refusal when the bills cannot be read again", async () => {
-    const server = billServer(async () => {
-      server.cancelBehindTheScenes();
-      server.failReads();
-      throw { code: "working_order.not_placed", status: 409 };
-    });
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-
-    await confirmCancel(el);
-
-    expect(bottom(el)).toBe(codeMessage("working_order.not_placed"));
-    expect(doneText(el)).toBeNull();
-  });
-
-  it.each([
-    ["corrective", t("cancel_credit.done_unnumbered")],
-    ["cancellation", "Receipt A/12 cancelled."],
-  ] as const)(
-    "when the bills cannot be read after a cancel filing a %s, says so and offers no cancel again",
-    async (filed, said) => {
-      const server = billServer(async () => server.failReads(), filed);
-      const { el } = await openCancel(server);
-      await typeReason(el, "Wrong table");
-
-      await confirmCancel(el);
-
-      expect(doneText(el)).toBe(said);
-      expect(offered(el)).toBeNull();
-    },
-  );
-
-  it.each([
-    ["corrective", t("cancel_credit.done_unnumbered")],
-    ["cancellation", "Receipt A/12 cancelled."],
-  ] as const)(
-    "shows a completed table cancel filing a %s while the bills read has not answered",
-    async (filed, said) => {
-      const server = billServer(undefined, filed);
-      const { el } = await openCancel(server);
-      server.getPartyBills.mockImplementationOnce(() => new Promise<PartyBill[]>(() => undefined));
-      await typeReason(el, "Wrong table");
-
-      await confirmCancel(el);
-
-      expect(server.cancelOrder).toHaveBeenCalledOnce();
-      expect(dialog(el)!.busy).toBe(false);
-      expect(doneText(el)).toBe(said);
-    },
-  );
-
-  it("shows a table cancel refusal while the follow-up bills read has not answered", async () => {
-    const server = billServer(async () => {
-      throw { code: "bill.payments_received", status: 409 };
-    });
-    const { el } = await openCancel(server);
-    server.getPartyBills.mockImplementationOnce(() => new Promise<PartyBill[]>(() => undefined));
-    await typeReason(el, "Wrong table");
-
-    await confirmCancel(el);
-
-    expect(server.cancelOrder).toHaveBeenCalledOnce();
-    expect(dialog(el)!.busy).toBe(false);
-    expect(bottom(el)).toBe(t("cancel_credit.refused_payments"));
-  });
-
-  it("keeps the retry's corrective number when the earlier bills read answers late", async () => {
-    let sends = 0;
-    const server = billServer(async () => {
-      sends++;
-      if (sends === 1) throw { code: "working_order.not_placed", status: 409 };
-    });
-    const { el } = await openCancel(server);
-    let answerFirst: (bills: PartyBill[]) => void = () => undefined;
-    server.getPartyBills.mockImplementationOnce(
-      () => new Promise<PartyBill[]>((resolve) => (answerFirst = resolve)),
-    );
-    await typeReason(el, "Wrong table");
-
-    await confirmCancel(el);
-    expect(dialog(el)!.busy).toBe(false);
-    expect(dialog(el)!.refusal).not.toBeNull();
-
-    await confirmCancel(el);
-    expect(server.cancelOrder).toHaveBeenCalledTimes(2);
-    expect(doneText(el)).toBe(t("cancel_credit.done").replace("{number}", "R/3"));
-
-    answerFirst([tabBill, { ...cancelled, correctives: [] }]);
-    await flush(el, 5);
-
-    expect(doneText(el)).toBe(t("cancel_credit.done").replace("{number}", "R/3"));
-  });
-
-  it("an earlier operator's cancel answering after a sign-out leaves the next operator's PIN prompt open", async () => {
-    let sends = 0;
-    let answerFirst: () => void = () => undefined;
-    const server = billServer(async () => {
-      sends++;
-      if (sends === 1) await new Promise<void>((resolve) => (answerFirst = resolve));
-      else throw { code: "authorization.not_permitted", status: 403 };
-    });
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-    await confirmCancel(el);
-    emit(tableOrder(el)!, "logout");
-    const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await expect.poll(() => warning.open).toBe(true);
-    await warning.updateComplete;
-    warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => warning.open).toBe(false);
-    await flush(el);
-    expect(dialog(el)).toBeNull();
-    emit(lock(el), "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
-    await flush(el);
-    emit(shell(el), "screen-select", { screen: "floor" });
-    await flush(el);
-    emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
-    await flush(el);
-    await pressCancelCredit(el);
-    await typeReason(el, "Charged to the wrong table");
-    await confirmCancel(el);
-    expect(approval(el)).not.toBeNull();
-
-    answerFirst();
-    await flush(el, 6);
-
-    expect(server.cancelOrder).toHaveBeenCalledTimes(2);
-    expect(approval(el)).not.toBeNull();
-    expect(dialog(el)!.done).toBeNull();
-  });
-
-  describe("a cancel that gets no answer at all", () => {
-    afterEach(() => vi.useRealTimers());
-
-    /** A cancel that never answers, and rejects as `fetch` does once its signal aborts, after
-     * `meanwhile` runs. */
-    function unanswered(meanwhile: () => void = () => undefined) {
-      return vi.fn(
-        (_id: string, _reason: string, _override?: unknown, options?: { signal?: AbortSignal }) =>
-          new Promise<void>((_resolve, reject) =>
-            options?.signal?.addEventListener("abort", () => {
-              meanwhile();
-              reject(new DOMException("aborted", "AbortError"));
-            }),
-          ),
-      );
-    }
-
-    it("is given up at the time limit, the bills are read again, and the operator may try again while the bill still waits", async () => {
-      const server = billServer();
-      const cancelOrder = unanswered();
-      const { el } = await openCancel({ ...server, cancelOrder });
-      await typeReason(el, "Wrong table");
-      const billReads = server.getPartyBills.mock.calls.length;
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      await confirmCancel(el);
-      expect(dialog(el)!.busy).toBe(true);
-
-      await vi.advanceTimersByTimeAsync(150_000);
-      await flush(el, 6);
-
-      expect(cancelOrder).toHaveBeenCalledOnce();
-      expect(cancelOrder.mock.calls[0]![3]).toEqual({ signal: expect.any(AbortSignal) });
-      expect(server.getPartyBills).toHaveBeenCalledTimes(billReads + 1);
-      expect(dialog(el)!.busy).toBe(false);
-      expect(bottom(el)).toBe(t("cancel_credit.unconfirmed"));
-      expect(
-        dialog(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-          "[data-cancel-credit-confirm]",
-        )!.disabled,
-      ).toBe(false);
-    });
-
-    it("is given up at the time limit, and a bill the bills read again show cancelled is shown cancelled", async () => {
-      const server = billServer();
-      const cancelOrder = unanswered(() => server.cancelBehindTheScenes());
-      const { el } = await openCancel({ ...server, cancelOrder });
-      await typeReason(el, "Wrong table");
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      await confirmCancel(el);
-
-      await vi.advanceTimersByTimeAsync(150_000);
-      await flush(el, 6);
-
-      expect(cancelOrder).toHaveBeenCalledOnce();
-      expect(doneText(el)).toBe(t("cancel_credit.done").replace("{number}", "R/3"));
-    });
-  });
-
-  it("an accepted table credit clears unload protection before its bill refresh starts", async () => {
-    const { el } = await openCancel();
-    await typeReason(el, "  Wrong table  ");
-    let protectedAtRefresh: boolean | undefined;
-    vi.mocked(api.getPartyBills).mockImplementation(() => {
-      const event = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(event);
-      protectedAtRefresh = event.defaultPrevented;
-      return new Promise(() => {});
-    });
-    await confirmCancel(el);
-    expect(protectedAtRefresh).toBe(false);
-    expect(vi.mocked(api.cancelOrder).mock.calls).toEqual([
-      ["wo-check", "Wrong table", undefined, { signal: expect.any(AbortSignal) }],
-    ]);
-    expect(doneText(el)).toBe(t("cancel_credit.done_unnumbered"));
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-finished]")!.click();
-    await expect.poll(() => dialog(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  });
-
-  for (const action of ["Keep the bill", "Escape"]) {
-    it(`table cancel-credit ${action} discards only the local reason and keeps both bills`, async () => {
-      const { el } = await openCancel();
-      await typeReason(el, "  Wrong table  ");
-      if (action === "Escape") {
-        dialog(el)!
-          .shadowRoot!.querySelector("wt-input")!
-          .shadowRoot!.querySelector("input")!
-          .focus();
-        await userEvent.keyboard("{Escape}");
-      } else
-        dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-close]")!.click();
-      await flush(el);
-      const q = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-      await q.updateComplete;
-      expect(q.open).toBe(true);
-      expect(api.cancelOrder).not.toHaveBeenCalled();
-      q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-      await expect.poll(() => q.open).toBe(false);
-      expect(dialog(el)!.shadowRoot!.querySelector("wt-input")!.value).toBe("  Wrong table  ");
-      dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-close]")!.click();
-      await flush(el);
-      q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-      await expect.poll(() => dialog(el)).toBeNull();
-      expect(tableOrder(el)).not.toBeNull();
-      expect(tableOrder(el)!.bills).toEqual([tabBill, invoiced]);
-      expect(api.cancelOrder).not.toHaveBeenCalled();
-      expect(api.listCancelCreditAuthorizers).not.toHaveBeenCalled();
-    });
-  }
-
-  /** The server's side of the party's only bill: cancelling it opens an empty one in its place and
-   * moves the party to revision 4 (`cancelPlacedOrder`). */
-  function onlyBillServer() {
-    let done = false;
-    const cancel = () => {
-      done = true;
-    };
-    return {
-      getPartyBills: vi.fn(async () => (done ? [cancelled, tabBill] : [invoiced])),
-      getTablesState: vi.fn(async () => [
-        seated({}, { openingBillId: "wo-check", revision: done ? 4 : 3 }),
-        table7,
-        table9,
-      ]),
-      cancelOrder: vi.fn(async () => {
-        cancel();
-        return { filed: "corrective" as const };
-      }),
-      createPartyBill: vi.fn().mockResolvedValue({ billId: "wo-new", revision: 5 }),
-    };
-  }
-
-  it("the next command after cancelling the party's only bill carries the revision the cancel moved the party to", async () => {
-    const server = onlyBillServer();
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-    await confirmCancel(el);
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-finished]")!.click();
-    await flush(el);
-
-    emit(tableOrder(el)!, "new-bill", {});
-    await flush(el, 6);
-
-    expect(server.createPartyBill.mock.calls).toEqual([["v1", 4]]);
-  });
-
-  it("a sign-out while the floor is read again after a cancel reads no bills after it", async () => {
-    const server = onlyBillServer();
-    const { el } = await openCancel(server);
-    await typeReason(el, "Wrong table");
-    const read = held();
-    server.getTablesState.mockImplementation(read.call as () => Promise<TableState[]>);
-    await confirmCancel(el);
-    expect(read.call).toHaveBeenCalledOnce();
-    const billReads = server.getPartyBills.mock.calls.length;
-    emit(tableOrder(el)!, "logout");
-    await flush(el, 6);
-    expect(lock(el)).not.toBeNull();
-
-    read.answer.settle([table4, table7, table9]);
-    await flush(el, 6);
-
-    expect(server.getPartyBills).toHaveBeenCalledTimes(billReads);
-  });
-
-  it("names the receipt cancelled when the server answers that it filed a cancellation", async () => {
-    const server = billServer(undefined, "cancellation");
-    const { el } = await openCancel(server);
-    await typeReason(el, "Nobody came");
-
-    await confirmCancel(el);
-
-    expect(doneText(el)).toBe("Receipt A/12 cancelled.");
-    expect(offered(el)).toBeNull();
-  });
-
-  it.each([
-    ["sale.void", "listUnpaidDepartureAuthorizers", "listCancelCreditAuthorizers"],
-    ["sale.rectify", "listCancelCreditAuthorizers", "listUnpaidDepartureAuthorizers"],
-  ] as const)(
-    "refused for %s, asks those who hold that permission for their PIN",
-    async (permission, asked, notAsked) => {
-      let refuse = true;
-      const server = billServer(async () => {
-        if (refuse) {
-          refuse = false;
-          throw { code: "authorization.not_permitted", status: 403, permission };
-        }
-      });
-      const { el } = await openCancel({
-        ...server,
-        listUnpaidDepartureAuthorizers: vi
-          .fn()
-          .mockResolvedValue([{ personId: "void-1", displayName: "Ana" }]),
-        listCancelCreditAuthorizers: vi
-          .fn()
-          .mockResolvedValue([{ personId: "rect-1", displayName: "Luis" }]),
-      });
-      await typeReason(el, "Nobody came");
-
-      await confirmCancel(el);
-
-      expect(api[asked]).toHaveBeenCalledOnce();
-      expect(api[notAsked]).not.toHaveBeenCalled();
-      expect(approval(el)!.authorizers).toEqual(
-        permission === "sale.void"
-          ? [{ personId: "void-1", displayName: "Ana" }]
-          : [{ personId: "rect-1", displayName: "Luis" }],
-      );
-    },
-  );
-
-  it("lists the dishes served and keeps the confirm quiet until the window is opened again", async () => {
-    const server = billServer(async () => {
-      throw {
-        code: "bill.served_dishes",
-        status: 409,
-        workingOrderId: "wo-check",
-        dishes: [{ lineId: "l-1", dishName: "Steak", quantity: "2" }],
-      };
-    });
-    const { el } = await openCancel(server);
-    await typeReason(el, "Nobody came");
-
-    await confirmCancel(el);
-
-    const shown = dialog(el)!.shadowRoot!;
-    expect(
-      [...shown.querySelectorAll("[data-served-dish]")].map((li) => li.textContent!.trim()),
-    ).toEqual(["2 × Steak"]);
-    expect(shown.querySelector("[data-split-mark-served]")).toBeNull();
-    const confirm = () =>
-      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-        "[data-cancel-credit-confirm]",
-      )!;
-    expect(confirm().disabled).toBe(true);
-    await typeReason(el, "Nobody came at all");
-    expect(confirm().disabled).toBe(true);
-
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-close]")!.click();
-    await flush(el);
-    const ask = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await ask.updateComplete;
-    expect(ask.open).toBe(true);
-    ask.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => dialog(el)).toBeNull();
-    await pressCancelCredit(el);
-    await typeReason(el, "Nobody came");
-    expect(dialog(el)!.shadowRoot!.querySelector("[data-served-dish]")).toBeNull();
-    expect(confirm().disabled).toBe(false);
-  });
-
-  it("Cancel closes the dialog and sends nothing", async () => {
-    const { el } = await openCancel();
-
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-close]")!.click();
-    await expect.poll(() => dialog(el)).toBeNull();
-    expect(api.cancelOrder).not.toHaveBeenCalled();
-  });
-});
 
 describe("till-app: reopening a printed bill", () => {
   const invoiced: PartyBill = {
@@ -885,15 +115,15 @@ describe("till-app: reopening a printed bill", () => {
       stoppedToNothingBehindTheScenes: () => {
         bills = [tabBill, cancelled, { ...reopened, total: "0.00", outstanding: "0.00" }];
       },
-      /** Nothing was served on another till, and another bill opened at the table since. */
+      /** Cancelled on another till, and another bill opened at the table since. */
       cancelledElsewhereThenNewBill: (total = "18.00") => {
         bills = [tabBill, cancelled, { ...unrelated, total, outstanding: total }];
       },
-      /** Nothing was served on another till: the bill is cancelled and no new bill opens. */
+      /** Cancelled on another till: the bill is cancelled and no new bill opens. */
       cancelledElsewhere: () => {
         bills = [tabBill, cancelled];
       },
-      /** Nothing was served on another till for the party's only bill in use: the server opens it a
+      /** Cancelled on another till for the party's only bill in use: the server opens it a
        * fresh empty bill (`ensureFamilyBill`). */
       cancelledElsewhereLeavingEmptyBill: () => {
         bills = [cancelled, { ...unrelated, total: "0.00", outstanding: "0.00" }];
@@ -907,9 +137,6 @@ describe("till-app: reopening a printed bill", () => {
         ...till,
         capabilities: [...till.capabilities, ...(handsOver ? ["hand-over-orders"] : [])],
       }),
-      listCancelCreditAuthorizers: vi
-        .fn()
-        .mockResolvedValue([{ personId: "sup-1", displayName: "Luis" }]),
       ...billServer(),
       ...overrides,
     });
@@ -929,12 +156,10 @@ describe("till-app: reopening a printed bill", () => {
     await flush(el, 8);
   }
 
-  it("opens in split mode, splits, says the receipt is cancelled and opens the new bill", async () => {
+  it("opens, splits, says the receipt is cancelled and opens the new bill", async () => {
     const server = billServer();
-    const cancelOrder = vi.fn();
-    const { el } = await openSplit({ ...server, cancelOrder });
+    const { el } = await openSplit(server);
 
-    expect(dialog(el)!.mode).toBe("split");
     expect(dialog(el)!.invoiceNumber).toBe("A/12");
     expect(server.splitAfterPrint).not.toHaveBeenCalled();
     await confirmSplit(el);
@@ -944,7 +169,6 @@ describe("till-app: reopening a printed bill", () => {
     ]);
     expect(doneText(el)).toBe(SPLIT_DONE);
     await expect.poll(() => tableOrder(el)!.orderId).toBe("wo-split");
-    expect(cancelOrder).not.toHaveBeenCalled();
   });
 
   /** The floor beside {@link billServer}'s bills: reopening moves the party to revision 4. */
@@ -1085,17 +309,15 @@ describe("till-app: reopening a printed bill", () => {
   });
 
   it("a split refused as not permitted opens no PIN prompt", async () => {
-    const listCancelCreditAuthorizers = vi.fn().mockResolvedValue([]);
     const server = billServer(async () => {
       throw { code: "authorization.not_permitted", status: 403 };
     });
-    const { el } = await openSplit({ ...server, listCancelCreditAuthorizers });
+    const { el } = await openSplit(server);
     await confirmSplit(el);
 
     expect(bottom(el)).not.toBe("");
     expect(dialog(el)!.busy).toBe(false);
     expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
-    expect(listCancelCreditAuthorizers).not.toHaveBeenCalled();
     expect(server.splitAfterPrint).toHaveBeenCalledOnce();
   });
 
@@ -1365,6 +587,7 @@ describe("till-app: reopening a printed bill", () => {
     ["bill.left_unpaid", "split.refused_left_unpaid"],
     ["bill.not_at_table", "split.refused_not_at_table"],
     ["bill.not_issued", "split.refused_not_issued"],
+    ["order.payment_in_flight", "cancel_credit.refused_payment_in_flight"],
   ] as const)("keeps the dialog open with %s's sentence", async (code, key) => {
     const server = billServer(async () => {
       throw { code, status: 409, workingOrderId: "wo-check" };
@@ -3889,10 +3112,6 @@ describe("till-app: a printed full invoice naming a customer", () => {
     let bills: PartyBill[] = [tabBill, printed];
     return {
       getPartyBills: vi.fn(async () => bills),
-      cancelOrder: vi.fn(async () => {
-        bills = [tabBill, credited];
-        return { filed: "corrective" as const };
-      }),
       splitAfterPrint: vi.fn(async () => {
         bills = [tabBill, credited, reopened];
         return { billId: "wo-split", correctiveNumber: "FR/4" };
@@ -3901,12 +3120,7 @@ describe("till-app: a printed full invoice naming a customer", () => {
   }
 
   async function openBill(printed: PartyBill = fullInvoice) {
-    const mounted = await mountApp({
-      listCancelCreditAuthorizers: vi
-        .fn()
-        .mockResolvedValue([{ personId: "sup-1", displayName: "Luis" }]),
-      ...server(printed),
-    });
+    const mounted = await mountApp(server(printed));
     await openPartyTable(mounted.el);
     const order = tableOrder(mounted.el)!;
     if (order.orderId !== "wo-check") await switchToBill(order, "wo-check");
@@ -3914,41 +3128,16 @@ describe("till-app: a printed full invoice naming a customer", () => {
     return mounted;
   }
 
-  it("with no payment, the bill's menu offers Nothing was served and Reopen bill", async () => {
+  it("with no payment, the bill's menu offers Reopen bill", async () => {
     const { el } = await openBill();
 
-    expect(menuItem(el, "[data-cancel-credit]")).not.toBeNull();
     expect(menuItem(el, "[data-split-after-print]")).not.toBeNull();
   });
 
-  it("holding a payment, the bill's menu offers Reopen bill and no Nothing was served", async () => {
+  it("holding a payment, the bill's menu offers Reopen bill", async () => {
     const { el } = await openBill({ ...fullInvoice, hasPayments: true });
 
-    expect(menuItem(el, "[data-cancel-credit]")).toBeNull();
     expect(menuItem(el, "[data-split-after-print]")).not.toBeNull();
-  });
-
-  it("Nothing was served names the customer, and when done the corrective invoice's number", async () => {
-    const { el } = await openBill();
-    menuItem(el, "[data-cancel-credit]")!.click();
-    await flush(el);
-
-    expect(said(el, "[data-cancel-credit-scope]")).toBe(
-      "Only when nothing was served. This cancels the invoice and sends Acme SL an invoice confirming the cancellation.",
-    );
-    expect(said(el, "[data-cancel-credit-next]")).toBe(t("cancel_credit.approval_full"));
-    const input = dialog(el)!
-      .shadowRoot!.querySelector('wt-input[name="reason"]')!
-      .shadowRoot!.querySelector("input")!;
-    input.value = "Wrong customer";
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
-    await flush(el, 6);
-
-    await expect
-      .poll(() => said(el, "[data-cancel-credit-done]"))
-      .toBe("The bill is cancelled. Cancellation invoice FR/4 for Acme SL issued.");
   });
 
   it("Reopen bill names the customer, and when done the corrective invoice's number it was answered", async () => {

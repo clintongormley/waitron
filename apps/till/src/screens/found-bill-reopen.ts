@@ -262,7 +262,6 @@ export class FoundBillReopen {
     const open = this.#asking;
     if (open === null) return nothing;
     return html`<till-cancel-credit-dialog
-      .mode=${"split"}
       .invoiceNumber=${open.bill.invoiceNumber}
       .customer=${open.bill.reopenElsewhere?.customer ?? null}
       .placeName=${"id" in open.place ? shownName(open.place) : t("find_bill.reopen_counter")}

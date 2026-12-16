@@ -20,8 +20,6 @@ import type {
   BillPaymentView,
   BillRefundRequest,
   BillRefundResult,
-  UnpaidDepartureRequest,
-  UnpaidDepartureResult,
 } from "./payments-api.js";
 import type { DeviceStationScreen, TabLine } from "./kitchen-api.js";
 import type { DeviceIdentity } from "./device-session-api.js";
@@ -2561,8 +2559,6 @@ describe("TillApi", () => {
     const signal = new AbortController().signal;
 
     await api.listRefundAuthorizers({ signal });
-    await api.listCancelCreditAuthorizers({ signal });
-    await api.listUnpaidDepartureAuthorizers({ signal });
     await api.listApprovers("sale.refund", { signal });
     await api.listDrawerAuthorizers({ signal });
     await api.serviceDayAuthorizers({ signal });
@@ -2571,8 +2567,6 @@ describe("TillApi", () => {
 
     expect(fetchStub.mock.calls.map(([url, init]) => [url, init?.signal])).toEqual([
       ["/api/refund-authorizers", signal],
-      ["/api/cancel-credit-authorizers", signal],
-      ["/api/unpaid-departure-authorizers", signal],
       ["/api/adjustment-approvers?permission=sale.refund", signal],
       ["/api/drawer/authorizers", signal],
       ["/api/service-day/authorizers", signal],
@@ -3109,44 +3103,6 @@ describe("TillApi", () => {
     });
   });
 
-  it("cancelOrder POSTs the reason to the addressed order's /cancel route and answers what it filed", async () => {
-    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ filed: "cancellation" }));
-
-    await expect(
-      new TillApi("", fetchStub).cancelOrder("wo1", "Cliente cambió de idea"),
-    ).resolves.toEqual({ filed: "cancellation" });
-
-    expect(fetchStub).toHaveBeenCalledWith(
-      "/api/working-orders/wo1/cancel",
-      expect.objectContaining({
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ reason: "Cliente cambió de idea" }),
-      }),
-    );
-  });
-
-  it("cancelOrder sends a supervisor's PIN beside the reason when one is given", async () => {
-    const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-
-    await new TillApi("", fetchStub).cancelOrder("wo1", "Wrong table", {
-      personId: "sup-1",
-      pin: "1234",
-    });
-
-    expect(fetchStub).toHaveBeenCalledWith(
-      "/api/working-orders/wo1/cancel",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({
-          reason: "Wrong table",
-          override: { personId: "sup-1", pin: "1234" },
-        }),
-      }),
-    );
-  });
-
   it("splitAfterPrint sends no override", async () => {
     const fetchStub = vi
       .fn()
@@ -3220,47 +3176,6 @@ describe("TillApi", () => {
       to: { counter: { zoneId: "zc" } },
       expectedEdits: [],
       closedZoneId: "zc",
-    });
-  });
-
-  it("cancelOrder hands the caller's signal to the request, still sending the reason alone", async () => {
-    const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    const { signal } = new AbortController();
-
-    await new TillApi("", fetchStub).cancelOrder("wo1", "Wrong table", undefined, { signal });
-
-    expect(fetchStub).toHaveBeenCalledWith(
-      "/api/working-orders/wo1/cancel",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({ reason: "Wrong table" }),
-        signal,
-      }),
-    );
-  });
-
-  it("listCancelCreditAuthorizers GETs who may approve cancelling an invoiced bill", async () => {
-    const roster = [{ personId: "sup-1", displayName: "Responsable" }];
-    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(roster));
-
-    const r = await new TillApi("", fetchStub).listCancelCreditAuthorizers();
-
-    expect(fetchStub).toHaveBeenCalledWith(
-      "/api/cancel-credit-authorizers",
-      expect.objectContaining({ method: "GET", credentials: "include" }),
-    );
-    expect(r).toEqual(roster);
-  });
-
-  it("cancelOrder surfaces { code } for a blank reason", async () => {
-    const fetchStub = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: { code: "working_order.reason_required" } }), {
-        status: 400,
-      }),
-    );
-
-    await expect(new TillApi("", fetchStub).cancelOrder("wo1", "")).rejects.toMatchObject({
-      code: "working_order.reason_required",
     });
   });
 
@@ -5282,61 +5197,6 @@ describe("TillApi: a seated party", () => {
     );
   });
 
-  it("recordUnpaidDeparture POSTs the revision, reason and override to the party's /unpaid-departure route", async () => {
-    const request: UnpaidDepartureRequest = {
-      billId: "wo-1",
-      expectedEdits: [],
-      expectedPartyRevision: 4,
-      reason: "Left without paying",
-      override: { personId: "sup-1", pin: "1234" },
-      shownInvoice: null,
-    };
-    const answer: UnpaidDepartureResult = {
-      state: "closed",
-      departures: [
-        {
-          id: "ud-1",
-          workingOrderId: "wo-1",
-          saleId: "s-1",
-          invoiceNumber: "F-0007",
-          amount: "30.00",
-        },
-      ],
-    };
-    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
-    const signal = new AbortController().signal;
-
-    await expect(
-      new TillApi("", fetchStub).recordUnpaidDeparture("v1", request, { signal }),
-    ).resolves.toEqual(answer);
-    expect(fetchStub).toHaveBeenCalledWith("/api/parties/v1/unpaid-departure", post(request));
-    expect(fetchStub.mock.calls[0]![1]).toMatchObject({ signal });
-  });
-
-  it("recordUnpaidDeparture surfaces a refusal as { code }", async () => {
-    const fetchStub = vi.fn().mockResolvedValue(
-      jsonResponse(
-        {
-          error: {
-            code: "unpaid_departure.unfired_dishes",
-            params: { workingOrderId: "wo-1" },
-          },
-        },
-        409,
-      ),
-    );
-
-    await expect(
-      new TillApi("", fetchStub).recordUnpaidDeparture("v1", {
-        billId: "wo-1",
-        expectedEdits: [],
-        expectedPartyRevision: 4,
-        reason: "Gone",
-        shownInvoice: null,
-      }),
-    ).rejects.toMatchObject({ code: "unpaid_departure.unfired_dishes", status: 409 });
-  });
-
   it("endMeal POSTs the bill, revision, edits, submission and printAnyway to the party's /end-meal route", async () => {
     const request: EndMealRequest = {
       billId: "wo-1",
@@ -5391,19 +5251,6 @@ describe("TillApi: a seated party", () => {
       workingOrderId: "wo-1",
       dishes: [],
     });
-  });
-
-  it("listUnpaidDepartureAuthorizers GETs who may approve an unpaid departure", async () => {
-    const roster = [{ personId: "sup-1", displayName: "Responsable" }];
-    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(roster));
-
-    const r = await new TillApi("", fetchStub).listUnpaidDepartureAuthorizers();
-
-    expect(fetchStub).toHaveBeenCalledWith(
-      "/api/unpaid-departure-authorizers",
-      expect.objectContaining({ method: "GET", credentials: "include" }),
-    );
-    expect(r).toEqual(roster);
   });
 
   it("lookUpInvoices encodes the query and returns filed invoice facts with the read signal", async () => {

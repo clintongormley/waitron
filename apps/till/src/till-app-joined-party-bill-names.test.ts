@@ -5,7 +5,8 @@ import { adjustmentStubs, cleanupWidgets, mountWidget } from "./widgets/test-hel
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillDeferredCloseDialog } from "./widgets/deferred-close-dialog.js";
-import type { TillUnpaidDepartureDialog } from "./widgets/unpaid-departure-dialog.js";
+import type { CloseWithoutPayingView } from "./api/client.js";
+import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import {
   emit,
   flush,
@@ -55,8 +56,13 @@ function joinedApi(name: string | null = null) {
   });
 }
 
-async function openJoined(name: string | null = null): Promise<TillApp> {
-  const { el } = await mountWidget<TillApp>("till-app", { api: joinedApi(name) });
+async function openJoined(
+  name: string | null = null,
+  over: Record<string, unknown> = {},
+): Promise<TillApp> {
+  const { el } = await mountWidget<TillApp>("till-app", {
+    api: Object.assign(joinedApi(name), over),
+  });
   await openTable(el);
   expect(el.shadowRoot!.querySelector("till-table-order-screen")).not.toBeNull();
   return el;
@@ -74,11 +80,42 @@ const adjustingName = async (el: TillApp) => {
     ?.textContent?.trim();
 };
 
-const departingName = async (el: TillApp) => {
-  emit(tableOrder(el), "record-unpaid-departure", { workingOrderId: "wo-4" });
-  await flush(el);
-  return el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>("till-unpaid-departure-dialog")
-    ?.bill?.name;
+const group = { total: "0.00", dishes: [] };
+const cancelView: CloseWithoutPayingView = {
+  ending: "cancel",
+  receipt: null,
+  served: group,
+  sent: {
+    total: "24.50",
+    dishes: [{ lineId: "l1", name: "Paella", quantity: "1", amount: "24.50", chargeKept: false }],
+    cancelSlip: true,
+  },
+  held: { ...group, cancelSlip: false },
+  payments: [],
+  paid: "0.00",
+  tips: "0.00",
+  unpaid: "0.00",
+  correctedReceiptPrints: false,
+  needs: [],
+  refusal: null,
+  shown: "shown-cancel",
+};
+
+/** Closes the bill without paying, nothing served on it, and answers the notice it leaves. */
+const cancelledName = async (name: string | null) => {
+  const el = await openJoined(name, {
+    readCloseWithoutPaying: vi.fn().mockResolvedValue(cancelView),
+    closeWithoutPaying: vi.fn().mockResolvedValue({ state: "open", departures: [] }),
+  });
+  emit(tableOrder(el), "close-without-paying", { workingOrderId: "wo-4" });
+  await flush(el, 5);
+  el.shadowRoot!.querySelector("till-close-without-paying")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-close-confirm]")!
+    .click();
+  await flush(el, 6);
+  return el.shadowRoot!.querySelector<WtToast & { message: string }>(
+    "wt-toast[data-submitted-toast]",
+  )?.message;
 };
 
 it("the payment window names an unnamed joined party by its tables", async () => {
@@ -95,14 +132,14 @@ it("the Discount sheet names an unnamed joined party as the payment window does"
   expect(await adjustingName(await openJoined())).toBe("4 and 5 · Bill 1");
 });
 
-it("the leave-unpaid window names an unnamed joined party as the payment window does", async () => {
-  expect(await departingName(await openJoined())).toBe("4 and 5 · Bill 1");
+it("Close without paying's cancel notice names an unnamed joined party as the payment window does", async () => {
+  expect(await cancelledName(null)).toBe("4 and 5 · Bill 1 cancelled.");
 });
 
-it("the Discount sheet and the leave-unpaid window still give a named party its name", async () => {
+it("the Discount sheet and Close without paying's cancel notice still give a named party its name", async () => {
   expect(await adjustingName(await openJoined("Smiths"))).toBe("Smiths · Bill 1");
   cleanupWidgets();
-  expect(await departingName(await openJoined("Smiths"))).toBe("Smiths · Bill 1");
+  expect(await cancelledName("Smiths")).toBe("Smiths · Bill 1 cancelled.");
 });
 
 it("the order screen's bill ⋮ names an unnamed joined party's bill by its tables", async () => {

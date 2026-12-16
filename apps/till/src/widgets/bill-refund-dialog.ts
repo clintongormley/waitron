@@ -86,10 +86,8 @@ export class TillBillRefundDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
-        inline-size: min(
-          var(--wt-till-form-column-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
+        inline-size: var(--wt-till-form-column-width);
+        max-inline-size: 100%;
       }
 
       /* With compact keys under a part amount the window is short of room. */

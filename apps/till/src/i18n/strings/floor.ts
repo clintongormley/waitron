@@ -30,6 +30,8 @@ export const catalanFloor = {
     "La pregunta «La taula ja ha pagat?» ja s’ha respost en un altre dispositiu o el compte s’ha tancat.",
   "counter.floor_ready": "A punt per lliurar",
   "departure.left_unpaid": "Sense pagar",
+  "departure.finish_hint":
+    "Si algú ha marxat sense pagar, tria el seu compte i després Tanca sense cobrar a ⋮ d’aquest compte.",
   "department_transfer.accept_from": "Accepta el traspàs · de {department}",
   "department_transfer.incoming": "Traspassos entrants pendents",
   "department_transfer.incoming_notice": "Traspàs entrant d’un compte",
@@ -357,6 +359,8 @@ export const valencianFloor = {
     "Encara no se sap el resultat d’un pagament amb targeta d’este compte.",
   "copied_bill.refused_refund_in_progress":
     "Una devolució a la targeta d’este compte encara espera la resposta del proveïdor de la targeta.",
+  "departure.finish_hint":
+    "Si algú se n’ha anat sense pagar, tria el seu compte i després Tanca sense cobrar en ⋮ d’este compte.",
   "party.changed_tables": "Els comensals ara estan en {tables}.",
   "party.changed_gone": "Els comensals ja no estan en esta taula.",
   "service_zone.basket_active": "No s’ha pogut canviar de zona perquè hi ha plats en la cistella.",

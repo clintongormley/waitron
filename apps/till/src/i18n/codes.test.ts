@@ -635,24 +635,7 @@ it("says in both languages that a bill presented, paid or discarded is no longer
   );
 });
 
-it("explains each refusal of an unpaid departure, in both languages", () => {
-  const cases = {
-    "unpaid_departure.unfired_dishes": {
-      en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served.",
-      es: "Esta cuenta tiene artículos que la estación no está preparando: sin enviar, en espera, o esperando al pase y sin servir del todo.",
-    },
-    "unpaid_departure.nothing_outstanding": {
-      en: "There is nothing to record as unpaid for this bill.",
-      es: "No hay nada que registrar sin pagar en esta cuenta.",
-    },
-  };
-  for (const [code, text] of Object.entries(cases)) {
-    expect(codeMessage(code, "en")).toBe(text.en);
-    expect(codeMessage(code, "es")).toBe(text.es);
-  }
-});
-
-it("words each refusal Nothing was served can meet, in both languages, naming no identifier", () => {
+it("words each refusal cancelling a placed bill's receipt can meet, in both languages, naming no identifier", () => {
   const generic = {
     en: codeMessage("server.internal", "en"),
     es: codeMessage("server.internal", "es"),
@@ -679,13 +662,7 @@ it("explains that a correction with no invoice series was not recorded, in both 
   );
 });
 
-it("words Nothing was served's refusals of served dishes and of a receipt AEAT has not answered, holds or refused, in both languages", () => {
-  expect(codeMessage("bill.served_dishes", "en")).toBe(
-    "These dishes were served or charged, so the receipt can't be cancelled.",
-  );
-  expect(codeMessage("bill.served_dishes", "es")).toBe(
-    "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular.",
-  );
+it("words the refusals of cancelling a receipt AEAT has not answered, holds or refused, in both languages", () => {
   expect(codeMessage("fiscal.original_unanswered", "en")).toBe(
     "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",
   );

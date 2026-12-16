@@ -17,7 +17,6 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { page, userEvent } from "vitest/browser";
 import type { WtDialog, WtRowActions } from "@waitron/ui";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
   cancelReason,
   cancelThroughSheet,
@@ -40,8 +39,8 @@ import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
-import type { TillUnpaidDepartureDialog } from "./widgets/unpaid-departure-dialog.js";
-import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+import type { TillCloseWithoutPaying } from "./widgets/close-without-paying-screen.js";
+import type { CloseWithoutPayingView } from "./api/client.js";
 import { billLabel } from "./state/bill-state.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { DRAFT_SAVE_DELAY_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -87,7 +86,6 @@ import {
   serveSentRow,
   undoServedCount,
 } from "../test/open-sent-row.js";
-import { chooseApprover } from "./widgets/approval-step.test-helpers.js";
 import { countButton, countShown } from "./widgets/count-row.test-helpers.js";
 
 const NO_BILLS = { wholeBillIds: [], loose: [] };
@@ -11007,762 +11005,6 @@ describe("till-app: Current orders", () => {
   });
 });
 
-describe("till-app: recording an unpaid departure", () => {
-  const recorded = {
-    state: "closed",
-    departures: [
-      { id: "ud-1", workingOrderId: "wo-4", saleId: "s-4", invoiceNumber: "F-4", amount: "14.00" },
-    ],
-  };
-  const dialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>("till-unpaid-departure-dialog");
-  const approval = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
-      "till-supervisor-override-dialog[data-departure-approval]",
-    );
-
-  function mountDeparture(overrides: Record<string, unknown> = {}, props: Partial<TillApp> = {}) {
-    return mountApp(
-      {
-        finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
-        recordUnpaidDeparture: vi.fn().mockResolvedValue(recorded),
-        listUnpaidDepartureAuthorizers: vi
-          .fn()
-          .mockResolvedValue([{ personId: "sup-1", displayName: "Luis" }]),
-        ...overrides,
-      },
-      props,
-    );
-  }
-
-  async function openDeparture(
-    overrides: Record<string, unknown> = {},
-    props: Partial<TillApp> = {},
-  ) {
-    const mounted = await mountDeparture(overrides, props);
-    const order = await openPartyTable(mounted.el);
-    emit(order, "finish-table", {});
-    await flush(mounted.el);
-    emit(tableOrder(mounted.el)!, "record-unpaid-departure", { workingOrderId: "wo-4" });
-    await flush(mounted.el);
-    return mounted;
-  }
-
-  async function typeReason(el: TillApp, reason: string): Promise<void> {
-    const input = dialog(el)!
-      .shadowRoot!.querySelector('wt-input[name="reason"]')!
-      .shadowRoot!.querySelector("input")!;
-    input.value = reason;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-  }
-
-  async function confirmDeparture(el: TillApp): Promise<void> {
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]")!.click();
-    await flush(el, 5);
-  }
-
-  it("shows the box-update bar instead of reloading while the departure still waits for the server after an idle sign-out", async () => {
-    const activity = idleActivity();
-    const reload = vi.fn();
-    const recordUnpaidDeparture = vi.fn(() => new Promise(() => {}));
-    const { el } = await openDeparture(
-      { recordUnpaidDeparture },
-      { reload, sessionActivity: activity as never },
-    );
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-    expect(recordUnpaidDeparture).toHaveBeenCalledOnce();
-
-    signOutIdle(activity);
-    await flush(el, 6);
-    window.dispatchEvent(new Event(BUILD_CHANGED_EVENT));
-    await flush(el);
-
-    expect(reload).not.toHaveBeenCalled();
-    expect(updateBar(el)).not.toBeNull();
-  });
-
-  it("records the selected bill and refreshes a table that stays open", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi
-        .fn()
-        .mockResolvedValue({ state: "open", departures: [recorded.departures[0]] }),
-    });
-    await typeReason(el, "Guest left");
-    await confirmDeparture(el);
-    expect(api.recordUnpaidDeparture).toHaveBeenCalledWith(
-      "v1",
-      expect.objectContaining({ billId: "wo-4" }),
-      expect.anything(),
-    );
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it("keeps unpaid departure in the order column with Back and fills a phone after resizing", async () => {
-    const oldWidth = innerWidth;
-    const oldHeight = innerHeight;
-    await page.viewport(1180, 820);
-    try {
-      const { el } = await mountDeparture();
-      const order = await openPartyTable(el);
-      const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
-      const opener = menu.shadowRoot!.querySelector("button")!;
-      await userEvent.click(opener);
-      await slidIn(actionSheetPart(menu.shadowRoot!));
-      await userEvent.click(menu.querySelector('[data-action="left-unpaid"]')!);
-      await flush(el);
-      const editor = dialog(el)!;
-      const panel = editor.shadowRoot!.querySelector("wt-dialog")!;
-      await panel.updateComplete;
-      const native = panel.shadowRoot!.querySelector("dialog")!;
-      const bounds = () => {
-        const { left, top, right, bottom } = native.getBoundingClientRect();
-        return [left, top, right, bottom].map(Math.round);
-      };
-      const orderLeft = Math.round(
-        order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left,
-      );
-      expect(orderLeft).toBeGreaterThan(0);
-      await expect.poll(bounds).toEqual([orderLeft, 0, 1180, 820]);
-
-      await page.viewport(390, 844);
-      await expect.poll(bounds).toEqual([0, 0, 390, 844]);
-      const amounts = editor.shadowRoot!.querySelector("[data-departure-bill]")!.closest("dl")!;
-      const { left, right } = amounts.getBoundingClientRect();
-      expect([left, right].map(Math.round)).toEqual([0, 390]);
-      const back = panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!);
-      await expect.element(back).toHaveAccessibleName("Back");
-      const closed = new Promise<void>((resolve) =>
-        editor.addEventListener("unpaid-departure-close", () => resolve(), { once: true }),
-      );
-      await userEvent.click(back);
-      await closed;
-      await el.updateComplete;
-      expect(dialog(el)).toBeNull();
-      expect(menu.shadowRoot!.activeElement).toBe(opener);
-      expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-    } finally {
-      await page.viewport(oldWidth, oldHeight);
-    }
-  });
-
-  it("opens over the table and shows each bill left unpaid, named as the table screen names it", async () => {
-    const { el } = await openDeparture();
-
-    expect(dialog(el)!.bill).toEqual({
-      workingOrderId: "wo-4",
-      name: "4 · Bill 1",
-      outstanding: "14.00",
-    });
-    expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-  });
-
-  /** A presented bill of 18.00 whose invoice owes `amountDue` once its correctives are counted. */
-  const creditedBill = (workingOrderId: string, amountDue: string): PartyBill => ({
-    dining: "eat_in",
-    diningChoice: "none",
-    discounts: [],
-    workingOrderId,
-    revision: 0,
-    invoiceType: "F2",
-    recipient: null,
-    partyId: "v1",
-    label: null,
-    billNumber: 1,
-    billName: null,
-    status: "placed",
-    total: "18.00",
-    outstanding: "18.00",
-    hasPayments: false,
-    receiptAvailable: true,
-    receiptLanguage: "es-ES",
-    invoiceNumber: `A/${workingOrderId}`,
-    correctives: [`R/${workingOrderId}`],
-    amountDue,
-    stillOwed: amountDue,
-  });
-  const confirmText = (el: TillApp) =>
-    dialog(el)!
-      .shadowRoot!.querySelector("[data-departure-confirm]")!
-      .textContent!.replace(/\s+/g, " ")
-      .trim();
-
-  it("leaves out a presented bill whose correctives cancel its invoice, and its amount from the total", async () => {
-    drafts.bills.add("wo-credited");
-    const { el } = await openDeparture({
-      getPartyBills: vi
-        .fn()
-        .mockResolvedValue([tabBill, { ...creditedBill("wo-credited", "0.00"), billNumber: 2 }]),
-    });
-
-    expect(dialog(el)!.bill).toEqual({
-      workingOrderId: "wo-4",
-      name: "4 · Bill 1",
-      outstanding: "14.00",
-    });
-    expect(confirmText(el)).toBe(
-      t("departure.confirm").replace("{amount}", formatMoney("14.00", "en")),
-    );
-  });
-
-  it("shows a partly credited presented bill at what its invoice still owes", async () => {
-    drafts.bills.add("wo-part");
-    const { el } = await openDeparture({
-      getPartyBills: vi
-        .fn()
-        .mockResolvedValue([{ ...creditedBill("wo-4", "15.58"), billNumber: 1 }, checkBill]),
-    });
-
-    expect(dialog(el)!.bill).toEqual({
-      workingOrderId: "wo-4",
-      name: "4 · Bill 1",
-      outstanding: "15.58",
-    });
-    expect(confirmText(el)).toBe(
-      t("departure.confirm").replace("{amount}", formatMoney("15.58", "en")),
-    );
-  });
-
-  it("shows a credited presented bill holding a part payment at what it still owes", async () => {
-    const { el } = await openDeparture({
-      getPartyBills: vi.fn().mockResolvedValue([
-        {
-          ...creditedBill("wo-4", "18.00"),
-          total: "23.00",
-          outstanding: "18.00",
-          stillOwed: "13.00",
-          hasPayments: true,
-          holdsMoney: true,
-        },
-        checkBill,
-      ]),
-    });
-
-    expect(dialog(el)!.bill).toEqual({
-      workingOrderId: "wo-4",
-      name: "4 · Bill 1",
-      outstanding: "13.00",
-    });
-    expect(confirmText(el)).toBe(
-      t("departure.confirm").replace("{amount}", formatMoney("13.00", "en")),
-    );
-  });
-
-  it("refuses an empty reason without sending anything", async () => {
-    const { el } = await openDeparture();
-
-    await confirmDeparture(el);
-
-    expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-    expect(dialog(el)).not.toBeNull();
-  });
-
-  it("with the permission, sends the reason and the revision it read, and the table finishes as Finish leaves it", async () => {
-    const { el } = await openDeparture();
-    const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
-
-    await typeReason(el, "  Ran off ");
-    await confirmDeparture(el);
-
-    expect(api.recordUnpaidDeparture).toHaveBeenCalledOnce();
-    expect(vi.mocked(api.recordUnpaidDeparture).mock.calls[0]!.slice(0, 2)).toEqual([
-      "v1",
-      {
-        billId: "wo-4",
-        expectedPartyRevision: 3,
-        expectedEdits: closingEdits,
-        reason: "Ran off",
-        shownInvoice: null,
-      },
-    ]);
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)).toBeNull();
-    expect(api.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
-  });
-
-  it("without the permission, asks a supervisor or manager for their PIN and sends it with the same reason", async () => {
-    const recordUnpaidDeparture = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
-      .mockResolvedValue(recorded);
-    const { el } = await openDeparture({ recordUnpaidDeparture, openDrawer: vi.fn() });
-
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-
-    expect(api.listUnpaidDepartureAuthorizers).toHaveBeenCalledOnce();
-    expect(approval(el)!.authorizers).toEqual([{ personId: "sup-1", displayName: "Luis" }]);
-    emit(approval(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
-    await flush(el, 5);
-
-    expect(recordUnpaidDeparture).toHaveBeenCalledTimes(2);
-    expect(recordUnpaidDeparture.mock.calls[1]!.slice(0, 2)).toEqual([
-      "v1",
-      {
-        billId: "wo-4",
-        expectedPartyRevision: 3,
-        expectedEdits: closingEdits,
-        reason: "Ran off",
-        override: { personId: "sup-1", pin: "4321" },
-        shownInvoice: null,
-      },
-    ]);
-    expect(approval(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)).toBeNull();
-    expect(api.openDrawer).not.toHaveBeenCalled();
-  });
-
-  it("shows a wrong PIN in the PIN prompt, and sends nothing more", async () => {
-    const recordUnpaidDeparture = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
-      .mockRejectedValueOnce({ code: "pin.invalid", status: 401 });
-    const { el } = await openDeparture({ recordUnpaidDeparture });
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-
-    emit(approval(el)!, "override-confirm", { personId: "sup-1", pin: "0000" });
-    await flush(el, 5);
-
-    expect(recordUnpaidDeparture).toHaveBeenCalledTimes(2);
-    expect(approval(el)!.error).toEqual({ code: "pin.invalid", personId: "sup-1" });
-    expect(dialog(el)).not.toBeNull();
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it.each(["unpaid_departure.unfired_dishes"])(
-    "keeps the dialog open with %s's own sentence, and reads the bills again",
-    async (code) => {
-      const { el } = await openDeparture({
-        recordUnpaidDeparture: vi
-          .fn()
-          .mockRejectedValue({ code, status: 409, workingOrderId: "wo-check" }),
-      });
-      const billReads = vi.mocked(api.getPartyBills).mock.calls.length;
-      await typeReason(el, "Ran off");
-      await confirmDeparture(el);
-
-      expect(dialog(el)!.refusal).toEqual({ code });
-      const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
-      expect(bottom?.textContent).toBe(codeMessage(code));
-      expect(api.getPartyBills).toHaveBeenCalledTimes(billReads + 1);
-      expect(tableOrder(el)).not.toBeNull();
-    },
-  );
-
-  it("says a bill still holds money, not that it cannot be merged, when refused bill.payments_received", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi.fn().mockRejectedValue({
-        code: "bill.payments_received",
-        status: 409,
-        workingOrderId: "wo-check",
-      }),
-    });
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-
-    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
-    expect(bottom?.textContent).toBe(t("table.finish_bill_holds_money"));
-    expect(bottom?.textContent).not.toContain("merged");
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it("keeps the dialog open saying a card payment is in progress when refused order.payment_in_flight", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi.fn().mockRejectedValue({
-        code: "order.payment_in_flight",
-        status: 409,
-        workingOrderId: "wo-check",
-      }),
-    });
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-
-    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
-    expect(bottom?.textContent).toBe(t("sale.payment_in_flight"));
-    expect(bottom?.textContent).not.toBe(codeMessage("order.payment_in_flight"));
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it("keeps the dialog open saying the server is out of disk space when refused storage.disk_full", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi.fn().mockRejectedValue({
-        code: "storage.disk_full",
-        status: 507,
-      }),
-    });
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-
-    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
-    expect(bottom?.textContent).toBe(codeMessage("storage.disk_full"));
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it.each([
-    ["en-GB", "clock.unconfirmed"],
-    ["es-ES", "clock.unconfirmed"],
-  ])(
-    "keeps the dialog open saying the departure can't be recorded under a clock stop (%s, %s)",
-    async (locale, code) => {
-      const { el } = await openDeparture({
-        recordUnpaidDeparture: vi.fn().mockRejectedValue({ code, status: 409 }),
-      });
-      setLocale(locale);
-      await typeReason(el, "Ran off");
-      await confirmDeparture(el);
-
-      const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
-      expect(bottom?.textContent).toBe(codeMessage(code, locale));
-      expect(bottom?.textContent).not.toBe(codeMessage("server.internal", locale));
-      expect(tableOrder(el)).not.toBeNull();
-    },
-  );
-
-  it("sends a fresh request on each press, with what the dialog holds then", async () => {
-    const recordUnpaidDeparture = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "unpaid_departure.unfired_dishes", status: 409 })
-      .mockResolvedValue(recorded);
-    const { el } = await openDeparture({ recordUnpaidDeparture });
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-
-    await typeReason(el, "Ran off after the dessert was cancelled");
-    await confirmDeparture(el);
-
-    expect(recordUnpaidDeparture).toHaveBeenCalledTimes(2);
-    expect(recordUnpaidDeparture.mock.calls[1]![1]).toEqual({
-      billId: "wo-4",
-      expectedPartyRevision: 3,
-      expectedEdits: closingEdits,
-      reason: "Ran off after the dessert was cancelled",
-      shownInvoice: null,
-    });
-    expect(tableOrder(el)).toBeNull();
-  });
-
-  it("sends the same request again when one gets no answer, and the table finishes", async () => {
-    const recordUnpaidDeparture = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue(recorded);
-    const { el } = await openDeparture({ recordUnpaidDeparture });
-    await typeReason(el, "Ran off");
-
-    await confirmDeparture(el);
-    await expect.poll(() => tableOrder(el), { timeout: GIVE_UP_MS }).toBeNull();
-
-    expect(recordUnpaidDeparture).toHaveBeenCalledTimes(2);
-    expect(recordUnpaidDeparture.mock.calls[1]![1]).toEqual(
-      recordUnpaidDeparture.mock.calls[0]![1],
-    );
-  });
-
-  it("when another device changed the table first, closes, reloads, says what changed, and sends the new revision only when pressed again", async () => {
-    const moved = seated({}, { revision: 5, outstanding: "50.00" });
-    const reads = floorThat([table4, table7, table9], [moved, table7, table9]);
-    const recordUnpaidDeparture = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "party.out_of_date", partyId: "v1", revision: 5 })
-      .mockResolvedValue(recorded);
-    const { el } = await openDeparture({
-      recordUnpaidDeparture,
-      getTablesState: reads.getTablesState,
-    });
-    reads.other.acted = true;
-    await typeReason(el, "Ran off");
-
-    await confirmDeparture(el);
-
-    expect(recordUnpaidDeparture).toHaveBeenCalledOnce();
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)!.party).toEqual(moved.party);
-    const text = banner(el)!.textContent!;
-    expect(text).toContain(t("party.changed").replace("{table}", "4"));
-    expect(text).not.toContain("Check it and try again.");
-
-    emit(tableOrder(el)!, "record-unpaid-departure", { workingOrderId: "wo-4" });
-    await flush(el);
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-    expect(recordUnpaidDeparture).toHaveBeenLastCalledWith(
-      "v1",
-      {
-        billId: "wo-4",
-        expectedPartyRevision: 5,
-        expectedEdits: closingEdits,
-        reason: "Ran off",
-        shownInvoice: null,
-      },
-      expect.anything(),
-    );
-  });
-
-  it("keeps uncertainty when a closed table does not confirm the selected departure", async () => {
-    const recordUnpaidDeparture = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockRejectedValueOnce({ code: "party.not_open", status: 409 });
-    const { el } = await openDeparture({ recordUnpaidDeparture });
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-    await expect.poll(() => dialog(el)?.busy, { timeout: GIVE_UP_MS }).toBe(false);
-    expect(recordUnpaidDeparture).toHaveBeenCalledTimes(2);
-    expect(tableOrder(el)).not.toBeNull();
-    expect(dialog(el)!.refusal?.code).toBe("network");
-  });
-
-  it.each(["party.out_of_date", "party.not_open"])(
-    "confirms a lost reply from the selected bill’s saved departure after %s",
-    async (code) => {
-      let recorded = false;
-      const recordUnpaidDeparture = vi
-        .fn()
-        .mockImplementationOnce(async () => {
-          recorded = true;
-          throw new TypeError("Failed to fetch");
-        })
-        .mockRejectedValueOnce({ code, status: 409 });
-      const { el } = await openDeparture({
-        recordUnpaidDeparture,
-        getPartyBills: vi.fn(async () => [{ ...tabBill, leftUnpaid: recorded }, checkBill]),
-      });
-      await typeReason(el, "Ran off");
-      await confirmDeparture(el);
-      await expect.poll(() => dialog(el), { timeout: GIVE_UP_MS }).toBeNull();
-      expect(recordUnpaidDeparture).toHaveBeenCalledTimes(2);
-      expect(tableOrder(el)).not.toBeNull();
-      expect(tableOrder(el)!.bills.find((bill) => bill.workingOrderId === "wo-4")!.leftUnpaid).toBe(
-        true,
-      );
-    },
-  );
-
-  it("when the first send finds the table closed, says the table changed, as Finish does", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi.fn().mockRejectedValue({ code: "party.not_open", status: 409 }),
-    });
-    await typeReason(el, "Ran off");
-
-    await confirmDeparture(el);
-
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)).not.toBeNull();
-    expect(banner(el)!.textContent).toContain(codeMessage("party.not_open"));
-  });
-
-  it("puts the server's refusal of the reason beside the reason", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi
-        .fn()
-        .mockRejectedValue({ code: "management.request_invalid", status: 400, field: "reason" }),
-    });
-    await typeReason(el, "Ran off");
-
-    await confirmDeparture(el);
-
-    const field = dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      'wt-input[name="reason"]',
-    )!;
-    expect(field.error).toBe(codeMessage("management.request_invalid"));
-  });
-
-  it("says who can approve it could not be read, and opens no PIN prompt", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi
-        .fn()
-        .mockRejectedValue({ code: "authorization.not_permitted", status: 403 }),
-      listUnpaidDepartureAuthorizers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
-    });
-    await typeReason(el, "Ran off");
-
-    await confirmDeparture(el);
-
-    expect(approval(el)).toBeNull();
-    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
-    expect(bottom?.textContent).toBe(t("departure.approvers_failed"));
-  });
-
-  it("gives up reading who can approve it at the time limit, and says it could not be read", async () => {
-    const { el } = await openDeparture({
-      recordUnpaidDeparture: vi
-        .fn()
-        .mockRejectedValue({ code: "authorization.not_permitted", status: 403 }),
-      listUnpaidDepartureAuthorizers: vi.fn(
-        (options?: { signal?: AbortSignal }) =>
-          new Promise((_resolve, reject) =>
-            options?.signal?.addEventListener("abort", () =>
-              reject(new DOMException("aborted", "AbortError")),
-            ),
-          ),
-      ),
-    });
-    await typeReason(el, "Ran off");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      await confirmDeparture(el);
-      await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
-      await flush(el, 6);
-      expect(dialog(el)!.busy).toBe(true);
-
-      await vi.advanceTimersByTimeAsync(1);
-      await flush(el, 6);
-
-      expect(dialog(el)!.busy).toBe(false);
-      expect(approval(el)).toBeNull();
-      expect(dialog(el)!.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
-        t("departure.approvers_failed"),
-      );
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("says a departure whose resends all got no answer may have been recorded", async () => {
-    const recordUnpaidDeparture = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const { el } = await openDeparture({ recordUnpaidDeparture });
-    await typeReason(el, "Ran off");
-
-    await confirmDeparture(el);
-    const bottom = () => dialog(el)!.shadowRoot!.querySelector("[data-error]")?.textContent;
-    await expect.poll(bottom, { timeout: GIVE_UP_MS }).toBe(t("departure.unconfirmed"));
-
-    expect(recordUnpaidDeparture).toHaveBeenCalledTimes(3);
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it("A803 bill names: the dialog lists bills by the number each holds, with the name staff gave one", async () => {
-    const { el } = await openDeparture({
-      getPartyBills: vi.fn().mockResolvedValue([checkBill, { ...tabBill, billName: "Clint" }]),
-    });
-
-    expect(dialog(el)!.bill).toEqual({
-      workingOrderId: "wo-4",
-      name: "4 · Bill 1 · Clint",
-      outstanding: "14.00",
-    });
-  });
-
-  it("does not open unpaid departure for the selected fully credited bill", async () => {
-    const { el } = await openDeparture({
-      getPartyBills: vi
-        .fn()
-        .mockResolvedValue([
-          { ...tabBill, status: "placed", amountDue: "0.00", stillOwed: "0.00" },
-          checkBill,
-        ]),
-    });
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)).not.toBeNull();
-  });
-
-  it("leaves out of the dialog a bill with nothing left to pay", async () => {
-    drafts.bills.add("wo-empty");
-    const empty: PartyBill = {
-      ...checkBill,
-      workingOrderId: "wo-empty",
-      billNumber: 2,
-      total: "0.00",
-      outstanding: "0.00",
-    };
-    const { el } = await openDeparture({
-      getPartyBills: vi.fn().mockResolvedValue([tabBill, empty, { ...checkBill, billNumber: 3 }]),
-    });
-
-    expect(dialog(el)!.bill).toEqual({
-      workingOrderId: "wo-4",
-      name: "4 · Bill 1",
-      outstanding: "14.00",
-    });
-  });
-
-  for (const action of ["Escape"]) {
-    it(`unpaid departure ${action} retains the reason and bills until local Discard`, async () => {
-      const { el } = await openDeparture();
-      const order = tableOrder(el)!;
-      const bills = structuredClone(order.bills);
-      const form = dialog(el)!;
-      await typeReason(el, "  Left during clearing  ");
-      const input = form.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
-      input.focus();
-      await userEvent.keyboard("{Escape}");
-      await flush(el);
-      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-      expect(question.open).toBe(true);
-      expect(dialog(el)).toBe(form);
-      expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-      await flush(el);
-      expect(question.open).toBe(false);
-      expect(input.value).toBe("  Left during clearing  ");
-      expect(tableOrder(el)!.bills).toEqual(bills);
-      await userEvent.keyboard("{Escape}");
-      await flush(el);
-      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-      await expect.poll(() => dialog(el)).toBeNull();
-      expect(tableOrder(el)).toBe(order);
-      expect(tableOrder(el)!.bills).toEqual(bills);
-      expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-    });
-  }
-
-  it("discarding departure approval keeps the reason; recording afterwards closes without a warning", async () => {
-    const recordUnpaidDeparture = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
-      .mockResolvedValue(recorded);
-    const { el } = await openDeparture({ recordUnpaidDeparture, openDrawer: vi.fn() });
-    await typeReason(el, "Ran off");
-    await confirmDeparture(el);
-    const parent = dialog(el)!;
-    const child = approval(el)!;
-    await chooseApprover(child, child.authorizers[0]!.personId);
-    const pad = child.shadowRoot!.querySelector("till-numeric-pad")!;
-    pad.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "0042" }, bubbles: true, composed: true }),
-    );
-    await child.updateComplete;
-    await userEvent.keyboard("{Escape}");
-    await flush(el);
-    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    expect(question.open).toBe(true);
-    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await flush(el);
-    await expect.poll(() => approval(el)).toBeNull();
-    expect(dialog(el)).toBe(parent);
-    expect(parent.shadowRoot!.querySelector("wt-input")!.value).toBe("Ran off");
-    expect(recordUnpaidDeparture).toHaveBeenCalledTimes(1);
-    await confirmDeparture(el);
-    expect(recordUnpaidDeparture.mock.calls[1]!.slice(0, 2)).toEqual([
-      "v1",
-      {
-        billId: "wo-4",
-        expectedPartyRevision: 3,
-        expectedEdits: closingEdits,
-        reason: "Ran off",
-        shownInvoice: null,
-      },
-    ]);
-    expect(question.open).toBe(false);
-    expect(dialog(el)).toBeNull();
-    expect(tableOrder(el)).toBeNull();
-    expect(api.openDrawer).not.toHaveBeenCalled();
-  });
-
-  it("Cancel closes the dialog and sends nothing", async () => {
-    const { el } = await openDeparture();
-
-    await userEvent.click(panelBackButton(dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!));
-    await expect.poll(() => dialog(el)).toBeNull();
-    expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-    expect(tableOrder(el)!.finishRefused).toBe(true);
-  });
-});
-
 describe("till-app: a box update while a bill request still waits for the server", () => {
   it("shows the bar instead of reloading after an idle sign-out", async () => {
     const activity = idleActivity();
@@ -11780,6 +11022,46 @@ describe("till-app: a box update while a bill request still waits for the server
 
     expect(reload).not.toHaveBeenCalled();
     expect(updateBar(el)).not.toBeNull();
+  });
+
+  it("shows the bar instead of reloading while Close without paying waits, after an idle sign-out", async () => {
+    const activity = idleActivity();
+    const reload = vi.fn();
+    const closeWithoutPaying = vi.fn(() => new Promise(() => {}));
+    const { el } = await mountApp(
+      { readCloseWithoutPaying: vi.fn().mockResolvedValue(closeView), closeWithoutPaying },
+      { reload, sessionActivity: activity as never },
+    );
+    emit(await openPartyTable(el), "close-without-paying", { workingOrderId: "wo-4" });
+    await flush(el, 5);
+    closeScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-close-confirm]")!.click();
+    await flush(el);
+    expect(closeWithoutPaying).toHaveBeenCalledOnce();
+
+    signOutIdle(activity);
+    await flush(el, 6);
+    window.dispatchEvent(new Event(BUILD_CHANGED_EVENT));
+    await flush(el);
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(updateBar(el)).not.toBeNull();
+  });
+
+  it("finishes the table as Finish leaves it when Close without paying closes it", async () => {
+    const { el } = await mountApp({
+      readCloseWithoutPaying: vi.fn().mockResolvedValue(closeView),
+      closeWithoutPaying: vi.fn().mockResolvedValue({ state: "closed", departures: [] }),
+    });
+    emit(await openPartyTable(el), "close-without-paying", { workingOrderId: "wo-4" });
+    await flush(el, 5);
+    const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
+    closeScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-close-confirm]")!.click();
+    await flush(el, 5);
+
+    expect(api.closeWithoutPaying).toHaveBeenCalledOnce();
+    expect(closeScreen(el)).toBeNull();
+    expect(tableOrder(el)).toBeNull();
+    expect(api.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
   });
 });
 
@@ -12748,6 +12030,27 @@ describe("till-app: table relocation editing observations", () => {
   }
 });
 
+const closeScreen = (el: TillApp) =>
+  el.shadowRoot!.querySelector<TillCloseWithoutPaying>("till-close-without-paying");
+const closeView: CloseWithoutPayingView = {
+  ending: "unpaid",
+  receipt: null,
+  served: {
+    total: "14.00",
+    dishes: [{ lineId: "l1", name: "Paella", quantity: "1", amount: "14.00", chargeKept: false }],
+  },
+  sent: { total: "0.00", dishes: [], cancelSlip: false },
+  held: { total: "0.00", dishes: [], cancelSlip: false },
+  payments: [],
+  paid: "0.00",
+  tips: "0.00",
+  unpaid: "14.00",
+  correctedReceiptPrints: false,
+  needs: [],
+  refusal: null,
+  shown: "shown-1",
+};
+
 describe("till-app: closing editing observations", () => {
   const edits: import("./api/order-types.js").BillEditExpected[] = [
     { billId: "wo-4", editorVersion: 7, draftId: null, draftRevision: null },
@@ -12764,22 +12067,27 @@ describe("till-app: closing editing observations", () => {
   }
   async function mountClosing(overrides: Record<string, unknown> = {}) {
     return mountApp({
-      recordUnpaidDeparture: vi.fn().mockResolvedValue({ state: "closed", departures: [] }),
+      readCloseWithoutPaying: vi.fn().mockResolvedValue(closeView),
+      closeWithoutPaying: vi.fn().mockResolvedValue({ state: "closed", departures: [] }),
       ...overrides,
     });
   }
-  async function openDeparture(el: TillApp) {
-    emit(tableOrder(el)!, "record-unpaid-departure", { workingOrderId: "wo-4" });
-    await flush(el);
-    return el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>("till-unpaid-departure-dialog");
+  async function openClose(el: TillApp) {
+    emit(tableOrder(el)!, "close-without-paying", { workingOrderId: "wo-4" });
+    await flush(el, 5);
+    return closeScreen(el);
   }
-  async function confirmDeparture(el: TillApp) {
-    const dialog = el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>(
-      "till-unpaid-departure-dialog",
-    )!;
-    emit(dialog, "unpaid-departure-continue", { reason: "Guests left" });
+  async function confirmClose(el: TillApp) {
+    closeScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-close-confirm]")!.click();
     await flush(el, 5);
   }
+  const sentBody = {
+    submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    ending: "unpaid",
+    shown: "shown-1",
+    expectedPartyRevision: 3,
+    expectedEdits: edits,
+  };
 
   it("Finish sends every family bill observation in bill-ID order, including settled bills", async () => {
     const { el } = await mountClosing({
@@ -12797,44 +12105,36 @@ describe("till-app: closing editing observations", () => {
     expect(drafts.takeOverDraft).not.toHaveBeenCalled();
   });
 
-  it("unpaid departure sends the shown family's observations without saving or taking over", async () => {
-    const { el } = await mountClosing({
-      listDrafts: observations(),
-      recordUnpaidDeparture: vi.fn().mockResolvedValue({ state: "closed", departures: [] }),
-    });
+  it("Close without paying sends the shown family's observations without saving or taking over", async () => {
+    const { el } = await mountClosing({ listDrafts: observations() });
     await openPartyTable(el);
-    expect(await openDeparture(el)).not.toBeNull();
-    await confirmDeparture(el);
-    expect(api.recordUnpaidDeparture).toHaveBeenCalledWith(
-      "v1",
-      {
-        expectedPartyRevision: 3,
-        billId: "wo-4",
-        expectedEdits: edits,
-        reason: "Guests left",
-        shownInvoice: null,
-      },
+    expect(await openClose(el)).not.toBeNull();
+    await confirmClose(el);
+    expect(api.closeWithoutPaying).toHaveBeenCalledWith(
+      "wo-4",
+      sentBody,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(drafts.saveDraft).not.toHaveBeenCalled();
     expect(drafts.takeOverDraft).not.toHaveBeenCalled();
   });
 
-  it.each(["finish-table", "record-unpaid-departure"])(
+  it.each(["finish-table", "close-without-paying"])(
     "%s refuses missing metadata for another bill",
     async (event) => {
       const { el } = await mountClosing({ listDrafts: observations("wo-check") });
       const order = await openPartyTable(el);
-      emit(order, event, event === "record-unpaid-departure" ? { workingOrderId: "wo-4" } : {});
+      emit(order, event, event === "close-without-paying" ? { workingOrderId: "wo-4" } : {});
       await flush(el);
       expect(api.finishTable).not.toHaveBeenCalled();
-      expect(el.shadowRoot!.querySelector("till-unpaid-departure-dialog")).toBeNull();
+      expect(closeScreen(el)).toBeNull();
+      expect(api.readCloseWithoutPaying).not.toHaveBeenCalled();
       expect(banner(el)?.textContent).toContain(codeMessage("draft.out_of_date"));
     },
   );
 
   it.each(["editorVersion", "draftRevision"] as const)(
-    "unpaid departure retains its opening %s after a focus refresh",
+    "Close without paying keeps its opening %s after a focus refresh, and reads the bill again instead of sending",
     async (field) => {
       let changed = false;
       const read = observations();
@@ -12845,19 +12145,19 @@ describe("till-app: closing editing observations", () => {
       });
       const { el } = await mountClosing({ listDrafts });
       await openPartyTable(el);
-      await openDeparture(el);
+      await openClose(el);
       changed = true;
       const reads = listDrafts.mock.calls.length;
       window.dispatchEvent(new Event("focus"));
       await expect.poll(() => listDrafts.mock.calls.length).toBeGreaterThan(reads);
       await flush(el);
-      await confirmDeparture(el);
-      expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-      expect(banner(el)?.textContent).toContain(codeMessage("draft.out_of_date"));
+      await confirmClose(el);
+      expect(api.closeWithoutPaying).not.toHaveBeenCalled();
+      expect(api.readCloseWithoutPaying).toHaveBeenCalledTimes(2);
     },
   );
 
-  it("does not hold the selected departure back when another bill’s editor changes", async () => {
+  it("does not hold Close without paying back when another bill’s editor changes", async () => {
     let changed = false;
     const read = observations();
     const listDrafts = vi.fn(async () => {
@@ -12867,25 +12167,25 @@ describe("till-app: closing editing observations", () => {
     });
     const { el } = await mountClosing({
       listDrafts,
-      recordUnpaidDeparture: vi.fn().mockResolvedValue({ state: "open", departures: [] }),
+      closeWithoutPaying: vi.fn().mockResolvedValue({ state: "open", departures: [] }),
     });
     await openPartyTable(el);
-    await openDeparture(el);
+    await openClose(el);
     changed = true;
     const reads = listDrafts.mock.calls.length;
     window.dispatchEvent(new Event("focus"));
     await expect.poll(() => listDrafts.mock.calls.length).toBeGreaterThan(reads);
     await flush(el);
-    await confirmDeparture(el);
-    expect(api.recordUnpaidDeparture).toHaveBeenCalledWith(
-      "v1",
-      expect.objectContaining({ billId: "wo-4", expectedEdits: edits }),
+    await confirmClose(el);
+    expect(api.closeWithoutPaying).toHaveBeenCalledWith(
+      "wo-4",
+      expect.objectContaining({ expectedEdits: edits }),
       expect.anything(),
     );
     expect(tableOrder(el)).not.toBeNull();
   });
 
-  it("unpaid departure retains its opening party revision after a guest-count update", async () => {
+  it("Close without paying keeps its opening party revision after a guest-count update", async () => {
     let changed = false;
     const { el } = await mountClosing({
       listDrafts: observations(),
@@ -12894,24 +12194,17 @@ describe("till-app: closing editing observations", () => {
         table7,
         table9,
       ]),
-      recordUnpaidDeparture: vi.fn().mockResolvedValue({ state: "closed", departures: [] }),
     });
     await openPartyTable(el);
-    await openDeparture(el);
+    await openClose(el);
     changed = true;
     emit(tableOrder(el)!, "guests-party", { guestCount: 4 });
     await flush(el);
     expect(tableOrder(el)!.party!.revision).toBe(4);
-    await confirmDeparture(el);
-    expect(api.recordUnpaidDeparture).toHaveBeenCalledWith(
-      "v1",
-      {
-        expectedPartyRevision: 3,
-        billId: "wo-4",
-        expectedEdits: edits,
-        reason: "Guests left",
-        shownInvoice: null,
-      },
+    await confirmClose(el);
+    expect(api.closeWithoutPaying).toHaveBeenCalledWith(
+      "wo-4",
+      sentBody,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
@@ -12923,7 +12216,7 @@ describe("till-app: closing editing observations", () => {
       const { el } = await mountClosing({ listDrafts: observations(), finishTable: pending.call });
       emit(await openPartyTable(el), "finish-table", {});
       await flush(el);
-      const replacement = stubApi({ listDrafts: observations(), recordUnpaidDeparture: vi.fn() });
+      const replacement = stubApi({ listDrafts: observations(), closeWithoutPaying: vi.fn() });
       el.api = replacement;
       await flush(el);
       const reads = vi.mocked(replacement.getTablesState).mock.calls.length;
@@ -12936,31 +12229,31 @@ describe("till-app: closing editing observations", () => {
     },
   );
 
-  it("unpaid departure refuses a confirmation after API replacement", async () => {
+  it("Close without paying sends nothing on a confirmation after API replacement", async () => {
     const { el } = await mountClosing({ listDrafts: observations() });
     await openPartyTable(el);
-    await openDeparture(el);
-    const replacement = stubApi({ listDrafts: observations(), recordUnpaidDeparture: vi.fn() });
+    await openClose(el);
+    const replacement = stubApi({ listDrafts: observations(), closeWithoutPaying: vi.fn() });
     el.api = replacement;
     await flush(el);
-    await confirmDeparture(el);
-    expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
-    expect(replacement.recordUnpaidDeparture).not.toHaveBeenCalled();
+    await confirmClose(el);
+    expect(api.closeWithoutPaying).not.toHaveBeenCalled();
+    expect(replacement.closeWithoutPaying).not.toHaveBeenCalled();
   });
 
   it.each(["success", "refusal"] as const)(
-    "unpaid departure ignores a late %s after API replacement",
+    "Close without paying ignores a late %s after API replacement",
     async (outcome) => {
       const pending = held();
       const { el } = await mountClosing({
         listDrafts: observations(),
-        recordUnpaidDeparture: pending.call,
+        closeWithoutPaying: pending.call,
       });
       await openPartyTable(el);
-      await openDeparture(el);
-      await confirmDeparture(el);
+      await openClose(el);
+      await confirmClose(el);
       expect(pending.call).toHaveBeenCalledOnce();
-      const replacement = stubApi({ listDrafts: observations(), recordUnpaidDeparture: vi.fn() });
+      const replacement = stubApi({ listDrafts: observations(), closeWithoutPaying: vi.fn() });
       el.api = replacement;
       await flush(el);
       const reads = vi.mocked(replacement.getTablesState).mock.calls.length;
@@ -12970,68 +12263,76 @@ describe("till-app: closing editing observations", () => {
       expect(tableOrder(el)?.party?.id).toBe("v1");
       expect(replacement.getTablesState).toHaveBeenCalledTimes(reads);
       expect(banner(el)).toBeNull();
-      const dialog = el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>(
-        "till-unpaid-departure-dialog",
-      )!;
-      expect(dialog.busy).toBe(true);
-      expect(dialog.refusal).toBeNull();
+      expect(closeScreen(el)!.busy).toBe(true);
+      expect(closeScreen(el)!.refusal).toBeNull();
     },
   );
   it.each(["success", "refusal"] as const)(
-    "unpaid departure ignores a late approver-read %s after API replacement",
+    "Close without paying ignores a late approver-read %s after API replacement",
     async (outcome) => {
       const authorizers = held();
       const { el } = await mountClosing({
         listDrafts: observations(),
-        recordUnpaidDeparture: vi
-          .fn()
-          .mockRejectedValue({ code: "authorization.not_permitted", status: 403 }),
-        listUnpaidDepartureAuthorizers: authorizers.call,
+        readCloseWithoutPaying: vi.fn().mockResolvedValue({ ...closeView, needs: ["sale.void"] }),
+        listApprovers: authorizers.call,
       });
       await openPartyTable(el);
-      await openDeparture(el);
-      await confirmDeparture(el);
+      await openClose(el);
+      await confirmClose(el);
       expect(authorizers.call).toHaveBeenCalledOnce();
-      el.api = stubApi({ listDrafts: observations(), recordUnpaidDeparture: vi.fn() });
+      el.api = stubApi({ listDrafts: observations(), closeWithoutPaying: vi.fn() });
       await flush(el);
       if (outcome === "success")
         authorizers.answer.settle([{ personId: "sup-1", displayName: "Luis" }]);
       else authorizers.answer.refuse(new Error("Read failed"));
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-departure-approval]")).toBeNull();
-      const dialog = el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>(
-        "till-unpaid-departure-dialog",
-      )!;
-      expect(dialog.busy).toBe(true);
-      expect(dialog.refusal).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-close-approval]")).toBeNull();
+      expect(closeScreen(el)!.busy).toBe(true);
+      expect(closeScreen(el)!.refusal).toBeNull();
     },
   );
   for (const code of ["draft.out_of_date", "draft.taken_over"] as const) {
-    it.each(["finish", "departure"] as const)(
+    it.each(["finish", "close without paying"] as const)(
       "%s retains the " + code + " refusal while refreshing bill metadata",
       async (command) => {
-        const listDrafts = observations();
-        const sending = vi.fn().mockRejectedValue({ code, status: 409 });
+        let changed = false;
+        const read = observations();
+        const listDrafts = vi.fn(async () => {
+          const snapshot = await read();
+          if (changed) snapshot.billEdits.find((edit) => edit.billId === "wo-4")!.editorVersion = 9;
+          return snapshot;
+        });
+        const sending = vi.fn<(...args: unknown[]) => Promise<never>>(async () => {
+          changed = true;
+          throw { code, status: 409 };
+        });
         const { el } = await mountClosing({
           listDrafts,
-          [command === "finish" ? "finishTable" : "recordUnpaidDeparture"]: sending,
+          [command === "finish" ? "finishTable" : "closeWithoutPaying"]: sending,
         });
         const order = await openPartyTable(el);
-        if (command === "departure") await openDeparture(el);
+        if (command !== "finish") await openClose(el);
         const reads = listDrafts.mock.calls.length;
         if (command === "finish") emit(order, "finish-table", {});
-        else await confirmDeparture(el);
+        else await confirmClose(el);
         await flush(el, 5);
         expect(sending).toHaveBeenCalledOnce();
         expect(listDrafts.mock.calls.length).toBeGreaterThan(reads);
         if (command === "finish") expect(banner(el)?.textContent).toContain(codeMessage(code));
         else {
-          const dialog = el.shadowRoot!.querySelector<TillUnpaidDepartureDialog>(
-            "till-unpaid-departure-dialog",
-          )!;
-          expect(dialog.refusal?.code).toBe(code);
-          expect(dialog.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
-            codeMessage(code),
+          expect(closeScreen(el)!.refusal).toBe(code);
+          expect(
+            closeScreen(el)!.shadowRoot!.querySelector("[slot=message]")?.textContent?.trim(),
+          ).toBe(codeMessage(code));
+          expect(closeScreen(el)!.busy).toBe(false);
+          await confirmClose(el);
+          expect(sending).toHaveBeenCalledTimes(2);
+          expect(sending).toHaveBeenLastCalledWith(
+            "wo-4",
+            expect.objectContaining({
+              expectedEdits: [{ ...edits[0]!, editorVersion: 9 }, edits[1]],
+            }),
+            expect.anything(),
           );
         }
         expect(drafts.saveDraft).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import { leaveCoordinatorFor } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { CloseWithoutPayingView } from "./api/client.js";
 import {
   emit,
   flush,
@@ -11,7 +12,6 @@ import {
   stubApi,
   resetBillPayDrafts,
   till,
-  billOf,
   dialog,
   openDialog,
   type,
@@ -31,6 +31,24 @@ import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 
 const refusal = { code: "fiscal.fingerprint_mismatch", status: 409 };
+const closeView: CloseWithoutPayingView = {
+  ending: "unpaid",
+  receipt: null,
+  served: {
+    total: "30.00",
+    dishes: [{ lineId: "l1", name: "Lunch", quantity: "1", amount: "30.00", chargeKept: false }],
+  },
+  sent: { total: "0.00", dishes: [], cancelSlip: false },
+  held: { total: "0.00", dishes: [], cancelSlip: false },
+  payments: [],
+  paid: "0.00",
+  tips: "0.00",
+  unpaid: "30.00",
+  correctedReceiptPrints: false,
+  needs: [],
+  refusal: null,
+  shown: "shown-1",
+};
 const product: TillProduct = {
   id: "coffee",
   menuItemId: "coffee-offer",
@@ -269,76 +287,35 @@ it.each(["en-GB", "es-ES"])("keeps a refused discard in the held list in %s", as
 });
 
 it.each(["en-GB", "es-ES"])(
-  "retains the unpaid departure reason and permits retry in %s",
+  "keeps Close without paying open with the refusal and permits retry in %s",
   async (locale) => {
     const write = vi.fn().mockRejectedValue(refusal);
-    const { el } = await mount(locale, { recordUnpaidDeparture: write });
+    const { el } = await mount(locale, {
+      readCloseWithoutPaying: vi.fn().mockResolvedValue(closeView),
+      closeWithoutPaying: write,
+    });
     const screen = await openTable(el);
-    emit(screen, "record-unpaid-departure", { workingOrderId: screen.orderId });
-    await flush(el);
-    const editor = el.shadowRoot!.querySelector("till-unpaid-departure-dialog")!;
-    const field = editor
-      .shadowRoot!.querySelector('wt-input[name="reason"]')!
-      .shadowRoot!.querySelector("input")!;
-    field.value = "Guests left";
-    field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
+    emit(screen, "close-without-paying", { workingOrderId: screen.orderId });
+    await flush(el, 5);
+    const closing = el.shadowRoot!.querySelector("till-close-without-paying")!;
     const button = () =>
-      editor.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-        "[data-departure-confirm]",
+      closing.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+        "[data-close-confirm]",
       )!;
     button().click();
-    await flush(el);
-    expect(editor.shadowRoot!.querySelector('[role="alert"][data-error]')!.textContent).toBe(
+    await flush(el, 5);
+    expect(closing.shadowRoot!.querySelector("[slot=message]")!.textContent!.trim()).toBe(
       codeMessage(refusal.code),
     );
-    expect(field.value).toBe("Guests left");
     expect(button().disabled).toBe(false);
     expect(tableOrder(el)).toBe(screen);
+    expect(el.shadowRoot!.querySelector("till-close-without-paying")).toBe(closing);
     expect(write).toHaveBeenCalledOnce();
     button().click();
-    await flush(el);
+    await flush(el, 5);
     expect(write).toHaveBeenCalledTimes(2);
   },
 );
-
-it.each(["en-GB", "es-ES"])("retains the credit reason and permits retry in %s", async (locale) => {
-  const write = vi.fn().mockRejectedValue(refusal);
-  const { el } = await mount(locale, {
-    cancelOrder: write,
-    getPartyBills: vi
-      .fn()
-      .mockResolvedValue([
-        billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/1" }),
-      ]),
-  });
-  const screen = await openTable(el);
-  emit(screen, "cancel-credit-bill", { workingOrderId: "wo-4" });
-  await flush(el);
-  const editor = el.shadowRoot!.querySelector("till-cancel-credit-dialog")!;
-  const field = editor
-    .shadowRoot!.querySelector('wt-input[name="reason"]')!
-    .shadowRoot!.querySelector("input")!;
-  field.value = "Order cancelled";
-  field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await flush(el);
-  const button = () =>
-    editor.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-      "[data-cancel-credit-confirm]",
-    )!;
-  button().click();
-  await flush(el);
-  expect(editor.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    codeMessage(refusal.code),
-  );
-  expect(field.value).toBe("Order cancelled");
-  expect(button().disabled).toBe(false);
-  expect(editor.shadowRoot!.querySelector("[data-cancel-credit-done]")).toBeNull();
-  expect(write).toHaveBeenCalledOnce();
-  button().click();
-  await flush(el);
-  expect(write).toHaveBeenCalledTimes(2);
-});
 
 it.each(
   ["en-GB", "es-ES"].flatMap((locale) =>

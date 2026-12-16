@@ -12,61 +12,33 @@ afterEach(cleanupWidgets);
 interface State {
   refusal: CancelCreditRefusal | null;
   busy: boolean;
-  pressed: boolean;
   done: CancelCreditDone | null;
 }
 
 const states: [string, State][] = [
-  ["empty", { refusal: null, busy: false, pressed: false, done: null }],
-  ["with the reason missing", { refusal: null, busy: false, pressed: true, done: null }],
+  ["empty", { refusal: null, busy: false, done: null }],
   [
     "refused",
     {
       refusal: { code: "series.no_corrective_for_node" },
       busy: false,
-      pressed: false,
       done: null,
     },
   ],
-  [
-    "refused for served dishes",
-    {
-      refusal: {
-        code: "bill.served_dishes",
-        served: [
-          { lineId: "l-1", dishName: "Steak", quantity: "1" },
-          { lineId: "l-2", dishName: "Beer", quantity: "2" },
-        ],
-      },
-      busy: false,
-      pressed: false,
-      done: null,
-    },
-  ],
-  ["sending", { refusal: null, busy: true, pressed: false, done: null }],
+  ["sending", { refusal: null, busy: true, done: null }],
   [
     "done",
     {
       refusal: null,
       busy: false,
-      pressed: false,
-      done: { filed: "corrective", corrective: "R/3" },
-    },
-  ],
-  [
-    "done, receipt cancelled",
-    {
-      refusal: null,
-      busy: false,
-      pressed: false,
-      done: { filed: "cancellation", corrective: null },
+      done: { corrective: "R/3" },
     },
   ],
 ];
 
 describe.each(["light", "dark"] as const)("till-cancel-credit-dialog a11y (%s theme)", (theme) => {
   it.each(states)("%s has no violations", async (_, state) => {
-    const { el, host } = await mountWidget<TillCancelCreditDialog>(
+    const { host } = await mountWidget<TillCancelCreditDialog>(
       "till-cancel-credit-dialog",
       {
         invoiceNumber: "A/12",
@@ -76,10 +48,6 @@ describe.each(["light", "dark"] as const)("till-cancel-credit-dialog a11y (%s th
       },
       theme,
     );
-    if (state.pressed) {
-      el.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
-      await el.updateComplete;
-    }
     await expectNoA11yViolations(host);
   });
 });
@@ -106,7 +74,6 @@ describe.each(["light", "dark"] as const)(
       const { host } = await mountWidget<TillCancelCreditDialog>(
         "till-cancel-credit-dialog",
         {
-          mode: "split",
           invoiceNumber: "A/12",
           refusal:
             unserved === null ? null : { code: "bill.unserved_dishes", dishes: unserved, canStop },

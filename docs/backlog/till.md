@@ -20,7 +20,7 @@ product row says **Unavailable**.
 ## Cash handed back for a voided cash sale is recorded nowhere
 
 A void writes no payment or refund row, so if staff give a customer cash back, the void's day shows
-a drawer shortfall at cash-up. The till's **Nothing was served** voids only a receipt that never held
+a drawer shortfall at cash-up. The till's **Close without paying** voids only a receipt that never held
 a payment, so nothing can do this today. **Owner decision 2026-09-25:** keep it here and decide it when the till's void
 screen is designed.
 
@@ -196,8 +196,6 @@ without the asesor (2026-10-01): the full simplified invoice is issued when a bi
 already issued; see the note of that date in [fiscal.md](fiscal.md).)
 Open:
 
-- **A dish never sent, on hold, or waiting for the pass and not fully served blocks the
-  departure** (`unpaid_departure.unfired_dishes`); staff cancel it first.
 - **The table screen still reads a credited presented bill at its full amount.** Its per-bill
   "to pay" line (`apps/till/src/screens/till-table-order-screen.ts`, `bill.outstanding`) and
   the party's total (`apps/till/src/state/till-table-reads.ts`, summing each bill's `outstanding`) read no

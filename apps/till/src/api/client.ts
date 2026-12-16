@@ -35,6 +35,11 @@ export type {
   CancellationRead,
   CancelItemRequest,
 } from "./line-cancel-types.js";
+export type {
+  CloseDish,
+  CloseGroup,
+  CloseWithoutPayingView,
+} from "./close-without-paying-types.js";
 export type { MadeHereExtra, MadeHereItem } from "./made-here-types.js";
 export type {
   ElsewhereItem,

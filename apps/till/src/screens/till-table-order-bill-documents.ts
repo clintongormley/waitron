@@ -1,7 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { WtRowActions } from "@waitron/ui";
-import { compareDecimal, decimal } from "@waitron/shared";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
@@ -14,13 +13,12 @@ import {
   owing,
   printBillOffered,
   shownBills,
-  stillOwed,
 } from "../state/bill-state.js";
 import { servableDishes, serveListed } from "../widgets/dish-format.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
-import type { WorkingOrderStore } from "../state/working-order.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { billActions, discountBillRow } from "./table-bill-controls.js";
@@ -47,6 +45,7 @@ interface BillDocumentOptions {
   discount(target: AdjustTarget): void;
   setMenusToDiscount(): readonly SetMenuDiscountChoice[];
   discountSetMenu(lineId: string, name: string): void;
+  removeDraftLines(store: WorkingOrderStore, lines: readonly OrderLine[]): void;
   serveRefused(): boolean;
   dispatch(type: string, detail: unknown): void;
 }
@@ -75,7 +74,7 @@ export class TableOrderBillDocuments {
       billActionRow(key, (event) => this.options.fromMenu(event, choose), { action: name });
     const verb = (name: ActionVerb, key: StringKey) =>
       action(name, key, () => this.options.actionWindow.chooseVerb(name));
-    const { invoice, receipt, cancelCredit, reopen } = this.items(shown);
+    const { invoice, receipt, reopen } = this.items(shown);
     const empty = emptyOpenBill(
       shown,
       host.lines.length,
@@ -120,16 +119,6 @@ export class TableOrderBillDocuments {
         this.options.fromMenu,
         this.options.discountSetMenu,
       ),
-      owing(shown) &&
-      !shown.leftUnpaid &&
-      compareDecimal(decimal(stillOwed(shown)), decimal("0")) > 0
-        ? action("left-unpaid", "departure.record", () =>
-            this.options.dispatch("record-unpaid-departure", {
-              workingOrderId: shown.workingOrderId,
-            }),
-          )
-        : nothing,
-      cancelCredit,
       reopen,
       closable
         ? billActionRow(
@@ -141,6 +130,7 @@ export class TableOrderBillDocuments {
             { action: "close-bill", direct: true, disabled: host.busy },
           )
         : nothing,
+      this.closeWithoutPaying(shown),
     ];
     return billActions(
       shown,
@@ -148,6 +138,29 @@ export class TableOrderBillDocuments {
       rows,
       () => this.options.placeOrderPanels(),
       this.options.pay.payAmount(this.options.draftStore),
+    );
+  }
+
+  /** With a dish sent, opens Close without paying; with none, takes every unsent dish off at once,
+   * with Undo. */
+  closeWithoutPaying(shown: PartyBill): TemplateResult | typeof nothing {
+    const store = this.options.draftStore;
+    const unsent = store?.lines ?? [];
+    if (
+      !owing(shown) ||
+      shown.leftUnpaid ||
+      (this.options.host.lines.length === 0 && unsent.length === 0)
+    )
+      return nothing;
+    const choose =
+      this.options.host.lines.length > 0
+        ? () =>
+            this.options.dispatch("close-without-paying", { workingOrderId: shown.workingOrderId })
+        : () => this.options.removeDraftLines(store!, unsent);
+    return billActionRow(
+      "close_without_paying.title",
+      (event) => this.options.fromMenu(event, choose),
+      { action: "close-without-paying" },
     );
   }
 
@@ -289,11 +302,10 @@ export class TableOrderBillDocuments {
 
   items(
     bill: PartyBill,
-  ): Record<"invoice" | "receipt" | "cancelCredit" | "reopen", TemplateResult | typeof nothing> {
+  ): Record<"invoice" | "receipt" | "reopen", TemplateResult | typeof nothing> {
     const { host } = this.options;
     const target = { workingOrderId: bill.workingOrderId };
     const reopens = bill.status === "placed" && bill.receiptAvailable;
-    const credits = reopens && !bill.hasPayments;
     return {
       invoice:
         host.fullInvoices &&
@@ -323,13 +335,6 @@ export class TableOrderBillDocuments {
               },
             )
           : nothing,
-      cancelCredit: credits
-        ? billActionRow(
-            "cancel_credit.action",
-            () => this.options.dispatch("cancel-credit-bill", target),
-            { hook: "cancel-credit" },
-          )
-        : nothing,
       reopen:
         reopens && host.takesPayment
           ? billActionRow(

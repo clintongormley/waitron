@@ -24,3 +24,11 @@ export function lineTotal(before: Decimal, now: Decimal, className = "line-total
     ${formatMoney(now, currentLocale())}</span
   >`;
 }
+
+/** The price of a dish coming off the bill, struck through, with nothing in its place. */
+export function priceComingOff(amount: Decimal, className = "line-total"): TemplateResult {
+  return html`<span class=${className}
+    ><span class="visually-hidden" data-price-was>${t("table.price_was")} </span
+    ><s class="list-total">${formatMoney(amount, currentLocale())}</s></span
+  >`;
+}

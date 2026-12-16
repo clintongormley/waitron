@@ -222,8 +222,8 @@ cobró la tarjeta, no pidas al cliente que pague otra vez.
 Cuando un cliente de una mesa necesita una factura a su nombre, elige **Factura completa** para
 la cuenta, introduce su identificador, su razón social y su dirección completa y elige **Usar
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
-la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrar que se han
-ido sin pagar también se emite y queda pendiente de pago. Una cuenta que sigue abierta al terminar
+la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
+**Cerrar sin cobrar** también se emite y queda pendiente de pago. Una cuenta que sigue abierta al terminar
 el día de trabajo se emite entonces.
 
 En una mesa, abre **Factura completa** desde **⋮** en la parte superior del pedido. También puedes
@@ -1136,28 +1136,35 @@ Si una cuenta se ha pagado de más, resuélvela en la ventana **Cerrar mesa**. E
 está disponible, **Dejar de propina**. Este botón muestra cuánto admiten los pagos con tarjeta.
 Devuelve el exceso que quede. Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
-Si un cliente se va sin pagar, selecciona su cuenta, abre **⋮** y elige **Registrar salida sin
-pagar** bajo esa cuenta. Comprueba el importe e indica el motivo. Toca **Atrás** para volver a la
-cuenta antes de registrar la salida. Si hace falta autorización, elige un responsable o encargado
-y pídele que introduzca su PIN.
+Si un cliente se va sin pagar, o los clientes se van antes de que se sirva nada, selecciona su
+cuenta, abre **⋮** y elige **Cerrar sin cobrar**. Muestra los platos de la cuenta
+en tres grupos, con sus totales: lo **Servido** queda en la cuenta; lo **Enviado** y lo que está
+**En espera** se retiran. Si se sirvió algún
+plato, el botón registra sin pagar lo que aún deben los platos servidos; lo ya pagado se conserva. Si no se sirvió
+nada, el botón cancela la cuenta, o dice **Cancelar y devolver** si ya se cobraron pagos. En una
+cuenta con ticket, **Cancelar y devolver** la cancela y después abre la ventana de devolución, que
+devuelve juntos el dinero del pago y su propina con tarjeta; con más de un pago, abre la lista de
+pagos para devolver. En una cuenta aún sin ticket, o con un pago
+que tiene su propio ticket o factura, **Cancelar y devolver** no está disponible
+mientras la cuenta tenga pagos, y la caja indica **Esta cuenta tiene pagos.** Sin
+**Anular ventas**, o sin **Emitir tickets y facturas rectificativos** cuando hay que corregir un
+ticket o una factura, elige a alguien que lo tenga y pídele que introduzca su PIN. Si aún no
+se ha enviado nada, **Cerrar sin cobrar** retira de una vez los platos sin enviar, con **Deshacer**.
 
-Solo se detiene la comida pendiente de servir de esa cuenta, con tickets de cancelación para la
-estación. Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
-pagado. Se registra como pendiente lo que aún se debe de la cuenta; lo ya pagado se conserva. Cuando
+Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
+pagado. Cuando
 el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
 
-Si los clientes vuelven para dividir la cuenta, o la salida se registró por error, reábrela. Mientras
+Si los clientes vuelven para dividir la cuenta, o se registró sin pagar por error, reábrela. Mientras
 la mesa siga abierta, abre **⋮** y elige **Reabrir cuenta** bajo esa cuenta. Cuando la mesa ya se ha
 cerrado, abre la cuenta en **Buscar cuenta**, elige **Reabrir cuenta** y después **El mostrador** o
 una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre
-como pedido de mostrador y se cobra allí como cualquier otro. Los platos que se detuvieron al
-registrar la salida siguen detenidos en la cuenta reabierta y se siguen cobrando. Para quitar ese
-cobro, usa **Descuento…** en el plato.
+como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
-imprimirlo. Cóbrala con **Cobrar** o registra una salida sin pagar. Una cuenta con platos en espera
+imprimirlo. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Una cuenta con platos en espera
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
@@ -1223,14 +1230,8 @@ el plato entre los platos enviados, arriba del pedido, y elige
 **Descuento…**. Si lo ya pagado es exactamente el total de la cuenta reabierta, se emite al
 momento el ticket nuevo y la cuenta queda pagada.
 
-Si los clientes se van antes de que se sirva nada, abre **⋮** y elige **No se sirvió nada**. Se
-ofrece en una cuenta impresa que no ha recibido ningún pago.
-Recupera el ticket en papel, indica el motivo y confirma. Waitron anula el ticket y avisa a cocina
-para que pare los platos de la cuenta. Necesitas **Anular ventas**; si no lo tienes, elige a alguien
-que lo tenga y pídele que introduzca su PIN. En una factura completa, el cliente se queda el papel:
-una factura de anulación a su nombre la anula, y necesitas **Emitir tickets y facturas
-rectificativos** en lugar de **Anular ventas**. Si algo de la cuenta se ha servido, la caja muestra esos
-platos: cobra la cuenta o, si se ofrece, usa **Reabrir cuenta**.
+Si los clientes se van antes de que se sirva nada, elige **Cerrar sin cobrar** en **⋮**. Cuando hay
+que corregir un ticket o una factura, necesitas **Emitir tickets y facturas rectificativos**.
 
 Cuando un cliente ya ha pagado una parte de la cuenta con
 [un ticket o factura propios](table-service.md#pay-window), la cuenta muestra los platos y después descuenta

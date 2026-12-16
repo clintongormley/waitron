@@ -320,40 +320,6 @@ describe("till-table-order-screen: paying a bill by its state", () => {
   });
 });
 
-describe("till-table-order-screen: Nothing was served", () => {
-  const invoiced: PartyBill = {
-    ...check,
-    workingOrderId: "wo-invoiced",
-    status: "placed",
-    receiptAvailable: true,
-    invoiceNumber: "A/12",
-    correctives: [],
-  };
-
-  it("offers Nothing was served on a bill whose invoice was issued and nothing is paid", async () => {
-    const el = await mountScreen({ orderId: "wo-invoiced", bills: [paidTab, invoiced] });
-    const asked = capture(el, "cancel-credit-bill");
-
-    const action = menu(el).querySelector<HTMLElement>("[data-cancel-credit]")!;
-    expect(action.querySelector("wt-menu-row")!.label).toBe(t("cancel_credit.action"));
-    action.click();
-
-    expect(asked).toEqual([{ workingOrderId: "wo-invoiced" }]);
-  });
-
-  it.each<[string, PartyBill]>([
-    ["an open bill", { ...invoiced, status: "open" }],
-    ["a paid bill", { ...invoiced, status: "settled", outstanding: "0.00" }],
-    ["a presented bill with no invoice yet", { ...invoiced, receiptAvailable: false }],
-    ["a presented bill holding a payment", { ...invoiced, hasPayments: true }],
-  ])("offers no cancel on %s", async (_, shown) => {
-    const el = await mountScreen({ orderId: "wo-invoiced", bills: [paidTab, shown] });
-
-    expect(menu(el).querySelector("[data-table-menu-bill]")).not.toBeNull();
-    expect(menu(el).querySelector("[data-cancel-credit]")).toBeNull();
-  });
-});
-
 describe("till-table-order-screen: the bill request", () => {
   /** The floor's row for the party's table, as the app passes it down. */
   const floorRow = (requested: boolean): TableState => ({
@@ -538,13 +504,15 @@ describe("till-table-order-screen: Finish table", () => {
       ),
     ).toEqual([t("table.take_payment"), t("bill.print")]);
     expect(refusal.textContent).toContain(t("departure.finish_hint"));
-    expect(refusal.querySelector("[data-record-departure]")).toBeNull();
+    expect(refusal.querySelector('[data-action="close-without-paying"]')).toBeNull();
   });
 
-  it("offers no Record unpaid departure when no bill it shows is unpaid", async () => {
+  it("offers no Close without paying in the refusal when no bill it shows is unpaid", async () => {
     const el = await mountScreen({ finishRefused: true, bills: [paidTab, abandoned] });
 
-    expect(shadow(el).querySelector("[data-finish-refusal] [data-record-departure]")).toBeNull();
+    expect(
+      shadow(el).querySelector('[data-finish-refusal] [data-action="close-without-paying"]'),
+    ).toBeNull();
   });
 
   it("shows no refusal until Finish has been refused", async () => {

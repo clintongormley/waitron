@@ -490,9 +490,9 @@ describe("A803 no tab panel", () => {
       expect(take.checkVisibility()).toBe(true);
       expect(hint.checkVisibility()).toBe(true);
       expect(hint.textContent).toBe(t("departure.finish_hint"));
-      const departures = capture(el, "record-unpaid-departure");
+      const departures = capture(el, "close-without-paying");
       await openTableMenu(el);
-      const record = q(el, "[data-table-menu] [data-record-departure]")!;
+      const record = q(el, '[data-table-menu] [data-action="close-without-paying"]')!;
       expect(record.checkVisibility()).toBe(true);
       await userEvent.click(record);
       expect(departures.map((event) => event.detail)).toEqual([

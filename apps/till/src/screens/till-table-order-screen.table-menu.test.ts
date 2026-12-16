@@ -1130,18 +1130,6 @@ describe("Table and bill actions", () => {
     expect(el.shadowRoot!.querySelector("[data-table-menu]")).toBeNull();
   });
 
-  it("records only the shown bill as left unpaid from its Bill menu", async () => {
-    const el = await mountScreen();
-    const seen = capture(el, "record-unpaid-departure");
-    const button = item(el, "[data-record-departure]");
-    expect(button).not.toBeNull();
-    button!.click();
-    expect(seen).toEqual([{ workingOrderId: "wo-2" }]);
-    el.bills = [bills[0]!, { ...bills[1]!, leftUnpaid: true }];
-    await el.updateComplete;
-    expect(item(el, "[data-record-departure]")).toBeNull();
-  });
-
   it.each([
     partyBill("wo-2", 2, "0.00"),
     partyBill("wo-2", 2, "18.00", { status: "placed", amountDue: "0.00", stillOwed: "0.00" }),
@@ -1155,9 +1143,8 @@ describe("Table and bill actions", () => {
       amountDue: "17.90",
       stillOwed: "-2.10",
     }),
-  ])("keeps a zero-due bill out of unpaid departure and leaves Pay available", async (zero) => {
+  ])("leaves Pay available on a zero-due bill", async (zero) => {
     const el = await mountScreen({ bills: [zero] });
-    expect(item(el, "[data-record-departure]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-pay-sheet], till-tender-pay")).not.toBeNull();
   });
 
@@ -1239,7 +1226,7 @@ describe("Table and bill actions", () => {
       await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
       const panel = actionSheetPart(sheet.shadowRoot!, "sheet");
       const heading = panel.querySelector("h2")!;
-      const last = sheet.querySelector("[data-record-departure]")!;
+      const last = sheet.querySelector<HTMLElement>('[data-action="close-without-paying"]')!;
       const headingOffset = () =>
         heading.getBoundingClientRect().top - panel.getBoundingClientRect().top;
       const initialOffset = headingOffset();
@@ -1339,7 +1326,7 @@ describe("Table and bill actions", () => {
         "Move this bill",
         "Name this bill",
         "Discount the bill",
-        "Record unpaid departure",
+        "Close without paying",
       ],
     });
   });
@@ -1369,24 +1356,16 @@ describe("Table and bill actions", () => {
     expect(item(el, "[data-bill-receipt]")).not.toBeNull();
   });
 
-  it("a presented bill with a receipt and no payments offers Nothing was served", async () => {
+  it("a presented bill with a receipt and no payments offers Close without paying", async () => {
     const presented = partyBill("wo-2", 2, "54.00", { status: "placed", receiptAvailable: true });
     const el = await mountScreen({ bills: [presented] });
 
-    expect(billActionsOf(el).items).toContain("Nothing was served");
-    expect(item(el, "[data-cancel-credit]")).not.toBeNull();
+    expect(billActionsOf(el).items).toContain("Close without paying");
+    expect(item(el, '[data-action="close-without-paying"]')).not.toBeNull();
     expect(billActionsOf(el).items).toContain("Full invoice");
   });
 
-  it("calls Nothing was served No se sirvió nada in Spanish", async () => {
-    setLocale("es");
-    const presented = partyBill("wo-2", 2, "54.00", { status: "placed", receiptAvailable: true });
-    const el = await mountScreen({ bills: [presented] });
-
-    expect(billActionsOf(el).items).toContain("No se sirvió nada");
-  });
-
-  it("a presented full invoice naming a customer offers Nothing was served and Reopen bill, each asking for that bill", async () => {
+  it("a presented full invoice naming a customer offers Close without paying and Reopen bill, each asking for that bill", async () => {
     const named = partyBill("wo-2", 2, "54.00", {
       status: "placed",
       receiptAvailable: true,
@@ -1401,15 +1380,15 @@ describe("Table and bill actions", () => {
     const el = await mountScreen({ bills: [named] });
 
     expect(item(el, "[data-bill-receipt]")).not.toBeNull();
-    const credit = capture(el, "cancel-credit-bill");
-    item(el, "[data-cancel-credit]")!.click();
-    expect(credit).toEqual([{ workingOrderId: "wo-2" }]);
+    const closing = capture(el, "close-without-paying");
+    item(el, '[data-action="close-without-paying"]')!.click();
+    expect(closing).toEqual([{ workingOrderId: "wo-2" }]);
     const split = capture(el, "split-after-print-bill");
     item(el, "[data-split-after-print]")!.click();
     expect(split).toEqual([{ workingOrderId: "wo-2" }]);
   });
 
-  it("a presented full invoice naming no customer still offers Nothing was served", async () => {
+  it("a presented full invoice naming no customer still offers Close without paying", async () => {
     const unnamed = partyBill("wo-2", 2, "54.00", {
       status: "placed",
       receiptAvailable: true,
@@ -1418,7 +1397,7 @@ describe("Table and bill actions", () => {
     });
     const el = await mountScreen({ bills: [unnamed] });
 
-    expect(item(el, "[data-cancel-credit]")).not.toBeNull();
+    expect(item(el, '[data-action="close-without-paying"]')).not.toBeNull();
   });
 
   it("a presented bill with a receipt and no payments offers Reopen bill, which asks to reopen that bill", async () => {
@@ -1431,7 +1410,7 @@ describe("Table and bill actions", () => {
     expect(split).toEqual([{ workingOrderId: "wo-2" }]);
   });
 
-  it("a presented bill its guests left unpaid offers Nothing was served and Reopen bill", async () => {
+  it("a presented bill its guests left unpaid offers Reopen bill", async () => {
     const left = partyBill("wo-2", 2, "54.00", {
       status: "placed",
       receiptAvailable: true,
@@ -1439,19 +1418,18 @@ describe("Table and bill actions", () => {
     });
     const el = await mountScreen({ bills: [left] });
 
-    expect(item(el, "[data-cancel-credit]")).not.toBeNull();
     expect(item(el, "[data-split-after-print]")).not.toBeNull();
   });
 
-  it("offers a person who may not take payment no Reopen bill, and still Nothing was served", async () => {
+  it("offers a person who may not take payment no Reopen bill, and still Close without paying", async () => {
     const presented = partyBill("wo-2", 2, "54.00", { status: "placed", receiptAvailable: true });
     const el = await mountScreen({ bills: [presented], takesPayment: false });
 
-    expect(item(el, "[data-cancel-credit]")).not.toBeNull();
+    expect(item(el, '[data-action="close-without-paying"]')).not.toBeNull();
     expect(item(el, "[data-split-after-print]")).toBeNull();
   });
 
-  it("offers Reopen bill on a printed bill with payments, and Nothing was served only without", async () => {
+  it("offers Reopen bill on a printed bill with payments", async () => {
     const part = partyBill("wo-3", 3, "20.00", {
       status: "placed",
       total: "54.00",
@@ -1460,7 +1438,6 @@ describe("Table and bill actions", () => {
     });
     const el = await mountScreen({ bills: [part], orderId: "wo-3" });
 
-    expect(item(el, "[data-cancel-credit]")).toBeNull();
     const split = capture(el, "split-after-print-bill");
     item(el, "[data-split-after-print]")!.click();
     expect(split).toEqual([{ workingOrderId: "wo-3" }]);
@@ -1482,11 +1459,9 @@ describe("Table and bill actions", () => {
     });
     const unprinted = partyBill("wo-4", 4, "54.00", { status: "placed", receiptAvailable: false });
     const unprintedEl = await mountScreen({ bills: [unprinted], orderId: "wo-4" });
-    expect(item(unprintedEl, "[data-cancel-credit]")).toBeNull();
     expect(item(unprintedEl, "[data-split-after-print]")).toBeNull();
 
     const el = await mountScreen({ bills: [named], orderId: "wo-2" });
-    expect(item(el, "[data-cancel-credit]")).toBeNull();
     const split = capture(el, "split-after-print-bill");
     item(el, "[data-split-after-print]")!.click();
     expect(split).toEqual([{ workingOrderId: "wo-2" }]);
@@ -1552,7 +1527,7 @@ describe("Table and bill actions", () => {
     expect(invoice).toEqual([{ workingOrderId: "wo-2", revision: 6 }]);
   });
 
-  it("Receipt copy and Nothing was served send their events for the bill on screen", async () => {
+  it("Receipt copy and Close without paying send their events for the bill on screen", async () => {
     const paid = partyBill("wo-1", 1, "0.00", { status: "settled", receiptAvailable: true });
     const presented = partyBill("wo-2", 2, "54.00", { status: "placed", receiptAvailable: true });
     const el = await mountScreen({ bills: [paid, presented], orderId: "wo-1" });
@@ -1562,9 +1537,9 @@ describe("Table and bill actions", () => {
 
     el.orderId = "wo-2";
     await el.updateComplete;
-    const credit = capture(el, "cancel-credit-bill");
-    item(el, "[data-cancel-credit]")!.click();
-    expect(credit).toEqual([{ workingOrderId: "wo-2" }]);
+    const closing = capture(el, "close-without-paying");
+    item(el, '[data-action="close-without-paying"]')!.click();
+    expect(closing).toEqual([{ workingOrderId: "wo-2" }]);
   });
 
   it("Print the bill sends end-meal for the bill on screen", async () => {
@@ -1803,7 +1778,7 @@ describe("Table and bill actions", () => {
       expect(billActionsOf(el).items).toEqual(["Receipt copy", "New bill", "Name this bill"]);
     });
 
-    it("a presented bill keeps Name this bill, Move this bill, Record unpaid departure, Receipt copy, Nothing was served and Reopen bill", async () => {
+    it("a presented bill keeps Name this bill, Move this bill, Receipt copy, Reopen bill and Close without paying", async () => {
       const el = await mountScreen({ bills: [presented] });
 
       expect(billActionsOf(el).items).toEqual([
@@ -1811,9 +1786,8 @@ describe("Table and bill actions", () => {
         "New bill",
         "Move this bill",
         "Name this bill",
-        "Record unpaid departure",
-        "Nothing was served",
         "Reopen bill",
+        "Close without paying",
       ]);
     });
 
@@ -1831,9 +1805,8 @@ describe("Table and bill actions", () => {
         "New bill",
         "Move this bill",
         "Name this bill",
-        "Record unpaid departure",
-        "Nothing was served",
         "Reopen bill",
+        "Close without paying",
       ]);
     });
 
@@ -1882,19 +1855,6 @@ describe("Table and bill actions", () => {
 
       expect(billActionsOf(el).items).toContain("Name this bill");
       expect(item(el, "[data-bill-receipt]")).toBeNull();
-    });
-
-    it("a presented bill with a receipt and payments offers no Nothing was served", async () => {
-      const presented = partyBill("wo-2", 2, "20.00", {
-        status: "placed",
-        total: "54.00",
-        receiptAvailable: true,
-        hasPayments: true,
-      });
-      const el = await mountScreen({ bills: [presented] });
-
-      expect(billActionsOf(el).items).toContain("Name this bill");
-      expect(item(el, "[data-cancel-credit]")).toBeNull();
     });
 
     it("holds the bill-request switch during a party command and Full invoice while busy", async () => {

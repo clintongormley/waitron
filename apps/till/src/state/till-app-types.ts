@@ -25,11 +25,7 @@ import type {
 } from "../screens/till-table-order-screen.js";
 import type { PayRefusal, PayTaken } from "../widgets/bill-pay-dialog.js";
 import type { ShownPayRequest } from "../widgets/bill-pay-confirmation.js";
-import type {
-  CancelCreditDone,
-  CancelCreditMode,
-  CancelCreditRefusal,
-} from "../widgets/cancel-credit-dialog.js";
+import type { CancelCreditDone, CancelCreditRefusal } from "../widgets/cancel-credit-dialog.js";
 import type { SeatedRead } from "../widgets/table-targets.js";
 import type { AgreedTip } from "./agreed-tip.js";
 import type { Confirmation, DialogRefusal, RefundAsk, Submission } from "./bill-payment.js";
@@ -271,15 +267,12 @@ export interface ReopenedPaymentWay {
 
 export interface CancelCrediting {
   id: number;
-  mode: CancelCreditMode;
   paymentWay?: ReopenedPaymentWay;
   partyId: string;
   workingOrderId: string;
   invoiceNumber: string | null;
   /** The legal name of the customer the bill's full invoice names; null on a receipt. */
   customer: string | null;
-  /** The reason last pressed, which an approver's PIN is sent with. */
-  reason: string;
   refusal: CancelCreditRefusal | null;
   busy: boolean;
   done: CancelCreditDone | null;

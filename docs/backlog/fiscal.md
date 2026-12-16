@@ -374,7 +374,7 @@ status and retry, staff handover confirmation, invoice lookup, and reporting. Pa
 omit the venue address when an F1 shows its filed taxpayer domicile; phone/email and the
 F2/absent-domicile controls remain. Refund on an F1 files an R1 (CORRECT-FULL-INVOICE PR 2a), by
 substitution while it leaves the invoice above zero, except in the cases the 2026-11-28 note above lists (A1642 PR 4), and by differences to zero, and a dish's money given back with Cancel and refund goes on that R1 too (PR 2b). Since A1643
-PR 2, **Nothing was served** on a printed F1 files an R1 to zero and **Reopen bill** an R4 to zero,
+PR 2, cancelling a printed F1 nothing was served on (now **Close without paying**) files an R1 to zero and **Reopen bill** an R4 to zero,
 the reopened bill starting as a full invoice for the same customer. Since A1643 PR 3, **Pay for
 items** on a printed F1 reopens it the same way, and the person paid out gets a full invoice for the
 same customer by default, or, chosen on Pay, for another customer or a receipt. (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md): the R1 becomes
@@ -498,8 +498,8 @@ cancellation aside (`cancelsRefusedOriginal`, `setAside` and `setAsideHeldCancel
 (`packages/fiscal-verifactu/src/record-remedy-held.ts`) and the correction remedy's exception for a
 held (`retenido`) cancellation (`packages/fiscal-verifactu/src/record-remedy.ts:185-187`), a remedy
 refused for a voided sale while `release-held-cancellation` is off or while its cancellation is not
-on this box (`record-remedy.ts:188-190`). The till's **Nothing was served** (core's `recordVoid`, from
-`cancelPlacedOrder` in `apps/server/src/working-order-counter.ts`) writes such a cancellation when
+on this box (`record-remedy.ts:188-190`). The till's **Close without paying** (core's `recordVoid`, from
+`cancelBill` in `apps/server/src/close-without-paying-cancel.ts`) writes such a cancellation when
 it cancels a receipt AEAT has not answered and AEAT then refuses that receipt; a receipt whose
 current version AEAT has already refused, with any code, it does not cancel (`fiscal.original_refused`). With `release-held-cancellation`
 off, the cancellation's case and the refused receipt's stay open. The code is kept, not deleted.
@@ -895,6 +895,11 @@ stands at._
     _2026-11-26 (CANCEL-UNSERVED PR 3): the owner chose "Say what was filed" — "The till's message
     is right straight away; your bills rule for the number stays." The cancel answers which record
     it filed (`{ filed }`); the till still reads the credit note's number from the bills._
+    _2026-12-14 (A1986 pull request 2a): the till no longer calls this route; Close without paying
+    (`/api/bills/:id/close-without-paying`) replaces it, and removing the route is its own pull
+    request. `POST /api/parties/:id/unpaid-departure`, which the till no longer calls either, also
+    records unpaid a settled bill that a refund left owing (`leaveSettledUnpaid`,
+    `apps/server/src/settled-departure.ts`, #6076), which Close without paying refuses._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
     unpaid can be cancelled with a credit note at the till.** The waiting list "is drawn only
     inside the held-orders card" (Task 16, in [till.md](till.md#task-16-981-counter-handover-with-b25-b26-b29-b30)), so a till layout without that card offers no Cancel and
@@ -1375,14 +1380,13 @@ corrective file their credit at once, whatever AEAT has answered about the recei
 chain or another's (the owner's answer, D1, and the watcher's D2 of the
 [plan](../superpowers/plans/2026-11-27-a1619-corrections-never-wait-for-aeat.md), retiring the
 watcher's 26 November rule). Since A1619 PR 2 (2026-11-28), Fiscal filing's replacement of such a
-receipt still goes through afterwards, at the receipt's whole amount. **Nothing
-was served**, which cancels the receipt rather than correcting it, still refuses both
+receipt still goes through afterwards, at the receipt's whole amount. **Close without
+paying**, which cancels the receipt rather than correcting it, still refuses both
 (`fiscal.original_refused`, `fiscal.original_unanswered`, `packages/fiscal-verifactu/src/backend.ts`'s
 `recordVoid`).)
 
 _2026-12-10 (A1986, pull requests 1a-i and 1a-ii): the box can close a table's bill whose guests left
-without paying (a Counter order too since pull request 1c), when something on it was served (`/api/bills/:id/close-without-paying`; no till
-screen uses it yet). The owner, 9 December: "If a dish is served then it should be billed". What the
+without paying (a Counter order too since pull request 1c), when something on it was served (`/api/bills/:id/close-without-paying`). The owner, 9 December: "If a dish is served then it should be billed". What the
 served dishes still owe is recorded unpaid; served dishes worth 0.00 with nothing paid settle the
 invoice instead. When the payments cover the served dishes, the close is refused._
 
@@ -1399,7 +1403,7 @@ _**Reopen bill** afterwards leaves off the dishes whose charge came off, started
 their part of any amount given off._
 
 _2026-12-13 (A1986, pull request 1b): with nothing served, the same route's `ending: "cancel"`
-cancels the bill; no till screen uses it yet. With no receipt it files nothing; with one and no
+cancels the bill. With no receipt it files nothing; with one and no
 money held it annuls the receipt, or files a corrective to zero when the receipt names a customer,
 once held money or already has a corrective. Either way, a table with no other bill still open,
 printed or paid gets a new empty one. A printed bill still holding money gets its corrective to
@@ -1409,12 +1413,10 @@ refunded; then it ends as cancelled, filing nothing more. It refuses a payment o
 and not closed again (`bill.reopened`). The Cancellations report gives each dish the reason "Bill
 cancelled" («Cuenta anulada»)._
 
-- _A printed bill with a payment on account and nothing served cannot be closed at all yet: the
+- _A printed bill with a payment on account and nothing served is refused by Close without paying
+  (`bill.payments_received`) until its dishes are marked served; it can then be recorded unpaid: the
   [refund spec](../superpowers/specs/2026-12-08-one-refund-window-design.md)'s §2.5 covers it,
   built as the overpaid-bills plan's PR 3 (watcher, lane C `questions.md`, 12 December 21:11)._
-- _The till's refund window cannot yet give back a tip left alone on a waiting cancelled bill: it
-  answers `bill.not_overpaid` when the bill's overpaid amount is 0.00 and only a tip is held. The
-  refund route itself accepts that tip. Pull request 2a's window must offer it._
 
 _2026-12-13 (A1986, pull request 1c): both endings work on a Counter order, filing what they file
 for a table's bill. A Counter order left unpaid gets an unpaid record with no table, leaves the
@@ -1424,8 +1426,8 @@ with nothing served there, is cancelled with its dishes kept on the bill, filing
 
 - _At the Counter no dish can be marked served, so a pay-later order there can only be cancelled. A
   customer who leaves without paying goes through Pay later, which issues the receipt (the A1988
-  spec §3, answer 4a; watcher, lane C `questions.md`, 13 December 12:34). Pull request 2a and A1988-2
-  word the Counter row so staff do not cancel food that was eaten._
+  spec §3, answer 4a; watcher, lane C `questions.md`, 13 December 12:34). A1988-2 words the
+  Counter row so staff do not cancel food that was eaten._
 - _A pay-later Counter order moved to a table, with no receipt and one dish served there while
   another was not, is still refused (`working_order.not_open`; watcher, lane C `questions.md`,
   13 December 12:34, Q3)._

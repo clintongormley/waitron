@@ -2,6 +2,11 @@ import type { RecipientIdentifierType } from "@waitron/country";
 import type { OptionSnapshot, ReceiptPresentation, ReceiptElement, Dining } from "@waitron/shared";
 import type { StaffMember } from "./device-session-api.js";
 import type { InvoiceIdentity } from "./floor-api.js";
+import type {
+  CloseWithoutPayingRequest,
+  CloseWithoutPayingResult,
+  CloseWithoutPayingView,
+} from "./close-without-paying-types.js";
 import type { InvoiceEvidence } from "./invoice-evidence.js";
 import type { ItemsInvoice } from "./item-payment-types.js";
 import type {
@@ -26,6 +31,7 @@ type ApproverRight =
   | "payment.take"
   | "sale.refund"
   | "sale.rectify"
+  | "sale.void"
   | "node.manage"
   | "order.custom_item";
 /** The party a bill belongs to, at its revision after a void or line edit on the bill; null for a
@@ -460,6 +466,8 @@ export interface BillBalance {
   reissued?: true;
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
+  /** A placed bill that was cancelled and waits for its guests' money to be given back. */
+  cancelled?: true;
   total: string;
   /** The net applied of the received payments; on a settled bill, the total less what it owes,
    * so a refund given back from a tender counts. */
@@ -530,26 +538,6 @@ export interface BillRefundRequest {
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
-}
-/** `POST /api/parties/:id/unpaid-departure`: one bill left unpaid. */
-export interface UnpaidDepartureRequest {
-  billId: string;
-  expectedEdits: BillEditExpected[];
-  expectedPartyRevision: number;
-  reason: string;
-  override?: { personId: string; pin: string };
-  shownInvoice: ShownInvoice;
-}
-/** Each bill the departure left unpaid, with the invoice it owes on. */
-export interface UnpaidDepartureResult {
-  state: "open" | "closed";
-  departures: {
-    id: string;
-    workingOrderId: string;
-    saleId: string;
-    invoiceNumber: string;
-    amount: string;
-  }[];
 }
 /** The till's Pay result, mapped from the bill payment response. */
 export type PayOutcome = (
@@ -774,6 +762,33 @@ export class PaymentsApi extends KitchenApi {
   ): Promise<BillRefundResult> {
     return this.#request(
       `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+      "POST",
+      request,
+      options.signal,
+    );
+  }
+  /** What closing the bill without payment would do, writing nothing →
+   * `GET /api/bills/:id/close-without-paying`. */
+  readCloseWithoutPaying(
+    billId: string,
+    options: ReadOptions = {},
+  ): Promise<CloseWithoutPayingView> {
+    return this.#request(
+      `/api/bills/${billId}/close-without-paying`,
+      "GET",
+      undefined,
+      options.signal,
+    );
+  }
+  /** Closes the bill without payment as the view `shown` described →
+   * `POST /api/bills/:id/close-without-paying`. */
+  closeWithoutPaying(
+    billId: string,
+    request: CloseWithoutPayingRequest,
+    options: ReadOptions = {},
+  ): Promise<CloseWithoutPayingResult> {
+    return this.#request(
+      `/api/bills/${billId}/close-without-paying`,
       "POST",
       request,
       options.signal,

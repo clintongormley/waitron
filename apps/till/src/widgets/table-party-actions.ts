@@ -10,8 +10,7 @@ import { currentLocale, t } from "../i18n/t.js";
 const actionIcons: Partial<Record<StringKey, string>> = {
   "allergy.title": "info",
   "bill.print": "menu-print",
-  "cancel_credit.action": "menu-credit",
-  "departure.record": "menu-unpaid",
+  "close_without_paying.title": "menu-logout",
   "invoice.full": "page",
   "kitchen_note.menu_title": "pencil",
   "signal.bill_requested": "floor-bill",

@@ -1081,6 +1081,7 @@ export class TillTableOrderScreen extends LitElement {
         screen.#adjust("discount", target, () => screen.#topBar.focusMenuOpener()),
       setMenusToDiscount: () => screen.#setMenu.discountsAvailable(screen.#draftStore),
       discountSetMenu: (lineId, name) => screen.#compMenu(lineId, name),
+      removeDraftLines: (store, lines) => void screen.#draftDishes.removeDraftLines(store, lines),
       serveRefused: () => screen.#serveRefused(),
       dispatch: (type, detail) => screen.#dispatch(type, detail),
     });
