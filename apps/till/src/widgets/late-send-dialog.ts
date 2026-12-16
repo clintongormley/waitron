@@ -79,9 +79,20 @@ export class TillLateSendDialog extends LitElement {
       .answers {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      [data-allergy-add]::part(button) {
+        gap: var(--wt-space-1);
+      }
       .summary {
+        margin-block-start: var(--wt-space-2);
         color: var(--wt-color-text-muted);
         overflow-wrap: anywhere;
+      }
+      .summary span {
+        white-space: nowrap;
+      }
+      .summary wt-button {
+        margin-block: calc((1lh - var(--wt-tap-min)) / 2);
+        vertical-align: middle;
       }
       .summary strong {
         color: var(--wt-color-text);
@@ -285,13 +296,16 @@ export class TillLateSendDialog extends LitElement {
       ${
         check.patch?.party?.answer === "allergies"
           ? html`<div class="summary">
-              ${check.patch.party.guests.map(({ who, allergens }) => html`<strong>${who}</strong>: ${allergenList(allergens)} · `)}
-              <wt-button
-                variant="link"
-                @click=${() => {
-                  this.allergyStep = "editing";
-                }}
-                >${t("allergy.change")}</wt-button
+              ${check.patch.party.guests.map(({ who, allergens }, index) => html`${index ? " · " : ""}<strong>${who}</strong>: ${allergenList(allergens)}`)}
+              <span
+                >·
+                <wt-button
+                  variant="link"
+                  @click=${() => {
+                    this.allergyStep = "editing";
+                  }}
+                  >${t("allergy.change")}</wt-button
+                ></span
               >
             </div>`
           : nothing

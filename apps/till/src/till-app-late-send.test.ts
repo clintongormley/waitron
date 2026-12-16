@@ -1841,6 +1841,9 @@ describe("counter pay", () => {
   });
 
   it("saves the assigned guest on a numbered Counter order before opening Pay", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 900);
     const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
     const line = { kind: "submitted", groupIndex: 0, lineIndex: 0 };
     const dish = { name: "Omelette", quantity: "1", allergens: null, extras: [], line };
@@ -1855,6 +1858,16 @@ describe("counter pay", () => {
     const title = sheet.querySelector("h2")!;
     expect.soft(sheet.querySelector<HTMLElement>("[data-confirm]")!.offsetHeight).toBe(52);
     const titleSize = getComputedStyle(title).fontSize;
+    await document.fonts.ready;
+    function addLabelLines() {
+      const label = sheet
+        .querySelector("[data-allergy-add]")!
+        .shadowRoot!.querySelector('[part="label"]')!;
+      const labelLines = document.createRange();
+      labelLines.selectNodeContents(label);
+      return labelLines.getClientRects().length;
+    }
+    expect.soft(addLabelLines()).toBe(1);
     expect(modal.open).toBe(true);
     expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
     sheet.querySelector<HTMLElement>("[data-allergy-add]")!.click();
@@ -1895,6 +1908,12 @@ describe("counter pay", () => {
       sheet.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-allergy-add]")!.selected,
     ).toBe(true);
     expect(sheet.textContent).toContain("May: milk");
+    expect.soft(addLabelLines()).toBe(1);
+    const summary = sheet.querySelector(".summary")!;
+    expect.soft(summary.getBoundingClientRect().height).toBeLessThan(25);
+    expect(
+      summary.querySelector("wt-button")!.getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
     await userEvent.click(page.getByRole("button", { name: t("allergy.change"), exact: true }));
     await flush(el, 3);
     const reopened = sheet.querySelector("till-party-allergy-dialog")!;
