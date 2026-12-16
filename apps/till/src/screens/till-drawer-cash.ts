@@ -105,7 +105,7 @@ export class TillDrawerCash extends LitElement {
         /* The keypad leaves a fixed column. Scale the label and its tick together. */
         wt-choice-tile {
           --wt-font-size-lg: min(var(--label-size), 12cqi);
-          --wt-font-size-xl: min(var(--tick-room), 15cqi);
+          --wt-font-size-xl: min(var(--tick-room), 12.5cqi);
           --wt-font-size-md: min(var(--tick-size), 11cqi);
         }
       }
