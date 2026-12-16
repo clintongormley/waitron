@@ -48,6 +48,7 @@ import { periodsListStyles } from "./periods-list.styles.js";
 import { seasonWeek } from "./season-choice.js";
 import { seasonTints } from "./season-tint.js";
 import { refusalOf } from "./refusal.js";
+import { RetryFocus } from "./retry-focus.js";
 import { t } from "./strings.js";
 import "./period-delete-dialog.js";
 
@@ -200,6 +201,10 @@ export class PeriodsList extends LitElement {
   private detach?: () => void;
   private paintedDetach?: () => void;
 
+  constructor() {
+    super();
+    new RetryFocus(this);
+  }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has("readOnly")) return;
     if (this.readOnly) this.restoreAddress();
