@@ -158,7 +158,8 @@ export interface RecordCorrectionInput {
    * `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
    * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
    * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` requires the exact
-   * completed refund of the named advance payment. */
+   * completed refund of the named advance payment (otherwise `no_advance_refund`).
+   * Its authorizer needs no separate `sale.rectify` permission. */
   authz:
     | AuthzInput
     | { managementSessionId: string }
@@ -204,7 +205,8 @@ export interface RecordCorrectionInput {
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
- * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
+ * recorded against it (including a replacement deduction differing from its advance),
+ * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
  * correction added (`sale.correction_breakdown_invalid`), and with it each that names one names a
@@ -452,6 +454,8 @@ export async function recordCorrection(
     if (line.advanceRole !== "deduction" || line.correctsLineId != null) continue;
     if (!partial || !line.deductsSaleId)
       throw new AppError("sale.correction_breakdown_invalid", {});
+    // A correction by differences cancels the advance's filed figures exactly. Pricing
+    // the remaining gross afresh can move a cent between base and VAT.
     const { sale, corrections } = await readStored(
       tx,
       await correctionTargetFor(tx, line.deductsSaleId as SaleId),

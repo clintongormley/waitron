@@ -198,6 +198,7 @@ export function checkDeductionReversals(
  * the meal together took more base or VAT than the invoice holds there with its advances added
  * back. The invoice's lines here include those earlier corrections added; unless this one closes a
  * reopened bill, so does its split (`withAdded`), and they are no line of an earlier correction.
+ * A replacement deduction must accompany a reversal of the same advance.
  * With `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing
  * from the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
  */
