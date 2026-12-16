@@ -500,7 +500,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16).** Keep the amount
   with the last word on the till, Dashboard, receipts and printed bills. Keep invoice and A4 quantity
   columns and kitchen amounts first. Add the sender to the sent dish’s sheet. Leave the order list unchanged.
-  [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16)
+  [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16) · [Plan](superpowers/plans/2026-12-16-a2086-dish-amount.md)
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
   and no table-shortcut band. Drawn and approved; the plan is in the detail.
