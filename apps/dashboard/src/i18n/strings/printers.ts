@@ -285,7 +285,7 @@ export const catalanPrinters = {
   "printers.join_waiting_title": "Agents d’impressió que demanen d’aparellar-se",
   "printers.join_asked": "Ho va demanar {time}",
   "printers.join_a_few_seconds_ago": "fa uns segons",
-  "printers.join_none": "Cap sol·licitud d’aparellament",
+  "printers.join_none": "Cap sol·licitud d’aparellament.",
   "printers.join_review": "Aparella",
   "printers.join_deny": "Denega",
   "printers.join_previously_denied": "Denegat anteriorment",
