@@ -269,7 +269,10 @@ export class TillDrawerCash extends LitElement {
     if (errors.amount) fields.add("amount");
     if (errors.reason) fields.add("reason");
     const { unchanged } = saveActionState(this.#leave?.scope);
-    const available = !unchanged && !missingKind && !errors.amount && !errors.reason;
+    const available =
+      !unchanged &&
+      !missingKind &&
+      (!this.#feedback.attempted || (!checks.amount && !checks.reason));
     const formattedAmount = formatMoney(amount ?? "0", currentLocale());
     const action =
       !this.draft.kind || amount === null

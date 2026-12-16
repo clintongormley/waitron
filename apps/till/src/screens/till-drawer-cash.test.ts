@@ -274,6 +274,7 @@ it("shows the server's amount refusal under the amount, not as a request failure
   const el = await mountFilled(saveDrawerEntry);
   await userEvent.click(action(el, "save"));
   await expect.poll(() => amountField(el).error).toBe(en["drawer_entry.amount_error"]);
+  expect(action(el, "save").disabled).toBe(false);
   expect(input(el, "amount").getAttribute("aria-invalid")).toBe("true");
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!.error,

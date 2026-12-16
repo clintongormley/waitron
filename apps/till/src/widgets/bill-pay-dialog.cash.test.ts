@@ -2097,8 +2097,8 @@ it.each([
   expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "12");
 });
 
-it("checks a blank contribution on Pay before advancing", async () => {
-  const el = await mount();
+it("checks a blank contribution on Pay before advancing and clears that check on Back", async () => {
+  const el = await mount({ tipsEnabled: true });
   await openAmount(el);
   const pay = find(el, "[data-amount-continue]")!;
   expect(pay).toHaveProperty("disabled", false);
@@ -2109,4 +2109,13 @@ it("checks a blank contribution on Pay before advancing", async () => {
     t("bill_pay.amount_invalid"),
   );
   expect(pay).toHaveProperty("disabled", true);
+  find(el, "[data-amount-pay] wt-top-bar")!.dispatchEvent(
+    new CustomEvent("wt-back", { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  find(el, "[data-quiet-pay-tip]")!.click();
+  await el.updateComplete;
+  const tip = find(el, "[name=cardTip]")!;
+  await userEvent.fill(tip.shadowRoot!.querySelector("input")!, "0.001");
+  expect(tip).toHaveProperty("error", "");
 });

@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
+  measured,
   expectNoA11yViolations,
   focusThroughTurns,
   loadPhoneFont,
@@ -435,6 +436,7 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
   const tip = field(el, "cardTip")!;
   expect.soft(tip.nextElementSibling?.localName).toBe("till-numeric-pad");
   const keyTop = () => tip.nextElementSibling!.getBoundingClientRect().top;
+  await measured();
   const before = keyTop();
   expect(tip.error).toBe("");
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(false);
@@ -445,9 +447,10 @@ it("puts the keypad under a newly opened tip and explains an invalid tip on Pay"
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
   expect(button(el, "[data-quiet-pay-tip]").disabled).toBe(true);
   expect(button(el, "[data-clear-card-tip]").disabled).toBe(false);
-  await new Promise(requestAnimationFrame);
+  await measured();
   expect.soft(keyTop()).toBe(before);
   await type(el, "cardTip", "2");
+  await measured();
   expect(keyTop()).toBe(before);
 });
 
@@ -5408,4 +5411,22 @@ it("keeps Other card machine closed for a contribution while the balance is unkn
   const el = await mount({ quiet: true, way: "contribution", amount: "20", balance: null });
   await type(el, "amount", "0");
   expect(button(el, "[data-quiet-pay-manual]").disabled).toBe(true);
+});
+
+it("a cash-only till checks the contribution before opening Cash", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "contribution",
+    amount: "20",
+    takesCash: true,
+    takesManualCard: false,
+    takesReaderCard: false,
+    cardReader: "none",
+  });
+  await type(el, "amount", "0");
+  const cash = button(el, "[data-quiet-pay-cash]");
+  expect(cash.disabled).toBe(false);
+  await userEvent.click(cash.shadowRoot!.querySelector("button")!);
+  expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+  expect(cash.disabled).toBe(true);
 });

@@ -176,10 +176,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) panelInset = 0;
 
   @property({ attribute: false }) balance: BillBalance | null = null;
-  /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
   @property({ attribute: false }) lines: PayLine[] = [];
-  /** The way the dialog opens on; unset, Whole bill. */
   @property() way?: PayWay;
   @property() amount = "";
   /** What the last `bill-pay-preview` asked; with {@link preview}, the dialog asks for
@@ -331,7 +329,6 @@ export class TillBillPayDialog extends LitElement {
     PayHistory,
     "enterPayChild" | "backFromPayChild" | "retirePayChild"
   >;
-  /** Back from Split equally shows the ways, the share still chosen. */
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
@@ -1342,6 +1339,7 @@ export class TillBillPayDialog extends LitElement {
     if (!this.quietTip) checks.delete("cardTip");
     const checkEntry =
       !this.#feedback.attempted && this.#owing() && (checks.has("amount") || checks.has("cardTip"));
+    const checkCash = checkEntry && checks.has("amount");
     const own = this.#feedback.visible(checks);
     const errors = this.#messages.fieldErrors(own);
     const manual = this.#canKeyCard;
@@ -1501,8 +1499,9 @@ export class TillBillPayDialog extends LitElement {
           ? undefined
           : {
               primary: !card && !this.takesManualCard,
-              disabled: cashChecked == null,
-              run: () => this.#quietMethod("cash"),
+              disabled: !checkCash && cashChecked == null,
+              run: () =>
+                checkCash ? this.#feedback.refuse(this.renderRoot) : this.#quietMethod("cash"),
             },
         manual: !manual
           ? undefined
@@ -1836,6 +1835,7 @@ export class TillBillPayDialog extends LitElement {
       return;
     }
     if (phase === "amount" || phase === "amount-review") {
+      this.#feedback.attempted = false;
       this.quietTip = false;
       if (phase === "amount-review") {
         this.amountStep = "amount";
