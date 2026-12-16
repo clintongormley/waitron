@@ -14,6 +14,7 @@ import {
   pageAt,
   resetPage,
   tokenColour,
+  tokenLength,
 } from "../widgets/test-helpers.js";
 import "../till-app.js";
 import {
@@ -22,6 +23,7 @@ import {
   expectAmountInView,
   expectBigCentredAmount,
   expectOneKeypadColumn,
+  expectRoomUnderKeys,
   shownAmount,
 } from "../../test/amount-screen.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
@@ -1070,6 +1072,41 @@ it.each(
     }
   },
 );
+
+it.each([
+  [667, 375, true],
+  [568, 320, false],
+])(
+  "at %i × %i, scrolled to its end, leaves room between the last keypad row and the foot on step 2",
+  async (width, height, figure) => {
+    try {
+      await pageAt(width, height);
+      setLocale("en-GB");
+      await expectRoomUnderKeys(await mountStepTwo(), { figure });
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it("leaves For the bank the gap Cash leaves above Why, under the last close's line and under a cleared amount", async () => {
+  try {
+    await pageAt(390, 844);
+    setLocale("en-GB");
+    const el = await mountStepTwo();
+    const { entry, field } = await amountScreen(el);
+    const gap = tokenLength(el.shadowRoot!, "--wt-space-3");
+    const above = (part: Element) =>
+      entry.querySelector("wt-card")!.getBoundingClientRect().top -
+      part.getBoundingClientRect().bottom;
+    expect(above(entry.querySelector(".left-hint")!)).toBeCloseTo(gap);
+    await userEvent.keyboard("{Backspace}");
+    await vi.waitFor(() => expect(entry.querySelector(".left-hint")).toBeNull());
+    expect(above(field)).toBeCloseTo(gap);
+  } finally {
+    await resetPage();
+  }
+});
 
 it("on a phone on its side keeps the result in one column when cash moved after the count and only a recount is left", async () => {
   try {

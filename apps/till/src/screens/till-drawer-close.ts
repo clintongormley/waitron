@@ -149,6 +149,11 @@ export class TillDrawerClose extends LitElement {
         gap: var(--wt-space-3);
       }
 
+      /* Lines up with the gap between the screen's other parts. */
+      .amount-entry wt-card {
+        margin-block-start: calc(var(--wt-space-3) - var(--wt-space-2));
+      }
+
       ${centeredAmountColumnStyles(":is(.count, .left)", ".amount-entry")}
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {

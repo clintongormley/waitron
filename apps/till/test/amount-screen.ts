@@ -104,6 +104,21 @@ export async function expectAmountInView(
   expect(Math.max(...boxes.map((box) => box.bottom))).toBeLessThanOrEqual(footTop + 0.5);
 }
 
+/** On a phone on its side whose content is taller than its room: scrolled to the end, the last keypad
+ * row stops `space-2` above the foot, and with `figure` the amount is in view with all twelve keys. */
+export async function expectRoomUnderKeys(el: HTMLElement, { figure }: { figure: boolean }) {
+  const { typed, keys, top, footTop } = await amountScreen(el);
+  const screen = el.shadowRoot!.querySelector("wt-full-screen-panel")!;
+  const body = screen.shadowRoot!.querySelector('[part~="body"]')!;
+  expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+  body.scrollTop = body.scrollHeight;
+  const boxes = keys.map((key) => key.getBoundingClientRect());
+  expect(footTop - Math.max(...boxes.map((box) => box.bottom))).toBeGreaterThanOrEqual(7.5);
+  if (!figure) return;
+  expect(typed.getBoundingClientRect().top).toBeGreaterThanOrEqual(top - 0.5);
+  expect(Math.min(...boxes.map((box) => box.top))).toBeGreaterThanOrEqual(top - 0.5);
+}
+
 /** No choice tile breaks inside a word, or between an amount and its sign. */
 export function expectNoBrokenTileWords(el: HTMLElement) {
   const tiles = [...el.shadowRoot!.querySelectorAll("wt-choice-tile")];

@@ -6,6 +6,7 @@ import {
   expectBigCentredAmount,
   expectNoBrokenTileWords,
   expectOneKeypadColumn,
+  expectRoomUnderKeys,
   shownAmount,
 } from "../../test/amount-screen.js";
 import type { TillWaiterFloat } from "./till-waiter-float.js";
@@ -700,3 +701,35 @@ it.each([1024, 700, 390])(
     }
   },
 );
+
+it.each([
+  [667, 375, true],
+  [568, 320, false],
+])(
+  "at %i × %i, scrolled to its end, leaves room between the last keypad row and the foot",
+  async (width, height, figure) => {
+    try {
+      await pageAt(width, height);
+      setLocale("en-GB");
+      await expectRoomUnderKeys(await mountTyping("withdraw"), { figure });
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it("on a counter screen wraps the settlement's note into even lines", async () => {
+  try {
+    await pageAt(1024, 768);
+    setLocale("en-GB");
+    const el = await mountTyping("settle");
+    const words = document.createRange();
+    words.selectNodeContents(el.shadowRoot!.querySelector(".note")!);
+    const lines = [...words.getClientRects()].filter((line) => line.width > 0);
+    expect(lines.length).toBeGreaterThan(1);
+    const widths = lines.map((line) => line.width);
+    expect(Math.min(...widths)).toBeGreaterThan(Math.max(...widths) / 2);
+  } finally {
+    await resetPage();
+  }
+});

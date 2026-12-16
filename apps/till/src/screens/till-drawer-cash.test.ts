@@ -6,6 +6,7 @@ import {
   expectBigCentredAmount,
   expectNoBrokenTileWords,
   expectOneKeypadColumn,
+  expectRoomUnderKeys,
   shownAmount,
 } from "../../test/amount-screen.js";
 import { deferred } from "../../test/clock-app.js";
@@ -476,6 +477,26 @@ it.each(
       await userEvent.keyboard("2412.30");
       await expectAmountInView(el, shown, { allKeys: width >= 740 });
       expectNoBrokenTileWords(el);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it.each([
+  [667, 375, true],
+  [568, 320, false],
+])(
+  "at %i × %i, scrolled to its end, leaves room between the last keypad row and the foot",
+  async (width, height, figure) => {
+    try {
+      await pageAt(width, height);
+      setLocale("en-GB");
+      const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+        "till-drawer-cash",
+        { api: { saveDrawerEntry: vi.fn() }, printerId: "bar", opensDrawer: true },
+      );
+      await expectRoomUnderKeys(el, { figure });
     } finally {
       await resetPage();
     }

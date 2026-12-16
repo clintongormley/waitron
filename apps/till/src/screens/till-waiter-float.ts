@@ -95,6 +95,9 @@ export class TillWaiterFloat extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         font-size: var(--wt-font-size-md);
       }
+      .typing .note {
+        text-wrap: balance;
+      }
       small {
         display: block;
         color: var(--wt-color-text-muted);

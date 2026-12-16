@@ -252,7 +252,7 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
       :has(> ${outer}) {
         inline-size: 100%;
         max-inline-size: none;
-        padding: 0;
+        padding: 0 0 var(--wt-space-2);
       }
 
       /* The centred figure is larger than the typed field the shared column was sized for. On the
