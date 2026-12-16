@@ -1577,7 +1577,10 @@ export class DevicesScreen extends LitElement {
   }
 
   #deviceActions(device: DeviceRow): TemplateResult {
-    return html`<dashboard-row-actions .label=${`${t("devices.actions")}: ${device.label}`}>
+    return html`<dashboard-row-actions
+      align="end"
+      .label=${`${t("devices.actions")}: ${device.label}`}
+    >
       ${itemEditLink({
         test: `edit-device-${device.id}`,
         href: devicesAddress(this.profileFilterId, device.id),

@@ -24,9 +24,6 @@ browser's data, pair it as a new device.
 
 ## What a device's profile decides {#device-profile}
 
-To edit a device in a new tab, Ctrl-click its row or **Edit…** in the **⋮** menu
-(Cmd-click on a Mac).
-
 Choose a profile for the work you want the device to do. It decides which screens it offers,
 whether staff sign in, and which printers, cash drawer and card reader you can choose in **Edit**.
 A till can use a ticked profile under **Profiles staff can switch to** when the person
@@ -34,3 +31,6 @@ signed in may use that profile.
 
 If a till stands at a prep station, see
 [Prep station](kitchen-service.md#device-station).
+
+To edit a device in a new tab, Ctrl-click its row or **Edit…** in the **⋮** menu
+(Cmd-click on a Mac).

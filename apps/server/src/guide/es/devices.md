@@ -26,9 +26,6 @@ como dispositivo nuevo.
 
 ## Qué decide el perfil de un dispositivo {#device-profile}
 
-Para editar un dispositivo en otra pestaña, haz Ctrl-clic en su fila o en **Editar…**
-del menú **⋮** (Cmd-clic en Mac).
-
 Elige un perfil según el trabajo que harás con el dispositivo. El perfil decide qué pantallas
 ofrece, si el personal inicia sesión y qué impresoras, cajón portamonedas y lector de tarjetas
 puedes elegir al editarlo. Quien haya iniciado sesión en una caja puede cambiarla a un perfil
@@ -36,3 +33,6 @@ marcado en **Perfiles a los que el personal puede cambiar**, si tiene permiso pa
 
 Si una caja está en una estación de preparación, consulta
 [Estación de preparación](kitchen-service.md#device-station).
+
+Para editar un dispositivo en otra pestaña, haz Ctrl-clic en su fila o en **Editar…**
+del menú **⋮** (Cmd-clic en Mac).
