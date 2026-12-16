@@ -1985,7 +1985,7 @@ describe("a floor read started before the metadata re-read and answering after i
     },
   );
 
-  it("leaves a handheld's bar on the re-read's newer list after a left table's save", async () => {
+  it("keeps the newer draft owner after a late floor response", async () => {
     const viewport = { width: innerWidth, height: innerHeight };
     onTestFinished(() => page.viewport(viewport.width, viewport.height));
     await page.viewport(1280, 900);
@@ -2005,10 +2005,9 @@ describe("a floor read started before the metadata re-read and answering after i
       undefined,
       true,
     );
-    const sevenOnBar = () =>
-      el
-        .shadowRoot!.querySelector("till-shell")!
-        .barTables.some(({ tableId, unsent }) => tableId === "t7" && unsent);
+    const draftOwner = () =>
+      (floor(el) ?? tableOrder(el))!.tables.find((each) => each.id === "t7")?.party?.unsentDrafts[0]
+        ?.ownerId;
     await openTable(el, "t7");
     await addDish(el);
     await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DELAY_MS + 50));
@@ -2016,7 +2015,7 @@ describe("a floor read started before the metadata re-read and answering after i
     getTablesState.mockResolvedValue(anasOn7);
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
-    expect(sevenOnBar()).toBe(true);
+    expect(draftOwner()).toBe("p1");
 
     let answerOlder!: (tables: typeof anasOn7) => void;
     getTablesState
@@ -2035,7 +2034,7 @@ describe("a floor read started before the metadata re-read and answering after i
 
     answerOlder(anasOn7);
     await flush(el, 6);
-    expect(sevenOnBar()).toBe(false);
+    expect(draftOwner()).toBe("p2");
   });
 });
 
