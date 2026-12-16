@@ -1963,11 +1963,12 @@ export class DevicesScreen extends LitElement {
           () => this.#readChoices(request, epoch),
           t("devices.numbers_load_failed"),
         );
-      return this.pairError === null ? this.#numberRead.render() : html``;
+      if (this.pairError !== null) return html``;
     }
     return renderPairNumbers(
       request.label,
       this.choices,
+      this.#numberRead.view,
       this.checking || sameAsk(this.denying, request),
       (number) => void this.#checkNumber(number),
     );

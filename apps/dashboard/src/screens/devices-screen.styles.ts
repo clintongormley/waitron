@@ -85,8 +85,11 @@ export const devicesScreenStyles = css`
     justify-content: center;
     gap: var(--wt-space-4);
   }
-  .choices wt-button {
+  .choices > * {
     flex: 0 1 calc(var(--wt-space-5) * 5);
+  }
+  .choices wt-placeholder {
+    block-size: calc(var(--wt-space-5) * 4);
   }
   .choices wt-button::part(button) {
     min-height: calc(var(--wt-space-5) * 4);

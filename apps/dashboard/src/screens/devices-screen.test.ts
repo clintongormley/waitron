@@ -4853,6 +4853,91 @@ describe("add a device", () => {
     expect(q(el, "[data-test=pair-name]")).toBeNull();
   });
 
+  it.each([
+    [390, "en-GB"],
+    [1280, "en-GB"],
+    [390, "es-ES"],
+    [1280, "es-ES"],
+  ])(
+    "shows the prompt over three button shapes, in a window one size until its numbers, at %i px in %s",
+    async (width, locale) => {
+      const before = currentLocale();
+      const { innerWidth, innerHeight } = window;
+      setLocale(locale);
+      await page.viewport(width, 800);
+      onTestFinished(async () => {
+        vi.useRealTimers();
+        setLocale(before);
+        await page.viewport(innerWidth, innerHeight);
+      });
+      let answer!: (result: { choices: string[] }) => void;
+      const el = await openAdd(
+        stubApi({ joinChallenge: () => new Promise((resolve) => (answer = resolve)) }),
+      );
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const drawn = async () => {
+        await frame();
+        await el.updateComplete;
+        await frame();
+      };
+      const shapes = () => [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=pair-modal] wt-placeholder"),
+      ];
+      const shapesSeen = () =>
+        shapes().filter((shape) => shape.checkVisibility({ visibilityProperty: true }));
+      const measure = () => {
+        const box = q(el, "[data-test=pair-modal]")!
+          .shadowRoot!.querySelector("dialog")!
+          .getBoundingClientRect();
+        expect(text(el, "#pair-prompt")).toBe(fill("devices.join_match_prompt", { name: "Bar 1" }));
+        const prompt = q(el, "#pair-prompt")!.getBoundingClientRect();
+        return { width: box.width, height: box.height, promptTop: prompt.top - box.top };
+      };
+
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      d(el, "[data-test=pair-r1]")!.click();
+      await drawn();
+      expect(shapesSeen()).toHaveLength(0);
+      const quiet = measure();
+
+      vi.advanceTimersByTime(300);
+      await drawn();
+      expect(shapesSeen()).toHaveLength(3);
+      expect(q(el, "[data-test=pair-modal] .read-list-shapes")).toBeNull();
+      const loading = measure();
+      const shapeBoxes = shapes().map((shape) => shape.getBoundingClientRect());
+
+      vi.advanceTimersByTime(4_700);
+      await drawn();
+      const notice = q(el, "[data-test=pair-modal] [data-stage=waiting]")!.getBoundingClientRect();
+      for (const shape of shapeBoxes) {
+        expect(notice.top).toBeLessThanOrEqual(shape.top);
+        expect(notice.bottom).toBeGreaterThanOrEqual(shape.bottom);
+      }
+      // The notice's corners are rounder than the shapes', which would show behind them.
+      expect(shapesSeen()).toHaveLength(0);
+      const waiting = measure();
+
+      vi.useRealTimers();
+      answer({ choices: CHOICES });
+      await vi.waitFor(() => expect(q(el, "[data-choice]")).not.toBeNull());
+      await flush(el);
+      expect(shapes()).toHaveLength(0);
+      const loaded = measure();
+      for (const stage of [quiet, loading, waiting])
+        for (const side of ["width", "height", "promptTop"] as const)
+          expect(Math.abs(stage[side] - loaded[side]), side).toBeLessThanOrEqual(1);
+      const buttons = [...el.shadowRoot!.querySelectorAll("[data-choice]")].map((button) =>
+        button.getBoundingClientRect(),
+      );
+      expect(buttons).toHaveLength(3);
+      shapeBoxes.forEach((shape, index) => {
+        for (const side of ["left", "top", "width", "height"] as const)
+          expect(Math.abs(shape[side] - buttons[index]![side]), side).toBeLessThanOrEqual(1);
+      });
+    },
+  );
+
   it("a right number moves to settings with the name filled in", async () => {
     const api = stubApi();
     const el = await openAdd(api);

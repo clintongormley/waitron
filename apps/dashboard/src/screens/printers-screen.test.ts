@@ -3605,6 +3605,15 @@ describe("printers-screen", () => {
       expect(
         text(el, "[data-test=join-numbers-loading] [data-stage=waiting] [role=status]"),
       ).not.toBe("");
+      const notice = q(
+        el,
+        "[data-test=join-numbers-loading] [data-stage=waiting]",
+      )!.getBoundingClientRect();
+      for (const shape of shapeBoxes) {
+        expect(notice.top).toBeLessThanOrEqual(shape.top);
+        expect(notice.bottom).toBeGreaterThanOrEqual(shape.bottom);
+      }
+      expect(numberShapesSeen(el)).toBe(0);
       const waiting = measure();
 
       vi.useRealTimers();
@@ -3627,6 +3636,115 @@ describe("printers-screen", () => {
       });
     },
   );
+
+  describe.each([390, 1280])("the join window at %i px", (width) => {
+    const gone = { code: "join_request.not_found" };
+    const internal = { code: "server.internal" };
+    const down = { code: "connection.failed" };
+    const refusalShown = async (el: PrintersScreen) =>
+      expect(await bottomOf(el, footerOf("join-dialog"))).not.toBe("");
+
+    it.each<[string, Partial<DashboardApi>, (el: PrintersScreen) => void | Promise<void>]>([
+      [
+        "its numbers load",
+        { joinChallenge: () => new Promise(() => {}) },
+        (el) => expect(numberShapesSeen(el)).toBe(3),
+      ],
+      [
+        "its numbers show",
+        {},
+        (el) => expect(el.shadowRoot!.querySelectorAll("[data-choice]")).toHaveLength(3),
+      ],
+      [
+        "the box cannot be reached",
+        { joinChallenge: vi.fn().mockRejectedValue(down) },
+        (el) => expect(q(el, "[data-test=join-dialog] [data-stage=unreachable]")).not.toBeNull(),
+      ],
+      [
+        "the numbers cannot be loaded",
+        { joinChallenge: vi.fn().mockRejectedValue(internal) },
+        (el) => expect(q(el, "[data-test=join-dialog] [data-stage=failed]")).not.toBeNull(),
+      ],
+      ["the numbers are refused", { joinChallenge: vi.fn().mockRejectedValue(gone) }, refusalShown],
+      [
+        "the tapped number is refused",
+        { acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue(internal) },
+        async (el) => {
+          q(el, `[data-choice="${REAL_NUMBER}"]`)?.click();
+          await refusalShown(el);
+        },
+      ],
+    ])("is as wide as Devices' and fits its content when %s", async (_state, over, shown) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 800);
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+        api: stubApi(over),
+      });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      q(el, "[data-test=join-review-j1]")!.click();
+      await vi.waitFor(() => shown(el));
+
+      // devices-screen.test.ts pins Devices' number step to this size.
+      const standard = document.createElement("wt-modal");
+      standard.size = "standard";
+      standard.open = true;
+      host.append(standard);
+      await standard.updateComplete;
+      const bounds = (modal: HTMLElement) =>
+        modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      const join = bounds(q(el, "[data-test=join-dialog]")!);
+      expect(join.width).toBeGreaterThan(300);
+      expect(join.width).toBeCloseTo(bounds(standard).width, 0);
+      expect(join.height).toBeLessThan(400);
+    });
+  });
+
+  it("gives the join window's Cancel the outline Add an agent's Close has, in line with the title", async () => {
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+
+    const button = (test: string) =>
+      q(el, `[data-test=${test}]`)!.shadowRoot!.querySelector("button")!;
+    const outline = (test: string) => {
+      const { borderTopColor, borderTopStyle, borderTopWidth } = getComputedStyle(button(test));
+      return { borderTopColor, borderTopStyle, borderTopWidth };
+    };
+    expect(outline("join-cancel")).toEqual(outline("cancel-new-agent"));
+    expect(text(el, "[data-test=join-cancel]")).toBe(t("action.cancel", "es-ES"));
+    expect(
+      q(el, "[data-test=join-dialog]")!.querySelectorAll("wt-form-actions > wt-button"),
+    ).toHaveLength(1);
+    const label = q(el, "[data-test=join-dialog-label]")!.getBoundingClientRect();
+    expect(button("join-cancel").getBoundingClientRect().left).toBeCloseTo(label.left, 0);
+  });
+
+  it("closes only the join window on Escape and puts focus back on the request's Pair", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    await userEvent.click(q(el, "[data-test=join-review-j1]")!);
+    await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
+
+    await userEvent.keyboard("{Escape}");
+
+    await vi.waitFor(() => expect(q(el, "[data-test=join-dialog]")).toBeNull());
+    expect(q(el, "[data-test=new-agent-modal]")).not.toBeNull();
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=join-review-j1]")),
+    );
+  });
 
   it("draws the numbers' failed read as the panel in the join window, and Try again reads them", async () => {
     const api = stubApi({

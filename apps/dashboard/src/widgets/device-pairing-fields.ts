@@ -1,5 +1,9 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
+import type { FirstReadView } from "@waitron/ui/src/first-read.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { pairedHeadingStyles, pairedHeadingTick } from "@waitron/ui/src/paired-heading.js";
 import { conjunctionList } from "@waitron/shared/src/list.js";
 import type { DeviceProfile, FormFactor, RoleEquipment } from "../api/devices-api.js";
@@ -9,13 +13,29 @@ import { leftToBrowser } from "../navigation.js";
 import { renderGroupError } from "./device-profile-switch-group.js";
 import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 
+/** The window a person taps a pairing number in. The screen sizes `.choices wt-placeholder` as its
+ * own number buttons. */
+export const pairNumberStyles = css`
+  .pairing-dialog::part(dialog) {
+    height: fit-content;
+  }
+  /* The waiting notice takes the shapes' cell, so it adds no height. */
+  .numbers-loading {
+    display: grid;
+  }
+  .numbers-loading > * {
+    grid-area: 1 / 1;
+  }
+  .numbers-loading > [data-unseen] {
+    visibility: hidden;
+  }
+`;
+
 export const devicePairingStyles = [
   radioChoiceStyles,
   pairedHeadingStyles,
+  pairNumberStyles,
   css`
-    .pairing-dialog::part(dialog) {
-      height: fit-content;
-    }
     .pairing-underlay::part(dialog) {
       opacity: 0;
       --wt-dialog-scrim: transparent;
@@ -92,28 +112,45 @@ export const devicePairingStyles = [
   `,
 ];
 
+/** The shapes keep the numbers' space from the start, so the window does not change size. */
+export function renderPairNumbersLoading(view: FirstReadView): TemplateResult {
+  return html`<div class="numbers-loading" data-test="join-numbers-loading">
+    <div class="choices" ?data-unseen=${view !== "placeholder"}>
+      <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
+      ><wt-placeholder></wt-placeholder>
+    </div>
+    ${firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)}
+  </div>`;
+}
+
+/** While `numbers` is null, the prompt stands over the loading shapes `view` asks for. */
 export function renderPairNumbers(
   name: string,
-  numbers: readonly string[],
+  numbers: readonly string[] | null,
+  view: FirstReadView,
   disabled: boolean,
   choose: (number: string) => void,
 ): TemplateResult {
   return html`<p id="pair-prompt">${fill("devices.join_match_prompt", { name })}</p>
-    <div class="choices" role="group" aria-labelledby="pair-prompt">
-      ${numbers.map(
-        // Large, so the number can be matched against a device across the room.
-        (number) =>
-          html`<wt-button
-            variant="secondary"
-            size="lg"
-            data-choice=${number}
-            ?disabled=${disabled}
-            aria-label=${t("devices.join_choice_label").replace("{number}", number)}
-            @click=${() => choose(number)}
-            >${number}</wt-button
-          >`,
-      )}
-    </div>`;
+    ${
+      numbers === null
+        ? renderPairNumbersLoading(view)
+        : html`<div class="choices" role="group" aria-labelledby="pair-prompt">
+            ${numbers.map(
+              // Large, so the number can be matched against a device across the room.
+              (number) =>
+                html`<wt-button
+                  variant="secondary"
+                  size="lg"
+                  data-choice=${number}
+                  ?disabled=${disabled}
+                  aria-label=${t("devices.join_choice_label").replace("{number}", number)}
+                  @click=${() => choose(number)}
+                  >${number}</wt-button
+                >`,
+            )}
+          </div>`
+    }`;
 }
 
 export function renderPairMatch(number: string | undefined) {

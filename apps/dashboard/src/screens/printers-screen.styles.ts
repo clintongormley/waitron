@@ -145,19 +145,8 @@ export const printersScreenStyles = css`
     gap: var(--wt-space-3);
     flex-wrap: wrap;
   }
-  /* The waiting notice shares the shapes' cell, so it covers them and adds no height. */
-  .numbers-loading {
-    display: grid;
-    align-items: center;
-  }
-  .numbers-loading > * {
-    grid-area: 1 / 1;
-  }
-  .numbers-loading > [data-quiet] {
-    visibility: hidden;
-  }
   /* The size of a two-digit large button. */
-  .numbers-loading wt-placeholder {
+  .choices wt-placeholder {
     box-sizing: border-box;
     inline-size: calc(2ch + 2 * var(--wt-space-5) + 2px);
     block-size: max(calc(var(--wt-tap-min) * 1.4), calc(1lh + 2 * var(--wt-space-3) + 2px));

@@ -1369,10 +1369,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   loading shapes and empty sentence. The print job preview and the Demo printer use the panel, shapes
   and empty sentence; the window of numbers when adding a print agent uses the panel and shapes; the
   printer window and the list of print agents asking to pair use the shapes and empty sentence.
-  While its numbers load, the print agent's window keeps its size with three button shapes, and the
-  Devices pairing window shows the list shapes. Devices' other reads, a
-  device profile's printers and the Printers page's own lists still show a failed read as a red line
-  and need the shared failed-load panel, and the sign-in's session check keeps its own Read again.
+  Devices' other reads, a device profile's printers and the Printers page's own lists still show a
+  failed read as a red line and need the shared failed-load panel, and the sign-in's session check keeps its own Read again.
   After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
   again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
   wherever Try again's handler returns the read. Retries that only send an event still drop focus to

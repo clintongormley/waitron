@@ -30,7 +30,6 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
-import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -105,6 +104,7 @@ import {
   pairingRequestCard,
   pairingRequestStyles,
 } from "../widgets/pairing-request-card.js";
+import { pairNumberStyles, renderPairNumbersLoading } from "../widgets/device-pairing-fields.js";
 import {
   equipmentLabelItems,
   equipmentLabelWindow,
@@ -162,8 +162,6 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { printersScreenStyles } from "./printers-screen.styles.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 import { pageSize, printerDetailsStyles, renderPrinterDetails } from "./printer-details-view.js";
@@ -307,6 +305,7 @@ export class PrintersScreen extends LitElement {
     pageTitleStyles,
     holdNoticeStyles,
     pairingRequestStyles,
+    pairNumberStyles,
     settingsCardStyles,
     printerDetailsStyles,
     printerEditStyles,
@@ -2421,18 +2420,6 @@ export class PrintersScreen extends LitElement {
     });
   }
 
-  /** The row keeps the numbers' space from the start, so the window does not change size. */
-  #renderNumbersLoading(): TemplateResult {
-    const view = this.#numbersRead.view;
-    return html`<div class="numbers-loading" data-test="join-numbers-loading">
-      <div class="choices" ?data-quiet=${view === "quiet"}>
-        <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
-        ><wt-placeholder></wt-placeholder>
-      </div>
-      ${firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)}
-    </div>`;
-  }
-
   #renderNumbers(request: JoinRequestRow, choices: string[]): TemplateResult {
     return html`<div class="choices" role="group" aria-labelledby="join-match-prompt">
       ${choices.map(
@@ -2459,7 +2446,9 @@ export class PrintersScreen extends LitElement {
     const request = this.openRequest;
     if (request === null) return nothing;
     const choices = this.challenges[request.id];
-    return html`<wt-dialog
+    return html`<wt-modal
+      class="pairing-dialog"
+      size="standard"
       data-test="join-dialog"
       heading=${t("printers.join_dialog_title")}
       .open=${true}
@@ -2476,18 +2465,14 @@ export class PrintersScreen extends LitElement {
           : choices === undefined && this.joinError !== null
             ? nothing
             : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
-                ${choices === undefined ? this.#renderNumbersLoading() : this.#renderNumbers(request, choices)}`
+                ${choices === undefined ? renderPairNumbersLoading(this.#numbersRead.view) : this.#renderNumbers(request, choices)}`
       }
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.joinError))}
-        ><wt-button
-          slot="cancel"
-          variant="ghost"
-          data-test="join-cancel"
-          @click=${this.#closeRequest}
+        ><wt-button slot="cancel" data-test="join-cancel" @click=${this.#closeRequest}
           >${t("action.cancel")}</wt-button
         ></wt-form-actions
       >
-    </wt-dialog>`;
+    </wt-modal>`;
   }
 
   #agentColumnLocale = "";
