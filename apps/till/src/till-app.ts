@@ -8965,7 +8965,11 @@ export class TillApp extends LitElement {
         .notice=${this.kitchenScreenNotice}
       ></till-kitchen-screen-notice>`;
     const header = this.deviceMode
-      ? { loadLocales: this.#loadLocales, canChooseDevice: this.#canChooseKitchenDevice() }
+      ? {
+          loadLocales: this.#loadLocales,
+          canChooseDevice: this.#canChooseKitchenDevice(),
+          account: { api: this.api, clockingAvailable: this.#clockingAvailable },
+        }
       : undefined;
     const monitor = this.initialDevicePassMonitor !== undefined;
     const passBoard = this.initialDevicePassMonitor ?? this.initialDevicePass;

@@ -109,6 +109,7 @@ export class TillLockScreen extends LitElement {
 
   /** The HTTP face of the till. Set before the element connects (its lifecycle fetches the roster). */
   @property({ attribute: false }) api!: TillApi;
+  @property({ attribute: false }) closeKitchenVisit?: () => void;
 
   /** What a sign-in waits for before it asks the server for a session; it never rejects. */
   @property({ attribute: false }) untilSignedOut: () => Promise<void> | undefined = () => undefined;
@@ -192,6 +193,7 @@ export class TillLockScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.closeKitchenVisit) return void this.#findYourself();
     if (!this.live?.up) this.#initialStaffRead = this.#loadStaff();
     if (this.hasUpdated) this.#watchKitchenRead();
   }
@@ -347,6 +349,7 @@ export class TillLockScreen extends LitElement {
 
   async #closeVisitPicker(): Promise<void> {
     this.#cancelVisitRead?.();
+    if (this.closeKitchenVisit) return this.closeKitchenVisit();
     this.finding = false;
     this.visitSearch = "";
     await this.updateComplete;
@@ -526,6 +529,7 @@ export class TillLockScreen extends LitElement {
     if (this.visit)
       return html`<till-account-visit
         class="visit-edge"
+        .kitchen=${!!this.closeKitchenVisit}
         .person=${this.visit}
         .api=${this.#visitApi!}
         .clockingAvailable=${this.clockingAvailable}
@@ -547,6 +551,8 @@ export class TillLockScreen extends LitElement {
         back: () => void this.#closeVisitPicker(),
         retry: () => this.#findYourself(),
       });
+    if (this.closeKitchenVisit && this.selected)
+      return html`<div class="screen pin-screen">${this.#renderPin(this.selected)}</div>`;
     const pinScreen = this.selected !== undefined && !this.#kitchen();
     const noBox = this.#noBoxCausedFailure()
       ? serverConnectionNotice(true, undefined, {
@@ -817,7 +823,7 @@ export class TillLockScreen extends LitElement {
           .disabled=${this.finding && this.signingIn}
           @click=${() => this.#cancel()}
         >
-          ${t("login.not_person").replace("{name}", () => person.displayName)}
+          ${this.closeKitchenVisit ? t("action.cancel") : t("login.not_person").replace("{name}", () => person.displayName)}
         </wt-button>
         <wt-button
           class="submit"
@@ -828,7 +834,7 @@ export class TillLockScreen extends LitElement {
           .loading=${this.signingIn}
           @click=${() => void this.#submit()}
         >
-          ${t("action.login")}
+          ${t(this.closeKitchenVisit ? "visit.next" : "action.login")}
         </wt-button>
       </div>
     `;

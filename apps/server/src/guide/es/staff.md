@@ -300,8 +300,9 @@ el personal de sala. Las personas que tienen un rol de personal seleccionado pue
 permisos siguen decidiendo lo que pueden hacer. No marques ningún rol de personal para que nadie pueda
 iniciar sesión. Un perfil nuevo empieza con todos los roles de personal actuales seleccionados. Al copiar
 un perfil se conservan sus selecciones. Si añades un rol de personal después, selecciónalo en los perfiles
-donde sus titulares necesiten iniciar sesión. En una pantalla de cocina no inicia sesión nadie,
-así que un perfil de cocina no tiene **Quién puede iniciar sesión**.
+donde sus titulares necesiten iniciar sesión. Un perfil de cocina no tiene **Quién puede iniciar sesión**.
+Cualquier persona con PIN puede abrir **Tú** en **Estación** o **Pase**. Los cambios en los platos
+siguen registrados a nombre de la pantalla.
 
 Si cambias el tiempo de inactividad, el fichaje o las pantallas disponibles en
 un perfil de dispositivo, la caja aplica el cambio cuando no tiene ningún pedido abierto. Cuando la caja

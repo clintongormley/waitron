@@ -11,7 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { MyShift } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import { clockTime, currentLocale, setLocale, t } from "../i18n/t.js";
+import { clockTime, renderInLocale, currentLocale, setLocale, t } from "../i18n/t.js";
 import type { SignInClockAction } from "../state/clock-sign-in.js";
 import type { TillClockAction } from "../state/clocking.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -112,6 +112,26 @@ export class TillAccountVisit extends LitElement {
       .visit-clock {
         min-block-size: var(--wt-menu-row-height);
       }
+      :host([kitchen]) {
+        --wt-menu-row-height: 3.625rem;
+      }
+      :host([kitchen]) wt-menu-row {
+        --wt-tap-min: var(--wt-menu-row-height);
+      }
+      :host([kitchen]) .visit-clock,
+      :host([kitchen]) .floor-clock-actions wt-button {
+        --wt-tap-min: 4rem;
+        min-block-size: 4rem;
+      }
+      :host([kitchen]) header {
+        grid-template-columns: auto 1fr;
+        justify-items: start;
+        text-align: start;
+        row-gap: 0;
+      }
+      :host([kitchen]) wt-initials {
+        grid-row: span 2;
+      }
       .visit-time {
         --wt-visit-schedule-width: var(--wt-form-max-width);
       }
@@ -129,6 +149,8 @@ export class TillAccountVisit extends LitElement {
   @state() private shifts: readonly MyShift[] = [];
   @state() private telephone: string | null = null;
   #previousLocale = "";
+  @property({ type: Boolean, reflect: true }) kitchen = false;
+  @state() private visitLocale?: string;
   readonly #now = new TickingClock(this);
   readonly #time = new TillOwnTime(this, {
     api: () => this.api,
@@ -164,7 +186,8 @@ export class TillAccountVisit extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#previousLocale = currentLocale();
-    if (this.person.locale) setLocale(this.person.locale);
+    if (this.kitchen) this.visitLocale = this.person.locale ?? currentLocale();
+    else if (this.person.locale) setLocale(this.person.locale);
     this.telephone = this.person.telephone ?? null;
     if (this.person.telephone === undefined) void this.#loadPhone();
     if (this.clockingAvailable) {
@@ -180,7 +203,7 @@ export class TillAccountVisit extends LitElement {
 
   override disconnectedCallback(): void {
     this.#time.stopClocking();
-    if (this.#previousLocale && this.#previousLocale !== currentLocale())
+    if (!this.kitchen && this.#previousLocale && this.#previousLocale !== currentLocale())
       setLocale(this.#previousLocale);
     super.disconnectedCallback();
   }
@@ -291,6 +314,10 @@ export class TillAccountVisit extends LitElement {
   }
 
   override render() {
+    return renderInLocale(this.visitLocale, () => this.#content());
+  }
+
+  #content() {
     switch (this.view) {
       case "you":
         return this.#panel(
@@ -310,6 +337,7 @@ export class TillAccountVisit extends LitElement {
           html`<till-schedule-screen
             class="visit-time"
             .api=${this.api}
+            .visitLocale=${this.visitLocale}
             .staff=${this.staff}
             .operatorPersonId=${this.person.personId}
             .backKey=${"action.back"}
@@ -323,6 +351,8 @@ export class TillAccountVisit extends LitElement {
         return html`<till-own-account-editor
           .api=${this.api}
           .view=${this.view}
+          .visitLocale=${this.visitLocale}
+          .localeSaved=${(code: string) => (this.kitchen ? (this.visitLocale = code) : setLocale(code))}
           .telephone=${this.telephone}
           .done=${() => this.#open("you")}
           .phoneSaved=${(phone: string | null) => (this.telephone = phone)}

@@ -1,3 +1,4 @@
+import { attendanceInbox } from "../test/attendance-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
@@ -30,7 +31,7 @@ import type { TillPassScreen } from "./screens/till-pass-screen.js";
 import type { TillPassBoard } from "./widgets/pass-board.js";
 import type { TillShell } from "./widgets/till-shell.js";
 import type { CapabilityFlag } from "./layout.js";
-import type { TillApi } from "./api/client.js";
+import { TillApi } from "./api/client.js";
 import type { ReadOptions } from "./api/till-request.js";
 import type { DevicePassBoard } from "./api/kitchen-api.js";
 import type { DeviceEquipmentRead, KitchenScreenKind } from "./api/device-session-api.js";
@@ -543,6 +544,73 @@ describe("A773 pass screen: app", () => {
     expect(menu.querySelector("[data-kitchen-about]")).toBeVisible();
     expect(menu.querySelector("[data-switch-device]")).toBeNull();
   });
+
+  it.each(["station", "pass", "pass_monitor"] as const)(
+    "offers a personal visit only on an interactive board (%s)",
+    async (kind) => {
+      const person = { personId: "p2", displayName: "Ben Cook" };
+      const { el } = await mountDisplay(kind, [], {
+        getTill: async () => ({ ...till, formFactor: "kds", clockingAvailable: true }),
+        listVisitStaff: async () => [person],
+        loginVisit: async () => ({ ...person, permissions: [], locale: "en-GB", visit: true }),
+        forAccountVisit: () =>
+          new TillApi("", async (url) =>
+            Response.json(
+              String(url).includes("clock/state")
+                ? {
+                    personId: person.personId,
+                    state: "out",
+                    businessDay: "2026-12-16",
+                    lastEntryId: null,
+                    firstClockIn: true,
+                    shiftStart: null,
+                    breakStart: null,
+                  }
+                : String(url).includes("attendance/inbox")
+                  ? { ...attendanceInbox([]), personId: person.personId }
+                  : [],
+            ),
+          ),
+      });
+      const heading = () => deviceHeader(el)!.shadowRoot!.querySelector("h1")!.textContent;
+      const original = heading();
+      const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      const language = menu.querySelector("[data-kitchen-language]")!;
+      if (kind === "pass_monitor") {
+        expect(menu.querySelector("[data-kitchen-you]")).toBeNull();
+        return;
+      }
+      const you = menu.querySelector("[data-kitchen-you]");
+      expect(you).toHaveProperty("label", es["floor.menu_you"]);
+      expect(you!.nextElementSibling).toBe(language);
+      await userEvent.click(you!.shadowRoot!.querySelector("button")!);
+      await page
+        .getByRole("button", { name: person.displayName, exact: true })
+        .click({ timeout: 2000 });
+      const lock = deviceHeader(el)!.shadowRoot!.querySelector("till-lock-screen")!;
+      const pad = lock.shadowRoot!.querySelector("till-numeric-pad")!;
+      for (const key of "0123") {
+        pad.shadowRoot!.querySelector<HTMLElement>('[data-key="' + key + '"]')!.click();
+        await lock.updateComplete;
+      }
+      lock.shadowRoot!.querySelector<HTMLElement>(".submit")!.click();
+      const done = page.getByRole("button", { name: "Done", exact: true });
+      await expect.element(done, { timeout: 1000 }).toBeVisible();
+      const visit = lock.shadowRoot!.querySelector("till-account-visit")!.shadowRoot!;
+      expect(
+        visit.querySelector(".visit-clock")?.getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(64);
+      expect(
+        visit.querySelector("wt-menu-row")?.getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(58);
+      expect(heading()).toBe(original);
+      expect(currentLocale()).toBe("es-ES");
+      await done.click();
+      await vi.waitFor(() => expect(lock.isConnected).toBe(false));
+      expect(heading()).toBe(original);
+    },
+  );
 
   it("keeps settings reachable on a station display with no stations", async () => {
     const { el } = await mountDisplay("station", ["prepare-orders"]);

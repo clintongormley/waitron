@@ -769,8 +769,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 ### Users, sign-in and the dashboard shell
 
 - **A2010. One account section on every device, so staff never need the dashboard (owner,
-  2026-12-11).** Add You to the kitchen screen's ☰ for anyone with a PIN. Retire the token column and the
-  issuer's no-code branch.
+  2026-12-11).** Retire the token column and the issuer's no-code branch.
   [Spec](superpowers/specs/2026-12-11-a2010-account-section-design.md)
 
 - **A1089: account-access recovery needs an authenticated decision when no offered sign-in works.**

@@ -16,7 +16,7 @@ import {
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { renderInLocale, currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { AbsenceKind, MyAbsence, MyShift, MySwap } from "../api/attendance-api.js";
@@ -189,6 +189,7 @@ export class TillScheduleScreen extends LitElement {
   ];
 
   /** The HTTP face of the till. Set before the element connects (its lifecycle loads the schedule). */
+  @property({ attribute: false }) visitLocale?: string;
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) staff: StaffMember[] = [];
   @property() operatorPersonId = "";
@@ -532,6 +533,10 @@ export class TillScheduleScreen extends LitElement {
   }
 
   override render() {
+    return renderInLocale(this.visitLocale, () => this.#content());
+  }
+
+  #content() {
     const back = t(this.backKey);
     const backToCounter = this.backKey === "schedule.back";
     return html`

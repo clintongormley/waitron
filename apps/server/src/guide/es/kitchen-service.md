@@ -404,6 +404,12 @@ el mismo orden; una sección se pliega tocando su cabecera.
 
 ## Ayuda en la pantalla de estación {#kitchen-help}
 
+En **Estación** o **Pase**, abre **☰ → Tú**, elige tu nombre e introduce tu PIN. Puedes consultar
+tu horario, cambiar tu PIN, idioma o teléfono y, si tu local usa el fichaje, fichar o consultar tus
+horas. Tu idioma se aplica dentro de **Tú**. La pantalla de cocina conserva su idioma.
+Pulsa **Listo** para volver. La ventana se cierra tras 30 segundos de inactividad.
+**Pantalla de pase** no ofrece **Tú**.
+
 En una pantalla de cocina, abre **☰** al final de la fila superior. Usa **Idioma** o **Tema** para
 cambiar la presentación, o toca **Ayuda** para activarla. Aparecen marcas **?** en la primera
 tarjeta, donde se ofrece **Columnas**, en **Cambios en los pedidos** mientras haya cambios por leer, y junto a **Estaciones a mi cargo** en el panel **Estaciones** cuando puedes elegir la vista. En el pase aparecen también en el primer **Listo**. Toca una marca para leer una nota breve sobre esa parte; algunas notas enlazan

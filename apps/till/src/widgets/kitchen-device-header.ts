@@ -20,6 +20,8 @@ import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
+import type { TillApi } from "../api/client.js";
+import { trackDialog } from "./track-dialog.js";
 import type { GuideLink } from "../help-guide.js";
 import { helpText } from "../i18n/help-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -33,6 +35,7 @@ import { themeLabels } from "./theme-chooser.js";
 export interface KitchenHeaderControls {
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
+  account?: { api: TillApi; clockingAvailable: boolean };
   stations?: { summary: string; open(opener: HTMLElement): void };
 }
 
@@ -135,6 +138,10 @@ export class TillKitchenDeviceHeader extends LitElement {
       wt-row-actions::part(popup) {
         width: min(300px, calc(100vw - 2 * var(--wt-space-2)));
       }
+      till-lock-screen {
+        --wt-page-padding: 0px;
+        block-size: min(80dvh, 42rem);
+      }
       .choices {
         padding: var(--wt-space-2);
       }
@@ -164,6 +171,7 @@ export class TillKitchenDeviceHeader extends LitElement {
 
   @property({ attribute: false }) board!: KitchenHeaderBoard;
   @property() counts = "";
+  @state() private visiting = false;
   @state() private choices?: "language" | "theme";
   @query("wt-row-actions") private menu!: WtRowActions;
   @query("header") private header!: HTMLElement;
@@ -237,6 +245,18 @@ export class TillKitchenDeviceHeader extends LitElement {
       }}
     >
       ${screenMenuIcon}
+      ${
+        this.board.controls.account && !this.board.viewOnly
+          ? html`<wt-menu-row
+              action
+              chevron
+              data-kitchen-you
+              label=${t("floor.menu_you")}
+              description=${t("visit.kitchen")}
+              @click=${() => (this.visiting = true)}
+            ></wt-menu-row>`
+          : nothing
+      }
       <wt-menu-row
         action
         chevron
@@ -329,13 +349,29 @@ export class TillKitchenDeviceHeader extends LitElement {
   override render() {
     const { heading, columnsGuide, viewOnly } = this.board;
     return html`<header>
-      <wt-waitron-lockup></wt-waitron-lockup>
-      <h1>${heading}</h1>
-      ${this.counts ? html`<p class="info">${this.counts}</p>` : nothing}
-      <div class="station"><slot></slot></div>
-      ${viewOnly ? html`<wt-lozenge class="view-only">${t("expo.view_only")}</wt-lozenge>` : nothing}
-      ${columnsGuide === undefined ? nothing : this.#columns(columnsGuide)} ${this.#settings()}
-    </header>`;
+        <wt-waitron-lockup></wt-waitron-lockup>
+        <h1>${heading}</h1>
+        ${this.counts ? html`<p class="info">${this.counts}</p>` : nothing}
+        <div class="station"><slot></slot></div>
+        ${viewOnly ? html`<wt-lozenge class="view-only">${t("expo.view_only")}</wt-lozenge>` : nothing}
+        ${columnsGuide === undefined ? nothing : this.#columns(columnsGuide)} ${this.#settings()}
+      </header>
+      ${
+        this.visiting && !viewOnly && this.board.controls.account
+          ? html`<wt-dialog
+              form-width
+              ${trackDialog()}
+              .open=${true}
+              aria-label=${t("floor.menu_you")}
+              .dismissible=${false}
+              ><till-lock-screen
+                .api=${this.board.controls.account.api}
+                .clockingAvailable=${this.board.controls.account.clockingAvailable}
+                .closeKitchenVisit=${() => (this.visiting = false)}
+              ></till-lock-screen
+            ></wt-dialog>`
+          : nothing
+      }`;
   }
 }
 

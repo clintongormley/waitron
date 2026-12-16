@@ -280,8 +280,9 @@ select its staff roles and save. For example, select Waiter for a device used by
 Everyone holding a selected staff role can sign in; their permissions still decide what they can do.
 Leave every staff role unticked to let nobody sign in. When you add a profile, it starts with every
 current staff role selected. Copying a profile keeps its selections. When you add a staff role later, select it on the
-profiles where its holders need to sign in. Nobody signs in on a kitchen screen, so a kitchen
-profile has no **Who can sign in**.
+profiles where its holders need to sign in. A kitchen profile has no **Who can sign in**.
+Anyone with a PIN can open **You** on **Station** or **Pass**. The screen still records dish
+changes under its own name.
 
 After you change the idle timeout, clocking or the available screens in a device
 profile, an open till picks up the change when it has no order open. After the till picks up a new
