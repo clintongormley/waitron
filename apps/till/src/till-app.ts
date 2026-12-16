@@ -8150,10 +8150,7 @@ export class TillApp extends LitElement {
     const ready = this.handheldMode
       ? readyPayReader(this.deviceEquipment, this.#fixedPayReader())
       : null;
-    const readerName =
-      ready?.id === readerId
-        ? (ready?.name ?? this.#readerName(readerId))
-        : this.#readerName(readerId);
+    const readerName = (ready?.id === readerId ? ready?.name : null) ?? this.#readerName(readerId);
     const readerMakesSlip =
       asked.card?.entry === "reader" && this.#readerMakesSlip(readerId ?? asked.card.readerId);
     const key = open.billId;
@@ -8193,8 +8190,8 @@ export class TillApp extends LitElement {
       if (!isLatestSend(this.#paymentSends, key, turn) || !this.#paymentsOut.delete(key)) return;
       void this.#payResults.afterPaymentOut(open.id, key);
     };
-    const readerItems =
-      submission.request.items !== undefined && submission.request.entry === "reader";
+    const { request, shown } = submission;
+    const readerItems = request.items !== undefined && request.entry === "reader";
     let checking = readerItems && submission.unconfirmed === true;
     let noAnswer = false;
     const settle = (error?: unknown, pending = false) => {
@@ -8238,16 +8235,16 @@ export class TillApp extends LitElement {
     const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
       !checking && asked.card?.entry === "reader" && this.#canStopReaderPayment()
-        ? { submissionId: submission.request.submissionId, signal: limit.signal, status: "ready" }
+        ? { submissionId: request.submissionId, signal: limit.signal, status: "ready" }
         : undefined;
-    const out = { dialogId: open.id, shown: submission.shown, readerStop };
+    const out = { dialogId: open.id, shown, readerStop };
     this.#paymentsOut.set(key, out);
     await this.#box.holdingReload(async () => {
       try {
         const result = await this.#withReaderPayment(asked.card?.entry === "reader", () =>
           this.#box.resend(
             (signal) =>
-              takePayment(api, key, submission.shown.asked.choice, submission.request, {
+              takePayment(api, key, shown.asked.choice, request, {
                 signal,
                 checking,
               }),
@@ -8255,11 +8252,10 @@ export class TillApp extends LitElement {
             () => session === this.#operatorSession,
             () => {
               noAnswer = true;
-              if (readerItems && !checking) {
-                checking = true;
-                out.readerStop = undefined;
-                this.requestUpdate();
-              }
+              if (checking || !readerItems) return;
+              checking = true;
+              out.readerStop = undefined;
+              this.requestUpdate();
             },
           ),
         );
