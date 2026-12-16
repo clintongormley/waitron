@@ -165,6 +165,12 @@ export class ApprovalsScreen extends LitElement {
     return Promise.allSettled(names.map((name) => this.#reads[name]()));
   }
 
+  /** After a decision: ends at the first failure, so once one queue fails the other's read no longer
+   * holds the buttons. Never rejects: the queries hold each failure. */
+  async #readQueuesAgain(): Promise<void> {
+    await Promise.all(QUEUE_READS.map((name) => this.#reads[name]())).catch(() => undefined);
+  }
+
   #name(personId: string): string {
     return resolvePersonName(this.#names, personId);
   }
@@ -175,7 +181,7 @@ export class ApprovalsScreen extends LitElement {
     this.errorKey = null;
     try {
       await this.api.decideSwap(swapId, decision);
-      await this.#read(QUEUE_READS);
+      await this.#readQueuesAgain();
     } catch (error) {
       this.errorKey = codeOf(error);
     } finally {
@@ -189,7 +195,7 @@ export class ApprovalsScreen extends LitElement {
     this.errorKey = null;
     try {
       await this.api.decideAbsence(absenceId, decision);
-      await this.#read(QUEUE_READS);
+      await this.#readQueuesAgain();
     } catch (error) {
       this.errorKey = codeOf(error);
     } finally {

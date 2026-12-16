@@ -702,6 +702,46 @@ describe("approvals-screen — loading and failed loads", () => {
     ).toBe(false);
   });
 
+  it.each([
+    {
+      decided: "approve-swap-sw1",
+      failing: "listPendingSwaps",
+      panel: "swaps-read-error",
+      held: "listPendingAbsences",
+      other: "approve-absence-ab1",
+    },
+    {
+      decided: "approve-absence-ab1",
+      failing: "listPendingAbsences",
+      panel: "absences-read-error",
+      held: "listPendingSwaps",
+      other: "approve-swap-sw1",
+    },
+  ] as const)(
+    "lets the next decision be made when $failing fails after $decided while $held is still out",
+    async ({ decided, failing, panel, held, other }) => {
+      const api = stubApi();
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      const stillOut = deferred<never[]>();
+      vi.mocked(api[failing]).mockRejectedValue({ code: "server.internal" });
+      vi.mocked(api[held]).mockReturnValue(stillOut.promise);
+      const disabled = () =>
+        (find(el, `[data-test=${other}]`) as HTMLElement & { disabled: boolean }).disabled;
+      find(el, `[data-test=${decided}]`)!.click();
+      await el.updateComplete;
+      expect(disabled()).toBe(true);
+      await vi.waitFor(() => expect(find(el, `[data-test=${panel}]`)).not.toBeNull());
+      await flush(el);
+      expect(api[held]).toHaveBeenCalledTimes(2);
+      expect(disabled()).toBe(false);
+
+      stillOut.reject({ code: "server.internal" });
+      await vi.waitFor(() => expect(panelCount(el)).toBe(2));
+      expect(errorText(el)).toBeUndefined();
+    },
+  );
+
   it("keeps a refused decision's line through Try again, whether the read fails again or succeeds", async () => {
     const api = stubApi({
       decideSwap: vi.fn().mockRejectedValue({ code: "swap.not_decidable" }),
