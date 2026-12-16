@@ -3365,7 +3365,7 @@ describe("a presented bill on a handheld", () => {
 
     expect(presented(el)!.open).toBe(true);
     expect(await sheetMessage(el)).toBe(t("sale.refused"));
-    expect(el.shadowRoot!.textContent).not.toContain(t("sale.refused"));
+    expect(appText(el)).not.toContain(t("sale.refused"));
   });
 
   it("a card with no answer from the server says to check the sale, on the sheet", async () => {
@@ -3466,7 +3466,7 @@ describe("a presented bill on a handheld", () => {
 
     expect(presented(el)!.open).toBe(true);
     expect(await sheetMessage(el)).toBe(t(key));
-    expect(el.shadowRoot!.textContent).not.toContain(t(key));
+    expect(appText(el)).not.toContain(t(key));
   });
 
   it("a cash send refused for a wrong clock shows the date the box's clock reads, on the sheet", async () => {
@@ -3578,7 +3578,7 @@ describe("a presented bill on a handheld", () => {
 
     expect(presented(el)!.open).toBe(true);
     expect(await sheetMessage(el)).toBe(t("bill.pay_with_bill_payments"));
-    expect(el.shadowRoot!.textContent).not.toContain(t("bill.pay_with_bill_payments"));
+    expect(appText(el)).not.toContain(t("bill.pay_with_bill_payments"));
     expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
   });
 

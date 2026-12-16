@@ -158,7 +158,7 @@ export const tillAppSheets = [
   serverConnectionNoticeStyles,
   firstReadNoticeStyles,
   floorToastStyles,
-  refusalBoxStyles,
+  ...refusalBoxStyles,
   baseStyles,
   tillAppStyles,
   choicesBesideClose("wt-button[data-merge-cancel]"),
