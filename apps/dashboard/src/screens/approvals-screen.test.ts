@@ -250,6 +250,27 @@ describe("approvals-screen", () => {
     );
   });
 
+  it("frames each empty sentence and leaves a queue with rows unframed", async () => {
+    const queues = {
+      "no-swaps": "listPendingSwaps",
+      "no-absences": "listPendingAbsences",
+    } as const;
+    for (const [empty, read] of Object.entries(queues)) {
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
+        api: stubApi({ [read]: vi.fn().mockResolvedValue([]) }),
+      });
+      await flush(el);
+      const frame = getComputedStyle(find(el, `[data-test=${empty}]`)!);
+      const tokens = getComputedStyle(el);
+      expect(frame.borderTopWidth).toBe("1px");
+      expect(frame.borderTopLeftRadius).toBe(tokens.getPropertyValue("--wt-radius-md").trim());
+      expect(frame.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      const rows = getComputedStyle(find(el, ".queue ul")!);
+      expect(rows.borderTopWidth).toBe("0px");
+      expect(rows.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    }
+  });
+
   it("shows a queue's refused read in that queue's panel, not as a refused decision", async () => {
     const api = stubApi({
       listPendingSwaps: vi.fn().mockRejectedValue({ code: "management_session.required" }),

@@ -62,6 +62,12 @@ export class ApprovalsScreen extends LitElement {
       .queue {
         flex: 1 1 var(--wt-approvals-queue-basis);
       }
+      .empty-list {
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface);
+        padding: var(--wt-space-4);
+      }
       ul {
         list-style: none;
         margin: 0;
@@ -229,7 +235,7 @@ export class ApprovalsScreen extends LitElement {
     testId: string,
   ): TemplateResult | typeof nothing {
     if (this.#queries.failing(name) || this.#queries.failing("listStaff")) return nothing;
-    return html`<div data-test=${testId}>${emptyReadMessage(t(message))}</div>`;
+    return html`<div class="empty-list" data-test=${testId}>${emptyReadMessage(t(message))}</div>`;
   }
 
   override render(): TemplateResult {
