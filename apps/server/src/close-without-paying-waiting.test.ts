@@ -610,32 +610,38 @@ describe("a bill whose money went back before it was cancelled", () => {
   });
 });
 
-it("checks cancellation permission before refusing a card refund in progress", async () => {
-  const bill = await nothingServed();
-  const card = await pay(bill, { amount: "5.00", method: "reader" });
-  await print(bill);
-  const path = closePath(bill);
-  const { shown } = await ok(send(venue.app, venue.cookie, "GET", path));
-  const request = await cancelRequest(bill, shown);
-  const calls = venue.card.refundCalls.length;
-  const release = venue.card.holdNextRefund();
-  const givingBack = giveBack(bill, card, { applied: "1.00" });
-  try {
-    await expect.poll(() => venue.card.refundCalls.length).toBe(calls + 1);
-    const denied = await send(venue.app, venue.cookie, "POST", path, {
-      ...request,
-      override: undefined,
-    });
-    expect(denied).toMatchObject({ status: 403, json: { code: "authorization.not_permitted" } });
-    const approved = await send(venue.app, venue.cookie, "POST", path, request);
-    expect(approved).toMatchObject({ status: 409, json: { code: "bill.refund_in_progress" } });
-  } finally {
-    release();
-    await givingBack;
-  }
-});
-
 describe("a reader card's refund that completes later", () => {
+  it("checks cancellation permission before refusing a card refund in progress", async () => {
+    const bill = await nothingServed();
+    const card = await pay(bill, { amount: "5.00", method: "reader" });
+    await print(bill);
+    const path = closePath(bill);
+    const { shown } = await ok(send(venue.app, venue.cookie, "GET", path));
+    const request = await cancelRequest(bill, shown);
+    const before = recordCount();
+    const calls = venue.card.refundCalls.length;
+    const release = venue.card.holdNextRefund();
+    const givingBack = giveBack(bill, card, { applied: "1.00" });
+    try {
+      await expect.poll(() => venue.card.refundCalls.length).toBe(calls + 1);
+      const denied = await send(venue.app, venue.cookie, "POST", path, {
+        ...request,
+        override: undefined,
+      });
+      expect(denied).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+      });
+      const approved = await send(venue.app, venue.cookie, "POST", path, request);
+      expect(approved).toMatchObject({ status: 409, json: { code: "bill.refund_in_progress" } });
+      expect(recordCount()).toBe(before);
+      expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(false);
+    } finally {
+      release();
+      await givingBack;
+    }
+  });
+
   const complete = (outcome: "completed" | "failed") => {
     venue.card.scriptLookups({
       kind: "match",
