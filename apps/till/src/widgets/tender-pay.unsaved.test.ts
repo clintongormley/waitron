@@ -111,32 +111,7 @@ function unload() {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
-it("A738 Escape keeps the Park name and focus until Discard closes its own opening", async () => {
-  const { app, form } = await mount();
-  await click(form, ".hold");
-  const input = await fill(form, ".label-input", "  Guest 07  ");
-  const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
-  await dialog.updateComplete;
-  await userEvent.keyboard("{Escape}");
-  expect((await question(app)).open).toBe(true);
-  expect(dialog.open).toBe(true);
-  await choose(app, "keep");
-  expect(input.value).toBe("  Guest 07  ");
-  expect((input.getRootNode() as ShadowRoot).activeElement).toBe(input);
-  expect(unload()).toBe(true);
-  const closed = new Promise((resolve) =>
-    dialog.addEventListener("wt-close", resolve, { once: true }),
-  );
-  await userEvent.keyboard("{Escape}");
-  expect((await question(app)).open).toBe(true);
-  await choose(app, "discard");
-  await closed;
-  await form.updateComplete;
-  expect(form.shadowRoot!.activeElement).toBe(form.shadowRoot!.querySelector(".hold"));
-  expect(app.parks).toEqual([]);
-  expect(unload()).toBe(false);
-});
-for (const kind of ["cash", "weight", "label", "reference"] as const) {
+for (const kind of ["cash", "weight", "reference"] as const) {
   it(`${kind} navigation retains the raw entry until Discard without a command`, async () => {
     const { app, form } = await mount();
     let input: HTMLInputElement | undefined;
@@ -150,10 +125,6 @@ for (const kind of ["cash", "weight", "label", "reference"] as const) {
       await form.updateComplete;
       await press(form, "1");
       await press(form, ".");
-    }
-    if (kind === "label") {
-      await click(form, ".hold");
-      input = await fill(form, ".label-input", "  Guest 07  ");
     }
     if (kind === "reference") {
       await click(form, ".pay-card");
@@ -169,7 +140,7 @@ for (const kind of ["cash", "weight", "label", "reference"] as const) {
     await choose(app, "keep");
     expect(await kept).toBe("kept");
     if (input) {
-      expect(input.value).toBe(kind === "label" ? "  Guest 07  " : "  TX-007  ");
+      expect(input.value).toBe("  TX-007  ");
       expect((input.getRootNode() as ShadowRoot).activeElement).toBe(input);
     } else
       expect(form.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe(
@@ -209,20 +180,16 @@ it("a reverted reference closes directly, and Back from Cash asks nothing", asyn
   expect((await question(app)).open).toBe(false);
   expect(form.shadowRoot!.querySelector(".pay")).not.toBeNull();
 });
-it("explicit cash/manual-card/hold/weight actions consume only their input and preserve exact bodies", async () => {
+it("explicit cash/manual-card/weight actions consume only their input and preserve exact bodies", async () => {
   const { app, form } = await mount();
   const protectedAtSubmit: boolean[] = [];
   form.addEventListener("confirm-payment", () => protectedAtSubmit.push(unload()));
-  form.addEventListener("park-order", () => protectedAtSubmit.push(unload()));
   await click(form, ".pay");
   await press(form, "5");
   await pressCashFoot(form);
   await click(form, ".pay-card");
   await fill(form, ".ref-input", "  TX-007  ");
   await click(form, ".confirm");
-  await click(form, ".hold");
-  await fill(form, ".label-input", "  Guest 07  ");
-  await click(form, ".park");
   app.store.emit("product-selected", weighed);
   await form.updateComplete;
   await press(form, "1");
@@ -232,8 +199,8 @@ it("explicit cash/manual-card/hold/weight actions consume only their input and p
     { method: "cash", amount: "5" },
     { method: "card", amount: "3.00", externalProvider: "other", externalRef: "TX-007" },
   ]);
-  expect(app.parks).toEqual([{ label: "Guest 07" }]);
-  expect(protectedAtSubmit).toEqual([false, false, false]);
+  expect(app.parks).toEqual([]);
+  expect(protectedAtSubmit).toEqual([false, false]);
   expect(app.store.lines.map((line) => [line.product.id, line.quantity])).toEqual([
     ["coffee", "1"],
     ["weighed", "1"],
@@ -241,25 +208,30 @@ it("explicit cash/manual-card/hold/weight actions consume only their input and p
   expect(unload()).toBe(false);
   expect((await question(app)).open).toBe(false);
 });
-it("disconnect aborts a pending Cancel and reconnect keeps the opening baseline", async () => {
+it("disconnect aborts a pending navigation and reconnect keeps the opening baseline", async () => {
   const { app, form } = await mount();
-  await click(form, ".hold");
-  const input = await fill(form, ".label-input", "Guest");
-  await userEvent.keyboard("{Escape}");
+  await click(form, ".pay-card");
+  const input = await fill(form, ".ref-input", "Guest");
+  const leave = () =>
+    app.leave.coordinator.request({ scopes: [form], reason: "navigation", proceed() {} });
+  const first = leave();
   const q = await question(app);
-  expect(q.open).toBe(true);
+  await expect.poll(() => q.open).toBe(true);
   form.remove();
+  expect(await first).toBe("stale");
   await expect.poll(() => q.open).toBe(false);
   expect(unload()).toBe(false);
   input.value = "departed";
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector<WtInput>(".label-input")!.value).toBe("Guest");
+  expect(form.shadowRoot!.querySelector<WtInput>(".ref-input")!.value).toBe("Guest");
   expect(unload()).toBe(true);
-  await userEvent.keyboard("{Escape}");
-  expect((await question(app)).open).toBe(true);
+  const second = leave();
+  await expect.poll(() => q.open).toBe(true);
   await choose(app, "discard");
+  expect(await second).toBe("proceeded");
+  expect(app.payments).toEqual([]);
   expect(app.parks).toEqual([]);
 });
 it("reattached with Cash up, the cash chosen is kept and guarded again", async () => {

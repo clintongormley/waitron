@@ -381,7 +381,6 @@ export class TableOrderPaySummary {
           .sendingTender=${this.screen.sendingTender}
           .busy=${this.screen.busy}
           .takesCash=${this.screen.takesCash}
-          .parks=${false}
           .payQuiet=${this.#payQuiet("tender")}
           .confirmation=${this.screen.paymentConfirmation}
           .resends=${this.screen.canSettle}

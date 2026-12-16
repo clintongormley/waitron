@@ -64,8 +64,8 @@ seleccionada. Puedes indicar una cantidad, dividir a partes iguales o elegir art
 lector conectado o **Efectivo** para indicar cuánto te han entregado. Consulta **Pagado** y
 **Queda por pagar** debajo del pedido antes de volver a cobrar. El total incluye lo que añadas.
 Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero por pagar.
-Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina, elige
-**Aparcar** y vuelve a abrirlo.
+Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
+toca la casa o pulsa **Atrás** para guardar los cambios y vuelve a abrir el pedido.
 
 Para cerrar un menú del mostrador de 0,00 €, pulsa **Cobrar** y luego **Confirmar cobro**.
 
@@ -258,9 +258,9 @@ factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un p
 siéndolo, aunque un pago parcial con su propio ticket o factura no cuenta.
 
 En el mostrador, elige **Factura completa** desde **⋮** en el pedido o **Factura completa en su
-lugar** en **Cobrar**. Si el pedido supera el límite de factura simplificada, **Cobrar**, **Enviar**
-y **Aparcar** muestran un aviso. Elige **Factura completa** en el aviso, introduce los datos del
-cliente y vuelve a pulsar el mismo botón. Al cobrar todo el pedido se emite la factura.
+lugar** en **Cobrar**. Si el pedido supera el límite de factura simplificada, verás un aviso al pulsar
+**Cobrar** o **Enviar** o al intentar salir del pedido. Elige **Factura completa** en el aviso,
+introduce los datos del cliente y vuelve a intentarlo. Al cobrar todo el pedido se emite la factura.
 
 En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
 correo, solo aparece **Impresora**. **Impresora** muestra por su nombre las impresoras A4 de tu
@@ -544,9 +544,6 @@ y vuelve a elegir la mesa.
 Cuando pasas una cuenta de una mesa al Mostrador, conserva la respuesta **Sin alergias** o los
 comensales que has asignado a platos de esa cuenta. Al pasarla de nuevo a una mesa, revisa las
 asignaciones junto con los comensales que ya están en la mesa.
-
-Si das un nombre al pedido al aparcarlo, usa hasta 40 caracteres. Tras moverlo, busca el mismo
-nombre cuando lo abras en su nueva mesa o mostrador.
 
 ## Cancelar un plato enviado en una mesa {#cancel-sent-dish}
 
@@ -1113,8 +1110,7 @@ el idioma del ticket o una factura completa. Para introducir los datos antes de 
 **Queda por pagar** debajo
 del pedido. El total incluye los platos de **Nuevo pedido**. Envíalos o quítalos antes de elegir
 **Devolver** o **Dejar de propina** en una cuenta pagada de más. Si se había pagado de más,
-**Cobrar** vuelve a aparecer cuando queda dinero por pagar. El pie no tiene **Aparcar**: la
-cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
+**Cobrar** vuelve a aparecer cuando queda dinero por pagar. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
 **Volver a la mesa** abre la primera cuenta pendiente.
 
 Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantalla tiene tus platos
@@ -1666,7 +1662,11 @@ el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo 
 **Cobrar** y cobra el importe total. Abre un pedido desde **En preparación** para ver todos sus
 platos, consultar las acciones disponibles o cobrarlo antes de que esté listo. Toca un pedido en
 **Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
-Toca la casa para volver a la lista. Allí, toca el nombre del mostrador abajo para elegir otro
+Toca la casa o pulsa **Atrás** para volver a la lista. Si la cesta tiene platos sin cobrar
+que aún no has enviado, Waitron aparca el pedido automáticamente. Lo encontrarás por su número
+en **Aparcados**. Si hace falta un nombre para la recogida, Waitron te lo pide al pulsar
+**Cobrar** o **Enviar**.
+En la lista, toca el nombre del mostrador abajo para elegir otro
 mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).

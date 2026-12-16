@@ -3109,7 +3109,7 @@ describe("counter place and park", () => {
     expect(approval(el)).toBeNull();
   });
 
-  it("asks about the marked dish before Park saves anything, offering to save", async () => {
+  it("asks about the marked dish before saving anything, offering to save", async () => {
     const el = await lateCounter(parking());
     await park(el);
 
@@ -3129,7 +3129,7 @@ describe("counter place and park", () => {
     expect(counterNames(el)).toEqual([]);
   });
 
-  it("saves a retrieved order with the ended menu on Park", async () => {
+  it("saves a retrieved order with the ended menu when leaving", async () => {
     const el = await lateCounter(parking(), { products: ["Omelette"], held: true });
     await park(el);
 
@@ -3139,7 +3139,7 @@ describe("counter place and park", () => {
     expect(savedLateSends()).toEqual([BREAKFAST_CONFIRMED]);
   });
 
-  it("keeps the confirmation on the Park it repeats after a menu version change", async () => {
+  it("keeps the confirmation when it saves again after a menu version change", async () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce(VERSION_CHANGED)
@@ -3153,7 +3153,7 @@ describe("counter place and park", () => {
     expect(parkedLateSends()).toEqual([BREAKFAST_CONFIRMED, BREAKFAST_CONFIRMED]);
   });
 
-  it("keeps the confirmation on the Park it repeats after the dead-ends question", async () => {
+  it("keeps the confirmation when it saves again after the dead-ends question", async () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce({ code: "route.station_inactive", status: 409 })
@@ -3166,7 +3166,7 @@ describe("counter place and park", () => {
     expect(parkedLateSends()).toEqual([BREAKFAST_CONFIRMED, BREAKFAST_CONFIRMED]);
   });
 
-  it("opens the window from Park's refusal of a dish the till had not marked", async () => {
+  it("opens the window when saving fails because of a dish the till had not marked", async () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce(BREAKFAST_ENDED)
@@ -3192,7 +3192,7 @@ describe("counter place and park", () => {
     expect(api.parkOrder).not.toHaveBeenCalled();
   });
 
-  it("asks for a manager on Park, and parks again with their PIN", async () => {
+  it("asks for a manager when saving, and tries again with their PIN", async () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce(MANAGER_NEEDED)
@@ -3214,7 +3214,7 @@ describe("counter place and park", () => {
     expect(counterNames(el)).toEqual([]);
   });
 
-  it("keeps the dialog open on a wrong PIN at Park", async () => {
+  it("keeps the dialog open on a wrong PIN when saving", async () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce(MANAGER_NEEDED)

@@ -59,8 +59,8 @@ you can enter an amount, split equally or choose items. Check **To pay** and ans
 questions. Choose **Charge** to start the connected reader or **Cash** to enter what the guest
 handed over. Check **Paid** and **Still to pay** below the order before taking the next payment.
 The total includes anything you add. If the order was overpaid, **Pay** returns when there is
-money still to pay. To refund or keep an overpayment as a tip after editing the order, choose
-**Park** and reopen it first.
+money still to pay. To refund or keep an overpayment as a tip after editing the order,
+tap the house or press **Back** to save your changes, then reopen the order.
 
 To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
 
@@ -262,9 +262,9 @@ When suggestions are on, Waitron Cloud sends the street text it searches for and
 you choose to Google Maps.
 
 At the Counter, choose **Full invoice** from **⋮** on the order ticket, or choose **Full invoice
-instead** in **Pay**. If the order is over the simplified-invoice limit, **Pay**, **Send** and
-**Park** show a message. Choose **Full invoice** there, enter the customer, then press the same
-button again. Paying the order in full issues the invoice.
+instead** in **Pay**. If the order is over the simplified-invoice limit, you see a message when you
+choose **Pay** or **Send**, or when you try to leave the order. Choose **Full invoice** there,
+enter the customer details and try again. Paying the order in full issues the invoice.
 
 Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only
 **Printer** shows. **Printer** lists your device's A4 printers, then its receipt printers, by
@@ -519,9 +519,6 @@ the table again.
 When you move a table bill to the Counter, it keeps **No allergies** or the guests you
 assigned to dishes on that bill. When you move it back to a table, check the assignments
 alongside any guests already at the table.
-
-Use up to 40 characters if you name an order when you park it. After moving it, look for the same
-name when you reopen it at its new table or counter.
 
 ## Cancel a sent dish at a table {#cancel-sent-dish}
 
@@ -1053,7 +1050,7 @@ details before paying, choose **Full invoice** from the bill's **⋮**. On a bil
 payment, check **Paid** and **Still to pay** below the order. The total includes dishes in
 **New order**. Send or remove those dishes before choosing **Refund** or **Keep as tip** on an
 overpaid bill. If the bill was overpaid, **Pay** returns when there is money still to pay.
-The foot has no **Park** because the bill already waits at the table. On a handheld, when a bill is
+On a handheld, when a bill is
 paid with a simplified invoice and others are not, **Back to the table** opens the first unpaid bill.
 
 Waitron takes no payment for a bill with dishes not yet sent. While the bill on screen has your
@@ -1575,7 +1572,10 @@ Choose a counter by name in the zone chooser on Tables. You can also save a coun
 To pay and hand over an unpaid order in one step, tap **Pay** and take the full payment. Tap an
 order under **Preparing** to see its full dish list and available actions, or to pay early.
 Tap a **Parked** order to resume it.
-**New order** at the bottom starts a basket. Tap the house to return to the list.
+**New order** at the bottom starts a basket. Tap the house or press **Back** to return to the list.
+If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.
+You can find it by number under **Parked**. If the order needs a name for collection,
+Waitron asks when you choose **Pay** or **Send**.
 On the list, tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).

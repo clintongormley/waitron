@@ -19,7 +19,7 @@ interface CounterFloorRowOptions {
   label: string | null;
   open: () => void;
   amount?: string;
-  amountDue?: string;
+  outstanding?: string;
   action?: TemplateResult;
   menu?: TemplateResult;
   preview?: { expanded: boolean; content: TemplateResult };
@@ -33,7 +33,7 @@ interface CounterFloorRowOptions {
 const SEPARATOR = html`<span class="separator"> · </span>`;
 
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
-  const { label, open, amount, amountDue, action, menu, preview, minutesSince, unpaid } = options;
+  const { label, open, amount, outstanding, action, menu, preview, minutesSince, unpaid } = options;
   const dishes = preview?.expanded
     ? null
     : order.items
@@ -99,10 +99,10 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
         ? nothing
         : html`<span class="meta" id=${`amount-${order.id}`}>
             ${formatMoney(amount, currentLocale())}${
-              amountDue === undefined
+              outstanding === undefined
                 ? nothing
                 : html`<span class="amount-due">
-                    ${t("table.bill_to_pay").replace("{amount}", formatMoney(amountDue, currentLocale()))}
+                    ${outstanding.startsWith("-") ? `${t("bill_pay.overpaid")} ${formatMoney(outstanding.slice(1), currentLocale())}` : t("table.bill_to_pay").replace("{amount}", formatMoney(outstanding, currentLocale()))}
                   </span>`
             }
           </span>`)

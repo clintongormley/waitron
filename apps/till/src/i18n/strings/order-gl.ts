@@ -101,7 +101,6 @@ export const galicianOrderEntry = {
     "Non se pode aumentar a cantidade deste prato porque ten un extra que xa non se ofrece.",
   "held.extra_not_offered":
     "Un extra deste pedido xa non se ofrece. Queda tal como se gardou ata que se garde un cambio na xanela dese prato. O cambio retira o extra. Ata entón, + non aumenta a cantidade do prato. Se o extra xa non se pode vender e o prato non se enviou á estación, non se pode cobrar mentres siga incluído.",
-  "held.label_prompt": "Ponlle un nome ao pedido (opcional)",
   "held.move_to_table": "Move a unha mesa",
   "held.no_tables": "Non hai mesas ás que mover o pedido",
   "held.open_failed": "Non se puido abrir o pedido.",

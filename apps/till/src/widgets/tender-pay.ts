@@ -24,7 +24,6 @@ import {
   leaveCoordinatorFor,
   type DraftScope,
   type LeaveCoordinator,
-  type LeaveReason,
 } from "@waitron/ui";
 import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
 import {
@@ -39,7 +38,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageButton } from "./receipt-language.js";
 import { TenderPayCard, typedAmountEntryStyles } from "./tender-pay-card.js";
 import { tipEntryStyles } from "./tender-pay-tip.js";
-import { TenderPayHold } from "./tender-pay-hold.js";
+
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import type { OrderFlow } from "../api/orders-api.js";
@@ -56,7 +55,7 @@ import {
   type WeighedDishDraft,
   type WeighedDishOptions,
 } from "./tender-pay-weighed-dish.js";
-import { helpAnchorStyles, helpBadge } from "./help-badge.js";
+
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 
 /**
@@ -83,10 +82,6 @@ export interface RetainedTender {
   machineName?: string;
 }
 
-export interface ParkOrderDetail {
-  label?: string;
-}
-
 export interface CollectCardDetail {
   tip?: string;
   simulationOutcome?: "captured" | "declined" | "attempting";
@@ -106,7 +101,7 @@ export type CardOutcome = Exclude<PayOutcome, { outcome: "captured" | "partial" 
 
 type EntryDraft = {
   entry: string;
-  label: string;
+
   ref: string;
   outside: OutsideCardDetails;
   tip: string;
@@ -115,8 +110,7 @@ type CardDraft = {
   tip: string;
 };
 
-export type View =
-  "idle" | "paying" | "weighing" | "holding" | "card" | "collecting" | "card_outcome";
+export type View = "idle" | "paying" | "weighing" | "card" | "collecting" | "card_outcome";
 
 export function opensCounterPay(
   hasSetMenus: boolean,
@@ -139,7 +133,6 @@ export class TillTenderPay extends LitElement {
     baseStyles,
     outsideCardStyles,
     refusalLineStyles,
-    helpAnchorStyles,
     tenderPayStyles,
     tenderCashStyles,
     cardWaitingStyles,
@@ -182,8 +175,6 @@ export class TillTenderPay extends LitElement {
   @property() defaultReaderId?: string;
   /** The receipt languages staff may choose from; the button shows only when there are several. */
   @property({ attribute: false }) receiptLanguages: string[] = [];
-  /** False at a table, whose orders are not parked: no Hold. */
-  @property({ type: Boolean }) parks = true;
   /** Cash, Card, Other card machine, Confirm payment, a declined card's Retry and the Cash screen's
    * take-cash button are greyed out but stay tappable; a tap dispatches `pay-quiet-tap` and starts nothing, so the
    * screen can say why. */
@@ -205,7 +196,7 @@ export class TillTenderPay extends LitElement {
 
   @state() private view: View = "idle";
   @state() private entry = "";
-  @state() private labelEntry = "";
+
   @state() private refEntry = "";
   @state() private outside: OutsideCardDetails = {};
   /** The dishes offered now: one being weighed shows their allergens and diets. */
@@ -215,7 +206,7 @@ export class TillTenderPay extends LitElement {
   @state() private modifierDraft?: WeighedDishDraft;
   readonly #weighing: WeighedDishOptions;
   readonly #card: TenderPayCard;
-  readonly #hold: TenderPayHold;
+
   @state() private tipEntry = "";
   /** Until the tip is typed on after the card entry opens, the keypad's Enter confirms nothing. */
   #tipTyped = false;
@@ -234,12 +225,6 @@ export class TillTenderPay extends LitElement {
   #extrasBaseline?: CardDraft;
   #entryView?: View;
   #leave?: LeaveCoordinator;
-  readonly #beforeParkClose = async (reason: LeaveReason): Promise<boolean> =>
-    !this.busy &&
-    (!this.#leave ||
-      (await this.#leave.request({ scopes: [this.#entryOwner], reason, proceed() {} })) ===
-        "proceeded");
-
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("resize", this.#placeOrderPanels);
@@ -280,7 +265,7 @@ export class TillTenderPay extends LitElement {
   #entryDraft(): EntryDraft {
     return {
       entry: this.entry,
-      label: this.labelEntry,
+
       ref: this.refEntry,
       outside: this.outside,
       tip: this.tipEntry,
@@ -306,7 +291,7 @@ export class TillTenderPay extends LitElement {
   #syncScopes(): void {
     if (!this.isConnected) return;
     this.#leave ??= leaveCoordinatorFor(this);
-    const editable = ["weighing", "holding", "card"].includes(this.view);
+    const editable = ["weighing", "card"].includes(this.view);
     if (this.#entryView !== this.view || !editable) {
       this.#entryScope?.dispose();
       this.#entryScope = undefined;
@@ -322,19 +307,16 @@ export class TillTenderPay extends LitElement {
         current: () => this.#entryDraft(),
         snapshot: (value) => ({ ...value }),
         equal: (a, b) =>
-          view === "holding"
-            ? a.label.trim() === b.label.trim()
-            : view === "card"
-              ? this.#sameNumber(a.tip, b.tip) &&
-                a.ref.trim() === b.ref.trim() &&
-                outsideCardValues(a.outside, this.sumUpConnected).externalProvider ===
-                  outsideCardValues(b.outside, this.sumUpConnected).externalProvider &&
-                (a.outside.externalMachine ?? "").trim() ===
-                  (b.outside.externalMachine ?? "").trim()
-              : this.#sameNumber(a.entry, b.entry),
+          view === "card"
+            ? this.#sameNumber(a.tip, b.tip) &&
+              a.ref.trim() === b.ref.trim() &&
+              outsideCardValues(a.outside, this.sumUpConnected).externalProvider ===
+                outsideCardValues(b.outside, this.sumUpConnected).externalProvider &&
+              (a.outside.externalMachine ?? "").trim() === (b.outside.externalMachine ?? "").trim()
+            : this.#sameNumber(a.entry, b.entry),
         restore: (value) => {
           this.entry = value.entry;
-          this.labelEntry = value.label;
+
           this.refEntry = value.ref;
           this.outside = value.outside;
           this.tipEntry = value.tip;
@@ -478,29 +460,6 @@ export class TillTenderPay extends LitElement {
       cardVariant: () => this.#tenderVariant("card"),
       quietTap: () => this.#quietTap(),
     });
-    this.#hold = new TenderPayHold({
-      host: this,
-      get view() {
-        return this.host.view;
-      },
-      set view(value) {
-        this.host.view = value;
-      },
-      get labelEntry() {
-        return this.host.labelEntry;
-      },
-      set labelEntry(value) {
-        this.host.labelEntry = value;
-      },
-      get parkDisabled() {
-        return this.host.#parkDisabled;
-      },
-      beforeParkClose: this.#beforeParkClose,
-      finishEntry: () => this.#finishEntry(),
-      entryChanged: () => this.#entryScope?.changed(),
-      cancel: () => this.#cancel(),
-      requestCancel: () => this.#requestCancel(),
-    });
     new StoreChangeController(this, () => this.store);
     new StoreChangeController(
       this,
@@ -619,10 +578,6 @@ export class TillTenderPay extends LitElement {
 
   @property({ type: Boolean }) hasSetMenus = false;
 
-  get #parkDisabled(): boolean {
-    return this.busy || (this.store.lineCount === 0 && !this.hasSetMenus);
-  }
-
   #finishExtras(): void {
     this.#extrasScope?.dispose();
     this.#extrasScope = undefined;
@@ -652,7 +607,7 @@ export class TillTenderPay extends LitElement {
     if (this.view === "card" && this.#card.tipInvalid()) this.tipEntry = "";
     this.selected = undefined;
     this.entry = "";
-    this.labelEntry = "";
+
     this.refEntry = "";
     this.view = "idle";
   }
@@ -690,7 +645,7 @@ export class TillTenderPay extends LitElement {
   restoreManualCard(tender: Extract<Tender, { method: "card" }>): void {
     this.#finishEntry();
     this.#entryView = "card";
-    this.#entryBaseline = { entry: "", label: "", ref: "", outside: {}, tip: "" };
+    this.#entryBaseline = { entry: "", ref: "", outside: {}, tip: "" };
     this.tipEntry = tender.addedTip ?? "";
     this.#tipTyped = false;
     this.refEntry = tender.externalRef ?? "";
@@ -713,7 +668,7 @@ export class TillTenderPay extends LitElement {
   override render() {
     const message = this.counterFoot?.message ?? nothing;
     const at = this.#messagePlace;
-    return html`${at === "top" ? message : nothing}${this.#renderView(at === "actions" ? message : nothing)}${this.#hold.renderHolding()}${this.#card.renderReaderPicker()}${this.#card.renderDemoReader()}${renderWeighedDishOptions(this.#weighing)}`;
+    return html`${at === "top" ? message : nothing}${this.#renderView(at === "actions" ? message : nothing)}${this.#card.renderReaderPicker()}${this.#card.renderDemoReader()}${renderWeighedDishOptions(this.#weighing)}`;
   }
 
   /** Where {@link counterFoot}'s message goes: in the foot bar, above the idle screen's or the card
@@ -738,7 +693,6 @@ export class TillTenderPay extends LitElement {
     if (this.view === "weighing") return renderWeighing(this.#weighing);
     if (this.weighOnly) return nothing;
     if (this.view === "paying") return this.#renderPaying();
-    if (this.view === "holding") return nothing;
     if (this.view === "card") return this.#card.renderCard(aboveActions);
     if (this.view === "collecting" || this.readerStop !== undefined)
       return this.#card.renderCollecting();
@@ -787,7 +741,7 @@ export class TillTenderPay extends LitElement {
     });
   }
 
-  #renderCounterFoot(extraAction?: TemplateResult | typeof nothing) {
+  #renderCounterFoot() {
     const foot = this.counterFoot;
     if (foot === undefined || !drawsCounterFoot(foot, this.payOffered)) return nothing;
     const empty = this.store.lineCount === 0;
@@ -795,7 +749,6 @@ export class TillTenderPay extends LitElement {
     return renderOrderFoot({
       counter: true,
       message: foot.message,
-      extraAction,
       menu: foot.openMenu !== undefined,
       payAmount: pay,
       payPrimary: !foot.sendCount && !this.held,
@@ -860,7 +813,6 @@ export class TillTenderPay extends LitElement {
     return formMessage(owed !== undefined && "refusal" in owed ? t(owed.refusal) : "");
   }
 
-  /** No Hold: a placed order is not parked again. */
   #renderIdleCollect(disabled: boolean, aboveActions: TemplateResult) {
     return html`
       ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
@@ -875,7 +827,6 @@ export class TillTenderPay extends LitElement {
   /** `withPlace`: a zone that sends to the kitchen without payment can still send it unpaid. */
   #renderIdlePay(disabled: boolean, withPlace: boolean, aboveActions: TemplateResult) {
     if (this.counterFoot && this.store.lineCount === 0) return this.#renderCounterFoot();
-    const parkInFoot = drawsCounterFoot(this.counterFoot, this.payOffered);
     return html`
       ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
       ${aboveActions}
@@ -894,26 +845,10 @@ export class TillTenderPay extends LitElement {
               </wt-button>`
             : nothing
         }
-        ${parkInFoot ? nothing : this.#renderPark()} ${this.#renderReceiptLanguageButton(disabled)}
+        ${this.#renderReceiptLanguageButton(disabled)}
       </div>
-      ${this.#renderCounterFoot(parkInFoot ? this.#renderPark() : nothing)}
+      ${this.#renderCounterFoot()}
     `;
-  }
-
-  #renderPark() {
-    return this.parks
-      ? html`<span class="help-anchor"
-          ><wt-button
-            class="hold"
-            variant="secondary"
-            size="md"
-            ?disabled=${this.#parkDisabled}
-            @click=${() => this.#hold.startHolding()}
-          >
-            ${t("action.hold")} </wt-button
-          >${helpBadge("help.counter.park", t("action.hold"))}</span
-        >`
-      : nothing;
   }
 
   #retryConfirmation(confirmation: RetainedTender): void {

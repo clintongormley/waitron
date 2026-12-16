@@ -427,16 +427,7 @@ for (const kind of ["counter", "table"] as const)
             await closeCounterMenu();
             const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
             await tender.updateComplete;
-            await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".hold")!);
-            await tender.updateComplete;
-            const parkDialog = tender.shadowRoot!.querySelector("wt-dialog")!;
-            await parkDialog.updateComplete;
-            await capture("park");
-            const parkClosed = new Promise((resolve) =>
-              parkDialog.addEventListener("wt-close", resolve, { once: true }),
-            );
-            await userEvent.keyboard("{Escape}");
-            await parkClosed;
+            expect(tender.shadowRoot!.querySelector(".hold")).toBeNull();
             screen.store.clear();
             screen.selectedServiceZoneId = "counter";
             screen.counterFloor = true;

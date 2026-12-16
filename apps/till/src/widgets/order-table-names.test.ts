@@ -65,15 +65,18 @@ const transfer = {
 };
 
 describe("A765 visible order table names", () => {
-  it("identifies a bill moved to the Counter by its place and typed name", async () => {
+  it("identifies a bill moved to the Counter by its place without its typed name while parked", async () => {
     const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
       zoneId: "zone-counter",
-      parked: [held, { ...held, id: "another-bill", label: "Former patio", zoneId: "terrace" }],
+      parked: [
+        held,
+        { ...held, id: "another-bill", tableLabel: "Former patio", zoneId: "terrace" },
+      ],
     });
     const root = el.shadowRoot!.querySelector("till-held-orders")!.shadowRoot!;
     const text = root.querySelector(".summary")!.textContent;
     expect(text).toContain(tableLabel);
-    expect(text).toContain(base.label);
+    expect(text).not.toContain(base.label);
     expect(
       page
         .elementLocator(el)
@@ -82,6 +85,7 @@ describe("A765 visible order table names", () => {
     ).toBeNull();
     const menu = root.querySelector("wt-row-actions")!;
     expect(menu.label).toContain(tableLabel);
+    expect(menu.label).not.toContain(base.label);
   });
 
   it("names the delivery table in Ready and in its Pay action", async () => {

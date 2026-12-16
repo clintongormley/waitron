@@ -102,7 +102,6 @@ export const tenderPayStyles = css`
 
   .pay,
   .pay-card,
-  .hold,
   .confirm,
   .add,
   .cancel,
@@ -113,14 +112,8 @@ export const tenderPayStyles = css`
     width: 100%;
   }
 
-  .label-input,
   .ref-input {
     margin-bottom: var(--wt-space-3);
-  }
-
-  .label-input {
-    width: var(--wt-form-max-width);
-    max-width: 100%;
   }
 
   .card-extras {

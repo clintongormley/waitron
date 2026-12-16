@@ -218,18 +218,18 @@ describe("till-held-orders: moving a counter order to a table", () => {
     );
   });
 
-  it("says nothing is left to pay on an order paid over its total", async () => {
+  it("shows how much was overpaid on a parked order", async () => {
     const overpaid = { ...labeledOrder, outstanding: "-5.00", hasPayments: true };
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [overpaid] });
 
     expect(el.shadowRoot!.querySelector(".order")!.textContent).toContain(
-      t("table.bill_to_pay").replace("{amount}", formatMoney("0.00", currentLocale())),
+      `${t("bill_pay.overpaid")} ${formatMoney("5.00", currentLocale())}`,
     );
   });
 
   it("asks the app for the floor, and lists every table with its condition under the order it moves", async () => {
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder],
+      orders: [{ ...labeledOrder, tableLabel: "Terrace 4" }],
       tables,
     });
     const opened = heard(el, "move-held-order-open");
@@ -237,7 +237,9 @@ describe("till-held-orders: moving a counter order to a table", () => {
     await openPicker(el);
 
     expect(opened).toEqual([null]);
-    expect(picker(el)!.heading).toBe(t("table.move_bill_heading").replace("{bill}", "#5 Table 4"));
+    expect(picker(el)!.heading).toBe(
+      t("table.move_bill_heading").replace("{bill}", "No. 5 · Terrace 4"),
+    );
     expect(
       [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-target]")].map(
         (row) => row.dataset.target,

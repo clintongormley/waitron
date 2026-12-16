@@ -67,6 +67,21 @@ const movedReady: HeldOrderSummary = {
   hasPayments: true,
 };
 
+it("shows a part-paid parked bill and its balance without the collection name", async () => {
+  setLocale("en-GB");
+  const parked = { ...movedReady, status: undefined, sentAt: null, readyAt: null, label: "Alex" };
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    parked: [parked],
+  });
+  const list = el.shadowRoot!.querySelector("till-held-orders")!;
+  await list.updateComplete;
+  const row = list.shadowRoot!.querySelector("button.summary")!;
+  expect(row.textContent).toContain("438");
+  expect(list.shadowRoot!.querySelector(".amount-due")?.textContent).toContain("3.90");
+  expect(row.textContent).not.toContain("Alex");
+});
+
 it("labels the Counter handover action in Galician", async () => {
   setLocale("gl-ES");
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {

@@ -1,3 +1,4 @@
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { LitElement } from "lit";
 import { navigationGuardFor, type NavigationLeave } from "@waitron/ui";
 import type { BuiltInScreen } from "./built-in-screens.js";
@@ -123,13 +124,37 @@ export function dockedPaid(host: HTMLElement): boolean {
   return receipt?.counterPaid !== undefined && (receipt.panelInset ?? 0) > 0;
 }
 
+export function parksOnLeave(counter: TillCounterScreen): boolean {
+  return (
+    counter.stage === "order" &&
+    counter.store.lineCount > 0 &&
+    (counter.payRest === null || counter.store.dirty) &&
+    counter.roundNumber === undefined
+  );
+}
+
+export function leaveCounterBasket(counter: TillCounterScreen): void {
+  const name = parksOnLeave(counter) ? "park-order" : "new-sale";
+  counter.dispatchEvent(
+    new CustomEvent(name, {
+      bubbles: true,
+      composed: true,
+      detail: { returnToCounter: () => counter.returnToOverview() },
+    }),
+  );
+}
+
 export function counterPanes(
   host: HTMLElement,
   navigation: TillNavigation,
   change: (pane: string | null) => void,
 ): void {
   host.addEventListener("counter-pane", (event) => {
-    if (navigation.read("till-tab") === "counter" && !navigation.hasTableAddress())
+    if (
+      navigation.read("till-tab") === "counter" &&
+      navigation.read("till-view") === null &&
+      !navigation.hasTableAddress()
+    )
       change((event as CustomEvent<{ pane: string | null }>).detail.pane);
   });
 }

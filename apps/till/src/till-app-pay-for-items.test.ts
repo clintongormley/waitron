@@ -2439,6 +2439,45 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       signals: [],
     };
 
+    const heldMeal = (
+      invoiced: boolean,
+      quantity = "1.000",
+      unitPrice = "120.00",
+      revision = 3,
+    ) => ({
+      zoneId: null,
+      kitchenNote: {
+        scope: { workingOrderId: "wo-1" },
+        note: null,
+        revision: 0,
+        ownerRevision: revision,
+      },
+      id: "wo-1",
+      invoiced,
+      orderNumber: 5,
+      label: "Ana",
+      revision,
+      discounts: [],
+      expectedEdit: null,
+      lines: [
+        {
+          workingOrderLineId: "counter-dish",
+          menuItemId: "offer-meal",
+          quantity,
+          product: {
+            id: "meal",
+            menuItemId: "offer-meal",
+            menuId: "cat-default",
+            name: "Meal",
+            pricingUnit: "each",
+            unitPrice,
+            category: null,
+            allergens: null,
+          },
+        },
+      ],
+    });
+
     /** Signed in at the counter with the held order `wo-1` retrieved. As the server does for an
      * order with no party, its held read carries no edit state; the bill read gives it as each
      * read in `edits` does (the last one repeating). */
@@ -2459,39 +2498,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
             edits[Math.min(reads++, edits.length - 1)]!,
           ),
         })),
-        retrieveWorkingOrder: vi.fn(async () => ({
-          zoneId: null,
-          kitchenNote: {
-            scope: { workingOrderId: "wo-1" },
-            note: null,
-            revision: 0,
-            ownerRevision: 3,
-          },
-          id: "wo-1",
-          invoiced,
-          orderNumber: 5,
-          label: "Ana",
-          revision: 3,
-          discounts: [],
-          expectedEdit: null,
-          lines: [
-            {
-              workingOrderLineId: "counter-dish",
-              menuItemId: "offer-meal",
-              quantity: "1.000",
-              product: {
-                id: "meal",
-                menuItemId: "offer-meal",
-                menuId: "cat-default",
-                name: "Meal",
-                pricingUnit: "each",
-                unitPrice: "120.00",
-                category: null,
-                allergens: null,
-              },
-            },
-          ],
-        })),
+        retrieveWorkingOrder: vi.fn(async () => heldMeal(invoiced)),
         getBillBalance: vi.fn().mockResolvedValue(balanceOf({ workingOrderId: "wo-1" })),
         ...overrides,
       });
@@ -2508,6 +2515,67 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el);
       return el;
     }
+
+    it("Back saves the edited €15.60 Counter order and reopening offers settlement of €18.60 paid", async () => {
+      const payment = cardPaymentOf({ applied: "18.60" });
+      let quantity = "3";
+      const updateWorkingOrder = vi.fn(
+        async (_id: string, request: { lines: { quantity: string }[] }) => {
+          quantity = request.lines[0]!.quantity;
+          return { revision: 4 };
+        },
+      );
+      const edited = () => Number(quantity) === 2;
+      const total = () => (edited() ? "15.60" : "23.40");
+      const el = await retrieved(
+        {
+          updateWorkingOrder,
+          listWorkingOrders: vi.fn(async () => [
+            {
+              ...heldWo1,
+              total: total(),
+              outstanding: edited() ? "-3.00" : "4.80",
+              hasPayments: true,
+            },
+          ]),
+          retrieveWorkingOrder: vi.fn(async () =>
+            heldMeal(false, quantity, "7.80", edited() ? 4 : 3),
+          ),
+          getBillBalance: vi.fn(async () =>
+            balanceOf({
+              workingOrderId: "wo-1",
+              total: total(),
+              received: "18.60",
+              outstanding: edited() ? "0.00" : "4.80",
+              overpaid: edited() ? "3.00" : "0.00",
+              payments: [payment],
+            }),
+          ),
+        },
+        [counterEdit],
+        ["payment.take"],
+      );
+      const screen = counter(el);
+      await expect.poll(() => screen.payRest).toBe("4.80");
+      screen.store.setLineQuantity(0, "2");
+      await expect.poll(() => location.pathname).toMatch(/\/pane\/basket$/);
+      history.back();
+      await expect.poll(() => screen.store.lineCount).toBe(0);
+      expect(updateWorkingOrder).toHaveBeenCalledOnce();
+      expect(Number(quantity)).toBe(2);
+      emit(screen, "retrieve-order", { id: "wo-1" });
+      await expect.poll(() => screen.payRest).toBe("-3.00");
+      for (const action of ["give-back", "keep-as-tip"]) {
+        await expect
+          .poll(() => screen.shadowRoot!.querySelector(`[data-${action}]`))
+          .not.toBeNull();
+        expect(screen.shadowRoot!.querySelector(`[data-${action}]`)).toBeEnabled();
+      }
+      screen.backToCounter();
+      await expect.poll(() => screen.store.lineCount).toBe(0);
+      expect(updateWorkingOrder).toHaveBeenCalledOnce();
+      expect(api.takeBillPayment).not.toHaveBeenCalled();
+    });
 
     it("Back from View payments keeps the retrieved Counter order", async () => {
       const el = await retrieved({

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -207,6 +207,7 @@ it("shows one live Counter balance while hiding settlement through the next bala
   await el.updateComplete;
   await expect.element(refund).not.toBeInTheDocument();
 
+  el.payRest = "-3.00";
   el.overpaidBalance = balanceOf({
     total: "15.60",
     received: "18.60",
@@ -272,7 +273,7 @@ it("offers Pay when the current balance supersedes a held list that said the ord
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
 });
 
-it("opens one Counter Pay window and keeps Park beside it", async () => {
+it("opens one Counter Pay window without a Park button", async () => {
   const { el } = await mount();
   const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
@@ -280,7 +281,7 @@ it("opens one Counter Pay window and keeps Park beside it", async () => {
   expect(pay).not.toBeNull();
   expect(tender.shadowRoot!.querySelector(".pay-card")).toBeNull();
   expect(tender.shadowRoot!.querySelector(".pay")).toBeNull();
-  expect(tender.shadowRoot!.querySelector(".hold")).not.toBeNull();
+  expect(page.getByRole("button", { name: t("action.hold"), exact: true }).query()).toBeNull();
   const seen = vi.fn();
   el.addEventListener("counter-bill-pay", seen);
   await userEvent.click(page.elementLocator(pay!));

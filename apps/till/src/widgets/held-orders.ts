@@ -5,6 +5,7 @@ import {
   counterListPayButton,
   counterListRowStyles,
 } from "./counter-floor-row.js";
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { orderLabel } from "./order-label.js";
 import { orderPreviewStyles } from "./order-preview.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
@@ -119,15 +120,14 @@ export class TillHeldOrders extends LitElement {
     } satisfies MoveHeldOrderDetail);
   }
 
-  #scope(order: HeldOrderSummary): string {
-    const label = orderLabel(order);
-    return `#${order.orderNumber}${label ? ` ${label}` : ""}`;
+  #label(order: HeldOrderSummary): string | null {
+    return orderLabel(order.sentAt == null ? { ...order, label: null } : order);
   }
 
   #row(order: HeldOrderSummary): TemplateResult {
-    const scope = this.#scope(order);
-    const label = orderLabel(order);
     const parked = order.sentAt == null;
+    const label = this.#label(order);
+    const scope = `#${order.orderNumber}${label ? ` ${label}` : ""}`;
     const open = (pay?: true) =>
       this.#emit("retrieve-order", {
         id: order.id,
@@ -142,7 +142,9 @@ export class TillHeldOrders extends LitElement {
         ? { action: counterListPayButton(amountToPay(order.outstanding), scope, () => open(true)) }
         : {
             amount: order.total,
-            ...(paidInPart(order) ? { amountDue: amountToPay(order.outstanding) } : {}),
+            ...(paidInPart(order)
+              ? { outstanding: parked ? order.outstanding : amountToPay(order.outstanding) }
+              : {}),
           }),
       preparationTiming: this.ready ? undefined : order.preparationTiming,
       minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),
@@ -183,11 +185,13 @@ export class TillHeldOrders extends LitElement {
   }
 
   #picker(order: HeldOrderSummary): TemplateResult {
+    const label = this.#label(order);
+    const bill = `${orderLabelFor(order.orderNumber)}${label ? ` · ${label}` : ""}`;
     return html`<wt-dialog
       ${trackDialog()}
       data-table-picker
       .open=${true}
-      .heading=${t("table.move_bill_heading").replace("{bill}", () => this.#scope(order))}
+      .heading=${t("table.move_bill_heading").replace("{bill}", () => bill)}
       @wt-close=${() => this.#closePicker()}
     >
       ${tablePicker(pickableTables(this.tables, this.zones), (picked) => this.#pick(picked), {

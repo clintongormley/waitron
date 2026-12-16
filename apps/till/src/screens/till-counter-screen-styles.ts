@@ -34,10 +34,6 @@ export const counterScreenStyles = [
     ":host([wide]) .sale-grid",
   ),
   css`
-    :host([wide]) till-tender-pay::part(order-foot) {
-      --wt-foot-action-height: var(--wt-field-height);
-    }
-
     :host {
       display: block;
       box-sizing: border-box;
@@ -132,6 +128,9 @@ export const counterScreenStyles = [
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    :host(:not([wide])) .payment-cell:has(> .undo-bar) {
+      background: var(--wt-color-bg);
+    }
     .total-cell,
     .payment-cell {
       background: var(--wt-color-surface);
@@ -148,7 +147,6 @@ export const counterScreenStyles = [
       color: var(--wt-color-text-muted);
     }
     .payment-cell {
-      container: counter-payment / inline-size;
       grid-column: 2;
       grid-row: 3;
     }

@@ -23577,7 +23577,9 @@ describe("basket native replacement warning", () => {
               name: c.zoneName || t("counter.floor_back"),
               exact: true,
             });
-            await back.click();
+            await expect.poll(() => back.query()).not.toBeNull();
+            (back.element() as HTMLElement).focus();
+            emit(c, "retrieve-order", { id: "wo-1" });
             const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
             await expect.poll(() => question.open).toBe(true);
             expect(currentApi.retrieveWorkingOrder).not.toHaveBeenCalled();
@@ -23599,7 +23601,7 @@ describe("basket native replacement warning", () => {
             expect(c.store.id).toBe(id);
             expect(c.store.label).toBe("Lunch");
             await expect.poll(() => back.element().matches(":focus")).toBe(true);
-            await back.click();
+            emit(c, "retrieve-order", { id: "wo-1" });
             await expect.poll(() => question.open).toBe(true);
             await userEvent.click(
               question
@@ -23612,9 +23614,8 @@ describe("basket native replacement warning", () => {
             await page.screenshot({
               path: `__screenshots__/w69-basket-look/${locale}-${theme}-${width}-kept.png`,
             });
-            await back.click();
+            emit(c, "retrieve-order", { id: "wo-1" });
             await discardBasketChanges(el);
-            await userEvent.click(parkedList(el)!.shadowRoot!.querySelector("button.summary")!);
             await expect.poll(() => c.store.id).toBe("wo-1");
             expect(currentApi.retrieveWorkingOrder).toHaveBeenCalledExactlyOnceWith("wo-1");
             expect(currentApi.abandonWorkingOrder).not.toHaveBeenCalled();

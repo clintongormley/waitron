@@ -1,3 +1,4 @@
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { UNDECLARED_DIET } from "@waitron/shared";
@@ -434,6 +435,8 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     expect(row.querySelector(".row-qty")?.textContent?.trim()).toBe("0,125 L");
     await userEvent.click(row);
     expect(basket.querySelector("wt-stepper")).toBeNull();
+    const sheet = basket.shadowRoot!.querySelector("[data-draft-dish-sheet]")!;
+    await slidIn(actionSheetPart(sheet.shadowRoot!));
     await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
     const editor = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await editor.updateComplete;

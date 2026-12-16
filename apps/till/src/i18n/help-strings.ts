@@ -15,8 +15,6 @@ export const helpEn = {
     "Choose an amount, an equal share, items, or the whole amount left. On a table, Split equally sets the guests with − and +; at the Counter it asks how many people are still to pay. After a part payment, go on to the next guest.",
   "help.give_money_back":
     "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill or receipt and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
-  "help.counter.park":
-    "Saves this order without taking payment and clears the basket for the next customer. The name is optional. Go back to Counter and tap the parked order to pick it up again.",
   "help.floor.tables_map":
     "Tap a free table to seat guests, or a table in use to go back to its order. Hold a table and let go to see its details; hold and drag to move it for today. If Take the order or Check the table appears, tap Snooze 5 min in Details to come back later. On Check the table, tap Checked once you have seen the guests.",
   "help.floor.tables_map_view":
@@ -66,8 +64,6 @@ export const helpEs: Record<HelpKey, string> = {
     "Elige una cantidad, una parte igual, artículos o todo lo que queda. En una mesa, Dividir a partes iguales fija los comensales con − y +; en Mostrador pregunta cuántas personas quedan por pagar. Tras un pago parcial, sigue con el siguiente comensal.",
   "help.give_money_back":
     "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta o ticket y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
-  "help.counter.park":
-    "Guarda este pedido sin cobrarlo y vacía la cesta para el siguiente cliente. El nombre es opcional. Vuelve a Mostrador y toca el pedido aparcado para recuperarlo.",
   "help.floor.tables_map":
     "Toca una mesa libre para sentar a los clientes, o una ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles; mantenla y arrástrala para moverla hoy. Si aparece Tomar nota o Pasar por la mesa, toca Posponer 5 min en los detalles para volver más tarde. En Pasar por la mesa, toca Revisada cuando ya hayas visto a los clientes.",
   "help.floor.tables_map_view":
@@ -116,8 +112,6 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "Pots retornar diners per un plat, per cortesia o per un import pagat de més. Si tanques la finestra abans de completar la devolució, toca la franja de devolucions en curs a la part superior de «Cerca un compte» i tria el tiquet. Si no hi és, torna a obrir «Devolució» al tiquet des d’aquest dispositiu.",
     "help.payment":
       "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Divideix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
-    "help.counter.park":
-      "Desa la comanda sense cobrar-la i buida la cistella per al següent client. El nom és opcional. Torna al taulell i toca la comanda aparcada per recuperar-la.",
     "help.menu.dishes":
       "Toca un plat per afegir-lo. Mantén-lo premut o prem Maj+F10 per veure’n abans els al·lèrgens i les dietes. La cerca també troba plats en les altres cartes de les quals pots demanar.",
     "help.order.send":
@@ -162,8 +156,6 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "Pots retornar diners per un plat, per cortesia o per un import pagat de més. Si tanques la finestra abans de completar la devolució, toca la franja de devolucions en curs en la part superior de «Busca un compte» i tria el tiquet. Si no hi està, torna a obrir «Devolució» en el tiquet des d’este dispositiu.",
     "help.payment":
       "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Dividix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
-    "help.counter.park":
-      "Guarda la comanda sense cobrar-la i buida la cistella per al següent client. El nom és opcional. Torna al taulell i toca la comanda aparcada per a recuperar-la.",
     "help.menu.dishes":
       "Toca un plat per a afegir-lo. Mantín-lo premut o prem Maj+F10 per a vore’n abans els al·lèrgens i les dietes. La busca també troba plats en les altres cartes de les quals pots demanar.",
     "help.order.send":
@@ -217,8 +209,6 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "«Actualiza o plano» coloca agora as mesas libres desta zona segundo o plano novo. As mesas ocupadas ou por recoller quedan no seu sitio ata quedaren libres. Entón márcanse como Por mover. As mesas libres que retiraches volven segundo o plano novo.",
     "help.floor.needs_moving":
       "Non se pode sentar a ninguén nesta mesa ata que se resolva. «Déixaa aquí» mantén a mesa no seu sitio ata que se volvan colocar as mesas e permite usala decontado.",
-    "help.counter.park":
-      "«Aparca» garda este pedido sen cobralo e baleira a cesta para o seguinte cliente. O nome é opcional. Volve ao Mostrador e toca o pedido aparcado para retomalo.",
     "help.menu.dishes":
       "Toca un prato para engadilo. Manteno premido ou preme Shift+F10 sobre el para ver antes os alérxenos e as indicacións de dieta. A busca tamén mostra pratos das outras cartas das que podes pedir.",
     "help.order.send":

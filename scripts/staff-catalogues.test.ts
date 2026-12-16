@@ -777,15 +777,12 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
 );
 
 it("uses the Galician order-entry labels in help", () => {
-  const keys = ["help.counter.park", "help.menu.dishes", "help.order.send"] as const;
+  const keys = ["help.menu.dishes", "help.order.send"] as const;
   const galician = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, "gl-ES")]));
   for (const key of keys) {
     expect(galician[key], key).not.toBe(tillHelpEnglish[key]);
   }
   checkWords(tillHelpEnglish, galician);
-  expect(galician["help.counter.park"]).toContain(
-    "«" + tillCatalogues["gl-ES"]["action.hold"] + "»",
-  );
   expect(galician["help.order.send"]).toContain("«" + tillCatalogues["gl-ES"]["action.send"] + "»");
   expect(galician["help.order.send"]).toContain("Unha quenda de pratos en espera");
   expect(galician["help.order.send"]).toContain(

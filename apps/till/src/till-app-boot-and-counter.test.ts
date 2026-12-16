@@ -2703,7 +2703,7 @@ describe("till-app simplified-invoice limit", () => {
       c.store.addProduct(c.products[0]!, "1");
       await flush(el);
       const panel = deepFind(el, "till-tender-pay")!;
-      expect(panel.shadowRoot!.querySelector(".hold")).not.toBeNull();
+      expect(panel.shadowRoot!.querySelector(".hold")).toBeNull();
       expect(counterInvoiceAction(c) !== null).toBe(drawn);
     },
   );

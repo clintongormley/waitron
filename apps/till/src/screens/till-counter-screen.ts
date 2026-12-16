@@ -1,3 +1,4 @@
+import { leaveCounterBasket, parksOnLeave } from "../till-tab-switch.js";
 import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
@@ -121,9 +122,7 @@ export class TillCounterScreen extends LitElement {
 
   @property({ attribute: false }) api!: TillApi;
   @property({ type: Boolean }) nfcRefusal = false;
-  /** Set before the element connects. */
   @property({ attribute: false }) store!: WorkingOrderStore;
-  /** The stored order in {@link store}, as the server lists its lines; see the basket's own. */
   @property({ attribute: false }) storedLines: StoredLines | null = null;
   /** Collection withholds the adjustment listing; declaration display still needs these rows. */
   @property({ attribute: false }) nutritionLines: StoredLines | null = null;
@@ -346,6 +345,9 @@ export class TillCounterScreen extends LitElement {
       if (this.customItemOpen) this.#closeCustomItem();
       if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
     }
+    const reopened = this.store.persisted && !this.orderInFlight;
+    if (this.counterFloor && !this.floorBasket && reopened && parksOnLeave(this))
+      this.#openBasket();
     const list = this.#showsQueue();
     const live = !this.paidPane && !list;
     const listChanged = list !== this.hasAttribute("data-counter-floor");
@@ -944,6 +946,11 @@ export class TillCounterScreen extends LitElement {
     </div>`;
   }
 
+  #openBasket(): void {
+    this.floorBasket = true;
+    this.#emit("counter-pane", { pane: "basket" });
+  }
+
   returnToOverview(): void {
     if (this.floorBasket) this.#emit("counter-pane", { pane: null });
     this.floorBasket = false;
@@ -955,8 +962,7 @@ export class TillCounterScreen extends LitElement {
     this.floorBasket = pane === "basket" || menu;
   }
 
-  readonly backToCounter = () =>
-    this.#emit("new-sale", { returnToCounter: () => this.returnToOverview() });
+  readonly backToCounter = () => leaveCounterBasket(this);
 
   #showsQueue(): boolean {
     return (
@@ -972,10 +978,7 @@ export class TillCounterScreen extends LitElement {
 
   override render() {
     if (this.#showsQueue()) {
-      return counterFloorView(this, () => {
-        this.floorBasket = true;
-        this.#emit("counter-pane", { pane: "basket" });
-      });
+      return counterFloorView(this, () => this.#openBasket());
     }
     return html`<div
       class="screen"
