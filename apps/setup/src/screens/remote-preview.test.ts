@@ -124,9 +124,7 @@ it.each(["bucket", "cloud"])("refuses a %s copy that holds no master key", async
     }),
   );
   click(el);
-  await vi.waitFor(() =>
-    expect(shown(el)).toContain("This backup holds no master key, so it cannot be restored."),
-  );
+  await vi.waitFor(() => expect(shown(el)).toContain("This backup holds no master key."));
   expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
   expect(checkPage(el)!.shadowRoot!.querySelector("[data-test=restore]")).toBeNull();
   expect(checkPage(el)!.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();

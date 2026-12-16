@@ -236,9 +236,7 @@ it("a Cloud backup the box cannot use goes back to the backup file", async () =>
 it("a backup with no master key of its own is one the box cannot restore", async () => {
   const { el } = await mount({ preview: preview({ nodeRecoveryKeyName: undefined }) });
   expect(text(q(el, "h1"))).toBe("This box cannot restore this backup");
-  expect(text(q(el, "[data-test=cannot-reason]"))).toBe(
-    "This backup holds no master key, so it cannot be restored.",
-  );
+  expect(text(q(el, "[data-test=cannot-reason]"))).toBe("This backup holds no master key.");
 });
 
 it("Back leaves the check page", async () => {

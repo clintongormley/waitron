@@ -1883,11 +1883,11 @@ Of the two slices from those answers, 9b, the box sets its own clock from a conf
   and, from slice 9b,
   [Q61](../compliance/asesor-questions.md#q61-a-system-that-corrects-its-own-clock-from-a-tills-clock-when-it-has-no-internet-added-2026-11-01).
 
-## A1612. Redesign the restore page's review step ("Recovery allocation") so a person can understand it
+## A1612. Restore a backup
 
-- **Asked for (owner, 2026-11-26 18:37, shown A1323 PR 3c's pictures at tablet width):** "that screen is terrible, very hard to understand. but i don't think it is the point of this pr. land it, and then put a redesign on the backlog".
-- **The step the owner saw** (the setup app's restore page, after Review; words in `apps/setup/src/i18n/strings/restore.ts`, `restore.allocation_*`): the heading "Recovery allocation" and "Use the current outside recovery record. An old pack cannot replace it."; a "Recovery record" box to paste the record from the custodian or phone; the master key field with Scan the recovery pack and Choose the recovery pack PDF; two boxes to tick ("The old machine is offline and no other recovery is running." and "I have kept this request with the outside recovery records."); Back and Restore backup.
-- **Being built:** the owner chose option 1 on 2026-12-13 13:38 (one page, three ticks, one press, then a countdown), in seven pull requests, one at a time. Landed: PR 1 (#5963), two box reads (the backup location's last write, answered with a bucket Review, and an old-box check route for the Restore press); PR 2 (#5995), the old-box question on today's three restore pages in the approved look (a heading, what the box found as the red line with the warning triangle, one required tick with its reason), with the page's confirmations under "Before you restore"; PR 3 (#6024), the automatic restore step for the check page; PR 4 (#5971), the shared label and value list and the restore facts. PR 5 replaces the step for a backup file: **Review backup** opens "Restore this backup?" with three ticks, and **Restore backup** starts the countdown. PR 6 moves the backup location and Waitron Cloud onto that page; straight after it, a small pull request moves the countdown page's time question into the shared Check the time window, with **Try again** and **Cancel** on one row (watcher, 2026-12-15); PR 7 adds the warning that the backup location holds a newer backup.
+- Remove the unused restore forms, retaining the PDF and binding checks (part 6.3).
+- Move the countdown's time question into **Check the time**, with **Try again** and **Cancel** on one row.
+- Show when the backup location holds a newer backup (part 7). The warning is still a line.
 
 ## A1323. One master key for the venue
 

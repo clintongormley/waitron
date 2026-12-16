@@ -63,22 +63,19 @@ and tax number, when it was made and its **Mode** (**Live**, or **Preparation or
 about this backup** shows its master key's name and its saved box
 (`apps/setup/src/screens/restore-facts.ts`). Keep production and preproduction separate.
 
-For a backup file, **Review backup** opens its own page, "Restore this backup?"
-(`apps/setup/src/screens/restore-screen.test.ts`, "Review shows the check page in place of the page
-before"). When this box cannot restore the file, that page is "This box cannot restore this backup"
-instead: it says why and offers only **Choose another backup**
-(`apps/setup/src/screens/restore-check.test.ts`, "a backup the box cannot use offers only another
-backup", and `apps/setup/src/screens/restore-preview.test.ts`, "a filing backup that holds no master
-key opens the cannot-restore page with that reason, in both languages, and Choose another backup
-goes back"). A backup location or Waitron Cloud copy is reviewed on the page it was chosen on.
+For a file, a backup location or Waitron Cloud, **Review backup** opens "Restore this backup?".
+For a location, **Backup made** shows the last write the box could establish, or **Unknown**
+when it has no such time. The settings date could be earlier than the last sale
+(`apps/setup/src/screens/restore-bucket-screen.test.ts`, the **Backup made** cases).
 
-For a backup file, the page uses the master key typed with the file, and shows a second
-**Master key** field, under "This backup needs another master key", only after the box refuses that
-key (`restore-check.test.ts`, "asks for the other master key after the box refused this one"). For a bucket or Cloud copy, or in that second field, choose **Choose the recovery pack PDF** and
-pick the pack that holds the master key it asks for, scan its master key QR code with **Scan the recovery
-pack**, or type the master key in **Master key**. There is no
-installation code to type: the form has no field for one and sends none (`packages/fiscal-verifactu/src/setup/recovery-hour.browser.test.ts`, "has no
-installation-code field" and "sends no installation code"). A typed key still has to
+If the box cannot use the copy, "This box cannot restore this backup" gives the reason.
+**Choose another backup** returns to the file or location details. For Cloud, **Back to backup
+file** opens the file page (`restore-check.ts`, `restore.cannot.back_to_file`).
+
+Use the master key for the copy. Choose its recovery pack PDF, scan the pack or type the key.
+For a file or a location, the check page may ask for a second key under "This backup needs
+another master key". A Cloud key refusal marks the key on the Cloud page
+(`setup-app-recover.test.ts`, the refused key cases). A typed key still has to
 authenticate the selected backup; its short typing check is not authentication.
 
 For a backup file, pressing **Restore backup** names the file to the box, which checks it and keeps
@@ -121,7 +118,7 @@ not link to or serve those guides.
 
 If the backup has no usable time zone, the clock times show UTC. Recovery keeps the saved zone unchanged.
 
-### From a backup file
+### Confirm the backup
 
 On "Restore this backup?", under **Before you restore**, tick "No other working box has newer
 sales.", "The old box and any spare box are switched off." and "Nobody else is setting up or
@@ -133,7 +130,9 @@ When the box recorded a handover, the page also says "Another box may have taken
 its own tick that the replacement box is switched off for good (the same file's "Restore waits for
 the replacement's own tick when it is %s, then sends the answer").
 
-The box first checks whether the old box still writes to its backup location (the same file's
+For a location, the box checks for writes at Review and again at the final send unless you
+confirmed the old box is off for good. For a file or Cloud, **Restore backup** checks before
+the countdown (`restore-check.test.ts`,
 "checks the old box when Restore is pressed, before the countdown"). If it does, or the box cannot
 tell, the page says "The old box may still be working": tick "The old box is switched off for good."
 once that is true, and choose **Restore backup** again (the same file's "the top-level answer is true
@@ -157,15 +156,13 @@ master key changes (the same file's "a file that could not be read because its s
 on the page before, until %s").
 
 "Getting ready to restore" then compares the clocks by itself, counts down the box's wait and starts
-the restore when the box has chosen the new series. It has no **Proceed**, **Clear** or **Edit these
-details** and does not list the series
-(`packages/fiscal-verifactu/src/setup/recovery-hour-automatic.browser.test.ts`, "starts by itself and
-sends the page's two ticks", "draws no ticks, key field, venue details or step buttons" and "tells
-the page once when the minute is chosen, and draws no series"). When the box cannot check its time
-over the internet it asks the same clock questions as the other restores (the same file's "shows the
-clock question unchanged when the box cannot check its time"). **Cancel** goes back to "Restore this
+the restore when the box has chosen the new series. When the box cannot check its time over the internet, check both times before
+choosing **Confirm the time** (`packages/fiscal-verifactu/src/setup/recovery-hour-automatic.browser.test.ts`,
+"shows the clock question unchanged when the box cannot check its time"). **Cancel** goes back to "Restore this
 backup?" with the ticks kept and nothing restored (`restore-check.test.ts`, "Cancel goes back with the
 ticks kept and nothing sent").
+
+### From a backup file
 
 If the box refuses the restore at the end for a reason other than the file or its master key, the
 page reviews the file again by itself. When it is still the same backup, the page keeps the three
@@ -183,44 +180,12 @@ refusal %s returns to the check page asking for that key at once, its words unde
 
 ### From your backup location or Waitron Cloud
 
-The page lists the backup's environment, country, taxpayer NIF and time zone one to a row, and after
-**Proceed**, when the box's time service is not synchronised and the clocks differ, the clock step the first-setup runbook describes
-(`recovery-hour.browser.test.ts`, "Check this venue lists the backup's details one to a row, and no
-clock rows" and
-"clocks that differ show one time per clock and ask which is correct; The box and Both times
-are wrong send nothing"). There, **This device** sets the box's clock and the page makes the series with nobody
-pressing (the same file's "a restore on clocks that differ sets the box's clock from This device
-and makes the series with nobody pressing"). Before **Proceed**, **Edit these details** sends nothing and goes back to choosing the
-backup (the same file's "Edit these details sends nothing and asks to go back to choosing the
-backup", and `apps/setup/src/screens/recovery-copy.test.ts`, "Edit these details from the restore
-page goes back to choosing the backup and sends nothing"). Once the series are made the page shows
-"We've created these invoice series:"; the key and statements stay on the page, hidden, for the restore to
-read.
-
-There is no "last hour" question (`recovery-hour.browser.test.ts`, "asks no last-hour question and
-offers no clock confirmation while the internet time service vouches for the clock"). Enter the master key, tick both statements and "These details are correct.", in any order, and
-press **Proceed**. The invoice series is the code at the start of every invoice number; recovery
-creates new ones so the box never repeats the old box's. Until **Proceed** the page sends nothing
-to the box (the same file's "the key, both statements and the details tick send nothing until
-Proceed"). After **Proceed** the box asks its internet time service whether it is synchronised and
-compares its own clock with the clock of the device showing the page (AEAT's time is not read for
-it), and when the time service is synchronised the page asks the box for the invoice series, all by
-itself (`recovery-hour.browser.test.ts`, "decodes the printed key and sends independent recovery
-declarations before selecting"); when only the two clocks agree it shows both times and asks for the series once the person
-presses **Confirm the time**; nobody types a time (the same file's "when only this
-device agrees, Confirm the time compares again and selects with confirmed"). Changing or clearing the key, either
-statement or the details tick stops it, and putting it back sends nothing until **Proceed** is
-pressed again (the same file's "an edit to a declaration stops the wait, and putting it back sends
-nothing until Proceed" and "an edit to the details tick stops the wait, and putting it back sends
-nothing until Proceed, as a statement does").
-After the box refuses the key, the key's error shows under the key until the key changes, **Clear**
-is pressed or **Proceed** is pressed again, and **Proceed** stays enabled while the key, both statements and the details tick are in: pressing it
-sends the key again. Unticking a statement or the details tick disables it until it is ticked again
-(the same file's "after the box refuses the key, Proceed stays enabled, and pressing it sends the
-key again and makes the series" and "after the box refuses the key, unticking %s disables Proceed
-and ticking it again enables it, and the key's error stays under the key until the key changes").
-Besides **Clear** and **Edit these details** the page has one main button; what it reads in each
-state is the same file's "while %s the restore page's one button reads %s".
+A second review downloads the copy again. The page does this automatically when the box asks
+about the old box or its replacement, refuses the invoice series, or needs another key for a
+location. Check the question before trying again. Only the same copy keeps the three ticks.
+If the copy changes during the countdown, the page returns to the location or Cloud details
+(`apps/setup/src/setup-app-recover.test.ts` and the changed-copy cases in
+`restore-bucket-screen.test.ts` and `cloud-restore-screen.test.ts`).
 
 ### The clocks and the wait, for every restore
 
@@ -250,18 +215,9 @@ hooks, not the restore route and the restart after it).
 
 After the clocks pass, the box waits 90 to 150 seconds before it takes the name, and the page
 counts down (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "restore waits until a minute
-start 90 to 150 seconds after its check"; `recovery-hour.browser.test.ts`, "explains a waiting
-restore with a countdown that goes back to the server at zero"). Keep the page open. A reloaded
-Cloud restore page is a new restore and starts a new 90 to 150 seconds: it makes a new restore
-event each time it opens (`apps/setup/src/screens/recovery-copy.ts` mounts the page with no
-binding, and `apps/setup/src/screens/recovery-allocation.ts` then uses
-`eventId: crypto.randomUUID()`), and the box keeps each event's wait apart
-(`packages/fiscal-verifactu/src/hour-selection.ts`, `sameEvent`). No test reloads a
-restore page end to end. At zero the page goes back to the box by itself. For a backup location or
-Waitron Cloud copy, during the countdown it shows no button but **Clear** (`recovery-hour.browser.test.ts`, "while %s the restore page's one
-button reads %s", its "a countdown after a press" row). Once that copy's invoice series are made, the page lists
-them and no longer shows that button (the same file's "once the series are made, the page's one
-button is gone"). What the page shows when it cannot go ahead, and what it asks for:
+start 90 to 150 seconds after its check" and `restore-check.test.ts`, "Restore after Cancel is a
+new restore event with its own countdown"). Keep the page open. At zero the page checks with
+the box again by itself.
 
 - **No second clock** (the box's time service is not synchronised, and the page is on the box
   itself): the page says the box's time must be correct and it cannot check it over the
@@ -282,12 +238,9 @@ button is gone"). What the page shows when it cannot go ahead, and what it asks 
   "Compare the clocks again after Proceed carries on to the series once the clocks agree" and
   "Compare the clocks again with no internet time, once the clocks agree, offers Confirm the time and
   sends no select until it is pressed").
-- **The minute this box would use is already taken**: for a backup file the page shows its ordinary
-  countdown (`packages/fiscal-verifactu/src/setup/recovery-hour-words.ts`, `restoreWaitWords`);
-  otherwise it says "This invoice series code has already been used. Waitron creates a
-  new one by itself when the countdown ends." and "New invoice series in 03:00", counting down in minutes and
-  seconds to the next free minute with no button to press; it checks with the box again by itself and keeps the sentence up through the box's ordinary wait that follows (`recovery-hour.browser.test.ts`,
-  "a minute in use shows one countdown, checks again quietly and keeps saying why"). If one of those
+- **The minute this box would use is already taken**. The page counts down to the next free
+  minute (`packages/fiscal-verifactu/src/setup/recovery-hour-words.ts`, `restoreWaitWords`).
+  If one of those
   checks is lost on the network, the countdown carries on and the page checks again about every 15
   seconds; once the countdown reaches 00:00 it stays there until a check gets through
   (`recovery-hour.browser.test.ts`, "a lost re-check during a taken minute keeps counting and checks

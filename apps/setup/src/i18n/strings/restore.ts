@@ -55,7 +55,7 @@ export const restoreEn = {
   "restore.cannot.back_to_file": "Back to backup file",
   "restore.wait.heading": "Getting ready to restore",
   "restore.wait.cancel": "Cancel",
-  "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
+  "restore.preview_no_master_key": "This backup holds no master key.",
   "restore.preview_file_error": "The backup file was not accepted.",
   "restore.heading": "Restore from backup",
   "restore.replace_warning": "Restoring replaces the database already on this box.",
@@ -247,8 +247,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.back_to_file": "Volver al archivo de copia de seguridad",
   "restore.wait.heading": "Preparando la restauración",
   "restore.wait.cancel": "Cancelar",
-  "restore.preview_no_master_key":
-    "Esta copia no contiene clave maestra, así que no se puede restaurar.",
+  "restore.preview_no_master_key": "Esta copia no contiene ninguna clave maestra.",
   "restore.preview_file_error": "No se ha aceptado el archivo de copia de seguridad.",
   "restore.heading": "Restaurar desde una copia de seguridad",
   "restore.replace_warning":
@@ -446,7 +445,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.back_to_file": "Torna al fitxer de còpia de seguretat",
   "restore.wait.heading": "S’està preparant la restauració",
   "restore.wait.cancel": "Cancel·la",
-  "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
+  "restore.preview_no_master_key": "Aquesta còpia no conté cap clau mestra.",
   "restore.preview_file_error": "No s’ha acceptat el fitxer de còpia de seguretat.",
   "restore.heading": "Restaura des d’una còpia de seguretat",
   "restore.replace_warning":
@@ -600,7 +599,7 @@ export const restoreValencia = {
   "restore.allocation_request_warning":
     "Esta sol·licitud no confirma l’activació. Guarda també el registre extern de la incidència que se’n genere.",
   "restore.allocation_download": "Guarda la sol·licitud",
-  "restore.preview_no_master_key": "Esta còpia no té clau mestra i no es pot restaurar.",
+  "restore.preview_no_master_key": "Esta còpia no conté cap clau mestra.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.backup_file_help":
     "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor. Tria la còpia del servidor que vols recuperar.",

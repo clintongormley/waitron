@@ -462,25 +462,6 @@ describe("Cloud restore screen", () => {
 });
 
 describe("Cloud's check page", () => {
-  it("a confirmed check sends the point, key and both answers", async () => {
-    const { el, sent, checkRecoverySource } = await mountApproved();
-    await confirmCheckPage(el);
-    await vi.waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toMatchObject({
-      action: "restore",
-      pointId: el.view!.point!.id,
-      masterKey: KEY,
-      nodeRecoverySecret: KEY,
-      oldBoxGone: false,
-      recoveryContext: {
-        selectedSourceId: RESTORABLE_PREVIEW.sourceId,
-        oldBoxGone: true,
-        soleRecovery: true,
-      },
-    });
-    expect(checkRecoverySource).toHaveBeenCalledOnce();
-  });
-
   it("Restore checks the old box through the Cloud copy before the countdown", async () => {
     const { el, sent, checkRecoverySource, prepareRecovery } = await mountApproved();
     let clear!: () => void;
@@ -496,6 +477,19 @@ describe("Cloud's check page", () => {
     expect(prepareRecovery).not.toHaveBeenCalled();
     clear();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      action: "restore",
+      pointId: el.view!.point!.id,
+      masterKey: KEY,
+      nodeRecoverySecret: KEY,
+      oldBoxGone: false,
+      recoveryContext: {
+        selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+        oldBoxGone: true,
+        soleRecovery: true,
+      },
+    });
+    expect(checkRecoverySource).toHaveBeenCalledOnce();
     expect(prepareRecovery.mock.calls[0]![0]).toEqual(source);
   });
 
@@ -519,16 +513,6 @@ describe("Cloud's check page", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ oldBoxGone: true });
     expect(checkRecoverySource).toHaveBeenCalledOnce();
-  });
-
-  it("shows the countdown with Cancel, which sends nothing and keeps the ticks", async () => {
-    const { el, sent } = await mountApproved({}, { answers: [90_000] });
-    await confirmCheckPage(el);
-    await vi.waitFor(() => expect(inCheck(el, "cancel")).not.toBeNull());
-    inCheck(el, "cancel")!.click();
-    await vi.waitFor(() => expect(inCheck(el, "restore")).not.toBeNull());
-    expect(ticksOf(el)).toEqual([true, true, true]);
-    expect(sent).toEqual([]);
   });
 
   it("Back returns to the Cloud page with its key kept and the cursor on Review backup", async () => {
@@ -696,21 +680,6 @@ describe("Cloud restore retry confirmations", () => {
     await reviewed(el);
     return { ...el.readConfirmation(), reviewAgain: true };
   }
-
-  it("a refused send for the same approved copy is reviewed again by itself, its key and ticks kept", async () => {
-    const retryConfirmation = await confirmation();
-    const { el, previewCloudRestore } = await mountApproved({
-      retryConfirmation,
-      liveSince: LIVE.params.lastChangeAt,
-    });
-    await checkShown(el);
-    expect(previewCloudRestore.mock.calls).toEqual([[el.view!.point!.id, KEY]]);
-    expect(ticksOf(el)).toEqual([true, true, true]);
-    await vi.waitFor(() =>
-      expect(checkOf(el)!.shadowRoot!.activeElement).toBe(inCheck(el, "old-box-heading")),
-    );
-    expect(inCheck<HTMLInputElement>(el, "old-box-gone")!.checked).toBe(false);
-  });
 
   it("any other refused send stays on the Cloud page, its key kept and its choice still locked", async () => {
     const view = approvedView();

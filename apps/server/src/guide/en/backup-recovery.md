@@ -146,15 +146,23 @@ The restored box runs in that mode. Check those details before continuing. Keep 
 preproduction separate. If the manifest is damaged or incomplete, choose another complete backup.
 If the format is unsupported, install a Waitron version that supports it before trying again.
 
-For a backup file, that page is "Restore this backup?". Under **Before you restore**, tick "No
-other working box has newer sales.", "The old box and any spare box are switched off." and
-"Nobody else is setting up or restoring a box for this business.", then choose **Restore
-backup**. The box then checks whether the old box still writes to its backup location. If it does,
-or the box cannot tell, the page says "The old box may still be working": tick "The old box is
-switched off for good." and choose **Restore backup** again. "Getting ready to restore" then counts
-down while the box waits before it can make the new invoice numbers, and the restore starts by
-itself. **Cancel** goes back to "Restore this backup?" with your ticks kept. If the page says "This
-box cannot restore this backup", **Choose another backup** goes back to choosing the file.
+On "Restore this backup?", check how recent the copy is. For your backup location, **Unknown**
+means the box could not tell when the old box last wrote to it. Restoring replaces the database
+on this box. You lose any sales and changes made since the backup.
+
+Under **Before you restore**, tick each statement only when you know it is true.
+
+- No other working box has newer sales.
+- The old box and any spare box are switched off.
+- Nobody else is setting up or restoring a box for this business.
+
+Choose **Restore backup**. If you see "The old box may still be working", check that it is
+switched off for good before you tick the extra box. For a backup location, you may see this
+question as early as **Review backup**.
+
+If you see "This box cannot restore this backup", **Choose another backup** takes you back
+to the file or location details. For Waitron Cloud, **Back to backup file** takes you to the
+file page.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
 
@@ -168,10 +176,10 @@ At the end of Preparation, the **Recovery pack** step shows the master key once.
 **Download**, **Print** or **Copy**, keep the pack or the copied key somewhere other than the box, then choose
 **Continue**. Open **Backups** from the dashboard alert to set up your copies.
 
-Recovery uses the master key you entered to review the copy. If the restored venue needs a
-separate master key, the page asks for it: "This backup needs another master key" for a backup
-file, or **Recover this box** for your backup location or Waitron Cloud. Choose its recovery pack PDF,
-scan its QR code or type the key. Tick the confirmations after you have checked each one.
+The box uses the master key you entered to review the copy. For a file or a backup location,
+"Restore this backup?" may ask for another master key. Choose the recovery pack PDF for that
+key, scan its QR code or type the key. If Waitron Cloud rejects a key, the box takes you
+back to the **Master key** field on the Cloud page.
 
 If **Backups** cannot confirm the saved key, keep both the previous key and the key you just
 saved. While changing a key, you can still copy or download both displayed keys after this
@@ -213,32 +221,23 @@ serving. This starts a full copy with a fresh marker, and tills stop selling dur
 
 If another box replaced this one, switch this box off so only one box serves the venue.
 
-## Make the new invoice series {#series}
+## After you choose Restore backup {#series}
 
 If this browser kept invoice observations for the selected taxpayer and environment, the recovery
-form shows **Invoices seen on this device** (for a backup file, under **More about this backup**). Each entry gives the last invoice number the browser
+page shows **Invoices seen on this device** under **More about this backup**. Each entry gives the last invoice number the browser
 kept for that series, its issue date and its fingerprint. Compare these with the history you have:
 the list may be incomplete, and clearing browser data removes it. You can recover with a fresh device or when
 browser storage is unavailable. The observations stay in this browser and are not sent with the
 recovery request. The report reads the storage available at this Waitron address; it does not
 fetch observations from other devices.
 
-Restoring replaces the database already on this box.
+Keep "Getting ready to restore" open. The box checks its clock and waits for a new invoice
+series so it can issue invoices without repeating an old number. The restore starts by itself
+when the countdown ends. **Cancel** takes you back to "Restore this backup?" with your ticks
+kept. Choosing **Restore backup** again starts a new wait.
 
-For your backup location or Waitron Cloud, enter the master key in **Master key**, tick both statements and "These details are correct.", then choose
-**Proceed**. After **Proceed** the page compares the clocks and creates the invoice series
-by itself, including after any wait it shows; there is no installation code to type. If the box
-cannot check its time over the internet, the page first shows the box's time and this device's:
-check that both are right, then choose **Confirm the time**. It then shows
-**We've created these invoice series:** with each new series and what it is for. If you change the key or untick a box,
-the page stops until you choose **Proceed** again. Before **Proceed**, **Edit these details** goes
-back to choosing the backup.
-
-Tick the confirmations the page shows — "I confirm no other running box has newer restaurant
-data." and "This is my business. Restore it onto this box." for your backup location, or "I
-confirm the old box and surviving peers are stopped, and I accept losing changes after this
-snapshot." for a Waitron Cloud copy — and choose **Restore from my backup location** or **Restore
-this snapshot**.
+If the box cannot check its time over the internet, compare the two times on the page.
+Choose **Confirm the time** only if both are right.
 
 A key that opens the backup does not bypass the history and clock checks. If the clock check
 refuses, resolve its cause and choose **Compare the clocks again**. If the box cannot check its time over the internet and the

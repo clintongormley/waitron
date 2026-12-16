@@ -909,7 +909,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-backup-read-limits) to reduce bucket requests.
 
-- **A1612. Redesign the restore page's review step ("Recovery allocation") so a person can understand it** (owner, 2026-11-26: "that screen is terrible, very hard to understand"). Designed with the owner (2026-12-13); being built in seven pull requests. [Detail](backlog/box.md#a1612-redesign-the-restore-pages-review-step-recovery-allocation-so-a-person-can-understand-it)
+- **A1612. Restore a backup.** Remove the unused forms, share the clock question and finish the newer-backup warning. [Detail](backlog/box.md#a1612-restore-a-backup)
 - **A1323. One master key for the venue (owner, 2026-11-04).**
   Build it beside A1187 and A1188, which change the same restore steps. It changes the fiscal authority check, so the owner lands it.
   The physical-box release checks include chip enrolment after startup. The installer slot stays pending a separate decision.
