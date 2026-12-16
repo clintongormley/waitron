@@ -466,7 +466,9 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   const pay = root.querySelector("till-tender-pay")!;
   await pay.updateComplete;
   const menu = pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]');
+  await inPhoneFont(el);
   const payLabel = inShadow(pay, ".pay-label");
+  expect(getComputedStyle(payLabel).fontFamily).toBe(PHONE_FONT);
   expect(textRects(payLabel)[0]?.top).toBe(
     textRects(payLabel.querySelector(".foot-amount")!)[0]?.top,
   );
