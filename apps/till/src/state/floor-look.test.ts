@@ -151,11 +151,17 @@ it("marks another person's unsent order once, even under a ready job", () => {
     ],
     now,
   );
-  expect(plain).toMatchObject({ unsent: true, cue: null, job: null, description: "Seated" });
+  expect(plain).toMatchObject({
+    unsent: true,
+    fill: "seated",
+    cue: null,
+    job: null,
+    description: "Seated",
+  });
   expect(ready).toMatchObject({ unsent: true, fill: "ready", cue: { icon: "floor-ready" } });
   expect(sent?.unsent).toBeFalsy();
-  expect(clearing).toMatchObject({ unsent: true, fill: "calm", cue: { text: "Clear" } });
-  expect(waiting).toMatchObject({ unsent: true, fill: "calm", cue: { text: "Food on its way" } });
+  expect(clearing).toMatchObject({ unsent: true, fill: "seated", cue: { text: "Clear" } });
+  expect(waiting).toMatchObject({ unsent: true, fill: "seated", cue: { text: "Food on its way" } });
   expect(floorMapCopy().unsent?.("A$&")).toBe("A$& unsent");
 });
 

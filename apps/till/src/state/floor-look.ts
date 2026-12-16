@@ -490,7 +490,7 @@ export function mapLook(
   const kinds = unsentMark === "corner" ? states.filter((kind) => kind !== "not-sent") : states;
   const top = kinds[0];
   return {
-    fill: fillOf(kinds, members),
+    fill: fillOf(states, members),
     outline: outlineOf(kinds),
     pulse: PULSES.find((pulse) => kinds.includes(pulse)) ?? null,
     cue: top === undefined ? null : kindCue(top, members, now),
