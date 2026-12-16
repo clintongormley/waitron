@@ -1,3 +1,4 @@
+import { closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { seedDeviceProfiles, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -2755,15 +2756,18 @@ describe("handheld sales and device capability gates", () => {
     }
   });
 
-  it.each(["place", "cancel"] as const)(
+  it.each([
+    ["place", (id: string) => `/api/working-orders/${id}/place`],
+    ["close without paying", closeWithoutPayingPath],
+  ] as const)(
     "refuses %s without an operator session with the same answer on a handheld as on a till",
-    async (action) => {
+    async (_, pathOf) => {
       const { cfg } = await setupVenue();
       const app = new Hono();
       mountTillApi(app, apiDeps(cfg), noopLog);
       const answers = [];
       for (const deviceCookie of [await enrolHandheldCookie(cfg), await enrolTillCookie(cfg)]) {
-        const res = await app.request(`/api/working-orders/${randomUUID()}/${action}`, {
+        const res = await app.request(pathOf(randomUUID()), {
           method: "POST",
           headers: { "content-type": "application/json", cookie: deviceCookie },
           body: JSON.stringify({ reason: "x" }),

@@ -1,3 +1,4 @@
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -239,9 +240,12 @@ describe("each status, from the product's own write paths", () => {
       reason: "Error",
     });
 
+  const cancelSent = (id: string) =>
+    cancelBillOnTill({ ...venue, cookie: venue.supervisorTill }, id);
+
   it("reads a sent bill cancelled at the till as Voided, with no corrective", async () => {
     const id = await placedIssuedBill(venue, "Small beer");
-    expect((await cancel(id)).status).toBe(200);
+    expect((await cancelSent(id)).status).toBe(200);
     expect(await rowOf(id)).toMatchObject({
       status: "voided",
       invoiceNumber: expect.stringMatching(/^A\/\d+$/),
@@ -256,7 +260,7 @@ describe("each status, from the product's own write paths", () => {
     await credit(venue, id, "2.73", "-3.00");
     const before = await rowOf(id);
     expect(before).toMatchObject({ credited: "in_full", correctives: [expect.any(String)] });
-    expect(await cancel(id)).toMatchObject({
+    expect(await cancelSent(id)).toMatchObject({
       status: 409,
       json: { code: "sale.correction_history_unusable" },
     });

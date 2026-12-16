@@ -1,3 +1,8 @@
+import {
+  cancelBillOnTill,
+  cancelBillRequest,
+  closeWithoutPayingPath,
+} from "./testing/cancel-bill.js";
 import { billShare } from "./testing/bill-payment-fixture.js";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
@@ -442,16 +447,19 @@ describe("giving back a part payment on a sent bill before its invoice", () => {
 
 /** A card payment of `id` through the orchestration, with `provider` as its reader. */
 describe("cancelling a placed order respects stored cards", () => {
+  const override = () => ({ personId: venue.adminId, pin: "1234" });
+
   function cancel(id: string) {
-    return send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/cancel`, {
-      reason: "Guest cancelled",
-    });
+    return cancelBillOnTill(venue, id, { override: override() });
   }
 
   it.each(["attempting", "captured"] as const)(
     "refuses an uninvoiced order with a stored %s payment after the live attempt ends",
     async (state) => {
       const id = await placed("uninvoiced");
+      const path = closeWithoutPayingPath(id);
+      const { shown } = (await send(venue.app, venue.cookie, "GET", path)).json;
+      const request = await cancelBillRequest(venue.db, id, shown, override());
       venue.card.crashNextCollect(state);
       expect((await pay(id)).status).toBe(500);
       const before = snapshot();
@@ -460,6 +468,9 @@ describe("cancelling a placed order respects stored cards", () => {
       );
 
       expect(await cancel(id)).toEqual(refusedInFlight(id));
+      expect(await send(venue.app, venue.cookie, "POST", path, request)).toEqual(
+        refusedInFlight(id),
+      );
 
       expect(snapshot()).toEqual(before);
       expect(await statusOf(venue, id)).toBe("placed");

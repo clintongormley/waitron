@@ -7,6 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { layoutA4Invoice } from "./invoice-layout.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { printed } from "./testing/advance-bills.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { CUSTOMER_TAX_ID, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
@@ -119,13 +120,7 @@ it("Cancel with nothing served on a full invoice whose payment was given back pr
   expect(givenBack.status, JSON.stringify(givenBack.json)).toBe(200);
   const ticket = await fixture.printBill(venue, party, party.tabId, true);
   expect(ticket.status, JSON.stringify(ticket.json)).toBe(200);
-  const cancelled = await send(
-    venue.app,
-    venue.supervisorTill,
-    "POST",
-    `/api/working-orders/${party.tabId}/cancel`,
-    { reason: "Wrong table" },
-  );
+  const cancelled = await cancelBillOnTill({ ...venue, cookie: venue.supervisorTill }, party.tabId);
   expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
   const correctiveId = await correctiveOf(party.tabId);
   const receipt = await inTx(venue, (tx) =>

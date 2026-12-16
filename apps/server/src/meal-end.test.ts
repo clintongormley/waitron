@@ -24,6 +24,7 @@ import { seedDevice, seedZone } from "@waitron/db/testing/seed.js";
 import { deviceOrigin, thousandthsToDecimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { endMeal } from "./meal-end.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { cancelLine, seedGivenAwayLine } from "./testing/cancel-line.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import {
@@ -372,14 +373,10 @@ describe("Print the bill", () => {
   it("refuses a bill that was cancelled, filing no record", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const cancelled = await placedCounterBillMovedTo(venue, ticketThenPayZone, party);
-    await serveAll(party, cancelled);
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${cancelled}/cancel`,
-      { reason: "Wrong order" },
-    );
+    await serveAll(party);
+    const answer = await cancelBillOnTill(venue, cancelled, {
+      override: { personId: venue.adminId, pin: "1234" },
+    });
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const revision = revisionOf(party.partyId);
 

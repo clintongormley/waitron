@@ -37,6 +37,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
 import { readPartyBills } from "./parties.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import {
   chooseFullInvoice,
@@ -54,7 +55,6 @@ let venue: OrderVenue;
 /** A person whose only role grants `sale.rectify`. */
 let rectifier: string;
 const PIN = "4321";
-const REASON = "Nothing was served";
 
 useVenueDb({
   resetPerTest: false,
@@ -98,12 +98,17 @@ async function printedUnserved(full: boolean, ...names: string[]): Promise<Party
 }
 
 /** Nothing was served, approved by the rectifier's PIN on the first till. */
-function cancel(billId: string, app = venue.app): Promise<Answer> {
-  return send(app, venue.cookie, "POST", `/api/working-orders/${billId}/cancel`, {
-    reason: REASON,
+function cancel(billId: string, app = venue.app) {
+  return cancelBillOnTill({ ...venue, app }, billId, {
     override: { personId: rectifier, pin: PIN },
   });
 }
+
+const CANCELLED = {
+  view: expect.objectContaining({ ending: "cancel" }),
+  status: 200,
+  json: { state: "open", departures: [] },
+};
 
 const mailApp = () => venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
 
@@ -215,7 +220,7 @@ describe("Nothing was served on a printed full invoice", () => {
 
     const answer = await cancel(party.tabId);
 
-    expect(answer).toEqual({ status: 200, json: { filed: "corrective" } });
+    expect(answer).toEqual(CANCELLED);
     expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
       {
         type: "R1",
@@ -254,7 +259,7 @@ describe("Nothing was served on a printed full invoice", () => {
       "Acme SL",
     );
 
-    expect(await cancel(party.tabId)).toEqual({ status: 200, json: { filed: "corrective" } });
+    expect(await cancel(party.tabId)).toEqual(CANCELLED);
 
     expect(correctiveRecordsOf(venue.db, swap.invoiceSaleId)).toEqual([
       {
@@ -279,7 +284,7 @@ describe("Nothing was served on a printed full invoice", () => {
     await creditLine(receipt.id, 2);
     const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
 
-    expect(await cancel(party.tabId)).toEqual({ status: 200, json: { filed: "corrective" } });
+    expect(await cancel(party.tabId)).toEqual(CANCELLED);
 
     expect(correctiveRecordsOf(venue.db, swap.invoiceSaleId)).toEqual([
       {
@@ -361,7 +366,7 @@ describe("Nothing was served on a printed full invoice", () => {
     await creditLine(receipt.id, 2);
     const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
 
-    expect(await cancel(party.tabId)).toEqual({ status: 200, json: { filed: "corrective" } });
+    expect(await cancel(party.tabId)).toEqual(CANCELLED);
 
     expect(correctiveRecordsOf(venue.db, swap.invoiceSaleId)).toEqual([
       {
@@ -504,7 +509,7 @@ describe("Nothing was served on a printed receipt", () => {
 
     const answer = await cancel(party.tabId);
 
-    expect(answer).toEqual({ status: 200, json: { filed: "corrective" } });
+    expect(answer).toEqual(CANCELLED);
     const records = correctiveRecordsOf(venue.db, invoice.id);
     expect(records).toHaveLength(2);
     expect(records[1]).toEqual({

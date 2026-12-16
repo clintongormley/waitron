@@ -1,3 +1,4 @@
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
@@ -1662,9 +1663,18 @@ describe("department transfer tab lifecycle", () => {
       personId,
     );
     const id = await pending(f);
-    const cancellation = await post(f.source.cookie, `/api/working-orders/${f.tab}/cancel`, {
-      reason: "Guest left",
+    const [approver] = await seedPersons(suite.db, {
+      displayName: "Transfer approver",
+      pinHash: hashPin("6666"),
+      role: "supervisor",
     });
+    const cancellation = await cancelBillOnTill(
+      { app, cookie: f.source.cookie, db: suite.db },
+      f.tab,
+      {
+        override: { personId: approver!.id, pin: "6666" },
+      },
+    );
     expect(cancellation.status).toBe(200);
     expect((await state(f.tab)).tab!.status).toBe("abandoned");
     await withdrawn(f, id);

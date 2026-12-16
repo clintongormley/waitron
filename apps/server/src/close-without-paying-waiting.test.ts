@@ -25,6 +25,7 @@ import { isCancelled } from "./cancelled-bill.js";
 import { readBillsOfParties, readPartyBills } from "./parties.js";
 import { printerLookup } from "./receipt-print.js";
 import { storedDeviceOrigin } from "./request-config.js";
+import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import {
   fiscalRecordCount,
   inTx,
@@ -41,7 +42,6 @@ import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
 import { deferredCloseKit, refusal as refusalOf } from "./testing/deferred-close-fixture.js";
 import { clockDayAfter, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { insertContextlessLines } from "./testing/working-order.test-support.js";
@@ -109,19 +109,11 @@ async function print(bill: Bill) {
   return (await inTx(venue, (tx) => readOrderInvoice(tx, bill.tabId)))!.id;
 }
 
-const closePath = (bill: Bill) => `/api/bills/${bill.tabId}/close-without-paying`;
+const closePath = (bill: Bill) => closeWithoutPayingPath(bill.tabId);
 const admin = () => ({ personId: venue.adminId, pin: "1234" });
 
-async function cancelRequest(bill: Bill, shown: unknown) {
-  return {
-    submissionId: randomUUID(),
-    ending: "cancel",
-    shown,
-    expectedPartyRevision: await partyRevision(bill.partyId),
-    expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, bill.partyId)),
-    override: admin(),
-  };
-}
+const cancelRequest = (bill: Bill, shown: unknown) =>
+  cancelBillRequest(venue.db, bill.tabId, shown, admin());
 
 /** Cancels the bill, answering how to send the same request again. */
 async function cancel(bill: Bill) {
@@ -593,16 +585,13 @@ describe("a waiting bill that", () => {
   });
 });
 
-describe("a bill cancelled another way", () => {
-  it("Nothing was served: a refund completing later ends nothing", async () => {
+describe("a bill whose money went back before it was cancelled", () => {
+  it("ends at the press, and a refund completing later ends nothing", async () => {
     const bill = await nothingServed();
     const cash = await pay(bill, { amount: "5.00" });
     await giveBack(bill, cash, { applied: "5.00" });
     const saleId = await print(bill);
-    const path = `/api/working-orders/${bill.tabId}/cancel`;
-    await ok(
-      send(venue.app, venue.cookie, "POST", path, { reason: "Opened in error", override: admin() }),
-    );
+    await cancel(bill);
     expect(await inTx(venue, (tx) => isCancelled(tx, bill.tabId))).toBe(true);
     expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
     expect(await settlementsOf(saleId)).toHaveLength(1);

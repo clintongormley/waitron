@@ -1,3 +1,8 @@
+import {
+  cancelBillOnTill,
+  cancelBillRequest,
+  closeWithoutPayingPath,
+} from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelItemRequest } from "./testing/cancel-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
@@ -445,12 +450,10 @@ describe("a cancel's credit", () => {
     return id;
   }
 
-  function cancel(app: Hono, id: string) {
-    return send(app, venue.cookie, "POST", `/api/working-orders/${id}/cancel`, {
-      reason: "Wrong order",
-      override: { personId: venue.adminId, pin: ADMIN_PIN },
-    });
-  }
+  const override = () => ({ personId: venue.adminId, pin: ADMIN_PIN });
+
+  const cancel = (app: Hono, id: string) =>
+    cancelBillOnTill({ ...venue, app }, id, { override: override() });
 
   it("credits an invoiced order a minute inside the last record", async () => {
     const now = nowMs();
@@ -479,6 +482,9 @@ describe("a cancel's credit", () => {
   it("refuses a cancellation under a 2001 clock as clock.unusable", async () => {
     const id = await placed(nowMs(), true);
     const records = allRecords();
+    const path = closeWithoutPayingPath(id);
+    const { shown } = (await send(venue.app, venue.cookie, "GET", path)).json;
+    const request = await cancelBillRequest(venue.db, id, shown, override());
     const clock = clockAt(Date.parse("2001-06-01T12:00:00Z"));
     // The seat dates a cancellation by its own clock, so it is built on the 2001 one too.
     const backend = new VerifactuBackend({
@@ -488,7 +494,13 @@ describe("a cancel's credit", () => {
       deploymentEnvironment: deploymentEnvironment(process.env),
     });
 
-    const answer = await cancel(venue.appWith({ clock, backend }), id);
+    const answer = await send(
+      venue.appWith({ clock, backend }),
+      venue.cookie,
+      "POST",
+      path,
+      request,
+    );
 
     expect(answer.status).toBe(409);
     expect(answer.json).toMatchObject({ code: "clock.unusable" });
