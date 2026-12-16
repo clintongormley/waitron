@@ -1227,10 +1227,18 @@ file alone is in `docs/superpowers/specs/`.
 ### The floor map's Key (till)
 
 - **Use:** `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) on every till floor map: a small **Key** button in a room map's top right corner, at every width, and once on All zones, in its own row above the cards; under 800 px wide, only while Map is chosen. A list has none. On a map fitted to the screen it never covers a table or a badge: only a room with a table in that corner is drawn lower or smaller. While "Can't reach the box" sits over a room's map the Key is not shown, an open one closes, and no table moves. On All zones' Map under 800 px wide the notice takes its own space above the Key, which stays. A refusal floats at the map's foot and leaves the Key in place.
-- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours, every border under Borders and, side by side under Icons, the jobs list's small grey icons: Held and Not sent («En espera», «Sin enviar») (owner, 9 Dec 2026, "Bare icon + key line"; frame `a2d`; #6029). Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows: food on its way is the 2 px grey border, Late the 4 px amber ring, Forgotten the 4 px red ring, and only Free has the 1 px grey edge. A table with nothing needed reads "Seated, nothing needed" («Ocupada, sin tareas»).
+- **What it opens:** a till sheet, or a panel beside the button on a wide screen, titled Key; the title stays while the rows scroll. It lists every table colour under Colours, every border under Borders and, side by side under Icons, the small icons: Held, in the jobs list, and Not sent, in the jobs list and on a table's corner («En espera», «Sin enviar») (owner, 9 Dec 2026, "Bare icon + key line"; frame `a2d`; #6029). Each swatch is drawn with the map's own styles, rings included, and a row that names a job uses the words the map shows: food on its way is the 2 px grey border, Late the 4 px amber ring, Forgotten the 4 px red ring, and only Free has the 1 px grey edge. A table with nothing needed reads "Seated, nothing needed" («Ocupada, sin tareas»).
 - **Rows:** 44 px tall, words 14 px; a line runs the full width under each row, with none under a group's last row.
 - **A change to a table's colour, border or words on the map changes the Key in the same pull request.** `apps/till/src/state/floor-key.test.ts` fails when the map gains a colour, border or state the Key does not list; nothing checks a change of words.
 - **Owner decision:** 1 Dec 2026 (`2026-12-01-till-floor-plan-fit-swipe-design.md` §9, drawing `key.html`); asked for again 9 Dec 2026. The rings, rows and words, drawing `a2d`, approved 12 Dec 2026, built in #5888. The row on All zones, the map's words, the panel beside the button and hiding under "Can't reach the box": as built, none recorded from the owner. The Key on a phone's All zones Map: frame `z2`, owner, 15 Dec 2026; the notice's own space above it, as built in #6168, not an owner decision. Staying visible during a refusal: the watcher, 16 Dec 2026 01:49 (A474, #6181), because the box floats at the map's foot (frame `r10`, owner, 9 Dec 2026); not an owner decision ([receipts](docs/developers/design-decisions.md#the-floor-maps-key-till)).
+
+### The unsent pencil on the floor map (till)
+
+- **Use:** set `unsent` on a `wt-floor-map` table. A table with an order not sent, anyone's, carries a round 26 px pencil (14 px on every All zones map) on its top right corner, or on the top point of a diamond, whatever the table's colour. No word or pencil for it is drawn inside the table. Tables pushed together share one.
+- **The table under it:** solid blue when no more urgent job gives the table its own colour. A table to clear, or with food on its way, keeps its word and border on that blue.
+- **Room for it:** its centre stays at least 19 px (13 px for the small one) above and to the right of the table's centre, so it never covers the table's name. An allergy mark is always drawn over it. A map with a Key always leaves room for it, so no table moves when an order starts or is sent.
+- **The way back to an order left part-way is the table itself:** no row of table buttons above the map, in a wide handheld's bar or in Find a bill's bar.
+- **Owner decision:** 9 Dec 2026 and frames `f1`, `f3`, approved 10 Dec 2026, "Build it as drawn"; 14 px on All zones, frame `z2`, 15 Dec 2026; built in #6238. Not owner decisions: a table to clear or with food on its way keeping its word and border, the watcher, 16 Dec 2026 16:07; 14 px on a wide till's All zones, the room left for the pencil and the allergy mark on top, lane P's reads of #6238, 16 Dec 2026.
 
 ### Answering "Check the table" (till)
 
@@ -1358,7 +1366,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Later words win for the zone sheet: the Counter entry, board `c4`; and for `key.html`, at every
   width: Patterns, "The floor map's Key", and the 9 Dec note in that spec's §9. The two zone arrows
   stand at the ends of the paging dots, above the bottom bar, on every floor page and on a
-  counter's list, not halfway up the map (owner, 10 Dec; the counter's list, 13 Dec 2026, A2043). Splitting a table (`split.html`) has no "T8 takes…",
+  counter's list, not halfway up the map (owner, 10 Dec; the counter's list, 13 Dec 2026, A2043).
+  `mockups/2026-12-09-calmer-phone-till/` `f1`, `f3` (the map) and `f4` (the list's heading) win over
+  the older pictures: no row of table buttons above the map or in a bar (approved 10 Dec, "Build it
+  as drawn"; #6238; Patterns, "The unsent pencil on the floor map"). Their arrows at the map's sides
+  are set aside. `f1b`, no pencil while somebody has that order open, is still to be built (A1975 PR 4). Splitting a table (`split.html`) has no "T8 takes…",
   "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or
   "+€x" for a paid addition (owner, 11 Dec).
 - **One alert per table, in its own zone (built: Checked, #5792; one word and one colour for lateness, #5888; one row per table in the jobs list, #6029):**
@@ -1367,15 +1379,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   list). Approved 9 to 12 Dec: "It goes", "Bare icon + key line", "Grey" for food on its way, and the last drawings, 12 Dec, "Yes, the line goes": a room's page shows only that
   room, with no "ready to hand over" line either. `q6b`: a due booking on a table with another job
   keeps its own row (owner, 14 Dec 2026, "Own row, Move button (Recommended)"). The list's heading is
-  Jobs, not `a2b`'s "Other jobs" (owner, 13 Dec 2026, A2043, #5974); `a1`'s room page without a
-  heading is still to be built (A1975). Later words win: `a2b`'s phone All zones has no Map button; it
+  Jobs, not `a2b`'s "Other jobs" (owner, 13 Dec 2026, A2043, #5974); `a1`'s room page has
+  no heading when nothing is above its jobs (built, #6238). Later words win: `a2b`'s phone All zones has no Map button; it
   now has one ("All zones on a phone", below). Rules: "Floor jobs list", below. Set aside: `a2c`, and
   `till/aa`'s "Rows are jobs, not tables".
 - **All zones on a phone, Map and List (built, #6168):** `mockups/2026-12-14-all-zones-phone-map/`
   `z1`, `z2`, `z2b`, `z3`, `z3b`. Plan: `2026-12-15-a2043-3-all-zones-phone-map.md`. Approved 15 Dec
   2026, with Map as the first view ("Yes except sure the maps first instead of the list"). It wins
   over fit-swipe spec §4's "Narrower than that, All zones stays as today". The pencil on D2 in `z2`
-  is not drawn: that icon belongs to the jobs list. No frame: a phone held sideways, and the box out
+  is drawn at 14 px, on every All zones map (#6238). No frame: a phone held sideways, and the box out
   of reach (Patterns, "Lateness on the till's floor"). Set aside: `z4`.
 - **A refused action:** `mockups/2026-12-13-one-error-look/` `e1b` (a wrong PIN), `e3` (the red
   line on a form), `t-r2-…-line` (the order screen), `t-r4-…-line` and `t-r5-…-line` (a till window
@@ -1744,6 +1756,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   a bill is one results list, `be`'s rows; there is no separate Overpaid section, and overpaid bills
   are found with a filter. Spec: till redesign §7.12–7.13; `2026-12-02-overpaid-bills-simpler-design.md`
   §12 item 6. Approved 26 Nov; settle view 2 Dec; one list, 7 Dec 2026. Set aside: `6a-find-bill-*`'s Overpaid group.
+  `mockups/2026-12-09-calmer-phone-till/` `f2` wins for the heading: no line under the title while
+  Today is chosen (owner, 10 Dec; #6238). Other dates and a search's count keep theirs (watcher, 16 Dec 2026).
   The on-screen receipt's tables (no frame): a price, amount, unit or figure heading never breaks
   while its row can fit on one line; a dish's name wraps between words in the width left. Where the
   card is too narrow for its text (a 320 px phone, or larger text), each dish on a full invoice keeps
@@ -1842,8 +1856,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **Refusals:** a refusal about a time the step hides shows under the time it asks for: a new shift's clock-in after midnight, "A new shift can't start after midnight." / «Un turno nuevo no puede empezar después de medianoche.»; a time past the day after the work date, "A time can't be later than the day after the work date." / «Una hora no puede ser posterior al día siguiente a la jornada.»
   - **After sending:** Send for approval answers the till-use question. Its card leaves Check your times, its row and question leave My hours, the count on the person's row and on My hours drops by one, and the change shows on My hours as today's waiting card (`h4g`). A manager's refusal brings the question back with its card, row and count; approval keeps it answered, even when the approved times do not cover the till use (lane P read 8).
 - **Floor jobs list (a frame only where one is named):** with one zone chosen, the jobs for that zone: what
-  to collect from each station, then, under the heading Jobs, the other jobs (taking an order,
-  clearing a table); with All zones, the most urgent items by station across every zone, then Jobs;
+  to collect from each station, then the other jobs (taking an order, clearing a table), under the
+  heading Jobs only when another section is above them (owner, A1975, frame `f4`, 10 Dec 2026); with
+  All zones, the most urgent items by station across every zone, then the other jobs in the same way;
   with one station
   chosen, what to collect from that station as one list ordered by lateness, not grouped by zone.
   Owner, 6 Dec. A counter shows
@@ -1865,6 +1880,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     forgotten row names its dish's course first ("Mains · Late 12 min"). A row's buttons sit under its
     words. To collect stays its own section, by station; a table with dishes to collect also has a row
     under Jobs when it has another job.
+  - **Spanish jobs are infinitives:** «Recoger la mesa», «Mover la mesa» (owner, 10 Dec 2026; #6238).
   - **One exception:** a due booking on a table with another job keeps a row of its own, "Booking due
     at 21:00" («Reserva a las 21:00») with Move the booking under it, below every other job, naming no
     guest (owner, 14 Dec 2026; frame `q6b`).
