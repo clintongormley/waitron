@@ -603,6 +603,9 @@ export class TillFloorScreen extends LitElement {
       this.knownZones?.find(({ id }) => id === this.activeZone) ?? this.knownZones?.[0];
     const shapes = knownZone === undefined ? undefined : this.rememberedPlan?.get(knownZone.id);
     const remembered = firstRead !== undefined && !!shapes?.length;
+    const roomTitle = remembered
+      ? knownZone?.name
+      : this.#zone.tabs.find((tab) => tab.key === activeKey)?.name;
     const empty =
       listed.length === 0 && onMap.length === 0 && !(this.#showAllZones && this.tablesAnswered)
         ? floorEmptyState(
@@ -659,7 +662,7 @@ export class TillFloorScreen extends LitElement {
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
-        ${this.useFloorFooter && !this.#showAllZones && activeKey !== undefined ? html`<h1>${this.#zone.tabs.find((tab) => tab.key === activeKey)?.name}</h1>` : nothing}
+        ${this.useFloorFooter && !this.#showAllZones && roomTitle !== undefined ? html`<h1>${roomTitle}</h1>` : nothing}
         <div class="actions help-anchor">
           ${
             this.useFloorFooter ||
