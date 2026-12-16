@@ -517,7 +517,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   name. One bar (Floor for the maps, Menu, Bills for the list of open bills, More) on every screen,
   All zones as a short home page with parked orders, and leaving an order parks it. Builds on the
   entry above. Drawn and decided.
-  [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md).
+  [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
+  [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 
 - **A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16).** From Square's
   bill, which reads "VICHY CATALAN × 2". (1) Every till screen writes a dish's amount after its name
