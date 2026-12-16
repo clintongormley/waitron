@@ -237,9 +237,9 @@ export const galicianHoursAndDrawer = {
   "drawer_entry.reopen": "O caixón cambiou.",
   "drawer_entry.reused": "Este movemento xa se enviou con outros datos.",
   "drawer_entry.permission":
-    "Para rexistrar movementos neste caixón cómpre o permiso «Abrir caixóns».",
+    "Para rexistrar movementos neste caixón cómpre o permiso «Abre caixóns».",
   "drawer_close.heading": "Pecha o caixón",
-  "drawer_close.permission": "Para pechar este caixón cómpre o permiso «Abrir caixóns».",
+  "drawer_close.permission": "Para pechar este caixón cómpre o permiso «Abre caixóns».",
   "drawer_close.use_key": "Abre o caixón coa chave.",
   "drawer_close.key_if_needed": "Se o caixón segue pechado, ábreo coa chave.",
   "drawer_close.step_one": "paso 1 de 2",

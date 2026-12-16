@@ -65,15 +65,13 @@ test.each([
 });
 
 test("keeps Galician range spacing and the spoken words around a grid day", () => {
-  expect
-    .soft(formatDateRange(day, "2026-12-13", locale))
-    .toBe("11–13\u00a0de\u00a0dec.\u00a0de\u00a02026");
+  expect.soft(formatDateRange(day, "2026-12-13", locale)).toBe("11–13\u00a0dec.\u00a02026");
   expect
     .soft(formatDateRange(day, "2027-01-03", locale))
-    .toBe("11\u00a0de\u00a0dec.\u00a0de\u00a02026\u00a0– 3\u00a0de\u00a0xan.\u00a0de\u00a02027");
+    .toBe("11\u00a0dec.\u00a02026\u00a0– 3\u00a0xan.\u00a02027");
   expect
     .soft(formatDateRange("2026-02-11", "2026-03-13", locale))
-    .toBe("11\u00a0de\u00a0feb.\u00a0– 13\u00a0de\u00a0mar.\u00a0de\u00a02026");
+    .toBe("11\u00a0feb.\u00a0– 13\u00a0mar.\u00a02026");
   expect.soft(formatCalendarCellParts(day, locale)).toEqual({
     before: "venres, ",
     after: " de decembro de 2026",

@@ -30,6 +30,9 @@ import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianOrders } from "./strings/orders-gl.js";
 import { galicianOverview } from "./strings/overview-gl.js";
 import { galicianProfile } from "./strings/profile-gl.js";
+import { galicianHours } from "./strings/hours-gl.js";
+import { galicianSales } from "./strings/sales-gl.js";
+import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
 import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
@@ -10948,6 +10951,9 @@ export const regionalDashboardCatalogues = {
     ...galicianOrders,
     ...galicianOverview,
     ...galicianProfile,
+    ...galicianHours,
+    ...galicianSales,
+    ...galicianUsersAndAccessRoles,
   },
   "ca-ES": {
     ...catalanSignInAndShell,

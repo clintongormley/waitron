@@ -45,10 +45,10 @@ import {
 import {
   catalogues as dashboardCatalogues,
   en as dashboardEnglish,
+  es as dashboardSpanish,
   regionalDashboardCatalogues,
 } from "../apps/dashboard/src/i18n/strings.js";
 import { t as dashboardText } from "../apps/dashboard/src/i18n/t.js";
-import { resolveActiveLocale } from "../packages/shared/src/locales.js";
 import {
   catalanSignInAndShell,
   valencianSignInAndShell,
@@ -109,7 +109,17 @@ import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 import { VENUE_SERVICE_STRINGS } from "../packages/venue-service/src/dashboard/strings.js";
 
-import { hoursText } from "../packages/workforce/src/hours-ui/strings.js";
+import {
+  STAFFING_CODE_MESSAGES,
+  STAFFING_STRINGS,
+} from "../packages/staffing/src/dashboard/strings.js";
+import { WORKFORCE_STRINGS } from "../packages/workforce/src/dashboard/strings.js";
+import {
+  hoursText,
+  hoursViewEnglish,
+  hoursViewGalician,
+  hoursViewSpanish,
+} from "../packages/workforce/src/hours-ui/strings.js";
 
 type Strings = Readonly<Record<string, string>>;
 
@@ -724,14 +734,8 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "uses the action names in %s correction help",
   (locale) => {
     const deferred = tillHelpText("help.deferred_close", locale);
-    const dashboardLocales =
-      locale === "gl-ES"
-        ? [resolveActiveLocale(locale, "en-GB"), resolveActiveLocale(locale, "es-ES")]
-        : [locale];
-    for (const dashboardLocale of dashboardLocales) {
-      expect(deferred).toContain(`«${dashboardText("nav.sales", dashboardLocale)}»`);
-      expect(deferred).toContain(`«${dashboardText("sales.export_accountant", dashboardLocale)}»`);
-    }
+    expect(deferred).toContain(`«${dashboardText("nav.sales", locale)}»`);
+    expect(deferred).toContain(`«${dashboardText("sales.export_accountant", locale)}»`);
     if (locale === "gl-ES") expect(deferred).toContain("a conta queda pechada definitivamente");
     const refund = tillHelpText("help.give_money_back", locale);
     checkWords(tillHelpEnglish, {
@@ -1315,6 +1319,46 @@ const topics: {
     name: "Galician dashboard Overview",
     english: dashboardOverview(dashboardEnglish),
     base: dashboardOverview(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Sales & takings",
+    english: dashboardSales(dashboardEnglish),
+    base: dashboardSales(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Sales refusals",
+    english: dashboardSalesCodeText("en"),
+    base: dashboardSalesCodeText("gl-ES"),
+  },
+  {
+    name: "Galician dashboard Users and Access roles",
+    english: dashboardUsersAndAccessRoles(dashboardEnglish),
+    base: dashboardUsersAndAccessRoles(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Hours and My schedule",
+    english: dashboardHours(dashboardEnglish),
+    base: dashboardHours(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard People refusals",
+    english: dashboardPeopleCodeText("en"),
+    base: dashboardPeopleCodeText("gl-ES"),
+  },
+  {
+    name: "Galician Staffing",
+    english: STAFFING_STRINGS.en,
+    base: STAFFING_STRINGS["gl-ES"],
+  },
+  {
+    name: "Galician Staffing refusals",
+    english: localizedCodeText(STAFFING_CODE_MESSAGES, "en"),
+    base: localizedCodeText(STAFFING_CODE_MESSAGES, "gl-ES"),
+  },
+  {
+    name: "Galician Workforce navigation",
+    english: WORKFORCE_STRINGS.en,
+    base: WORKFORCE_STRINGS["gl-ES"],
   },
   {
     name: "Galician Adjustments",
@@ -1988,6 +2032,25 @@ function dashboardSales(strings: Strings): Strings {
   return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
 }
 
+function dashboardHours(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(attendance_export|hours|attendance|approvals|planned|myschedule|clock)\./.test(key),
+    ),
+  );
+}
+
+function dashboardPeopleCodeText(locale: "en" | "gl-ES"): Strings {
+  return localizedCodeText(
+    Object.fromEntries(
+      Object.entries(dashboardCodes).filter(([code]) =>
+        /^(person|role|roster|shift|swap|absence|attendance|correction|convenio)\./.test(code),
+      ),
+    ),
+    locale,
+  );
+}
+
 function dashboardSalesAndTax(strings: Strings): Strings {
   const keys =
     /^vat_return\.|^payments\.(abandoned|backup|paired|refunds|bill|held|tender|partial|stuck)\.|^payments\.(checks_title|reader_col_status)$/;
@@ -2188,7 +2251,7 @@ function dashboardPaymentCheckCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"
   );
 }
 
-function dashboardSalesCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardSalesCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return localizedCodeText(
     {
       "sale_classification.invalid": dashboardCodes["sale_classification.invalid"],
@@ -2725,6 +2788,53 @@ it.each(topics)(
     if (overrides) checkWords(english, overrides, slots);
   },
 );
+
+it("uses the same Galician Hours wording in Dashboard and Workforce for shared labels", () => {
+  const keys = Object.keys(hoursViewEnglish) as (keyof typeof hoursViewEnglish)[];
+  const english: Strings = dashboardEnglish;
+  const spanish: Strings = dashboardSpanish;
+  for (const key of keys) {
+    if (english[key] === hoursViewEnglish[key] && spanish[key] === hoursViewSpanish[key]) {
+      expect(dashboardGalician[key], key).toBe(hoursViewGalician[key]);
+    }
+  }
+});
+
+it.each([
+  "shifts_empty",
+  "shift_time_unavailable",
+  "cover_title",
+  "cover_colleague",
+  "cover_submit",
+  "absences_empty",
+  "absence_to_before_from",
+] as const)("shares the Galician My schedule wording for %s", (key) => {
+  expect(dashboardText(`myschedule.${key}`, "gl-ES")).toBe(tillText(`schedule.${key}`, "gl-ES"));
+});
+
+it.each(["drawer_entry.permission", "drawer_close.permission"] as const)(
+  "names the Dashboard drawer permission in the Galician %s refusal",
+  (key) => {
+    const permission = dashboardText("permission.cash.drawer", "gl-ES");
+    expect(tillText(key, "gl-ES")).toContain(`«${permission}»`);
+  },
+);
+
+it.each([
+  ["staff.field_display_name", "person.display_name"],
+  ["planned.title", "nav.planned_actual"],
+] as const)("shares the Galician label between %s and %s", (key, source) => {
+  expect(dashboardText(key, "gl-ES")).toBe(dashboardText(source, "gl-ES"));
+});
+
+it.each([
+  ["handover_warning.unavailable", "traspaso"],
+  ["permission.order.custom_item", "fóra da carta"],
+  ["permission.sale.refund.help", "noutro datáfono"],
+  ["permission.node.manage.help", `«${dashboardText("nav.email", "gl-ES")}»`],
+] as const)("uses the settled Galician term for %s", (key, term) => {
+  expect(dashboardText(key, "gl-ES")).toContain(term);
+});
 
 it("covers every till help entry in Galician without fallback", () => {
   const keys = Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[];

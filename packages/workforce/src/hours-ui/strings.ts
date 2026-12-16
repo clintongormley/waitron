@@ -756,6 +756,16 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.cannot_approve_own": "Non tes permiso para aprobar as túas propias horas.",
 };
 
+export const galicianScheduleWords = {
+  shiftsEmpty: "Non tes próximas quendas",
+  shiftTimeUnavailable: "Horario da quenda non dispoñible",
+  coverTitle: "Ofrece unha quenda a alguén do equipo",
+  coverColleague: "Ofrece a",
+  coverSubmit: "Pide un cambio",
+  absencesEmpty: "Non tes ausencias rexistradas",
+  absenceToBeforeFrom: "O último día ten que ser igual ou posterior ao primeiro.",
+};
+
 const regionalHoursText: Partial<Record<string, Partial<typeof hoursViewSpanish>>> = {
   "ca-ES": hoursViewCatalan,
   "ca-ES-valencia": hoursViewValencian,

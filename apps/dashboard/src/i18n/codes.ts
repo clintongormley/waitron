@@ -116,6 +116,8 @@ export const CODE_MESSAGES: Readonly<
       "Algú ha canviat els rols de personal d’aquesta persona mentre els editaves. Els teus canvis es conservaran fins que tornis a carregar.",
     "ca-ES-valencia":
       "Algú ha canviat els rols de personal d’esta persona mentre els editaves. Els teus canvis es conservaran fins que tornes a carregar.",
+    "gl-ES":
+      "Alguén cambiou os roles do persoal desta persoa mentres editabas. Os teus cambios consérvanse ata que volvas cargar.",
   },
   "management_session.proof_required": {
     en: "Confirm it is you to continue. The action has not been carried out.",
@@ -196,26 +198,32 @@ export const CODE_MESSAGES: Readonly<
   "attendance.state_changed": {
     en: "The attendance record changed.",
     es: "El registro de horas ha cambiado.",
+    "gl-ES": "O rexistro da xornada cambiou.",
   },
   "correction.not_pending": {
     en: "This request has changed.",
     es: "Esta solicitud ha cambiado.",
+    "gl-ES": "Esta solicitude cambiou.",
   },
   "correction.not_permitted": {
     en: "You cannot authorise this change.",
     es: "No puedes autorizar este cambio.",
+    "gl-ES": "Non tes permiso para autorizar este cambio.",
   },
   "correction.invalid": {
     en: "These times cannot be applied to the current attendance record.",
     es: "Estas horas no se pueden aplicar al registro actual.",
+    "gl-ES": "Estas horas non se poden aplicar ao rexistro actual.",
   },
   "correction.target_not_found": {
     en: "This time entry could not be found.",
     es: "No se ha encontrado este fichaje.",
+    "gl-ES": "Non se atopou esta fichaxe.",
   },
   "attendance.not_pending": {
     en: "This question no longer needs an answer.",
     es: "Esta pregunta ya no necesita respuesta.",
+    "gl-ES": "Esta pregunta xa non precisa resposta.",
   },
 
   "ticket.extra_not_movable": {
@@ -841,6 +849,7 @@ export const CODE_MESSAGES: Readonly<
     es: "No puedes deshabilitar la cuenta con la que has iniciado sesión.",
     "ca-ES": "No pots desactivar el compte amb què has iniciat la sessió.",
     "ca-ES-valencia": "No pots desactivar el compte amb què has iniciat la sessió.",
+    "gl-ES": "Non podes desactivar a conta coa que iniciaches sesión.",
   },
   "person.suspended": {
     en: "The account you were signed in with is disabled.",
@@ -854,6 +863,7 @@ export const CODE_MESSAGES: Readonly<
     es: "No se ha encontrado a esa persona.",
     "ca-ES": "No s’ha trobat aquesta persona.",
     "ca-ES-valencia": "No s’ha trobat esta persona.",
+    "gl-ES": "Non se atopou esa persoa.",
   },
   "menu.deleted": {
     en: "This menu was deleted.",
@@ -974,6 +984,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res.",
     "ca-ES-valencia":
       "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res.",
+    "gl-ES":
+      "Non se enviou a invitación nin se gardou ningún cambio. Este usuario non ten enderezo de correo.",
   },
   "person.telephone_invalid": {
     en: "Enter a valid telephone number or leave it blank. Start foreign numbers with + and the country code.",
@@ -990,47 +1002,56 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese nombre visible ya está en uso. Añade un apellido o apodo.",
     "ca-ES": "Aquest nom visible ja es fa servir. Afegeix-hi un cognom o un sobrenom.",
     "ca-ES-valencia": "Este nom visible ja s’usa. Afig un cognom o un malnom.",
+    "gl-ES": "Ese nome visible xa está en uso.",
   },
   "role.name_required": {
     en: "Enter a name for this access role.",
     es: "Introduce un nombre para este rol de acceso.",
     "ca-ES": "Introdueix un nom per a aquest rol d’accés.",
     "ca-ES-valencia": "Introduïx un nom per a este rol d’accés.",
+    "gl-ES": "Introduce un nome para este rol de acceso.",
   },
   "role.name_taken": {
     en: "That access role name is already in use.",
     es: "Ese nombre de rol de acceso ya está en uso.",
     "ca-ES": "Aquest nom de rol d’accés ja es fa servir.",
     "ca-ES-valencia": "Este nom de rol d’accés ja s’usa.",
+    "gl-ES": "Ese nome de rol de acceso xa está en uso.",
   },
   "role.permission_unknown": {
     en: "This permission is no longer available.",
     es: "Este permiso ya no está disponible.",
     "ca-ES": "Aquest permís ja no està disponible.",
     "ca-ES-valencia": "Este permís ja no està disponible.",
+    "gl-ES": "Este permiso xa non está dispoñible.",
   },
   "role.changed": {
     en: "Someone changed this access role while you were editing.",
     es: "Alguien cambió este rol de acceso mientras editabas.",
     "ca-ES": "Algú ha canviat aquest rol d’accés mentre l’editaves.",
     "ca-ES-valencia": "Algú ha canviat este rol d’accés mentre l’editaves.",
+    "gl-ES": "Alguén cambiou este rol de acceso mentres editabas.",
   },
   "role.built_in": {
     en: "Built-in role names cannot change and built-in roles cannot be deleted. Admin's permissions are fixed.",
     es: "Los roles integrados no se pueden renombrar ni eliminar. Los permisos de Admin son fijos.",
     "ca-ES":
       "Els rols integrats no es poden reanomenar ni eliminar. Els permisos del rol Administrador són fixos.",
+    "gl-ES":
+      "Non se pode cambiar o nome dos roles integrados nin eliminalos. O rol de administración ten permisos fixos.",
   },
   "role.not_found": {
     en: "This access role is no longer available.",
     es: "Este rol de acceso ya no está disponible.",
     "ca-ES": "Aquest rol d’accés ja no està disponible.",
     "ca-ES-valencia": "Este rol d’accés ja no està disponible.",
+    "gl-ES": "Este rol de acceso xa non está dispoñible.",
   },
   "role.not_permitted": {
     en: "You can only create, change, give or take away a role if you hold all of its permissions.",
     es: "Solo puedes crear, cambiar, dar o quitar un rol si tienes todos sus permisos.",
     "ca-ES": "Només pots crear, canviar, assignar o retirar un rol si tens tots els seus permisos.",
+    "gl-ES": "Non tes todos os permisos que concede este rol de acceso.",
   },
   "person.roles_changed": {
     en: "Someone changed this person's access roles while you were editing. Your changes are kept until you reload.",
@@ -1039,6 +1060,8 @@ export const CODE_MESSAGES: Readonly<
       "Algú ha canviat els rols d’accés d’aquesta persona mentre els editaves. Els teus canvis es conservaran fins que tornis a carregar.",
     "ca-ES-valencia":
       "Algú ha canviat els rols d’accés d’esta persona mentre els editaves. Els teus canvis es conservaran fins que tornes a carregar.",
+    "gl-ES":
+      "Alguén cambiou os roles de acceso desta persoa mentres editabas. Os teus cambios consérvanse ata que volvas cargar.",
   },
   "person.holds_more": {
     en: "This person can do things you can't, so only someone who can do everything they can may change their sign-in.",
@@ -1047,6 +1070,8 @@ export const CODE_MESSAGES: Readonly<
       "Aquesta persona té permisos que tu no tens. Només algú amb tots els seus permisos pot canviar-li l’accés.",
     "ca-ES-valencia":
       "Esta persona té permisos que tu no tens. Només algú amb tots els seus permisos pot canviar-li l’accés.",
+    "gl-ES":
+      "Non tes todos os permisos desta persoa. Non se pode cambiar o seu acceso desde esta conta.",
   },
   "person.last_admin": {
     en: "Keep at least one active Admin who can sign in to the dashboard.",
@@ -1054,12 +1079,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Mantén com a mínim un administrador actiu que pugui iniciar la sessió al tauler.",
     "ca-ES-valencia":
       "Mantín com a mínim un administrador actiu que puga iniciar la sessió al tauler.",
+    "gl-ES": "O panel quedaría sen unha conta activa de administración que poida iniciar sesión.",
   },
   "person.transition_invalid": {
     en: "This action is unavailable for the account's current status.",
     es: "Esta acción no está disponible para el estado actual de la cuenta.",
     "ca-ES": "Aquesta acció no està disponible amb l’estat actual del compte.",
     "ca-ES-valencia": "Esta acció no està disponible amb l’estat actual del compte.",
+    "gl-ES": "Esta acción non está dispoñible no estado actual da conta.",
   },
   "password.too_short": {
     en: "The password is too short",
@@ -1495,6 +1522,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este cierre de caja no está disponible.",
     "ca-ES": "Aquest tancament del calaix no està disponible.",
     "ca-ES-valencia": "Este tancament del calaix no està disponible.",
+    "gl-ES": "Este peche de caixón xa non está dispoñible.",
   },
   "working_order.not_found": {
     en: "That bill was not found",
@@ -1758,70 +1786,87 @@ export const CODE_MESSAGES: Readonly<
   "roster.draft_exists": {
     en: "A draft already exists for that week",
     es: "Ya existe un borrador para esa semana",
+    "gl-ES": "Xa hai un borrador para esa semana.",
   },
   "roster.not_draft": {
     en: "That week is already published",
     es: "Esa semana ya está publicada",
+    "gl-ES": "Esa semana xa está publicada.",
   },
   "roster.not_found": {
     en: "That roster could not be found",
     es: "No se ha encontrado ese cuadrante",
+    "gl-ES": "Non se atopou ese cadro de quendas.",
   },
   "roster.already_published": {
     en: "That roster is already published",
     es: "Ese cuadrante ya está publicado",
+    "gl-ES": "Ese cadro de quendas xa está publicado.",
   },
   "roster.period_already_published": {
     en: "Another version of that week was just published",
     es: "Se acaba de publicar otra versión de esa semana",
+    "gl-ES": "Acaba de publicarse outra versión desa semana.",
   },
   "shift.not_found": {
     en: "That shift could not be found",
     es: "No se ha encontrado ese turno",
+    "gl-ES": "Non se atopou esa quenda.",
   },
   "shift.invalid": {
     en: "The shift times are invalid.",
     es: "Las horas del turno no son válidas.",
+    "gl-ES": "As horas da quenda non son válidas.",
   },
   "convenio.not_found": {
     en: "Configure the venue's working-time rules first",
     es: "Configura primero las reglas de jornada del local",
+    "gl-ES": "As normas da xornada laboral deste local aínda non están configuradas.",
   },
   "swap.not_found": {
     en: "That swap could not be found",
     es: "No se ha encontrado ese cambio de turno",
+    "gl-ES": "Non se atopou ese cambio de quenda.",
   },
   "swap.not_decidable": {
     en: "That swap can no longer be decided",
     es: "Ese cambio de turno ya no se puede decidir",
+    "gl-ES": "Xa non se pode decidir sobre ese cambio de quenda.",
   },
   "swap.not_permitted": {
     en: "You can only offer your own shifts, and accept only swaps offered to you",
     es: "Solo puedes ofrecer tus propios turnos y aceptar los cambios que te ofrezcan",
+    "gl-ES": "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
   },
   "swap.return_shift_not_owned": {
     en: "The shift offered in return is not that colleague's. Choose one of their shifts",
     es: "El turno ofrecido a cambio no es de ese compañero. Elige uno de sus turnos",
+    "gl-ES": "A quenda ofrecida a cambio non pertence a esa persoa.",
   },
   "swap.shift_unavailable": {
     en: "The rota for this shift is being changed.",
     es: "El cuadrante de este turno se está modificando.",
+    "gl-ES": "O cadro desta quenda está a cambiar.",
   },
   "swap.not_acceptable": {
     en: "That swap can no longer be accepted",
     es: "Ese cambio de turno ya no se puede aceptar",
+    "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
   },
   "absence.not_found": {
     en: "That absence could not be found",
     es: "No se ha encontrado esa ausencia",
+    "gl-ES": "Non se atopou esa ausencia.",
   },
   "absence.overlaps": {
     en: "That time off overlaps time off you already have",
     es: "Esa ausencia se solapa con otra que ya tienes",
+    "gl-ES": "Esa ausencia coincide con outra que xa tes.",
   },
   "absence.invalid": {
     en: "The time-off dates are invalid.",
     es: "Las fechas de la ausencia no son válidas.",
+    "gl-ES": "As datas da ausencia non son válidas.",
   },
   "purchase.not_found": {
     en: "That purchase invoice could not be found.",

@@ -96,6 +96,18 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   } as unknown as DashboardApi;
 }
 
+it("shows Galician Users actions and the inactive status", async () => {
+  setLocale("gl-ES");
+  await mountWidget<StaffScreen>("dashboard-staff-screen", {
+    ...allStatuses,
+    api: stubApi(),
+    viewerPermissions: ["person.manage", "person.admin", "person.email"],
+    canAdminister: true,
+  });
+  await expect.element(page.getByRole("button", { name: "Engade un usuario" })).toBeVisible();
+  await expect.element(page.getByRole("row", { name: /Bea/ })).toHaveTextContent("Desactivado");
+});
+
 it.each([
   ["ca-ES", catalanUsersAndAccessRoles["staff.add_user"]],
   ["ca-ES-valencia", valencianUsersAndAccessRoles["staff.add_user"]],
