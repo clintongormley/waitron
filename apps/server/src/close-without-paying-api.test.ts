@@ -948,6 +948,45 @@ describe("closing it", () => {
     expect(await partyState(bill)).toBe("closed");
   });
 
+  it("an original dish not served comes off a bill reopened for another dish", async () => {
+    const bill = await soupServed();
+    const original = await print(bill);
+    const send = async (path: string, body: object) => {
+      const [order] = await venue.db
+        .select({ revision: workingOrders.revision })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, bill.tabId));
+      const answer = await sendAsTill(
+        { app, cookie: await signedInHolding("bill.reopen", "payment.take") },
+        "POST",
+        `/api/working-orders/${bill.tabId}/${path}`,
+        { ...body, expectedRevision: order!.revision },
+      );
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    };
+    await send("reopen", {});
+    await sendDishes(bill, [{ name: "Water" }]);
+    await serve(bill, "Water");
+    await send("close-reopened", { how: "print" });
+
+    const { filed } = await closed(bill);
+
+    expect(filed).toMatchObject([
+      { kind: "R5", correctionKind: "S", total: "8.00", vatTotal: "0.73" },
+    ]);
+    const [corrective] = await venue.db.select().from(sales).where(eq(sales.id, filed[0]!.saleId));
+    expect(corrective).toMatchObject({
+      correctsSaleId: original,
+      total: -1200,
+      vatBreakdown: [{ rate: "10.00", base: "-10.91", tax: "-1.09" }],
+    });
+    const [burger] = (await specSaleLines(spec, bill.tabId)).filter((row) => row.name === "Burger");
+    expect(await specSaleLines(spec, bill.tabId, corrective!.id)).toMatchObject([
+      { name: "Burger", lineGross: -1200, correctsLineId: burger!.id },
+    ]);
+    expect(await departureOf(bill)).toMatchObject([{ saleId: original, amount: 800 }]);
+  });
+
   it("a set menu with nothing served comes off whole, its price on its first dish", async () => {
     const bill = await seated();
     await sendDishes(bill, [{ name: "Burger" }]);
