@@ -138,12 +138,6 @@ export class TillPassBoard extends LitElement {
         gap: var(--wt-space-3);
       }
 
-      /* A collapsed section in the list is a full-width heading, not a strip. */
-      .list .collapsed .column-toggle {
-        padding: 0 var(--wt-space-2);
-        writing-mode: horizontal-tb;
-      }
-
       .item.dimmed {
         color: var(--wt-color-text-muted);
       }

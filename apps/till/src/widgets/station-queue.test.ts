@@ -4198,7 +4198,7 @@ describe("the board's columns", () => {
     await el.updateComplete;
     const ready = column(el, "ready");
     expect(cardsIn(ready)).toHaveLength(0);
-    expect(flat(ready.querySelector(".column-heading")!)).toBe(`${t("station.state.ready")} · 1`);
+    expect(flat(ready.querySelector(".column-heading")!)).toBe(`${t("station.state.ready")} 1`);
     expect(toggle(el, "ready").getAttribute("aria-expanded")).toBe("false");
     expect(toggle(el, "waiting").getAttribute("aria-expanded")).toBe("true");
     expect(toggle(el, "preparing").getAttribute("aria-expanded")).toBe("true");
@@ -4243,7 +4243,7 @@ describe("the board's columns", () => {
     expect(keys).toEqual([{ key: "ready" }, { key: "ready" }]);
   });
 
-  it("a collapsed column is a narrow strip with its heading top to bottom", async () => {
+  it("draws a horizontal bar for an open column beside a vertical strip for a folded column", async () => {
     const previous = { width: innerWidth, height: innerHeight };
     await page.viewport(1280, 800);
     try {
@@ -4256,8 +4256,23 @@ describe("the board's columns", () => {
       await el.updateComplete;
       const ready = column(el, "ready").getBoundingClientRect();
       expect(ready.width).toBe(44);
-      expect(getComputedStyle(toggle(el, "ready")).writingMode).toBe("vertical-rl");
+      const strip = toggle(el, "ready");
+      expect(getComputedStyle(strip).writingMode).toBe("vertical-rl");
+      const chevron = strip.querySelector("wt-icon")!.getBoundingClientRect();
+      const title = strip.querySelector(".column-title")!.getBoundingClientRect();
+      const count = strip.querySelector("[data-column-count]")!.getBoundingClientRect();
+      expect(chevron.bottom).toBeLessThan(title.top);
+      expect(strip.textContent).not.toContain("·");
+      expect(count.top).toBeGreaterThan(title.bottom);
       expect(column(el, "queued").getBoundingClientRect().width).toBeGreaterThan(ready.width);
+      expect(toggle(el, "waiting").getBoundingClientRect().height).toBe(52);
+      el.columns = state(open);
+      await el.updateComplete;
+      const openCount = toggle(el, "ready")
+        .querySelector("[data-column-count]")!
+        .getBoundingClientRect();
+      expect(count.width).toBeCloseTo(openCount.height, 0);
+      expect(count.height).toBeCloseTo(openCount.width, 0);
     } finally {
       await page.viewport(previous.width, previous.height);
     }
@@ -4378,7 +4393,26 @@ describe("the Overview column", () => {
       .toHaveAccessibleName(`${t("station.overview")} 4`);
   });
 
-  it("Overview keeps its basis and does not grow, and a long name wraps inside it", async () => {
+  it("keeps the Overview heading on one line with a three-digit count", async () => {
+    const { el } = await mountBoard([
+      ageBill(
+        1,
+        Array.from({ length: 100 }, (_, i) => named(`Dish ${i}`, 1)),
+      ),
+    ]);
+    await document.fonts.ready;
+    expect(overview(el).querySelector("[data-column-count]")!.textContent!.trim()).toBe("100");
+    expect(textRects(overview(el).querySelector(".column-title")!)).toHaveLength(1);
+    expect(overview(el).getBoundingClientRect().width).toBe(250);
+    el.columns = { ...layout(), order: ["overview", "waitingOnly", "held", "preparing", "ready"] };
+    el.style.width = "1148px";
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(overview(el).getBoundingClientRect().width).toBe(176);
+    expect(textRects(overview(el).querySelector(".column-title")!)).toHaveLength(1);
+  });
+
+  it("Overview stops growing at its maximum width and a long name wraps inside it", async () => {
     const { el } = await mountBoard([
       ...scene(),
       ageBill(12, [named("Grilled octopus with paprika and potatoes", 15)]),
@@ -5983,20 +6017,17 @@ describe("A773 held column", () => {
     expect(shadow(el).querySelector("[data-held-part]")).toBeNull();
   });
 
-  it("draws the held part in the small, muted, uppercase words, spaced by the space tokens", async () => {
+  it("draws Held in bold muted sentence case with the board’s spacing", async () => {
     const { el } = await mountBoard(scene());
-    el.style.setProperty("--wt-font-size-sm", "13px");
     el.style.setProperty("--wt-color-text-muted", "rgb(21, 22, 23)");
-    el.style.setProperty("--wt-font-weight-medium", "300");
+    el.style.setProperty("--wt-font-weight-kitchen-dish", "800");
     el.style.setProperty("--wt-space-3", "17px");
     el.style.setProperty("--wt-space-1", "5px");
     const style = getComputedStyle(heldPart(el)!);
-    expect(parseFloat(style.fontSize)).toBe(
-      parseFloat(getComputedStyle(el).getPropertyValue("--wt-font-size-sm")),
-    );
+    expect(style.fontSize).toBe("16px");
     expect(style.color).toBe("rgb(21, 22, 23)");
-    expect(style.fontWeight).toBe("300");
-    expect(style.textTransform).toBe("uppercase");
+    expect(style.fontWeight).toBe("800");
+    expect(style.textTransform).toBe("none");
     expect([style.marginTop, style.marginRight, style.marginBottom, style.marginLeft]).toEqual([
       "17px",
       "0px",

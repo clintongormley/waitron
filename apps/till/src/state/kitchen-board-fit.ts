@@ -12,8 +12,9 @@ export interface BoardMeasure {
 /** Open card columns are sized against the board’s body text so larger, wrapping dish names do not change the layout choice. */
 export const CARD_COLUMN_TEXT_WIDTHS = 16.5;
 
-/** A column's flex basis in `kitchenBoardStyles`, which Overview keeps and does not grow past. */
-export const OVERVIEW_COLUMN_REMS = 11;
+/** Budget the minimum. Overview shares spare space with the cards up to its cap. */
+export const OVERVIEW_MIN_REMS = 11;
+export const OVERVIEW_COLUMN_REMS = 250 / 16;
 
 /** Whether the shown columns, in order, fit side by side; `collapsed` among them take a strip. */
 export function columnsFit(
@@ -25,7 +26,7 @@ export function columnsFit(
   let need = board.gapPx * (shown.length - 1);
   for (const key of shown) {
     if (collapsed.includes(key)) need += board.tapMinPx;
-    else if (key === "overview") need += OVERVIEW_COLUMN_REMS * board.remPx;
+    else if (key === "overview") need += OVERVIEW_MIN_REMS * board.remPx;
     else need += CARD_COLUMN_TEXT_WIDTHS * board.textPx;
   }
   return board.width >= need;

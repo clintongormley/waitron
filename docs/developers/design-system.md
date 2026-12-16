@@ -1777,7 +1777,8 @@ live selection count.
 
 ### Status badges (`wt-lozenge`)
 
-`tone` is `neutral` (the default), `current`, `success`, `warning` or `danger`. A badge never grows
+`tone` is `neutral` (the default), `current`, `success`, `warning` or `danger`. Padding follows the text
+direction, including in forced colours. A badge never grows
 past the box that holds it: words too long end in an ellipsis unless `wrap` is set. A badge may draw
 as plain text where a tight phone row needs it: an ancestor, or a `::part` rule on the badge, sets
 `--wt-lozenge-plain: true`, which works only in browsers that support style container queries.
@@ -2122,6 +2123,18 @@ Use `kitchenCard` from `apps/till/src/widgets/kitchen-card.ts` with `kitchenCard
 Give it the card’s bills, band and age timestamp, its content and any actions. A Station card
 can also take a heading action. The template pairs each joined bill’s place and numbers, draws
 its whole border and duration label, and adds a divider when an action is present.
+
+Use `columnHeading` with `kitchenBoardStyles` for Station, Pass and Pass display column buttons.
+Pass the column key, translated name, count, collapsed state and toggle callback. Station can also
+pass the number of late cards for the collapsed strip. The horizontal bar is at least 52 px at the
+default tap size, with a 19 px name in sentence case, the neutral `wt-lozenge` for the count and a
+muted chevron at the trailing edge. At the default text size, the count's numerals are 17 px. A
+collapsed column stays a horizontal bar in the Pass list and folds to a vertical strip where
+columns sit side by side. The strip shows the chevron, name and pill in that order. Overview
+stays at 176 px on boards up to 1200 px wide at the default size and grows to at most 250 px
+on wider boards. Below 208 px, the open Overview bar tightens its gaps and the count’s side padding.
+Use `heldPart(count)` above held cards grouped under other cards. It draws a muted, bold
+16 px heading in sentence case at the default size.
 
 On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles. It uses
 `--wt-font-size-kitchen-dish` for the wrapping name and `--wt-font-size-kitchen-detail` for

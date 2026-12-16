@@ -19,7 +19,8 @@ export class WtLozenge extends LitElement {
       span {
         display: block;
         max-width: 100%;
-        padding: var(--wt-space-1) var(--wt-space-2);
+        padding-block: var(--wt-space-1);
+        padding-inline: var(--wt-space-2);
         border: none;
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-badge-neutral-tint);
@@ -56,8 +57,8 @@ export class WtLozenge extends LitElement {
       @media (forced-colors: active) {
         span {
           border: var(--wt-field-line-width) solid CanvasText;
-          padding: calc(var(--wt-space-1) - var(--wt-field-line-width))
-            calc(var(--wt-space-2) - var(--wt-field-line-width));
+          padding-block: calc(var(--wt-space-1) - var(--wt-field-line-width));
+          padding-inline: calc(var(--wt-space-2) - var(--wt-field-line-width));
         }
       }
       /* Set by a row too tight for a badge (Products on a phone): the words alone, in the tone's text. */
