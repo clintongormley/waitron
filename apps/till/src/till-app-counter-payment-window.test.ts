@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
-import { deviceZonesFixture } from "../test/device-zones.js";
+import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { COUNTER_PAID_PANES } from "../test/counter-paid-pane.js";
 import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -4065,5 +4065,101 @@ it.each([false, true])(
     await pressBack(el);
     await expect.poll(() => location.pathname).toMatch(/\/collect\/placed-order$/);
     expect(el.shadowRoot!.querySelector("till-counter-screen")?.paidPane).toBe(false);
+  },
+);
+
+it.each(["prepay", "ticket_then_pay"] as const)(
+  "opens a paid %s order read-only and hands it over only when Ready",
+  async (orderFlow) => {
+    const id = "paid-11";
+    const paid: CounterWaitingOrder = {
+      id,
+      orderNumber: 11,
+      label: "Ana",
+      zoneId: "zone-counter",
+      status: "settled",
+      serviceMode: null,
+      total: "30.00",
+      openedAt: "2026-12-16T10:00:00Z",
+      settledAt: "2026-12-16T10:01:00Z",
+      readyAt: null,
+      collectedAt: null,
+      canHandOver: true,
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+      items: [],
+      movableDishes: [],
+    };
+    const zone = {
+      ...offers,
+      context: { ...offers.context, zoneId: "zone-counter", serviceMode: orderFlow },
+    };
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        fullInvoices: true,
+        orderFlow,
+        capabilities: ["take-orders", "hand-over-orders"],
+      }),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(zone)),
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(zone),
+      listZoneOffers: vi.fn().mockResolvedValue(zone),
+      listCounterWaiting: vi.fn().mockResolvedValue([paid]),
+      getTabLines: vi.fn().mockResolvedValue({
+        settled: true,
+        revision: 1,
+        lines: [line({ lineNo: 1, name: "Lunch", note: "No salt", unitPriceGross: "30.00" })],
+      }),
+      getFindBill: vi.fn().mockResolvedValue({
+        workingOrderId: id,
+        orderStatus: "settled",
+        invoiceType: "F2",
+        saleId: "sale-11",
+      }),
+      getTransactionReceipt: vi
+        .fn()
+        .mockResolvedValue({ ...invoiceOf("30.00"), invoiceType: "F2" }),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+      getRefundableTenders: vi.fn().mockResolvedValue([]),
+      previewFullInvoice: vi.fn().mockResolvedValue({}),
+      markCollected: vi.fn().mockResolvedValue(undefined),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+    await flush(el);
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    const root = counter.shadowRoot!;
+    const floor = root.querySelector("till-counter-floor")!;
+    const list = floor.shadowRoot!.querySelector("till-counter-waiting")!;
+    await userEvent.click(list.shadowRoot!.querySelector("button.summary")!);
+    await flush(el);
+    await pageEntry(/\/pane\/paid$/);
+    await pressBack(el);
+    await expect.poll(() => root.querySelector("till-counter-floor")).not.toBeNull();
+    await page.getByRole("button", { name: /No\. 11.*Ana/ }).click();
+    await flush(el);
+    const dish = root.querySelector('[data-order-id="paid-11"] wt-dish-pick-row');
+    expect(dish).toMatchObject({ label: "Lunch", displayOnly: true });
+    expect(root.querySelector("till-basket, till-tender-pay, [data-waiting-hand-over]")).toBeNull();
+    expect.soft(dish?.textContent).toContain("No salt");
+    const menu = root.querySelector("wt-row-actions")!;
+    expect(
+      [...menu.querySelectorAll("wt-menu-row")].map((row) => row.getAttribute("label")),
+    ).toEqual([t("invoice.full"), t("kitchen_note.menu_title")]);
+    if (orderFlow === "prepay") {
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await userEvent.click(menu.querySelector("[data-choose-bill-invoice]")!);
+      await expect.poll(() => vi.mocked(api.previewFullInvoice).mock.calls).toEqual([["sale-11"]]);
+      return;
+    }
+    counter.counterWaiting = [{ ...paid, counts: { ...paid.counts, waiting: 0, ready: 1 } }];
+    await counter.updateComplete;
+    vi.mocked(api.listCounterWaiting).mockResolvedValue([]);
+    await userEvent.click(root.querySelector("[data-waiting-hand-over]")!);
+    await expect.poll(() => root.querySelector("till-counter-floor")).not.toBeNull();
+    expect(api.markCollected).toHaveBeenCalledWith(id, expect.any(String), expect.anything());
+    await startCounterBasket(el);
+    expect(counter.store.lineCount).toBe(0);
+    expect(counter.store.id).not.toBe(id);
   },
 );

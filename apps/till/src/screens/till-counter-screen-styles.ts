@@ -1,5 +1,7 @@
+import { orderBillSheetStyles } from "./order-bill-sheet.js";
 import { css, unsafeCSS } from "lit";
 import { baseStyles, floorChipStyles } from "@waitron/ui";
+import { itemsPaidStyles } from "../widgets/items-paid.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { tableMenuSheetStyles } from "./table-menu-sheet.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
@@ -10,6 +12,7 @@ import { refusalLineStyles } from "../widgets/order-foot.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 import {
   ORDER_END,
+  rowTextStyles,
   PHONE_ORDER_END,
   PHONE_SENT_QUANTITY_START,
   SENT_QUANTITY_START,
@@ -19,6 +22,8 @@ import {
 
 export const counterScreenStyles = [
   baseStyles,
+  itemsPaidStyles,
+  orderBillSheetStyles,
   floorChipStyles,
   billMoneyNoticeStyles,
   draftSlotStyles,
@@ -27,9 +32,10 @@ export const counterScreenStyles = [
   tillMenuTileStyles,
   customItemTileStyles,
   orderNumberStyles,
+  rowTextStyles,
   orderColumnStyles,
   orderColumnShared(
-    ":host([wide]) .sale-grid",
+    ":host([wide]) .sale-grid, :host([wide]) .screen[data-order-id]",
     ":host([wide]) till-tender-pay::part(order-foot)",
     ":host([wide]) .sale-grid",
   ),
@@ -53,6 +59,15 @@ export const counterScreenStyles = [
       min-height: 0;
     }
 
+    .screen[data-order-id] .layout {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+    :host([wide]) .screen[data-order-id] {
+      max-inline-size: var(--order-column-width);
+      margin-inline: auto;
+    }
     .body.grid-body {
       display: flex;
       flex-direction: column;

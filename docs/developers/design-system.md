@@ -3180,8 +3180,9 @@ and any move menu. Pass the ready time in Ready to hand over and the send time i
 in bold red.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
 A tap on the row opens the order. The action and move menu handle their own taps.
-Pass an expanded preview for a paid order or one closed with payment deferred. The shortened dish
-list shows while the preview is closed. Opening the preview shows the full list below the heading.
+Pass a preview only for an order closed with payment deferred. Opening it shows the full list below
+the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidOrder` uses
+`remainingDishes` with `showNotes` to draw the read-only rows and `readyToHandOver` for the footer.
 
 Use `floorCounterCards(counters, select, now)` and `floorCounterCardStyles` in **All zones**. Pass the
 device's allowed counters with their Ready orders and Preparing and Parked counts. `select` opens

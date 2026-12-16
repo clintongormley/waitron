@@ -1576,6 +1576,9 @@ Choose a counter by name in the zone chooser on Tables. You can also save a coun
 **Opens first**. Under **Ready to hand over**, tap **Handed over** when a guest collects a paid order.
 To pay and hand over an unpaid order in one step, tap **Pay** and take the full payment. Tap an
 order under **Preparing** to see its full dish list and available actions, or to pay early.
+Once the guest has paid, you can still open the order and use **⋮** for a **Kitchen note**.
+If the guest wants another dish, start a **New order**. **Handed over** appears when the food is ready.
+
 Tap a **Parked** order to resume it.
 **New order** at the bottom starts a basket. Tap the house or press **Back** to return to the list.
 If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.

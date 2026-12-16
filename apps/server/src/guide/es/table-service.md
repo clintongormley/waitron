@@ -1665,8 +1665,11 @@ Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También 
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
 el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo paso, toca
 **Cobrar** y cobra el importe total. Abre un pedido desde **En preparación** para ver todos sus
-platos, consultar las acciones disponibles o cobrarlo antes de que esté listo. Toca un pedido en
-**Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
+platos, consultar las acciones disponibles o cobrarlo antes de que esté listo.
+Una vez cobrado el pedido, aún puedes abrirlo y elegir **Nota de cocina** en **⋮**.
+Si el cliente quiere otro plato, toca **Nuevo pedido**. **Entregado** aparece cuando el pedido está listo.
+
+Toca un pedido en **Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
 Toca la casa o pulsa **Atrás** para volver a la lista. Si la cesta tiene platos sin cobrar
 que aún no has enviado, Waitron aparca el pedido automáticamente. Lo encontrarás por su número
 en **Aparcados**. Si hace falta un nombre para la recogida, Waitron te lo pide al pulsar

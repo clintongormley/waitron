@@ -91,12 +91,18 @@ describe.each(["light", "dark"] as const)("Counter list a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
-  it("a paid order with Handed over and Move to station has no violations", async () => {
+  it("a deferred order with Handed over and Move to station has no violations", async () => {
     const { el, host } = await mountWidget<TillCounterFloor>(
       "till-counter-floor",
       {
         zoneId: "zone-counter",
-        waiting: [{ ...paid, movableDishes: [{ lineId: "line-1", stationId: "grill" }] }],
+        waiting: [
+          {
+            ...paid,
+            closedDeferred: true,
+            movableDishes: [{ lineId: "line-1", stationId: "grill" }],
+          },
+        ],
         canMoveStation: true,
       },
       theme,

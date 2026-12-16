@@ -20,6 +20,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "table.action_join": "menu-merge",
   "table.action_merge_bills": "menu-merge",
   "table.action_move_bill": "menu-move",
+  "table.move_station_heading": "menu-move",
   "table.action_move_dishes": "menu-move",
   "table.action_move_to_table": "menu-move",
   "table.action_name": "menu-rename",

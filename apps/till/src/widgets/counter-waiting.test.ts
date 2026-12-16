@@ -24,6 +24,8 @@ const paid: CounterWaitingOrder = {
   counts: { ordered: 2, unsent: 0, held: 0, waiting: 0, ready: 2 },
 };
 
+const deferred = { ...paid, closedDeferred: true as const };
+
 const sent: CounterWaitingOrder = {
   items: [],
   id: "wo-sent",
@@ -127,15 +129,34 @@ describe("till-counter-waiting", () => {
     ]);
   });
 
+  it.each([false, true])(
+    "opens a paid order without offering payment or early handover (ready %s)",
+    async (ready) => {
+      const { el, host } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
+        orders: [paid],
+        ready,
+      });
+      const opened: unknown[] = [];
+      host.addEventListener("open-paid-order", (event) =>
+        opened.push((event as CustomEvent).detail),
+      );
+      const row = rowOf(el, paid.id);
+      await userEvent.click(row.querySelector("button.summary")!);
+      expect(opened).toEqual([{ id: paid.id }]);
+      expect(row.querySelector(".order-preview")).toBeNull();
+      expect(buttons(row)).toEqual(ready ? [t("waiting.hand_over")] : []);
+    },
+  );
+
   describe("Move to station", () => {
     const movable: CounterWaitingOrder = {
-      ...paid,
+      ...deferred,
       movableDishes: [{ lineId: "line-1", stationId: "grill" }],
     };
     const moveButton = (el: TillCounterWaiting, id: string) =>
       rowOf(el, id).querySelector<HTMLElement>("wt-button[data-waiting-move-station]");
 
-    it("a paid order with a dish that can move offers it after Hand over, as a secondary action naming the order", async () => {
+    it("a deferred order with a dish that can move offers it after Hand over, as a secondary action naming the order", async () => {
       const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
         orders: [movable],
         canMoveStation: true,
@@ -149,9 +170,9 @@ describe("till-counter-waiting", () => {
       expect(action.ariaLabel).toBe(`${t("waiting.move_station")} #11 Ana`);
     });
 
-    it("is not offered on a paid order with nothing left to move", async () => {
+    it("is not offered on a deferred order with nothing left to move", async () => {
       const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-        orders: [paid],
+        orders: [deferred],
         canMoveStation: true,
       });
 
@@ -204,9 +225,9 @@ describe("till-counter-waiting", () => {
 });
 
 describe("whole-order kitchen note from Waiting", () => {
-  it("adds the note action to a paid order's preview when the device can take orders", async () => {
+  it("adds the note action to a deferred order's preview when the device can take orders", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [paid],
+      orders: [deferred],
     });
     await openPreview(el, paid.id);
     const row = rowOf(el, paid.id);
@@ -245,7 +266,7 @@ describe("A738 order item previews", () => {
   it.each([
     ["en-GB", "0.375"],
     ["es-ES", "0,375"],
-  ])("trims stored quantities in the paid order preview (%s)", async (locale, fraction) => {
+  ])("trims stored quantities in the deferred order preview (%s)", async (locale, fraction) => {
     const previousLocale = currentLocale();
     onTestFinished(() => setLocale(previousLocale));
     setLocale(locale);
@@ -255,7 +276,7 @@ describe("A738 order item previews", () => {
     ];
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       ready: true,
-      orders: [{ ...paid, items: paidItems }],
+      orders: [{ ...deferred, items: paidItems }],
     });
     const row = rowOf(el, paid.id);
     expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
@@ -293,7 +314,7 @@ describe("A738 order item previews", () => {
 
   it("marks deferred payment as unpaid in the Counter's Preparing row", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [{ ...paid, closedDeferred: true }],
+      orders: [deferred],
     });
     const row = rowOf(el, paid.id);
     expect(row.querySelector(".state")?.textContent?.trim()).toBe(t("counter.floor_not_paid"));
@@ -334,7 +355,7 @@ describe("A738 order item previews", () => {
       ],
     };
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
-      orders: [{ ...paid, items: [croquettes, water!] }],
+      orders: [{ ...deferred, items: [croquettes, water!] }],
     });
     const events: unknown[] = [];
     el.addEventListener("retrieve-order", (event) => events.push(event));
@@ -379,8 +400,8 @@ describe("A738 order item previews", () => {
   });
 
   it("A738 follows order identity through reordering and refresh and prunes vanished expansions", async () => {
-    const first = { ...paid, items };
-    const second = { ...paid, id: "other-order", orderNumber: 99, items: [] };
+    const first = { ...deferred, items };
+    const second = { ...deferred, id: "other-order", orderNumber: 99, items: [] };
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       orders: [first, second],
     });
@@ -411,11 +432,11 @@ describe("A738 order item previews", () => {
     ).toEqual(["false", "false"]);
   });
   it.each([false, true])(
-    "Handed over leaves the paid preview as it found it (expanded %s)",
+    "Handed over leaves the deferred preview as it found it (expanded %s)",
     async (expanded) => {
       const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
         ready: true,
-        orders: [{ ...paid, items }],
+        orders: [{ ...deferred, items }],
       });
       if (expanded) await openPreview(el, paid.id);
       const row = rowOf(el, paid.id);

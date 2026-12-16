@@ -15,7 +15,7 @@ import { dishSummaryLabel, quantityText } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import type { PayLine } from "./bill-pay-dialog.js";
 import { rowQuantitiesText } from "./row-quantities.js";
-import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
+import { rowNote, dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import {
   setMenuDishAmount,
   setMenuHeadingCount,
@@ -135,11 +135,12 @@ function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: 
   </section>`;
 }
 
-function remainingDishes(
+export function remainingDishes(
   label: string,
   lines: readonly TabLine[],
   setMenus: BillSetMenuState | undefined,
   addedLines?: ReadonlySet<string>,
+  showNotes = false,
 ) {
   const tagged = setMenuPayLines(lines, (line) => line.name ?? "", setMenus);
   const withDishes = new Set(tagged.flatMap(({ setMenu }) => (setMenu ? [setMenu.lineId] : [])));
@@ -169,6 +170,9 @@ function remainingDishes(
   const added = (group: readonly { lineId: string }[]) =>
     group.some(({ lineId }) => addedLines?.has(lineId) === true);
   const row = (group: PayLine[]) => {
+    const note = showNotes
+      ? rowNote(lines.find((line) => line.id === group[0]!.lineId)?.note)
+      : nothing;
     const { name, description = [], setMenu } = group[0]!;
     const total =
       group.length > 1
@@ -183,9 +187,9 @@ function remainingDishes(
       .quantity=${shownQuantity(group)}
       .amount=${setMenu === undefined ? money(total) : setMenuDishAmount(total)}
       >${
-        description.length === 0
+        description.length === 0 && note === nothing
           ? nothing
-          : html`<span slot="details">${dotParts(description)}</span>`
+          : html`<span slot="details">${dotParts(description)}${note}</span>`
       }</wt-dish-pick-row
     >`;
   };

@@ -1,0 +1,169 @@
+import { formatMoney } from "@waitron/shared";
+import { billActionRow, orderBillSheet } from "./order-bill-sheet.js";
+import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
+import { html, nothing, type TemplateResult } from "lit";
+import type { TabLine } from "../api/kitchen-api.js";
+import type { CounterWaitingOrder } from "../api/orders-api.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import { counterHandOverButton, waitingScope } from "../widgets/counter-waiting.js";
+import { remainingDishes } from "../widgets/items-paid.js";
+import { orderLabel } from "../widgets/order-label.js";
+import { namedOrderNumber } from "../widgets/order-number.js";
+import { orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
+import type { TillCounterScreen } from "./till-counter-screen.js";
+
+export class CounterPaidOrder {
+  order: CounterWaitingOrder | undefined;
+  #saleId: string | undefined;
+  #lines: TabLine[] | null | undefined;
+  #watch: ReturnType<typeof watchCounterOrders> | undefined;
+  #read: ReturnType<typeof limited> | undefined;
+
+  constructor(private readonly host: TillCounterScreen) {
+    host.addController({ hostDisconnected: () => this.close() });
+    host.addEventListener("open-paid-order", (event) => {
+      const { id } = (event as CustomEvent<{ id: string }>).detail;
+      this.order = host.counterWaiting.find((row) => row.id === id);
+      if (!this.order) return;
+      this.#pane("paid");
+      this.#watch = watchCounterOrders(host.live, () => host.refreshFloorOrders?.());
+      host.requestUpdate();
+      void this.#load(id);
+    });
+  }
+
+  #pane(pane: string | null) {
+    this.host.dispatchEvent(
+      new CustomEvent("counter-pane", { bubbles: true, composed: true, detail: { pane } }),
+    );
+  }
+
+  async #load(id: string) {
+    const limit = (this.#read = limited(TABLE_REQUEST_LIMIT_MS));
+    if (this.host.fullInvoices && this.host.canEditKitchenNote) {
+      const invoice = limited(TABLE_REQUEST_LIMIT_MS);
+      void this.host.api
+        .getFindBill(id, { signal: invoice.signal })
+        .then(
+          (bill) => {
+            if (this.#read !== limit || bill.invoiceType !== "F2" || bill.reissued) return;
+            this.#saleId = bill.saleId;
+            this.host.requestUpdate();
+          },
+          () => undefined,
+        )
+        .finally(invoice.done);
+    }
+    try {
+      const tab = await this.host.api.getTabLines(id, { signal: limit.signal });
+      if (limit === this.#read) this.#lines = tab.settled ? tab.lines : null;
+    } catch {
+      if (limit === this.#read) this.#lines = null;
+    } finally {
+      limit.done();
+      this.host.requestUpdate();
+    }
+  }
+
+  close() {
+    this.#watch?.stop();
+    this.#watch = undefined;
+    this.#read = undefined;
+    this.order = undefined;
+    this.#lines = undefined;
+    this.#saleId = undefined;
+  }
+
+  leave() {
+    if (!this.order) return;
+    this.close();
+    this.host.requestUpdate();
+  }
+
+  #back() {
+    this.close();
+    this.#pane(null);
+    this.host.requestUpdate();
+  }
+
+  sync() {
+    if (!this.order) return;
+    this.order = this.host.counterWaiting.find((row) => row.id === this.order?.id);
+    if (!this.order || this.order.status !== "settled" || this.order.closedDeferred) this.#back();
+  }
+
+  render(message: TemplateResult | typeof nothing) {
+    const { host, order } = this;
+    if (!order) return;
+    const { id } = order;
+    const saleId = this.#saleId;
+    const send = (type: string) =>
+      host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: { id } }));
+    const items = [
+      saleId
+        ? billActionRow(
+            "invoice.full",
+            () =>
+              host.dispatchEvent(
+                new CustomEvent("paid-counter-receipt", {
+                  bubbles: true,
+                  composed: true,
+                  detail: { saleId, id, current: () => this.#saleId === saleId },
+                }),
+              ),
+            { hook: "invoice" },
+          )
+        : nothing,
+      host.canEditKitchenNote
+        ? billActionRow("kitchen_note.menu_title", () => send("edit-waiting-kitchen-note"), {
+            action: "kitchen-note",
+          })
+        : nothing,
+      host.canMoveStation && order.movableDishes.length
+        ? billActionRow("table.move_station_heading", () => send("move-waiting-order"), {
+            action: "move-station",
+          })
+        : nothing,
+    ] as const;
+    const ready = readyToHandOver(order) && !host.ordersUnreachable;
+    return orderColumn({
+      wide: host.wide,
+      menuOpen: false,
+      orderId: order.id,
+      label: host.zoneName,
+      top: orderTopBar({
+        inert: false,
+        backLabel: host.zoneName || t("counter.floor_back"),
+        back: () => this.#back(),
+        title: html`<span slot="title" class="order-title"
+          >${namedOrderNumber(order.orderNumber, orderLabel(order), order)}</span
+        >`,
+        actions: items.some((item) => item !== nothing)
+          ? orderBillSheet({
+              heading: waitingScope(order) + " · " + formatMoney(order.total, currentLocale()),
+              items,
+              place: () => placeColumnPanels(host.renderRoot, host.wide),
+            })
+          : nothing,
+      }),
+      rows: html`${this.#lines ? remainingDishes(t("table.sent_title"), this.#lines, undefined, undefined, true) : nothing}`,
+      foot: html`${
+        ready || message !== nothing || this.#lines === null
+          ? html`<wt-foot-button-bar data-order-foot-bar>
+              ${message}
+              ${this.#lines === null ? formMessage(t("table.error"), "message") : nothing}
+              ${
+                ready
+                  ? counterHandOverButton(waitingScope(order), "primary", () =>
+                      send("hand-over-order"),
+                    )
+                  : nothing
+              }
+            </wt-foot-button-bar>`
+          : nothing
+      }`,
+    });
+  }
+}
