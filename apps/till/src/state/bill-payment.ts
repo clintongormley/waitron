@@ -214,6 +214,17 @@ export function paymentNotRecorded(error: unknown): boolean {
   );
 }
 
+/** {@link paymentNotRecorded} for a part payment or a card for chosen dishes: the box also refuses
+ * `order.payment_in_flight` only after its submission lookup found no payment, inside the
+ * transaction the refusal undoes. `menu.reset_required` is not one: the box can answer it after the
+ * reader has charged the card, as it issues the invoice. */
+export function partPaymentNotRecorded(error: unknown): boolean {
+  return (
+    paymentNotRecorded(error) ||
+    (error as { code?: unknown } | null)?.code === "order.payment_in_flight"
+  );
+}
+
 /** A box handing over answers `handover.stepping_down` before any route runs, and the till gives
  * `NO_BOX_ANSWERING` itself without sending anything, so neither says what an earlier send under
  * the same submission id did. */
@@ -232,7 +243,7 @@ export function unansweredAfter<S extends { unconfirmed?: boolean }>(
   if (error === undefined) return null;
   const code = (error as { code?: unknown }).code;
   if (typeof code === "string" && FRESH_ID_AFTER.has(code)) return null;
-  if ("billId" in sent && paymentNotRecorded(error)) return null;
+  if ("billId" in sent && partPaymentNotRecorded(error)) return null;
   return isNetworkFailure(error) ||
     ("billId" in sent
       ? billPaymentUnconfirmed(error, earlierUnanswered)
@@ -244,8 +255,6 @@ export function unansweredAfter<S extends { unconfirmed?: boolean }>(
 function billPaymentUnconfirmed(error: unknown, earlierUnanswered: boolean): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   if (refusedBeforeRoute(error)) return earlierUnanswered;
-  // Raised only after the route's submission lookup found no payment, inside a transaction it
-  // undoes: nothing is recorded under this id.
   if (code === "menu.reset_required") return false;
   const status = (error as { status?: unknown } | null)?.status;
   return (

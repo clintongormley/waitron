@@ -219,6 +219,20 @@ already arrive with bill payments (#956). 2026-12-04: cash tips stay outside Wai
 (owner: "drop it. tips in waitron attract tax. tips in cash that nobody knows about don't"; on a
 guest-picked tip paid in cash: "Cash: tip jar too").
 
+## A part-payment card that got no answer, checked again after another device took the reader
+
+Left open by A1945. Staff send a reader card from the part-payment window, for a share, an amount or
+chosen dishes; the till gets no answer, another device takes the reader, and staff press **Check
+again**. In `apps/server/src/bill-payments-api.ts` both the `/payments` and the item-payments routes
+call `readerDeps` before they look the submission up, so the box answers `reader.not_held`, which
+does not say whether the card was recorded. For a share or an amount, the till is freed when the box
+lists the card. A card the box never received, or one for chosen dishes, is never listed on that
+bill, so Cash and Other card machine stay greyed, and Defer payment off, until the till is reloaded
+or Pay sends a new reader card.
+
+**Fix:** look the submission up first on both routes, and let the till tell a refusal made after
+that look-up from one made before it.
+
 ## Loose ends left by W102 (NFC and equipment labels)
 
 - [Check NFC pick-up on the box's address](#check-nfc-pick-up-on-the-boxs-address).

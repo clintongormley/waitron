@@ -6010,17 +6010,21 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
   /** A share of three sent from the phone and answered that the card is still at the reader, with
    * the interval clock faked from just before the send — and the timeout clock too, with
-   * `timeouts`. */
+   * `timeouts`. Later reads list the card under the submission id it was sent with, as the box's do,
+   * and so does the answer's balance unless `listed` is false: with the card listed, the till asks
+   * before the next guest's card. */
   async function pendingShare(
     getBillBalance = vi.fn(async () => ownIs("pending")),
     timeouts = false,
     {
       stream,
+      listed = true,
       ...overrides
     }: Partial<
       Pick<TillApi, "getTenderRefundAcknowledgment" | "listIncomingDepartmentTransfers">
     > & {
       stream?: ReturnType<typeof liveReadFixture>;
+      listed?: boolean;
     } = {},
   ) {
     getBillBalance.mockImplementation(async () => balanceOf());
@@ -6030,9 +6034,15 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         ...(stream === undefined ? {} : { readLiveEvents: stream.read }),
         getBillBalance,
         previewBillPayment: vi.fn().mockResolvedValue(share),
-        takeBillPayment: vi.fn().mockResolvedValue({
-          ...takenOf({ ...own, state: "pending" }, { reserved: "40.00", outstanding: "80.00" }),
-          outcome: "timeout",
+        takeBillPayment: vi.fn(async (_id: string, { submissionId }: BillPaymentRequest) => {
+          own.submissionId = submissionId;
+          return {
+            ...takenOf(
+              { ...own, state: "pending" },
+              listed ? ownIs("pending") : { reserved: "40.00", outstanding: "80.00" },
+            ),
+            outcome: "timeout" as const,
+          };
         }),
       }),
     );
@@ -6588,7 +6598,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
   it("a received card read while the next guest's payment is out says so in the notice and leaves the payment out", async () => {
     const getBillBalance = vi.fn(async () => ownIs("pending"));
-    const { el, reads } = await pendingShare(getBillBalance);
+    const { el, reads } = await pendingShare(getBillBalance, false, { listed: false });
     vi.mocked(api.takeBillPayment).mockImplementation(() => new Promise(() => {}));
     await press(el, "[data-pay-next]");
     await takeBillPaymentFromDialog(el);
@@ -6633,7 +6643,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     it("a read sent before the next guest's payment was answered never puts back the older balance", async () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
-      const { el } = await pendingShare(getBillBalance);
+      const { el } = await pendingShare(getBillBalance, false, { listed: false });
       let answerOld: () => void = () => {};
       getBillBalance.mockImplementationOnce(
         () => new Promise<BillBalance>((resolve) => (answerOld = () => resolve(ownIs("pending")))),
@@ -6682,7 +6692,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     it("the earlier card received after the next guest's card keeps the next guest's taken view and says so in the notice", async () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
-      const { el } = await pendingShare(getBillBalance);
+      const { el } = await pendingShare(getBillBalance, false, { listed: false });
       const after = bothAt("pending", { ...second, state: "received" });
       await nextGuest(el, { ...takenOf({ ...second, state: "received" }, {}), balance: after });
       const shown = dialog(el)!.taken;
@@ -6738,7 +6748,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       "the earlier card declined after the next guest's card says it is still owed in %s, keeping the taken view",
       async (locale) => {
         const getBillBalance = vi.fn(async () => ownIs("pending"));
-        const { el } = await pendingShare(getBillBalance);
+        const { el } = await pendingShare(getBillBalance, false, { listed: false });
         const after = bothAt("pending", { ...second, state: "received" });
         await nextGuest(el, { ...takenOf({ ...second, state: "received" }, {}), balance: after });
         const shown = dialog(el)!.taken;
@@ -6982,7 +6992,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     it("a second card at the reader keeps the first one watched: its decline is said beside the second's warning", async () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
-      const { el, reads } = await pendingShare(getBillBalance);
+      const { el, reads } = await pendingShare(getBillBalance, false, { listed: false });
       const pendingSecond = { ...second, state: "pending" as const };
       await nextGuest(el, {
         ...takenOf(pendingSecond, { reserved: "80.00", outstanding: "40.00" }),
@@ -7016,7 +7026,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     it("the first card declined after a second card was received still ends the run of shares", async () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
-      const { el } = await pendingShare(getBillBalance);
+      const { el } = await pendingShare(getBillBalance, false, { listed: false });
       const pendingSecond = { ...second, state: "pending" as const };
       await nextGuest(el, {
         ...takenOf(pendingSecond, { reserved: "80.00", outstanding: "40.00" }),
@@ -9977,6 +9987,11 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   /** The sentence of `bill_pay.reader_not_held` that says nothing was charged. */
   const notCharged = () => t("bill_pay.reader_not_held").split(". ").at(-1)!;
 
+  const timedOut: TillApi["pay"] = async (_request, options) => {
+    options?.onSubmission?.("sub-1");
+    return { outcome: "timeout" };
+  };
+
   /** The presented sheet's Take, pressed and settled. */
   async function pressTake(el: TillApp): Promise<TillDeviceSheet> {
     presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
@@ -9984,21 +9999,20 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   }
 
   /** A press refused `reader.not_held` on a bill with an earlier card of unknown outcome: the
-   * reader field says so, the red line is `line`, the row is open, one equipment read is sent, and
-   * nothing anywhere says no card was charged. */
+   * reader field says so, the red line says the payment could not be confirmed, the row is open, one
+   * equipment read is sent, and nothing anywhere says no card was charged. */
   async function expectUnknownRefusal(
     el: TillApp,
     getDeviceEquipment: Mock,
     act: () => Promise<TillDeviceSheet>,
     reread: DeviceEquipment = takenByMarc,
-    line = "",
   ): Promise<void> {
     getDeviceEquipment.mockResolvedValue(reread);
     const readsBefore = getDeviceEquipment.mock.calls.length;
     await act();
     expect(devicesOpen(el)).toBe(true);
     expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held_unknown"));
-    expect(bottom(el)).toBe(line);
+    expect(bottom(el)).toBe(t("deferred_close.payment_unconfirmed"));
     expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
     expect(codeMessage("reader.not_held")).toContain(notCharged());
     expect(shownText(sheet(el)!.shadowRoot!)).not.toContain(notCharged());
@@ -10015,19 +10029,15 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
           },
         ),
       () => t("sale.unconfirmed"),
-      "deferred_close.payment_unconfirmed",
     ],
     [
       "a reader that did not answer",
-      (pay: Mock) => pay.mockResolvedValueOnce({ outcome: "timeout" }),
+      (pay: Mock) => pay.mockImplementationOnce(timedOut),
       () => `${t("card.no_answer")}. ${t("card.pending_check")}`,
-      // Sent under no submission id, so Pay still offers every way.
-      null,
     ],
   ] as const)(
     "on the presented path, every press after %s refused reader.not_held asks for the reader and says the earlier card got no answer, never that nothing was charged",
-    async (_name, first, shownFirst, after) => {
-      const line = after === null ? "" : t(after);
+    async (_name, first, shownFirst) => {
       const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
       const pay = vi.fn();
       first(pay);
@@ -10046,11 +10056,11 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(bottom(el)).toBe(shownFirst());
 
       // The re-reads still show the phone holding the reader, so the waiter can press again.
-      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding(), line);
+      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
       // The waiter closes the row; the next refusal opens it again and reads the equipment again.
       row(el).hide();
       await expect.poll(() => devicesOpen(el)).toBe(false);
-      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding(), line);
+      await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
       expect(pay).toHaveBeenCalledTimes(3);
     },
   );
@@ -10064,7 +10074,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       try {
         expect(window.innerWidth).toBe(390);
         const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
-        const pay = vi.fn().mockResolvedValueOnce({ outcome: "timeout" });
+        const pay = vi.fn().mockImplementationOnce(timedOut);
         pay.mockRejectedValue(notHeld());
         api = stubApi(
           onPhone(
@@ -10150,13 +10160,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     if (presented(el) === null) await pressPaySheet(el, order);
     await settled(el);
 
-    await expectUnknownRefusal(
-      el,
-      getDeviceEquipment,
-      () => pressTake(el),
-      takenByMarc,
-      t("deferred_close.payment_unconfirmed"),
-    );
+    await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el));
     expect(pay).toHaveBeenCalledTimes(2);
   });
 

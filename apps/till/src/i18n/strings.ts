@@ -5625,7 +5625,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.way_whole_hint": "Cobra lo que queda",
   "bill_pay.way_share_hint": "entre comensales",
   "bill_pay.way_items_hint": "elige los platos",
-  "bill_pay.way_contribution_hint": "escríbelo",
+  "bill_pay.way_contribution_hint": "escríbela",
   "bill_pay.items": "Artículos que se pagan",
   "bill_pay.items_question": "Toca los platos que paga este comensal",
   "bill_pay.items_select": "Elige los platos",

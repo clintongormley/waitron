@@ -805,6 +805,39 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     return mounted;
   }
 
+  it.each([
+    ["the quiet window", { quiet: true }, "[data-quiet-pay-cash]"],
+    ["the form", {}, 'input[name="method"][value="cash"]'],
+  ])(
+    "has no violations in %s while a reader card has no answer, and after a tap on greyed Cash",
+    async (_, shown, cash) => {
+      const { el, host } = await mount({
+        way: "whole",
+        cardReader: "stripe_terminal",
+        takesManualCard: true,
+        readerUnanswered: true,
+        refusal: { code: "declined" },
+        ...shown,
+      });
+      await expectNoA11yViolations(host);
+      await pressed(el, cash);
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
+      ).toContain(t("deferred_close.payment_unconfirmed"));
+      await expectNoA11yViolations(host);
+    },
+  );
+
+  it("has no violations asking before a second card while another has no answer, which greys Cash", async () => {
+    const { el, host } = await askingSecondCard();
+    el.readerUnanswered = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('input[name="method"][value="cash"]')!.ariaDisabled).toBe(
+      "true",
+    );
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations asking before a second card while one is in progress", async () => {
     const { host } = await askingSecondCard();
     await expectNoA11yViolations(host);

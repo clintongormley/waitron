@@ -5,8 +5,16 @@ import { watchPendingCard } from "./pending-card-watch.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
+import { partPaymentNotRecorded } from "./bill-payment.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
-import type { CardOutcomeMark } from "./presented-reader.js";
+import {
+  dropWindowCard,
+  markWindowCard,
+  noteListedPayments,
+  refusedCause,
+  setMark,
+  type CardOutcomeMark,
+} from "./presented-reader.js";
 import { NOT_CHARGED_OUTCOMES } from "../till-app-helpers.js";
 import {
   paymentTaken,
@@ -44,6 +52,7 @@ interface PaymentHost {
   shadowRoot(): ShadowRoot | null;
   handheldMode(): boolean;
   activeTabId(): string | undefined;
+  operatorSession(): number;
   partyBills(): PartyBill[];
   billPaying: BillPaying | null;
   billGone: BillNotice | null;
@@ -53,6 +62,7 @@ interface PaymentHost {
   paymentsOut: Pick<Map<string, unknown>, "has">;
   unansweredPayments: Map<string, PendingBillPayment>;
   unknownCardOutcome: Map<string, CardOutcomeMark>;
+  redraw(): void;
   billPayingNow(id: number): BillPaying | null;
   seen: TableTip["seen"];
   printOwedReceipt: TillDocumentDelivery["printOwedReceipt"];
@@ -74,6 +84,8 @@ interface PaymentHost {
     entry: PendingBillPayment,
   ): Promise<boolean>;
 }
+
+type WindowResult = BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance };
 
 export class BillPaymentResults {
   constructor(private readonly app: PaymentHost) {}
@@ -129,6 +141,7 @@ export class BillPaymentResults {
     order?: PayingOrder,
   ): Promise<void> {
     if (this.app.activeTabId() === billId) this.app.setBillBalance(balance);
+    this.noteListed(billId, balance.payments);
     const now = this.app.billPayingNow(id);
     if (now !== null) {
       let taken = now.taken;
@@ -151,6 +164,62 @@ export class BillPaymentResults {
       sentAt > (this.#sendEndedAt.get(billId) ?? 0) &&
       (await this.#freeShownPayment(billId, balance));
     if (freed && order !== undefined) await this.app.rereadPayingOrder(order, balance);
+  }
+
+  /** {@link noteListedPayments} for `billId`'s mark, drawn when it changes. */
+  noteListed(billId: string, payments: Parameters<typeof noteListedPayments>[3] = []): void {
+    if (noteListedPayments(this.app.unknownCardOutcome, this.app.api(), billId, payments))
+      this.app.redraw();
+  }
+
+  /** The box answered the window's payment `sent` on `billId`. A card for chosen dishes is marked on
+   * the bill the box made for them (`paidOn`), as that bill alone lists it. The bill's other cards
+   * follow it to the one the box reopened it as, but not those of the window that the box had listed:
+   * it reopens no bill with a card pending, so they have ended. */
+  noteAnswer(
+    billId: string,
+    { submissionId, card, reader }: { submissionId: string; card: boolean; reader: boolean },
+    { outcome, payment, balance, paidOn = billId, sourceBalance }: WindowResult,
+  ): void {
+    const marks = this.app.unknownCardOutcome;
+    const moved = paidOn !== billId && dropWindowCard(marks, billId, submissionId);
+    const others = marks.get(billId);
+    const reopened = sourceBalance?.workingOrderId ?? billId;
+    if (reopened !== billId && others !== undefined) {
+      marks.delete(billId);
+      setMark(marks, reopened, {
+        ...others,
+        window: others.window?.filter((sent) => !sent.listed),
+      });
+    }
+    const unanswered = card && (outcome === "timeout" || outcome === "pending");
+    if (unanswered) {
+      const cause = outcome === "timeout" ? "reader" : "pending";
+      markWindowCard(marks, paidOn, { submissionId, reader, cause });
+    }
+    this.noteListed(paidOn, [{ submissionId, state: payment.state }, ...balance.payments]);
+    this.noteListed(reopened, sourceBalance?.payments);
+    if (moved || unanswered) this.app.redraw();
+  }
+
+  /** The window's card `sent` on `billId` was refused, or got no answer. `unanswered`: one of its
+   * sends got none. The mark goes only on a refusal that means nothing was recorded under its id:
+   * others also release the held payment without the box having looked for the earlier send
+   * (`READER_REFUSED_BEFORE_LOOKUP`). */
+  noteRefusal(
+    billId: string,
+    { submissionId, reader }: { submissionId: string; reader: boolean },
+    error: unknown,
+    unanswered: boolean,
+  ): void {
+    const marks = this.app.unknownCardOutcome;
+    const held = this.app.unansweredPayments.get(billId)?.request.submissionId === submissionId;
+    if (!held && partPaymentNotRecorded(error)) {
+      if (!dropWindowCard(marks, billId, submissionId)) return;
+    } else if (unanswered)
+      markWindowCard(marks, billId, { submissionId, reader, cause: refusedCause(error) });
+    else return;
+    this.app.redraw();
   }
 
   #startPendingReread(dialogId: number, paymentId: string, taken: PayTaken, billId?: string): void {
@@ -219,6 +288,7 @@ export class BillPaymentResults {
     reread.retry = false;
     if (reread.billId === undefined)
       await this.showBillPayingBalance(reread.dialogId, billId, balance, sentAt);
+    else this.noteListed(billId, balance.payments);
     let ended = false;
     let notCharged = false;
     for (const [id, taken] of [...reread.pending]) {
@@ -379,16 +449,18 @@ export class BillPaymentResults {
 
   async onBillPaid(
     open: BillPaying,
-    result: BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance },
+    result: WindowResult,
     { readerName, readerMakesSlip, dishes }: PendingBillPayment,
     cancelled: boolean,
   ): Promise<void> {
+    if (open.found && open.visit === this.app.operatorSession())
+      this.app.shadowRoot()!.querySelector("till-find-bill-screen")?.readAgain();
     const now = this.app.billPayingNow(open.id);
     if (now === null) return;
+    const notCharged = NOT_CHARGED_OUTCOMES.has(result.outcome);
     // Pay for items answers the new bill's balance, never the table's.
     const own = result.paidOn === undefined ? result.balance : undefined;
     const shown = own === undefined ? {} : { balance: own };
-    const notCharged = NOT_CHARGED_OUTCOMES.has(result.outcome);
     const to = own === undefined ? billAfterItems(open.billId, result, notCharged) : undefined;
     this.#reopenedByItems = to && reopenOf(this.app.partyBills(), open.billId, to.workingOrderId);
     const reread = () =>
@@ -487,8 +559,6 @@ export class BillPaymentResults {
   async #moveToReopened(open: BillPaying, reopened: BillBalance): Promise<void> {
     const now = this.app.billPayingNow(open.id);
     if (now !== null) this.app.billPaying = movedToBill(now, reopened);
-    const mark = this.app.unknownCardOutcome.get(open.billId);
-    if (mark !== undefined) this.app.unknownCardOutcome.set(reopened.workingOrderId, mark);
     if (this.app.hasLeftOrder(open.billId, open.visit)) return;
     if (!(await this.app.switchToBill(reopened.workingOrderId))) return;
     this.app.setBillBalance(reopened);

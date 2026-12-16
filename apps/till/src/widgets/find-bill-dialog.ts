@@ -95,7 +95,7 @@ export class TillFindBillDialog extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) unconfirmed = false;
   /** Pay's card on the bill may have been charged: Defer payment and Reopen bill are greyed until
-   * the reader answers a Charge. */
+   * that card has ended. */
   @property({ type: Boolean }) cardUnanswered = false;
   /** Pay is open for the bill in the order column's place. */
   @property({ type: Boolean }) behindPay = false;

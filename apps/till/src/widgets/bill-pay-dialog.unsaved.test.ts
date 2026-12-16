@@ -13,6 +13,7 @@ import type { GuestBillView } from "../state/guest-bill.js";
 class BillPayLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   takesCash = true;
+  readerUnanswered = false;
   closes = 0;
   edits = 0;
   confirms = 0;
@@ -27,6 +28,7 @@ class BillPayLeaveApp extends LitElement {
         .way=${"contribution"}
         .amount=${"10.00"}
         .takesCash=${this.takesCash}
+        .readerUnanswered=${this.readerUnanswered}
         .handheld=${this.handheld}
         .cardReader=${this.handheld ? "stripe_terminal" : "none"}
         .takesManualCard=${this.handheld}
@@ -497,6 +499,19 @@ for (const route of ["Back", "Escape"] as const)
       expect(tiles().length).toBeGreaterThan(0);
       expect(tiles().some((tile) => tile.selected)).toBe(false);
     });
+
+it("a reader card left with no answer while Cash is open returns to Pay, which then closes with nothing to discard", async () => {
+  const { app, form } = await mount({ quiet: true });
+  await openCash(form);
+
+  app.readerUnanswered = true;
+  app.requestUpdate();
+  await expect.poll(() => form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
+
+  expect(unload()).toBe(false);
+  form.shadowRoot!.querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+  await expect.poll(() => app.closes).toBe(1);
+});
 
 it.each(["untouched", "typed"])(
   "Back from %s Cash preserves the edited Pay amount",

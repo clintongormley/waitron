@@ -94,7 +94,8 @@ import type { GuestShare } from "./guest-share.js";
 import { guestTipLeavable, guestTipShown } from "../state/guest-tip.js";
 import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
-import { billPayForm, payMethodChoices } from "./bill-pay-form.js";
+import * as ways from "./bill-pay-form.js";
+import { barredLine, unavailableWhile } from "./unconfirmed-ways.js";
 import { payInput, payRadio, type PayAmountName } from "./bill-pay-input.js";
 import { payHeading, payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
@@ -235,6 +236,9 @@ export class TillBillPayDialog extends LitElement {
    * a separate terminal, keyed by hand. */
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
+  /** A reader card on this bill has no answer: Cash and Other card machine are greyed out. */
+  @property({ type: Boolean }) readerUnanswered = false;
+  @state() private tappedOver: PayRefusal | null = null;
   @property({ attribute: false }) receiptGuests: number | null = null;
   @property({ type: Boolean }) handheld = false;
   @property({ attribute: false }) notice: PayNotice | null = null;
@@ -276,7 +280,8 @@ export class TillBillPayDialog extends LitElement {
   @state() private picks = new Map<number, number>();
   @state() private typedAmountValue = "";
   @state() private people = "";
-  @state() private method: Method = "cash";
+  /** The way staff chose or the form starts on; `method` is what it takes. */
+  @state() private chosenMethod: Method = "cash";
   @state() private tendered = "";
   @state() private cashTyped = false;
   #cashDue: string | null = null;
@@ -417,7 +422,7 @@ export class TillBillPayDialog extends LitElement {
       picks: [...this.picks],
       amount: this.typedAmountValue,
       people: this.people,
-      method: this.#cashScreen ? this.#methodBeforeCash : this.method,
+      method: this.#cashScreen ? this.#methodBeforeCash : this.chosenMethod,
       tendered: this.#cashScreen ? "" : this.tendered,
       cardTip: this.cardTip,
       externalRef: this.externalRef,
@@ -430,7 +435,7 @@ export class TillBillPayDialog extends LitElement {
     return comparablePayment(
       value,
       this.tipsEnabled,
-      this.#keyed(value.method),
+      ways.keyed(this, value.method),
       this.sumUpConnected,
       this.quiet && this.#tipsOnCard,
     );
@@ -441,7 +446,7 @@ export class TillBillPayDialog extends LitElement {
     this.picks = new Map(value.picks);
     this.typedAmountValue = value.amount;
     this.people = value.people;
-    this.method = value.method;
+    this.chosenMethod = value.method;
     this.tendered = value.tendered;
     this.cardTip = value.cardTip;
     this.externalRef = value.externalRef;
@@ -544,15 +549,20 @@ export class TillBillPayDialog extends LitElement {
         this.#stopAsking();
     } else if (this.guest.step && !guestTipShown(this.guestBill, this.#tipByCard))
       this.#retireGuestTip();
-    if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
+    if (
+      this.#cash &&
+      !this.busy &&
+      !this.confirmationLocked &&
+      (!this.takesCash || this.readerUnanswered)
+    ) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
       if (this.#entryBaseline?.method === "cash") {
-        this.#entryBaseline = { ...this.#entryBaseline, method: this.#methods()[0] ?? "card" };
+        this.#entryBaseline = { ...this.#entryBaseline, method: ways.methodsOf(this)[0] ?? "card" };
         this.#entry?.commit(this.#entryBaseline);
       }
     }
-    if (this.#beforeManual && !this.busy && !this.confirmationLocked && !this.#canKeyCard)
+    if (this.#beforeManual && !this.busy && !this.confirmationLocked && !ways.canKeyCard(this))
       this.#retireTender();
     if (changed.has("confirmationLocked") && this.confirmationLocked && this.#tenderChild())
       this.payHistory?.retirePayChild("refund-acknowledgment");
@@ -575,10 +585,10 @@ export class TillBillPayDialog extends LitElement {
       this.#retireSecondCard();
     if (changed.has("way") || changed.has("handheld")) this.chosenWay = this.way ?? "whole";
     if (this.handheld) {
-      const offered = this.#methods();
-      if (changed.has("handheld") || !offered.includes(this.method))
-        this.method = offered[0] ?? "card";
-    } else if (changed.has("takesCash")) this.method = this.takesCash ? "cash" : "card";
+      const offered = ways.methodsOf(this);
+      if (changed.has("handheld") || !offered.includes(this.chosenMethod))
+        this.chosenMethod = offered[0] ?? "card";
+    } else if (changed.has("takesCash")) this.chosenMethod = this.takesCash ? "cash" : "card";
     if (changed.has("amount")) this.typedAmountValue = this.amount;
     if (
       changed.has("way") &&
@@ -844,7 +854,7 @@ export class TillBillPayDialog extends LitElement {
       return { choice, pay: { method: "cash", tendered: typedAmount(this.tendered)! } };
     const tip = this.tipsEnabled ? typedAmount(this.cardTip) : null;
     const pay: PayMethod = tip === null ? { method: "card" } : { method: "card", addedTip: tip };
-    if (!this.#keyed(method)) return { choice, pay, card: { entry: "reader" } };
+    if (!ways.keyed(this, method)) return { choice, pay, card: { entry: "reader" } };
     const ref = this.externalRef.trim();
     return {
       choice,
@@ -857,28 +867,8 @@ export class TillBillPayDialog extends LitElement {
     };
   }
 
-  #keyed(method: Method): boolean {
-    return method === "manual" || (!this.handheld && this.cardReader === "none");
-  }
-
-  get #canKeyCard(): boolean {
-    return this.takesManualCard || (!this.handheld && this.cardReader === "none");
-  }
-
-  get #readerCard(): boolean {
-    return this.handheld ? this.takesReaderCard : this.cardReader !== "none";
-  }
-
   get #tipsOnCard(): boolean {
-    return this.tipsEnabled && (this.#readerCard || this.#canKeyCard);
-  }
-
-  #methods(): Method[] {
-    return [
-      ...(this.takesReaderCard ? (["card"] as const) : []),
-      ...(this.takesCash ? (["cash"] as const) : []),
-      ...(this.takesManualCard ? (["manual"] as const) : []),
-    ];
+    return this.tipsEnabled && (ways.readerCard(this) || ways.canKeyCard(this));
   }
 
   #canAsk(): boolean {
@@ -889,7 +879,7 @@ export class TillBillPayDialog extends LitElement {
       return false;
     if (this.chosenWay === "share" && this.#splitsOnScreen && !PEOPLE.test(this.people.trim()))
       return false;
-    return !this.handheld || this.#methods().length > 0;
+    return ways.takesAny(this);
   }
 
   /** Pay with the device sheet names, when the payment is taken, the reader the sheet shows, and
@@ -900,7 +890,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #cardOnReader(method: Method): boolean {
-    return method === "card" && !this.#keyed(method);
+    return method === "card" && !ways.keyed(this, method);
   }
 
   #readyReader(): FixedReader | null {
@@ -1033,7 +1023,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #cashScreen(): boolean {
-    return this.quietEntry && this.method === "cash";
+    return this.quietEntry && this.chosenMethod === "cash";
   }
 
   /** One press checks and takes the cash shown, unless a newly needed own-receipt question needs
@@ -1047,11 +1037,12 @@ export class TillBillPayDialog extends LitElement {
   #quoteRequest(): TablePayQuoteRequest | null {
     if (this.amountStep === "amount") return null;
     const standalone = this.#beforeManual !== undefined;
-    const reader = this.#readerCard;
-    const manualTip = this.#canKeyCard && this.tipsEnabled && typedAmount(this.cardTip) !== null;
+    const reader = ways.readerCard(this);
+    const manualTip =
+      ways.canKeyCard(this) && this.tipsEnabled && typedAmount(this.cardTip) !== null;
     const itemsWithoutReader = this.#itemsOnScreen && !reader && !standalone && !manualTip;
     const manual =
-      standalone || (!reader && this.#canKeyCard && (!itemsWithoutReader || !this.takesCash));
+      standalone || (!reader && ways.canKeyCard(this) && (!itemsWithoutReader || !this.takesCash));
     const method = this.#cashScreen ? "cash" : "card";
     const errors = this.#ownErrors(method);
     const invalidTip = errors.delete("cardTip");
@@ -1182,7 +1173,7 @@ export class TillBillPayDialog extends LitElement {
 
   get #tipByCard(): boolean {
     // The box refuses a hand-keyed card from a device whose profile does not take one.
-    return this.tipsEnabled && (this.#readerCard || this.takesManualCard);
+    return this.tipsEnabled && (ways.readerCard(this) || this.takesManualCard);
   }
 
   #guestPanel(view: GuestBillView, share: GuestShare | null): TemplateResult {
@@ -1286,10 +1277,7 @@ export class TillBillPayDialog extends LitElement {
         this.#payments(),
         this.#secondCard(),
         () => this.#requestClose(),
-        () => {
-          this.#retireSecondCard();
-          this.#quietMethod("cash");
-        },
+        { run: () => this.#quietMethod("cash"), ...unavailableWhile(this.readerUnanswered) },
       );
     if (this.zeroClose)
       return quietZeroPay(this, this.zeroClose, this.#money("0.00"), () => this.#requestClose());
@@ -1325,7 +1313,7 @@ export class TillBillPayDialog extends LitElement {
     const shownCard = checked ?? previous?.preview;
     const shownCash = cashChecked ?? previous?.cash;
     const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
-    const card = this.#readerCard;
+    const card = ways.readerCard(this);
     const tip = shownCardTip(this.#tipsOnCard, shownCard?.tip, this.cardTip);
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
@@ -1342,7 +1330,7 @@ export class TillBillPayDialog extends LitElement {
     const checkCash = checkEntry && checks.has("amount");
     const own = this.#feedback.visible(checks);
     const errors = this.#messages.fieldErrors(own);
-    const manual = this.#canKeyCard;
+    const manual = ways.otherMachineShown(this);
     const sharePay = this.#sharePay;
     const reviewQuote = partItems ? (checked ?? cashChecked ?? undefined) : undefined;
     const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
@@ -1358,7 +1346,7 @@ export class TillBillPayDialog extends LitElement {
       way: !reviewingAmount,
       tip: this.quietTip && (!this.#itemsOnScreen || reviewItems),
     });
-    const line = this.#footLine(feedback);
+    const line = this.#footLine(this.#bottom(feedback));
     const review = () => {
       if (this.busy || this.#openingQuote() !== quote || !quoted) return;
       this.itemsReview = true;
@@ -1491,7 +1479,7 @@ export class TillBillPayDialog extends LitElement {
                 this.#heldForEquipment(this.#cardOnReader("card")),
               run: () => {
                 if (checkEntry) return this.#feedback.refuse(this.renderRoot);
-                this.method = "card";
+                this.chosenMethod = "card";
                 void this.#continue();
               },
             },
@@ -1500,8 +1488,8 @@ export class TillBillPayDialog extends LitElement {
           : {
               primary: !card && !this.takesManualCard,
               disabled: !checkCash && cashChecked == null,
-              run: () =>
-                checkCash ? this.#feedback.refuse(this.renderRoot) : this.#quietMethod("cash"),
+              run: () => this.#quietMethod("cash", checkCash),
+              ...unavailableWhile(this.readerUnanswered),
             },
         manual: !manual
           ? undefined
@@ -1512,11 +1500,22 @@ export class TillBillPayDialog extends LitElement {
                 !this.#canAsk() ||
                 (reviewItems && !quoted) ||
                 (this.ownReceiptOffered && this.chosenWay !== "whole" && receipt === null),
-              run: () =>
-                checkEntry ? this.#feedback.refuse(this.renderRoot) : this.#quietMethod("manual"),
+              run: () => this.#quietMethod("manual", checkEntry),
+              ...unavailableWhile(this.readerUnanswered),
             },
       }),
     });
+  }
+
+  /** What the form takes: the reader's card in place of a greyed-out choice, which comes back. */
+  private get method(): Method {
+    return !this.#tenderChild() && ways.barred(this, this.chosenMethod)
+      ? "card"
+      : this.chosenMethod;
+  }
+
+  #bottom(line: string): string {
+    return this.readerUnanswered ? barredLine(line, this.#shownRefusal, this.tappedOver) : line;
   }
 
   get #itemsOnScreen(): boolean {
@@ -1709,7 +1708,10 @@ export class TillBillPayDialog extends LitElement {
     }
   }
 
-  #quietMethod(method: "cash" | "manual"): void {
+  #quietMethod(method: "cash" | "manual", checkEntry: boolean): void {
+    if (this.readerUnanswered) return void (this.tappedOver = this.#shownRefusal);
+    if (checkEntry) return this.#feedback.refuse(this.renderRoot);
+    this.#retireSecondCard();
     const receipt = this.#receiptQuote();
     if (this.ownReceipt === null && receipt !== null && this.#ownReceiptAsked(receipt))
       this.ownReceipt = false;
@@ -1719,12 +1721,12 @@ export class TillBillPayDialog extends LitElement {
       this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
       this.tendered = "";
       this.cashTyped = false;
-      this.#methodBeforeCash = this.method;
+      this.#methodBeforeCash = this.chosenMethod;
     } else {
       this.#beforeManual = this.#draft();
       this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     }
-    this.method = method;
+    this.chosenMethod = method;
     this.quietEntry = true;
     this.payHistory?.enterPayChild(method === "cash" ? "cash" : "other-card");
     this.#changedDraft();
@@ -1864,7 +1866,7 @@ export class TillBillPayDialog extends LitElement {
       this.#cash = undefined;
       this.tendered = "";
       this.cashTyped = false;
-      this.method = this.#methodBeforeCash;
+      this.chosenMethod = this.#methodBeforeCash;
     } else if (this.#beforeManual) {
       this.#manual?.dispose();
       this.#manual = undefined;
@@ -2087,7 +2089,7 @@ export class TillBillPayDialog extends LitElement {
 
   #tenderAmount(): PayAmountName | null {
     if (this.#opening && !this.quietEntry) return this.quietTip ? "cardTip" : null;
-    if (this.handheld && this.#methods().length === 0) return null;
+    if (!ways.takesAny(this)) return null;
     if (this.method === "cash") return "tendered";
     return this.tipsEnabled ? "cardTip" : null;
   }
@@ -2127,20 +2129,19 @@ export class TillBillPayDialog extends LitElement {
   #form(): SheetView {
     const own = this.#feedback.visible(this.#ownErrors());
     const errors = this.#messages.fieldErrors(own);
-    const methods = this.#methods();
-    const offered = !this.handheld || methods.length > 0;
-    return billPayForm({
+    const offered = ways.takesAny(this);
+    return ways.billPayForm({
       busy: this.busy,
       balanceUnread: this.balance === null,
       itemsBarred: this.itemsBarred,
       scope: this.#scope(),
       deferred: this.#deferred(),
       wayFields: this.#wayFields(errors),
-      methodFields: this.#methodFields(errors, methods, offered),
+      methodFields: this.#methodFields(errors, offered),
       secondCard: this.askingSecondCard ? this.#secondCard() : nothing,
-      notice: methods.length === 0 ? this.#notice() : nothing,
+      notice: offered ? nothing : this.#notice(),
       recovery: recoveryLink(this.#shownRefusal),
-      bottom: this.#messages.entryFeedback(offered, this.tipsEnabled) || this.#late,
+      bottom: this.#bottom(this.#messages.entryFeedback(offered, this.tipsEnabled) || this.#late),
       disabled:
         this.busy ||
         own.size > 0 ||
@@ -2221,17 +2222,15 @@ export class TillBillPayDialog extends LitElement {
     }
   }
 
-  #methodFields(errors: ReadonlyMap<Field, string>, methods: Method[], offered: boolean) {
-    return html`<fieldset class="choice" data-pay-method ?disabled=${this.busy}>
-        <legend>${t("bill_pay.method")}</legend>
-        ${payMethodChoices(this, methods, (method, label) =>
-          this.#radio("method", method, label, this.method === method, () => {
-            this.method = method;
-          }),
-        )}
-      </fieldset>
-      ${offered ? this.#entryFields(errors) : nothing}
-      ${offered ? this.#equipmentRow(this.method === "card") : nothing}`;
+  #methodFields(errors: ReadonlyMap<Field, string>, offered: boolean) {
+    return html`${ways.payMethodChoices(this, this.method, (method) => {
+      if (!this.isConnected || !this.#active || this.busy) return;
+      if (ways.barred(this, method)) return void (this.tappedOver = this.#shownRefusal);
+      this.chosenMethod = method;
+      this.#changedDraft();
+    })}
+    ${offered ? this.#entryFields(errors) : nothing}
+    ${offered ? this.#equipmentRow(this.method === "card") : nothing}`;
   }
 
   #entryFields(errors: ReadonlyMap<Field, string>): TemplateResult {
@@ -2248,7 +2247,7 @@ export class TillBillPayDialog extends LitElement {
           },
         )
       : html`${this.tipsEnabled ? this.#cardTipField(errors) : nothing}
-        ${this.#keyed(this.method) ? this.#manualCardFields() : nothing}`;
+        ${ways.keyed(this, this.method) ? this.#manualCardFields() : nothing}`;
   }
 
   #quietTipEditor(errors: ReadonlyMap<Field, string>): TemplateResult {

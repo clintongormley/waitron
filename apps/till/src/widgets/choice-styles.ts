@@ -23,6 +23,11 @@ const choiceBase = css`
     overflow-wrap: anywhere;
   }
 
+  .option:has([aria-disabled="true"]) {
+    cursor: default;
+    opacity: var(--wt-opacity-disabled);
+  }
+
   .option input {
     flex: none;
     accent-color: var(--wt-color-primary);

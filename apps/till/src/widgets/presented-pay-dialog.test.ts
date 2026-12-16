@@ -1230,6 +1230,25 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     },
   );
 
+  it.each(["cash", "manual"])(
+    "with only the bill-payment window's card unanswered, Charge stays Charge, and a tap on greyed %s opens nothing and says what failed",
+    async (method) => {
+      const el = await mount({ readerUnanswered: true });
+      const sent = capture<unknown>(el, "presented-pay");
+      expect(tender(el, method)!.unavailable).toBe(true);
+      expect(actions(el).error).toBe(said());
+
+      await pick(el, method);
+
+      expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(field(el, "externalRef")).toBeNull();
+      expect(sent).toEqual([]);
+      expect(actions(el).error).toBe(said());
+      expect(text(charge(el))).not.toBe(t("bill_pay.recheck"));
+      expect(charge(el).disabled).toBe(false);
+    },
+  );
+
   it("a tap after the box did not answer Check again says only that the payment could not be confirmed", async () => {
     const el = await mount({ readerOnly: true, refusal: { code: "sale.unconfirmed" } });
     expect(actions(el).error).toBe(t("sale.unconfirmed"));
