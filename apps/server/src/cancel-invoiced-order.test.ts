@@ -40,6 +40,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import {
+  cancelBillOnTill,
   cancelBillRequest,
   closeWithoutPayingPath,
   pressCancelOnTill,
@@ -979,8 +980,11 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     };
     watchDerivations(SUPERVISOR_PIN, anotherWriter, anotherWriter, anotherWriter);
 
-    const answer = await cancelWithSupervisor(id, operator);
+    const answer = await cancelBillOnTill({ app: venue.app, cookie: operator, db: venue.db }, id, {
+      override: { personId: supervisorId, pin: SUPERVISOR_PIN },
+    });
 
+    expect(answer.view?.ending).toBe("cancel");
     expect(credited).toBe(true);
     expect({ status: answer.status, code: answer.json.code }).toEqual({
       status: 409,
@@ -1117,10 +1121,12 @@ describe("cancelling an invoiced order while a card is paying it", () => {
     );
     await provider.entered;
 
+    const denied = await observeRefusal(id, cancel(id, venue.cookie));
     const refused = await observeRefusal(id, cancel(id));
     provider.release();
     const paid = await paying;
 
+    expectUnwritten(denied, { status: 403, code: "authorization.not_permitted" });
     expectUnwritten(refused, { status: 409, code: "order.payment_in_flight" });
     expect(paid.outcome).toBe("received");
     expect(await statusOf(venue, id)).toBe("settled");

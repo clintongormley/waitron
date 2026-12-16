@@ -74,8 +74,7 @@ export async function pressCancelOnTill(
   return send(app, cookie, "POST", closeWithoutPayingPath(billId), request);
 }
 
-/** Cancels the bill as the route does, for a suite with no till app: reads it, then closes it on the
- * operator's own rights. The reason is named in English for an operator with no language. */
+/** For suites without a till app. Skips the route's zone check and PIN precheck. */
 export async function cancelBillDirectly(
   { db, ...deps }: CloseDeps & { db: Database },
   cfg: DeviceRequestConfig,

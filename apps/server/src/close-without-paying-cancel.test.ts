@@ -631,6 +631,7 @@ describe("cancelling it", () => {
     await refuses(bill, await requestFor(bill), moneyHeld(bill));
     await print(bill);
     expect(await read(bill)).toMatchObject(onAccount);
+    await refuses(bill, await requestFor(bill), lacking("sale.rectify"), cookie);
     await refuses(bill, await requestFor(bill), moneyHeld(bill));
   });
 

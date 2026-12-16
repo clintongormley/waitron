@@ -49,7 +49,7 @@ import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import { readHeld, stillOwedOf, stillOwedOnIssuedBill, tipsHeld } from "./bill-payment-rows.js";
 import { latestHeldAcceptance } from "./bill-payment-settlement.js";
-import { cancelPermission } from "./cancel-credit.js";
+import { cancelPermission, readOrderInvoice } from "./cancel-credit.js";
 import {
   filedFamilyOf,
   pairFiling,
@@ -775,15 +775,34 @@ export async function closeWithoutPaying(
         approverOf(tx, { sessionId, permission, override }, attempts);
       const cancels = ending === "cancel";
       let approvedBy = cancels ? null : await approved("sale.void");
-      const prepared = await prepareCloseWithoutPaying(tx, deps, cfg, billId, operatorId, req);
+      const prepared = await prepareCloseWithoutPaying(
+        tx,
+        deps,
+        cfg,
+        billId,
+        operatorId,
+        req,
+      ).catch(async (error: unknown) => {
+        // A845 counts the PIN even when a payment stops us before we have a bill preview.
+        if (
+          cancels &&
+          error instanceof AppError &&
+          (error.code === "order.payment_in_flight" || error.code === "bill.refund_in_progress")
+        ) {
+          const invoice = await readOrderInvoice(tx, billId);
+          if (invoice) await approved(await cancelPermission(tx, billId, invoice));
+        }
+        throw error;
+      });
       const { view, partyId, bill, bills, reading } = prepared;
       if (view.ending !== ending || view.shown !== shown)
         throw new AppError("bill.changed", { workingOrderId: billId });
+      if (cancels && prepared.saleId !== null) approvedBy = await approved(prepared.rights[0]!);
       if (view.refusal !== null) throw new AppError(view.refusal.code, { workingOrderId: billId });
       refuseStaleRevision(billId, prepared, req);
       if (cancels) {
         await refusePendingItemsPayment(tx, [billId]);
-        approvedBy = await approved(prepared.rights[0]!);
+        if (prepared.saleId === null) approvedBy = await approved(prepared.rights[0]!);
       }
       if (partyId !== null) await bumpPartyRevision(tx, partyId);
       const at = { ...deps, clock: pinnedAt(deps.clock, reading) };

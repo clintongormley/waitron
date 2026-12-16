@@ -58,7 +58,7 @@
               "readEmailTransport": "(tx: Transaction) => Promise<boolean>"
             }
           },
-          "mountTillDrawerAndCancelRoutes": {
+          "mountTillDrawerAndReopenRoutes": {
             "first": "get /api/drawer/authorizers",
             "last": "post /api/working-orders/:id/split-after-print",
             "parameters": {
@@ -143,9 +143,9 @@
           "mountTillKitchenCounterRoutes"
         ],
         "apps/server/src/till-sale-receipt-routes.ts": ["mountTillSaleReceiptRoutes"],
-        "apps/server/src/till-drawer-and-cancel-routes.ts": [
+        "apps/server/src/till-drawer-and-reopen-routes.ts": [
           "drawerOverrideToCheck",
-          "mountTillDrawerAndCancelRoutes"
+          "mountTillDrawerAndReopenRoutes"
         ],
         "apps/server/src/till-table-routes.ts": [
           "requireOtherTables",
