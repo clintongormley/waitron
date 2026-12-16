@@ -879,7 +879,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Words:** what failed, never what to do next; the choices left stay on screen as controls. Unknown cause: "Request unsuccessful, please try again." One exception on the till, the owner's of 12 Dec 2026 (A1945, #5670): when **Check again** has not settled a card payment, the line ends "Check again, or ask a manager to finalise the payment in the dashboard.", or "Ask a manager to finalise the payment in the dashboard." where the device cannot check again. The till never links to the dashboard for it. When the amount to pay changes while Pay is open, the line adds "The bill changed while you were paying." after any refusal it shows. This covers refusals only: a Dashboard alert that refuses nothing keeps its instruction ("Check its date and time").
 - **The red line:** the warning sign (`dangerIcon`'s triangle, `packages/ui-core/src/danger-icon.ts`, 20px), an 8px gap, then the sentence in bold (`--wt-font-weight-bold`) 16px, line height 1.35 rounded up to a whole pixel, in `--wt-color-danger` in both themes, wrapping evenly, starting level with the buttons' left edge, on PIN screens too; 16px below the last field or content and 12px above the buttons; the same on the till, the Dashboard, setup and the box's pages. Where the buttons have a divider above them, the line sits under the divider. A note in the same foot ("A corrected receipt prints.") sits above the line, never between it and the buttons. Each thing refused has its own line and sign, 12px apart. It is read out as an alert and stays until the person's next change or press. On an order screen a line saying what became of a payment stays through a change to a dish and goes at the next press; in a window the line goes when the window clears it, and one that states something still true stays while it is true. A refusal's own button (Full invoice) sits 8px under its sentence at its ordinary size. Where the buttons are fixed to the foot of a window or screen, the content above gives up the line's height and the buttons do not move; on a full-page form the buttons move down by its height; no room is kept for it in advance. Drawn once, by `formMessage` and `wt-form-actions`' `error` (`packages/ui-core/src/components/wt-form-actions.ts`); the box's string-rendered pages draw it with `formLine` (`apps/server/src/guide-pages.ts`) from the same style text (`packages/ui-core/src/form-message-style.ts`).
 - **The floating red box:** pale red, the warning sign, one factual sentence ("This [item] is no longer available.", or the specific reason) and a thin ✕. It always floats, never in the page's flow: on the Dashboard just below a list's headings, where it may cover the first row, or at the top of an open editor's scrolling body; on the till above its bar, or 8px above the floor's paging dots, where that is the only foot. It stays until ✕, the next action, or its cause going away. Drawn by `wt-banner variant="floating-dismissible"` with `ListRefusalActions` (`packages/ui/src/list-refusal-actions.ts`) on the Dashboard, and, on the till, `RefusalBox` (`apps/till/src/widgets/refusal-box.ts`), with `FloorRefusalBox` (`apps/till/src/screens/floor-refusal-box.ts`) placing the same box on the floor.
-- **Not yet moved:** screens still being moved onto these looks show their old one until A2037's parts reach them (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`, "Retired", lists every look that goes). Until part 3, Cash in or out, the booking payment and a table's kitchen note draw the line above the divider, "Paid on the old box" has wider gaps, and Cash at Pay starts its line 4px to the left of its button. Switch profile's window keeps a form's width (#5670) and grows by the line's height while a refusal shows (watcher, 15 Dec 2026, A2063, inside the owner's one-look rule of 13 Dec 2026).
+- **Not yet moved:** screens still being moved onto these looks show their old one until A2037's parts reach them (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`, "Retired", lists every look that goes). Until part 3, the booking payment and a table's kitchen note draw the line above the divider, "Paid on the old box" has wider gaps, and Cash at Pay starts its line 4px to the left of its button. Switch profile's window keeps a form's width (#5670) and grows by the line's height while a refusal shows (watcher, 15 Dec 2026, A2063, inside the owner's one-look rule of 13 Dec 2026).
 - **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); alerts keep their instructions, 15 Dec 2026; one look per place, 13 Dec 2026, A2037 spec (part 1 built in #6054; the line at the left on PIN screens and under the Refund window's choices is lane P's reading of it); the box for lists, 8 Dec 2026, and always floating, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#refusal-line)).
 
 ### Loading
@@ -1100,11 +1100,18 @@ file alone is in `docs/superpowers/specs/`.
 - **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Discount and Undo served; the options sheet for a new dish still says "Quantity" / «Cantidad» and moves to it. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
 - **An amount typed alone on its screen (till):** the figure is large and centred in a teal-edged box
-  (`amountEntry` with `centered`), its muted label above it and the keypad at the foot. **An amount**
-  at Pay and the drawer's blind count and recount draw it. Cash in or out, the float and the amount
-  left in the drawer take it in A2062. Cash, the card tip and the guest's custom amount draw the
+  (`amountEntry` with `centered`), its muted label above it, what belongs to it under it, then the
+  keypad, at the foot except on **An amount**, where it follows straight on. **An amount** at Pay,
+  Cash in or out, Take a float, Add to float, Settle's count and recount, the drawer's blind count and
+  recount, and the amount left in the drawer draw it. Empty, it shows a grey zero beside the €, never
+  the € alone. A chosen quick amount is in the ordinary text colour, and the first key replaces it.
+  An error turns the whole box red, with its sentence centred under it. The box has no line inside it
+  and its label no required star. Cash at Pay, the card tip and the guest's custom amount draw the
   plain field.
-- **Decision:** the watcher, 15 Dec 2026 11:57, from the rule to reuse the shared piece; not an owner decision.
+- **Decision:** the watcher, 15 Dec 2026 11:57, from the rule to reuse the shared piece; the card tip
+  and the guest's custom amount keeping the plain field, the watcher, 16 Dec 2026 10:04 (the guest's
+  screen is the owner's approved frame G3, 13 Dec 2026); the red box, lane P's read of #6179, from the
+  look every boxed field has. The centred look on these screens is not an owner decision.
 
 ### A code or temporary password from an email
 
@@ -1712,7 +1719,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   while empty), the hint and the keypad in one centred column the keypad's width. On a phone held
   sideways the note is on the left, then the label, figure and hint in a 308 px column beside the
   keypad, narrower on phones under about 620 px wide (256 px at 568) so the note stays readable (the
-  watcher, 14 Dec 18:37 and 15 Dec 2026 01:20, not an owner decision; #6090). Later words win for
+  watcher, 14 Dec 18:37 and 15 Dec 2026 01:20, not an owner decision; #6090).
+  Cash in or out (`cd` 1), Take a float and Add to float (`ce` 1), Settle's count and recount (`ce` 3)
+  and the amount left in the drawer (`cd` 3) draw it the same way. The frames' order stands: **Why**,
+  the quick amounts, or "Same as the last close." and For the bank sit under the amount. `cd` 3's
+  left-aligned field with a star and no keypad is set aside. On a phone held sideways the words, the
+  amount and the keypad stand side by side. The words go in a row above the other two under 660 px
+  wide on Cash in or out, Take a float and Add to float, and under 740 px on the amount left in the
+  drawer; never on the counts. The last key row keeps 8 px under it when scrolled. The float names the
+  drawer as Cash in or out does, "Bar drawer" / «Cajón de Bar» (the look, the watcher, 15 Dec 2026
+  11:57; the sideways layout, lane N's plan and lane P's read 1; the drawer's name, lane P's read 1,
+  from `ce` 1 and 3; #6179). Later words win for
   a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec). There each question is one plain line, with no line under the title; the answer that
   changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
   Each open question is its own card with its own buttons, in the order the events happened, on the
