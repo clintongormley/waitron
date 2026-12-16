@@ -1557,9 +1557,9 @@ const topics: {
     base: dashboardFloor(dashboardGalician, "gl-ES"),
   },
   {
-    name: "Galician Dashboard Calendar",
-    english: dashboardCalendar(VENUE_SERVICE_STRINGS.en),
-    base: dashboardCalendar(VENUE_SERVICE_STRINGS["gl-ES"]),
+    name: "Galician Dashboard Calendar, floor plans and zones",
+    english: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS.en),
+    base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
   },
   {
     name: "Galician Dashboard Bookings",
@@ -2065,17 +2065,19 @@ const topics: {
   },
 ];
 
-function dashboardCalendar(strings: Strings): Strings {
+function dashboardCalendarAndFloor(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(calendar|year|month|week|day|season|special|holidays)\.|^nav\.calendar$/.test(key),
+      /^(calendar|year|month|week|day|season|special|holidays|venue|floor_plans)\.|^nav\.(calendar|departments_zones|floor_plans)$/.test(
+        key,
+      ),
     ),
   );
 }
 
 function dashboardFloor(strings: Strings, locale: "en" | "gl-ES"): Strings {
   const refusals = Object.entries(dashboardCodes).filter(([key]) =>
-    /^(zone|service_zone|table|merge|floor_plan)\.|^tab\.already_open$/.test(key),
+    /^(zone|department|service_zone|table|merge|floor_plan)\.|^tab\.already_open$/.test(key),
   );
   return {
     ...Object.fromEntries(

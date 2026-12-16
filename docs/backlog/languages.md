@@ -21,7 +21,8 @@ their full text.
   Diagnostics, Invoices, VAT return, Purchases, Venue settings, Receipts, Translations, Appearance,
   Products, Courses, Extras, Options, Units, the Image library, Menus, prices, publishing,
   customer previews, Set menus, Card readers, Check card payments, the Stripe and SumUp forms,
-  fiscal filing, certificates and invoice identity recovery.
+  fiscal filing, certificates, invoice identity recovery, floor plans, departments, zones,
+  Bookings, Calendar views, seasons, special days and local holidays.
   Till help names the Dashboard export in Galician, and the Till and Dashboard use the same pairing
   labels. The public recovery page still selects English or Spanish.
   Before release, show content-language names in Galician in the Venue languages list and Translations.

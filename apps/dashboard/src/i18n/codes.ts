@@ -1401,6 +1401,7 @@ export const CODE_MESSAGES: Readonly<
   "department.name_taken": {
     en: "A department with that name already exists",
     es: "Ya existe un departamento con ese nombre",
+    "gl-ES": "Xa hai un departamento con ese nome.",
   },
   "zone.name_taken": {
     en: "A zone with that name already exists",
@@ -1415,10 +1416,12 @@ export const CODE_MESSAGES: Readonly<
   "department.not_found": {
     en: "That department no longer exists",
     es: "Ese departamento ya no existe",
+    "gl-ES": "Ese departamento xa non existe.",
   },
   "department.last_active": {
     en: "Keep at least one department. Create another before deleting this one.",
     es: "Mantén al menos un departamento. Crea otro antes de eliminar este.",
+    "gl-ES": "O local precisa polo menos un departamento.",
   },
   "zone.order_in_progress": {
     en: "Finish the open orders in this zone before deleting it.",
@@ -1438,14 +1441,17 @@ export const CODE_MESSAGES: Readonly<
   "department.order_in_progress": {
     en: "Finish the open orders in this department before deleting it.",
     es: "Termina los pedidos abiertos de este departamento antes de eliminarlo.",
+    "gl-ES": "Hai pedidos abertos neste departamento.",
   },
   "department.transfer_pending": {
     en: "Resolve the pending transfers involving this department before deleting it.",
     es: "Resuelve los traslados pendientes de este departamento antes de eliminarlo.",
+    "gl-ES": "Hai traslados pendentes neste departamento.",
   },
   "department.profile_in_use": {
     en: "Move the device profile to another department before deleting this one.",
     es: "Asigna el perfil de dispositivo a otro departamento antes de eliminar este.",
+    "gl-ES": "Un perfil de dispositivo aínda usa este departamento.",
   },
   "zone.table_in_use": {
     en: "Finish the visits at this zone’s tables before deleting it.",
