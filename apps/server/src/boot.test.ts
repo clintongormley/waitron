@@ -2,6 +2,7 @@ import { seedPerson } from "@waitron/db/testing/seed.js";
 import * as verificationRuntime from "./backup-verification-target.js";
 import { backupVerificationTargetDigests } from "./backup-verification-protocol.js";
 import * as cloudWorkerModule from "./cloud-worker.js";
+import * as cloudReplacementModule from "./cloud-replacement.js";
 import * as cloudClientModule from "./cloud-client.js";
 import { cloudFixture } from "../test/cloud-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -691,29 +692,40 @@ describe("startServer, against a migrated venue directory", () => {
     },
   );
 
-  it("boots and serves local requests when a saved Cloud replacement cannot be resumed", async () => {
-    const port = await freePort();
-    const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-replacement-"));
-    await seedModuleSettings(sharedVenueDir, { "fiscal-none": false });
-    await mkdir(join(stateDir, "cloud"), { recursive: true });
-    await writeFile(join(stateDir, "cloud/replacement.json"), "corrupt", { mode: 0o600 });
-    let server: StartedServer | undefined;
-    try {
-      server = await startServer({
-        ...KEY_ENV,
-        WAITRON_VENUE_DIR: sharedVenueDir,
-        WAITRON_STATE_DIR: stateDir,
-        WAITRON_HTTP_PORT: String(port),
-        WAITRON_MIGRATIONS_DIR: migrationsRoot,
-        WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
-      });
-      const response = await fetchHealthOk(`http://127.0.0.1:${httpPort()}/health`);
-      expect(response.status).toBe(200);
-    } finally {
-      await server?.close();
-      await rm(stateDir, { recursive: true, force: true });
-    }
-  });
+  it.each(["preproduction", "production"] as const)(
+    "boots and serves local requests when a saved %s Cloud replacement cannot be resumed",
+    async (environment) => {
+      const port = await freePort();
+      const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-replacement-"));
+      const venue = await freshVenue();
+      const replacement = vi.spyOn(cloudReplacementModule, "createCloudReplacement");
+      let server: StartedServer | undefined;
+      try {
+        await seedTradingVenue(venue.store.venue);
+        await stampDeployment(venue.store.venue, environment);
+        await mkdir(join(stateDir, "cloud"), { recursive: true });
+        await writeFile(join(stateDir, "cloud/replacement.json"), "corrupt", { mode: 0o600 });
+        server = await startServer({
+          ...KEY_ENV,
+          WAITRON_ENV: environment,
+          WAITRON_VENUE_DIR: venue.directory,
+          WAITRON_STATE_DIR: stateDir,
+          WAITRON_HTTP_PORT: String(port),
+          WAITRON_MIGRATIONS_DIR: migrationsRoot,
+          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+        });
+        expect(replacement).toHaveBeenCalledWith(expect.objectContaining({ environment }));
+        const response = await fetchHealthOk(`http://127.0.0.1:${httpPort()}/health`);
+        expect(response.status).toBe(200);
+      } finally {
+        replacement.mockRestore();
+        await server?.close();
+        await venue.store.close();
+        await rm(venue.directory, { recursive: true, force: true });
+        await rm(stateDir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("files the saved Demo sign-in through the primary's startup worker", async () => {
     const expiresAt = new Date(Date.now() + 600_000).toISOString();
@@ -1781,12 +1793,9 @@ describe("startServer, against a migrated venue directory", () => {
     }
   });
 
-  it.each([
-    ["preproduction", 500],
-    ["production", 503],
-  ] as const)(
-    "%s setup boot gates the Cloud recovery seat",
-    async (environment, expectedStatus) => {
+  it.each(["preproduction", "production"] as const)(
+    "%s setup boots with v2 Cloud recovery",
+    async (environment) => {
       const held = await retainHttpListener();
       const port = held.port;
       const adoption = adoptRetainedListeners([held]);
@@ -1853,23 +1862,20 @@ describe("startServer, against a migrated venue directory", () => {
             `https://127.0.0.1:${port}/setup-api/cloud-recovery/status`,
             via,
           );
-          expect(response.status).toBe(expectedStatus);
+          expect(response.status).toBe(500);
           const body = await response.json();
-          expect(body.error.code).toBe(
-            environment === "production" ? "setup.not_ready" : "server.internal",
+          expect(body.error.code).toBe("server.internal");
+          const started = await localFetch(
+            `https://127.0.0.1:${port}/setup-api/cloud-recovery/start`,
+            { ...via, method: "POST" },
           );
-          if (environment === "preproduction") {
-            const started = await localFetch(
-              `https://127.0.0.1:${port}/setup-api/cloud-recovery/start`,
-              { ...via, method: "POST" },
-            );
-            expect(JSON.parse(String(outbound.mock.calls[0]?.[1]?.body))).toMatchObject({
-              version: 2,
-              target,
-            });
-            expect(await started.json()).toMatchObject({ state: "awaiting_owner" });
-            expect(readTarget).toHaveBeenCalledOnce();
-          }
+          expect(started.status).toBe(200);
+          expect(JSON.parse(String(outbound.mock.calls[0]?.[1]?.body))).toMatchObject({
+            version: 2,
+            target,
+          });
+          expect(await started.json()).toMatchObject({ version: 2, state: "awaiting_owner" });
+          expect(readTarget).toHaveBeenCalledOnce();
         } finally {
           await close();
         }

@@ -276,7 +276,7 @@ describe("runEntry", () => {
             return { close: async () => {} };
           },
           runStagedRestore: vi.fn(async ({ onManagedCloudRestored }) => {
-            await onManagedCloudRestored?.({ requestId, pointId });
+            await onManagedCloudRestored?.({ requestId, pointId }, "preproduction");
             return true;
           }),
         }),
@@ -290,25 +290,67 @@ describe("runEntry", () => {
       await rm(stateDir, { recursive: true, force: true });
     }
   });
-  it("keeps the server started if the Cloud restore report fails", async () => {
-    const d = deps({ baseEnv: { WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" } });
-    const report = vi
-      .spyOn(cloudRecovery, "reportSavedCloudRestore")
-      .mockClear()
-      .mockRejectedValue(new Error("Cloud offline"));
+  it("uses the box's loaded production environment to place and mark a managed restore", async () => {
+    const binding = { requestId: "request", pointId: "point" };
+    const markRestored = vi.fn(async () => {});
+    const { createCloudRecoveryClient } =
+      await vi.importActual<typeof cloudRecovery>("./cloud-recovery.js");
+    const client = vi
+      .spyOn(cloudRecovery, "createCloudRecoveryClient")
+      .mockImplementation((options) => ({
+        ...createCloudRecoveryClient(options),
+        markRestored,
+      }));
+    const origin = "https://cloud.example.test";
     try {
-      await runEntry(d);
-      expect(report).toHaveBeenCalledWith({
-        stateDir: d.stateDir,
-        origin: "https://cloud.example.test",
-        environment: "preproduction",
+      await runEntry(
+        deps({
+          baseEnv: { WAITRON_CLOUD_ORIGIN: origin },
+          loadBoxEnv: vi.fn(async (base) => ({ ...base, WAITRON_ENV: "production" })),
+          runStagedRestore: async ({ readEnvironment, onManagedCloudRestored }) => {
+            const environment = await readEnvironment!();
+            expect(environment).toBe("production");
+            await onManagedCloudRestored?.(binding, environment);
+            return true;
+          },
+        }),
+      );
+      expect(client).toHaveBeenCalledWith({
+        stateDir: "/state",
+        origin,
+        environment: "production",
+        snapshotProtocol: 2,
       });
-      expect(d.startServer).toHaveBeenCalledBefore(report);
-      expect(d.installShutdownHandlers).toHaveBeenCalledOnce();
+      expect(markRestored).toHaveBeenCalledExactlyOnceWith(binding);
     } finally {
-      report.mockRestore();
+      client.mockRestore();
     }
   });
+  it.each(["preproduction", "production"] as const)(
+    "keeps a %s server started if the Cloud restore report fails",
+    async (environment) => {
+      const d = deps({
+        baseEnv: { WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" },
+        loadBoxEnv: vi.fn(async (base) => ({ ...base, WAITRON_ENV: environment })),
+      });
+      const report = vi
+        .spyOn(cloudRecovery, "reportSavedCloudRestore")
+        .mockClear()
+        .mockRejectedValue(new Error("Cloud offline"));
+      try {
+        await runEntry(d);
+        expect(report).toHaveBeenCalledWith({
+          stateDir: d.stateDir,
+          origin: "https://cloud.example.test",
+          environment,
+        });
+        expect(d.startServer).toHaveBeenCalledBefore(report);
+        expect(d.installShutdownHandlers).toHaveBeenCalledOnce();
+      } finally {
+        report.mockRestore();
+      }
+    },
+  );
   it("keeps the server stopped when the staged restore fails", async () => {
     const failure = new Error("restore bookkeeping failed");
     const d = deps({

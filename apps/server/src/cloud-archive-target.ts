@@ -150,7 +150,7 @@ const pendingExpired = (p: { createdAt: number }, t: number) => {
 export function cloudArchiveAvailable(status: CloudConnectionStatus | undefined): boolean {
   return (
     status?.state === "complete" &&
-    status.environment === "test" &&
+    status.demo !== true &&
     status.registration !== undefined &&
     status.installation?.state === "active" &&
     status.installation.services.some(

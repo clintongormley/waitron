@@ -203,19 +203,26 @@ it("refuses mismatched or malformed grants and propagates refusal without exposi
     await f.close();
   }
 });
-it("publication checks the exact metadata and reports pending verification", async () => {
+it("a production lease reserves and publishes the same capture with exact metadata", async () => {
   let corrupt: Record<string, unknown> = {};
-  const f = await installationFixture(async (v, s, _req, res) => {
-    const m = JSON.parse(String(v[7]));
-    res.end(
-      JSON.stringify({
-        ...grant(v, s),
-        ...m,
-        verification: "pending",
-        ...corrupt,
-      }),
-    );
-  });
+  const f = await installationFixture(
+    async (v, s, _req, res) => {
+      const m = JSON.parse(String(v[7]));
+      if (v[2] === "backup-reserve") {
+        res.end(JSON.stringify(signedGrant(v, s)));
+        return;
+      }
+      res.end(
+        JSON.stringify({
+          ...grant(v, s),
+          ...m,
+          verification: "pending",
+          ...corrupt,
+        }),
+      );
+    },
+    { environment: "production" },
+  );
   try {
     const id = randomUUID(),
       metadata = {
@@ -226,8 +233,18 @@ it("publication checks the exact metadata and reports pending verification", asy
         sourceNodeId: randomUUID(),
         modules: { core: 1 },
       };
+    expect((await f.client.reserveCapture(id)).id).toBe(id);
     expect((await f.client.publishCapture(id, metadata)).verification).toBe("pending");
-    expect(JSON.parse(String(f.requests.at(-1)?.[7]))).toEqual(metadata);
+    const requests = f.requests.filter((v) => String(v[2]).startsWith("backup-"));
+    expect(requests.map((v) => [v[2], v[4]])).toEqual([
+      ["backup-reserve", id],
+      ["backup-publish", id],
+    ]);
+    for (const request of requests) {
+      const lease = JSON.parse(String(request[6]));
+      expect(JSON.parse(Buffer.from(lease.payload, "base64url").toString())[6]).toBe("production");
+    }
+    expect(JSON.parse(String(requests[1]![7]))).toEqual(metadata);
     for (const patch of [
       { digest: "f".repeat(64) },
       { modules: { core: 2 } },
@@ -304,6 +321,27 @@ it("waits past Cloud's ten-second storage grant for a reservation, then gives up
     await f.close();
   }
 });
+it("refuses Cloud Demo captures when first discovered and when already saved", async () => {
+  const f = await installationFixture(async (v, s, _req, res) => {
+    res.end(JSON.stringify(signedGrant(v, s)));
+  });
+  try {
+    f.patch({ demoExpiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+    const id = randomUUID();
+    await expect(f.client.reserveCapture(id)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    expect(f.requests.some((request) => request[2] === "backup-reserve")).toBe(false);
+    const requests = f.requests.length;
+    await expect(createCloudConnection(f.options).reserveCapture(id)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    expect(f.requests).toHaveLength(requests);
+  } finally {
+    await f.close();
+  }
+});
+
 it("local revocation and missing connection refuse capture without issuing new requests", async () => {
   const f = await installationFixture();
   try {
@@ -333,7 +371,6 @@ it("refuses malformed response bodies, redirects, invalid inputs and missing loc
     ) as SavedCloudState;
     for (const bad of [
       { ...state, view: undefined },
-      { ...state, environment: "production" as const },
       { ...state, lifecycle: undefined },
       { ...state, lifecycle: { ...state.lifecycle!, revoked: true } },
     ])

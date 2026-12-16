@@ -198,30 +198,34 @@ it("reconciles a lost publication reply after expiry without requesting another 
   expect(f.uploads).toEqual(f.reservations);
   expect(f.captures()).toBe(2);
 });
-it("retries publication without another grant or upload for the old capture", async () => {
-  const f = await fixture();
-  const publish = f.deps.connection.publishCapture;
-  f.deps.connection.publishCapture = async () => {
-    throw Error("publication unavailable");
-  };
-  for (let n = 0; n < 3; n++)
-    await expect(createCloudArchiveTarget(f.deps).store(f.input())).resolves.toEqual({
-      stored: false,
-      errorCode: "unknown",
-    });
-  expect(f.uploads).toEqual(f.reservations);
-  expect(f.reservations).toHaveLength(1);
-  expect(f.captures()).toBe(1);
-  f.deps.connection.publishCapture = publish;
-  await createCloudArchiveTarget(f.deps).store(f.input());
-  expect(f.points.size).toBe(2);
-  expect(f.reservations).toEqual([...f.points.keys()]);
-  expect(f.uploads).toEqual(f.reservations);
-});
+it.each(["test", "production"] as const)(
+  "retries %s publication without another grant or upload for the old capture",
+  async (environment) => {
+    const f = await fixture();
+    f.status.environment = environment;
+    const publish = f.deps.connection.publishCapture;
+    f.deps.connection.publishCapture = async () => {
+      throw Error("publication unavailable");
+    };
+    for (let n = 0; n < 3; n++)
+      await expect(createCloudArchiveTarget(f.deps).store(f.input())).resolves.toEqual({
+        stored: false,
+        errorCode: "unknown",
+      });
+    expect(f.uploads).toEqual(f.reservations);
+    expect(f.reservations).toHaveLength(1);
+    expect(f.captures()).toBe(1);
+    f.deps.connection.publishCapture = publish;
+    await createCloudArchiveTarget(f.deps).store(f.input());
+    expect(f.points.size).toBe(2);
+    expect(f.reservations).toEqual([...f.points.keys()]);
+    expect(f.uploads).toEqual(f.reservations);
+  },
+);
 
-it("refuses a connection that is not a test connection, as an outcome", async () => {
+it("refuses a Cloud Demo even if its snapshot service is ready", async () => {
   const f = await fixture();
-  f.status.environment = "production";
+  f.status.demo = true;
   await expect(createCloudArchiveTarget(f.deps).store(f.input())).resolves.toEqual({
     stored: false,
     errorCode: "cloud.unavailable",
@@ -340,6 +344,7 @@ it("serialises stores and stops before upload if the primary role changes during
 });
 it("clears an archive after revocation and never delivers it into a new installation", async () => {
   const f = await fixture();
+  f.status.environment = "production";
   const upload = f.deps.upload;
   f.deps.upload = async () => {
     throw Error("network");
@@ -349,9 +354,11 @@ it("clears an archive after revocation and never delivers it into a new installa
   await createCloudArchiveTarget(f.deps).store(f.input());
   expect(await readdir(join(f.root, "cloud/snapshots"))).toEqual([]);
   f.status.installation!.state = "active";
+  f.status.registration!.installationId = randomUUID();
   f.deps.upload = upload;
-  await createCloudArchiveTarget(f.deps).store(f.input());
-  expect(f.captures()).toBe(2);
+  await expect(createCloudArchiveTarget(f.deps).store(f.input())).resolves.toEqual(unavailable);
+  expect(f.captures()).toBe(1);
+  expect(f.points.has(f.reservations[0]!)).toBe(false);
 });
 it("rejects a renewed grant with a different archive key version", async () => {
   const f = await fixture();

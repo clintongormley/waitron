@@ -1,3 +1,4 @@
+import type { CloudConnectionStatus } from "./cloud-client.js";
 import { supervisorWithJob } from "./testing/backup-supervisor.js";
 import { storeArchivePart } from "./testing/backup-settings.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
@@ -2139,41 +2140,50 @@ describe("backup admin routes", () => {
     };
     const cloudOnly = { ...archiveSettings, cloud: true };
 
+    const cloudStatus = (
+      environment: "test" | "production" = "test",
+      state: "active" | "revoked" = "active",
+      service: "ready" | "unconfigured" = "ready",
+      demo?: true,
+    ): CloudConnectionStatus => ({
+      state: "complete",
+      environment,
+      code: "",
+      ...(demo && { demo }),
+      registration: {
+        installationId: "box",
+        venueId: "venue",
+        organisationId: "org",
+        legalBusinessId: "business",
+      },
+      installation: {
+        state,
+        revision: 1,
+        lastContactAt: null,
+        leaseExpiresAt: null,
+        services: [
+          {
+            service: "retained_snapshots",
+            state: service,
+            health: "unknown",
+            failure: null,
+            observedAt: null,
+          },
+        ],
+      },
+    });
+
     it.each([
-      ["test", "active", "ready", "available"],
-      ["production", "active", "ready", "unavailable"],
-      ["test", "revoked", "ready", "unavailable"],
-      ["test", "active", "unconfigured", "unavailable"],
+      ["test", "active", "ready", undefined, "available"],
+      ["production", "active", "ready", undefined, "available"],
+      ["test", "active", "ready", true, "unavailable"],
+      ["test", "revoked", "ready", undefined, "unavailable"],
+      ["test", "active", "unconfigured", undefined, "unavailable"],
     ] as const)(
-      "reports Cloud capability for %s / %s / %s",
-      async (environment, state, service, expected) => {
+      "reports Cloud capability for %s / %s / %s / demo=%s",
+      async (environment, state, service, demo, expected) => {
         const { status } = await primaryApp({
-          readCloudStatus: async () => ({
-            state: "complete",
-            environment,
-            code: "",
-            registration: {
-              installationId: "box",
-              venueId: "venue",
-              organisationId: "org",
-              legalBusinessId: "business",
-            },
-            installation: {
-              state,
-              revision: 1,
-              lastContactAt: null,
-              leaseExpiresAt: null,
-              services: [
-                {
-                  service: "retained_snapshots",
-                  state: service,
-                  health: "unknown",
-                  failure: null,
-                  observedAt: null,
-                },
-              ],
-            },
-          }),
+          readCloudStatus: async () => cloudStatus(environment, state, service, demo),
         });
         expect(await status()).toMatchObject({ cloudBackups: expected });
       },
@@ -2195,7 +2205,7 @@ describe("backup admin routes", () => {
 
     it("refuses Cloud with a weekly schedule, naming the schedule", async () => {
       const { post } = await primaryApp({
-        readCloudStatus: async () => ({ state: "complete", environment: "test", code: "" }),
+        readCloudStatus: async () => cloudStatus(),
       });
       const response = await post("/api/backup/apply", { ...cloudOnly, schedule: weekly });
       expect(response.status).toBe(400);
@@ -2207,7 +2217,7 @@ describe("backup admin routes", () => {
 
     it("refuses a weekly schedule while Cloud is on without changing the saved schedule", async () => {
       const { post } = await primaryApp({
-        readCloudStatus: async () => ({ state: "complete", environment: "test", code: "" }),
+        readCloudStatus: async () => cloudStatus(),
       });
       const saved = await post("/api/backup/apply", cloudOnly);
       expect(saved.status).toBe(200);
@@ -2226,17 +2236,17 @@ describe("backup admin routes", () => {
       { kind: "interval", ms: 86_400_000 },
     ])("accepts Cloud-only backups on schedule %j", async (schedule) => {
       const { post } = await primaryApp({
-        readCloudStatus: async () => ({ state: "complete", environment: "test", code: "" }),
+        readCloudStatus: async () => cloudStatus("production"),
       });
       const response = await post("/api/backup/apply", { ...cloudOnly, schedule });
       expect(response.status).toBe(200);
       expect(await readSealed()).toMatchObject({ destinations: [], cloud: true, schedule });
     });
 
-    it("refuses enabling Cloud on a non-test connection and keeps local saves available", async () => {
-      let environment: "test" | "production" = "production";
+    it("refuses enabling Cloud for Demo and keeps local saves available", async () => {
+      let demo: true | undefined = true;
       const { post } = await primaryApp({
-        readCloudStatus: async () => ({ state: "complete", environment, code: "" }),
+        readCloudStatus: async () => cloudStatus("test", "active", "ready", demo),
       });
       const response = await post("/api/backup/apply", cloudOnly);
       expect(response.status).toBe(400);
@@ -2244,9 +2254,9 @@ describe("backup admin routes", () => {
         error: { code: "backup.cloud_unavailable", params: { field: "cloud" } },
       });
       expect(await readSealed()).toBeNull();
-      environment = "test";
+      demo = undefined;
       expect((await post("/api/backup/apply", cloudOnly)).status).toBe(200);
-      environment = "production";
+      demo = true;
       const destinations = [{ kind: "local-fs", dir: makeDestDir() }];
       expect((await post("/api/backup/apply", { ...archiveSettings, destinations })).status).toBe(
         200,
