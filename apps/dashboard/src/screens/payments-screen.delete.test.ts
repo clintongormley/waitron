@@ -203,7 +203,7 @@ describe("Deleting a card reader", () => {
     expect(dialogOf(el)?.open ?? false).toBe(false);
   });
 
-  it("the row menu's Delete is quiet and unpressable while another reader action is sent", async () => {
+  it("Edit keeps the reader view and Delete stays disabled while the edit saves", async () => {
     const enabling = deferred<void>();
     const api = client({ saveReader: vi.fn(() => enabling.promise) });
     const el = await mount(api);

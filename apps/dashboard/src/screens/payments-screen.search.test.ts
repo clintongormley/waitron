@@ -20,7 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 it.each(["en-GB", "es-ES"])(
-  "declarations equal independently mounted Edit controls and labels in %s",
+  "Edit links to the reader once, shows the declared fields in %s and restores menu focus",
   async (locale) => {
     expect(editor).toHaveProperty("readerSettingFields");
     const { app } = await mountReaderApp({ locale });
