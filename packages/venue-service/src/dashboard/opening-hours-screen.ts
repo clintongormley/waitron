@@ -28,13 +28,7 @@ import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js
 import "./opening-hours-week.js";
 import { weekInRange, weekMonth } from "./week-rows.js";
 import "./calendar-day-box.js";
-import {
-  calendarDayBox,
-  dayBoxActionStyles,
-  daySource,
-  dayStationRows,
-  openingHoursDay,
-} from "./opening-hours-day.js";
+import { dayBoxActionStyles, dayBoxTemplate } from "./opening-hours-day.js";
 import {
   calendarViewPath,
   hoursPath,
@@ -1393,105 +1387,41 @@ export class OpeningHoursScreen extends LitElement {
     this.afterDayBox = undefined;
     if (this.isConnected) act?.();
   }
-  private dayBoxContent(date: LocalDate) {
-    const year = this.view === "year" ? this.yearModel : undefined;
-    const read = year ? this.boxMonth : this.monthModel;
-    // Month and Week announce their own read failures.
-    const error = year ? this.boxMonthError : "";
-    const day = read?.days.find((row) => row.date === date);
-    if (day && read) {
-      const chosen = this.shownStation();
-      const group = this.shownGroup();
-      const departmentId = year || chosen || group ? "" : this.departmentId;
-      const visibleDay = chosen || group === "stations" ? { ...day, departments: [] } : day;
-      const shown = openingHoursDay(
-        visibleDay,
-        read.seasons,
-        this.model!.departments,
-        departmentId,
-      );
-      if (this.stations?.length) {
-        const times =
-          this.stationTimes?.key === this.stationTimesWatch.month
-            ? this.stationTimes.value
-            : undefined;
-        const stations = chosen ? [chosen] : this.stations;
-        shown.rows.push(
-          ...dayStationRows(read, day, stations, times, Boolean(this.stationReadError)),
-        );
-      }
-      return {
-        shown,
-        message: "",
-        error: error || this.stationReadError,
-        day,
-        seasons: read.seasons,
-        holidays: read.days.flatMap((row) => row.holidays),
-      };
-    }
-    if (!year || year.year !== Number(date.slice(0, 4))) return undefined;
-    return {
-      shown: undefined,
-      message: error ? "" : t("day.loading"),
-      error,
-      day: year.days.find((row) => row.date === date),
-      seasons: year.seasons,
-      holidays: year.days.flatMap((row) => row.holidays),
-    };
-  }
   private dayBoxTemplate() {
     const open = this.dayBox;
-    const content = open && !this.moduleView ? this.dayBoxContent(open.date) : undefined;
-    if (!open || !content) return nothing;
-    const { shown, day, holidays } = content;
-    const specialDayId = day?.specialDay?.id ?? null;
-    const season = content.seasons.find(({ id }) => id === day?.seasonId);
-    const department = this.department();
-    const source = shown ?? daySource(day, season?.name);
-    const act = (run: () => unknown) => () => {
-      this.afterDayBox = run;
-      this.shadowRoot?.querySelector("calendar-day-box")?.hide();
-    };
-    return calendarDayBox({
+    if (!open || this.moduleView) return nothing;
+    const onYear = this.view === "year" && this.yearModel !== undefined;
+    return dayBoxTemplate({
       date: open.date,
-      source,
-      rows: shown?.rows ?? [],
-      message: content.message,
-      error: content.error,
+      year: onYear ? this.yearModel : undefined,
+      month: onYear ? this.boxMonth : this.monthModel,
+      // Month and Week announce their own read failures.
+      monthError: onYear ? this.boxMonthError : "",
+      departments: this.model!.departments,
+      departmentId: this.departmentId,
+      department: this.department(),
+      chosen: this.shownStation(),
+      group: this.shownGroup(),
+      stations: this.stations,
+      stationTimes:
+        this.stationTimes?.key === this.stationTimesWatch.month
+          ? this.stationTimes.value
+          : undefined,
+      stationError: this.stationReadError,
       readOnly: this.readOnly,
       close: (event) => this.dayBoxClosed(event),
-      special:
-        !this.readOnly && specialDayId
-          ? {
-              name: day!.specialDay!.name,
-              open: act(() => this.openSpecialPainter({ specialDayId, date: null })),
-            }
-          : undefined,
-      season:
-        season && (this.readOnly || !specialDayId)
-          ? {
-              name: season.name,
-              href: this.withCalendarOrigin(
-                this.painterUrl({
-                  seasonId: season.id,
-                  departmentId: department?.active ? department.id : "",
-                  zoneId: "",
-                }),
-              ).href,
-              open: act(() => this.openPainter(season.id)),
-            }
-          : undefined,
-      addSpecial:
-        !this.readOnly && !specialDayId
-          ? act(() => this.openSpecialPainter({ specialDayId: null, date: open.date }, holidays))
-          : undefined,
+      hideThen: (run) => {
+        this.afterDayBox = run;
+        this.shadowRoot?.querySelector("calendar-day-box")?.hide();
+      },
+      openSpecial: (address, holidays) => this.openSpecialPainter(address, holidays),
+      seasonHref: (address) => this.withCalendarOrigin(this.painterUrl(address)).href,
+      openSeason: (seasonId) => this.openPainter(seasonId),
       openWeek:
         this.view === "year" || this.view === "month"
-          ? act(() => this.openWeekFromBox(open.date))
+          ? () => this.openWeekFromBox(open.date)
           : undefined,
-      openPeriods: this.stations?.length
-        ? act(() => this.writeAddress(new URL(periodsPath, location.href)))
-        : undefined,
+      openPeriods: () => this.writeAddress(new URL(periodsPath, location.href)),
     });
   }
   /** Focus left on the page by the box's Open this week goes to the date's name in the Week, which
