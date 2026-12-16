@@ -5067,7 +5067,7 @@ export class TillApp extends LitElement {
     return result;
   }
 
-  // These callbacks use #wholePay, which needs this object first. Call them only after construction.
+  // Keep above #foundBillPay and #wholePay, which are built from this host.
   readonly #foundBillPayHost: FoundBillPayHost = {
     submitting: () => this.submitting,
     setSubmitting: (on) => (this.submitting = on),
