@@ -1,15 +1,40 @@
-import { html, type LitElement } from "lit";
+import type { PrintBillHost } from "./print-bill.js";
+import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
+import type { TillNavigation } from "../till-navigation.js";
+import type { TillDocumentDelivery, BillRefundAcknowledgment } from "./till-document-delivery.js";
+import { errorText } from "../widgets/counter-error-message.js";
+import { leavingSheet } from "../widgets/leaving-sheet.js";
+import { APPROVER_REFUSALS } from "../state/late-send.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { unknownAfterRefusalBeforeRoute } from "../state/sale-refusals.js";
+import { html, nothing, type LitElement } from "lit";
 import { compareDecimal, decimal, isZeroDecimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
-import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/payments-api.js";
+import type {
+  AdjustmentReason,
+  BillBalance,
+  BillPaymentView,
+  BillRefundResult,
+} from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
-import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
+import {
+  refundSubmissionFor,
+  refusalOf,
+  unansweredAfter,
+  type RefundAsk,
+  type RefundSubmission,
+  moneyPlus,
+  refundableOf,
+  refundOffered,
+} from "../state/bill-payment.js";
 import {
   billNumberLabel,
   overpaidOf,
   refundNeedsApproval,
+  refundNeed,
+  refusedRight,
   type RefundRight,
 } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -17,7 +42,7 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
-import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
 
 export interface BillRefundRefusal {
@@ -357,4 +382,482 @@ export function shownRefundOutcome(
   return refundedText(
     saved ? { ...notice, state: saved.state, refusalReason: saved.refusalReason } : notice,
   );
+}
+
+type RefundActions = Pick<
+  PrintBillHost,
+  | "api"
+  | "operatorSession"
+  | "activeTabId"
+  | "orderVisit"
+  | "permissions"
+  | "mayPrintReceipt"
+  | "resend"
+> &
+  Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
+
+interface RefundHost {
+  readonly element: LitElement;
+  readonly navigation: TillNavigation;
+  readonly documentDelivery: TillDocumentDelivery;
+  readonly loadGeneration: number;
+  billPaying: BillPaying | null;
+  billRefunding: BillRefunding | null;
+  billRefundAcknowledgment: BillRefundAcknowledgment | null;
+  refundApprovers: StaffMember[] | undefined;
+  refundApproverError: ApproverRefusal | null;
+  set billBalance(value: BillBalance);
+  set refundedOn(value: BillRefundOutcome | undefined);
+  label(open: BillRefunding): string | undefined;
+  panelInset(open: BillRefunding): number;
+  takesCash(): boolean;
+  hasLeftCounterOrder(id: string, session: number): boolean;
+  openPay(order: PayingOrder | undefined, current: () => boolean): Promise<BillPaying | null>;
+  openReceipt(open: BillPaying, saleId: string): void;
+  billPayingNow(id: number): BillPaying | null;
+  closeBillPaying(): void;
+  holdingReload<T>(work: () => Promise<T>): Promise<T>;
+  refundClosed(id: string, payId: number | undefined, balance: BillBalance | null): void;
+  newSaleAfterSettled(): Promise<void>;
+  refreshCounter(): void;
+  rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void>;
+  rereadBillPaying(id: number, billId: string): Promise<BillBalance | undefined>;
+}
+
+export class BillRefunds {
+  constructor(
+    private readonly actions: RefundActions,
+    private readonly app: RefundHost,
+  ) {}
+
+  #openingBillRefund?: () => boolean;
+  #billRefunds = 0;
+  /** The last refund sent that no result answered, which the same refund resends under its id. */
+  #unansweredRefund: RefundSubmission | null = null;
+  /** Each refund send. Only the one started last writes {@link #unansweredRefund}, so an earlier
+   * operator's send answered late neither replaces nor clears a later one's. */
+  #refundSends = 0;
+
+  get unanswered() {
+    return this.#unansweredRefund;
+  }
+
+  renderAcknowledgment() {
+    return this.app.billRefundAcknowledgment === null
+      ? nothing
+      : html`
+          <till-refund-acknowledgment
+            slot="refund-acknowledgment"
+            .acknowledgment=${this.app.billRefundAcknowledgment}
+            .busy=${this.app.documentDelivery.view.refundPrintBusy}
+            .canPrint=${this.actions.mayPrintReceipt}
+            @reprint=${(event: Event) => {
+              event.stopPropagation();
+              const id = this.app.billRefundAcknowledgment?.refund.id;
+              if (id !== undefined) void this.app.documentDelivery.sendRefundReprint(id);
+            }}
+            @back-to-find-bill=${() =>
+              this.app.navigation.backFromPayChild("refund-acknowledgment", () => {
+                void this.closeBillRefundAcknowledgment(true);
+              })}
+          ></till-refund-acknowledgment>
+          ${
+            this.actions.errorKey === undefined
+              ? nothing
+              : html`<p slot="refund-acknowledgment" role="alert">
+                  ${errorText(this.actions.errorKey, this.actions.tableMenus, this.actions.tables)}
+                </p>`
+          }
+        `;
+  }
+  renderBillRefunding(): ReturnType<typeof leavingSheet> {
+    const open = this.app.billRefunding;
+    if (open === null || open.live?.current() === false) return leavingSheet(nothing);
+    return leavingSheet(
+      renderBillRefunding({
+        open,
+        balance: refundBalance(open, this.app.billPaying),
+        billLabel: this.app.label(open),
+        panelInset: this.app.panelInset(open),
+        takesCash: this.app.takesCash(),
+        permissions: this.actions.permissions,
+        approvers: this.app.refundApprovers,
+        approverError: this.app.refundApproverError,
+        choose: (payment) => {
+          this.app.billRefunding =
+            chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.app.billRefunding;
+        },
+        retryReasons: () => void this.#loadBillRefundReasons(open.id),
+        ask: (event) => void this.#onRefundContinue(event),
+        close: () =>
+          void this.app.navigation.backFromPayChild("refund", () => this.closeBillRefunding(true)),
+        approve: (event) => void this.#onRefundApproverConfirm(event),
+        cancelApproval: () => this.app.navigation.dismissRefundApproval(),
+      }),
+    );
+  }
+
+  /** Over a payments list already open on the bill, the window of the one payment left in it. */
+  async refundCancelled(suggested: string, order: PayingOrder): Promise<number | undefined> {
+    const open = this.app.billPaying?.billId === order.billId ? this.app.billPaying : null;
+    if (open?.openingRefund) this.app.closeBillPaying();
+    else if (open?.balance) {
+      const { payments, status } = open.balance;
+      const offered = payments.filter((payment) => refundOffered(payment, status));
+      if (offered.length === 1) this.#refundPayment(open, offered[0]!, overpaidOf(open.balance));
+      return open.id;
+    }
+    await this.openRefund(suggested, order, undefined, true);
+    return this.app.billPaying?.id;
+  }
+
+  async openRefund(
+    excess: string | null,
+    order?: PayingOrder,
+    finish?: true,
+    perPayment?: true,
+  ): Promise<true | void> {
+    const session = this.actions.operatorSession;
+    const generation = this.app.loadGeneration;
+    const api = this.actions.api;
+    const current = () =>
+      this.app.element.isConnected &&
+      this.actions.api === api &&
+      session === this.actions.operatorSession &&
+      (order?.surface === "counter"
+        ? !this.app.hasLeftCounterOrder(order.billId, session) &&
+          generation === this.app.loadGeneration
+        : order?.billId === this.actions.activeTabId && order?.visit === this.actions.orderVisit);
+    const open = await this.app.openPay(order, current);
+    const now = open === null ? null : this.app.billPayingNow(open.id);
+    if (now === null) {
+      if (finish && current()) this.actions.errorKey = "bill_pay.balance_unavailable";
+      return;
+    }
+    if (order !== undefined && !current()) return this.app.closeBillPaying();
+    if (excess === null) {
+      this.app.navigation.openPay(now.billId, now.surface, "payments");
+      this.app.billPaying = { ...now, openingRefund: undefined, paymentsOnly: true };
+      return;
+    }
+    const { balance } = now;
+    if (order !== undefined && !perPayment && balance?.cancelled !== true) {
+      const direct = directBillRefund(++this.#billRefunds, now, order, current);
+      this.app.billPaying = null;
+      this.app.refundedOn = undefined;
+      if ("error" in direct) {
+        this.actions.errorKey = direct.error;
+        return;
+      }
+      this.app.navigation.openPay(direct.billId, direct.surface, "refund");
+      this.app.billRefunding = direct;
+      void this.#loadBillRefundReasons(direct.id);
+      return true;
+    }
+    if (balance === null || now.refusal !== null || this.app.billRefunding !== null) {
+      if (this.app.billRefunding !== null) return;
+      this.app.navigation.openPay(now.billId, now.surface);
+      this.app.billPaying = { ...now, openingRefund: undefined };
+      return;
+    }
+    const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
+    if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess, true);
+    else {
+      this.app.navigation.openPay(now.billId, now.surface);
+      this.app.billPaying = { ...now, openingRefund: undefined, refundExcess: true };
+    }
+  }
+
+  async openBillRefundAcknowledgment(open: BillPaying, refundId: string): Promise<void> {
+    if (open.busy || this.#openingBillRefund?.()) return;
+    const operation = (this.#openingBillRefund = this.app.navigation.payVisitGuard());
+    const api = this.actions.api;
+    const session = this.actions.operatorSession;
+    const current = () =>
+      this.app.element.isConnected &&
+      this.actions.api === api &&
+      this.actions.operatorSession === session &&
+      this.app.billPayingNow(open.id) !== null &&
+      this.#openingBillRefund === operation;
+    this.actions.errorKey = undefined;
+    try {
+      const acknowledgment = await api.getTenderRefundAcknowledgment(refundId);
+      if (!current() || !operation()) return;
+      if (
+        acknowledgment.parent !== "bill" ||
+        acknowledgment.workingOrderId !== open.billId ||
+        acknowledgment.refund.id !== refundId ||
+        acknowledgment.refund.state !== "completed"
+      )
+        throw new Error("Unexpected refund acknowledgment");
+      if (
+        this.app.element.shadowRoot!.querySelector("till-bill-pay-dialog")
+          ?.canTrackRefundAcknowledgment
+      )
+        this.app.navigation.enterPayChild("refund-acknowledgment");
+      this.app.billRefundAcknowledgment = acknowledgment;
+      await this.app.element.updateComplete;
+      if (current())
+        this.app.element.shadowRoot!.querySelector("till-refund-acknowledgment")?.focusBack();
+    } catch {
+      if (!current() || !operation()) return;
+      const paying = this.app.billPayingNow(open.id)!;
+      this.app.billPaying = {
+        ...paying,
+        refusal: { code: "refund_ack.load_failed", text: t("refund_ack.load_failed") },
+      };
+    } finally {
+      if (this.#openingBillRefund === operation) this.#openingBillRefund = undefined;
+    }
+  }
+
+  async closeBillRefundAcknowledgment(back = false): Promise<void> {
+    const refundId = this.app.billRefundAcknowledgment?.refund.id;
+    this.#openingBillRefund = undefined;
+    if (refundId === undefined) return;
+    this.app.billRefundAcknowledgment = null;
+    this.app.documentDelivery.resetRefundPrint();
+    this.actions.errorKey = undefined;
+    if (!back) {
+      this.app.navigation.retirePayChild("refund-acknowledgment");
+      return;
+    }
+    await focusAfterRefundView(this.app.element, "refund-ack", refundId);
+  }
+
+  onBillRefund(event: Event): void {
+    const { paymentId } = (event as CustomEvent<{ paymentId: string }>).detail;
+    const open = this.app.billPaying!;
+    this.#refundPayment(
+      open,
+      open.balance!.payments.find((row) => row.id === paymentId)!,
+      open.refundExcess ? overpaidOf(open.balance) : null,
+    );
+  }
+
+  #refundPayment(
+    open: BillPaying,
+    payment: BillPaymentView,
+    suggested: string | null,
+    openPayFirst = false,
+  ): void {
+    const saleId = refundReceiptOf(open, payment);
+    if (saleId !== undefined) {
+      this.app.openReceipt(open, saleId);
+      return;
+    }
+    if (openPayFirst) this.app.navigation.openPay(open.billId, open.surface);
+    this.#openBillRefunding(open, payment, suggested);
+  }
+
+  #openBillRefunding(open: BillPaying, payment: BillPaymentView, suggested: string | null): void {
+    this.app.navigation.enterPayChild("refund");
+    this.app.billRefunding = billRefunding(++this.#billRefunds, open, payment, suggested);
+    void this.#loadBillRefundReasons(this.app.billRefunding.id);
+  }
+
+  async #loadBillRefundReasons(id: number): Promise<void> {
+    const open = this.#billRefundingNow(id);
+    if (open === null || open.reasonsLoading) return;
+    const api = this.actions.api;
+    this.app.billRefunding = { ...open, reasonsLoading: true };
+    let reasons: AdjustmentReason[] | null = null;
+    let reasonsFailure: FailedReadView | undefined;
+    try {
+      reasons = await api.listAdjustmentReasons();
+    } catch (error) {
+      reasonsFailure = failedTillRead(error, "adjust.reasons_error");
+    }
+    const now = this.#billRefundingNow(id);
+    if (now !== null && this.app.element.isConnected && this.actions.api === api)
+      this.app.billRefunding = { ...now, reasons, reasonsLoading: false, reasonsFailure };
+  }
+
+  #billRefundingNow(id: number): BillRefunding | null {
+    const open = this.app.billRefunding;
+    return open?.id === id && open.live?.current() !== false ? open : null;
+  }
+
+  closeBillRefunding(back = false, saved = false): void {
+    const open = this.app.billRefunding;
+    this.app.billRefunding = null;
+    this.closeRefundApprovers();
+    const hidden = open?.payId !== undefined && !!this.app.billPayingNow(open.payId)?.openingRefund;
+    if (open && !saved) {
+      if (hidden) this.app.closeBillPaying();
+      this.app.refundClosed(open.billId, open.payId, null);
+    }
+    if (back && open) {
+      const direct = open.live || hidden ? open.surface : undefined;
+      void focusAfterRefundView(this.app.element, "refund", open.payment.id, direct);
+    }
+  }
+
+  closeRefundApprovers(back = false): void {
+    this.app.refundApprovers = undefined;
+    this.app.refundApproverError = null;
+    if (back) void focusAfterRefundApproval(this.app.element);
+  }
+
+  /** A separate-terminal refund needs confirmation that staff already made it there. */
+  async #onRefundContinue(event: Event): Promise<void> {
+    const asked = (event as CustomEvent<RefundAsk>).detail;
+    const open = this.app.billRefunding;
+    if (open === null || open.busy || open.live?.current() === false) return;
+    if (open.payment.entry === "manual" && !asked.cashInstead && asked.manualConfirmed !== true) {
+      this.app.billRefunding = { ...open, asked, terminal: true, refusal: null };
+      return;
+    }
+    const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
+    this.app.billRefunding = sending;
+    if (refundNeedsApproval(open.payment, asked.cashInstead === true, this.actions.permissions))
+      await this.#askRefundApprover(open.id, refundNeed(open.payment, asked.cashInstead === true));
+    else await this.#sendRefund(sending);
+  }
+
+  async #askRefundApprover(id: number, permission: RefundRight | undefined): Promise<void> {
+    const approvers = await readRefundAuthorizers(this.actions.api, permission);
+    const now = this.#billRefundingNow(id);
+    if (now === null) return;
+    this.app.billRefunding = {
+      ...now,
+      busy: false,
+      refusal: approvers ? now.refusal : { code: "approvers" },
+    };
+    if (!approvers) return;
+    this.app.navigation.enterPayChild("refund-approval");
+    this.app.refundApproverError = null;
+    this.app.refundApprovers = approvers;
+  }
+
+  /** The approver's PIN leaves in the request and is never kept. */
+  async #onRefundApproverConfirm(event: Event): Promise<void> {
+    event.stopPropagation();
+    const override = (event as CustomEvent<{ personId: string; pin: string }>).detail;
+    const open = this.app.billRefunding;
+    if (open === null || open.busy || open.live?.current() === false) return;
+    this.app.refundApproverError = null;
+    this.app.billRefunding = { ...open, refusal: null, busy: true };
+    await this.#sendRefund(open, { personId: override.personId, pin: override.pin });
+  }
+
+  async #sendRefund(
+    open: BillRefunding,
+    override?: { personId: string; pin: string },
+  ): Promise<void> {
+    const previous = this.#unansweredRefund;
+    const keyed = refundSubmissionFor(open.billId, open.payment.id, open.asked!, previous);
+    // Some refusals come before the server looks the submission id up, so only an answer ends the
+    // doubt over a send of this refund that got none.
+    const submission: RefundSubmission =
+      previous?.unconfirmed === true && previous.key === keyed.key
+        ? { ...keyed, unconfirmed: true }
+        : keyed;
+    const turn = ++this.#refundSends;
+    const session = this.actions.operatorSession;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    let noAnswer = false;
+    const settle = (error?: unknown): boolean => {
+      const unanswered = unansweredAfter(submission, error, noAnswer);
+      if (turn === this.#refundSends) this.#unansweredRefund = unanswered;
+      return unanswered?.unconfirmed === true;
+    };
+    await this.app.holdingReload(async () => {
+      try {
+        const result = await this.actions.resend(
+          (signal) =>
+            this.actions.api.refundBillPayment(
+              open.billId,
+              open.payment.id,
+              override === undefined ? submission.request : { ...submission.request, override },
+              { signal },
+            ),
+          limit.signal,
+          () => session === this.actions.operatorSession,
+          () => {
+            noAnswer = true;
+          },
+        );
+        settle();
+        await this.#onRefunded(open, result);
+      } catch (error) {
+        const unconfirmed = settle(error);
+        if (
+          override === undefined &&
+          (error as { code?: string }).code === "authorization.not_permitted" &&
+          this.#billRefundingNow(open.id) !== null
+        )
+          await this.#askRefundApprover(open.id, refusedRight(error));
+        else
+          await this.#onRefundRefused(
+            open,
+            error,
+            unknownAfterRefusalBeforeRoute(error, unconfirmed),
+            override?.personId,
+          );
+      } finally {
+        limit.done();
+      }
+    });
+  }
+
+  async #onRefunded(open: BillRefunding, result: BillRefundResult): Promise<void> {
+    if (this.#billRefundingNow(open.id) === null) return;
+    await this.app.element.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
+    this.closeBillRefunding(false, true);
+    this.app.navigation.retirePayChild("refund");
+    if (this.actions.activeTabId === open.billId) this.app.billBalance = result.balance;
+    const paying = open.payId === undefined ? null : this.app.billPayingNow(open.payId);
+    const before = (paying?.balance ?? open.live?.balance)?.status;
+    if (before !== undefined && before !== "settled" && result.balance.status === "settled")
+      void this.app.documentDelivery.printOwedReceipt(open.billId);
+    const refunded = refundNoticeOf(open, result.refund);
+    const current = open.live?.current ?? paying?.openingRefund;
+    if (paying !== null && !paying.openingRefund)
+      this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
+    else if (current !== undefined) {
+      if (paying !== null) this.app.closeBillPaying();
+      this.app.refundedOn = { id: result.refund.id, notice: refunded, current };
+    }
+    if (open.surface === "counter" && result.balance.status === "settled") {
+      if (paying?.paymentsOnly && paying.refundExcess) {
+        this.app.navigation.retireCounterPayments();
+        this.app.closeBillPaying();
+      }
+      if (!this.app.hasLeftCounterOrder(open.billId, open.visit))
+        await this.app.newSaleAfterSettled();
+      return;
+    }
+    if (open.live && open.surface === "counter") return this.app.refreshCounter();
+    await this.app.rereadPayingOrder(open, result.balance);
+    this.app.refundClosed(open.billId, open.payId, result.balance);
+  }
+
+  async #onRefundRefused(
+    open: BillRefunding,
+    error: unknown,
+    outcomeUnknown = false,
+    approverId?: string,
+  ): Promise<void> {
+    const now = this.#billRefundingNow(open.id);
+    if (now === null) return;
+    const refusal = outcomeUnknown ? { code: "network" } : refusalOf(error);
+    if (approverId !== undefined && APPROVER_REFUSALS.has(refusal.code)) {
+      this.app.refundApproverError = approverRefusal(error, approverId);
+      this.app.billRefunding = { ...now, busy: false };
+    } else {
+      this.closeRefundApprovers();
+      this.app.navigation.retirePayChild("refund-approval");
+      this.app.billRefunding = { ...now, refusal, busy: false };
+    }
+    const balance =
+      open.payId === undefined
+        ? await readRefundBalance(this.actions.api, open.billId)
+        : await this.app.rereadBillPaying(open.payId, open.billId);
+    const latest = this.#billRefundingNow(open.id);
+    if (latest?.live && balance?.workingOrderId === open.billId)
+      this.app.billRefunding = { ...latest, live: { ...latest.live, balance } };
+    if (latest?.live && open.surface === "counter") return this.app.refreshCounter();
+    await this.app.rereadPayingOrder(open, balance);
+  }
 }
