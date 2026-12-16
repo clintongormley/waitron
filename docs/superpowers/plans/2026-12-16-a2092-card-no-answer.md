@@ -48,7 +48,8 @@ reply for a matching whole bill or selected dishes. The other reader paths, shar
 rows on all five screens, permission tests and guides move to the start of slice 2.
 This changes the allocation below and in Pieces used. The owner lands each slice.
 At 23:02 the watcher kept the scheduled SumUp check unchanged until the waiter’s choice
-ships. Only a deliberate lookup preserves a missing reference beyond the grace period.
+ships. A deliberate check leaves a missing checkout open. Once 15 minutes have passed,
+the next scheduled check fails it if SumUp still has no record.
 Repeated checks cannot resolve a submission the box never received.
 
 1. **Check again · 350 / 410.** Extend payments, SumUp and Stripe `src/provider.ts`,

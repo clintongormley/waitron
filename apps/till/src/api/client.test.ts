@@ -2126,6 +2126,14 @@ describe("TillApi", () => {
       );
     expect(await pay()).toMatchObject({ outcome: "declined" });
     await pay();
+    expect(fetchStub.mock.calls.map(([, request]) => request.method)).toEqual([
+      "GET",
+      "POST",
+      "POST",
+      "GET",
+      "GET",
+      "POST",
+    ]);
     expect(fetchStub.mock.calls[5]![0]).toBe("/api/working-orders/wo1/payments");
     expect(JSON.parse(fetchStub.mock.calls[5]![1].body).submissionId).not.toBe(submissionId);
   });

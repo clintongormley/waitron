@@ -585,7 +585,7 @@ describe("SumUpCloudProvider.resolvePending", () => {
     },
   );
 
-  it("keeps a missing bill checkout past the grace period and records a later charge", async () => {
+  it("finds a late bill charge on a second deliberate check before the next scheduled check", async () => {
     const { t, fake, provider, state } = await setup();
     const billPaymentId = await seedBillPayment(suite.db, t);
     const key = { provider: "sumup", paymentRef: "late-bill" };
