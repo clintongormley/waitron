@@ -2,12 +2,21 @@ import { withIssuanceTransaction } from "@waitron/core";
 import { workingOrders, parties, withTransaction, workingOrderLines, products } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
 import { readReceiptLanguage } from "@waitron/menu";
-import { readRawJsonBody, readJsonBody, requireUuidParam } from "@waitron/server-kit";
+import {
+  requireBodyUuid,
+  readRawJsonBody,
+  readJsonBody,
+  requireUuidParam,
+} from "@waitron/server-kit";
 import { AppError, thousandthsToDecimal } from "@waitron/shared";
 import { inArray, asc, eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
-import { readBillEditState, parseBillEditExpected } from "./bill-editing.js";
+import {
+  readBillEditState,
+  parseBillEditExpected,
+  parseBillEditExpecteds,
+} from "./bill-editing.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -25,7 +34,7 @@ import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { recallLine, type RecallAsk } from "./line-recall.js";
 import { sendingCfg } from "./made-here.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { moveWouldSend } from "./move-bill.js";
+import { moveSplitBill, moveWouldSend } from "./move-bill.js";
 import { requireDining } from "./order-dining.js";
 import {
   draftPricingLine,
@@ -44,6 +53,7 @@ import { readBillLines } from "./stored-order-lines.js";
 import { groupCommand, allergyCommand } from "./till-order-commands.js";
 import { named } from "./till-order-zones.js";
 import {
+  otherPartyRead,
   requireDraftPartyParam,
   requirePartyParam,
   requireDraftId,
@@ -264,11 +274,26 @@ export function mountTillDraftRoutes(
       const draftId = requireDraftParam(c.req.param("did"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const command = groupCommand(session.personId, body);
+      const table =
+        body.toTableId === undefined
+          ? undefined
+          : {
+              tableId: requireBodyUuid(body.toTableId, "toTableId").toLowerCase(),
+              ...otherPartyRead(body),
+              expectedEdits: parseBillEditExpecteds(body.expectedEdits),
+            };
+      if (table && body.destinationEdit !== undefined) throw invalid("toTableId");
+      if (table && table.otherPartyId === undefined) throw invalid("otherPartyId");
+      const saleCfg = sendingCfg(cfg, c, session.device);
       const result = await withIssuanceTransaction(
         deps.db,
         async (tx) => {
           await requireEconomicWrite(tx, deps.cfg, deps.admission);
-          await checkZones(tx, session, [{ partyId }]);
+          await checkZones(
+            tx,
+            session,
+            named({ partyId }, table !== undefined && { tableId: table.tableId }),
+          );
           return splitDraft(
             tx,
             cfg,
@@ -276,6 +301,7 @@ export function mountTillDraftRoutes(
             draftId,
             {
               ...command,
+              table,
               expectedEdit: parseBillEditExpected(body.expectedEdit),
               ...(body.destinationEdit === undefined
                 ? {}
@@ -283,14 +309,31 @@ export function mountTillDraftRoutes(
               lineIds: body.lineIds,
             },
             deps.attendance,
-            (billId) =>
-              issueIfFullyPaid(
-                tx,
-                fiscal,
-                sendingCfg(cfg, c, session.device),
-                billId,
-                session.personId,
-              ),
+            async (billId, newBillId) => {
+              const destinationPartyId = table
+                ? await moveSplitBill(
+                    tx,
+                    saleCfg,
+                    newBillId,
+                    table.tableId,
+                    partyId,
+                    {
+                      otherPartyId: table.otherPartyId,
+                      expectedOtherPartyRevision: table.expectedOtherPartyRevision,
+                      operatorId: session.personId,
+                      expectedEdits: table.expectedEdits,
+                      zoneConfirmation: parseClosedZoneConfirmation(
+                        body.closedZoneId,
+                        session.personId,
+                      ),
+                    },
+                    deps.attendance && { recorder: deps.attendance, clock: deps.clock },
+                    null,
+                  )
+                : partyId;
+              const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, billId, session.personId);
+              return { destinationPartyId, invoice };
+            },
           );
         },
         log,

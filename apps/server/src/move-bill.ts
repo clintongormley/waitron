@@ -19,9 +19,12 @@ import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
+import { keepDraftPlaces } from "./draft-split-target.js";
+import { refuseTakenOff } from "./floor-today-table.js";
 import { moveBillDraftsToParty } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import {
+  readBillEditState,
   readPartyBillIds,
   requireRelocatableBillEditors,
   relocateBillEditor,
@@ -48,6 +51,7 @@ import {
   ensureFamilyBill,
   holderOf,
   openParty,
+  partyRevision,
   partyZone,
   refuseMovedParty,
   runServiceCommand,
@@ -400,6 +404,8 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
+  if (result.partyId !== null && expectedEdit.draftId !== null)
+    await keepDraftPlaces(tx, expectedEdit.draftId, result.partyId);
   if (source !== null) await ensureFamilyBill(tx, cfg, source.id);
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
 
@@ -776,4 +782,37 @@ export async function moveWouldSend(
     target.serviceMode === "table_tab" &&
     target.tablePayFirst !== true
   );
+}
+
+export async function moveSplitBill(
+  tx: Transaction,
+  cfg: OriginConfig,
+  billId: string,
+  tableId: string,
+  partyId: string,
+  destination: OtherPartyRead &
+    Pick<MoveBillOptions, "operatorId" | "expectedEdits" | "zoneConfirmation">,
+  attendance: OrderAttendance | undefined,
+  kitchenBefore: SentWork | null,
+) {
+  const movedEdit = await readBillEditState(tx, billId);
+  const expectedEdits = [...destination.expectedEdits, movedEdit].sort((a, b) =>
+    a.billId < b.billId ? -1 : 1,
+  );
+  const moved = await moveBill(
+    tx,
+    cfg,
+    billId,
+    { tableId },
+    {
+      ...destination,
+      partyId,
+      expectedPartyRevision: await partyRevision(tx, partyId),
+      expectedEdits,
+    },
+    attendance,
+    { kitchenBefore },
+  );
+  await refuseTakenOff(tx, [tableId]);
+  return moved.partyId!;
 }

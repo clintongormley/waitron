@@ -4691,7 +4691,7 @@ describe("fresh drafts alongside existing bill families", () => {
 
   for (const destination of ["free table", "occupied table", "split table"] as const) {
     it.each(["held", "fired"] as const)(
-      `a bill moving to a ${destination} retains fresh anchors to a %s group left behind`,
+      `a bill moving to a ${destination} keeps drafts held when a %s group stays behind`,
       async (state) => {
         const v = await setupVenue();
         const moving = await movingFamily(v, state);
@@ -4748,7 +4748,15 @@ describe("fresh drafts alongside existing bill families", () => {
           state: "open",
           revision: draft.revision + 1,
         });
-        expect(await storedLines(draft.id)).toEqual(freshBefore);
+        const split = destination === "split table";
+        expect(await storedLines(draft.id)).toEqual(
+          split
+            ? freshBefore
+            : [
+                { ...freshBefore[0], slot: 3, joinGroupId: null },
+                { ...freshBefore[1], afterGroupId: null },
+              ],
+        );
         expect(await ticketItemsWithBill(db)).toEqual(itemsBefore);
         const arrivingGroups = await db
           .select()
@@ -4765,8 +4773,8 @@ describe("fresh drafts alongside existing bill families", () => {
         const reads = await draftsOf(partyId);
         expect(reads).toHaveLength(own === null ? 1 : 2);
         expect(reads.find((row) => row.id === draft.id)!.lines).toMatchObject([
-          { id: draft.lines[0]!.id, slot: 0, joinGroupId: groupId },
-          { id: draft.lines[1]!.id, slot: 2, afterGroupId: groupId },
+          { id: draft.lines[0]!.id, slot: split ? 0 : 3, joinGroupId: split ? groupId : null },
+          { id: draft.lines[1]!.id, slot: 2, afterGroupId: split ? groupId : null },
         ]);
         expect(await draftsOf(from.partyId)).toEqual([]);
         if (own !== null) expect(reads.find((row) => row.id === own.id)!.lines).toEqual(own.lines);
@@ -5028,7 +5036,10 @@ describe("fresh drafts alongside existing bill families", () => {
       partyId: target.partyId,
       billId: target.tabId,
     });
-    expect(await storedLines(moving.draft.id)).toEqual(freshBefore);
+    expect(await storedLines(moving.draft.id)).toEqual([
+      { ...freshBefore[0], slot: 3, joinGroupId: null },
+      { ...freshBefore[1], afterGroupId: null },
+    ]);
     const reads = await draftsOf(target.partyId);
     expect(reads).toHaveLength(2);
     expect(reads.find((row) => row.id === own.id)!.lines).toEqual(own.lines);

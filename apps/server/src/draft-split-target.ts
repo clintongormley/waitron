@@ -1,14 +1,39 @@
 import { refuseCancelledBill } from "./cancelled-bill.js";
 import { draftLineMergeKey } from "@waitron/shared";
-import { newId, orderDrafts, type Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { orderGroups, orderDraftLines, newId, orderDrafts, type Transaction } from "@waitron/db";
 import { invalid } from "./bill-allocation.js";
 import { acquireBillEditor, requireBillEditors } from "./bill-editing.js";
-import type { BillEditExpected, DraftLine } from "./order-drafts.js";
+import type { OtherPartyRead } from "./move-bill.js";
+import type { PartyCommandArgs } from "./order-group-records.js";
+import type { TillSaleResult } from "./till-sale.js";
+import type { BillDraftSnapshot, BillEditExpected, DraftLine } from "./order-drafts.js";
 import { requireBillOfParty } from "./parties.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
 import type { OriginConfig } from "./trading-context.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import { createOpenOrder } from "./working-order-open.js";
+
+export interface SplitDraftResult {
+  billId: string;
+  revision: number;
+  source: BillDraftSnapshot;
+  destination: BillDraftSnapshot;
+}
+
+export type SplitDraftInput = PartyCommandArgs & {
+  expectedEdit: BillEditExpected;
+  destinationEdit?: BillEditExpected;
+  table?: OtherPartyRead & {
+    tableId: string;
+    expectedEdits: BillEditExpected[];
+  };
+  lineIds: unknown;
+};
+export type CompleteSplit = (
+  billId: string,
+  newBillId: string,
+) => Promise<{ invoice: TillSaleResult | null; destinationPartyId: string }>;
 
 export async function splitTarget(
   tx: Transaction,
@@ -66,4 +91,42 @@ export function absorbLines(
     receiving.push(selected && key !== null && keys.has(key) ? { ...moved, noMerge: true } : moved);
   }
   return receiving;
+}
+
+// Group transfer has already redirected links to courses that travelled with the bill.
+// A join left behind needs a new held slot, since an unlinked slot zero sends immediately.
+export async function keepDraftPlaces(tx: Transaction, draftId: string, partyId: string) {
+  const lines = await tx
+    .select({
+      id: orderDraftLines.id,
+      slot: orderDraftLines.slot,
+      join: orderDraftLines.joinGroupId,
+      before: orderDraftLines.beforeGroupId,
+      after: orderDraftLines.afterGroupId,
+    })
+    .from(orderDraftLines)
+    .where(eq(orderDraftLines.draftId, draftId))
+    .orderBy(orderDraftLines.position);
+  if (!lines.some((line) => line.join || line.before || line.after)) return;
+  const groups = await tx
+    .select({ id: orderGroups.id })
+    .from(orderGroups)
+    .where(eq(orderGroups.partyId, partyId));
+  const here = new Set(groups.map((group) => group.id));
+  const slots = new Map<string, number>();
+  let last = lines.reduce((max, line) => Math.max(max, line.slot), 0);
+  for (const line of lines) {
+    const link = line.join ?? line.before ?? line.after;
+    if (link === null || here.has(link)) continue;
+    if (line.join && !slots.has(link)) slots.set(link, ++last);
+    await tx
+      .update(orderDraftLines)
+      .set({
+        joinGroupId: null,
+        beforeGroupId: null,
+        afterGroupId: null,
+        slot: line.join ? slots.get(link)! : line.slot,
+      })
+      .where(eq(orderDraftLines.id, line.id));
+  }
 }
