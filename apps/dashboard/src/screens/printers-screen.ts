@@ -1263,6 +1263,7 @@ export class PrintersScreen extends LitElement {
     this.addingAgent = false;
     this.#agentEpoch++;
     this.#agentReadInFlight = false;
+    if (this.agentPollError !== null && this.pendingJoins.length === 0) this.joinsRead = false;
     this.openRequest = this.agentPollError = null;
     this.#agentClock.stop();
     this.scanningAgents = false;

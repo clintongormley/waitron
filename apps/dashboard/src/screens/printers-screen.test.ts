@@ -3548,6 +3548,44 @@ describe("printers-screen", () => {
       });
     });
 
+    describe("in the window opened again after its poll failed", () => {
+      async function failCloseReopen(listed: JoinRequestRow[]) {
+        const api = stubApi({ joinRequests: vi.fn().mockResolvedValue(listed) });
+        const el = await openPolledAgentModal(api);
+        vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
+        await pollJoins(el);
+        expect(refreshError(el)).toBe(failure("connection.failed"));
+        await clickAndAwaitClose(el, "new-agent-modal", "cancel-new-agent");
+        await flush(el);
+
+        let answer!: (rows: JoinRequestRow[]) => void;
+        vi.mocked(api.joinRequests).mockReturnValue(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        );
+        q(el, "[data-test=open-add-agent]")!.click();
+        await flush(el);
+        expect(readPanels(el.shadowRoot!)).toEqual([]);
+        return { el, answer };
+      }
+
+      it("does not say nothing is asking to pair until a read answers", async () => {
+        const { el, answer } = await failCloseReopen([]);
+        expect(q(el, "[data-test=no-join-requests]")).toBeNull();
+        expect(q(el, "[data-test=join-requests-loading]")).not.toBeNull();
+
+        answer([]);
+        await flush(el);
+        expect(text(el, "[data-test=no-join-requests]")).toBe(t("printers.join_none", "es-ES"));
+      });
+
+      it("still lists the agents listed before", async () => {
+        const { el } = await failCloseReopen(pending);
+        expect(q(el, "[data-test=join-review-j1]")).not.toBeNull();
+      });
+    });
+
     describe("while the page's first read of the same requests is still out", () => {
       async function openWithReadOut() {
         let answerFirst!: (rows: JoinRequestRow[]) => void;
