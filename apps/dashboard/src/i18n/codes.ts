@@ -1405,10 +1405,12 @@ export const CODE_MESSAGES: Readonly<
   "zone.name_taken": {
     en: "A zone with that name already exists",
     es: "Ya existe una zona con ese nombre",
+    "gl-ES": "Xa hai unha zona con ese nome.",
   },
   "service_zone.not_found": {
     en: "That zone no longer exists",
     es: "Esa zona ya no existe",
+    "gl-ES": "Esa zona xa non existe.",
   },
   "department.not_found": {
     en: "That department no longer exists",
@@ -1421,14 +1423,17 @@ export const CODE_MESSAGES: Readonly<
   "zone.order_in_progress": {
     en: "Finish the open orders in this zone before deleting it.",
     es: "Termina los pedidos abiertos de esta zona antes de eliminarla.",
+    "gl-ES": "Hai pedidos abertos nesta zona.",
   },
   "zone.transfer_pending": {
     en: "Resolve the pending transfers to this zone before deleting it.",
     es: "Resuelve los traslados pendientes a esta zona antes de eliminarla.",
+    "gl-ES": "Hai traslados pendentes a esta zona.",
   },
   "zone.profile_in_use": {
     en: "This service zone is still used by a device profile.",
     es: "Un perfil de dispositivo sigue utilizando esta zona de servicio.",
+    "gl-ES": "Un perfil de dispositivo aínda usa esta zona de servizo.",
   },
   "department.order_in_progress": {
     en: "Finish the open orders in this department before deleting it.",
@@ -1445,62 +1450,77 @@ export const CODE_MESSAGES: Readonly<
   "zone.table_in_use": {
     en: "Finish the visits at this zone’s tables before deleting it.",
     es: "Termina las visitas en las mesas de esta zona antes de eliminarla.",
+    "gl-ES": "Aínda hai mesas ocupadas nesta zona.",
   },
   "table.delivery_in_progress": {
     en: "Finish the delivery to this table before deleting it.",
     es: "Termina la entrega a esta mesa antes de eliminarla.",
+    "gl-ES": "Hai unha entrega en curso nesta mesa.",
   },
   "table.booked": {
     en: "Move or cancel this table’s bookings before deleting it.",
     es: "Cambia de mesa o cancela las reservas de esta mesa antes de eliminarla.",
+    "gl-ES": "Esta mesa ten reservas.",
   },
   "zone.not_found": {
     en: "That zone no longer exists",
     es: "Esa zona ya no existe",
+    "gl-ES": "Esa zona xa non existe.",
   },
   "table.label_taken": {
     en: "A table with that name already exists",
     es: "Ya existe una mesa con ese nombre",
+    "gl-ES": "Xa hai outra mesa con ese nome.",
   },
   "table.short_name_taken": {
     en: "Another table already uses that short name",
     es: "Otra mesa ya usa ese nombre corto",
+    "gl-ES": "Outra mesa xa usa ese nome curto.",
   },
   "table.not_found": {
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
+    "gl-ES": "Esa mesa xa non existe.",
   },
   "table.fixed": {
     en: "That table is fixed in place",
     es: "Esa mesa está fija",
+    "gl-ES": "Esa mesa é fixa.",
   },
   "table.merged": {
     en: "That table is joined to another. Split it first",
     es: "Esa mesa está unida a otra. Sepárala primero",
+    "gl-ES": "Esa mesa está xunta con outra.",
   },
   "table.taken_off": {
     en: "That table is off today's plan.",
     es: "Esa mesa está quitada hoy.",
+    "gl-ES": "Esa mesa está retirada do plano de hoxe.",
   },
   "merge.seats_required": {
     en: "Enter the seats for this merge",
     es: "Indica las plazas de esta unión",
+    "gl-ES": "Falta o número de prazas das mesas xuntas.",
   },
   "table.not_on_today_plan": {
     en: "That table is not on today's plan",
     es: "Esa mesa no está en el plano de hoy",
+    "gl-ES": "Esa mesa non está no plano de hoxe.",
   },
   "table.delivery_pending": {
     en: "Food is on its way to that table",
     es: "Hay comida en camino a esa mesa",
+    "gl-ES": "Hai pratos de camiño a esa mesa.",
   },
   "floor_plan.out_of_date": {
     en: "Someone else changed this floor plan.",
     es: "Otra persona ha cambiado este plano de sala.",
+    "gl-ES": "Outra persoa cambiou este plano de sala.",
   },
   "floor_plan.invalid": {
     en: "The floor plan has invalid table details.",
     es: "Hay datos de mesa no válidos en el plano de sala.",
+    "gl-ES": "O plano de sala contén datos de mesas que non son válidos.",
   },
   "tab.already_open": {
     en: "Another party is already seated at this table.",
@@ -1510,14 +1530,17 @@ export const CODE_MESSAGES: Readonly<
   "table.needs_clearing": {
     en: "That table still needs clearing.",
     es: "Esa mesa está por recoger.",
+    "gl-ES": "Esa mesa está por recoller.",
   },
   "table.needs_moving": {
     en: "That table still needs moving.",
     es: "Esa mesa está por mover.",
+    "gl-ES": "Esa mesa está por mover.",
   },
   "service_zone.mode_incompatible": {
     en: "That table's area has no table service. Edit the booking and choose a table in an area with table service",
     es: "La zona de esa mesa no tiene servicio de mesa. Edita la reserva y elige una mesa de una zona con servicio de mesa",
+    "gl-ES": "A zona desa mesa non ten servizo de mesa.",
   },
   "station.name_taken": {
     en: "A station with that name already exists",

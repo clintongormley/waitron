@@ -1552,6 +1552,11 @@ const topics: {
     base: { ...dashboardSalesAndTax(dashboardGalician), ...dashboardPaymentCheckCodeText("gl-ES") },
   },
   {
+    name: "Galician Dashboard floor plan editor and zone refusals",
+    english: dashboardFloor(dashboardEnglish, "en"),
+    base: dashboardFloor(dashboardGalician, "gl-ES"),
+  },
+  {
     name: "Galician Dashboard Bookings",
     english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
     base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
@@ -2054,6 +2059,18 @@ const topics: {
     overrides: dashboardLanguageCodeText("ca-ES-valencia"),
   },
 ];
+
+function dashboardFloor(strings: Strings, locale: "en" | "gl-ES"): Strings {
+  const refusals = Object.entries(dashboardCodes).filter(([key]) =>
+    /^(zone|service_zone|table|merge|floor_plan)\.|^tab\.already_open$/.test(key),
+  );
+  return {
+    ...Object.fromEntries(
+      Object.entries(strings).filter(([key]) => key.startsWith("floor_plan_editor.")),
+    ),
+    ...localizedCodeText(Object.fromEntries(refusals), locale),
+  };
+}
 
 function dashboardMenuStructure(strings: Strings): Strings {
   const sections =

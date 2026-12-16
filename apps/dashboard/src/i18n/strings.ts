@@ -28,6 +28,7 @@ import { catalanMenuPublishing, valencianMenuPublishing } from "./strings/menu-p
 import { catalanMenuStructure, valencianMenuStructure } from "./strings/menu-structure.js";
 import { catalanSetMenus, valencianSetMenus } from "./strings/set-menus.js";
 import { catalanMenuEditor, valencianMenuEditor } from "./strings/menu-editor.js";
+import { galicianFloorPlanEditor } from "./strings/floor-plan-editor-gl.js";
 import { galicianAppearance } from "./strings/appearance-gl.js";
 import { catalanAppearance, valencianAppearance } from "./strings/appearance.js";
 import { catalanBackupRecovery, valencianBackupRecovery } from "./strings/backup-recovery.js";
@@ -10962,6 +10963,7 @@ export const regionalDashboardCatalogues = {
     ...galicianVenueSettings,
     ...galicianLanguageSettings,
     ...galicianAppearance,
+    ...galicianFloorPlanEditor,
   },
   "ca-ES": {
     ...catalanSignInAndShell,
