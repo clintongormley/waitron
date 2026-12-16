@@ -24,6 +24,7 @@ import {
   distance,
   drawnLines,
   expectNoA11yViolations,
+  floorRoomControls,
   mountWidget,
   pageAt,
   paintedPoints,
@@ -914,7 +915,10 @@ describe("All zones on a phone: a block's colours", () => {
       await vi.advanceTimersByTimeAsync(2_000);
       await settle(el);
       expect(look()).toEqual(["seated", true]);
-      if (allZones) expect(card(el, "z1").querySelector("[data-floor-alert-dot]")).not.toBeNull();
+      const room = allZones
+        ? card(el, "z1")
+        : (await floorRoomControls(el)).querySelector('[data-floor-zone="z1"]')!;
+      expect(room.querySelector('[data-mark="not-sent"]')).not.toBeNull();
     },
   );
   it("uses a small pencil on an All zones map", async () => {

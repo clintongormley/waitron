@@ -1074,3 +1074,11 @@ it("keeps the pencil clear of a narrow vertical join", async () => {
   const mark = within(el, "unsent", "a")!.getBoundingClientRect();
   expect(mark.left + mark.width / 2 - box.left - box.width / 2).toBeGreaterThanOrEqual(18.99);
 });
+
+it("keeps a small pencil clear of a turned table's name", async () => {
+  const el = await map([t("a", "D3", { rotation: 30, width: 2, height: 2 }, { unsent: true })]);
+  el.style.setProperty("--wt-floor-pencil-size", "14px");
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2 - box.left - box.width / 2).toBeGreaterThanOrEqual(25.99);
+});

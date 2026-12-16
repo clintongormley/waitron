@@ -33,9 +33,6 @@ export function pencilPosition(
   if (Math.abs(top) < 1e-9 && Math.abs(right) < 1e-9) return {};
   return {
     top: top + "px",
-    right:
-      (box.height * scale) / 2 - top < 19
-        ? `min(${right}px, 50% - var(--pencil-size))`
-        : right + "px",
+    right: (box.height * scale) / 2 - top < 19 ? `min(${right}px, 50% - 26px)` : right + "px",
   };
 }

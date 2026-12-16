@@ -422,10 +422,19 @@ describe("till-floor-screen: a table's unsent orders", () => {
       ),
       floorPerson: "a",
     };
-    const el = await mountFloor([table({ id: "t5", label: "5", ...onMap }), row], {
-      now: Date.parse(draft.savedAt),
-    });
-    expect(await trayMark(el)).toBe("Unsent: Bill 1 · Alex has an unsent order: 2 items");
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      vi.setSystemTime(Date.parse(draft.savedAt) + 59_000);
+      const el = await mountFloor([table({ id: "t5", label: "5", ...onMap }), row]);
+      expect(await trayMark(el)).toBe("Unsent: Bill 1 · Alex has an unsent order: 2 items");
+      await vi.advanceTimersByTimeAsync(2_000);
+      await el.updateComplete;
+      expect(await trayMark(el)).toBe(
+        "Unsent: Bill 1 · Alex has an unsent order: 2 items, Bill 2 · Sam has an unsent order: 2 items",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says Not sent on the table's row in List", async () => {
