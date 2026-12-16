@@ -2068,7 +2068,7 @@ const topics: {
 function dashboardCalendar(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(calendar|year|month|week|day)\.|^nav\.calendar$/.test(key),
+      /^(calendar|year|month|week|day|season|special|holidays)\.|^nav\.calendar$/.test(key),
     ),
   );
 }
