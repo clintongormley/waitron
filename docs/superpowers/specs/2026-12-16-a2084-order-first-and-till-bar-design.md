@@ -1,7 +1,7 @@
 # Order first, place it later, and one bar on every till screen (A2084)
 
 Status: decided by the owner, 16 December 2026, in a design session on the main checkout, over the
-drawings below. One thing is still open: the bar's third button (§8). Written for the builders
+drawings below; the bar's third button (§8) settled the same day from Square's screens. Written for the builders
 (whichever lanes the watcher picks) and for the plan reader.
 
 Drawings (never committed): `~/waitron-campaign-shared/mockups/2026-12-16-order-first/`.
@@ -48,7 +48,8 @@ given on 16 December 2026.
   to go. We can remove the home icon in the header bar then."
 - **Floor in the bar:** "also, we previously said you should return to the floor plan of the zone you
   were in. perhaps "floor plan" just links to All Zones"
-- **Today's bar controls** (the zone dropdown goes, Map | List moves to each zone's page): "yes"
+- **Today's bar controls** (the zone dropdown goes, Map | List moves to each zone's page): "yes";
+  replaced the same day by Bills being the list (§4, §8)
 - **Log out:** "i think logout inside the More is fine. You have to login again after 5 minutes of
   inactivity anyway."
 - **The bar's second button:** "i'm not sure what Order links to? Square has a Menu button instead of
@@ -91,11 +92,16 @@ given on 16 December 2026.
   home page we probably don't want to show the category contents as there will be too many of them,
   just once we click into a category."
 - **Writing this spec now:** "write the spec without waiting for the Square info, we can add that later"
+- **The bar's third button**, after seeing what Square's Orders (Pedidos) opens: "yes, it's just a list
+  of open orders and their states, across all zones by the looks of it"; then "so maybe orders is list
+  mode, and you can look at all zones or filter by zone, just like with floor plans". To the answer in
+  §8 (Bills is today's list, opening on All zones, stepping through zones as the floor does; the zone
+  page keeps only the map): "Yes"
 
 ## 2. The bar (frames 1–3, 16, 17)
 
 **What it does.** One bar at the bottom of every till screen, at every width: **Floor**, **Menu**, the
-third button (§8, drawn as **Bills**), **More**. It replaces today's floor bar (zone dropdown, the
+**Bills** (§8), **More**. It replaces today's floor bar (zone dropdown, the
 button naming the other view, ☰) and is also on the order screen, where today there is no bar (this
 reverses A2043's "no bottom bar on a phone or a till" for the order screen). It stays under sheets
 that rise from the order (the menu, Where does it go?, its steps) and under the More sheet; a sheet
@@ -147,15 +153,14 @@ the rows sit three to a line, same order, left to right (frame 16).
 
 ## 4. A zone's page (frame 2)
 
-**What it does.** The page a home row opens: today's room map or list for that zone. The zone's name
-is its top line, with **Map | List** at the right: the switch that sat in today's bar. Swiping, and the
-arrows at the ends of the paging dots, still step through the zones, as today; the zone dropdown goes.
-Everything on the map (tables, Key, badges, the jobs list) is unchanged.
+**What it does.** The page a home row opens: that zone's room map. The list is no longer on this page:
+it is Bills (§8). Swiping, and the arrows at the ends of the paging dots, still step through the
+zones, as today; the zone dropdown goes. Everything on the map (tables, Key, badges, the jobs list) is
+unchanged.
 
 **How it looks.** A 60 px top line on the white surface with a hairline under it: the zone's name at
-the left in 18 px semibold; at the right a two-way switch in the shared tabs-and-switches look
-(`~/waitron-campaign-shared/mockups/2026-12-02-tabs-and-switches/`), 40 px tall, Map | List, the chosen side filled with the field colour and underlined in teal. Below
-it, the map as today; the paging dots and arrows above the bar.
+the left in 18 px semibold, nothing at the right. Frame 2 draws a Map | List switch at the right; it
+goes (§8). Below it, the map as today; the paging dots and arrows above the bar.
 
 ## 5. Taking the order first
 
@@ -314,13 +319,34 @@ device; the profile sets limits).
 for named orders: the label, then a `wt-menu-row` naming the counter with ›, opening the list of
 counters the device can use.
 
-## 8. Still open: the bar's third button
+## 8. Bills: the list, all zones or one
 
-Drawn as **Bills**, opening the list of open bills (the list in §5.5). Square's bar has **Orders**
-there; the owner will look at what it opens before this is settled ("let's see what Square shows"),
-and thinks it "may be the equivalent of our list view". Build the bar so its third button can be
-changed or removed on its own, and leave it out of the first slice if the build reaches it before the
-answer.
+**What it does.** The bar's third button, **Bills**, is today's list view, taken out of the zone page
+and given its own button: **Floor** is the maps, **Bills** is the list. This is what Square's **Orders**
+button opens (a list headed "Todos los pedidos": every active order from every zone, each with its
+place, amount and state). The owner's words: "yes, it's just a list of open orders and their states,
+across all zones by the looks of it", then "so maybe orders is list mode, and you can look at all
+zones or filter by zone, just like with floor plans".
+
+- **It opens on All zones**, every time, as Floor always opens home: every open bill in every zone,
+  under a heading for each zone in the zones' own order, then the Parked group (§6), whose parked and
+  named orders belong to no table. Free tables are left out here; the maps show them. A zone with no
+  open bill has no heading.
+- **One zone at a time, as on the floor.** Swiping, and the arrows at the ends of the paging dots,
+  step from All zones through each zone and back round; the dots count All zones as the first page.
+  One zone shows today's list for that zone, unchanged, free tables included.
+- **Find a bill** sits at the top of All zones and opens today's Find a bill, which also finds
+  closed receipts.
+- **A tap** on a bill does what it does in today's list.
+
+**How it looks.** No new drawing: the rows are today's list cards (`floor-list-cards`), unchanged,
+with the table's ring, its alert word and colour, its guests and its amount. A parked or named
+order's card is drawn as the Counter's row for it already is on home (§3). The top line is 60 px on
+the white surface with a hairline under it, as a zone's page (§4): "All zones" or the zone's name at
+the left in 18 px semibold. Under it, on All zones only, the filled search field "Find a bill". Each
+zone's heading is the grey group label home uses for Parked. With no open bill anywhere, All zones
+shows one muted sentence, "No open bills", centred, as every empty list does. Bills is teal in the
+bar on every page of it.
 
 ## 9. What this builds on, and what it reuses
 
@@ -335,7 +361,7 @@ leading icons (Where does it go?, This device); `wt-answer-row` (An open bill); 
 and its back arrow; the till's one keypad (guests); the Counter's Send check (A name); the order
 screen's course headings, words and foot; the shared search field; the till's toast; the floor's alert
 ranking, words and colours; today's ☰ sheet (More); today's map, list, Key and paging (a zone's page);
-the tabs-and-switches look (Map | List). New pieces: the bar, the menu's sub-category
+today's list cards (Bills). New pieces: the bar, the menu's sub-category
 headings and shortcuts, the amber "check before sending" band on an order, the struck-through changed
 price.
 
@@ -349,7 +375,7 @@ line):
 - "No bottom bar on a phone or a till" on the order screen (A2043) is reversed: the bar is on every
   till screen.
 - The floor's bottom bar (zone dropdown, the other view's button, ☰; "The till's ☰ menu and bottom
-  bar") becomes the bar of §2; Map | List moves to each zone's page; Help moves into More on a wide
+  bar") becomes the bar of §2; the list view becomes Bills (§8), so the Map | List button and each zone's remembered choice of map or list go; Help moves into More on a wide
   screen.
 - All zones' cards and room maps, and the zone sheet's role as the way between zones, give way to home
   (§3).
@@ -365,4 +391,6 @@ line):
   wraps; the name wraps to a second line.
 - A parked order whose dishes do not fit: the dishes shorten with "…" first, as the Counter's rows do.
 - Spanish and Catalan words in the bar fit four buttons at 360 px.
+- Bills with no open bill (the muted sentence), with more bills than fit (the list scrolls; the
+  search field stays at the top), and with one zone only (All zones and that zone are the two pages).
 - Both themes, and phone (390 and 360 px) and till widths, for every frame.
