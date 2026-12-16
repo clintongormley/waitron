@@ -990,7 +990,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esa persoa.",
   },
   "menu.deleted": {
-    "gl-ES": "Eliminouse esta carta.",
+    "gl-ES": "Eliminouse esta carta ou este menú pechado.",
     en: "This menu was deleted.",
     es: "Se ha eliminado esta carta o este menú.",
     "ca-ES": "S’ha eliminat aquesta carta o aquest menú tancat.",
@@ -3507,13 +3507,13 @@ export const UNIT_NAME_TAKEN = {
 
 export const SET_MENU_FIELDS: Readonly<NameTable> = {
   setPrice: {
-    "gl-ES": "O prezo do menú pechado debe estar entre 0,00 e 10.000,00.",
+    "gl-ES": "O prezo do menú pechado debe estar entre 0,00 e 10 000,00.",
     en: "Enter a set-menu price from 0.00 to 10,000.00.",
     es: "Indica un precio entre 0,00 y 10.000,00 para el menú.",
     "ca-ES": "El preu del menú tancat ha d’estar entre 0,00 i 10.000,00.",
   },
   surcharge: {
-    "gl-ES": "O suplemento debe estar entre 0,00 e 10.000,00.",
+    "gl-ES": "O suplemento debe estar entre 0,00 e 10 000,00.",
     en: "Enter a surcharge from 0.00 to 10,000.00.",
     es: "Indica un suplemento de 0,00 a 10.000,00.",
     "ca-ES": "El suplement ha d’estar entre 0,00 i 10.000,00.",

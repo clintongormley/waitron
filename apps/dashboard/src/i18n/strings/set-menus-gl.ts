@@ -10,12 +10,12 @@ export const galicianSetMenus = {
   "menus.set_menu_help_label": "Axuda cos menús pechados",
   "menus.set_menu_help_guide": "Guía de menús pechados",
   "menus.set_menu_help":
-    "O prezo fixo cobre os pratos e as cantidades que inclúas. Podes engadir un suplemento a un prato ou a unha variante. Os cambios chegan ás caixas cando publicas unha carta que inclúe o menú pechado.",
+    "O prezo fixo cobre os pratos e as cantidades que inclúas. Podes engadir un suplemento a un prato ou a unha variante. Os cambios chegan aos puntos de venda cando publicas unha carta que inclúe o menú pechado.",
   "menus.set_menu_terms": "Nome e prezo",
   "menus.set_menu_price": "Prezo por menú pechado",
   "menus.set_menu_load_error": "Non se puido cargar o menú pechado.",
   "menus.set_menu_published_by":
-    "Os cambios chegan ás caixas cando publicas unha carta que inclúe este menú pechado.",
+    "Os cambios chegan aos puntos de venda cando publicas unha carta que inclúe este menú pechado.",
   "menus.set_menu_place_to_sell": "Engádeo a unha carta para vendelo.",
   "menus.set_menu_inclusions": "Que inclúe cada menú pechado",
   "menus.set_menu_line_number": "Liña {number}",

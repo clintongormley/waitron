@@ -13,7 +13,7 @@ export const galicianMenuPublishing = {
   "menu_publications.state_activated": "Publicada",
   "menu_publications.time": "{date}, {time}",
   "menu_publications.repeated_time": "{time} (UTC{offset})",
-  "menu_publications.cancel": "Cancela",
+  "menu_publications.cancel": "Cancela esta versión",
   "menu_publications.cancel_dialog": "Cancela esta versión…",
   "menu_publications.cancel_heading": "Cancela unha versión programada",
   "menu_publications.cancel_question":
@@ -72,7 +72,7 @@ export const galicianMenuPublishing = {
   "menu_patch.current_image": "imaxe actual",
   "menu_patch.new_image": "imaxe nova",
   "menu_patch.image_not_found": "Esta imaxe xa non está na biblioteca.",
-  "menu_patch.open_orders_note": "As liñas das comandas abertas manteñen o prezo anterior.",
+  "menu_patch.open_orders_note": "As liñas dos pedidos abertos manteñen o prezo anterior.",
   "menu_patch.declarations": "Usa os alérxenos e as dietas actuais do produto",
   "menu_patch.declarations_variants":
     "Usa os alérxenos e as dietas actuais do produto, incluídas as variantes",
@@ -118,7 +118,7 @@ export const galicianMenuPublishing = {
   "live_declarations.version": "{menu}, a partir do día {time}",
   "live_declarations.update": "Actualiza agora",
   "live_declarations.not_now": "Agora non",
-  "live_declarations.retry": "Volve tentalo",
+  "live_declarations.retry": "Téntao de novo",
   "live_declarations.refused":
     "Gardouse o produto, pero non se actualizaron estas cartas: {menus}.",
   "live_declarations.unconfirmed":
