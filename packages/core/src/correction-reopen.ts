@@ -1,9 +1,18 @@
 import "./errors.js";
 import { and, eq, sql } from "drizzle-orm";
-import { sales, workingOrderLines, workingOrders } from "@waitron/db";
+import {
+  billAdvances,
+  invoiceCorrectionRefunds,
+  invoiceCorrections,
+  refunds,
+  tenders,
+  sales,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { signedInPerson } from "@waitron/identity";
-import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, stringToCents, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import { correctionTargetFor } from "./correction-target.js";
 
@@ -56,4 +65,51 @@ async function dishKeys(tx: Transaction, billId: string): Promise<string[]> {
   return lines.map((line) =>
     JSON.stringify([line.name, line.productId, line.quantity, line.priceQuantity, line.listUnit]),
   );
+}
+
+// The server marks the request filed in the same transaction that records the correction.
+export async function authorizeAdvanceRefund(
+  tx: Transaction,
+  {
+    advanceCorrectionId: invoiceCorrectionId,
+    billPaymentId,
+  }: { advanceCorrectionId: string; billPaymentId: string },
+  target: SaleId,
+  total: string,
+): Promise<{ authorizedBy: string }> {
+  const [request] = await tx
+    .select()
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.id, invoiceCorrectionId));
+  if (request?.state !== "open")
+    throw new AppError("sale.correction_approval_invalid", {
+      invoiceCorrectionId,
+      reason: request === undefined ? "not_found" : "not_open",
+    });
+  const [refund] = await tx
+    .select({ authorizedBy: refunds.authorizedBy })
+    .from(invoiceCorrectionRefunds)
+    .innerJoin(refunds, eq(refunds.id, invoiceCorrectionRefunds.tenderRefundId))
+    .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
+    .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, tenders.saleId))
+    .where(
+      and(
+        eq(invoiceCorrectionRefunds.invoiceCorrectionId, invoiceCorrectionId),
+        eq(billAdvances.billPaymentId, billPaymentId),
+        eq(tenders.billPaymentId, billPaymentId),
+        eq(tenders.saleId, request.originalSaleId),
+        eq(refunds.state, "completed"),
+        eq(refunds.appliedAmount, request.gross),
+      ),
+    );
+  if (
+    !refund ||
+    -stringToCents(total) !== request.gross ||
+    (await correctionTargetFor(tx, brandSaleId(request.originalSaleId))) !== target
+  )
+    throw new AppError("sale.correction_approval_invalid", {
+      invoiceCorrectionId,
+      reason: "no_advance_refund",
+    });
+  return refund;
 }

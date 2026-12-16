@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -195,7 +195,7 @@ export async function earlierCorrectionsOf(
 
 /**
  * The rows `earlier`'s corrections added to the invoice, oldest first: naming no row, with a
- * quantity above zero and a gross of zero or more. A later correction takes money off one by
+ * quantity above zero and a gross of zero or more, or a new deduction. A later correction takes money off one by
  * naming it.
  */
 export async function rowsAddedBy(
@@ -215,7 +215,7 @@ export async function rowsAddedBy(
         ),
         isNull(saleLines.correctsLineId),
         gt(saleLines.quantity, 0),
-        gte(saleLines.lineGross, 0),
+        or(gte(saleLines.lineGross, 0), eq(saleLines.advanceRole, "deduction")),
       ),
     )
     .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
