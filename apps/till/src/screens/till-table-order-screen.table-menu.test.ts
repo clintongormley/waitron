@@ -1487,8 +1487,8 @@ describe("Table and bill actions", () => {
   });
 
   it.each([
-    [1, "desde la 01:17"],
-    [15, "desde las 15:17"],
+    [1, "desde la\u00a001:17"],
+    [15, "desde las\u00a015:17"],
   ] as const)("uses the Spanish article for local seating hour %i", async (hour, expected) => {
     setLocale("es");
     const openedAt = new Date(2026, 9, 10, hour, 17).toISOString();
