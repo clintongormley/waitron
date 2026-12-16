@@ -529,6 +529,7 @@ export class FiscalFilingScreen extends LitElement {
       a {
         color: var(--wt-color-primary-text);
       }
+      /* Keep the dialog’s 8px gap without its extra message margin above this link. */
       wt-form-actions a {
         margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
         display: inline-flex;

@@ -38,3 +38,11 @@ it.each([
   setLocale(language);
   expect(t("fiscal_filing.refused.time_zone")).toBe(message);
 });
+
+it.each([
+  ["es", "Este servidor no figura en la lista de servidores del local. No se ha enviado nada."],
+  ["gl-ES", "Este servidor non figura na lista de servidores do local. Non se enviou nada."],
+])("names the venue's list of boxes in %s", (language, message) => {
+  setLocale(language);
+  expect(t("fiscal_filing.refused.zone_box")).toBe(message);
+});
