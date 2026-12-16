@@ -81,14 +81,6 @@ export const deviceProfilesScreenStyles = css`
   wt-form-actions {
     margin-top: var(--wt-space-4);
   }
-  .error[data-local-error] {
-    contain: none;
-    overflow-wrap: inherit;
-    font-size: inherit;
-    margin: revert;
-    color: var(--wt-color-danger);
-    margin-top: var(--wt-space-3);
-  }
   .kitchen-screen-settings {
     display: flex;
     flex-direction: column;

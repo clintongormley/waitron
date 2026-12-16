@@ -2341,23 +2341,16 @@ export class DevicesScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const related = this.#queries.failing("listDevices") ? undefined : this.#queries.anyFailure;
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("devices.title")}</h1>
         ${this.#renderAddButton()}
       </div>
 
+      ${related ? dashboardReadNotice(related.error, () => this.#readAll(true), t("devices.load_failed")) : nothing}
       <section data-test="devices-panel">${this.#renderDevicesTable()}</section>
 
-      ${
-        this.errorKey &&
-        !this.#listRefusal &&
-        !(this.#readErrorShown && this.#queries.failing("listDevices"))
-          ? html`<p class="error" data-local-error role="alert" data-test="page-error">
-              ${codeMessage(this.errorKey)}
-            </p>`
-          : nothing
-      }
       ${this.#renderAddDialog()} ${this.#renderJoinedDialog()} ${this.#renderPairDialog()}
       ${this.#renderEditDialog()}
       ${this.#deleteDialog.render("delete-device-dialog", this.#deleteDialogCopy())}

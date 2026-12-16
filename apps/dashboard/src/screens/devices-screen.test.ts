@@ -670,7 +670,7 @@ describe("devices-screen", () => {
     );
     await table.updateComplete;
     expect(table.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
-    expect(q(el, "[data-test=page-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
     table.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() =>
@@ -679,6 +679,25 @@ describe("devices-screen", () => {
     expect(api.listDevices).toHaveBeenCalledTimes(2);
     expect(table.readError).toBeUndefined();
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
+  });
+
+  it("retries a printer outage over the retained devices without reading devices again", async () => {
+    const api = stubApi({
+      listPrinters: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue([]),
+    });
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
+    const table = devicesTable(el);
+    await flush(el);
+    expect(q(el, "[data-stage=unreachable]") !== null).toBe(true);
+    expect(table.rows).toHaveLength(devices.length);
+    await table.updateComplete;
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeNull());
+    expect(api.listPrinters).toHaveBeenCalledTimes(2);
+    expect(api.listDevices).toHaveBeenCalledOnce();
   });
 
   it("one panel when the box cannot be reached, and Try again repeats only the failed reads", async () => {
@@ -693,7 +712,7 @@ describe("devices-screen", () => {
     await flush(el);
     await table.updateComplete;
     expect(table.shadowRoot!.querySelectorAll("[data-stage=unreachable]")).toHaveLength(1);
-    expect(q(el, "[data-test=page-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
     await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(table.readError).toBeUndefined());
     expect(api.listDevices).toHaveBeenCalledTimes(2);
@@ -1226,7 +1245,7 @@ describe("the device table", () => {
       }),
     });
     const el = host.shadowRoot!.querySelector<DevicesScreen>("dashboard-devices-screen")!;
-    await vi.waitFor(() => expect(q(el, "[data-test=page-error]")?.textContent).toBeTruthy());
+    await vi.waitFor(() => expect(q(el, "[data-stage=unreachable]") !== null).toBe(true));
     const table = devicesTable(el).shadowRoot!;
     const links = [
       ...table.querySelectorAll<HTMLAnchorElement>(
@@ -1734,9 +1753,9 @@ describe("the Edit dialog", () => {
       await vi.waitFor(() =>
         expect(
           entry === "initial"
-            ? q(el, "[data-test=page-error]")?.textContent
-            : devicesTable(el).readError?.message,
-        ).toBeTruthy(),
+            ? q(el, "[data-stage=unreachable]") !== null
+            : devicesTable(el).readError?.unreachable,
+        ).toBe(true),
       );
       expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
       if (entry === "history") {
@@ -1760,7 +1779,7 @@ describe("the Edit dialog", () => {
         .mockRejectedValue(Object.assign(new Error(), { code: "connection.failed" })),
     });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
-    await expect.poll(() => q(el, "[data-test=page-error]")?.textContent).toBeTruthy();
+    await expect.poll(() => q(el, "[data-stage=unreachable]") !== null).toBe(true);
     expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
     const row = devicesTable(el).shadowRoot!.querySelector<HTMLElement>(
       'tr[data-row-key="t1"] a.row-activate',
@@ -2660,7 +2679,7 @@ describe("the Edit dialog", () => {
     const el = await openEdit(api);
     expect(q(el, "[data-test=edit-reader]")).toBeNull();
     expect(await bottom(el)).toBe("");
-    expect(q(el, "[data-test=page-error]")).toBeNull();
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
     await rename(el, "Cash till 2");
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
@@ -3395,7 +3414,7 @@ describe("the Edit dialog", () => {
       pending.reject({ code: "authorization.not_permitted" });
       await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
       expect(api.updateDevice).toHaveBeenCalledTimes(1);
-      expect(q(el, "[data-test=page-error]")).toBeNull();
+      expect(q(el, "[data-first-read-failed]")).toBeNull();
     });
 
     it.each([
@@ -6705,7 +6724,7 @@ describe("Delete", () => {
     );
   const pageError = (el: DevicesScreen) =>
     devicesTable(el).querySelector<HTMLElementTagNameMap["wt-banner"]>("wt-banner")?.message ||
-    q(el, "[data-test=page-error]")?.textContent?.trim();
+    q(el, "[data-first-read-failed]")?.textContent?.trim();
   const rowOf = (el: DevicesScreen, id: string) =>
     devicesTable(el).shadowRoot!.querySelector(`tr[data-row-key="${id}"]`);
 

@@ -80,14 +80,6 @@ export const devicesScreenStyles = css`
     margin: 0 0 var(--wt-space-3);
     color: var(--wt-color-text-muted);
   }
-  .error[data-local-error] {
-    contain: none;
-    overflow-wrap: inherit;
-    font-size: inherit;
-    margin: revert;
-    color: var(--wt-color-danger);
-    margin-top: var(--wt-space-3);
-  }
   .toggles {
     display: flex;
     flex-direction: column;
