@@ -88,7 +88,7 @@ export const tillAppStyles = css`
 
     /* Only the panel first on the page moves down, to 10 from its top. */
     :is(.refresh-notice[data-active], wt-banner[data-server-notice]:has(~ till-shell)):not(
-      :is(.mode-indicator, .error, .refresh-notice[data-active], wt-banner[data-server-notice]) ~ *
+      :is(.error, .refresh-notice[data-active], wt-banner[data-server-notice]) ~ *
     ) {
       margin-block-start: calc(
         var(--wt-space-2) + var(--wt-space-1) / 2 - var(--wt-page-padding, 0px)
@@ -123,8 +123,8 @@ export const tillAppStyles = css`
   /* A shell that rises by the page's padding (shell-edge.ts: under a table order, a drill screen
      with its own top bar, or the Counter's live ticket) takes that padding back from below the last
      page notice above it, which leaves --till-notice-room (--wt-space-3 unless the notice sets it)
-     plus the padding there; not when the mode strip comes after that notice. */
-  .page-notice:not(:has(~ :is(.page-notice, .mode-indicator))):has(
+     plus the padding there. */
+  .page-notice:not(:has(~ .page-notice)):has(
       ~ :is(
         till-shell[data-order-edge]:not([data-order-edge="counter"]),
         till-shell[data-counter-rises]
@@ -133,23 +133,6 @@ export const tillAppStyles = css`
     margin-block-end: calc(
       var(--till-notice-room, var(--wt-space-3)) + var(--wt-page-padding, 0px)
     );
-  }
-
-  /* The strip leaves the page's padding below itself, which a rising shell (as above) takes back to
-     meet it; first on the page, it moves into the padding above instead. */
-  .mode-indicator {
-    margin: 0 calc(-1 * var(--wt-page-padding, 0px)) var(--wt-page-padding, 0px);
-    padding: var(--wt-space-1) var(--wt-space-3);
-    border-bottom: 1px solid var(--wt-color-border);
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-    text-align: center;
-  }
-
-  .mode-indicator:first-child {
-    margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
   }
 `;
 

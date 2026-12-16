@@ -8,6 +8,7 @@ export const tillAppLayoutStyles = css`
     display: block;
     height: 100%;
     /* The page behind the app paints this (index.html). */
+    --wt-menu-row-label-size: var(--wt-font-size-md);
     --wt-form-actions-surface: var(--wt-color-bg);
     --wt-form-actions-button-height: ${unsafeCSS(WINDOW_BUTTON_HEIGHT)};
     --wt-form-actions-button-font-size: ${unsafeCSS(WINDOW_BUTTON_FONT_SIZE)};

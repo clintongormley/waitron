@@ -141,10 +141,10 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     await ready(el);
     const today = formatRelativeDay(0, language);
     const todayInSentence = today.toLocaleLowerCase(language);
-    expect(topBar(el).heading).toBe(t("find_bill.title", language));
-    expect(topBar(el).heading).not.toBe(t("find_bill.title", "en-GB"));
+    expect(topBar(el).heading).toBe(t("find_bill.open", language));
+    expect(topBar(el).heading).not.toBe(t("find_bill.open", "en-GB"));
     if (language === "ca-ES-valencia") {
-      expect(topBar(el).heading).not.toBe(t("find_bill.title", "ca-ES"));
+      expect(topBar(el).heading).not.toBe(t("find_bill.open", "ca-ES"));
     }
     expect(topBar(el).subtitle).toBe(t("find_page.paid_today", language));
     expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
@@ -346,7 +346,7 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
   expect(
     el.shadowRoot!.querySelector("wt-full-screen-panel > [slot='header'] wt-top-bar"),
   ).not.toBeNull();
-  expect(topBar(el).heading).toBe("Find a bill");
+  expect(topBar(el).heading).toBe("Find a bill or receipt");
   expect(topBar(el).subtitle).toBe("Paid today");
   const field = searchField(el);
   expect(field.getAttribute("variant")).toBe("outlined");

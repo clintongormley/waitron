@@ -116,9 +116,7 @@ function summary(table: TableState, outstanding: string | null | undefined): str
         : countText(party.guestCount, "table.menu_guests", "table.menu_guest"),
       outstanding === null ? null : formatMoney(outstanding ?? party.outstanding, currentLocale()),
       countText(party.billCount, "floor.menu_bills", "floor.menu_bill"),
-      party.openedAt === undefined
-        ? null
-        : seatedAt(party.openedAt),
+      party.openedAt === undefined ? null : seatedAt(party.openedAt),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -226,7 +224,7 @@ export const floorTableMenuStyles = css`
   .table-menu-primary::part(button) {
     inline-size: 100%;
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
-    font-size: var(--wt-menu-row-label-size);
+    font-size: var(--wt-font-size-till-action);
     font-weight: var(--wt-font-weight-bold);
   }
   .table-warning-bands {
@@ -243,7 +241,7 @@ export const floorTableMenuStyles = css`
   :is(.floor-table-menu, .party-menu) [data-finish-table]::part(button) {
     inline-size: 100%;
     min-block-size: var(--wt-menu-row-height);
-    font-size: var(--wt-menu-row-label-size);
+    font-size: var(--wt-font-size-till-action);
   }
   .table-menu-jobs {
     margin-block-start: var(--wt-space-1);

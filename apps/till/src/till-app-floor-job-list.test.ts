@@ -275,7 +275,15 @@ it.each([undefined, "party.not_open", "party.out_of_date"])(
 
 it("finishes an occupied table from Floor and returns to Floor", async () => {
   const el = await phone({});
+  const title = await vi.waitFor(() => {
+    const name = floor(el)?.shadowRoot?.querySelector(".floor-job-title");
+    expect(name).toBeTruthy();
+    return name!;
+  });
+  expect.soft(getComputedStyle(title).fontSize).toBe("16px");
   await openFloorMenu(el);
+  const primary = page.getByRole("button", { name: "Open the order" }).element();
+  expect(getComputedStyle(primary).fontSize).toBe("16px");
   await page.getByRole("button", { name: "Finish table", exact: true }).click();
   await vi.waitFor(() => expect(api.finishTable).toHaveBeenCalledOnce());
   await vi.waitFor(() => expect(floor(el)).not.toBeNull());

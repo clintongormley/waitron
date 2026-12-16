@@ -169,6 +169,7 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
       activeScreen: "floor",
       operatorName: "Ana",
       clockAvailable: true,
+      canCloseDrawer: true,
       affordances: ["find-bill"],
       transferAvailable: true,
       transferCount: 0,
@@ -183,20 +184,22 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "More" });
     await expect.element(dialog, { timeout: 1_000 }).toBeVisible();
-    const bills = page.getByRole("button", { name: /^Bills and cash/ });
+    const bills = page.getByRole("button", { name: "Cash", exact: true });
     await expect.poll(() => bills.query(), { timeout: 1_000 }).not.toBeNull();
     expect(page.getByText("Waiting for you").query()).toBeNull();
     const you = page.getByRole("button", { name: /^Ana/ });
     await you.click();
     await expect.element(page.getByRole("button", { name: "My hours" })).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
-    expect(page.getByRole("button", { name: "Find a bill", exact: true }).query()).toBeNull();
+    await expect
+      .element(page.getByRole("button", { name: "Find a bill or receipt", exact: true }))
+      .toBeVisible();
+    expect(menu.querySelector("[data-open-transfers]")).toBeNull();
     await bills.click();
     const back = page.getByRole("button", { name: "Back" });
     await expect.poll(() => back.query()?.matches(":focus")).toBe(true);
-    await expect
-      .element(page.getByRole("button", { name: "Transfers None" }), { timeout: 1_000 })
-      .toBeDisabled();
+    expect(menu.querySelector("[data-open-transfers], .find-bill")).toBeNull();
+    await expect.element(page.getByRole("button", { name: "Cash in or out" })).toBeVisible();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => bills.query()?.matches(":focus")).toBe(true);
     await bills.click();
@@ -204,17 +207,19 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     expect(trigger.element().matches(":focus")).toBe(true);
     await userEvent.keyboard("{Enter}");
     await expect.element(bills, { timeout: 1_000 }).toBeVisible();
-    await bills.click();
     const findBill = vi.fn();
     el.addEventListener("find-bill", findBill);
-    await page.getByRole("button", { name: "Find a bill", exact: true }).click();
+    await page.getByRole("button", { name: "Find a bill or receipt", exact: true }).click();
     expect(findBill).toHaveBeenCalledOnce();
     expect(menuOpen(menu)).toBe(false);
     el.affordances = [];
+    el.canCloseDrawer = false;
     await trigger.click();
     await expect.element(dialog, { timeout: 1_000 }).toBeVisible();
     await expect.element(page.getByRole("button", { name: /^This device/ })).toBeVisible();
-    expect(page.getByRole("button", { name: "Transfers None", exact: true }).query()).toBeNull();
+    expect(
+      menu.querySelector("[data-open-transfers], .find-bill, [data-floor-layer-link=bills]"),
+    ).toBeNull();
   } finally {
     await page.viewport(1280, 900);
   }
@@ -295,11 +300,15 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     expect(more().shadowRoot!.activeElement).toBe(moreTrigger);
 
     await openMore();
-    const incoming = page.getByRole("button", { name: /^Incoming transfers.*2/ });
+    const incoming = page.getByRole("button", { name: /^Department transfers.*2/ });
     await expect.poll(() => incoming.query(), { timeout: 1_000 }).not.toBeNull();
     expect(incoming.element().querySelector("wt-count-badge")?.tone).toBe("warning");
-    const bills = page.getByRole("button", { name: /^Bills and cash/ });
-    expect(bills.element().querySelector("small")?.textContent).toBe("cash, drawer, transfers");
+    const waiting = more().querySelector("[data-floor-waiting]")!;
+    expect(getComputedStyle(waiting).marginBlockEnd).toBe("12px");
+    expect(incoming.element().getBoundingClientRect().height).toBe(48);
+    const bills = page.getByRole("button", { name: "Cash", exact: true });
+    expect(bills.element().querySelector("small")).toBeNull();
+    expect(more().querySelectorAll("[data-open-transfers]")).toHaveLength(1);
     await bills.click();
     await expect
       .element(page.getByRole("button", { name: "Close the drawer" }), { timeout: 1_000 })
@@ -410,12 +419,12 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
 });
 
 it.each([
-  ["en-GB", "16:02", "Working since 17:02", "Clock out", 390, "since 17:02"],
-  ["es-ES", "00:02", "Trabajando desde la 01:02", "Fichar salida", 320, "a la 01:02"],
-  ["es-ES", "16:02", "Trabajando desde las 17:02", "Fichar salida", 360, "a las 17:02"],
+  ["en-GB", "16:02", "Clock out", 390],
+  ["es-ES", "00:02", "Fichar salida", 320],
+  ["es-ES", "16:02", "Fichar salida", 360],
 ] as const)(
-  "shows the recorded start in narrow Floor More (%s, %s)",
-  async (locale, utcTime, label, action, width, timePhrase) => {
+  "keeps the name on its own above the shift buttons in narrow More (%s, %s)",
+  async (locale, utcTime, action, width) => {
     setLocale(locale);
     await page.viewport(width, 844);
     try {
@@ -439,23 +448,10 @@ it.each([
       const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
       await vi.waitFor(() => expect(more()).not.toBeNull());
       await userEvent.click(more().shadowRoot!.querySelector("button")!);
-      const start = page.getByText(label, { exact: true });
-      expect(start.elements(), `visible clock-in label: ${label}`).toHaveLength(1);
-      await expect.element(start).toBeVisible();
       const name = more().querySelector(".floor-operator-name")!;
-      expect(start.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        name.getBoundingClientRect().bottom,
-      );
-      expect(getComputedStyle(start.element()).fontSize).toBe("13px");
-      const text = [...start.element().childNodes].find(
-        (node): node is Text => node instanceof Text,
-      )!;
-      const time = document.createRange();
-      time.setStart(text, text.length - timePhrase.length);
-      time.setEnd(text, text.length);
-      const lines = time.getClientRects();
-      expect(lines, `${timePhrase} at ${width}px`).toHaveLength(1);
-      expect(lines[0]!.right).toBeLessThanOrEqual(start.element().getBoundingClientRect().right);
+      expect(name.textContent).toBe("Ana");
+      expect(getComputedStyle(name).fontSize).toBe("16px");
+      expect(more().querySelector("[data-clock-state]")).toBeNull();
       const clockActions = more().querySelector(".floor-clock-actions")!;
       expect(parseFloat(getComputedStyle(clockActions).paddingInlineStart)).toBeGreaterThan(0);
       const clockOut = page.getByRole("button", { name: action, exact: true });
@@ -469,11 +465,11 @@ it.each([
       ] as const) {
         Object.assign(el, { clockAvailable: true, clockState }, props);
         await el.updateComplete;
-        expect(start.elements()).toHaveLength(0);
+        expect(more().querySelector("[data-clock-state]")).toBeNull();
       }
       Object.assign(el, { clockState, operatorName: "" });
       await el.updateComplete;
-      expect(start.elements()).toHaveLength(0);
+      expect(more().querySelector("[data-clock-state]")).toBeNull();
       el.operatorName = "Ana";
       await el.updateComplete;
       const onAction = vi.fn();
@@ -961,12 +957,12 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
     expect(native("break-start").getBoundingClientRect().height).toBe(46);
     expect(native("out").getBoundingClientRect().height).toBe(46);
     await userEvent.keyboard("{Escape}");
-    expect(you.textContent).toContain("Working since");
-    expect(you.textContent).toContain("1 h 10 min");
+    expect(you.querySelector("[data-clock-state]")).toBeNull();
+    expect(you.textContent).not.toContain("1 h 10 min");
     clock.mockReturnValue(now + 60_000);
     await vi.advanceTimersByTimeAsync(20_000);
     await el.updateComplete;
-    expect(you.textContent).toContain("1 h 11 min");
+    expect(you.textContent).not.toContain("1 h 11 min");
 
     const onBreak: TillClockState = {
       ...state,
@@ -1014,9 +1010,7 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
 
     el.clockState = null;
     await el.updateComplete;
-    expect(you.querySelector("[data-clock-state]")?.textContent ?? "").toContain(
-      "Clock state unknown",
-    );
+    expect(you.querySelector("[data-clock-state]")).toBeNull();
     expect(you.querySelector("[data-clock-retry]")).not.toBeNull();
 
     el.clockAvailable = false;

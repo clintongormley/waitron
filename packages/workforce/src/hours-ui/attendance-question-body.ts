@@ -21,7 +21,7 @@ export const attendanceQuestionBodyStyles = css`
     list-style: none;
   }
   .sentence {
-    font-size: var(--wt-menu-row-label-size);
+    font-size: var(--wt-font-size-till-action);
     line-height: 1.45;
   }
   .muted {
@@ -31,7 +31,7 @@ export const attendanceQuestionBodyStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   li {
-    font-size: var(--wt-menu-row-label-size);
+    font-size: var(--wt-font-size-till-action);
     line-height: 1.45;
     overflow-wrap: anywhere;
   }
@@ -43,7 +43,7 @@ export const attendanceQuestionBodyStyles = css`
     gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     margin-block-start: calc(var(--wt-space-1) * 1.5);
     --wt-tap-min: calc(var(--wt-field-height) - var(--wt-space-1));
-    --wt-action-font-size: var(--wt-menu-row-label-size);
+    --wt-action-font-size: var(--wt-font-size-till-action);
   }
 `;
 

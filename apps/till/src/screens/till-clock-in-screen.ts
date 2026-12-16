@@ -162,7 +162,7 @@ export class TillClockInScreen extends LitElement {
         --wt-foot-content-max-width: var(--wt-till-clock-in-width);
       }
       wt-foot-button-bar > wt-button:not([slot]) {
-        --wt-action-font-size: var(--wt-menu-row-label-size);
+        --wt-action-font-size: var(--wt-font-size-till-action);
       }
       [slot="link"] {
         --wt-action-font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);

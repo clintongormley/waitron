@@ -485,7 +485,7 @@ async function openParkedMove(list: HTMLElement) {
 
 async function openFindBillFromMore(el: TillApp) {
   if (counter(el)?.counterFloor && !counterFloor(el)) await openCounterFloor(el);
-  const menu = await openMore(el, "bills");
+  const menu = await openMore(el);
   await userEvent.click(menu.querySelector<HTMLElement>(".find-bill")!);
 }
 
@@ -1440,15 +1440,32 @@ describe("till-app", () => {
     expect(customElements.get("till-app")).toBe(TillApp);
   });
 
-  it("keeps preparation mode visible before login", async () => {
-    const api = stubApi({
-      getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent: "prepare" }),
-    });
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("wt-demo-bar")).toBeNull();
-    expect(modeIndicator(el)?.textContent?.trim()).toBe("Preparación");
-  });
+  it.each([
+    ["prepare", "Preparación"],
+    ["demo", "Demostración"],
+    ["live", undefined],
+  ] as const)(
+    "shows the %s badge only on PIN and beside the name in More",
+    async (onboardingIntent, label) => {
+      const api = stubApi({
+        getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent }),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("wt-demo-bar")).toBeNull();
+      expect(modeIndicator(el)).toBeNull();
+      const screen = lock(el)!;
+      const badge = "wt-lozenge[data-mode]";
+      expect(screen.shadowRoot!.querySelector(badge)).toBeNull();
+      screen.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
+      await screen.updateComplete;
+      expect(screen.shadowRoot!.querySelector(badge)?.textContent?.trim()).toBe(label);
+      await toCounter(el, false);
+      const menu = await openMore(el);
+      expect(modeIndicator(el)).toBeNull();
+      expect(menu.querySelector(".floor-operator " + badge)?.textContent?.trim()).toBe(label);
+    },
+  );
 
   it("shows no demo navigation on the device in preparation mode", async () => {
     const api = stubApi({
@@ -1459,27 +1476,7 @@ describe("till-app", () => {
     expect(el.shadowRoot!.querySelector("wt-demo-bar")).toBeNull();
     expect(el.shadowRoot!.querySelector('a[href="/"]')).toBeNull();
     expect(el.shadowRoot!.querySelector('a[href="/email"]')).toBeNull();
-    expect(modeIndicator(el)).not.toBeNull();
-  });
-
-  it("shows the Demo label without a Demo bar", async () => {
-    const api = stubApi({
-      getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent: "demo" }),
-    });
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("wt-demo-bar")).toBeNull();
-    expect(modeIndicator(el)?.textContent?.trim()).toBe("Demostración");
-  });
-
-  it("keeps the Live label without a Demo bar", async () => {
-    const api = stubApi({
-      getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent: "live" }),
-    });
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("wt-demo-bar")).toBeNull();
-    expect(modeIndicator(el)?.textContent?.trim()).toBe("En vivo");
+    expect(modeIndicator(el)).toBeNull();
   });
 
   it("draws text on the page itself, outside the app, at the 14px body size", () => {
@@ -17613,7 +17610,7 @@ describe("the device profile decides which screens a device offers", () => {
       expect(boards.map(({ label }) => label)).toEqual([t("expo.open")]);
       expect((await openMore(el, "you")).querySelector(".schedule")).not.toBeNull();
       await userEvent.keyboard("{Escape}");
-      expect((await openMore(el, "bills")).querySelector(".find-bill")).not.toBeNull();
+      expect((await openMore(el)).querySelector(".find-bill")).not.toBeNull();
     } finally {
       await page.viewport(previousSize.width, previousSize.height);
     }

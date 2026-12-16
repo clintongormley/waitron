@@ -4040,13 +4040,9 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() => expect(sent).toHaveBeenCalled());
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         await slidIn(actionSheetPart(menu.shadowRoot!));
-        const bills = page.getByRole("button", { name: /^Bills and cash/ }).query();
-        if (bills) await userEvent.click(bills);
-        const entry = page.getByRole("button", { name: "Transfers", exact: true });
+        const entry = page.getByRole("button", { name: "Department transfers", exact: true });
         if (state === "empty") {
-          await expect
-            .element(page.getByRole("button", { name: "Transfers None", exact: true }))
-            .toBeDisabled();
+          expect(menu.querySelector("[data-open-transfers]")).toBeNull();
         } else {
           await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
           await entry.click();
@@ -4068,11 +4064,7 @@ describe("a handheld's zones", () => {
               .toBe(false);
             await userEvent.click(menu.shadowRoot!.querySelector("button")!);
             await slidIn(actionSheetPart(menu.shadowRoot!));
-            const bills = page.getByRole("button", { name: /^Bills and cash/ });
-            if (bills.query()) await bills.click();
-            await expect
-              .element(page.getByRole("button", { name: "Transfers None", exact: true }))
-              .toBeDisabled();
+            expect(menu.querySelector("[data-open-transfers]")).toBeNull();
           }
         }
       } finally {
@@ -4769,7 +4761,7 @@ describe("a handheld's zones", () => {
         const zone = chooser.querySelector<HTMLElement>('[aria-checked="true"]')!;
         const label = zone.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
         expect(zone.getBoundingClientRect().height).toBe(52);
-        expect(getComputedStyle(label).fontSize).toBe("16px");
+        expect(getComputedStyle(label).fontSize).toBe("14px");
         expect(getComputedStyle(label).fontWeight).toBe("400");
         expect(getComputedStyle(zone.querySelector("[data-row-check]")!).color).toBe(
           "rgb(0, 115, 146)",

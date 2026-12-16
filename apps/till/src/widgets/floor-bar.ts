@@ -16,7 +16,6 @@ import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import { helpBadgeLabel, helpText, type HelpKey } from "../i18n/help-strings.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { BarTable } from "../state/bar-tables.js";
-import type { TillClockAction } from "../state/clocking.js";
 import {
   floorJob,
   kindWords,
@@ -72,10 +71,12 @@ export function floorMoreSheet(
   count: number | undefined,
   onBreak: boolean,
   contents: TemplateResult,
+  toggle: (event: CustomEvent<{ open: boolean }>) => void,
 ) {
   const pending = count !== undefined && count > 0;
   return html`<wt-row-actions
     class="floor-menu"
+    @wt-row-actions-toggle=${toggle}
     data-test="more-menu"
     icon="hamburger"
     align="end"
@@ -99,7 +100,7 @@ export function floorMoreRow(
     help?: HelpKey;
     transfers?: boolean;
     report?: boolean;
-    clock?: TillClockAction | "retry";
+    retry?: boolean;
     disabled?: boolean;
   },
 ) {
@@ -108,8 +109,7 @@ export function floorMoreRow(
     action
     .chevron=${!logout && !options.disabled}
     ?disabled=${options.disabled}
-    data-clock-action=${options.clock === "retry" ? nothing : (options.clock ?? nothing)}
-    ?data-clock-retry=${options.clock === "retry"}
+    ?data-clock-retry=${options.retry}
     class=${options.className ?? nothing}
     .label=${label}
     .value=${options.value ?? ""}
@@ -141,14 +141,11 @@ export function floorHoursRows(busy: boolean, count: number, press: () => void) 
 export function floorTransferRow(
   shell: Pick<TillShell, "transferAvailable" | "transferCount" | "floorTransferActionable">,
   open: () => void,
-  hasOtherActions: boolean,
 ) {
   if (!shell.transferAvailable) return nothing;
   const available = shell.floorTransferActionable ?? shell.transferCount !== 0;
-  if (!available && !hasOtherActions) return nothing;
-  return floorMoreRow(t("department_transfer.short"), open, {
-    value: available ? shell.transferCount || "" : t("floor.no_transfers"),
-    disabled: !available,
+  if (!available) return nothing;
+  return floorMoreRow(t("department_transfer.title"), open, {
     help: "help.more.transfers",
     transfers: true,
   });

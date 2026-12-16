@@ -50,7 +50,7 @@ import { edgeHidesHeader, markCounterRise, markOrderEdge, shellEdgeStyles } from
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
-import { type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
+import { WaiterFloatReader, type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
 import type { ManagerPinOptions } from "./till-manager-pin.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
@@ -242,6 +242,8 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) canSwitchProfile = false;
   @property() floorProfileName = "";
   @property({ type: Boolean }) canCloseDrawer = false;
+  @property({ attribute: false }) modeBadge: TemplateResult | typeof nothing = nothing;
+  readonly floatReader = new WaiterFloatReader(this);
   @property({ attribute: false }) waiterFloat?: WaiterFloatMenuOptions;
   @property({ type: Boolean }) canChooseDevice = false;
 
@@ -269,6 +271,7 @@ export class TillShell extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.floatReader.close();
     super.disconnectedCallback();
     this.#phoneWidth?.removeEventListener("change", this.#onPhoneWidth);
     this.#phoneWidth = undefined;
@@ -294,6 +297,7 @@ export class TillShell extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this.floatReader.update(this.waiterFloat);
     markOrderEdge(this, this.drillNodes ?? [], this.drillEdge);
   }
 
@@ -466,7 +470,6 @@ export class TillShell extends LitElement {
           },
           { className: "about" },
         ),
-      clockNow: this.#clock.now,
       logo: this.#venueLogo.state,
       openPin: () => {
         const account = this.ownAccount;

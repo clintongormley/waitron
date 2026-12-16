@@ -153,7 +153,6 @@ export const floorBarStyles = css`
   }
   .floor-bar {
     --floor-control-size: calc(var(--wt-tap-min) + var(--wt-space-1));
-    --wt-floor-name-font-size: calc((var(--wt-font-size-md) + 3 * var(--wt-font-size-lg)) / 4);
     --wt-row-actions-sheet-inline-inset: var(--wt-page-padding, 0px);
     position: relative;
     display: grid;
@@ -364,6 +363,16 @@ export const floorBarStyles = css`
   }
   .floor-counter-ready {
     color: var(--wt-color-text-muted);
+  }
+  .floor-menu {
+    --wt-floor-name-font-size: var(--wt-font-size-till-action);
+    --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+  }
+  .floor-menu [data-floor-waiting] {
+    margin-block-end: var(--wt-space-3);
+  }
+  .floor-menu [data-floor-waiting] > :last-child {
+    --wt-menu-row-outer-divider: 0px;
   }
   .floor-menu .logout {
     --wt-font-weight-normal: var(--wt-font-weight-bold);

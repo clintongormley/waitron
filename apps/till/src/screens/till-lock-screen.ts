@@ -118,6 +118,7 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) kitchenLoading = false;
   @property({ type: Boolean }) kitchenUnavailable = false;
 
+  @property({ attribute: false }) modeBadge: TemplateResult | typeof nothing = nothing;
   @property() deviceName?: string;
 
   /** Names the venue's logo for a screen reader. */
@@ -562,6 +563,7 @@ export class TillLockScreen extends LitElement {
           active=${currentLocale()}
           .loadLocales=${() => this.api.getLocales().then((r) => r.locales)}
         ></wt-language-chooser>
+        ${pinScreen ? this.modeBadge : nothing}
       </div>
       <div
         class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}

@@ -160,7 +160,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     await atViewport(2560, 844, async () => {
       const { el, host } = await mountWidget<TillShell>("till-shell", full, theme);
       await expectNoA11yViolations(host);
-      const more = await openTillMore(el, "bills");
+      const more = await openTillMore(el);
       expect(more.querySelector(".find-bill")).not.toBeNull();
       expect(more.querySelector("[data-open-transfers]")).not.toBeNull();
       await expectNoA11yViolations(host);

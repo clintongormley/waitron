@@ -18,7 +18,6 @@ import { floorHoursRows, floorMoreRow, floorMoreSheet, floorTransferRow } from "
 import { floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
 import { floorMoreLayers } from "./floor-menu-layers.js";
 import { menuThemeChoices } from "./theme-chooser.js";
-import { waiterFloatMenu } from "./till-waiter-float-menu.js";
 import { accountTimeRows } from "../screens/till-own-account-editor.js";
 import { managerPinLayer } from "./till-manager-pin.js";
 
@@ -26,7 +25,6 @@ export interface ShellMenus {
   shell: TillShell;
   emit(type: string, detail?: unknown): void;
   aboutOption(): TemplateResult;
-  clockNow: number;
   logo: VenueLogoState;
   openPin(): void;
 }
@@ -126,15 +124,10 @@ function operatorActions({ shell, emit }: ShellMenus): TemplateResult {
         ${
           state === null
             ? floorMoreRow(t("clock.retry"), () => emit("retry-clock-read"), {
-                clock: "retry",
+                retry: true,
                 disabled: shell.clockBusy,
               })
-            : state.state === "out"
-              ? floorMoreRow(t("clock.in"), () => clockAction("in"), {
-                  clock: "in",
-                  disabled: shell.clockBusy,
-                })
-              : floorShiftActions(state.state, shell.clockBusy, clockAction)
+            : floorShiftActions(state.state, shell.clockBusy, clockAction)
         }`
       : nothing
   }`;
@@ -177,8 +170,8 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
   const theme = menuThemeChoices((choice) => emit(THEME_SELECTED_EVENT, { choice }));
   const operator = floorOperatorLine(
     shell.operatorName,
-    shell.clockAvailable ? shell.clockState : undefined,
-    context.clockNow,
+    shell.modeBadge,
+    shell.clockAvailable ? clockLabel(shell) : "",
   );
   const hours = shell.clockAvailable
     ? floorHoursRows(shell.hoursBusy, shell.checkTimesCount, () => emit("my-hours"))
@@ -206,10 +199,12 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
               : rows,
           }
         : undefined,
-      operator: html`${shell.operatorName ? nothing : operator.content}${operatorActions(context)}${waiterFloatMenu(shell.waiterFloat)}`,
-      bills: [findBill, drawerItem(context, "cash"), drawerItem(context, "close")],
-      transfer: (hasOtherActions) =>
-        floorTransferRow(shell, () => emit("open-transfers"), hasOtherActions),
+      operator: html`${shell.operatorName ? nothing : operator.content}${operatorActions(context)}${shell.floatReader.card()}`,
+      findBill,
+      cash: shell.canCloseDrawer
+        ? html`${drawerItem(context, "cash")}${drawerItem(context, "close")}${shell.floatReader.take()}`
+        : nothing,
+      transfer: floorTransferRow(shell, () => emit("open-transfers")),
       settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}`,
       information: html`${reportOption(context)}${aboutOption()}`,
       dashboardHref: shell.dashboardHref,
@@ -222,6 +217,7 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
       incoming: shell.transferCount ?? 0,
       open: (action) => emit(action),
     }),
+    shell.floatReader.toggle,
   );
 }
 
@@ -242,8 +238,7 @@ function poweredBy(state: VenueLogoState): TemplateResult | typeof nothing {
     : nothing;
 }
 
-function drawerItem({ shell, emit }: ShellMenus, action: "close" | "cash") {
-  if (!shell.canCloseDrawer) return nothing;
+function drawerItem({ emit }: ShellMenus, action: "close" | "cash") {
   const open = (event: Event) =>
     emit(`open-drawer-${action}`, {
       opener: (event.currentTarget as HTMLElement).closest("wt-row-actions"),

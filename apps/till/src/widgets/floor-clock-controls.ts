@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { formatDayLength } from "@waitron/shared";
 import type { TillClockState } from "../api/attendance-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -47,15 +47,6 @@ export const floorClockStyles = css`
   .floor-operator-state .clock-dot {
     display: inline-block;
     flex: none;
-  }
-
-  .floor-operator .clock-dot {
-    align-self: flex-start;
-    margin-block-start: calc((1lh - var(--wt-space-2)) / 2);
-  }
-
-  .floor-operator .clock-duration {
-    white-space: nowrap;
   }
 
   .floor-clock-actions {
@@ -124,26 +115,23 @@ function elapsed(now: number, start: string): string {
 
 export function floorOperatorLine(
   name: string,
-  state: TillClockState | null | undefined,
-  now: number,
+  badge: TemplateResult | typeof nothing,
+  clock: string,
 ) {
-  const clock = state === undefined ? undefined : operatorStatus(state, now, Boolean(name));
   return {
-    name: clock ? `${name}, ${clock.label}${clock.duration ? ` · ${clock.duration}` : ""}` : name,
+    name: clock ? `${name}, ${clock}` : name,
     content: html`<span class="floor-operator">
       <wt-initials .name=${name} .locale=${currentLocale()}></wt-initials>
-      <span>
-        <span class="floor-operator-name">${name}</span>
-        ${clock ? clockStatusLine(clock) : nothing}
-      </span>
+      <span class="floor-operator-name">${name}</span>${badge}
+      ${clock ? html`<span class="visually-hidden">${clock}</span>` : nothing}
     </span>`,
   };
 }
 
-function operatorStatus(state: TillClockState | null, now: number, showTime: boolean) {
+function operatorStatus(state: TillClockState | null, now: number) {
   const status = state?.state ?? "unknown";
   const working = state?.state === "working";
-  const start = showTime ? (working ? state.shiftStart : state?.breakStart) : null;
+  const start = working ? state.shiftStart : state?.breakStart;
   const label =
     working && start
       ? fill(withHourArticle("clock.working_since", start.eventAt, start.offsetMinutes), {
@@ -177,11 +165,11 @@ function clockStatusLine({ status, label, dateTime, duration }: ReturnType<typeo
 }
 
 export function floorOperatorStatus(state: TillClockState | null, now: number) {
-  return clockStatusLine(operatorStatus(state, now, true));
+  return clockStatusLine(operatorStatus(state, now));
 }
 
 export function floorShiftActions(
-  state: "working" | "on_break",
+  state: "working" | "on_break" | "out",
   disabled: boolean,
   press: (action: TillClockAction) => void,
 ) {
@@ -195,9 +183,11 @@ export function floorShiftActions(
     >`;
   return html`<div class="floor-clock-actions">
     ${
-      state === "on_break"
-        ? action("break-end", t("clock.break_end"))
-        : html`${action("break-start", t("clock.break_start"))}${action("out", t("clock.out"))}`
+      state === "out"
+        ? action("in", t("clock.in"))
+        : state === "on_break"
+          ? action("break-end", t("clock.break_end"))
+          : html`${action("break-start", t("clock.break_start"))}${action("out", t("clock.out"))}`
     }
   </div>`;
 }

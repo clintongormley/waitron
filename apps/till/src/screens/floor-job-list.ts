@@ -630,7 +630,7 @@ export const floorJobListStyles = css`
   }
   [data-transfer-job] wt-icon {
     align-self: start;
-    font-size: var(--wt-menu-row-label-size);
+    font-size: var(--wt-font-size-till-action);
     margin-block-start: calc((1lh - var(--wt-font-size-lg)) / 2);
   }
   .floor-job-rows {
@@ -685,7 +685,7 @@ export const floorJobListStyles = css`
   }
   .floor-job-title {
     display: block;
-    font-size: var(--wt-menu-row-label-size);
+    font-size: var(--wt-font-size-till-action);
     font-weight: var(--wt-font-weight-bold);
   }
   .floor-job-title:has(> .floor-job-heading) {

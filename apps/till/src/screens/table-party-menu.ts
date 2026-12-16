@@ -80,10 +80,7 @@ interface TablePartyMenuOptions {
 
 export function tablePartyMenu(options: TablePartyMenuOptions) {
   const { heading, party, allergy, requested, commandBusy } = options;
-  const seated =
-    party?.openedAt === undefined
-      ? undefined
-      : seatedAt(party.openedAt);
+  const seated = party?.openedAt === undefined ? undefined : seatedAt(party.openedAt);
   const hasSplit = party !== null && party.tableIds.length > 1;
   const requestBill = (element: HTMLElement, checked: boolean) => {
     if (commandBusy) return;

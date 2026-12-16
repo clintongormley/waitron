@@ -535,7 +535,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   not part of this).
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
-  menu sections that say what they hold, and no table-shortcut band. Drawn and approved; the plan is in the detail.
+  and no table-shortcut band. Drawn and approved; the plan is in the detail.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
 - **A2037. One look for each kind of error (owner, 2026-12-13).** Where there is a row of buttons

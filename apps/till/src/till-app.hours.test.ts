@@ -677,7 +677,11 @@ it("previews a split day and sends only the changed time, with its day, before s
   }));
   await signIn(f.el);
   await working(f.el);
-  await open(f.el);
+  const menu = await openYou(f.el);
+  const hours = menu.querySelector<HTMLElement>("[data-my-hours]")!;
+  const label = hours.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
+  expect.soft(getComputedStyle(label).fontSize).toBe("14px");
+  await userEvent.click(hours);
   const dayRow = await vi.waitFor(() => {
     const row = screen(f.el)!.shadowRoot!.querySelector<HTMLButtonElement>(
       '[data-fix="2026-01-05"]',
@@ -693,6 +697,8 @@ it("previews a split day and sends only the changed time, with its day, before s
     expect(button).toBeTruthy();
     return button!;
   });
+  const dayPanel = f.el.shadowRoot!.querySelector("till-attendance-day-dialog")!.shadowRoot!;
+  expect(getComputedStyle(dayPanel.querySelector(".time-row time")!).fontSize).toBe("16px");
   await userEvent.click(fix);
   const editor = f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")!;
   await editor.updateComplete;
@@ -706,6 +712,7 @@ it("previews a split day and sends only the changed time, with its day, before s
   ).toEqual(["09:00", "13:00", "15:00", "19:00"]);
   const save = root.querySelector<HTMLElement>("[data-save]")!;
   expect(save.textContent).toContain("Send for approval");
+  expect(getComputedStyle(save.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
   const time = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="attendanceTime3"]')!;
   const reason = root.querySelector("wt-textarea")!;
   await time.updateComplete;

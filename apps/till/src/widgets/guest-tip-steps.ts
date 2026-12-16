@@ -49,7 +49,7 @@ export const guestTipStyles = css`
     justify-content: space-between;
     gap: var(--wt-space-2);
     padding: var(--wt-space-2) calc(var(--wt-space-4) + var(--wt-space-1));
-    font-size: var(--wt-menu-row-label-size);
+    font-size: var(--wt-font-size-till-action);
     color: var(--wt-color-text-muted);
     font-variant-numeric: tabular-nums;
   }
