@@ -9,7 +9,7 @@ import {
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailWrite, VenueDetailsModel } from "../api/venue-api.js";
-import { venueDetailsFixture, venueClockPreviewFixture } from "../testing/venue-details-fixture.js";
+import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./venue-details-panel.js";
@@ -54,7 +54,6 @@ async function mount(
   const api = {
     liveData,
     getVenueDetails: async () => structuredClone(stored),
-    getVenueClockPreview: async () => venueClockPreviewFixture(),
     patchVenueDetails: async (body: VenueDetailWrite) => {
       writes.push(structuredClone(body));
       const result = overrides.patchVenueDetails
@@ -109,7 +108,6 @@ for (const [name, value, original] of [
   ["addressLine2", "Floor 2", "   "],
   ["city", "Barcelona", "Madrid"],
   ["postalCode", "28002", " 28001 "],
-  ["timeZone", "Atlantic/Canary", "Europe/Madrid"],
 ] as const) {
   it(`protects a changed ${name} and exempts its normalized revert`, async () => {
     const { app, panel } = await mount();

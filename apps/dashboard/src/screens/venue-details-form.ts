@@ -1,5 +1,4 @@
 import { getCountryPack } from "@waitron/country-packs";
-import { classifySavedTimeZone, classifyTimeZone } from "@waitron/shared";
 import type { VenueDetailPatch, VenueDetailValues, VenueDetailField } from "../api/venue-api.js";
 
 export const VENUE_DETAIL_FIELDS: readonly VenueDetailField[] = [
@@ -9,7 +8,6 @@ export const VENUE_DETAIL_FIELDS: readonly VenueDetailField[] = [
   "postalCode",
   "city",
   "province",
-  "timeZone",
   "dayCutover",
 ];
 const CUTOVER = /^([01]\d|2[0-3]):[0-5]\d(?::00)?$/;
@@ -28,18 +26,6 @@ export function venueDetailPatch(
 ): VenueDetailPatch {
   const patch: VenueDetailPatch = {};
   for (const field of VENUE_DETAIL_FIELDS) {
-    if (field === "timeZone") {
-      if (draft.timeZone === saved.timeZone) continue;
-      const current = classifySavedTimeZone(saved.timeZone);
-      const proposed = classifyTimeZone(draft.timeZone);
-      if (proposed.kind === "valid") {
-        if (current.kind === "valid" && current.timeZone === proposed.timeZone) continue;
-        patch.timeZone = proposed.timeZone;
-      } else {
-        patch.timeZone = draft.timeZone.trim();
-      }
-      continue;
-    }
     const value = normalized(field, draft[field]);
     const initial = normalized(field, saved[field]);
     if (value === initial || (initial === null && value === "")) continue;
@@ -67,8 +53,6 @@ export function venueDetailProblems(
       if (result?.valid === false) problems[field] = "postcode";
     }
     if (field === "dayCutover" && !CUTOVER.test(value)) problems[field] = "cutover";
-    if (field === "timeZone" && classifyTimeZone(value).kind !== "valid")
-      problems[field] = "time_zone";
   }
   return problems;
 }

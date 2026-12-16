@@ -74,7 +74,6 @@ it.each(cases)(
         ...venueDetailsFixture(),
         ...(state === "same" ? { taxpayerDomicile: VENUE } : {}),
       })),
-      getVenueClockPreview: vi.fn(),
       patchVenueDetails: vi.fn(),
       changeTaxpayerDomicile: vi.fn().mockRejectedValue(refusals[state]),
     } as unknown as DashboardApi;

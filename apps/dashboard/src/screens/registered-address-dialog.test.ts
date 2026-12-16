@@ -66,7 +66,6 @@ function stubApi(stored: string | null = OLD, venue: Venue = {}) {
   return {
     liveData: new LiveData(),
     getVenueDetails: vi.fn(async () => structuredClone(current)),
-    getVenueClockPreview: vi.fn(),
     patchVenueDetails: vi.fn(),
     renameTaxpayer: vi.fn(),
     changeTaxpayerDomicile: vi.fn(

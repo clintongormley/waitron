@@ -2,7 +2,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { venueClockPreviewFixture, venueDetailsFixture } from "../testing/venue-details-fixture.js";
+import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel, VenueDetailWrite } from "../api/venue-api.js";
@@ -20,7 +20,6 @@ function filled(): VenueDetailsModel {
     ...model.businessDayClock,
     clock: { ...model.businessDayClock.clock, dayCutover: "06:00" },
   };
-  model.policy.province = { decision: "allow", reasons: [] };
   return model;
 }
 
@@ -29,7 +28,6 @@ function stubApi(model: VenueDetailsModel) {
   return {
     liveData: new LiveData(),
     getVenueDetails: vi.fn(async () => structuredClone(current)),
-    getVenueClockPreview: vi.fn(async () => venueClockPreviewFixture()),
     patchVenueDetails: vi.fn(async (body: VenueDetailWrite) => {
       current = { ...current, details: { ...current.details, ...body.changes } };
       return { changed: true, model: structuredClone(current) };
@@ -97,12 +95,11 @@ async function type(el: VenueDetailsPanel, name: string, value: string) {
 
 it("a filled record opens with Save quiet, and a press sends nothing and keeps the form open", async () => {
   const { el, api } = await mountOpen();
-  expect(q(el, "wt-combobox[name=province]")).not.toBeNull();
+  expect(q(el, "[data-test=locked-province]")?.textContent?.trim()).toBe("Madrid");
   expect(await state(el)).toEqual(quiet);
   await press(el, "[data-test=save]");
   expect(api.patchVenueDetails).not.toHaveBeenCalled();
   expect(q(el, "form")).not.toBeNull();
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
 });
 
 it("a record with unset address values opens with Save quiet", async () => {
@@ -122,33 +119,6 @@ it("wakes Save after an edit and quiets it when the stored value is restored", a
   expect(await state(el)).toEqual(ready);
   await type(el, "addressLine2", "Piso 2");
   expect(await state(el)).toEqual(quiet);
-  const picker = page.getByRole("combobox", { name: /Time zone/ });
-  await userEvent.click(picker);
-  await userEvent.click(
-    page.getByRole("option", { name: "Canary Islands (Western European Time)" }),
-  );
-  expect(await state(el)).toEqual(blocked);
-  await userEvent.click(picker);
-  await userEvent.click(
-    page.getByRole("option", { name: "Mainland Spain (Central European Time)" }),
-  );
-  expect(await state(el)).toEqual(quiet);
-});
-
-it("a changed province still needs acknowledgement before it can be saved", async () => {
-  const model = filled();
-  model.provinces.push({ code: "45", name: "Toledo" });
-  const { el, api } = await mountOpen(model);
-  await userEvent.click(page.getByRole("combobox", { name: /Province/ }));
-  await userEvent.click(page.getByRole("option", { name: "Toledo" }));
-  expect(await state(el)).toEqual(blocked);
-  await press(el, "[data-test=acknowledge]");
-  expect(await state(el)).toEqual(ready);
-  await press(el, "[data-test=save]");
-  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
-    changes: { province: "Toledo" },
-    expected: model.details,
-  });
 });
 
 it("marks a malformed changed postcode on Save and lets a corrected postcode be saved", async () => {

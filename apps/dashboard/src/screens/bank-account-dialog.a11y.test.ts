@@ -39,7 +39,6 @@ it.each(cases)(
         ...venueDetailsFixture(),
         bankAccount: { iban: "ES7620770024003102575766", bankName: "Openbank" },
       })),
-      getVenueClockPreview: vi.fn(),
       patchVenueDetails: vi.fn(),
       saveBankAccount: vi.fn().mockRejectedValue(refusals[state]),
     } as unknown as DashboardApi;

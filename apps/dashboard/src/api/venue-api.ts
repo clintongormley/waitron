@@ -32,13 +32,7 @@ export type VenueDetailField = keyof VenueDetailValues;
 export type VenueDetailPatch = Partial<VenueDetailValues>;
 
 export type DetailReason =
-  | "sales"
-  | "orders"
-  | "geography_context"
-  | "current_details_only"
-  | "holiday_geography"
-  | "clock_effects"
-  | "business_day_history";
+  "sales" | "geography_context" | "current_details_only" | "holiday_geography" | "clock_effects";
 
 export type TradingAdmissionView = {
   state: "ready" | "unchecked" | "missing" | "invalid" | "restart_required";
@@ -78,13 +72,10 @@ export interface VenueDetailsModel {
   taxpayerDomicile: string | null;
   bankAccount: { iban: string; bankName: string | null } | null;
   hasSales: boolean;
-  hasOrderHistory: boolean;
   policy: Record<
     VenueDetailField,
     { decision: "allow" | "allow_with_warning" | "refuse"; reasons: DetailReason[] }
   >;
-  provinces: { code: string; name: string }[];
-  timeZones: readonly string[];
 }
 
 export interface VenueDetailWrite {
@@ -92,20 +83,9 @@ export interface VenueDetailWrite {
   expected: VenueDetailValues;
 }
 
-export interface VenueClockView {
-  timeZone: string;
-  dayCutover: string;
-  civilDate: string;
-  timeOfDay: string;
-  businessDay: string;
-  transitions: { at: string; civilDate: string; boundaryAt: string; boundaryTime: string }[];
-}
-
-export interface VenueClockPreview {
-  at: string;
-  current: VenueClockView | null;
-  proposed: VenueClockView;
-  backupDeadlines: { archive: string | null; cloud: string | null };
+export interface BackupDeadlines {
+  archive: string | null;
+  cloud: string | null;
 }
 
 export interface BusinessDayClockModel {
@@ -149,7 +129,7 @@ export interface BusinessDayStartPreview {
   }[];
   conflictCount: number;
   unlistedCount: number;
-  backupDeadlines: VenueClockPreview["backupDeadlines"];
+  backupDeadlines: BackupDeadlines;
 }
 // ── Receipt-trim (configurable-till) types ────────────────────────────────────────────────────────
 
