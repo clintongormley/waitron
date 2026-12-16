@@ -1536,6 +1536,16 @@ const topics: {
     base: localizedCodeText(SET_MENU_FIELDS, "gl-ES"),
   },
   {
+    name: "Galician Dashboard Card readers",
+    english: { ...dashboardCardReaders(dashboardEnglish), ...dashboardCardReaderCodeText("en") },
+    base: { ...dashboardCardReaders(dashboardGalician), ...dashboardCardReaderCodeText("gl-ES") },
+  },
+  {
+    name: "Galician Dashboard payment checks",
+    english: { ...dashboardSalesAndTax(dashboardEnglish), ...dashboardPaymentCheckCodeText("en") },
+    base: { ...dashboardSalesAndTax(dashboardGalician), ...dashboardPaymentCheckCodeText("gl-ES") },
+  },
+  {
     name: "Galician Dashboard Stripe",
     english: STRIPE_STRINGS.en,
     base: STRIPE_STRINGS["gl-ES"],
@@ -2425,7 +2435,7 @@ function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" = "ca-
   };
 }
 
-function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardCardReaderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
@@ -2545,7 +2555,9 @@ function dashboardInvoiceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): St
   );
 }
 
-function dashboardPaymentCheckCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardPaymentCheckCodeText(
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+): Strings {
   const codes =
     /^(payment\.(not_stuck|resolve_unsupported|outcome_unknown|hold_not_found|hold_already_recorded|not_refundable|refund_exceeds_capture)|bill\.(payment_(not_found|not_stuck|outcome_unconfirmed)|refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|tender\.(refund_(not_found|not_stuck|outcome_unconfirmed)|attestation_contradicted)|pin\.(invalid|throttled))$/;
   return localizedCodeText(
