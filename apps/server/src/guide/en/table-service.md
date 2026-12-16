@@ -1337,8 +1337,7 @@ On **Tables**, check which tables have food ready. A room shows only its own
 jobs, so open the zone menu to check the others: a green dot beside a room's name means food is
 ready there. Tap the room to open it.
 
-To see ready dishes across rooms, choose **All zones** and look under **To collect**. On a narrow
-screen showing the room maps, choose **List** first. Each row names the table and shows how long its
+To see ready dishes across rooms, choose a prep station in the zone menu. Each row names the table and shows how long its
 food has waited. The wait turns amber at the station's
 [**Ready warning** time](kitchen-service.md#service-lifetime). Tap the row to open the table.
 
@@ -1371,7 +1370,7 @@ table, text field or menu. On a wider screen, if a room opens in **List**, use t
 continue by touch. Pinch out or use Ctrl and the wheel to zoom
 in. Double-tap empty space to see the whole room again.
 
-Tap **Key** at the top of the map, or above the room maps in **All zones**, to see what each table
+Tap **Key** at the top of the map to see what each table
 colour and border means.
 
 On a phone or a till, with a window open on **Tables**, or on **Counter** when **Paid** is not
@@ -1382,10 +1381,8 @@ reaches its station’s **Late after** time. Grey **Food on its way** means the 
 at least five minutes and no dish is late.
 
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
-In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
-dot in either place means an order is late. Look in the jobs list (on a narrow screen showing the
-room maps, choose **List** first) for the order number and how long it has been preparing, **Late** in amber or **Forgotten** in red. Tap the job or the card to
-open that counter’s list, where a late order under **Preparing** says **Late** in amber or **Forgotten** in red, with its minutes.
+In **All zones**, a late order takes the place of the ready count. Tap the counter to see
+which order is **Late** in amber or **Forgotten** in red and how long it has been preparing.
 
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
@@ -1429,21 +1426,14 @@ Tap an **Accept transfer** row to review the request. The time beside its title 
 long the request has been waiting. Find the row in the jobs list or above the map if you are
 using **Map** on a narrow screen.
 
-If you cover several rooms, choose **All zones** in the zone menu. The maps show each room with
-tables on its plan, with a card for each counter. On a narrow screen, a room whose tables would be
-drawn too small is a block with its name, in the colour of its most urgent job. Tap a map or a block
-to open that room.
+If you cover several rooms, choose **All zones** in the zone menu. Each room shows its most
+urgent job or how many tables are free. Tap a room to see its map or list. To pick up a parked
+order, tap it under **Parked** below the zones.
 
-The jobs are beside the maps on a wide screen. On a narrow screen, they are in **List**. Under
-**To collect**, the rows are grouped by prep station across rooms, starting with the station whose food
-has waited longest. Tap a table's job to open the table, then return
-to **Tables** to pick up where you left off.
-On a till that serves Counter, tap a ready Counter row to open its queue.
-
-On a narrow screen, tap **List** or **Map** at the bottom to change the view. The device keeps
-your choice for each zone and for **All zones**. A zone you have not switched opens as a map when tables are placed on
-its plan and as a list when it has none. Until you switch it, **All zones** opens as a map when any of its rooms has tables
-on its plan. When the map shows **Drag to see more tables**, drag it to
+On a wide screen, the room’s jobs appear beside its map. On a narrow screen, tap **List** or
+**Map** at the bottom. The device remembers your choice for each room. A room opens on its
+map the first time if it has tables on the plan. Otherwise it opens on its list.
+When the map shows **Drag to see more tables**, drag it to
 bring the rest into view.
 Tap the zone name at the bottom and look for the check beside your current zone. Tap another
 zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your clock actions.

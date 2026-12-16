@@ -2289,8 +2289,7 @@ Demo bar seats have their own table zone and the dashboard offers floor plans fo
 In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
 when it is paid. **+ New bill** starts another round at the same seat.
 On a narrow Tables screen, List groups the room's collection jobs by station, names dishes and offers
-Collected for all fully ready dishes at the table, with Undo. In All zones, List brings those jobs
-from the device’s table zones together.
+Collected for all fully ready dishes at the table, with Undo. Choose a station for collection across rooms.
 A narrow till with Counter can open a queue from its ready count.
 Receiving desks can open incoming transfers from Tables and the Counter queue. **More → Transfers**
 handles sending, outgoing history and withdrawal. The transfer's table picker stays
@@ -2311,9 +2310,7 @@ offers Undo for 5 seconds. Holding a new dish
 selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and
 Send these now.
 The Tables map fills its space, fits the whole room, and pages between table zones with a swipe
-or Left and Right. On a wide screen, All zones shows the room maps beside one list of
-jobs from every room. On a narrow one it opens on the maps when any room has tables placed, and
-**List** shows the jobs.
+or Left and Right. All zones lists rooms, counters and parked counter orders.
 Counter To do, order, menu, table-move and bill action panels, and
 Send and move allergy prompts remain.
 Table and Counter Pay show the

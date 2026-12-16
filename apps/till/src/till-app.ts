@@ -3403,7 +3403,12 @@ export class TillApp extends LitElement {
     );
   }
 
-  async #selectCounterZone(zoneId: string, counterFloor = false, fromHistory = false) {
+  async #selectCounterZone(
+    zoneId: string,
+    counterFloor = false,
+    fromHistory = false,
+    parked?: Event,
+  ) {
     if (!this.#canOpenCounterZone(zoneId)) return;
     const hasItems = this.#counterHasItems;
     if (hasItems || this.#counterOrderInFlight()) {
@@ -3455,6 +3460,7 @@ export class TillApp extends LitElement {
       this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
+      if (parked && this.activeTabKey === "counter") void this.#loading.onRetrieveOrder(parked);
     } catch (error) {
       if (current()) this.errorKey = zoneLoadError(error);
     }
@@ -9192,6 +9198,7 @@ export class TillApp extends LitElement {
         @device-unauthorized=${() => void this.#onDeviceUnauthorized()}
         @show-expo=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("expo", event))}
         @park-order=${(event: Event) => void this.#counterPlacement.hold(event)}
+        @open-parked=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, false, false, event))}
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#loading.onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#loading.onDiscardOrder(event)}
         @new-sale=${(event: CustomEvent<{ returnToCounter?: () => void }>) => this.#replaceBasket(() => this.#onNewSale(event.detail?.returnToCounter))}

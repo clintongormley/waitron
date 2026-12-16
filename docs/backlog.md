@@ -483,8 +483,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A2084. Order first, place it later, and one bar on every till screen (owner, 2026-12-16).** Any
   till can take an order before choosing where it goes; Send then asks for a table, an open bill or a
   name. One bar (Floor for the maps, Menu, Bills for the list of open bills, More) on every screen,
-  All zones as a short home page with parked orders, and leaving an order parks it. Builds on the
-  entry above. Drawn and decided.
+  and leaving an order parks it. All zones now shows zone rows and existing parked counter
+  orders. Bills, the new bar, automatic parking and ordering before choosing a destination remain.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 

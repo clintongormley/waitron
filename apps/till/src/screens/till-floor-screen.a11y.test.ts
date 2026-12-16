@@ -893,7 +893,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
               zones,
               tables: [readyFor(owing, 2), readyFor(paid, 4)],
               handheld: true,
-              allZones: true,
+              viewMemory: { read: () => "list", remember: () => {} },
               useFloorFooter: true,
               tablesAnswered: true,
               now,

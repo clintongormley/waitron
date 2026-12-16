@@ -56,6 +56,7 @@ export interface CounterZoneSummary {
   preparing: number;
   timedPreparing?: readonly TimedCounterOrder[];
   parked: number;
+  parkedOrders?: readonly HeldOrderSummary[];
 }
 
 type TimedCounterOrder = Pick<
@@ -76,7 +77,9 @@ export function counterZoneSummaries(
   return zones.map(({ id, name }) => {
     const rows = counterFloorRows(id, waiting, otherHeld);
     const ready = rows.filter(({ kind }) => kind === "ready").map(({ order }) => order);
-    const parked = rows.filter(({ kind }) => kind === "parked").length;
+    const parkedOrders = rows.flatMap(({ kind, order }) =>
+      kind === "parked" && isHeldCounterOrder(order) ? [order] : [],
+    );
     const preparing = rows.filter(({ kind }) => kind === "preparing");
     const timedPreparing = preparing.flatMap(({ order }) => {
       const { id, orderNumber, label, formerNumbers, sentAt, preparationTiming } = order;
@@ -95,6 +98,14 @@ export function counterZoneSummaries(
           ];
     });
     sortCounterSection(ready, "ready");
-    return { id, name, ready, preparing: preparing.length, timedPreparing, parked };
+    return {
+      id,
+      name,
+      ready,
+      preparing: preparing.length,
+      timedPreparing,
+      parked: parkedOrders.length,
+      parkedOrders,
+    };
   });
 }

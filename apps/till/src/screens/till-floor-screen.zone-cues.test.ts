@@ -155,6 +155,11 @@ it.each(["light", "dark"] as const)(
     expect(new Set(expected.map(([, colour]) => colour)).size).toBe(4);
     const dots = (root: ParentNode, key: string) =>
       [...root.querySelectorAll(`[${key}]`)].map((row) => {
+        if (row.matches("wt-choice-tile")) {
+          const dot = getComputedStyle(row.shadowRoot!.querySelector('[part="hint"]')!, "::before");
+          expect(dot.width).toBe("12px");
+          return [row.getAttribute("data-mark"), dot.backgroundColor, dot.outlineStyle];
+        }
         const dot = row.querySelector<HTMLElement>("[data-floor-alert-dot]")!;
         const { backgroundColor, outlineStyle } = getComputedStyle(dot);
         return [dot.dataset.mark, backgroundColor, outlineStyle];

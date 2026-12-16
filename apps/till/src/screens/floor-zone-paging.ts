@@ -214,7 +214,7 @@ export class AllZonesPaging implements ReactiveController {
 }
 
 const PAN_STARTS_ELSEWHERE =
-  'button, a, input, select, textarea, [role="button"], li, article, wt-floor-map, wt-dialog, wt-step-sheet, [data-floor-table]';
+  'button, a, input, select, textarea, [role="button"], li, article, wt-choice-tile, wt-floor-map, wt-dialog, wt-step-sheet, [data-floor-table]';
 
 /** The paging dots between arrows to the rooms either side of the one shown; All zones is first in
  * `rooms`. */

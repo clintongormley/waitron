@@ -1411,8 +1411,8 @@ En **Mesas**, consulta qué mesas tienen platos listos. Cada sala muestra solo s
 tareas, así que abre el menú de zonas para ver las demás: un punto verde junto al nombre de una sala
 indica que allí hay platos listos. Toca la sala para abrirla.
 
-Para ver los platos listos en varias salas, elige **Todas las zonas** y consulta **Para recoger**.
-En una pantalla estrecha que muestre los mapas de las salas, elige antes **Lista**. Cada fila indica
+Para ver los platos listos en varias salas, elige una estación de preparación en el menú de zonas.
+Cada fila indica
 la mesa y cuánto tiempo lleva esperando su comida. El tiempo aparece en ámbar al
 alcanzar el aviso de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación.
 Toca la fila para abrir la mesa.
@@ -1450,7 +1450,7 @@ de texto o un menú. En una pantalla más ancha, si una sala se abre en **Lista*
 para seguir con la pantalla táctil. Separa dos dedos o usa Ctrl y la rueda para acercar el mapa. Toca dos veces una
 zona vacía para volver a ver toda la sala.
 
-Toca **Leyenda** en la parte superior del mapa, o encima de los mapas en **Todas las zonas**, para ver
+Toca **Leyenda** en la parte superior del mapa para ver
 qué significa cada color y borde de las mesas.
 
 En el móvil o en la caja, con una ventana abierta en **Mesas**, o en el **Mostrador** cuando no se
@@ -1461,11 +1461,9 @@ plato alcanza el límite de su estación (**Demora a partir de**). **Platos en c
 indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva retraso.
 
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
-selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
-preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. En la lista de tareas
-(en una pantalla estrecha que muestre los mapas de las salas, elige antes **Lista**) verás el número del pedido y cuánto tiempo lleva en preparación, **Retraso** en ámbar
-u **Olvidado** en rojo. Toca la tarea o la tarjeta para abrir la lista de ese mostrador.
-En **En preparación**, un pedido con retraso indica **Retraso** en ámbar u **Olvidado** en rojo, con sus minutos.
+selector de zonas. En **Todas las zonas**, si hay un pedido con retraso, verás el aviso en lugar
+del número de pedidos listos. Toca el mostrador para ver qué pedido lleva **Retraso** en ámbar
+o figura como **Olvidado** en rojo y cuánto tiempo lleva en preparación.
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
@@ -1511,21 +1509,14 @@ Toca una fila de **Aceptar traspaso** para revisar la solicitud. El tiempo junto
 indica cuánto lleva esperando. Busca la fila en la lista de tareas o encima de las mesas si usas
 **Mapa** en una pantalla estrecha.
 
-Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Los mapas muestran
-cada sala con mesas en su plano, con una tarjeta por cada mostrador. En una pantalla estrecha, una sala
-cuyas mesas se verían demasiado pequeñas aparece como un bloque con su nombre, del color de su tarea
-más urgente. Toca un mapa o un bloque para abrir esa sala.
+Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Cada sala muestra su
+tarea más urgente o cuántas mesas hay libres. Toca una sala para abrir el mapa o la lista.
+Para recuperar un pedido aparcado, tócalo en **Aparcados**, debajo de las zonas.
 
-En una pantalla ancha, las tareas están al lado de los mapas. En una pantalla estrecha,
-están en **Lista**. En **Para recoger**, las filas se agrupan por estación de preparación en todas
-las salas, empezando por la estación cuyos platos más llevan esperando. Toca una tarea de una mesa para abrir la mesa y vuelve a **Mesas** para seguir donde lo dejaste.
-Si tu TPV también atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir
-su cola.
-
-En una pantalla estrecha, toca **Lista** o **Mapa** abajo para cambiar la vista. El dispositivo
-guarda tu elección para cada zona y para **Todas las zonas**. Una zona que no has cambiado se abre como mapa cuando tiene
-mesas colocadas en su plano y como lista cuando no tiene ninguna. Si no la has cambiado, **Todas las zonas** se abre como mapa
-cuando alguna de sus salas tiene mesas en su plano. Cuando el mapa muestre
+En una pantalla ancha, las tareas de la sala aparecen junto al mapa. En una pantalla estrecha,
+toca **Lista** o **Mapa** abajo. El dispositivo recuerda tu elección para cada sala. La primera
+vez verás el mapa si hay mesas en el plano. Si no las hay, verás la lista.
+Cuando el mapa muestre
 **Arrastra para ver más**, arrástralo para ver las demás.
 Toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
 otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) para fichar.

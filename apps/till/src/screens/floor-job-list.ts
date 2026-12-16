@@ -7,15 +7,13 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, elapsedAgo, fill, t } from "../i18n/t.js";
-import { latenessJob, readyText } from "../state/floor-look.js";
-import type { CounterReadyZone } from "../state/counter-ready.js";
+import { readyText } from "../state/floor-look.js";
 import {
   floorOrderAction,
   type FloorJobActions,
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
 import {
-  compareOtherJobs,
   showsNotSent,
   type FloorCollectionJob,
   type FloorOtherJob,
@@ -31,7 +29,6 @@ import {
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import { orderLabel } from "../widgets/order-label.js";
-import { namedOrderNumber } from "../widgets/order-number.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import {
   answeringWarning,
@@ -43,10 +40,7 @@ import {
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
   card: (table: TableState) => TemplateResult;
-  allZones: boolean;
   rooms?: readonly ZoneTab[];
-  counters: readonly CounterReadyZone[];
-  openCounter: (zoneId: string) => void;
   transfers: readonly DepartmentTransfer[];
   zoneId?: string;
   offline?: boolean;
@@ -276,38 +270,14 @@ export function floorStationList(
   </div>`;
 }
 
-function otherRows(jobs: Jobs, now: number, actions: ListActions) {
-  const other = [...jobs.other, ...jobs.counterJobs];
-  if (jobs.counterJobs.length > 0)
-    other.sort(
-      (a, b) =>
-        compareOtherJobs(a, b) ||
-        (a.kind === "forgotten" || a.kind === "overdue" ? a.since - b.since : 0),
-    );
+function otherRows({ other }: Jobs, actions: ListActions) {
   return other.length === 0
     ? nothing
     : html`<ul class="floor-job-rows">
         ${repeat(
           other,
-          (job) => ("table" in job ? job.key : `counter:${job.id}`),
+          (job) => job.key,
           (job) => {
-            if (!("table" in job)) {
-              const { text, time } = latenessJob(job.kind, job.since, now);
-              return html`<li class="floor-job" data-job=${job.kind}>
-                <button
-                  class="floor-job-open"
-                  type="button"
-                  @click=${() => actions.openCounter(job.zoneId)}
-                >
-                  ${jobTitle(text, time)}
-                  <span class="floor-job-detail"
-                    ><strong>${namedOrderNumber(job.orderNumber, job.label, job)}</strong> ·
-                    ${job.name}</span
-                  >
-                </button>
-                <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
-              </li>`;
-            }
             const { table, kind, name: label } = job;
             if (kind === "reserved" && table.nextReservation?.due) {
               return tableRow(
@@ -370,25 +340,9 @@ function warningAnswers(
 
 export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {
   const collect = actions.collect;
-  const collectedName = collect?.undoName;
-  const calm =
-    actions.allZones &&
-    jobs.stations.length === 0 &&
-    jobs.other.length === 0 &&
-    actions.counters.length === 0 &&
-    jobs.counterJobs.length === 0 &&
-    actions.transfers.length === 0 &&
-    collectedName === undefined;
   const seated = countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one");
   const free = countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one");
-  if (calm)
-    return html`<div class="floor-jobs" data-floor-job-list data-floor-calm>
-      <h2>${t("floor.job_nothing_to_do")}</h2>
-      <p>${seated}. ${free}.</p>
-    </div>`;
-  const stations = actions.allZones
-    ? [...jobs.stations].sort(([a], [b]) => a!.since - b!.since)
-    : jobs.stations;
+  const stations = jobs.stations;
   return html`<div class="floor-jobs" data-floor-job-list>
     ${undoCollection(collect, actions.offline)}
     ${
@@ -397,30 +351,9 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
         : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
             ${stationRows(stations, now, actions)}`
     }
-    ${
-      actions.counters.length === 0
-        ? nothing
-        : html`<h2 class="floor-job-section">${t("counter.floor_ready")}</h2>
-            <ul>
-              ${actions.counters.map(
-                ({ id, name, words }) =>
-                  html`<li class="floor-job" data-job="ready">
-                    <button
-                      class="floor-job-open"
-                      type="button"
-                      @click=${() => actions.openCounter(id)}
-                    >
-                      <span class="floor-job-title">${name}</span>
-                      <span class="floor-job-detail">${words}</span>
-                    </button>
-                    <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
-                  </li>`,
-              )}
-            </ul>`
-    }
-    ${(stations.length > 0 || actions.counters.length > 0) && (jobs.other.length > 0 || actions.transfers.length > 0 || jobs.counterJobs.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
-    ${otherRows(jobs, now, actions)} ${tableCount(jobs.calm, seated, actions.card)}
+    ${otherRows(jobs, actions)} ${tableCount(jobs.calm, seated, actions.card)}
     ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
@@ -508,22 +441,6 @@ function floorStationRow(station: StationReady, open?: (id: string) => void): Te
 export const floorJobListStyles = css`
   .screen[data-floor-footer]:has(> .floor-jobs) {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  }
-  .floor-jobs[data-floor-calm] {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    justify-content: center;
-    text-align: center;
-  }
-  [data-floor-calm] h2 {
-    margin: 0;
-    font-size: var(--wt-font-size-xl);
-  }
-  [data-floor-calm] p {
-    margin: var(--wt-space-3) var(--wt-space-4) 0;
-    color: var(--wt-color-text-muted);
-    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
   .floor-jobs ul,
   .transfer-jobs {

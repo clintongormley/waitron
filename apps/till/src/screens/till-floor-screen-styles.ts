@@ -47,17 +47,20 @@ export const tillFloorScreenStyles = css`
     inset-block-start: 0;
   }
 
-  /* On All zones' Map the notice takes its own room, clear of the Key. */
-  .offline-notice-anchor:has(+ .overview-stack) {
+  .offline-notice-anchor:has(+ [data-floor-overview]) {
     block-size: auto;
     margin-block-end: 0;
   }
 
-  .offline-notice-anchor:has(+ .overview-stack) > .first-read-notice {
+  .offline-notice-anchor:has(+ [data-floor-overview]) > .first-read-notice {
     position: relative;
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .screen > h1 {
+      display: none;
+    }
+
     .map-card:has(> .first-read-notice) {
       flex-direction: column;
     }
