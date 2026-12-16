@@ -775,9 +775,9 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "invoice_delivery.corrective_only": {
     en: "Find a bill or receipt cannot email this invoice.",
     es: "Buscar cuenta o ticket no puede enviar esta factura por correo.",
-    "ca-ES": "No es pot enviar la factura per correu electrònic des de Cerca un compte o tiquet.",
+    "ca-ES": "No es pot enviar la factura per correu electrònic des de «Cerca un compte o tiquet».",
     "ca-ES-valencia":
-      "No es pot enviar la factura per correu electrònic des de Busca un compte o tiquet.",
+      "No es pot enviar la factura per correu electrònic des de «Busca un compte o tiquet».",
     "gl-ES":
       "Non se pode enviar esta factura por correo electrónico desde «Busca unha conta ou tícket».",
   },
