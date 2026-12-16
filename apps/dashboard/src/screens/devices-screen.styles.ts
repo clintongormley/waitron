@@ -80,23 +80,6 @@ export const devicesScreenStyles = css`
     margin: 0 0 var(--wt-space-3);
     color: var(--wt-color-text-muted);
   }
-  .choices {
-    display: flex;
-    justify-content: center;
-    gap: var(--wt-space-4);
-  }
-  .choices > * {
-    flex: 0 1 calc(var(--wt-space-5) * 5);
-  }
-  .choices wt-placeholder {
-    block-size: calc(var(--wt-space-5) * 4);
-  }
-  .choices wt-button::part(button) {
-    min-height: calc(var(--wt-space-5) * 4);
-    padding-inline: var(--wt-space-2);
-    font-size: calc(var(--wt-font-size-xl) * 2);
-    font-variant-numeric: tabular-nums;
-  }
   .error[data-local-error] {
     contain: none;
     overflow-wrap: inherit;

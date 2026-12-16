@@ -2517,6 +2517,7 @@ export class PrintersScreen extends LitElement {
   #renderAgentModal(): TemplateResult | typeof nothing {
     if (!this.addingAgent) return nothing;
     return html`<wt-modal
+      class=${this.openRequest === null ? nothing : "pairing-underlay"}
       size="standard"
       height="medium"
       data-test="new-agent-modal"

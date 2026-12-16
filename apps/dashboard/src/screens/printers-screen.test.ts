@@ -2979,11 +2979,18 @@ describe("printers-screen", () => {
     q(el, "[data-test=join-review-j1]")!.click();
     await flush(el);
 
-    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
-    await flush(el);
     const choice = (number: string) =>
       q(el, `[data-choice="${number}"]`) as import("@waitron/ui").WtButton;
+    const boxes = () =>
+      CHOICES.map((number) => {
+        const { left, top, width, height } = choice(number).getBoundingClientRect();
+        return { left, top, width, height };
+      });
+    const before = boxes();
+    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+    await flush(el);
     expect(choice(REAL_NUMBER).loading).toBe(true);
+    expect(boxes()).toEqual(before);
     for (const other of CHOICES.filter((number) => number !== REAL_NUMBER)) {
       expect(choice(other).loading).toBe(false);
       expect(choice(other).disabled).toBe(true);
@@ -3582,7 +3589,7 @@ describe("printers-screen", () => {
       };
       const expectSame = (now: ReturnType<typeof measure>, then: ReturnType<typeof measure>) => {
         for (const side of ["width", "height", "promptTop"] as const)
-          expect(Math.abs(now[side] - then[side]), side).toBeLessThanOrEqual(2);
+          expect(Math.abs(now[side] - then[side]), side).toBeLessThanOrEqual(1);
       };
 
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -3629,11 +3636,18 @@ describe("printers-screen", () => {
       expectSame(shapes, numbers);
       expectSame(waiting, numbers);
       shapeBoxes.forEach((shape, index) => {
-        // A button is as wide as its own digits, and a 1 is narrower than a 0.
-        expect(Math.abs(shape.width - buttons[index]!.width)).toBeLessThanOrEqual(8);
-        expect(Math.abs(shape.height - buttons[index]!.height)).toBeLessThanOrEqual(2);
-        expect(Math.abs(shape.top - buttons[index]!.top)).toBeLessThanOrEqual(2);
+        for (const side of ["left", "top", "width", "height"] as const)
+          expect(Math.abs(shape[side] - buttons[index]![side]), side).toBeLessThanOrEqual(1);
       });
+      // devices-screen.test.ts pins Devices' numbers to the same sizes.
+      for (const button of buttons) {
+        expect(button.width).toBeCloseTo(width === 390 ? 108 : 120, 0);
+        expect(button.height).toBeCloseTo(96, 0);
+      }
+      const number = q(el, "[data-choice]")!.shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(number).fontSize).toBe("44px");
+      const body = q(el, "[data-test=join-dialog-label]")!.getBoundingClientRect();
+      expect(buttons[0]!.left - body.left).toBeCloseTo(body.right - buttons[2]!.right, 0);
     },
   );
 
@@ -3726,6 +3740,40 @@ describe("printers-screen", () => {
     const label = q(el, "[data-test=join-dialog-label]")!.getBoundingClientRect();
     expect(button("join-cancel").getBoundingClientRect().left).toBeCloseTo(label.left, 0);
   });
+
+  it.each<[string, (el: PrintersScreen) => unknown]>([
+    ["Cancel", (el) => userEvent.click(q(el, "[data-test=join-cancel]")!)],
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    ["a wrong number", (el) => userEvent.click(q(el, '[data-choice="12"]')!)],
+  ])(
+    "hides Add an agent behind the join window, and shows it again after %s",
+    async (_way, leave) => {
+      const api = stubApi({
+        acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue({ code: "device.join_mismatch" }),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
+      q(el, "[data-test=open-add-agent]")!.click();
+      await flush(el);
+      const behind = q(el, "[data-test=new-agent-modal]")!.shadowRoot!.querySelector("dialog")!;
+      const seen = () => ({
+        open: behind.open,
+        opacity: getComputedStyle(behind).opacity,
+        scrim: getComputedStyle(behind, "::backdrop").backgroundColor,
+      });
+      const alone = seen();
+      expect(alone).toMatchObject({ open: true, opacity: "1" });
+      expect(alone.scrim).not.toBe("rgba(0, 0, 0, 0)");
+
+      await userEvent.click(q(el, "[data-test=join-review-j1]")!);
+      await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
+      expect(seen()).toEqual({ open: true, opacity: "0", scrim: "rgba(0, 0, 0, 0)" });
+
+      await leave(el);
+      await vi.waitFor(() => expect(q(el, "[data-test=join-dialog]")).toBeNull());
+      await vi.waitFor(() => expect(seen()).toEqual(alone));
+    },
+  );
 
   it("closes only the join window on Escape and puts focus back on the request's Pair", async () => {
     const api = stubApi();

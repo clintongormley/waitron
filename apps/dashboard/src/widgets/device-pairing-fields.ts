@@ -13,11 +13,32 @@ import { leftToBrowser } from "../navigation.js";
 import { renderGroupError } from "./device-profile-switch-group.js";
 import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 
-/** The window a person taps a pairing number in. The screen sizes `.choices wt-placeholder` as its
- * own number buttons. */
+/** The window a person taps a pairing number in, its numbers and their loading shapes. The window
+ * behind it takes `pairing-underlay` while it is open. */
 export const pairNumberStyles = css`
   .pairing-dialog::part(dialog) {
     height: fit-content;
+  }
+  .pairing-underlay::part(dialog) {
+    opacity: 0;
+    --wt-dialog-scrim: transparent;
+  }
+  .choices {
+    display: flex;
+    justify-content: center;
+    gap: var(--wt-space-4);
+  }
+  .choices > * {
+    flex: 0 1 calc(var(--wt-space-5) * 5);
+  }
+  .choices wt-placeholder {
+    block-size: calc(var(--wt-space-5) * 4);
+  }
+  .choices wt-button::part(button) {
+    min-height: calc(var(--wt-space-5) * 4);
+    padding-inline: var(--wt-space-2);
+    font-size: calc(var(--wt-font-size-xl) * 2);
+    font-variant-numeric: tabular-nums;
   }
   /* The waiting notice takes the shapes' cell, so it adds no height. */
   .numbers-loading {
@@ -36,10 +57,6 @@ export const devicePairingStyles = [
   pairedHeadingStyles,
   pairNumberStyles,
   css`
-    .pairing-underlay::part(dialog) {
-      opacity: 0;
-      --wt-dialog-scrim: transparent;
-    }
     .pair-instructions {
       display: flex;
       flex-wrap: wrap;

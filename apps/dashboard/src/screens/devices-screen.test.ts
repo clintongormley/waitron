@@ -4931,6 +4931,11 @@ describe("add a device", () => {
         button.getBoundingClientRect(),
       );
       expect(buttons).toHaveLength(3);
+      // printers-screen.test.ts pins the print agent's numbers to the same sizes.
+      for (const button of buttons) {
+        expect(button.width).toBeCloseTo(width === 390 ? 108 : 120, 0);
+        expect(button.height).toBeCloseTo(96, 0);
+      }
       shapeBoxes.forEach((shape, index) => {
         for (const side of ["left", "top", "width", "height"] as const)
           expect(Math.abs(shape[side] - buttons[index]![side]), side).toBeLessThanOrEqual(1);
