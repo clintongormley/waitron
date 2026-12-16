@@ -1308,6 +1308,15 @@ describe("device-profiles-screen editor form", () => {
     expect(input.value).toBe("5");
   });
 
+  it("names the printer read when the rows loaded", async () => {
+    const api = stubApi({ listPrinters: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+    const el = await mount(api);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-stage=failed]")!.textContent).toContain(
+      t("equipment.printers_load_failed"),
+    );
+  });
+
   it("retries a failed Edit for the selected profile without reloading the list", async () => {
     const api = stubApi({
       getDeviceProfile: vi
@@ -1356,14 +1365,52 @@ describe("device-profiles-screen editor form", () => {
     expect(api.listDeviceProfiles).toHaveBeenCalledOnce();
   });
 
-  it("Edit shows the error banner and stays in list mode when getDeviceProfile fails", async () => {
+  it.each(["device_profile.not_found", "authorization.not_permitted"])(
+    "refuses Edit without a retry for %s",
+    async (code) => {
+      const el = await mount(stubApi({ getDeviceProfile: vi.fn().mockRejectedValue({ code }) }));
+      await profileAction(el, "edit-p1");
+      await flush(el);
+      expect(
+        el.shadowRoot!.querySelector("wt-data-table")?.querySelector("wt-banner")?.message,
+      ).toBe(codeMessage(code));
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    },
+  );
+
+  it("a list retry leaves an earlier Edit failure for its own retry", async () => {
+    const api = Object.assign(
+      stubApi({
+        getDeviceProfile: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockResolvedValue(profiles[0]),
+      }),
+      { liveData: new LiveData() },
+    );
+    const el = await mount(api);
+    await profileAction(el, "edit-p1");
+    await flush(el);
+    vi.mocked(api.listDeviceProfiles).mockRejectedValueOnce({ code: "connection.failed" });
+    api.liveData.refresh();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
+    await table.readError!.retry();
+    await flush(el);
+    expect(api.getDeviceProfile).toHaveBeenCalledOnce();
+    expect(el.shadowRoot!.querySelector("[data-stage=failed]")).not.toBeNull();
+  });
+
+  it("Edit shows the read notice and stays in list mode when getDeviceProfile fails", async () => {
     const api = stubApi({
       getDeviceProfile: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     const el = await mount(api);
     await profileAction(el, "edit-p1");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")!.textContent).toContain(
+      t("device_profiles.edit_load_failed"),
+    );
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
     expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeTruthy();
   });

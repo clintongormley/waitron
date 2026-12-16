@@ -182,6 +182,7 @@ export const galicianDevices = {
   "device_profiles.capability.run-the-pass": "Leva o pase",
   "device_profiles.capability.close-deferred": "Pecha contas como pagamentos aprazados",
   "device_profiles.load_failed": "Non se puideron cargar os perfís de dispositivo.",
+  "device_profiles.edit_load_failed": "Non se puido cargar o perfil de dispositivo.",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Que pantalla amosa",
   "device_profiles.kitchen_hint.station":

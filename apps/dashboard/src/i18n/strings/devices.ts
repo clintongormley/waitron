@@ -126,6 +126,7 @@ export const catalanDevices = {
   "device_profiles.kind.kds": "Pantalla de cuina",
   "device_profiles.empty": "Encara no hi ha cap perfil de dispositiu",
   "device_profiles.load_failed": "No s’han pogut carregar els perfils de dispositiu.",
+  "device_profiles.edit_load_failed": "No s’ha pogut carregar el perfil de dispositiu.",
   "device_profiles.duplicate": "Duplica",
   "device_profiles.copy_suffix": " (còpia)",
   "device_profiles.delete_title": "Vols eliminar {name}?",

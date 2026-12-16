@@ -1,4 +1,8 @@
-import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
+import {
+  invalidFieldsMessage,
+  isUnreachableReadError,
+  QueryController,
+} from "@waitron/dashboard-kit";
 import { compareLabels } from "@waitron/shared";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { dashboardQuery, type DashboardQueryName } from "../api/live-queries.js";
@@ -1454,7 +1458,10 @@ export class DeviceProfilesScreen extends LitElement {
     } catch (error) {
       if (opened === this.#opened) {
         this.#closeEditor();
-        this.failedEdit = { id, error };
+        const code = codeOf(error);
+        if (code === "device_profile.not_found" || code === "authorization.not_permitted")
+          this.#showError(code);
+        else this.failedEdit = { id, error };
       }
     }
   }
@@ -2122,13 +2129,27 @@ export class DeviceProfilesScreen extends LitElement {
 
   #renderList(): TemplateResult {
     const profilesFailure = this.#queries.failure("listDeviceProfiles");
+    const printers =
+      this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
     const related = profilesFailure
       ? undefined
-      : (this.failedEdit ?? this.#queries.anyFailure ?? this.#listScopeQueries.failure("names"));
+      : (printers ??
+        this.#queries.anyFailure ??
+        this.#listScopeQueries.failure("names") ??
+        this.failedEdit);
+    const subject = printers
+      ? "equipment.printers_load_failed"
+      : related === this.failedEdit
+        ? "device_profiles.edit_load_failed"
+        : "options.load_error";
     const retry = async () => {
+      const shown = profilesFailure ?? related;
       const edit = this.failedEdit;
+      const retryEdit =
+        shown === edit ||
+        (isUnreachableReadError(shown?.error) && isUnreachableReadError(edit?.error));
       await this.#load(true);
-      if (edit && this.failedEdit === edit) this.#editFromList(edit.id);
+      if (retryEdit && edit && this.failedEdit === edit) this.#editFromList(edit.id);
     };
     return html`
       <div class="list-heading">
@@ -2143,7 +2164,7 @@ export class DeviceProfilesScreen extends LitElement {
           >${t("device_profiles.create")}</wt-button
         >
       </div>
-      ${related ? dashboardReadNotice(related.error, retry, t("device_profiles.load_failed")) : nothing}
+      ${related ? dashboardReadNotice(related.error, retry, t(subject)) : nothing}
       ${renderDeviceProfilesTable({
         profiles: this.profiles,
         scopeChoices: this.listScopeChoices,
