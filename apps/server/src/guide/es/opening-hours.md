@@ -101,7 +101,7 @@ Abre **Color** para ver qué otros periodos del departamento usan cada color. Al
 
 Consulta el horario junto al nombre del periodo o debajo de él para ver la semana estándar de la temporada actual. Elige el enlace de una temporada o un día especial para consultar su horario. **Ahora** indica el periodo en curso en cada departamento.
 
-Si ves **No se pudieron cargar los periodos**, pulsa **Reintentar**.
+Si no se carga parte de la página, pulsa **Reintentar** una vez para volver a cargar los periodos, las temporadas y los días especiales y los planos de sala.
 
 La confirmación de **Eliminar** muestra las temporadas y los días especiales que usan el periodo. Para mantener ese horario, elige otro periodo. Se aplicarán sus cartas y sus últimos pedidos. Para cerrar en ese horario, elige la opción que nombra tu departamento, como **Cerrar Restaurante en ese horario**. El cierre también se aplica a los días especiales. Si la confirmación indica que el departamento cerrará todos los días del año al eliminar ese periodo, añade otro periodo antes para mantenerlo abierto.
 
