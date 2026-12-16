@@ -26,6 +26,11 @@ Each named group is a starting cut. Split oversized groups at complete topics, s
 | 8 · Guides (8) | Setup, box/backups, printers/kitchen, menu/content, service/hours, staff/data, fiscal, sales/purchases. The four screen/module helpers link 19 pages directly. The guide index links all 24. Stage `apps/server/src/guide/ca/`, with Valencian twins where needed. Reuse `guide-catalogue.ts`, `guide-pages.ts`, the build copy and `help-guide.ts`. Check staged IDs and anchor targets in `guide-content.test.ts` and `scripts/guide-links.test.ts`. | 6,000–7,500 + 70–140 |
 | 9 · Release (1) | After full owner-catalogue parity passes, add `ca-ES` and `ca-ES-valencia` to the shared list. Pin the Spanish venue default in `venue-locale.test.ts` and one mail test. Run `locales.test.ts`, `wt-language-chooser.test.ts`, app `locale-controller.test.ts` suites, `login-locale.test.ts`, `me-api.test.ts`, `till-api.bootstrap.test.ts` and `person-locale.test.ts`. Update the language backlog as work lands. | 20–100 + 90–170 |
 
+**16 December 2026, group 8.** The [Servers guide](2026-12-16-k-c125-4a-servers-guide.md)
+has separate Catalan and Valencian pages. Include Setup’s direct link to `servers#emergency`
+after a failed copy check when checking the release links. The watcher cleared both pages
+together on 16 December at 22:58. Recheck their wording when A1552 changes Servers.
+
 ## Release candidate
 
 - Complete setup through the owner write, dashboard sign-in/settings and a till sign-in/sale in both languages. Read a recovery refusal, a guide anchor, Station and Pass, an alert and sample mail/exports. Check exact Valencian after reload, stale replies, weighted/tied browser preferences, alias and `q=0`, dates/plurals, document `lang` and English/Spanish controls. Send Lane P pictures before landing the relevant PRs.

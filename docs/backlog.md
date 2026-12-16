@@ -835,7 +835,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The till’s My schedule and Department transfers wording is also staged in both languages.
   The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
   opens Setup’s handover screen. Its waiting messages are staged in both languages.
-  The link after a failed copy check still opens the English guide.
+  The Servers guide is staged in both languages. After a failed copy check, Setup still opens
+  the English guide.
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording.
   Check the shared restore clock window in both previews before enabling them.

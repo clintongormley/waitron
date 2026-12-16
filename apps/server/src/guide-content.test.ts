@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
 import { renderGuide, type RenderedGuide } from "./guide-markdown.js";
 
-type Language = (typeof GUIDE_LANGUAGES)[number];
+const checkedLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia"] as const;
+type Language = (typeof checkedLanguages)[number];
 type Page = (typeof GUIDE_PAGES)[number];
 
 const root = guideRoot();
@@ -149,7 +150,7 @@ describe("the user guides", () => {
     ]);
   });
 
-  it.each(GUIDE_LANGUAGES)("the servers guide in %s registers its sections", (lang) => {
+  it.each(checkedLanguages)("the servers guide in %s registers its sections", (lang) => {
     expect(GUIDE_PAGES).toContain("servers");
     const markdown = readGuide(root, lang, "servers");
     expect(markdown).toBeDefined();
@@ -235,7 +236,7 @@ describe("the user guides", () => {
   });
 
   it("every link names a guide page and a section that page has", () => {
-    for (const lang of GUIDE_LANGUAGES) {
+    for (const lang of checkedLanguages) {
       for (const page of GUIDE_PAGES) {
         const guide = rendered(lang, page);
         if (guide === undefined) continue;
@@ -253,16 +254,19 @@ describe("the user guides", () => {
     }
   });
 
-  it("a Spanish twin, where one exists, has the English page's sections in the same order", () => {
-    for (const page of GUIDE_PAGES) {
-      const twin = rendered("es", page);
-      if (twin === undefined) continue;
-      expect(
-        twin.sections.map(({ id }) => id),
-        page,
-      ).toEqual(english(page).sections.map(({ id }) => id));
-    }
-  });
+  it.each(["es", "ca", "ca-ES-valencia"] as const)(
+    "a %s twin keeps the English sections in order",
+    (lang) => {
+      for (const page of GUIDE_PAGES) {
+        const twin = rendered(lang, page);
+        if (twin === undefined) continue;
+        expect(
+          twin.sections.map(({ id }) => id),
+          page,
+        ).toEqual(english(page).sections.map(({ id }) => id));
+      }
+    },
+  );
 
   it("no other file sits in the guide folders", () => {
     for (const lang of GUIDE_LANGUAGES) {

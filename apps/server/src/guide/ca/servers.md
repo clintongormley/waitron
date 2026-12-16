@@ -1,0 +1,577 @@
+# Servidors
+
+Obre l’adreça del servidor per entrar al tauler. Per obrir el punt de venda, afegeix-hi `/app/`.
+Actualitza els marcadors del punt de venda i torna a crear la drecera de la pantalla d’inici des
+de l’adreça nova. El navegador registrat conserva la identificació del dispositiu.
+
+En un telèfon o una tauleta Android, pot ser que al principi no es trobi la pàgina. Quan Chrome et
+demani permís per accedir als dispositius de la xarxa local, dona-l’hi. Una VPN com la de Google
+pot impedir que s’obri `waitron.local`. Desactiva-la als dispositius que facis servir com a punt de venda.
+
+## Quan obres el servidor de reserva {#spare}
+
+Si veus **Aquest és el servidor de reserva del local**, obre el principal per accedir a les pantalles
+i les dades del restaurant. Tria **Obre el servidor principal** si hi surt. El de reserva no accepta
+vendes ni permet iniciar sessió al tauler.
+
+La pàgina també indica si el servidor de reserva rep resposta del principal. Si ha deixat de
+respondre, hi veuràs quant de temps fa i un enllaç a la [pàgina de canvi](servers.md#emergency).
+Si el de reserva no pot contactar amb el principal, comprova els cables de xarxa de tots dos.
+Sense aquesta connexió, el de reserva no podria prendre el relleu si fallés el principal.
+
+## Afegeix un servidor de reserva {#adding-a-spare}
+
+Si apagues un servidor de reserva ja incorporat, cada vegada que arrenqui el principal haurà
+d’esperar que un administrador [el deixi continuar sense el de reserva](servers.md#carry-on)
+o [retiri el de reserva](servers.md#remove-a-spare).
+
+Abans de començar, comprova dues coses al servidor principal.
+
+- Cal una clau de còpia de seguretat per al servidor de reserva. Si no en tens, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** de **Còpies de seguretat**.
+- Desactiva **Còpia contínua a la teva ubicació de la còpia de seguretat**. El local només envia els canvis a una destinació alhora i el servidor de reserva ocuparà aquest lloc. Si vols afegir-lo, tria **Desactiva** sota aquest títol. La ubicació de la còpia de seguretat deixarà de rebre els canvis. En aquesta versió no els podrà tornar a rebre mentre hi hagi el servidor de reserva.
+
+També et cal un dispositiu amb la sessió iniciada al servidor principal amb un compte que pugui
+obrir **Sistema → Servidors**.
+
+Connecta el servidor nou a la xarxa del local i encén-lo. No li cal internet.
+Com que `waitron.local` obre el principal, obre l’adreça que mostra la pantalla del nou després
+de **Fes servir l’adreça pròpia d’aquest servidor**. No cal instal·lar-ne el certificat.
+Accepta l’avís del navegador una vegada, tria **Uneix-te o recupera** a la primera pantalla
+i després **Afegeix un node rèplica**. Si tries **Continua amb la configuració**, la pantalla
+**Configura aquest servidor** t’avisa si detecta un altre servidor Waitron amb un restaurant
+a la xarxa. La primera opció, **Uneix-te com a servidor de reserva**, obre la mateixa pàgina.
+
+Escriu l’adreça del principal amb el nom, `https://waitron.local`, i tria **Uneix-te**.
+No s’accepta una adreça IP com `https://192.168.1.10`. El servidor nou mostra un codi de sis
+xifres i un enllaç a la pàgina Servidors del principal.
+
+Obre **Sistema → Servidors** al principal amb l’enllaç i tria **Comprova** al costat de la
+sol·licitud. Si els codis coincideixen, tria **Uneix-te** al nou i **Afegeix com a servidor de reserva**
+al principal, en qualsevol ordre. Si són diferents, tria **No**.
+
+Si el nou indica que la llista del principal és plena, obre **Sistema → Servidors** al principal
+i inicia sessió. En un servidor ja retirat, tria **Treu de la llista**. Si no n’hi ha cap,
+tria **Treu del local** en un que ja no facis servir i després **Treu de la llista**.
+Al nou, tria **Torna a començar** per obtenir un altre codi.
+
+Deixa oberta la pàgina d’incorporació. El servidor nou rep la primera còpia per la xarxa del local
+i es reinicia com a servidor de reserva. La pàgina et demana que n’imprimeixis el
+[codi QR](servers.md#switch-label) i l’enganxis al servidor.
+
+Si hi diu **El servidor principal ha retirat aquest servidor**, obre **Sistema → Servidors** al
+principal i inicia sessió. Si la fila encara diu **Retirat**, tria **Treu de la llista**.
+Al nou, tria **Torna a començar** i confirma-ho. Quan es reiniciï, obre la configuració inicial
+i demana un altre codi.
+
+A **Sistema → Servidors** del principal, busca les files **Servidor principal** i **Servidor de reserva**.
+A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantén tots dos encesos.
+Si la còpia porta més d’un minut de retard o continua apareixent **No se sap si la còpia està al dia**,
+comprova la connexió del servidor de reserva a la xarxa del restaurant. Si hi diu
+**S’està reconstruint la còpia**, deixa tots dos encesos mentre es restaura.
+
+Abans del canvi s’actualitza la còpia del servidor de reserva. Revisa la còpia que t’ofereix
+la pàgina de traspàs abans de fer el canvi. La campana i **Estat del servidor** t’avisen si
+s’endarrereix l’enviament o l’aplicació dels canvis o si fa dos minuts que no es pot contactar
+amb el servidor de reserva.
+
+Si després d’una interrupció veus **Restableix aquest servidor**, obre aquesta opció i busca
+l’adreça indicada a **Servidors** del principal. A la fila corresponent, fes servir **Treu del local**
+i **Treu de la llista** tal com indica la pàgina de restabliment.
+
+## Imprimeix un codi QR per a cada servidor {#switch-label}
+
+El servidor d’un restaurant nou mostra el codi QR a **Configuració completada** i el de reserva,
+a la seva pàgina. Tria **Imprimeix el codi QR** i enganxa’l al servidor corresponent.
+Per tornar-lo a imprimir, obre **Sistema → Servidors** al principal i, al menú de la fila,
+tria **Imprimeix el codi QR** i després **Imprimeix**. Si falla el principal, escaneja el codi
+del de reserva des de qualsevol punt de venda o telèfon de la xarxa del local per obrir la
+[pàgina de canvi](servers.md#emergency).
+
+## Retira un servidor de reserva {#remove-a-spare}
+
+Al principal, obre **Sistema → Servidors** i tria **Treu del local** al menú de la fila del servidor
+de reserva. Si ja s’ha incorporat, apaga’l primer i comprova que ningú no estigui restaurant el
+local des d’una còpia ni traslladant-lo a un altre servidor. Marca les dues declaracions.
+El principal ja no l’esperarà quan arrenqui. Ara pots desar la ubicació de la còpia de seguretat
+o afegir una altra reserva. Per reutilitzar el servidor retirat, restableix-lo des d’un terminal
+i afegeix-lo com a reserva nova. Si és el principal anterior, esborra’l des de la seva fila
+([més informació](servers.md#old-box-returns)).
+
+Si la llista no es torna a carregar després de **Treu del local** o **Treu de la llista**,
+tria **Torna-ho a provar** per veure-la actualitzada abans de fer cap altre canvi.
+
+## Restableix un servidor de demostració o de preparació {#reset-this-box}
+
+Obre **Servidors** a l’adreça pròpia del servidor. Al menú de la fila **Aquest servidor**,
+tria **Restableix aquest servidor**. Et cal el permís **Gestiona els servidors**.
+Si encara tens un servidor de reserva, [retira’l](servers.md#remove-a-spare).
+
+Si vols reutilitzar la configuració d’un servidor de preparació,
+[exporta-la](backups.md#configuration-export) abans i desa el fitxer on puguis accedir-hi després.
+El restabliment esborra les dades del local, les còpies locals i la connexió amb Waitron Cloud.
+
+Escriu la paraula indicada, tria **Restableix aquest servidor** i torna a iniciar sessió si t’ho
+demana. Es conserven el certificat i el correu de demostració capturat. Espera que s’obri la
+configuració inicial i tria com vols configurar el servidor.
+
+## Si falla el servidor principal, comença aquí {#emergency}
+
+Fes servir un servidor de reserva que ja s’hagi incorporat al local. Apaga el principal antic
+i deixa’l apagat. Dos servidors principals en marxa podrien cobrar i enviar registres a Hisenda
+per separat. El canvi és irreversible.
+
+Si la pantalla del punt de venda es torna vermella, deixa-la oberta. Quan el principal torni
+a respondre, podràs continuar amb la cistella. Si respon el de reserva, tria
+**Canvia al servidor de reserva**. Inicia-hi sessió amb el permís **Gestiona els servidors**
+per prendre el relleu. Quan fa prop de mig minut que el principal no respon, si tornes a carregar
+l’adreça habitual del local al punt de venda, al telèfon o al tauler, també arribes aquí.
+Pot passar durant una actualització si el principal triga més d’uns 20 segons a reiniciar-se.
+Si no volies fer el canvi, espera que torni i torna a carregar la pàgina.
+
+Des d’un altre dispositiu, obre l’adreça HTTPS del servidor de reserva acabada en
+`/handover/emergency`, com ara `https://spare.example/handover/emergency`, o escaneja’n el
+[codi QR](servers.md#switch-label).
+
+La pàgina comprova si el principal respon al dispositiu. Si veus **El servidor principal respon**,
+tria **Torna a Punt de venda** (**Torna enrere** si no hi venies del punt de venda) i continua.
+Si encara cal traslladar el local, obre **Encara necessito traslladar el local a aquest servidor**
+i segueix l’enllaç a Servidors del principal per [fer el traspàs](servers.md#hand-over).
+Si el principal està avariat, apaga’l i tria **Torna-ho a comprovar**.
+
+Si no respon, la pàgina explica què implica el canvi i, si el servidor de reserva ho sap,
+quant fa que no respon. Comprova l’alimentació i el cable de xarxa del principal. Si torna a
+funcionar, continua fent-lo servir. Fins que triïs **Passa a aquest servidor**, pots sortir sense
+canviar amb **Torna a Punt de venda** (**Torna enrere** si no hi venies del punt de venda).
+
+Tria **Inicia el canvi**, escriu l’adreça electrònica d’un administrador i tria **Continua**,
+o selecciona una clau d’accés desada al camp del correu. Si has escrit l’adreça, tria
+**Fes servir la clau d’accés** o escriu la contrasenya i el codi d’autenticació vigent,
+si en tens, i tria **Inicia sessió amb contrasenya**. Escriu-la amb cura. Si t’equivoques,
+el servidor de reserva es reinicia i actualitza la còpia abans que puguis tornar-ho a provar.
+
+A **S’està preparant el local**, el servidor de reserva aplica els canvis que ja ha rebut
+del principal i comprova la còpia. Deixa la pàgina oberta encara que es reiniciï.
+Si triga més d’un minut o no pot acabar, **Fes servir la còpia del servidor de reserva**
+t’ofereix la que ja tenia, normalment la del dia de la incorporació, sense cap canvi posterior.
+Un cop comprovada, llegeix **Última venda o comanda de la còpia** en el fus horari del local.
+Pot faltar tot el que hagis fet després. Tria **Avança**.
+
+Si la preparació automàtica falla, pots fer servir una còpia de seguretat xifrada.
+A **S’està preparant el local**, tria **Fes servir un fitxer de còpia de seguretat**.
+Connecta la memòria USB o el disc al servidor de reserva. Tria el fitxer a
+**Fitxer de còpia de seguretat** i prem **Fes servir aquesta còpia**. Si la clau del servidor
+no l’obre, la pàgina indica la data de la clau mestra necessària. Escriu-la o tria el paquet
+de recuperació corresponent i torna a prémer **Fes servir aquesta còpia**, o tria
+**Tria un altre fitxer**. Deixa la pàgina oberta durant el reinici. Revisa **Còpia de seguretat seleccionada**
+i l’última venda o comanda abans de triar **Avança**. La còpia ha de ser posterior a la
+incorporació del servidor de reserva al principal actual.
+
+Si no es pot copiar o obrir el fitxer pels límits de mida i espai lliure, allibera espai
+al servidor de reserva abans de tornar-lo a triar.
+
+A **Preparat per al canvi**, marca les tres declaracions i escriu el motiu. Tria
+**Passa a aquest servidor**. A **S’està passant a aquest servidor**, el servidor comprova l’hora
+i obre el local automàticament. Deixa la pàgina oberta durant el reinici. Només si no pot
+comprovar l’hora per internet veuràs **Comprova l’hora** amb l’hora del servidor i la del dispositiu.
+Si totes dues són correctes, tria **Confirma l’hora**. Si només ho és la del dispositiu, tria
+**L’hora del teu dispositiu és correcta**. Si tampoc ho és, corregeix-la i tria **Torna-ho a comprovar**.
+
+Només cal escriure la contrasenya i el codi una vegada. Si el codi caduca, introdueix el nou
+quan t’ho demani i repeteix el pas. Si fas servir una clau d’accés, te la demanarà quan triïs
+un pas que la necessiti, normalment una vegada. Només la tornarà a demanar si trigues 15 minuts
+a triar un pas. Si diu que cal comprovar la sessió amb clau d’accés, torna a triar el pas.
+Després de **Passa a aquest servidor**, tria **Torna-ho a provar** o fes servir la contrasenya.
+Es conserven el motiu i les declaracions.
+
+Si la còpia canvia abans del canvi, tornaràs a **S’està preparant el local**. Revisa l’última venda
+o comanda, tria **Avança** i torna a marcar les tres declaracions. Si la comprovació falla quan
+tries **Passa a aquest servidor**, tornaràs al mateix lloc. Tria **Torna-ho a provar** o
+**Fes servir un fitxer de còpia de seguretat**.
+
+Un cop triat **Passa a aquest servidor**, pots tornar a carregar la pàgina o obrir l’adreça en
+un altre dispositiu per reprendre el canvi. Inicia sessió i tria **Torna-ho a provar**.
+Un traspàs programat pendent té la seva pàgina de progrés. Si no es pot verificar que la còpia
+correspon al canvi desat, atura’t i conserva intactes les dades de tots dos servidors.
+
+Quan s’obri el local, **Aquest servidor ja gestiona el local** t’avisa que no restableixis el
+principal antic. Pot tenir dades que falten aquí. Quan el tornis a encendre, enviarà els registres
+de facturació i les hores treballades al nou i deixarà de gestionar el local. Després, al tauler
+del nou, obre Servidors i tria [**Esborra i treu del local**](servers.md#old-box-returns) a la fila
+de l’antic. Abans de cobrar un compte obert a la còpia, el punt de venda pregunta
+[**La taula ja ha pagat?**](table-service.md#copied-bill).
+
+Si tens allotjament d’emergència, la pantalla vermella també ofereix **Inicia el local al núvol**,
+fins i tot sense servidor de reserva. Ho veuen tot el personal i qui encara no ha iniciat sessió.
+[Comprova què et cal](servers.md#cloud-emergency) abans d’obrir-lo.
+
+## Conserva les dades del servidor avariat {#old-box-returns}
+
+Quan arrenqui el nou principal, treballa-hi i conserva l’antic amb les dades. Es poden recuperar
+els registres de facturació amb la informació dels pagaments i les hores treballades. No es
+repeteixen comandes, moviments d’estoc, impressions ni obertures de calaix. No esborris l’antic
+mentre en necessitis les dades.
+
+Encén l’antic i deixa’l connectat. Retorna automàticament els registres de facturació i les
+hores treballades. També envia els registres d’altres principals anteriors que falten al nou.
+Fins que hi arribin els seus, a **Sistema → Servidors** del nou hi diu **S’està esperant que el servidor principal anterior retorni els seus registres de facturació i les hores treballades**.
+Mentrestant no pots tornar a traspassar el local ni retirar l’antic. Si a la pàgina de l’antic
+encara hi diu que envia dades quan el nou ja no espera, deixa’l encès.
+
+Si vas afegir algú a l’antic després de la còpia, en recuperaràs el compte desactivat, amb les
+hores però sense adreça electrònica. A **Edita…**, afegeix-hi el nom, els cognoms i l’adreça.
+[Reactiva el compte](staff.md#account-access) sense crear-ne un altre. Si ja n’has creat un altre,
+deixa desactivat el recuperat. Waitron no permet reactivar-lo si un altre compte té el mateix nom.
+L’exportació de la jornada mostra les hores dels dos comptes amb aquest nom.
+
+Si algú va fitxar l’entrada o la sortida als dos servidors durant el canvi, revisa les hores
+d’aquell dia i [corregeix-les](staff.md#hours).
+
+Si l’antic no tornarà mai amb les dades, tria **No tornarà** al menú de la fila.
+
+Mentre esperes els registres i les hores, o després de triar **No tornarà**, també pots triar
+**Esborra i treu del local**. El diàleg t’avisa que encara no ha tornat tot. Abans d’esborrar-se,
+l’antic fa un últim intent d’enviament. Després aparta les bases de dades i deixa de fer-les
+servir, però les conserva. Abans de confirmar, marca que has descarregat les dades o que acceptes
+aquest resultat. També pots fer servir **Descarrega les dades del servidor principal anterior**
+al peu del diàleg.
+
+Quan ja hagin tornat els registres i les hores, **Esborra i treu del local** no demana marcar
+cap casella. El diàleg t’avisa que a l’antic hi pot haver dades que falten al nou i mostra
+l’adreça si consta a la fila. Obre-la i [descarrega les dades](servers.md#handed-over) abans
+de confirmar. Quan comenci l’esborrament ja no podràs descarregar-les. També pots triar
+**Descarrega les dades del servidor principal anterior** perquè el nou les obtingui de l’antic.
+Si no hi pot contactar, fes servir la pàgina de l’antic. Si hi veus **ATENCIÓ**, els registres
+recuperats només són al nou fins que facis una còpia de seguretat.
+
+Quan confirmis, la fila indicarà que has demanat l’esborrament. Quan l’antic estigui encès i
+pugui contactar amb el nou, s’esborrarà, desapareixerà de la llista i tornarà a la primera pantalla
+de configuració. Des d’allà, [torna’l a afegir com a reserva](servers.md#adding-a-spare).
+Compara el codi amb el del principal. Si ja l’has esborrat a mà, tria **Treu del local**.
+Si substitueixes el principal abans que s’esborri l’antic, l’ordre no hi arribarà. Tria
+**Treu del local** al nou principal i esborra l’antic des d’un terminal.
+
+Per retirar l’antic sense esborrar-lo, tria **Treu del local** al menú de la fila.
+Si encara no ha retornat els registres i les hores, marca que ja l’has esborrat o que no
+el tornaràs a encendre. Si torna, esborra’l des d’un terminal. No hi triïs mai
+**Continua com a servidor principal**.
+
+## Traspassa el local a un servidor de reserva {#hand-over}
+
+Fes-ho només amb un servidor de reserva que ja s’hagi incorporat al local.
+
+Al principal, obre **Sistema → Servidors** i tria **Traspassa el local** al menú de la fila
+del servidor de reserva. Llegeix l’explicació. Tria **Atura** per continuar aquí o
+**Traspassa el local** per aturar les vendes aquí i transferir l’última còpia.
+Si t’ho demana, [confirma l’inici de sessió](staff.md#account-access). Una confirmació recent
+encara serveix. Si vas fer servir un codi de recuperació, et cal el codi d’autenticació vigent.
+Per iniciar sessió al servidor de reserva necessites un compte amb contrasenya, la contrasenya
+i el codi d’autenticació vigent si en tens. Una clau d’accés no serveix per a aquest pas.
+
+Si falta espai al servidor de reserva, tria **Atura**, allibera-hi espai i torna a fer el
+traspàs. El principal continua venent. Si falta una clau de xifratge o és diferent, tria
+**Atura** i torna a incorporar el servidor de reserva abans del traspàs.
+
+Abans d’aturar les vendes, el principal comprova les dades del local. Si rebutja el traspàs,
+tria **Atura** i continua venent aquí. Conserva el servidor i les dades. Pots tornar-ho a provar
+més tard. Si el rebutja de nou, mantén el local aquí. Si és urgent, segueix el
+[procediment d’emergència](servers.md#emergency) amb una còpia de seguretat que funcioni.
+
+Mantén tots dos connectats. La pàgina de traspàs s’obre al servidor de reserva i mostra el progrés.
+Quan la còpia estigui a punt, introdueix les dades del mateix administrador i tria
+**Continua a la comprovació de l’hora**. Marca que les dades són correctes i tria **Avança**.
+La pàgina compara els rellotges, crea automàticament les sèries de facturació noves, encara
+que hagi d’esperar, i indica per a què serveix cadascuna.
+
+Si el servidor de reserva no pot comprovar l’hora per internet, primer veuràs la seva hora i la
+del dispositiu en el fus horari del local. Comprova-les i tria **Confirma l’hora**.
+Si són diferents, la pàgina et pregunta quina és correcta. **Aquest dispositiu** posa el servidor
+de reserva a l’hora del dispositiu i el traspàs continua. Si tries **El servidor** o indiques
+que totes dues són incorrectes, corregeix l’hora del dispositiu i torna a connectar-t’hi.
+Tria **Continua** per obrir el local al servidor de reserva.
+
+El codi d’autenticació dura menys d’un minut. Si caduca abans que la pàgina el faci servir,
+et demanarà que revisis la contrasenya i el codi. Escriu el codi nou i tria **Torna-ho a provar**.
+Abans de triar **Avança**, pots editar les dades per tornar a l’inici de sessió.
+Si el servidor s’està reiniciant, deixa la pàgina oberta fins que vegis **Continua en aquest servidor**.
+La còpia transferida conserva els pagaments ja registrats.
+
+Si es perd una resposta a Servidors, deixa el diàleg obert i tria **Consulta el progrés del traspàs**.
+Al de reserva pots tornar a carregar la pàgina de traspàs per veure el progrés. No iniciïs cap
+altre traspàs. El missatge d’espera descriu l’últim intent. Deixa els dos servidors connectats
+mentre ho tornen a provar. Si la comprovació de la còpia continua fallant, consulta
+[com passar a un servidor de reserva](servers.md#emergency).
+
+## Després del traspàs {#after-hand-over}
+
+Fes servir l’adreça del nou servidor. Si la pàgina de l’antic ofereix **Progrés**, segueix
+l’enllaç per reprendre el traspàs al de reserva. Mantén l’antic encès, connectat i amb les dades.
+Retorna automàticament els registres de facturació i les hores treballades. Fins que arribin
+al nou no pots tornar a traspassar el local ([més informació](servers.md#old-box-returns)).
+
+Deixa oberta la pantalla del punt de venda. Es connectarà al principal quan accepti vendes.
+
+## Quan un servidor ja no gestiona el local {#handed-over}
+
+Si en obrir l’adreça del servidor, el punt de venda o el tauler veus que aquest servidor ja no
+gestiona el local, ja no accepta vendes ni envia registres a Hisenda. Si apareix l’enllaç per
+obrir el tauler del nou principal, segueix-lo.
+
+Si cal que facis alguna cosa, la pàgina t’ho indica. Si hi ha un [traspàs](servers.md#hand-over)
+pendent, tria **Progrés** quan aparegui per acabar-lo al servidor de reserva.
+
+Deixa el servidor encès mentre retorna els registres de facturació i les hores treballades al
+principal. El principal continua enviant registres a Hisenda.
+
+Abans que el principal esborri aquest servidor, descarrega’n les dades. A l’apartat de descàrrega,
+escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
+que fossin vigents quan aquest servidor gestionava el local. Afegeix el codi d’autenticació si el
+compte en fa servir i tria **Descarrega**. També pots iniciar sessió amb una clau d’accés que
+el compte ja tingués llavors. El fitxer es descarrega de seguida. Aquí no pots entrar amb Google.
+
+La pestanya de factures mostra els registres de facturació. La primera línia indica si hi són
+tots o només els que faltaven al principal. Després d’un [canvi d’emergència](servers.md#emergency)
+també hi trobaràs les comandes, els pagaments i l’efectiu, les hores treballades i l’activitat.
+La primera línia de cada pestanya indica què inclou. Normalment comença poc abans de l’última
+venda o comanda de la còpia amb què va arrencar el nou principal.
+
+Quan algú tria **Esborra i treu del local** al principal, aquest servidor s’esborra.
+La pàgina t’ho indica i aviat torna a la configuració inicial per
+[incorporar-se de nou com a reserva](servers.md#adding-a-spare). L’esborrament elimina les dades
+del local, incloses les línies de venda i les còpies locals, que no es retornen. Conserva-les
+si et calen. Si es va demanar l’esborrament abans de completar el retorn o al principal li falten
+registres o hores d’aquest servidor, aquest aparta les bases de dades i les conserva.
+
+Si un registre de facturació entra en conflicte amb un del principal i atura el retorn,
+continua amb el principal i conserva les dades de l’antic si et calen. El retorn queda sense
+confirmar. Després de descarregar les dades encara pots triar **Esborra i treu del local**
+al principal. L’antic apartarà les bases de dades, inclosos els registres que no ha pogut retornar.
+
+Si la pàgina diu que el principal no ha pogut desar algunes hores treballades, els registres
+de facturació ja hi han arribat. Descarrega les dades abans que ningú triï **Esborra i treu del local**.
+Després d’un canvi d’emergència, la pestanya d’hores treballades inclou les hores d’aquest
+servidor a partir del moment indicat a la primera línia, si hi consta. Reiniciar-lo no ho resol.
+Quan s’esborri, apartarà les bases de dades i també hi conservarà les hores anteriors.
+
+Si hi ha altres diferències, mantén tots dos servidors en marxa amb les dades intactes.
+L’API interna només permet acceptar certes diferències de pagament. Un administrador pot
+consultar-les amb GET `/management-api/return-clashes` al principal i acceptar-ne una amb
+POST `/management-api/return-clashes/:clashId/accept`, amb `actionKey` i `reason`.
+Encara no hi ha cap pantalla per fer-ho. Apaga i encén el servidor aturat per tornar-ho a provar.
+L’acceptació només val per al grup exacte que has acceptat. Cada lot nou amb conflictes
+requereix una altra acceptació.
+
+Si hi ha una diferència d’hora, comprova els dos rellotges i deixa tots dos servidors en marxa
+mentre es torna a intentar el retorn. No esborris l’antic.
+
+La pàgina surt en castellà si és la llengua preferida del navegador i en anglès en els altres casos.
+
+## Comprova els intervals del traspàs {#reconciliation}
+
+Després d’un canvi d’emergència, obre **Intervals del traspàs** a **Sistema** per revisar el període
+del qual pot faltar activitat. Et cal permís per veure informes. Hi trobaràs el principal anterior
+i el nou, l’hora de l’última venda o comanda de la còpia, les hores de declaració i activació
+i el motiu del canvi. Totes les hores són les del local. Si l’hora és desconeguda, la còpia
+no contenia cap venda ni comanda amb data. Encara hi poden faltar diners.
+
+Els informes de vendes, arqueig, categories i IVA mostren un avís de traspàs amb un enllaç
+a la llista. Revisa les dates abans de decidir si les xifres cobreixen el període que necessites.
+Actualitza l’estat del traspàs per tornar-ho a comprovar. L’avís es manté després de rebre l’inventari.
+
+Actualitza els intervals per comprovar la recepció de l’inventari. Si està confirmada, el nou
+servidor ha comptabilitzat tots els lots anunciats per l’antic. Això no confirma l’activitat
+ni els imports que falten, ni reconstrueix els arquejos. Si falta la confirmació, cal completar
+el retorn. Si l’antic ha deixat d’enviar dades, reinicia’l mentre encara té l’accés restringit
+perquè les torni a enviar. Si diu que el principal no ha pogut desar algunes hores, reiniciar-lo
+no serveix. [Descarrega’n les dades](servers.md#handed-over).
+
+Sota els intervals, **Factures retornades** mostra cada factura rebuda amb el servidor d’origen,
+la instal·lació que la va generar, la data d’emissió original i els imports registrats.
+Al costat del codi de tipus hi ha la descripció. Les rectificacions i les factures anul·lades
+apareixen per separat. **No consta** indica que falta l’import al registre. Cerca les factures,
+ordena-les per **Primera recepció** i fes servir els botons de pàgina per veure’n més.
+**Actualitza les factures** torna a la primera pàgina.
+
+El seguiment comença amb aquesta funció. No s’hi afegeixen les factures que ja eren a la còpia.
+Una llista buida no descarta retorns anteriors. Per trobar un compte facturat als dos servidors,
+consulta els comptes anteriors al canvi o la restauració, més avall.
+
+Hi veuràs com ha acabat cada compte que estava obert o imprès a la còpia inicial.
+Si encara falta la resposta a [**La taula ja ha pagat?**](table-service.md#copied-bill),
+respon al punt de venda des de la taula. Si hi ha dues factures, l’antic va cobrar el compte
+i el nou també en va emetre una factura. Si el nou també el va cobrar, els clients han pagat
+dues vegades. [Retorna el pagament del nou](table-service.md#give-money-back).
+Si pots exportar informes, descarrega el full de càlcul amb la mateixa llista per a la gestoria.
+
+L’avís dels informes també indica si hi ha factures retornades registrades, independentment
+de les dates triades. Segueix **Comprova els intervals del traspàs** i, a sota, revisa les dates
+d’emissió originals a **Factures retornades**. Fes servir les xifres de cada informe sense
+sumar-hi els imports de la llista.
+
+## Quan un servidor n’espera un altre {#waiting}
+
+Si en arrencar un servidor no pot contactar amb l’altre servidor del local, espera perquè
+l’altre podria haver pres el relleu. El títol de la pàgina indica quin servidor espera i en
+mostra l’adreça. Mentrestant no accepta vendes ni envia registres a Hisenda. Ho torna a intentar
+cada 15 segons. Quan l’altre respon, arrenca normalment o t’avisa que l’altre ha pres el relleu.
+
+## Mentre espera la ubicació de la còpia de seguretat {#waiting-for-bucket}
+
+Després d’un tall de llum o d’una avaria, el principal pot quedar a l’espera de la ubicació
+de la còpia de seguretat. Dona-li fins a un minut per comprovar si un altre servidor l’ha substituït.
+Si la ubicació no respon o no es pot verificar la còpia trobada, encara que sigui més recent,
+al cap d’un minut arrenca i envia un correu als responsables. Si ja has traslladat el servei,
+fes servir el substitut i deixa aquest apagat.
+
+## Continua com a servidor principal {#carry-on}
+
+Si saps que l’altre servidor està apagat, pots continuar sense ell. Obre l’adreça `https://`
+d’aquest servidor. A **Continua com a servidor principal**, inicia sessió com a administrador
+i marca les dues declaracions. El servidor gestionarà el local fins al pròxim reinici, quan
+tornarà a consultar l’altre. Si l’altre és una reserva que ja no et cal, quan el principal
+estigui en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi cada vegada.
+
+Si l’altre respon abans, preval la resposta. Si aquest servidor ja ha traspassat el local,
+no pot continuar. La pàgina t’ho indica en lloc de mostrar el formulari.
+
+Sota el formulari també pots descarregar les dades igual que en
+[un servidor que ja no gestiona el local](servers.md#handed-over).
+
+Si la còpia confirma que un altre servidor ha pres el relleu, aquest no et deixa continuar.
+Obre l’altre amb l’enllaç. Si la confirmació arriba després de continuar, aquest deixa
+d’acceptar vendes. Fes servir el principal nou. Els servidors antics poden compartir adreça.
+Comprova quin has obert.
+
+Mantén el servidor encès amb les dades mentre retorna els registres. Encara pots restablir-lo
+des d’un terminal, però això esborra les dades del local encara que el retorn s’hagi aturat
+o no hagi acabat.
+
+Quan un servidor passi a ser el principal, obre **Còpies de seguretat** i comprova que totes
+les carpetes de còpies siguin en aquest servidor.
+
+## Connecta un servidor de prova durant la configuració {#setup-cloud-sign-in}
+
+En un servidor de prova preparat per iniciar sessió a Cloud, introdueix primer les dades de
+l’administrador a **Prepara** o, en una prova de desenvolupament, quan comencis de zero amb
+**Inicia un restaurant nou**. Tria **Inicia sessió a Waitron Cloud** i entra al compte o crea’n un.
+La configuració continua al formulari del local a la mateixa pestanya. Waitron registra el local
+quan el deses i es reinicia el servidor. Comprova la connexió a **Sistema → Serveis al núvol**.
+
+Si el compte de prova de Cloud té una sola empresa espanyola sense NIF ni locals, escriu el nom
+a **Nom del local** o el carrer i el número a la primera línia de l’adreça. Tria un suggeriment,
+comprova l’adreça i completa els camps que falten. Si el domicili fiscal és diferent, desmarca
+l’opció que indica que coincideix amb l’adreça del local i escriu també a la primera línia del
+domicili fiscal. Waitron pot enviar a Google Maps el que escriguis en aquests camps per obtenir
+suggeriments. També pots introduir les adreces a mà.
+
+A **Prepara**, [tria Cloud per al correu del personal](email.md#cloud-staff-email) per deixar
+en blanc el servidor de correu. Si tries **Omet** abans d’obrir Cloud o importes una configuració,
+escriu les adreces a mà, indica el servidor de correu i connecta’t més tard des de **Serveis al núvol**.
+
+Si la sessió caduca o la tanques abans de registrar el local, acaba de desar-lo.
+A **Sistema → Serveis al núvol**, tria **Inicia sessió a Waitron Cloud** i fes servir el mateix
+compte per acabar el registre. Si Cloud encara rebutja la connexió, demana ajuda a qui gestiona
+la prova pilot.
+
+## Activa o desactiva l’accés remot del personal {#remote-access}
+
+En un servidor de prova configurat per iniciar sessió a Cloud, obre **Sistema → Serveis al núvol**
+i tria **Inicia sessió a Waitron Cloud**. Entra al compte de Cloud que ja tens. La mateixa pestanya
+torna al servidor per connectar el local. Deixa-la oberta. Si la connexió s’interromp, torna a
+triar **Inicia sessió a Waitron Cloud** a la mateixa pestanya. Si l’has tancada i Waitron indica
+que la sol·licitud anterior encara és activa, espera que caduqui abans de tornar-ho a provar.
+
+Si Waitron et demana revisar les dades de connexió, obre la configuració del local. Comprova el
+nom i l’adreça desats a **Local** i les dades fiscals a **Empresa**. Torna-ho a provar.
+
+Vincula el servidor de prova amb Waitron Cloud i inicia la prova gratuïta del local a
+**Facturació** per obrir l’adreça assignada al personal. **Serveis al núvol** indica quan cal
+la prova per accedir-hi a distància. Un cop iniciada, tria **Actualitza l’estat** per comprovar
+la connexió.
+
+Per activar l’accés remot cal [confirmar l’inici de sessió](staff.md#account-access).
+Per desactivar-lo no cal tornar-lo a confirmar.
+
+Si restaures una còpia anterior a la connexió amb Cloud, obre **Serveis al núvol** a **Sistema**
+i torna a triar **Connecta’t a Cloud**.
+
+Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
+indica que l’accés ha acabat. Quan aparegui **Torna a connectar** al principal, aquesta opció
+afegirà el local a Waitron Cloud com a local nou.
+
+Si ha caducat la demostració de Cloud, encara pots fer servir la demostració al servidor.
+
+Si Cloud diu que un altre servidor ha pres el relleu i aquest no ho ha pogut confirmar,
+comprova quin gestiona el local abans de tornar a connectar-t’hi.
+
+Per impedir que el personal entri al tauler des de fora del local, obre **Serveis al núvol**
+a **Sistema** del principal i tria **Desactiva l’accés remot**. Si fas servir l’adreça del
+personal, confirma **Desactiva l’accés remot** per desconnectar-te també o tria **Atura**
+per mantenir l’accés. Tingues a mà l’adreça local del servidor. Es mantenen la vinculació
+i els altres serveis de Cloud. Si comparteixes menús públics, mantén l’accés remot activat.
+Tria **Activa l’accés remot** perquè el servidor es pugui tornar a connectar.
+
+L’estat al costat del botó indica la tria desada. Obre l’adreça del personal per comprovar la
+connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i prem
+**Actualitza l’estat** per tornar a provar la connexió. **Atura l’accés a Cloud** atura tots
+els serveis de Cloud.
+
+## Envia informes d’errors automàticament {#error-reports}
+
+Durant la configuració, a la pantalla de revisió i preparació, o a **Sistema → Serveis al núvol**,
+tria **Activa els informes d’errors** per ajudar Waitron a detectar errors d’una versió.
+La tria només afecta aquest servidor. En un servidor nou o de substitució, l’enviament comença
+desactivat. Les dues pàgines mostren un exemple al costat de l’opció o indiquen que la versió
+no en té cap. La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
+línies del registre.
+
+Quan el servidor està connectat a Waitron Cloud, envia els codis d’error, l’origen, la versió
+de Waitron, les hores i el nombre d’incidències amb el registre de Cloud del servidor.
+Si una incidència oberta es repeteix, només compta una vegada. El servidor conserva els informes
+mentre no pot contactar amb Cloud. **Desactiva els informes d’errors** descarta els pendents.
+
+## Aprova la recuperació del compte del propietari a Cloud {#cloud-owner-recovery}
+
+Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obre
+**Sistema → Serveis al núvol** al principal vinculat i tria **Carrega les sol·licituds de recuperació**.
+Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, tria
+**Inicia sessió com a administrador**.
+
+Comprova el correu, el compte, l’organització i l’identificador del local. Amb
+**Aprova la recuperació** pots acabar a la mateixa pàgina de Cloud i tornar a configurar
+l’inici de sessió. **Rebutja la recuperació** tanca definitivament la sol·licitud.
+**Cancel·la** no envia cap decisió. Quan consti l’aprovació, torna a la mateixa pàgina
+de recuperació de Cloud per acabar.
+
+## Comprova l’inici d’emergència a Cloud {#cloud-emergency}
+
+Al principal, obre **Sistema → Serveis al núvol** i busca la targeta d’inici d’emergència a Cloud.
+Indica si Cloud confirma que està disponible, l’adreça del local a Cloud i quan es van comprovar
+les dades per última vegada.
+
+Si l’inici d’emergència està desactivat, el pla Connected està inactiu o falta un mètode de
+pagament, obre el compte de Cloud per resoldre-ho. Si Cloud encara no pot obrir el local,
+l’allotjament no està disponible per a aquest local. La targeta identifica les dades anteriors.
+El preu diari és orientatiu i no inclou l’IVA.
+
+Si pots gestionar el servidor, també hi veuràs qui té autorització i qui encara ha de configurar
+l’autenticació de dos factors al perfil. La targeta no obre el local.
+
+Si el principal deixa de respondre, mantén obert el punt de venda. A la pantalla vermella,
+tria **Inicia el local al núvol** per veure el codi QR de l’adreça de Cloud. Escaneja’l amb
+el telèfon o tria **Obre aquí** per sortir del punt de venda i obrir l’adreça al navegador.
+**Tanca** torna al punt de venda.
+
+Tingues a mà la clau mestra del paquet de recuperació, la contrasenya de Waitron i un codi
+d’autenticació o de recuperació. Les claus d’accés no hi funcionen. L’opció només apareix
+quan Cloud ofereix allotjament d’emergència al local.
+
+Quan estigui disponible, a la primera pàgina del paquet de recuperació també hi trobaràs el codi QR
+amb l’adreça de Cloud a sota. Guarda el paquet sota clau fora del servidor. Si **Còpies de seguretat**
+diu que el paquet no té el codi QR de Waitron Cloud, [imprimeix-ne un de nou](backups.md#recovery-pack)
+abans que et calgui. A la targeta de Cloud, **Imprimeix el paquet de recuperació** obre **Còpies de seguretat**.
+
+A la còpia bloquejada, inicia sessió amb el correu de Waitron, la contrasenya i el codi
+d’autenticació o tria **Fes servir un codi de recuperació**. Comprova el nom, l’hora en què
+es va aturar la còpia i quan Cloud va tenir l’última notícia del servidor antic.
+Si no es pot consultar l’estat de Cloud, tria **Torna-ho a comprovar**. Aquesta pàgina encara
+no permet fer la declaració ni obrir el local.
