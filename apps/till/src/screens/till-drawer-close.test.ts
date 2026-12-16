@@ -13,8 +13,19 @@ import {
   openTillMore,
   pageAt,
   resetPage,
+  tokenColour,
+  tokenLength,
 } from "../widgets/test-helpers.js";
 import "../till-app.js";
+import {
+  WIDE_FONT,
+  amountScreen,
+  expectAmountInView,
+  expectBigCentredAmount,
+  expectOneKeypadColumn,
+  expectRoomUnderKeys,
+  shownAmount,
+} from "../../test/amount-screen.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { galicianHoursAndDrawer } from "../i18n/strings/hours-and-drawer.js";
 import type { TillDrawerClose } from "./till-drawer-close.js";
@@ -803,56 +814,6 @@ it("keeps the For the bank row while the amount left is refused, with a dash in 
   expect(words(el)).toMatch(/For the bank\s*–/);
 });
 
-it("at 1024 × 768 keeps the amount left, the last close's line and the keypad in one centred column", async () => {
-  setLocale("en-GB");
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1024, 768);
-  try {
-    const requests = api();
-    requests.readDrawerClose.mockResolvedValue(pending);
-    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
-      api: requests,
-      printerId: "bar",
-    });
-    await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
-    const root = el.shadowRoot!;
-    const field = root.querySelector('wt-price-input[name="amountLeft"]')!.getBoundingClientRect();
-    const hint = root.querySelector(".left-hint")!.getBoundingClientRect();
-    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.width).toBeGreaterThan(0);
-    expect(Math.abs(field.left - pad.left)).toBeLessThan(1);
-    expect(Math.abs(field.width - pad.width)).toBeLessThan(1);
-    expect(Math.abs(hint.left - pad.left)).toBeLessThan(1);
-    expect(hint.right).toBeLessThanOrEqual(pad.right + 0.5);
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
-
-it("at 1024 × 768 keeps the blind count's amount no wider than the keypad and centred over it", async () => {
-  setLocale("en-GB");
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1024, 768);
-  try {
-    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
-      api: api(),
-      printerId: "bar",
-      printerName: "Bar",
-    });
-    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    const root = el.shadowRoot!;
-    const field = root.querySelector('wt-price-input[name="counted"]')!.getBoundingClientRect();
-    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.width).toBeGreaterThan(0);
-    expect(field.width).toBeLessThanOrEqual(pad.width + 1);
-    expect(Math.abs(field.left + field.width / 2 - (pad.left + pad.width / 2))).toBeLessThanOrEqual(
-      1,
-    );
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
-
 it.each([
   [390, 844],
   [1024, 768],
@@ -870,28 +831,8 @@ it.each([
       });
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("412.30");
-      const root = el.shadowRoot!;
-      const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-        'wt-price-input[name="counted"]',
-      )!;
-      await field.updateComplete;
-      expect(field.hasAttribute("data-centered-amount")).toBe(true);
-      const typed = field.shadowRoot!.querySelector('[part~="amount"]')!;
-      expect(parseFloat(getComputedStyle(typed).fontSize)).toBeGreaterThanOrEqual(40);
-      const label = root.querySelector("[data-amount-entry-label]")!;
-      expect(label.textContent).toBe("Count all the cash in the drawer");
-      const labelBox = label.getBoundingClientRect();
-      const fieldBox = field.getBoundingClientRect();
-      const hint = root.querySelector("#count-note")!.getBoundingClientRect();
-      const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-      const body = root.querySelector(".content")!.getBoundingClientRect();
-      expect(labelBox.bottom).toBeLessThanOrEqual(fieldBox.top + 0.5);
-      expect(
-        Math.abs(labelBox.left + labelBox.width / 2 - (fieldBox.left + fieldBox.width / 2)),
-      ).toBeLessThanOrEqual(1);
-      expect(hint.top).toBeGreaterThanOrEqual(fieldBox.bottom - 0.5);
-      expect(pad.top).toBeGreaterThan(hint.bottom);
-      expect(body.bottom - pad.bottom).toBeLessThanOrEqual(16);
+      await expectBigCentredAmount(el, "Count all the cash in the drawer", ["#count-note"]);
+      await expectOneKeypadColumn(el, ["#count-note"]);
     } finally {
       await page.viewport(size.width, size.height);
     }
@@ -910,64 +851,14 @@ it.each([
       printerId: "bar",
     });
     await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    const shown = async () => {
-      const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-        'wt-price-input[name="counted"]',
-      )!;
-      await field.updateComplete;
-      const box = field.shadowRoot!.querySelector(".amount-box")!;
-      const sign = box.querySelector('[part="currency"]')!.textContent!.trim();
-      const digits = box.querySelector("input")!.placeholder;
-      return box.classList.contains("after") ? `${digits}${sign}` : `${sign}${digits}`;
-    };
-    expect(await shown()).toBe(zero);
+    expect((await shownAmount(el)).text).toBe(zero);
     await userEvent.keyboard("42{Enter}");
     await press(el, "recount");
     await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    expect(await shown()).toBe(zero);
+    expect((await shownAmount(el)).text).toBe(zero);
   },
 );
 
-it("on a phone on its side keeps the count's label, its whole amount and all twelve keys on screen together", async () => {
-  setLocale("en-GB");
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(844, 390);
-  try {
-    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
-      api: api(),
-      printerId: "bar",
-      printerName: "Bar",
-    });
-    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    await userEvent.keyboard("2412.30");
-    const root = el.shadowRoot!;
-    const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-      'wt-price-input[name="counted"]',
-    )!;
-    await field.updateComplete;
-    const top = root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom;
-    const footTop = root.querySelector("[slot=footer]")!.getBoundingClientRect().top;
-    const label = root.querySelector("[data-amount-entry-label]")!.getBoundingClientRect();
-    const figure = field.shadowRoot!.querySelector('[part~="amount"]')!.getBoundingClientRect();
-    const keys = [
-      ...root.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
-    ];
-    expect(keys).toHaveLength(12);
-    const boxes = keys.map((key) => key.getBoundingClientRect());
-    expect(label.top).toBeGreaterThanOrEqual(top - 0.5);
-    expect(figure.top).toBeGreaterThanOrEqual(top - 0.5);
-    expect(figure.bottom).toBeLessThanOrEqual(footTop + 0.5);
-    const typed = field.shadowRoot!.querySelector<HTMLInputElement>('[part~="amount"]')!;
-    expect(typed.value).toBe("2412.30");
-    expect(typed.scrollWidth).toBeLessThanOrEqual(typed.clientWidth);
-    expect(Math.min(...boxes.map((box) => box.top))).toBeGreaterThanOrEqual(top - 0.5);
-    expect(Math.max(...boxes.map((box) => box.bottom))).toBeLessThanOrEqual(footTop + 0.5);
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
-
-// CI's Linux font and Verdana both have wide digits, so a Mac measures close to what CI does.
 it.each(
   [
     [844, 390],
@@ -992,7 +883,7 @@ it.each(
         printerId: "bar",
         printerName: "Bar",
       });
-      el.style.setProperty("--wt-font-family", '"DejaVu Sans", Verdana');
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("12345.67");
       const root = el.shadowRoot!;
@@ -1000,11 +891,10 @@ it.each(
         'wt-price-input[name="counted"]',
       )!;
       await field.updateComplete;
-      const typed = field.shadowRoot!.querySelector<HTMLInputElement>('[part~="amount"]')!;
-      expect(typed.value).toBe(shown);
+      await expectAmountInView(el, shown, { allKeys: true });
       // Shows the wide font was really used.
+      const typed = field.shadowRoot!.querySelector('[part~="amount"]')!;
       expect(typed.scrollWidth).toBeGreaterThan(200);
-      expect(typed.scrollWidth).toBeLessThanOrEqual(typed.clientWidth);
       const top = root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom;
       const footTop = root.querySelector("[slot=footer]")!.getBoundingClientRect().top;
       const keys = [
@@ -1047,7 +937,7 @@ it.each([
         printerName: "Bar",
         opensDrawer: true,
       });
-      el.style.setProperty("--wt-font-family", '"DejaVu Sans", Verdana');
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("2412.30");
       const root = el.shadowRoot!;
@@ -1076,6 +966,170 @@ it.each([
     }
   },
 );
+
+/** Step 2 of a close that was short, so Count again and its hint show, at the last close's 150.00. */
+async function mountStepTwo() {
+  const requests = api();
+  const counted = { ...first, counted: "2412.30", expected: "2415.00", difference: "-2.70" };
+  requests.readDrawerClose.mockResolvedValue({
+    ...pending,
+    openingCash: "150.00",
+    first: counted,
+    available: "2412.30",
+  });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+    printerName: "Bar",
+    opensDrawer: true,
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  return el;
+}
+
+it.each([
+  [390, 844],
+  [1024, 768],
+])(
+  "at %i × %i draws the amount left big and centred over the last close's line and For the bank, in one column with the keypad at the foot",
+  async (width, height) => {
+    try {
+      await pageAt(width, height);
+      setLocale("en-GB");
+      const el = await mountStepTwo();
+      const under = [".left-hint", "wt-card"];
+      await expectBigCentredAmount(el, "Leave in the drawer for the next service", under);
+      await expectOneKeypadColumn(el, under);
+      if (width > 390) return;
+      const { pad, footTop } = await amountScreen(el);
+      expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it.each([
+  ["en-GB", "€150.00", "€0.00"],
+  ["es-ES", "150,00€", "0,00€"],
+])(
+  "shows the last close's amount as the amount left, and a grey zero once it is cleared, in %s",
+  async (locale, last, zero) => {
+    setLocale(locale);
+    const el = await mountStepTwo();
+    expect((await shownAmount(el)).text).toBe(last);
+    await userEvent.keyboard("{Backspace}");
+    await vi.waitFor(async () =>
+      expect(await shownAmount(el)).toEqual({
+        text: zero,
+        colour: tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+      }),
+    );
+  },
+);
+
+it.each(
+  [
+    [740, 360],
+    [667, 375],
+    [568, 320],
+  ].flatMap(([width, height]) =>
+    [
+      ["en-GB", "2412.30"],
+      ["es-ES", "2412,30"],
+      ["gl-ES", "2412,30"],
+    ].map(([locale, shown]) => [width!, height!, locale!, shown!] as const),
+  ),
+)(
+  "at %i × %i in %s keeps the amount left's label and the whole of %s in view in a wide font, clear of the result and the keypad, scrolled to at 568 × 320",
+  async (width, height, locale, shown) => {
+    try {
+      await pageAt(width, height);
+      setLocale(locale);
+      const el = await mountStepTwo();
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
+      await userEvent.keyboard("2412.30");
+      const { entry, keys, label, words, footTop } = await amountScreen(el);
+      for (const row of words.querySelectorAll(".figures > div")) {
+        const [name, amount] = ["dt", "dd"].map((part) => {
+          const text = document.createRange();
+          text.selectNodeContents(row.querySelector(part)!);
+          return text.getBoundingClientRect();
+        });
+        expect(name!.right <= amount!.left || name!.bottom <= amount!.top, row.textContent!).toBe(
+          true,
+        );
+      }
+      // The result and the amount together are taller than the smallest phone.
+      if (height === 320) label.scrollIntoView({ block: "start" });
+      expect(keys[3]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop);
+      await expectAmountInView(el, shown, { allKeys: width >= 740 });
+      if (width < 740) return;
+      const bank = entry.querySelector("wt-card")!.getBoundingClientRect();
+      expect(bank.bottom).toBeLessThanOrEqual(footTop);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it.each([
+  [667, 375, true],
+  [568, 320, false],
+])(
+  "at %i × %i, scrolled to its end, leaves room between the last keypad row and the foot on step 2",
+  async (width, height, figure) => {
+    try {
+      await pageAt(width, height);
+      setLocale("en-GB");
+      await expectRoomUnderKeys(await mountStepTwo(), { figure });
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it("leaves For the bank the gap Cash leaves above Why, under the last close's line and under a cleared amount", async () => {
+  try {
+    await pageAt(390, 844);
+    setLocale("en-GB");
+    const el = await mountStepTwo();
+    const { entry, field } = await amountScreen(el);
+    const gap = tokenLength(el.shadowRoot!, "--wt-space-3");
+    const above = (part: Element) =>
+      entry.querySelector("wt-card")!.getBoundingClientRect().top -
+      part.getBoundingClientRect().bottom;
+    expect(above(entry.querySelector(".left-hint")!)).toBeCloseTo(gap);
+    await userEvent.keyboard("{Backspace}");
+    await vi.waitFor(() => expect(entry.querySelector(".left-hint")).toBeNull());
+    expect(above(field)).toBeCloseTo(gap);
+  } finally {
+    await resetPage();
+  }
+});
+
+it("on a phone on its side keeps the result in one column when cash moved after the count and only a recount is left", async () => {
+  try {
+    await pageAt(844, 390);
+    setLocale("en-GB");
+    const requests = api();
+    requests.readDrawerClose.mockResolvedValue({ ...pending, available: "-1.00" });
+    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+      api: requests,
+      printerId: "bar",
+    });
+    await vi.waitFor(() => expect(action(el, "recount")).toBeTruthy());
+    const root = el.shadowRoot!;
+    expect(root.querySelector("till-numeric-pad")).toBeNull();
+    const result = root.querySelector("wt-card")!.getBoundingClientRect();
+    const reason = page.getByText("Cash moved after the count.").element().getBoundingClientRect();
+    expect(reason.top).toBeGreaterThanOrEqual(result.bottom);
+    expect(reason.left).toBe(result.left);
+    expect(result.left).toBeGreaterThanOrEqual(16);
+  } finally {
+    await resetPage();
+  }
+});
 
 it("draws the closed tick as the shared success mark, at the drawer close's own size", async () => {
   setLocale("en-GB");

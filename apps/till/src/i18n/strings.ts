@@ -2299,7 +2299,9 @@ export const en = {
   "waiter_float.payments": "{n} payments",
   "waiter_float.payment_one": "1 payment",
   "waiter_float.return_note":
-    "{amount} goes into the {printer}. The difference is recorded against you.",
+    "{amount} goes into the {name} drawer. The difference is recorded against you.",
+  "waiter_float.return_note_unnamed":
+    "{amount} goes into the drawer. The difference is recorded against you.",
   "waiter_float.finish": "Finish · float settled",
   "waiter_float.finished_even": "Float settled. The count matched.",
   "waiter_float.finished_short": "Float settled. Short by {amount}.",
@@ -5369,7 +5371,9 @@ export const es: Record<StringKey, string> = {
   "waiter_float.payments": "{n} pagos",
   "waiter_float.payment_one": "1 pago",
   "waiter_float.return_note":
-    "Introduce {amount} en el cajón «{printer}». La diferencia queda registrada a tu nombre.",
+    "Introduce {amount} en el cajón «{name}». La diferencia queda registrada a tu nombre.",
+  "waiter_float.return_note_unnamed":
+    "Introduce {amount} en el cajón. La diferencia queda registrada a tu nombre.",
   "waiter_float.finish": "Terminar · fondo liquidado",
   "waiter_float.finished_even": "Fondo liquidado. El recuento coincide.",
   "waiter_float.finished_short": "Fondo liquidado. Faltan {amount}.",

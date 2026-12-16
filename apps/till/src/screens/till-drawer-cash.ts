@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import {
@@ -22,7 +22,14 @@ import type { TillApi } from "../api/client.js";
 import type { DrawerEntryRequest } from "../api/drawer-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { amountEntry, typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
+import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
+import {
+  SMALL_LANDSCAPE_PHONE,
+  amountEntry,
+  centeredAmountColumnStyles,
+  centeredAmountEntryStyles,
+  typedAmountEntryStyles,
+} from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
 type Direction = DrawerEntryRequest["kind"] | "";
@@ -33,6 +40,7 @@ type Change = CustomEvent<{ value: string }>;
 export class TillDrawerCash extends LitElement {
   static override styles = [
     typedAmountEntryStyles,
+    centeredAmountEntryStyles,
     baseStyles,
     formMessageStyles,
     css`
@@ -76,21 +84,45 @@ export class TillDrawerCash extends LitElement {
         translate: 0 -50%;
       }
 
-      .amount-entry {
-        display: grid;
-        gap: var(--wt-space-2);
+      .words {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-3);
       }
 
-      [data-cash-feedback] {
-        max-inline-size: var(--wt-till-chooser-dialog-width);
-        margin-inline: auto;
-        padding-inline: var(--wt-space-4);
+      /* Lines up with the gap between the form's other parts. */
+      .amount-entry wt-input {
+        margin-block-start: calc(var(--wt-space-3) - var(--wt-space-2));
       }
 
-      wt-foot-button-bar > wt-button {
-        inline-size: 100%;
-        max-inline-size: calc(var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4));
-        justify-self: center;
+      ${centeredAmountColumnStyles(".cash", ".amount-entry")}
+
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .movement {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media ${unsafeCSS(SMALL_LANDSCAPE_PHONE)} {
+        .movement {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          flex: 2;
+        }
+
+        .words {
+          flex-direction: row;
+          align-items: center;
+        }
+
+        .words p {
+          flex: 1;
+        }
+      }
+
+      wt-foot-button-bar {
+        --wt-foot-content-max-width: calc(
+          var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4)
+        );
       }
     `,
   ];
@@ -129,7 +161,7 @@ export class TillDrawerCash extends LitElement {
     if (this.busy) return;
     this.draft = { ...this.draft, [field]: value };
     this.#leave?.scope.changed();
-    this.#feedback.dismiss(field);
+    this.#feedback.dismiss(field, "request");
   }
 
   #fieldChanged(field: Field, event: Change): void {
@@ -253,10 +285,11 @@ export class TillDrawerCash extends LitElement {
       name: "amount",
       label: t("drawer_entry.amount"),
       value: this.draft.amount,
+      placeholder: "0.00",
       required: true,
       error: errors.amount,
       compact: true,
-      wideField: true,
+      centered: true,
       disabled: this.busy,
       change: (event) => this.#fieldChanged("amount", event),
       keydown: (event) =>
@@ -295,56 +328,66 @@ export class TillDrawerCash extends LitElement {
               void this.#save();
             }}
           >
-            <div class="movement" role="group" aria-label=${t("drawer_entry.direction")}>
-              <wt-choice-tile
-                .label=${t("drawer_entry.in")}
-                .selected=${this.draft.kind === "cash_in"}
-                .disabled=${this.busy}
-                @click=${() => this.#change("kind", "cash_in")}
-              ></wt-choice-tile>
-              <wt-choice-tile
-                .label=${t("drawer_entry.out")}
-                .selected=${this.draft.kind === "cash_out"}
-                .disabled=${this.busy}
-                @click=${() => this.#change("kind", "cash_out")}
-              ></wt-choice-tile>
+            <div class="cash" data-words-above="small">
+              <div class="words">
+                <div class="movement" role="group" aria-label=${t("drawer_entry.direction")}>
+                  <wt-choice-tile
+                    .label=${t("drawer_entry.in")}
+                    .selected=${this.draft.kind === "cash_in"}
+                    .disabled=${this.busy}
+                    @click=${() => this.#change("kind", "cash_in")}
+                  ></wt-choice-tile>
+                  <wt-choice-tile
+                    .label=${t("drawer_entry.out")}
+                    .selected=${this.draft.kind === "cash_out"}
+                    .disabled=${this.busy}
+                    @click=${() => this.#change("kind", "cash_out")}
+                  ></wt-choice-tile>
+                </div>
+                ${this.opensDrawer ? nothing : html`<p>${t("drawer_close.use_key")}</p>`}
+              </div>
+              <div class="amount-entry">
+                <div>
+                  ${entry.label} ${entry.field}
+                  <wt-input
+                    name="reason"
+                    required
+                    .label=${t("drawer_entry.reason")}
+                    .value=${this.draft.reason}
+                    .error=${errors.reason ?? ""}
+                    .disabled=${this.busy}
+                    @wt-change=${(event: Change) => this.#fieldChanged("reason", event)}
+                    @keydown=${(event: KeyboardEvent) =>
+                      submitOnEnter(
+                        event,
+                        this.renderRoot.querySelector('[data-cash-action="save"]'),
+                      )}
+                  ></wt-input>
+                </div>
+                ${entry.pad}
+              </div>
             </div>
-            ${this.opensDrawer ? nothing : html`<p>${t("drawer_close.use_key")}</p>`}
-            <wt-input
-              name="reason"
-              required
-              .label=${t("drawer_entry.reason")}
-              .value=${this.draft.reason}
-              .error=${errors.reason ?? ""}
-              .disabled=${this.busy}
-              @wt-change=${(event: Change) => this.#fieldChanged("reason", event)}
-              @keydown=${(event: KeyboardEvent) =>
-                submitOnEnter(event, this.renderRoot.querySelector('[data-cash-action="save"]'))}
-            ></wt-input>
-            <div class="amount-entry">${entry.field} ${entry.pad}</div>
           </form>
-          <div slot="footer">
-            <div data-cash-feedback>${formMessage(this.#feedback.message(errors, fields))}</div>
-            <wt-foot-button-bar>
-              ${
-                this.switchOperator
-                  ? html`<wt-button
-                      variant="secondary"
-                      @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}
-                      >${t("action.logout")}</wt-button
-                    >`
-                  : nothing
-              }
-              <wt-button
-                data-cash-action="save"
-                variant=${available || this.busy ? "primary" : "secondary"}
-                .disabled=${!available || this.busy}
-                .loading=${this.busy}
-                @click=${this.#save}
-                >${action}${this.opensDrawer && this.draft.kind ? t("drawer_entry.opens_drawer") : ""}</wt-button
-              >
-            </wt-foot-button-bar>
-          </div>
+          <wt-foot-button-bar slot="footer">
+            ${formMessage(this.#feedback.message(errors, fields), "message")}
+            ${
+              this.switchOperator
+                ? html`<wt-button
+                    variant="secondary"
+                    @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}
+                    >${t("action.logout")}</wt-button
+                  >`
+                : nothing
+            }
+            <wt-button
+              data-cash-action="save"
+              variant=${available || this.busy ? "primary" : "secondary"}
+              .disabled=${!available || this.busy}
+              .loading=${this.busy}
+              @click=${this.#save}
+              >${action}${this.opensDrawer && this.draft.kind ? t("drawer_entry.opens_drawer") : ""}</wt-button
+            >
+          </wt-foot-button-bar>
         </wt-full-screen-panel>
       </wt-dialog>
     `;

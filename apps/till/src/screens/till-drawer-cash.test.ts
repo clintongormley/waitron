@@ -1,12 +1,28 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import {
+  WIDE_FONT,
+  amountScreen,
+  expectAmountInView,
+  expectBigCentredAmount,
+  expectNoBrokenTileWords,
+  expectOneKeypadColumn,
+  expectRoomUnderKeys,
+  shownAmount,
+} from "../../test/amount-screen.js";
 import { deferred } from "../../test/clock-app.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { TillApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+} from "../widgets/test-helpers.js";
 
 const previousLocale = currentLocale();
 afterEach(() => {
@@ -118,8 +134,10 @@ it.each([
     expect(firstPadKey?.textContent?.trim()).toBe("1");
     const field = amountField(dialog).getBoundingClientRect();
     const pad = dialog.shadowRoot!.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.top - field.bottom).toBeGreaterThanOrEqual(0);
-    expect(pad.top - field.bottom).toBeLessThan(16);
+    const why = dialog.shadowRoot!.querySelector("[name=reason]")!.getBoundingClientRect();
+    expect(why.top - field.bottom).toBeGreaterThanOrEqual(0);
+    expect(why.top - field.bottom).toBeLessThan(16);
+    expect(pad.top).toBeGreaterThanOrEqual(why.bottom);
     await enterAmount(dialog, "12.50");
     await userEvent.fill(input(dialog, "reason"), "Paid supplier");
     const reasonLabel = input(dialog, "reason").getRootNode() as ShadowRoot;
@@ -182,7 +200,7 @@ it("marks the reason after an invalid Save and uses the same submission on a ret
   await userEvent.fill(input(el, "reason"), "Change");
   await userEvent.click(action(el, "save"));
   await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent?.trim())
+    .poll(() => el.shadowRoot!.querySelector(".form-message")?.textContent?.trim())
     .toBe("Request unsuccessful, please try again.");
   expect(action(el, "save").disabled).toBe(false);
   expect(reportedSaved).not.toHaveBeenCalled();
@@ -223,25 +241,11 @@ async function mountFilled(saveDrawerEntry: TillApi["saveDrawerEntry"]) {
 }
 
 const feedback = (el: HTMLElement) =>
-  el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent?.trim();
+  el.shadowRoot!.querySelector(".form-message")?.textContent?.trim() ?? "";
 const logout = (el: HTMLElement) =>
   [...el.shadowRoot!.querySelectorAll("wt-foot-button-bar wt-button")].find(
     (button) => button.textContent?.trim() === en["action.logout"],
   ) as HTMLElement | undefined;
-
-it("keeps the reason and amount together at phone width", async () => {
-  await page.viewport(390, 844);
-  try {
-    const el = await mountFilled(vi.fn());
-    const root = el.shadowRoot!;
-    const reason = root.querySelector('[name="reason"]')!.getBoundingClientRect();
-    const amount = amountField(el).getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(root.querySelector("form")!).rowGap);
-    expect(amount.top - reason.bottom).toBeCloseTo(gap);
-  } finally {
-    await page.viewport(1280, 900);
-  }
-});
 
 it("holds drawer Save while an edited cash amount is invalid", async () => {
   const saveDrawerEntry = vi.fn<TillApi["saveDrawerEntry"]>().mockResolvedValue({
@@ -349,6 +353,35 @@ it("offers Log out after a permission refusal, and drops it once a retry fails o
   expect(logout(el)).toBeUndefined();
 });
 
+it.each<[string, (el: HTMLElement, round: number) => Promise<void>]>([
+  ["reason", (el, round) => userEvent.fill(input(el, "reason"), `Float ${round}`)],
+  ["amount", (el) => enterAmount(el, "0")],
+  ["direction", (el, round) => choose(el, round)],
+])(
+  "clears a refusal when the %s changes, keeps Log out, and shows the next refusal",
+  async (_field, change) => {
+    const el = await mountFilled(
+      vi
+        .fn<TillApi["saveDrawerEntry"]>()
+        .mockRejectedValueOnce(new Error("network"))
+        .mockRejectedValueOnce({ code: "authorization.not_permitted" })
+        .mockRejectedValueOnce(new Error("network")),
+    );
+    const refusedWith = async (message: string) => {
+      await userEvent.click(action(el, "save"));
+      await expect.poll(() => feedback(el)).toBe(message);
+    };
+    await refusedWith(en["drawer_close.failed"]);
+    await change(el, 0);
+    await expect.poll(() => feedback(el)).toBe("");
+    await refusedWith(en["drawer_entry.permission"]);
+    await change(el, 1);
+    await expect.poll(() => feedback(el)).toBe("");
+    expect(logout(el)).toBeDefined();
+    await refusedWith(en["drawer_close.failed"]);
+  },
+);
+
 it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "says only that the request failed when the cause is unknown, in %s",
   async (locale) => {
@@ -369,6 +402,62 @@ it.each([{ code: "storage.disk_full" }, { code: "venue.time_zone_not_ready", rea
     await expect
       .poll(() => feedback(el))
       .toBe(codeMessage(refusal.code, currentLocale(), { reason: refusal.reason }));
+  },
+);
+
+it("at 667 × 375, a refused entry leaves the amount in view and the last key a scroll away", async () => {
+  try {
+    await pageAt(667, 375);
+    const el = await mountFilled(
+      vi.fn<TillApi["saveDrawerEntry"]>().mockRejectedValue(new Error("offline")),
+    );
+    await userEvent.click(action(el, "save"));
+    await expect.poll(() => feedback(el)).toBe(en["drawer_close.failed"]);
+    await expectAmountInView(el, "3.00", { allKeys: false });
+  } finally {
+    await resetPage();
+  }
+});
+
+it.each([
+  [390, 844, "Save alone"],
+  [390, 844, "Log out and Save"],
+  [667, 375, "Save alone"],
+  [667, 375, "Log out and Save"],
+  [1024, 768, "Save alone"],
+  [1024, 768, "Log out and Save"],
+])(
+  "at %i × %i with %s, draws a refusal inside the foot, under its dividing line and 12 px above the first button",
+  async (width, height, shown) => {
+    const saveAlone = shown === "Save alone";
+    try {
+      await pageAt(width, height);
+      const el = await mountFilled(
+        vi
+          .fn<TillApi["saveDrawerEntry"]>()
+          .mockRejectedValue(
+            saveAlone ? new Error("offline") : { code: "authorization.not_permitted" },
+          ),
+      );
+      await userEvent.click(action(el, "save"));
+      await expect.poll(() => feedback(el)).not.toBe("");
+      const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+      const foot = bar.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
+      const line = bar.querySelector('.form-message[slot="message"]')!.getBoundingClientRect();
+      const buttons = [...bar.querySelectorAll("wt-button")].map((button) =>
+        button.getBoundingClientRect(),
+      );
+      expect(buttons).toHaveLength(saveAlone ? 1 : 2);
+      expect(line.top).toBeGreaterThan(foot.top);
+      expect(Math.min(...buttons.map((button) => button.top)) - line.bottom).toBeCloseTo(12);
+      for (const button of buttons) {
+        expect(line.left).toBeCloseTo(button.left);
+        expect(button.width).toBeCloseTo(Math.min(640, foot.width) - 32);
+        expect(button.left - foot.left).toBeCloseTo(foot.right - button.right);
+      }
+    } finally {
+      await resetPage();
+    }
   },
 );
 
@@ -412,21 +501,90 @@ it("dismisses an untouched form when Floor is pressed", async () => {
   await expect.poll(() => dismissed.mock.calls.length).toBe(1);
 });
 
-it("at 1024 × 768 draws the amount as wide as Why, not the narrower keypad", async () => {
+it.each([
+  [390, 844],
+  [1024, 768],
+])(
+  "at %i × %i draws one big centred amount under Cash in and Cash out, then Why and the keypad at the foot, in one column",
+  async (width, height) => {
+    try {
+      await pageAt(width, height);
+      const el = await mountFilled(vi.fn());
+      await expectBigCentredAmount(el, "Amount", ["[name=reason]"]);
+      await expectOneKeypadColumn(el, ["[name=reason]"]);
+      const form = el.shadowRoot!.querySelector("form")!;
+      const why = form.querySelector("[name=reason]")!.getBoundingClientRect();
+      const gap = parseFloat(getComputedStyle(form).rowGap);
+      expect(why.top - amountField(el).getBoundingClientRect().bottom).toBeCloseTo(gap);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it.each([
+  ["en-GB", "€0.00"],
+  ["es-ES", "0,00€"],
+])("shows an empty amount as a grey zero in %s", async (locale, zero) => {
+  setLocale(locale);
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>("till-drawer-cash", {
+    api: { saveDrawerEntry: vi.fn() },
+    printerId: "bar",
+  });
+  expect(await shownAmount(el)).toEqual({
+    text: zero,
+    colour: tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+  });
+});
+
+it.each(
+  [
+    [740, 360],
+    [667, 375],
+    [568, 320],
+  ].flatMap(([width, height]) =>
+    [
+      ["en-GB", "2412.30"],
+      ["es-ES", "2412,30"],
+      ["gl-ES", "2412,30"],
+    ].map(([locale, shown]) => [width!, height!, locale!, shown!] as const),
+  ),
+)(
+  "at %i × %i in %s, keeps the amount's label and the whole of %s in view in a wide font, clear of the words and the keypad",
+  async (width, height, locale, shown) => {
+    try {
+      await pageAt(width, height);
+      setLocale(locale);
+      const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+        "till-drawer-cash",
+        { api: { saveDrawerEntry: vi.fn() }, printerId: "bar" },
+      );
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
+      await choose(el, 1);
+      await userEvent.keyboard("2412.30");
+      await expectAmountInView(el, shown, { allKeys: width > 568 });
+      expectNoBrokenTileWords(el);
+      if (width === 568) return;
+      const { footTop } = await amountScreen(el);
+      for (const part of ["wt-choice-tile:last-child", "[name=reason]"]) {
+        const box = el.shadowRoot!.querySelector(part)!.getBoundingClientRect();
+        expect(box.bottom, part).toBeLessThanOrEqual(footTop);
+      }
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it("at 568 × 320, scrolled to its end, leaves room between the last keypad row and the foot", async () => {
   try {
-    await pageAt(1024, 768);
+    await pageAt(568, 320);
     setLocale("en-GB");
     const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
       "till-drawer-cash",
-      { api: { saveDrawerEntry: vi.fn() }, printerId: "bar" },
+      { api: { saveDrawerEntry: vi.fn() }, printerId: "bar", opensDrawer: true },
     );
-    const root = el.shadowRoot!;
-    const field = amountField(el).getBoundingClientRect();
-    const why = root.querySelector("wt-input[name=reason]")!.getBoundingClientRect();
-    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.width).toBeLessThan(why.width - 100);
-    expect(field.left).toBe(why.left);
-    expect(field.width).toBe(why.width);
+    await expectRoomUnderKeys(el, { figure: false });
   } finally {
     await resetPage();
   }

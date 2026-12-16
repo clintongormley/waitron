@@ -960,7 +960,8 @@ Finished days are plain rows like My hours's, with the person's name bold in a 9
 **The drawer and the float's screens** (`cd`, `ce` 1, 3 and 4). Cash in and Cash out are two choice
 tiles, 52 tall, 10 corners, outlined, bold 17; chosen, a 2 teal border on light blue. The float's
 quick amounts are three such tiles, 48 tall. The amount: a muted 13 label over the figure 44 bold and
-tabular, centred; the keypad of §7.5 under it. The drawer-open note is a light blue panel, 10 corners,
+tabular, centred; the keypad of §7.5 under it. _2026-12-16: these amounts now draw as An amount does:
+DESIGN.md, "Number entry" (A2062)._ The drawer-open note is a light blue panel, 10 corners,
 14. The result is an outlined card, 12 corners: rows 16 with the figure bold 18 and tabular at the
 right end, a muted 13 line under a label where there is one ("€100.00 at 11:58 · €20.00 at 14:35");
 "Short by" and its figure in `--wt-color-danger` ("Over by" in the text colour). "Count again" is a

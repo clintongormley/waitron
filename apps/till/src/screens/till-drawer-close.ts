@@ -23,11 +23,11 @@ import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import { compactPadWidth } from "../widgets/numeric-pad.js";
 import {
+  NARROW_LANDSCAPE_PHONE,
   amountEntry,
+  centeredAmountColumnStyles,
   centeredAmountEntryStyles,
-  sidewaysAmountEntryStyles,
   typedAmountEntryStyles,
 } from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -130,15 +130,6 @@ export class TillDrawerClose extends LitElement {
         font-size: calc(var(--wt-font-size-sm) + var(--wt-space-1) / 4);
       }
 
-      .left-hint {
-        max-inline-size: ${compactPadWidth};
-        margin: calc(var(--wt-space-1) + var(--wt-space-1) / 2) auto 0;
-      }
-
-      .left-entry > till-numeric-pad {
-        margin-block-start: var(--wt-space-2);
-      }
-
       .note {
         padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
           calc(var(--wt-space-3) + var(--wt-space-1) / 2);
@@ -147,62 +138,61 @@ export class TillDrawerClose extends LitElement {
         font-size: var(--wt-font-size-md);
       }
 
-      .count {
-        display: contents;
-      }
-
-      .amount-entry {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        gap: var(--wt-space-2);
-        inline-size: 100%;
-        max-inline-size: ${compactPadWidth};
-        margin-inline: auto;
-      }
-
-      .amount-entry .blind-note {
+      .blind-note,
+      .left-hint {
         text-align: center;
       }
 
-      .amount-entry > till-numeric-pad {
-        margin-block-start: auto;
+      .words {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-3);
       }
 
-      ${sidewaysAmountEntryStyles(".count", ".amount-entry")}
+      /* Lines up with the gap between the screen's other parts. */
+      .amount-entry wt-card {
+        margin-block-start: calc(var(--wt-space-3) - var(--wt-space-2));
+      }
+
+      ${centeredAmountColumnStyles(":is(.count, .left)", ".amount-entry")}
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-        .content:has(> .count) {
-          max-inline-size: none;
-          padding: 0;
+        /* An amount too wide to fit beside its name goes under it. */
+        .words .figures > div {
+          display: flex;
+          flex-wrap: wrap;
+          row-gap: 0;
+          padding-inline: var(--wt-space-2);
         }
 
-        /* The centred figure is larger than the typed field the shared column was sized for. On the
-           narrowest phones the column gives some width back, so the note's words fit beside it. */
-        .count {
-          --wt-amount-entry-field-column: clamp(
-            calc(5 * var(--wt-tap-min)),
-            calc(100vw - 7.1 * var(--wt-tap-min)),
-            calc(7 * var(--wt-tap-min))
-          );
+        .words dt {
+          flex: 1;
+          min-inline-size: min-content;
         }
 
-        .count .note {
-          margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
+        .words dd {
+          margin-inline-start: auto;
+          font-size: var(--wt-text-control-font-size);
+        }
+      }
+
+      @media ${unsafeCSS(NARROW_LANDSCAPE_PHONE)} {
+        .left > .words {
+          flex-flow: row wrap;
+          align-items: center;
         }
 
-        .amount-entry {
-          grid-template-rows: auto auto 1fr;
-          max-inline-size: none;
+        .left > .words > wt-card {
+          flex: 1;
         }
 
-        .amount-entry > :not(till-numeric-pad) {
-          grid-column: 1;
+        .left > .words > [role="status"] {
+          order: 1;
+          inline-size: 100%;
         }
 
-        .count .amount-entry > till-numeric-pad {
-          grid-column: 2;
-          grid-row: 1 / span 3;
+        .left > .words .figures > div {
+          padding-block: var(--wt-space-1);
         }
       }
 
@@ -477,11 +467,13 @@ export class TillDrawerClose extends LitElement {
       name: "amountLeft",
       label: t("drawer_close.left"),
       hint,
+      placeholder: "0.00",
       value: this.input,
       padValue: this.#typed ? this.input : "",
       error,
       required: true,
       compact: true,
+      centered: true,
       disabled: this.busy,
       change: (event) => this.#changeAmount(event.detail.value),
       enter: () => {
@@ -516,8 +508,10 @@ export class TillDrawerClose extends LitElement {
         aria-label=${label}
         aria-describedby="count-note"
       >
-        ${entry.label} ${entry.field}
-        <p id="count-note" class="blind-note">${t("drawer_close.blind_note")}</p>
+        <div>
+          ${entry.label} ${entry.field}
+          <p id="count-note" class="blind-note">${t("drawer_close.blind_note")}</p>
+        </div>
         ${entry.pad}
       </div>
     </div>`;
@@ -560,7 +554,7 @@ export class TillDrawerClose extends LitElement {
         `${t("drawer_close.you_counted")} ${money(count.counted)}. ${t("drawer_close.expected")} ${money(count.expected)}. ${result}. ${leftHint}`.trim();
     }
     const left = this.#field(error, description);
-    return html`
+    const words = html`<div class="words">
       <wt-card data-stage-focus tabindex="-1">
         <dl class="figures">
           ${this.#figure(t("drawer_close.you_counted"), count.counted)}
@@ -580,36 +574,38 @@ export class TillDrawerClose extends LitElement {
             >`
           : nothing
       }
-      ${
-        stale
-          ? html`<p role="status">${t("drawer_close.stale_recount")}</p>`
-          : html`
-              <div
-                class="left-entry"
-                @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector('[data-drawer-action="finish"]'))}
-              >
-                ${left.field}
-                ${leftHint ? html`<p class="left-hint" aria-hidden="true">${leftHint}</p>` : nothing}
-                ${left.pad}
-              </div>
-              <wt-card>
-                <dl class="figures">
-                  ${
-                    amount !== null && !error
-                      ? this.#figure(
-                          t("drawer_close.bank"),
-                          subtractDecimal(decimal(saved.available), amount),
-                        )
-                      : html`<div>
-                          <dt>${t("drawer_close.bank")}</dt>
-                          <dd>–</dd>
-                        </div>`
-                  }
-                </dl>
-              </wt-card>
-            `
-      }
-    `;
+    </div>`;
+    if (stale)
+      return html`${words}
+        <p role="status">${t("drawer_close.stale_recount")}</p>`;
+    return html`<div class="left" data-words-above>
+      ${words}
+      <div
+        class="amount-entry"
+        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector('[data-drawer-action="finish"]'))}
+      >
+        <div>
+          ${left.label} ${left.field}
+          ${leftHint ? html`<p class="left-hint" aria-hidden="true">${leftHint}</p>` : nothing}
+          <wt-card>
+            <dl class="figures">
+              ${
+                amount !== null && !error
+                  ? this.#figure(
+                      t("drawer_close.bank"),
+                      subtractDecimal(decimal(saved.available), amount),
+                    )
+                  : html`<div>
+                      <dt>${t("drawer_close.bank")}</dt>
+                      <dd>–</dd>
+                    </div>`
+              }
+            </dl>
+          </wt-card>
+        </div>
+        ${left.pad}
+      </div>
+    </div>`;
   }
 
   #summary(saved: SavedDrawerCount, finished: FinishedDrawerClose) {

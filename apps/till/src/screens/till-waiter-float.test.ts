@@ -1,7 +1,23 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import {
+  WIDE_FONT,
+  amountScreen,
+  expectAmountInView,
+  expectBigCentredAmount,
+  expectNoBrokenTileWords,
+  expectOneKeypadColumn,
+  expectRoomUnderKeys,
+  shownAmount,
+} from "../../test/amount-screen.js";
 import type { TillWaiterFloat } from "./till-waiter-float.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../till-app.js";
@@ -34,7 +50,7 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
     readWaiterFloat: vi.fn().mockResolvedValue({ float: null }),
     withdrawWaiterFloat: withdraw,
     getDeviceEquipment: vi.fn().mockResolvedValue({
-      roles: [{ role: "cash_drawer", resolved: { id: "bar", name: "Bar drawer" } }],
+      roles: [{ role: "cash_drawer", resolved: { id: "bar", name: "Bar" } }],
       drawerPrinterId: "bar",
       opensDrawer: true,
     }),
@@ -56,9 +72,11 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
   const amount = panel.shadowRoot!.querySelector('wt-price-input[name="amount"]')!;
   expect(amount.shadowRoot!.querySelector("input")!.placeholder).toBe("100.00");
   const quick = panel.shadowRoot!.querySelector("wt-choice-tile")!;
-  expect(quick.getBoundingClientRect().bottom).toBeLessThan(amount.getBoundingClientRect().top);
+  const belowAmount = quick.getBoundingClientRect().top - amount.getBoundingClientRect().bottom;
+  expect(belowAmount).toBeGreaterThan(0);
+  expect(belowAmount).toBeLessThan(16);
   const pad = panel.shadowRoot!.querySelector("till-numeric-pad")!;
-  expect(pad.getBoundingClientRect().top - amount.getBoundingClientRect().bottom).toBeLessThan(16);
+  expect(pad.getBoundingClientRect().top).toBeGreaterThan(quick.getBoundingClientRect().bottom);
   const tile = quick.shadowRoot!.querySelector("button")!;
   const drawer = panel.shadowRoot!.querySelector("wt-card")!;
   expect(drawer.getBoundingClientRect().height).toBe(48);
@@ -138,7 +156,7 @@ it("reveals the expected cash after saving the blind count and submits only one 
   const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
     api,
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName: "Bar",
     operatorName: "Ana Ruiz",
     intent: { floatId: "float", mode: "settle", opener: null },
   });
@@ -208,7 +226,7 @@ it("shows the difference that Finish saved when guest cash arrived after the cou
   const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
     api,
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName: "Bar",
     operatorName: "Ana Ruiz",
     intent: { floatId: "float", mode: "settle", opener: null },
   });
@@ -238,18 +256,18 @@ it("names the drawer when the settlement is refused at another till", async () =
       startWaiterFloatCount: vi.fn().mockRejectedValue({
         code: "waiter_float.settle_at_original_drawer",
         status: 409,
-        printer: "Counter drawer",
+        printer: "Counter",
       }),
     },
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName: "Bar",
     operatorName: "Ana Ruiz",
     intent: { floatId: "float", mode: "settle", opener: null },
   });
   await expect
     .element(
       page.getByText(
-        "This float can only be settled at the drawer where you saved the count (Counter drawer).",
+        "This float can only be settled at the drawer where you saved the count (Counter).",
       ),
       { timeout: 2500 },
     )
@@ -286,7 +304,7 @@ it("keeps the Spanish settlement heading clear of Back at phone width", async ()
         startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }),
       },
       printerId: "bar",
-      printerName: "Main counter drawer",
+      printerName: "Main counter",
       operatorName: "Ana Ruiz",
       intent: { floatId: "float", mode: "settle", opener: null },
     });
@@ -316,11 +334,12 @@ function mountFloat(
   api: ReturnType<typeof floatApi>,
   mode: "withdraw" | "settle",
   floatId: string | null = null,
+  printerName = "Bar",
 ) {
   return mountWidget<TillWaiterFloat>("till-waiter-float", {
     api,
     printerId: "bar",
-    printerName: "Bar drawer",
+    printerName,
     operatorName: "Ana Ruiz",
     intent:
       mode === "settle"
@@ -336,7 +355,7 @@ it("goes back to the floor from the top bar without taking a float", async () =>
   const closed = vi.fn();
   el.addEventListener("waiter-float-dismiss", closed);
   await expect.element(page.getByText("From", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("Bar drawer")).toBeVisible();
+  await expect.element(page.getByText("Bar drawer", { exact: true })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Tables" }));
   await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
   expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
@@ -512,26 +531,163 @@ it.each([
   expect(el.shadowRoot!.querySelector(".short")).toBeNull();
 });
 
-it.each([
-  ["Take a float", "withdraw", ".quick"],
-  ["Settle a float's count", "settle", ".note"],
-] as const)(
-  "at 1024 × 768 draws %s's amount as wide as the content above it, not the narrower keypad",
-  async (_screen, mode, above) => {
+const typing = [
+  ["Take a float", "withdraw", "Amount", ".quick"],
+  ["Settle", "settle", "The cash you hold", "#float-hint"],
+] as const;
+
+async function mountTyping(mode: "withdraw" | "settle") {
+  const { el } = await mountFloat(floatApi(), mode);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
+  return el;
+}
+
+it.each(
+  [
+    [390, 844],
+    [1024, 768],
+  ].flatMap(([width, height]) =>
+    typing.map(([screen, ...rest]) => [width!, height!, screen, ...rest] as const),
+  ),
+)(
+  "at %i × %i draws %s's amount big and centred over what goes with it, in one column with the keypad at the foot",
+  async (width, height, _screen, mode, label, under) => {
     try {
-      await pageAt(1024, 768);
+      await pageAt(width, height);
       setLocale("en-GB");
-      const { el } = await mountFloat(floatApi(), mode);
-      const root = el.shadowRoot!;
-      await vi.waitFor(() =>
-        expect(root.querySelector('wt-price-input[name="amount"]')).toBeTruthy(),
-      );
-      const field = root.querySelector('wt-price-input[name="amount"]')!.getBoundingClientRect();
-      const wide = root.querySelector(above)!.getBoundingClientRect();
-      const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-      expect(pad.width).toBeLessThan(wide.width - 100);
-      expect(field.left).toBe(wide.left);
-      expect(field.width).toBe(wide.width);
+      const el = await mountTyping(mode);
+      await expectBigCentredAmount(el, label, [under]);
+      await expectOneKeypadColumn(el, [under]);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it.each([
+  ["en-GB", "€100.00", "€0.00"],
+  ["es-ES", "100,00€", "0,00€"],
+])(
+  "draws a chosen quick amount in the text colour and an empty amount as a grey zero in %s",
+  async (locale, chosen, zero) => {
+    setLocale(locale);
+    const el = await mountTyping("withdraw");
+    const text = tokenColour(el.shadowRoot!, "--wt-color-text");
+    const muted = tokenColour(el.shadowRoot!, "--wt-color-text-muted");
+    expect(text).not.toBe(muted);
+    expect(await shownAmount(el)).toEqual({ text: chosen, colour: text });
+    await userEvent.keyboard("5{Backspace}");
+    await vi.waitFor(async () =>
+      expect(await shownAmount(el)).toEqual({ text: zero, colour: muted }),
+    );
+  },
+);
+
+it("shows a settlement's empty count as a grey zero over its muted, centred note", async () => {
+  setLocale("en-GB");
+  const el = await mountTyping("settle");
+  const muted = tokenColour(el.shadowRoot!, "--wt-color-text-muted");
+  expect(await shownAmount(el)).toEqual({ text: "€0.00", colour: muted });
+  const hint = getComputedStyle(el.shadowRoot!.querySelector("#float-hint")!);
+  expect(hint.textAlign).toBe("center");
+  expect(hint.color).toBe(muted);
+});
+
+/** A settlement whose count is already saved, on its result. */
+const savedFloatApi = () =>
+  floatApi({
+    startWaiterFloatCount: vi
+      .fn()
+      .mockResolvedValue({ count, summary: initial, printerId: "bar", timeZone: "UTC" }),
+  });
+
+async function returnNote(el: HTMLElement) {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".result")).toBeTruthy());
+  return el.shadowRoot!.querySelector(".note")!.textContent!.trim();
+}
+
+it("names the drawer in English as Cash in or out does", async () => {
+  setLocale("en-GB");
+  const from = (await mountTyping("withdraw")).shadowRoot!.querySelector(".from-drawer")!;
+  expect(from.textContent).toBe("Bar drawer");
+  cleanupWidgets();
+  const el = await mountTyping("settle");
+  expect(el.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+    "Ana Ruiz · Bar drawer · step 1 of 2",
+  );
+});
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "says the drawer's name once wherever a float shows it, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const name = t("drawer_entry.printer").replace("{printer}", "Bar");
+    const drawer = name.replace(/ ?\b(de )?Bar ?/, "").toLowerCase();
+    expect(drawer).toMatch(/^\p{L}+$/u);
+    const from = (await mountTyping("withdraw")).shadowRoot!.querySelector(".from-drawer")!;
+    expect(from.textContent).toBe(name);
+    cleanupWidgets();
+    const el = await mountTyping("settle");
+    expect(el.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+      `Ana Ruiz · ${name} · ${t("drawer_close.step_one")}`,
+    );
+    cleanupWidgets();
+    const note = await returnNote((await mountFloat(savedFloatApi(), "settle")).el);
+    expect(note).toContain("Bar");
+    expect(note).not.toContain("{");
+    expect(note.toLowerCase().split(drawer)).toHaveLength(2);
+  },
+);
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "Settle leaves no gap for the drawer's name when the till has none, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mountFloat(savedFloatApi(), "settle", null, "");
+    const note = await returnNote(el);
+    if (locale === "en-GB") expect(note).toContain("€200.00 goes into the drawer. ");
+    expect(note).not.toMatch(/[«»{}]| [ .]/);
+    cleanupWidgets();
+    const { el: counting } = await mountFloat(floatApi(), "settle", null, "");
+    await vi.waitFor(() =>
+      expect(counting.shadowRoot!.querySelector("wt-price-input")).toBeTruthy(),
+    );
+    expect(counting.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+      `Ana Ruiz · ${t("drawer_close.step_one")}`,
+    );
+  },
+);
+
+it.each(
+  typing.flatMap(([screen, mode]) =>
+    [
+      [740, 360],
+      [667, 375],
+      [568, 320],
+    ].flatMap(([width, height]) =>
+      [
+        ["en-GB", "2412.30"],
+        ["es-ES", "2412,30"],
+        ["gl-ES", "2412,30"],
+      ].map(([locale, shown]) => [screen, width!, height!, locale!, shown!, mode] as const),
+    ),
+  ),
+)(
+  "%s at %i × %i in %s keeps the amount's label and the whole of %s in view in a wide font, clear of the words and the keypad",
+  async (_screen, width, height, locale, shown, mode) => {
+    try {
+      await pageAt(width, height);
+      setLocale(locale);
+      const el = await mountTyping(mode);
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
+      await userEvent.keyboard("2412.30");
+      await expectAmountInView(el, shown, { allKeys: width > 568 });
+      if (mode !== "withdraw") return;
+      expectNoBrokenTileWords(el);
+      if (width === 568) return;
+      const { footTop } = await amountScreen(el);
+      const quick = el.shadowRoot!.querySelector(".quick")!.getBoundingClientRect();
+      expect(quick.bottom).toBeLessThanOrEqual(footTop);
     } finally {
       await resetPage();
     }
@@ -556,3 +712,50 @@ it.each([1024, 700, 390])(
     }
   },
 );
+
+it("at 568 × 320, scrolled to its end, leaves room between the last keypad row and the foot", async () => {
+  try {
+    await pageAt(568, 320);
+    setLocale("en-GB");
+    await expectRoomUnderKeys(await mountTyping("withdraw"), { figure: false });
+  } finally {
+    await resetPage();
+  }
+});
+
+it("at 667 × 375, a refused float leaves the amount in view and the last key a scroll away", async () => {
+  try {
+    await pageAt(667, 375);
+    setLocale("en-GB");
+    const { el } = await mountFloat(
+      floatApi({ withdrawWaiterFloat: vi.fn().mockRejectedValue(new Error("offline")) }),
+      "withdraw",
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
+    await userEvent.keyboard("50.00");
+    await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
+    await expect.element(page.getByText(t("drawer_close.failed"), { exact: true })).toBeVisible();
+    expect(
+      el.shadowRoot!.querySelector('wt-foot-button-bar > .form-message[slot="message"]'),
+    ).not.toBeNull();
+    await expectAmountInView(el, "50.00", { allKeys: false });
+  } finally {
+    await resetPage();
+  }
+});
+
+it("on a counter screen wraps the settlement's note into even lines", async () => {
+  try {
+    await pageAt(1024, 768);
+    setLocale("en-GB");
+    const el = await mountTyping("settle");
+    const words = document.createRange();
+    words.selectNodeContents(el.shadowRoot!.querySelector(".note")!);
+    const lines = [...words.getClientRects()].filter((line) => line.width > 0);
+    expect(lines.length).toBeGreaterThan(1);
+    const widths = lines.map((line) => line.width);
+    expect(Math.min(...widths)).toBeGreaterThan(Math.max(...widths) / 2);
+  } finally {
+    await resetPage();
+  }
+});
