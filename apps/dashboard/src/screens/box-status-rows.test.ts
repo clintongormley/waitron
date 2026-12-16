@@ -838,7 +838,7 @@ describe("the Clock row while the start waits for its time", () => {
       ]);
       expect(row(rows, "clock")).toMatchObject({
         state: "stopped",
-        line: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying. If this stays, open Box status and press Restart the box.",
+        line: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
       });
       expect(row(rows, "clock").alerts.map(({ code }) => code)).toEqual([
         "clock.sync_off",
@@ -863,7 +863,7 @@ describe("the Clock row while the start waits for its time", () => {
       row(boxStatusRows(health, alerts).rows, "sales");
     expect(sales(waiting, [blocked])).toMatchObject({
       state: "stopped",
-      line: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying. If this stays, open Box status and press Restart the box.",
+      line: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
       alerts: [],
     });
     expect(sales(waiting, []).line).toBe(

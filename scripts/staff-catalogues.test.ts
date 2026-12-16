@@ -1532,7 +1532,13 @@ const topics: {
   },
   {
     name: "Catalan and Valencian Dashboard clock alerts",
-    ...dashboardAlertTopic(/^clock\./),
+    ...dashboardAlertTopic(/^(clock\.|fiscal\.clock_drift$)/),
+  },
+  {
+    name: "Catalan and Valencian Dashboard record protection alerts",
+    ...dashboardAlertTopic(
+      /^(append_only\.triggers_restored|chain\.verification_failed|sif\.identity_change_blocked)$/,
+    ),
   },
   {
     name: "Catalan and Valencian Dashboard card-reader and battery alerts",

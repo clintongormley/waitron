@@ -1790,6 +1790,17 @@ describe("refusals that name a way out the product already has", () => {
           "Waitron deja su propio registro de la factura tal como está y cada día vuelve a consultarla a la AEAT.",
       },
     ],
+    ...(["ca-ES", "ca-ES-valencia"] as const).map(
+      (lang) =>
+        [
+          lang,
+          /instal|suport|responsable/i,
+          {
+            "chain.verification_failed":
+              "El registre nou s’ha escrit igualment. Les vendes i els enviaments a l’AEAT continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+          },
+        ] as const,
+    ),
   ] as const)(
     "tells %s readers of each fiscal record alert what Waitron does with the record, and sends nobody elsewhere",
     (lang, elsewhere, sentences) => {
@@ -1806,6 +1817,46 @@ describe("refusals that name a way out the product already has", () => {
     },
   );
 });
+
+it.each([
+  [
+    "en",
+    "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
+  ],
+  [
+    "es",
+    "El servidor no ha podido abrir su nueva instalación fiscal para el productor del software nuevo, así que no acepta cobros. Lo sigue intentando.",
+  ],
+  [
+    "ca-ES",
+    "El servidor no ha pogut obrir la nova instal·lació fiscal del nou productor del programari. Els cobraments estan en espera. Ho continua intentant.",
+  ],
+  [
+    "ca-ES-valencia",
+    "El servidor no ha pogut obrir la nova instal·lació fiscal del nou productor del programari. Els cobraments estan en espera. Ho continua intentant.",
+  ],
+] as const)("reports the producer installation failure and retry in %s", (locale, words) => {
+  expect(alertMessage("sif.identity_change_blocked", {}, locale)).toBe(words);
+});
+
+it.each([
+  ["ca-ES", "En engegar-se el servidor, faltava una protecció dels registres i s’ha restablert."],
+  [
+    "ca-ES-valencia",
+    "En arrancar el servidor, faltava una protecció dels registres i s’ha restablit.",
+  ],
+] as const)("reports restored record protection in %s", (locale, words) => {
+  expect(alertMessage("append_only.triggers_restored", {}, locale)).toBe(words);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "shows the measured difference and clock check in the AEAT alert in %s",
+  (locale) => {
+    expect(alertMessage("fiscal.clock_drift", { seconds: 91 }, locale)).toBe(
+      "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de 91 segons. Comprova la data i l’hora del servidor.",
+    );
+  },
+);
 
 describe("a money back left unfinished", () => {
   it("says how much went back and how to finish it on a till", () => {
