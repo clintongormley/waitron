@@ -322,6 +322,25 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
 }
 
 /**
+ * Whether a sale about to be recorded as left unpaid still owes its receipt and has no original
+ * job, whatever its age. A printed copy settles it, except for a full invoice.
+ */
+export async function departureOwesReceipt(tx: Transaction, saleId: string): Promise<boolean> {
+  const [owed] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.id, saleId),
+        not(hasOriginalJob(tx, sales.id)),
+        stillOwed(tx, sales.id),
+        noCompletedPrint(tx),
+      ),
+    );
+  return owed !== undefined;
+}
+
+/**
  * This installation's sales made by a device, issued in the last day, that still owe their receipt
  * and have no original job: a bill's invoice, or an advance's own receipt or invoice. `workingOrderId` is null
  * for an advance.

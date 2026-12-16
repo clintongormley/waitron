@@ -5,7 +5,8 @@ import { AppError, centsToDecimal, saleId as brandSaleId } from "@waitron/shared
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import type { Logger } from "./logger.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
-import { owedSales } from "./owed-receipts.js";
+import { optionalDocument } from "./optional-document.js";
+import { departureOwesReceipt } from "./owed-receipts.js";
 import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
@@ -21,8 +22,8 @@ import "./errors.js";
 /**
  * Records a settled bill that a refund left owing (frame 8) as left unpaid for what it owes. Its
  * receipt is filed and settled already, so nothing is issued or filed, and its party may already be closed.
- * A receipt the job that prints owed receipts would still have queued is delivered here, as that job
- * skips a bill left unpaid.
+ * A receipt still owed, with no original queued, is delivered here, as the job that prints owed
+ * receipts skips a bill left unpaid.
  */
 export async function leaveSettledUnpaid(
   tx: Transaction,
@@ -46,7 +47,12 @@ export async function leaveSettledUnpaid(
     .select({ id: sales.id })
     .from(sales)
     .where(eq(sales.workingOrderId, req.billId));
-  if ((await owedSales(tx, cfg.nodeId, new Date(), sale!.id)).length > 0)
+  // Read before the departure is inserted, which ends what the sale owes.
+  const owesReceipt = await optionalDocument(tx, "enqueueDepartureReceipt", sale!.id, () =>
+    departureOwesReceipt(tx, sale!.id),
+  );
+  // A failed read still delivers: an original is never queued twice.
+  if (owesReceipt !== false)
     await deliverDepartureReceipt(tx, backend, cfg, {
       workingOrderId: req.billId,
       saleId: sale!.id,
