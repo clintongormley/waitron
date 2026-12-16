@@ -75,8 +75,8 @@ export function createAuthorityClockStatus(): {
   };
 }
 
-/** `stopped` answers whether payments wait for the start's time to be confirmed; while they do, the
- * drift alert's "you can continue selling" would be false, so it is left out whoever is looking. */
+/** The Galician drift warning says sales can continue. Suppress it while the clock
+ * needs confirmation or is unusable, since either condition stops payments. */
 export function authorityClockAlertSource(
   read: () => AuthorityClockStatus,
   stopped?: (tx: Transaction, now: Date) => Promise<boolean>,

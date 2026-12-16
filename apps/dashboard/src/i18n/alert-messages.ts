@@ -17,6 +17,26 @@ const MORE_GL =
   " As comprobacións posteriores non engaden novos casos mentres o aviso está aberto. Pode haber máis.";
 const NOT_FIXED_GL = " Marcar o aviso como atendido non resolve o problema.";
 
+const SUBMISSION_DELAYED_WORDS = {
+  en: "{count} fiscal record(s) have been waiting {hours} hours to reach the tax agency. If this persists, check that the fiscal certificate is valid.",
+  es: "{count} registro(s) fiscal(es) llevan {hours} horas esperando para llegar a la Agencia Tributaria. Si continúa, comprueba que el certificado fiscal sea válido.",
+  "gl-ES":
+    "Rexistros fiscais pendentes de enviar á Axencia Tributaria desde hai {hours} horas: {count}. Se a espera continúa, comproba que o certificado fiscal segue sendo válido.",
+};
+
+const SUBMISSION_STOPPED_WORDS = {
+  en: "{count} fiscal record(s) have stopped submitting and need attention.",
+  es: "{count} registro(s) fiscal(es) han detenido su envío y requieren atención.",
+  "gl-ES": "Detívose o envío de rexistros fiscais. Rexistros que precisan atención: {count}.",
+};
+
+const CERTIFICATE_EXPIRING_WORDS = {
+  en: "The AEAT certificate expires on {date:date}, in {days} day(s). Install the new one in Venue settings before then, or fiscal records will wait.",
+  es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} día(s). Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
+  "gl-ES":
+    "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
+};
+
 type Words = {
   readonly en: string;
   readonly es: string;
@@ -109,8 +129,8 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "Unha persoa responsable confirmou o fuso horario do local: {timeZone:zone}.",
   },
   "fiscal.clock_drift": {
-    en: "The box's last clock comparison with AEAT differed by {seconds} seconds. Check its date and time; you can continue selling.",
-    es: "La última comparación del reloj del servidor con la AEAT mostró una diferencia de {seconds} segundos. Comprueba su fecha y hora; puedes seguir vendiendo.",
+    en: "The box's last clock comparison with AEAT differed by {seconds} seconds. Check its date and time.",
+    es: "La última comparación del reloj del servidor con la AEAT mostró una diferencia de {seconds} segundos. Comprueba su fecha y hora.",
     "ca-ES":
       "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de {seconds} segons. Comprova la data i l’hora del servidor.",
     "gl-ES":
@@ -128,8 +148,10 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "Non se puido facer unha das comprobacións de Waitron. Tentarase de novo nun minuto.",
   },
   "fiscal.taxpayer_domicile_missing": {
-    en: "A full invoice could not be issued because the business's registered address is missing. Add it in Venue settings → Business, then retry the sale.",
-    es: "No se ha podido emitir una factura completa porque falta el domicilio fiscal del negocio. Añádelo en Ajustes del local → Negocio y reintenta la venta.",
+    en: "A full invoice could not be issued because the business's registered address is missing.",
+    es: "No se ha podido emitir una factura completa porque falta el domicilio fiscal del negocio.",
+    "ca-ES":
+      "No s’ha pogut emetre una factura completa perquè falta el domicili fiscal del negoci.",
     "gl-ES":
       "Non se puido emitir unha factura completa porque falta o domicilio fiscal do negocio.",
   },
@@ -526,6 +548,10 @@ export const ALERT_MESSAGES: Readonly<
   "chain.set_aside_on_reset": {
     en: "The old main box holds invoice records or working hours that differ from this box's, so it was told to set its databases aside when it wipes, instead of deleting them. Keep that box rather than throwing it away. After the wipe, its data can no longer be downloaded from its page.",
     es: "El servidor principal anterior tiene registros de facturación u horas trabajadas que difieren de los de este servidor, así que se le ha indicado que, al borrarse, aparte sus bases de datos en lugar de eliminarlas. Conserva ese servidor en lugar de deshacerte de él. Después del borrado, ya no se pueden descargar sus datos desde su página.",
+    "ca-ES":
+      "El servidor principal anterior té registres de facturació o hores treballades que no coincideixen amb els d’aquest servidor. Se li ha indicat que, quan s’esborri, aparti les seves bases de dades en lloc d’eliminar-les. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seva pàgina.",
+    "ca-ES-valencia":
+      "El servidor principal anterior té registres de facturació o hores treballades que no coincidixen amb els d’este servidor. Se li ha indicat que, quan s’esborre, aparte les seues bases de dades en lloc d’eliminar-les. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seua pàgina.",
     "gl-ES":
       "O servidor principal anterior ten rexistros de facturación ou horas de traballo que non coinciden cos deste servidor. En lugar de eliminar as súas bases de datos ao borrarse, gardaraas por separado. Conserva ese servidor. Tras o borrado xa non poderás descargar os seus datos desde a súa páxina.",
     variants: {
@@ -533,6 +559,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "The old main box holds invoice records or working hours that this box does not have, so it was told to set its databases aside when it wipes itself, instead of deleting them. They stay on that box but are no longer used; its local backups are removed. Keep that box rather than throwing it away. After the wipe, its data can no longer be downloaded from its page.",
         es: "El servidor principal anterior tiene registros de facturación u horas trabajadas que este servidor no tiene, así que se le ha indicado que, al borrarse, aparte sus bases de datos en lugar de eliminarlas. Se quedan en ese servidor, pero ya no se usan; sus copias de seguridad locales se eliminan. Conserva ese servidor en lugar de deshacerte de él. Después del borrado, ya no se pueden descargar sus datos desde su página.",
+        "ca-ES":
+          "El servidor principal anterior té registres de facturació o hores treballades que aquest servidor no té. Se li ha indicat que, quan s’esborri, aparti les seves bases de dades en lloc d’eliminar-les. Es queden en aquell servidor, però es deixen de fer servir i se n’eliminen les còpies de seguretat locals. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seva pàgina.",
+        "ca-ES-valencia":
+          "El servidor principal anterior té registres de facturació o hores treballades que este servidor no té. Se li ha indicat que, quan s’esborre, aparte les seues bases de dades en lloc d’eliminar-les. Es queden en aquell servidor, però es deixen de fer servir i se n’eliminen les còpies de seguretat locals. Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la seua pàgina.",
         "gl-ES":
           "O servidor principal anterior ten rexistros de facturación ou horas de traballo que faltan neste servidor. En lugar de eliminar as súas bases de datos ao borrarse, gardaraas por separado. Seguirán nese servidor, pero deixarán de usarse, e eliminaranse as súas copias de seguridade locais. Conserva ese servidor. Tras o borrado xa non poderás descargar os seus datos desde a súa páxina.",
       },
@@ -681,113 +711,180 @@ export const ALERT_MESSAGES: Readonly<
   "fiscal.registro_rechazado": {
     en: "The tax agency (AEAT) rejected an invoice record: {mensaje} (code {codigo}). The record and AEAT's answer are on Fiscal filing. Waitron keeps sending later records unless AEAT refuses several in a row with the same code, other than a date in the future.",
     es: "La AEAT ha rechazado un registro de facturación: {mensaje} (código {codigo}). El registro y la respuesta de la AEAT están en Remisión a la AEAT. Waitron sigue enviando los registros posteriores salvo que la AEAT rechace varios seguidos con el mismo código, que no sea por una fecha futura.",
+    "ca-ES":
+      "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT són a «Enviament fiscal». Waitron continua enviant els registres posteriors, tret que l’AEAT en rebutgi uns quants de seguits amb el mateix codi per un motiu diferent d’una data futura.",
+    "ca-ES-valencia":
+      "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT estan en «Enviament fiscal». Waitron continua enviant els registres posteriors, tret que l’AEAT en rebutge uns quants de seguits amb el mateix codi per un motiu diferent d’una data futura.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) rexeitou un rexistro de facturación: {mensaje} (código {codigo}). O rexistro e a resposta están en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores, agás se a AEAT rexeita varios seguidos co mesmo código por un motivo distinto dunha data futura.",
   },
   "fiscal.aceptado_con_errores": {
     en: "The tax agency (AEAT) accepted an invoice record but reported a problem: {mensaje} (code {codigo}).",
     es: "La AEAT ha aceptado un registro de facturación, pero ha indicado un problema: {mensaje} (código {codigo}).",
+    "ca-ES":
+      "L’Agència Tributària (AEAT) ha acceptat un registre de facturació, però ha indicat un problema: {mensaje} (codi {codigo}).",
     "gl-ES":
       "A Axencia Tributaria (AEAT) aceptou un rexistro de facturación, pero sinalou un problema: {mensaje} (código {codigo}).",
   },
   "fiscal.estado_desconocido": {
     en: "The tax agency (AEAT) answered for an invoice record without a status Waitron recognises, said it already holds a record for this invoice and Waitron could not confirm it is this one, or gave no answer Waitron could be sure belongs to this record, so it is not known whether AEAT kept it. Waitron will send it again unless an earlier record on its chain is on hold. AEAT's message, if any: {mensaje} (code {codigo}).",
     es: "La AEAT ha respondido sobre un registro de facturación sin un estado que Waitron reconozca, ha dicho que ya tiene un registro para esta factura y Waitron no ha podido confirmar que sea este, o no ha dado ninguna respuesta que Waitron pueda asegurar que corresponde a este registro, así que no se sabe si la AEAT lo ha guardado. Waitron lo volverá a enviar salvo que esté en espera un registro anterior de su cadena. Mensaje de la AEAT, si lo hay: {mensaje} (código {codigo}).",
+    "ca-ES":
+      "No se sap si l’Agència Tributària (AEAT) ha desat el registre de facturació. L’AEAT ha respost amb un estat que Waitron no reconeix, ha indicat que ja té un registre per a la factura sense que Waitron hagi pogut confirmar que és el mateix, o no ha donat cap resposta que es pugui atribuir amb certesa al registre. Waitron el tornarà a enviar si no hi ha cap registre anterior de la cadena retingut. Missatge de l’AEAT, si n’hi ha: {mensaje} (codi {codigo}).",
+    "ca-ES-valencia":
+      "No se sap si l’Agència Tributària (AEAT) ha guardat el registre de facturació. L’AEAT ha respost amb un estat que Waitron no reconeix, ha indicat que ja té un registre per a la factura sense que Waitron haja pogut confirmar que és el mateix, o no ha donat cap resposta que es puga atribuir amb certesa al registre. Waitron el tornarà a enviar si no hi ha cap registre anterior de la cadena retingut. Missatge de l’AEAT, si n’hi ha: {mensaje} (codi {codigo}).",
     "gl-ES":
       "Non se sabe se a Axencia Tributaria (AEAT) gardou o rexistro de facturación. Pode que respondese cun estado que Waitron non recoñece, que indicase que xa ten un rexistro para esta factura que Waitron non puido confirmar como este mesmo, ou que non dese unha resposta que Waitron poida asociar con certeza a este rexistro. Waitron volverá envialo, agás se hai un rexistro anterior da cadea retido. Mensaxe da AEAT, se a hai: {mensaje} (código {codigo}).",
   },
   "fiscal.respuesta_descuadrada": {
     en: "The tax agency (AEAT) answered a submission with a different number of lines than the invoice records Waitron sent, so Waitron applied none of them and put each record back to be sent again, except any already on hold, which stayed on hold. The records sent and AEAT's lines are on Fiscal filing.",
     es: "La AEAT ha respondido a un envío con un número de líneas distinto del de registros de facturación que Waitron envió, así que Waitron no ha aplicado ninguna y ha vuelto a dejar cada registro pendiente de enviar, salvo los que ya estaban detenidos, que siguen detenidos. Los registros enviados y las líneas de la AEAT están en Remisión a la AEAT.",
+    "ca-ES":
+      "El nombre de línies de la resposta de l’Agència Tributària (AEAT) no coincideix amb el de registres de facturació enviats. No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament, excepte els que ja estaven retinguts, que continuen retinguts. Els registres enviats i les línies de la resposta són a «Enviament fiscal».",
+    "ca-ES-valencia":
+      "El nombre de línies de la resposta de l’Agència Tributària (AEAT) no coincidix amb el de registres de facturació enviats. No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament, excepte els que ja estaven retinguts, que continuen retinguts. Els registres enviats i les línies de la resposta estan en «Enviament fiscal».",
     "gl-ES":
       "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
   },
   "fiscal.duplicado_anulado": {
     en: "The tax agency (AEAT) already holds this invoice record as cancelled. The record and AEAT's answer are on Fiscal filing.",
     es: "La AEAT ya tiene este registro de facturación como anulado. El registro y la respuesta de la AEAT están en Remisión a la AEAT.",
+    "ca-ES":
+      "L’Agència Tributària (AEAT) ja té aquest registre de facturació com a anul·lat. El registre i la resposta de l’AEAT són a «Enviament fiscal».",
+    "ca-ES-valencia":
+      "L’Agència Tributària (AEAT) ja té este registre de facturació com a anul·lat. El registre i la resposta de l’AEAT estan en «Enviament fiscal».",
     "gl-ES":
       "A Axencia Tributaria (AEAT) xa ten este rexistro de facturación como anulado. O rexistro e a resposta están en «Envío á AEAT».",
   },
   "fiscal.anulacion_retenida": {
     en: "A cancellation was not sent because the tax agency (AEAT) refused the original invoice. The cancellation is on Fiscal filing, and Waitron keeps sending later records.",
     es: "No se ha enviado una anulación porque la AEAT rechazó la factura original. La anulación está en Remisión a la AEAT y Waitron sigue enviando los registros posteriores.",
+    "ca-ES":
+      "No s’ha enviat una anul·lació perquè l’Agència Tributària (AEAT) va rebutjar la factura original. L’anul·lació és a «Enviament fiscal». Waitron continua enviant els registres posteriors.",
+    "ca-ES-valencia":
+      "No s’ha enviat una anul·lació perquè l’Agència Tributària (AEAT) va rebutjar la factura original. L’anul·lació està en «Enviament fiscal». Waitron continua enviant els registres posteriors.",
     "gl-ES":
       "Non se enviou unha anulación porque a Axencia Tributaria (AEAT) rexeitou a factura orixinal. A anulación está en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores.",
   },
   "fiscal.huella_divergente": {
     en: "An invoice record's fingerprint does not match the copy the tax agency (AEAT) holds. The record and AEAT's answer are on Fiscal filing.",
     es: "La huella de un registro de facturación no coincide con la copia de la AEAT. El registro y la respuesta de la AEAT están en Remisión a la AEAT.",
+    "ca-ES":
+      "L’empremta d’un registre de facturació no coincideix amb la de la còpia que té l’Agència Tributària (AEAT). El registre i la resposta de l’AEAT són a «Enviament fiscal».",
+    "ca-ES-valencia":
+      "L’empremta d’un registre de facturació no coincidix amb la de la còpia que té l’Agència Tributària (AEAT). El registre i la resposta de l’AEAT estan en «Enviament fiscal».",
     "gl-ES":
       "A pegada dun rexistro de facturación non coincide coa da copia que ten a Axencia Tributaria (AEAT). O rexistro e a resposta están en «Envío á AEAT».",
   },
   "fiscal.environment_mismatch": {
-    en: "An invoice record was made for the tax agency's {recordEnvironment} service, but this box sends to {hostEnvironment}. That record and the later ones on its chain are kept on this box and not sent; sales carry on. Keep the box running and note when this appeared.",
-    es: "Un registro de facturación se creó para el servicio de {recordEnvironment} de la AEAT, pero este servidor envía a {hostEnvironment}. Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
+    en: "An invoice record was made for the tax agency's {recordEnvironment:filing_service} service, but this box sends to {hostEnvironment:filing_service}. That record and the later ones on its chain are kept on this box and not sent; sales carry on. Keep the box running and note when this appeared.",
+    es: "Un registro de facturación se creó para el servicio de {recordEnvironment:filing_service} de la AEAT, pero este servidor envía a {hostEnvironment:filing_service}. Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
+    "ca-ES":
+      "S’ha creat un registre de facturació per al servei de {recordEnvironment:filing_service} de l’AEAT, però el servidor envia els registres al de {hostEnvironment:filing_service}. El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "gl-ES":
-      "Creouse un rexistro de facturación para o servizo {recordEnvironment} da Axencia Tributaria, pero este servidor envía a {hostEnvironment}. O servidor garda ese rexistro e os posteriores da súa cadea sen envialos. As vendas continúan. Mantén o servidor acendido e anota cando apareceu este aviso.",
+      "Creouse un rexistro de facturación para o servizo de {recordEnvironment:filing_service} da Axencia Tributaria, pero este servidor envía a {hostEnvironment:filing_service}. O servidor garda ese rexistro e os posteriores da súa cadea sen envialos. As vendas continúan. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
   "fiscal.environment_unknown": {
     en: "An invoice record does not say which tax agency service it was made for. That record and the later ones on its chain are kept on this box and not sent; sales carry on. Keep the box running and note when this appeared.",
     es: "Un registro de facturación no indica para qué servicio de la AEAT se creó. Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
+    "ca-ES":
+      "Un registre de facturació no indica per a quin servei de l’AEAT es va crear. El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "gl-ES":
       "Un rexistro de facturación non indica para que servizo da Axencia Tributaria se creou. O servidor garda ese rexistro e os posteriores da súa cadea sen envialos. As vendas continúan. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
   "fiscal.record_totals_disagree": {
     en: "An invoice's totals do not match its tax lines. The tax agency accepts it, but check that sale's prices. The invoice is on Fiscal filing.",
     es: "Los totales de una factura no coinciden con sus líneas de impuestos. La AEAT la acepta, pero revisa los precios de esa venta. La factura está en Remisión a la AEAT.",
+    "ca-ES":
+      "Els totals d’una factura no coincideixen amb les línies d’impostos. L’AEAT l’accepta, però revisa els preus de la venda. La factura és a «Enviament fiscal».",
+    "ca-ES-valencia":
+      "Els totals d’una factura no coincidixen amb les línies d’impostos. L’AEAT l’accepta, però revisa els preus de la venda. La factura està en «Enviament fiscal».",
     "gl-ES":
       "Os totais dunha factura non coinciden coas súas liñas de impostos. A Axencia Tributaria acéptaa, pero convén comprobar os prezos desa venda. A factura está en «Envío á AEAT».",
   },
   "fiscal.fingerprint_mismatch": {
     en: "Invoice action refused: fingerprint check failed.",
     es: "Operación de factura rechazada: ha fallado la comprobación de la huella.",
+    "ca-ES":
+      "S’ha rebutjat l’operació sobre la factura perquè ha fallat la comprovació de l’empremta.",
     "gl-ES": "Non se puido realizar a acción na factura porque fallou a comprobación da pegada.",
   },
   "fiscal.record_already_corrected": {
-    en: "This invoice record already has a correction. Review that correction before submitting another.",
-    es: "Este registro de facturación ya tiene una subsanación. Revísala antes de enviar otra.",
+    en: "This invoice record already has a correction.",
+    es: "Este registro de facturación ya tiene una subsanación.",
+    "ca-ES": "Aquest registre de facturació ja té una correcció.",
+    "ca-ES-valencia": "Este registre de facturació ja té una correcció.",
     "gl-ES": "Este rexistro de facturación xa ten unha corrección.",
   },
   "fiscal.remedy_invalid": {
     en: "The correction was refused because its invoice reference or correction flag is invalid.",
     es: "La subsanación se ha rechazado porque la referencia de la factura o la marca de subsanación no es válida.",
+    "ca-ES":
+      "S’ha rebutjat la correcció perquè la referència de la factura o la marca de correcció no és vàlida.",
     "gl-ES":
       "Rexeitouse a corrección porque a referencia á factura ou o indicador de corrección non é válido.",
   },
   "fiscal.record_flagged": {
     en: "An invoice record has something the tax agency (AEAT) accepts, though it may point it out. It is sent to AEAT like any other record; the invoice and the fields involved are on Fiscal filing.",
     es: "Un registro de facturación tiene algo que la AEAT acepta, aunque puede señalarlo. Se envía a la AEAT como cualquier otro; la factura y los campos afectados están en Remisión a la AEAT.",
+    "ca-ES":
+      "Un registre de facturació conté dades que l’Agència Tributària (AEAT) accepta, tot i que pot assenyalar-les. S’envia a l’AEAT com qualsevol altre registre. La factura i els camps afectats són a «Enviament fiscal».",
+    "ca-ES-valencia":
+      "Un registre de facturació conté dades que l’Agència Tributària (AEAT) accepta, tot i que pot assenyalar-les. S’envia a l’AEAT com qualsevol altre registre. La factura i els camps afectats estan en «Enviament fiscal».",
     "gl-ES":
       "Un rexistro de facturación contén datos que a Axencia Tributaria (AEAT) admite, aínda que pode sinalalos. Waitron envíao coma calquera outro rexistro. A factura e os campos afectados están en «Envío á AEAT».",
   },
   "fiscal.reconcile_no_trace": {
     en: "Invoice {numSerieFactura} was sent, but the tax agency (AEAT) has no record of it. Waitron has already queued it to be sent once more, so it will not send it again by itself; it asks AEAT about it again every day. Keep the box running and note when this appeared.",
     es: "La factura {numSerieFactura} se envió, pero la AEAT no tiene constancia de ella. Waitron ya la ha vuelto a poner en cola para enviarla una vez más, así que no la volverá a enviar por su cuenta; cada día vuelve a consultarla a la AEAT. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
+    "ca-ES":
+      "S’ha enviat la factura {numSerieFactura}, però l’Agència Tributària (AEAT) no en té constància. Waitron ja l’ha posada a la cua per a un únic reenviament. No la tornarà a enviar automàticament. Cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+    "ca-ES-valencia":
+      "S’ha enviat la factura {numSerieFactura}, però l’Agència Tributària (AEAT) no en té constància. Waitron ja l’ha posada en la cua per a un únic reenviament. No la tornarà a enviar automàticament. Cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "gl-ES":
       "Enviouse a factura {numSerieFactura}, pero a Axencia Tributaria (AEAT) non ten constancia dela. Waitron xa a puxo na cola para un único reenvío e non volverá enviala por si só. Cada día volverá preguntar pola factura á AEAT. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
   "fiscal.reconcile_drift_errores": {
     en: "The tax agency (AEAT) now lists invoice {numSerieFactura} as accepted with errors, though it was recorded here as accepted. Waitron has updated its own record to match.",
     es: "La AEAT indica ahora que la factura {numSerieFactura} se aceptó con errores, aunque aquí constaba como aceptada. Waitron ha actualizado su registro para que coincida.",
+    "ca-ES":
+      "L’Agència Tributària (AEAT) ara mostra la factura {numSerieFactura} com a acceptada amb errors. Aquí constava com a acceptada. Waitron ha actualitzat el registre per fer-lo coincidir amb el de l’AEAT.",
+    "ca-ES-valencia":
+      "L’Agència Tributària (AEAT) ara mostra la factura {numSerieFactura} com a acceptada amb errors. Ací constava com a acceptada. Waitron ha actualitzat el registre per fer-lo coincidir amb el de l’AEAT.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) amosa agora a factura {numSerieFactura} como aceptada con erros. Aquí figuraba como aceptada. Waitron actualizou o seu rexistro para que coincida co da AEAT.",
   },
   "fiscal.reconcile_drift_anulada": {
     en: "The tax agency (AEAT) lists invoice {numSerieFactura} as cancelled, but it was not voided here. Waitron leaves its own record of the invoice as it is and asks AEAT about it again every day. Keep the box running and note when this appeared.",
     es: "La AEAT indica que la factura {numSerieFactura} está anulada, pero aquí no se anuló. Waitron deja su propio registro de la factura tal como está y cada día vuelve a consultarla a la AEAT. Mantén el servidor encendido y anota cuándo ha aparecido esto.",
+    "ca-ES":
+      "La factura {numSerieFactura} consta com a anul·lada a l’Agència Tributària (AEAT), però aquí no es va anul·lar. Waitron manté el registre sense canvis i cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
+    "ca-ES-valencia":
+      "La factura {numSerieFactura} consta com a anul·lada a l’Agència Tributària (AEAT), però ací no es va anul·lar. Waitron manté el registre sense canvis i cada dia en consulta l’estat a l’AEAT. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) ten a factura {numSerieFactura} como anulada, pero aquí non se anulou. Waitron conserva o seu rexistro tal como está e volve preguntar cada día á AEAT. Mantén o servidor acendido e anota cando apareceu este aviso.",
   },
   "fiscal.submission_delayed": {
-    en: "{count} fiscal record(s) have been waiting {hours}h to reach the tax agency. If this persists, check that the fiscal certificate is valid.",
-    es: "{count} registro(s) fiscal(es) llevan {hours} h esperando para llegar a la Agencia Tributaria. Si continúa, comprueba que el certificado fiscal sea válido.",
-    "gl-ES":
-      "Rexistros fiscais pendentes de enviar á Axencia Tributaria desde hai {hours} h: {count}. Se a espera continúa, comproba que o certificado fiscal segue sendo válido.",
+    ...SUBMISSION_DELAYED_WORDS,
+    "ca-ES":
+      "Fa {hours} hores que hi ha {count} registres fiscals pendents d’arribar a l’Agència Tributària. Si l’espera continua, comprova la validesa del certificat fiscal.",
+    one: {
+      param: "count",
+      ...SUBMISSION_DELAYED_WORDS,
+      "ca-ES":
+        "Fa {hours} hores que hi ha {count} registre fiscal pendent d’arribar a l’Agència Tributària. Si l’espera continua, comprova la validesa del certificat fiscal.",
+    },
   },
   "fiscal.submission_stopped": {
-    en: "{count} fiscal record(s) have stopped submitting and need attention.",
-    es: "{count} registro(s) fiscal(es) han detenido su envío y requieren atención.",
-    "gl-ES": "Detívose o envío de rexistros fiscais. Rexistros que precisan atención: {count}.",
+    ...SUBMISSION_STOPPED_WORDS,
+    "ca-ES": "S’ha aturat l’enviament de {count} registres fiscals que necessiten atenció.",
+    "ca-ES-valencia": "S’ha parat l’enviament de {count} registres fiscals que necessiten atenció.",
+    one: {
+      param: "count",
+      ...SUBMISSION_STOPPED_WORDS,
+      "ca-ES": "S’ha aturat l’enviament de {count} registre fiscal que necessita atenció.",
+      "ca-ES-valencia": "S’ha parat l’enviament de {count} registre fiscal que necessita atenció.",
+    },
   },
   "fiscal.filing_cases_open": {
     en: "{count} fiscal records need someone to decide what to do. They are on Fiscal filing, with any answer from AEAT.",
@@ -796,6 +893,8 @@ export const ALERT_MESSAGES: Readonly<
       "Hai {count} rexistros fiscais que precisan unha decisión. Están en «Envío á AEAT», coa resposta da AEAT se a hai.",
     "ca-ES":
       "{count} registres fiscals necessiten una decisió. Són a «Enviament fiscal», amb la resposta de l’AEAT si n’hi ha.",
+    "ca-ES-valencia":
+      "{count} registres fiscals necessiten una decisió. Estan en «Enviament fiscal», amb la resposta de l’AEAT si n’hi ha.",
     one: {
       param: "count",
       en: "1 fiscal record needs someone to decide what to do. It is on Fiscal filing, with any answer from AEAT.",
@@ -804,35 +903,58 @@ export const ALERT_MESSAGES: Readonly<
         "Hai 1 rexistro fiscal que precisa unha decisión. Está en «Envío á AEAT», coa resposta da AEAT se a hai.",
       "ca-ES":
         "1 registre fiscal necessita una decisió. És a «Enviament fiscal», amb la resposta de l’AEAT si n’hi ha.",
+      "ca-ES-valencia":
+        "1 registre fiscal necessita una decisió. Està en «Enviament fiscal», amb la resposta de l’AEAT si n’hi ha.",
     },
   },
   "fiscal.refusals_repeated": {
     en: "AEAT rejected {count} fiscal records in a row with code {codigo}. Waitron retries the first eligible stopped record hourly. An accept or a different refusal can restart sending. The records and AEAT's answers are on Fiscal filing.",
     es: "La AEAT ha rechazado {count} registros fiscales seguidos con el código {codigo}. Waitron reintenta cada hora el primer registro detenido que puede enviar. Una aceptación o un rechazo distinto puede reanudar el envío. Los registros y las respuestas de la AEAT están en Remisión a la AEAT.",
+    "ca-ES":
+      "L’AEAT ha rebutjat {count} registres fiscals seguits amb el codi {codigo}. Waitron torna a intentar enviar cada hora el primer registre retingut que es pot enviar. Una acceptació o un rebuig diferent pot reprendre l’enviament. Els registres i les respostes de l’AEAT són a «Enviament fiscal».",
+    "ca-ES-valencia":
+      "L’AEAT ha rebutjat {count} registres fiscals seguits amb el codi {codigo}. Waitron torna a intentar enviar cada hora el primer registre retingut que es pot enviar. Una acceptació o un rebuig diferent pot reprendre l’enviament. Els registres i les respostes de l’AEAT estan en «Enviament fiscal».",
     "gl-ES":
       "A AEAT rexeitou {count} rexistros fiscais seguidos co código {codigo}. Waitron tenta enviar cada hora o primeiro rexistro retido que se pode enviar. Unha aceptación ou un rexeitamento distinto pode retomar o envío. Os rexistros e as respostas están en «Envío á AEAT».",
   },
   "fiscal.awaiting_certificate": {
     en: "Fiscal records are waiting because no AEAT certificate is installed. Install it in Venue settings.",
     es: "Hay registros fiscales en espera porque no hay ningún certificado de la AEAT instalado. Instálalo en Ajustes del local.",
+    "ca-ES":
+      "Hi ha registres fiscals en espera perquè no hi ha cap certificat de l’AEAT instal·lat. Instal·la’l a «Ajustos del local».",
     "gl-ES":
       "Os rexistros fiscais están en espera porque non hai ningún certificado da AEAT instalado. Instálao en «Axustes do local».",
   },
   "fiscal.certificate_expiring": {
-    en: "The AEAT certificate expires on {date:date}, in {days} day(s). Install the new one in Venue settings before then, or fiscal records will wait.",
-    es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} día(s). Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
-    "gl-ES":
-      "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
+    ...CERTIFICATE_EXPIRING_WORDS,
+    "ca-ES":
+      "El certificat de l’AEAT caduca el {date:date}, d’aquí a {days} dies. Instal·la el nou a «Ajustos del local» abans del venciment o els registres fiscals quedaran en espera.",
+    "ca-ES-valencia":
+      "El certificat de l’AEAT caduca el {date:date}, d’ací a {days} dies. Instal·la el nou a «Ajustos del local» abans del venciment o els registres fiscals quedaran en espera.",
+    one: {
+      param: "days",
+      ...CERTIFICATE_EXPIRING_WORDS,
+      "ca-ES":
+        "El certificat de l’AEAT caduca el {date:date}, d’aquí a {days} dia. Instal·la el nou a «Ajustos del local» abans del venciment o els registres fiscals quedaran en espera.",
+      "ca-ES-valencia":
+        "El certificat de l’AEAT caduca el {date:date}, d’ací a {days} dia. Instal·la el nou a «Ajustos del local» abans del venciment o els registres fiscals quedaran en espera.",
+    },
   },
   "fiscal.certificate_not_accepted": {
     en: "AEAT did not accept the installed AEAT certificate on {date:date}. Sales continue, but fiscal records wait. Install a new one in Venue settings.",
     es: "La AEAT no aceptó el certificado de la AEAT instalado el {date:date}. Las ventas continúan, pero los registros fiscales esperan. Instala uno nuevo en Ajustes del local.",
+    "ca-ES":
+      "El {date:date} l’AEAT no va acceptar el certificat instal·lat. Les vendes continuen, però els registres fiscals queden en espera. Instal·la’n un de nou a «Ajustos del local».",
     "gl-ES":
       "A AEAT non aceptou o certificado instalado o {date:date}. As vendas continúan, pero os rexistros fiscais quedan en espera. Instala un novo en «Axustes do local».",
   },
   "fiscal.certificate_expired": {
     en: "The AEAT certificate expired on {date:date}. Sales continue, but fiscal records wait until you install a new one in Venue settings.",
     es: "El certificado de la AEAT caducó el {date:date}. Las ventas continúan, pero los registros fiscales esperan hasta que instales uno nuevo en Ajustes del local.",
+    "ca-ES":
+      "El certificat de l’AEAT va caducar el {date:date}. Les vendes continuen, però els registres fiscals queden en espera fins que n’instal·lis un de nou a «Ajustos del local».",
+    "ca-ES-valencia":
+      "El certificat de l’AEAT va caducar el {date:date}. Les vendes continuen, però els registres fiscals queden en espera fins que n’instal·les un de nou a «Ajustos del local».",
     "gl-ES":
       "O certificado da AEAT caducou o {date:date}. As vendas continúan, pero os rexistros fiscais quedan en espera ata que instales un novo en «Axustes do local».",
   },
@@ -957,11 +1079,15 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_correction.unfinished": {
     en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
     es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    "ca-ES": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emès cap document. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Atura’t aquí» o «Acaba». Si no pots prémer cap d’aquestes opcions, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
+    "ca-ES-valencia": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emés cap document. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Para ací» o «Acaba». Si no pots prémer cap d’estes opcions, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
     "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "invoice_correction.filing_refused": {
     en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
     es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
+    "ca-ES-valencia": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornes a retornar els diners. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
     "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "route.dish_not_sent": {
@@ -1779,6 +1905,23 @@ export const ALERT_WORDS: Readonly<
       "ca-ES-valencia":
         "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Per això, el servidor espera així cada vegada que arranca. Waitron no pot ajustar el rellotge fins que este component responga.",
     },
+  },
+  filing_service: {
+    words: {
+      production: {
+        en: "production",
+        es: "producción",
+        "gl-ES": "produción",
+        "ca-ES": "producció",
+      },
+      preproduction: {
+        en: "preproduction",
+        es: "preproducción",
+        "gl-ES": "preprodución",
+        "ca-ES": "preproducció",
+      },
+    },
+    otherwise: { en: "—", es: "—", "gl-ES": "—", "ca-ES": "—" },
   },
   // `clock.corrected`'s direction; the reloj (masculine) is what moved, in Spanish.
   clock_step_direction: {
