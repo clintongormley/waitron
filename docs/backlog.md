@@ -1277,8 +1277,9 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 For package distribution and the four-minute target, use the
 [CI job layout](developers/ci-and-gates.md#ci-job-layout-and-scheduling) and the
 [duration-table refresh instructions](developers/ci-and-gates.md#package-duration-tables).
-[A2079](backlog/ci.md#ci-incidents-to-watch) still needs a full run on main to verify all nine Till
-groups and their coverage merge. The UI canvas timeout still needs a diagnosis and a separate check.
+[A2079](backlog/ci.md#ci-incidents-to-watch) still needs a passing Till coverage merge. All nine
+groups passed, but statement coverage was 97.97%, below the required 98%.
+Check the next two scheduled UI runs for another canvas stall.
 The [A1740 plan](superpowers/plans/2026-12-01-a1740-typecheck-split.md#one-pull-request) records
 the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
