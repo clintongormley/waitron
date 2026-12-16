@@ -7,7 +7,11 @@ import type { ReaderRow, AvailableReader } from "../api/payments-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  reattachAfterDetachedUpdate,
+} from "../widgets/test-helpers.js";
 import { PaymentsScreen } from "./payments-screen.js";
 registerIcons(DASHBOARD_ICONS);
 const reader: ReaderRow = {
@@ -431,21 +435,22 @@ for (const discovery of [false, true]) {
 for (const refuses of [false, true]) {
   it(`departed rename ${refuses ? "refusal" : "success"} leaves the replacement editor alone`, async () => {
     let finish!: () => void;
-    const { screen } = await mount({
-      saveReader: async () => {
-        await new Promise<void>((resolve) => {
-          finish = resolve;
-        });
-        if (refuses) throw { code: "connection.failed" };
-      },
+    const reply = new Promise<void>((resolve) => {
+      finish = resolve;
+    }).then(() => {
+      if (refuses) throw { code: "connection.failed" };
     });
+    const saveReader = vi.fn(() => reply);
+    const { screen } = await mount({ saveReader });
     change(screen, "Submitted");
     q(screen, "[data-test=save-reader]")!.click();
-    await expect.poll(() => typeof finish).toBe("function");
+    await expect.poll(() => saveReader.mock.calls.length).toBe(1);
+    await reattachAfterDetachedUpdate(screen);
     await open(screen, "r2");
+    expect((q(screen, "[data-test=edit-reader-name]") as HTMLInputElement).value).toBe("Bar");
     change(screen, "New bar");
     finish();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await reply.catch(() => {});
     await screen.updateComplete;
     expect(dialog(screen, "reader-editor")).not.toBeNull();
     expect((q(screen, "[data-test=edit-reader-name]") as HTMLInputElement).value).toBe("New bar");
