@@ -745,16 +745,17 @@ export class TableOrderSentDishes {
               },
             },
           ];
+    const group = sentGroupFor(this.#host.currentOrders, lead);
     return sentDishSheet({
       row: lead,
       serves,
       ...sentFactsLines(lead, this.#host.orderId === lead.workingOrderId ? this.#host.lines : []),
-      group: sentGroupFor(this.#host.currentOrders, lead),
+      group,
       station: this.#host.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
       quantity: row.quantity,
       price,
       unitPriceAmount: pricedByUnit ? row.amount : undefined,
-      state: sentSliceState(slice!),
+      state: sentSliceState(slice!, group),
       fullyServed: row.state === "served",
       served: partlyServed(share) ? servedOfText(share, lead) : undefined,
       allergy: allergyGuestWho(this.options.allergy(), {

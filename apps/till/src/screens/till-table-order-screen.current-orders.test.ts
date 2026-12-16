@@ -183,7 +183,7 @@ describe("Current orders and Sent service", () => {
   });
 
   it.each(["en", "es", "gl-ES"] as const)(
-    "uses firing time in the sheet header (%s)",
+    "shows sent time and sender, not firing time (%s)",
     async (locale) => {
       setLocale(locale);
       const sentAt = "2026-09-28T19:45:00.000Z";
@@ -191,8 +191,10 @@ describe("Current orders and Sent service", () => {
       snapshot.groups[0]!.sentAt = sentAt;
       const { el } = await mountSent({ currentOrders: snapshot });
       await openSentDish(el, "l-croq");
-      expect(subtitle(el)).toContain(`${t("table.group_fired")} ${clockTime(Date.parse(fired))}`);
-      expect(subtitle(el)).not.toContain(clockTime(Date.parse(sentAt)));
+      expect(subtitle(el)).toContain(
+        `${t("table.group_sent_unnamed").replace("{time}", clockTime(Date.parse(sentAt)))} · Luis`,
+      );
+      expect(subtitle(el)).not.toContain(clockTime(Date.parse(fired)));
       expect(facts(el).shadowRoot!.querySelector('[part="caption"]')).toBeNull();
       setLocale("en");
     },
@@ -204,13 +206,13 @@ describe("Current orders and Sent service", () => {
       await openSentDish(el, lineId, kind);
       return subtitle(el).split(" · ").slice(1).join(" · ");
     };
-    const firedTime = `Fired ${clockTime(Date.parse(fired))}`;
-    expect(await state("l-croq")).toBe(`${firedTime} · ${servedOf("2", "4")}`);
+    const sentTime = `Sent ${clockTime(Date.parse(fired))}`;
+    expect(await state("l-croq")).toBe(`${sentTime} · Luis · ${servedOf("2", "4")}`);
     await closeSentSheet(el);
     for (const [id, kind, wanted] of [
-      ["l-salad", "served", `Served ${clockTime(Date.parse(salad.servedAt!))}`],
-      ["l-beer", "fired", t("table.group_ready")],
-      ["l-bravas", "fired", t("table.group_ready")],
+      ["l-salad", "served", `Served ${clockTime(Date.parse(salad.servedAt!))} · Luis`],
+      ["l-beer", "fired", `${t("table.group_ready")} · Luis`],
+      ["l-bravas", "fired", `${t("table.group_ready")} · Luis`],
       ["l-fish", "fired", t("table.row_preparing")],
       ["l-steak", "fired", ""],
     ] as const) {
@@ -219,7 +221,7 @@ describe("Current orders and Sent service", () => {
     }
     el.orderId = "wo-check";
     await el.updateComplete;
-    expect(await state("l-pulpo")).toBe(firedTime);
+    expect(await state("l-pulpo")).toBe(sentTime);
   });
 
   it("shows a dish's extras and note with it, and a held row offers no Mark served", async () => {
@@ -379,18 +381,18 @@ describe("Current orders and Sent service", () => {
       (await openSentRow(await sentPanelFor(el), "l-fish")).querySelector("[data-sent-serve]"),
     ).toBeNull();
     await openSentDish(el, "l-fish");
-    expect(subtitle(el)).toMatch(/ · Held$/);
+    expect(subtitle(el)).toMatch(/ · Held · Luis$/);
   });
 
   it("refreshes an open dish as it moves out of its group", async () => {
     const { el } = await mountSent();
     await openSentDish(el, "l-beer");
-    expect(subtitle(el)).toMatch(/ · Ready$/);
+    expect(subtitle(el)).toMatch(/ · Ready · Luis$/);
     el.currentOrders = current({
       groups: [currentGroup("g1", 1, "fired", [row("l-beer", "Beer", "1.000")])],
     });
     await el.updateComplete;
-    await expect.poll(() => subtitle(el)).toContain(`Fired ${clockTime(Date.parse(fired))}`);
+    await expect.poll(() => subtitle(el)).toContain(`Sent ${clockTime(Date.parse(fired))} · Luis`);
     el.currentOrders = current({
       groups: [currentGroup("unrelated", 9, "held", [flan])],
       ungrouped: [row("l-beer", "Beer", "2.000")],
@@ -895,9 +897,9 @@ describe("A773 at the pass", () => {
       return said;
     };
     expect(await state("l-burger")).toBe(es["table.at_the_pass"]);
-    expect(await state("l-flan", "held")).toBe(es["table.group_held"]);
+    expect(await state("l-flan", "held")).toBe(`${es["table.group_held"]} · Ana`);
     expect(await state("l-croq")).toBe(
-      `${t("table.group_fired")} ${clockTime(Date.parse(fired))} · ${servedOf("2", "4")}`,
+      `${t("table.group_sent_unnamed").replace("{time}", clockTime(Date.parse(fired)))} · Luis · ${servedOf("2", "4")}`,
     );
   });
 

@@ -41,15 +41,16 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 
-/** "Sent {time} by {name}", or "Held since…" for a held group. */
+function groupTime(group: CurrentOrderGroup, key: StringKey): string {
+  return t(key).replace("{time}", () => clockTime(Date.parse(group.sentAt)));
+}
+
 export function sentByText(group: CurrentOrderGroup): string {
-  const time = clockTime(Date.parse(group.sentAt));
   const [withName, unnamed] =
     group.state === "held"
       ? (["table.group_held_since", "table.group_held_since_unnamed"] as const)
       : (["table.group_sent", "table.group_sent_unnamed"] as const);
-  const at = (key: StringKey) => t(key).replace("{time}", () => time);
-  return named(group.sentBy ?? "", at(withName), at(unnamed));
+  return named(group.sentBy ?? "", groupTime(group, withName), groupTime(group, unnamed));
 }
 
 export function sentGroupFor(
@@ -364,7 +365,12 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     );
     unitPrice = dishUnitPrice(price, sentUnitText(view.row));
   }
-  const subtitle = [unitPrice, typeof view.state === "string" ? view.state : undefined, view.served]
+  const subtitle = [
+    unitPrice,
+    typeof view.state === "string" ? view.state : undefined,
+    view.group?.sentBy,
+    view.served,
+  ]
     .filter(Boolean)
     .join(" · ");
   return html`${dishFacts(view, { subtitle, control })}${
@@ -423,8 +429,10 @@ export function sentChoices(
   return [...plain, ...split("comp"), ...split("void")];
 }
 
-/** The dish sheet names the recorded time of the served or fired portion. */
-export function sentSliceState(slice: SentSlice): string | typeof nothing {
+export function sentSliceState(
+  slice: SentSlice,
+  group: CurrentOrderGroup | undefined,
+): string | typeof nothing {
   const { row } = slice;
   if (slice.kind === "cancelled_charged") return t("table.cancelled_charged");
   if (slice.kind === "served")
@@ -437,6 +445,7 @@ export function sentSliceState(slice: SentSlice): string | typeof nothing {
   if (kitchen === null || kitchen.firedAt === null) return nothing;
   if (kitchen.state === "ready") return t("table.group_ready");
   if (kitchen.state === "preparing") return t("table.row_preparing");
+  if (group) return groupTime(group, "table.group_sent_unnamed");
   return `${t("table.group_fired")} ${clockTime(Date.parse(kitchen.firedAt))}`;
 }
 

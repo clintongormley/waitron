@@ -1114,7 +1114,7 @@ What each element sends, and what its code does not show at a glance:
   to disable the heading button while leaving the other actions available.
 - `wt-dish-facts` takes the dish name in `heading`, with optional `caption` and `price`. The built-in
   `title` attribute draws a browser tooltip. Set `subtitle` for the order sheet’s muted price and
-  state line, and put the quantity stepper in `heading-control` beside it. Set
+  state line. On the sent sheet include the sender when known. Put the quantity stepper in `heading-control` beside it. Set
   `nutrition` with `allergens`, `diets`, `locale` and the translated `contains` and `dietary`
   headings. The icon row opens the names. Put review or recording wording in `nutrition-status`
   and a guest allergy tag in `pills` so they stay visible while the names are closed. Place plain

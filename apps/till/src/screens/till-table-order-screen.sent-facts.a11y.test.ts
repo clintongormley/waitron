@@ -10,7 +10,6 @@ import {
   croquettes,
   current,
   currentGroup,
-  fired,
   flan,
   now,
   orderGroup,
@@ -62,7 +61,7 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
             hour: "2-digit",
             minute: "2-digit",
             hourCycle: "h23",
-          }).format(new Date(fired));
+          }).format(new Date(sentAt));
           const id = kind === "fired" ? "l-croq" : "l-flan";
           const more = await openSentDetails(panel, id);
           await el.updateComplete;
@@ -72,7 +71,9 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           const words = subtitle.textContent!.trim();
           expect(words).toContain(formatMoney(kind === "fired" ? "2.00" : "3.00", currentLocale()));
           expect(words).toContain(
-            kind === "fired" ? `${t("table.group_fired")} ${clock}` : t("table.group_held"),
+            kind === "fired"
+              ? `${t("table.group_sent_unnamed").replace("{time}", clock)} · Luis`
+              : `${t("table.group_held")} · Ana`,
           );
           expect(subtitle.checkVisibility()).toBe(true);
           expect(subtitle.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);

@@ -53,7 +53,7 @@ remain. Spec and full inventory:
 
 ## A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16)
 
-From Square's
+The sender is on the sent dish’s sheet. The remaining work comes from Square's
 bill, which reads "VICHY CATALAN × 2". (1) Every till screen writes a dish's amount after its name
 on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
 A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
@@ -64,12 +64,7 @@ can keep the quantity column"), A4 pages and the full invoice's table on paper a
 kitchen cards keep the amount first in its own column ("yes": cooks read the count first). Kitchen
 paper keeps the amount first like the kitchen cards, and Dashboard screens follow the till (owner,
 asked afterwards: "y and y"). Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
-lane P rewrites it from the PR's `Design rule change:` line. (2) A sent dish's sheet names who sent
-it in its grey line, "€19.50 · Sent 21:16 · David" (owner: "would also be useful"; the order list
-stays as it is: "agreed"). The words exist: `sentByText` in `apps/till/src/widgets/sent-dish-sheet.ts`
-writes "Sent {time} by {name}" in the older sent-dish sheets' caption. Drawn as frame 5 of
-`~/waitron-campaign-shared/mockups/2026-12-16-guests/` (only that line; the guest chips there are
-not part of this).
+lane P rewrites it from the PR's `Design rule change:` line.
 
 ## A1569. Dish information and sold-out wording on the till
 
