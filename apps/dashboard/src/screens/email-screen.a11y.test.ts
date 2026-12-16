@@ -1,4 +1,4 @@
-import { afterEach, describe, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -55,6 +55,25 @@ describe.each(["light", "dark"] as const)("email-screen a11y (%s theme)", (theme
       theme,
     );
     await flush(el);
+    await expectNoA11yViolations(host);
+  });
+
+  it("renders the failed loads accessibly", async () => {
+    const api = stubApi(LOCAL);
+    const refused = { code: "server.internal" };
+    vi.mocked(api.getEmailInbox).mockResolvedValueOnce(LOCAL).mockRejectedValue(refused);
+    vi.mocked(api.getEmailFailures).mockRejectedValue(refused);
+    vi.mocked(api.getTestEmail).mockRejectedValue(refused);
+    const { el, host } = await mountWidget<EmailScreen>(
+      "dashboard-email-screen",
+      { api, canReadCaptured: true },
+      theme,
+    );
+    await flush(el);
+    for (const button of ["refresh", "message-mail-1"])
+      el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${button}]`)!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(3);
     await expectNoA11yViolations(host);
   });
 

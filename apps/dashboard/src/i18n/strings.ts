@@ -1782,6 +1782,8 @@ export const en = {
   "email.unconfigured":
     "Email is not configured. Invitations and password reset emails cannot be delivered.",
   "email.empty": "No captured messages yet.",
+  "email.load_failed": "Email could not be loaded.",
+  "email.message_load_failed": "The message could not be loaded.",
   "email.pause.notice":
     "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send paid emails such as invoices and daily sales reports during the pause.",
   "email.pause.review":
@@ -1795,6 +1797,7 @@ export const en = {
   "email.failures.title": "Couldn't deliver",
   "email.failures.no_address": "Address unavailable",
   "email.failures.empty": "No delivery failures in the last 31 days.",
+  "email.failures.load_failed": "Failed deliveries could not be loaded.",
   "email.failures.more": "{count} more in the last 31 days.",
   "email.failures.invoice": "Invoice",
   "email.failures.daily_report": "Daily sales report",
@@ -7208,6 +7211,8 @@ export const es: Record<StringKey, string> = {
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni correos para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
+  "email.load_failed": "No se pudo cargar el correo.",
+  "email.message_load_failed": "No se pudo cargar el mensaje.",
   "email.pause.notice":
     "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos de pago, como facturas e informes diarios de ventas.",
   "email.pause.review":
@@ -7221,6 +7226,7 @@ export const es: Record<StringKey, string> = {
   "email.failures.title": "No se pudo entregar",
   "email.failures.no_address": "Dirección no disponible",
   "email.failures.empty": "No hay fallos de entrega en los últimos 31 días.",
+  "email.failures.load_failed": "No se pudieron cargar los envíos fallidos.",
   "email.failures.more": "{count} más en los últimos 31 días.",
   "email.failures.invoice": "Factura",
   "email.failures.daily_report": "Informe diario de ventas",

@@ -59,6 +59,19 @@ async function mount(inbox: EmailInbox = LOCAL) {
 const q = (el: EmailScreen, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector);
 
+const panels = (el: EmailScreen) => [
+  ...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-first-read-failed]"),
+];
+const panelWords = (el: EmailScreen, testId: string) =>
+  q(el, `[data-test=${testId}] [data-first-read-failed] [role=alert]`)
+    ?.textContent?.replace(/\s+/g, " ")
+    .trim();
+async function pressTryAgain(el: EmailScreen, testId: string): Promise<void> {
+  q(el, `[data-test=${testId}] [data-first-read-retry]`)!.focus();
+  await userEvent.keyboard("{Enter}");
+}
+const UNREACHABLE = { code: "connection.failed" };
+
 describe("email-screen", () => {
   it("updates the visible heading when the screen language changes", async () => {
     setLocale("en-GB");
@@ -110,7 +123,7 @@ describe("email-screen", () => {
     });
     await vi.waitFor(() => expect(q(el, "[data-test=local-capture]")).not.toBeNull());
     expect(q(el, ".message-list")).toBeNull();
-    expect(q(el, ".empty")).toBeNull();
+    expect(q(el, ".empty-read-message")).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain("Set up your account");
     expect(el.shadowRoot!.textContent).not.toContain("Open the link");
     expect(client.getTestEmail).not.toHaveBeenCalled();
@@ -161,7 +174,7 @@ describe("email-screen", () => {
     expect(q(el, "[data-test=unconfigured]")).not.toBeNull();
   });
 
-  it("shows a localized alert when the inbox cannot be loaded", async () => {
+  it("shows the failed-load panel when the inbox cannot be loaded", async () => {
     const client = api();
     client.getEmailInbox = vi.fn().mockRejectedValue({ code: "server.internal" });
     const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
@@ -171,8 +184,8 @@ describe("email-screen", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
 
-    expect(q(el, "[role=alert]")).not.toBeNull();
-    expect(q(el, "[role=alert]")?.textContent).not.toContain("server.internal");
+    expect(panelWords(el, "inbox-read-error")).toBe("Email could not be loaded.");
+    expect(panels(el)).toHaveLength(1);
   });
 });
 
@@ -228,14 +241,14 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   passive.mockRejectedValueOnce({ code: "cloud.unavailable" });
   liveData.refresh();
   await vi.waitFor(() => {
-    expect(q(el, "[role=status]")?.textContent).toBe(
-      "Waitron could not reach Cloud or verify its reply.",
+    expect(panelWords(el, "failures-read-error")).toBe(
+      "Failed deliveries could not be loaded. Waitron could not reach Cloud or verify its reply.",
     );
     expect(addressText.query()).toBeNull();
   });
   liveData.refresh();
   await vi.waitFor(() => expect(addressText.query()).not.toBeNull());
-  expect(q(el, "[role=status]")).toBeNull();
+  expect(panels(el)).toHaveLength(0);
 });
 
 it.each(["resumed", "changed", "operator", "failed"] as const)(
@@ -571,7 +584,7 @@ describe("email-screen message and inbox edge cases", () => {
     expect(spans[1]!.textContent).toBe("Open the link");
   });
 
-  it("shows a localized alert when a message cannot be opened, and clears it on the next open", async () => {
+  it("shows the failed-load panel when a message cannot be opened, and clears it on the next open", async () => {
     const client = api();
     client.getTestEmail = vi
       .fn()
@@ -592,13 +605,13 @@ describe("email-screen message and inbox edge cases", () => {
 
     q(el, "[data-test=message-mail-1]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed")),
+      expect(panelWords(el, "message-read-error")).toBe("Can't reach the box."),
     );
     expect(q(el, "[data-test=message-body]")).toBeNull();
 
     q(el, "[data-test=message-mail-1]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=message-body]")?.textContent).toBe("Welcome"));
-    expect(q(el, "[role=alert]")).toBeNull();
+    expect(panels(el)).toHaveLength(0);
   });
 
   it("reloads the inbox when Refresh is pressed", async () => {
@@ -621,7 +634,9 @@ describe("email-screen message and inbox edge cases", () => {
   it("shows the empty-inbox copy when local capture holds no messages", async () => {
     const { el } = await mount({ mode: "local_capture", count: 0, messages: [] });
 
-    expect(q(el, ".empty")?.textContent).toBe(t("email.empty"));
+    expect(q(el, "[data-test=inbox-empty] .empty-read-message")?.textContent).toBe(
+      t("email.empty"),
+    );
     expect(q(el, ".message-list")).toBeNull();
   });
 });
@@ -685,4 +700,299 @@ it("names a delivery failure that has no address as such", async () => {
   await vi.waitFor(() =>
     expect(q(el, ".failure-row strong")?.textContent).toBe(t("email.failures.no_address")),
   );
+});
+
+describe("email-screen failed loads", () => {
+  const SECOND: EmailInbox["messages"][number] = {
+    ...LOCAL.messages[0]!,
+    id: "mail-2",
+    subject: "Second message",
+  };
+  const TWO: EmailInbox = { ...LOCAL, count: 2, messages: [LOCAL.messages[0]!, SECOND] };
+  const FEED = { entries: [], olderCount: 0 };
+  const opened = (id: string, text: string) => ({
+    id,
+    from: LOCAL.messages[0]!.from,
+    to: LOCAL.messages[0]!.to,
+    subject: id,
+    date: LOCAL.messages[0]!.createdAt,
+    text,
+  });
+  const heading = (el: EmailScreen) => q(el, "h1")!;
+  const below = (upper: HTMLElement, lower: HTMLElement) =>
+    expect(lower.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      upper.getBoundingClientRect().bottom,
+    );
+
+  async function mountApi(client: DashboardApi) {
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    return el;
+  }
+
+  it("shows a failed first inbox read in the inbox's place, and Try again reads it and moves focus to the heading", async () => {
+    const client = api();
+    vi.mocked(client.getEmailInbox).mockRejectedValueOnce({ code: "server.internal" });
+    const el = await mountApi(client);
+    await vi.waitFor(() =>
+      expect(panelWords(el, "inbox-read-error")).toBe("Email could not be loaded."),
+    );
+    expect(q(el, "[data-test=inbox-read-error] .first-read-notice.inline")).not.toBeNull();
+    expect(q(el, "[data-test=refresh]")).toBeNull();
+
+    await pressTryAgain(el, "inbox-read-error");
+
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    expect(panels(el)).toHaveLength(0);
+    expect(client.getEmailInbox).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
+  });
+
+  it("says in Spanish what could not be loaded", async () => {
+    setLocale("es-ES");
+    const client = api();
+    vi.mocked(client.getEmailInbox).mockRejectedValue({ code: "server.internal" });
+    vi.mocked(client.getEmailFailures).mockRejectedValue({ code: "server.internal" });
+    const el = await mountApi(client);
+    await vi.waitFor(() =>
+      expect(panelWords(el, "inbox-read-error")).toBe("No se pudo cargar el correo."),
+    );
+    expect(panelWords(el, "failures-read-error")).toBe(
+      "No se pudieron cargar los envíos fallidos.",
+    );
+  });
+
+  it("keeps the captured messages usable under a later failed read's panel, and Refresh still reads", async () => {
+    const client = api(TWO);
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    vi.mocked(client.getEmailInbox).mockRejectedValueOnce({ code: "server.internal" });
+    q(el, "[data-test=refresh]")!.click();
+    await vi.waitFor(() =>
+      expect(panelWords(el, "inbox-read-error")).toBe("Email could not be loaded."),
+    );
+
+    const panel = q(el, "[data-test=inbox-read-error]")!;
+    below(q(el, "[data-test=local-capture]")!, panel);
+    below(panel, q(el, ".toolbar")!);
+    const list = q(el, ".message-list")!;
+    expect(list.checkVisibility({ opacityProperty: true })).toBe(true);
+    for (let at: Element | null = list; at; at = at.parentElement)
+      expect(getComputedStyle(at).opacity).toBe("1");
+    await userEvent.click(q(el, "[data-test=message-mail-1]")!);
+    await vi.waitFor(() => expect(q(el, "[data-test=message-body]")).not.toBeNull());
+    expect(panels(el)).toHaveLength(1);
+
+    q(el, "[data-test=refresh]")!.click();
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+    expect(q(el, "[data-test=message-mail-2]")).not.toBeNull();
+    expect(client.getEmailInbox).toHaveBeenCalledTimes(3);
+  });
+
+  it("puts a later failed read's panel under the delivery line when mail is not captured", async () => {
+    const liveData = new LiveData();
+    const client = Object.assign(api({ mode: "smtp", count: 0, messages: [] }), { liveData });
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(q(el, "[data-test=smtp]")).not.toBeNull());
+    vi.mocked(client.getEmailInbox).mockRejectedValueOnce({ code: "server.internal" });
+    liveData.invalidate([{ type: "email_inbox" }]);
+    await vi.waitFor(() =>
+      expect(panelWords(el, "inbox-read-error")).toBe("Email could not be loaded."),
+    );
+    below(q(el, "[data-test=smtp]")!, q(el, "[data-test=inbox-read-error]")!);
+  });
+
+  it("shows the failures list's own reason in its place, and Try again reads only that list", async () => {
+    const client = api();
+    vi.mocked(client.getEmailFailures)
+      .mockRejectedValueOnce({ code: "cloud.unavailable" })
+      .mockResolvedValue(FEED);
+    const el = await mountApi(client);
+    await vi.waitFor(() =>
+      expect(panelWords(el, "failures-read-error")).toBe(
+        "Failed deliveries could not be loaded. Waitron could not reach Cloud or verify its reply.",
+      ),
+    );
+    expect(panels(el)).toHaveLength(1);
+    expect(q(el, "section h2")?.textContent).toBe("Couldn't deliver");
+    expect(q(el, "[data-test=failures-empty]")).toBeNull();
+
+    await pressTryAgain(el, "failures-read-error");
+
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=failures-empty] .empty-read-message")?.textContent).toBe(
+        "No delivery failures in the last 31 days.",
+      ),
+    );
+    expect(panels(el)).toHaveLength(0);
+    expect(client.getEmailFailures).toHaveBeenCalledTimes(2);
+    expect(client.getEmailInbox).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
+  });
+
+  it("shows one panel when neither the inbox nor the failures list can reach the box, and its Try again reads both", async () => {
+    const client = api();
+    vi.mocked(client.getEmailInbox).mockRejectedValueOnce(UNREACHABLE);
+    vi.mocked(client.getEmailFailures).mockRejectedValueOnce(UNREACHABLE).mockResolvedValue(FEED);
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(panelWords(el, "inbox-read-error")).toBe("Can't reach the box."));
+    await vi.waitFor(() => expect(q(el, "section h2")).not.toBeNull());
+    expect(panels(el)).toHaveLength(1);
+    expect(q(el, "section")?.textContent?.trim()).toBe("Couldn't deliver");
+
+    await pressTryAgain(el, "inbox-read-error");
+
+    await vi.waitFor(() => {
+      expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
+      expect(q(el, "[data-test=failures-empty]")).not.toBeNull();
+    });
+    expect(panels(el)).toHaveLength(0);
+    expect(client.getEmailInbox).toHaveBeenCalledTimes(2);
+    expect(client.getEmailFailures).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
+  });
+
+  it("shows the failures list's own panel when only that list cannot reach the box", async () => {
+    const client = api();
+    vi.mocked(client.getEmailFailures).mockRejectedValue(UNREACHABLE);
+    const el = await mountApi(client);
+    await vi.waitFor(() =>
+      expect(panelWords(el, "failures-read-error")).toBe("Can't reach the box."),
+    );
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    expect(panels(el)).toHaveLength(1);
+  });
+
+  it("gives each read its own panel when only one of them cannot reach the box", async () => {
+    const client = api();
+    vi.mocked(client.getEmailInbox).mockRejectedValue(UNREACHABLE);
+    vi.mocked(client.getEmailFailures).mockRejectedValue({ code: "cloud.unavailable" });
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(2));
+    await pressTryAgain(el, "inbox-read-error");
+    await vi.waitFor(() => expect(client.getEmailInbox).toHaveBeenCalledTimes(2));
+    expect(client.getEmailFailures).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a message that fails to open where the message goes, and Try again opens that message", async () => {
+    const client = api(TWO);
+    vi.mocked(client.getTestEmail)
+      .mockResolvedValueOnce(opened("mail-1", "First body"))
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValueOnce(opened("mail-2", "Second body"));
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    q(el, "[data-test=message-mail-1]")!.click();
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=message-body]")?.textContent).toBe("First body"),
+    );
+
+    q(el, "[data-test=message-mail-2]")!.click();
+    await vi.waitFor(() =>
+      expect(panelWords(el, "message-read-error")).toBe("The message could not be loaded."),
+    );
+    expect(q(el, "[data-test=message-body]")).toBeNull();
+    below(q(el, ".message-list")!, q(el, "[data-test=message-read-error]")!);
+
+    await pressTryAgain(el, "message-read-error");
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=message-body]")?.textContent).toBe("Second body"),
+    );
+    expect(vi.mocked(client.getTestEmail).mock.calls).toEqual([["mail-1"], ["mail-2"], ["mail-2"]]);
+    expect(panels(el)).toHaveLength(0);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
+  });
+
+  it("clears a message's failure as soon as another message is opened, without the message shown before it", async () => {
+    const client = api(TWO);
+    let answer!: (message: ReturnType<typeof opened>) => void;
+    vi.mocked(client.getTestEmail)
+      .mockResolvedValueOnce(opened("mail-1", "First body"))
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    q(el, "[data-test=message-mail-1]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=message-body]")).not.toBeNull());
+    q(el, "[data-test=message-mail-2]")!.click();
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(1));
+
+    q(el, "[data-test=message-mail-1]")!.click();
+    await el.updateComplete;
+    expect(panels(el)).toHaveLength(0);
+    expect(q(el, "[data-test=message-body]")).toBeNull();
+    answer(opened("mail-1", "First body again"));
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=message-body]")?.textContent).toBe("First body again"),
+    );
+  });
+
+  it("draws each empty sentence unboxed inside its list's frame", async () => {
+    const client = api({ ...LOCAL, count: 0, messages: [] });
+    vi.mocked(client.getEmailFailures).mockResolvedValue(FEED);
+    const el = await mountApi(client);
+    for (const [list, words] of [
+      ["inbox-empty", "No captured messages yet."],
+      ["failures-empty", "No delivery failures in the last 31 days."],
+    ]) {
+      await vi.waitFor(() => expect(q(el, `[data-test=${list}]`)).not.toBeNull());
+      const frame = q(el, `[data-test=${list}]`)!;
+      const sentence = frame.querySelector(".empty-read-message")!;
+      expect(sentence.textContent).toBe(words);
+      expect(getComputedStyle(frame).borderTopWidth).toBe("1px");
+      expect(getComputedStyle(sentence).borderTopWidth).toBe("0px");
+    }
+  });
+
+  it.each(["answer", "failure"] as const)(
+    "never replaces a newer message with an older message's late %s",
+    async (late) => {
+      const client = api(TWO);
+      let settle!: () => void;
+      vi.mocked(client.getTestEmail)
+        .mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            settle = () =>
+              late === "answer"
+                ? resolve(opened("mail-1", "First body"))
+                : reject({ code: "server.internal" });
+          }),
+        )
+        .mockResolvedValueOnce(opened("mail-2", "Second body"));
+      const el = await mountApi(client);
+      await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+      q(el, "[data-test=message-mail-1]")!.click();
+      q(el, "[data-test=message-mail-2]")!.click();
+      await vi.waitFor(() =>
+        expect(q(el, "[data-test=message-body]")?.textContent).toBe("Second body"),
+      );
+
+      settle();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await el.updateComplete;
+      expect(q(el, "[data-test=message-body]")?.textContent).toBe("Second body");
+      expect(panels(el)).toHaveLength(0);
+    },
+  );
+
+  it("drops a message's failure when the permission to read messages is removed", async () => {
+    const client = api();
+    vi.mocked(client.getTestEmail).mockRejectedValue({ code: "server.internal" });
+    const el = await mountApi(client);
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    q(el, "[data-test=message-mail-1]")!.click();
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(1));
+    el.canReadCaptured = false;
+    await el.updateComplete;
+    el.canReadCaptured = true;
+    await el.updateComplete;
+    expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
+    expect(panels(el)).toHaveLength(0);
+  });
 });
