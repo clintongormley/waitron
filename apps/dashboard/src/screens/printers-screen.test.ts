@@ -3494,6 +3494,60 @@ describe("printers-screen", () => {
       expect(readPanels(el.shadowRoot!)).toEqual([]);
     });
 
+    describe.each(["the window's own poll", "the page's live read"])("%s fails later", (which) => {
+      const saysNone = (el: PrintersScreen) =>
+        text(el, "[data-test=join-panel]")!.includes(t("printers.join_none", "es-ES"));
+      async function openThenFail(listed: JoinRequestRow[]) {
+        const api = Object.assign(stubApi({ joinRequests: vi.fn().mockResolvedValue(listed) }), {
+          liveData: new LiveData(),
+        });
+        const el = await openPolledAgentModal(api);
+        const saidNone = saysNone(el);
+        vi.mocked(api.joinRequests).mockRejectedValue({ code: "connection.failed" });
+        if (which === "the window's own poll") await pollJoins(el);
+        else {
+          api.liveData.invalidate([{ type: "join_requests" }]);
+          await vi.waitFor(() => expect(refreshError(el)).toBe(failure("connection.failed")));
+          await flush(el);
+        }
+        expect(refreshError(el)).toBe(failure("connection.failed"));
+        return { el, api, saidNone };
+      }
+
+      it("stops saying nothing is asking to pair until a read answers", async () => {
+        const { el, api, saidNone } = await openThenFail([]);
+        expect(saidNone).toBe(true);
+        const panel = () => q(el, "[data-test=join-panel]")!;
+        expect(saysNone(el)).toBe(false);
+        expect(panel().querySelector("wt-card")).toBeNull();
+        expect(text(el, "#join-waiting-title")).toBe(t("printers.join_waiting_title", "es-ES"));
+        expect(panel().querySelector("[data-test=scan-agents]")).not.toBeNull();
+
+        let answer!: (rows: JoinRequestRow[]) => void;
+        vi.mocked(api.joinRequests).mockReturnValueOnce(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        );
+        const reads = vi.mocked(api.joinRequests).mock.calls.length;
+        const retry = () => retryIn(q(el, "[data-test=new-agent-modal]"))!;
+        retry().click();
+        await vi.waitFor(() => expect(api.joinRequests).toHaveBeenCalledTimes(reads + 1));
+        await flush(el);
+        expect(retry().loading).toBe(true);
+        expect(saysNone(el)).toBe(false);
+
+        answer([]);
+        await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+        expect(saysNone(el)).toBe(true);
+      });
+
+      it("keeps the agents already listed", async () => {
+        const { el } = await openThenFail(pending);
+        expect(q(el, "[data-test=join-review-j1]")).not.toBeNull();
+      });
+    });
+
     describe("while the page's first read of the same requests is still out", () => {
       async function openWithReadOut() {
         let answerFirst!: (rows: JoinRequestRow[]) => void;

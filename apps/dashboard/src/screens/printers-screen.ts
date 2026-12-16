@@ -2612,9 +2612,11 @@ export class PrintersScreen extends LitElement {
           !this.joinsRead
             ? this.#joinsLoading.render("join-requests-loading")
             : this.pendingJoins.length === 0
-              ? html`<div data-test="no-join-requests">
-                  <wt-card>${emptyReadMessage(t("printers.join_none"))}</wt-card>
-                </div>`
+              ? this.agentPollError !== null || this.#queries.failing("joinRequests")
+                ? nothing
+                : html`<div data-test="no-join-requests">
+                    <wt-card>${emptyReadMessage(t("printers.join_none"))}</wt-card>
+                  </div>`
               : html`<ol class="pairing-requests" role="list" aria-labelledby="join-waiting-title">
                   ${this.pendingJoins.map((r) => this.#renderJoinRequest(r))}
                 </ol>`
