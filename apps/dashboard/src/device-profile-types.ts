@@ -51,7 +51,6 @@ export const NAVIGATION_SCREENS = [
 export const FORM_FACTORS = ["pos", "kds"] as const;
 export type FormFactor = (typeof FORM_FACTORS)[number];
 
-/** A `kds` profile is a shared display: nobody signs in on it. */
 export function isSharedDisplay(formFactor: FormFactor): boolean {
   return formFactor === "kds";
 }

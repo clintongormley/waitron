@@ -41,9 +41,9 @@ const COVER_FIELDS: ReadonlySet<string> = new Set(["fromShiftId", "toPersonId"])
 const ABSENCE_FIELDS: ReadonlySet<string> = new Set(["kind", "startsOn", "endsOn", "note"]);
 
 /** The till's client spreads the error's `params` onto what it throws, so `field` sits at the top. */
-function refusalFor(error: unknown, fields: ReadonlySet<string>): Errors {
+function refusalFor(error: unknown, fields: ReadonlySet<string>, locale?: string): Errors {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
-  const message = codeMessage(typeof code === "string" ? code : "server.internal");
+  const message = codeMessage(typeof code === "string" ? code : "server.internal", locale);
   return { [typeof field === "string" && fields.has(field) ? field : "refusal"]: message };
 }
 
@@ -459,7 +459,7 @@ export class TillScheduleScreen extends LitElement {
         } else this.#coverScope?.commit(submitted);
       },
       (error) => {
-        this.coverRefusals = refusalFor(error, COVER_FIELDS);
+        this.coverRefusals = refusalFor(error, COVER_FIELDS, this.visitLocale);
         this.#coverFeedback.newRefusal();
         if (!this.coverRefusals.refusal) this.#focusFirstInvalid(this.#coverFeedback, "cover");
       },
@@ -490,7 +490,7 @@ export class TillScheduleScreen extends LitElement {
         } else this.#absenceScope?.commit(submitted);
       },
       (error) => {
-        this.absRefusals = refusalFor(error, ABSENCE_FIELDS);
+        this.absRefusals = refusalFor(error, ABSENCE_FIELDS, this.visitLocale);
         this.#absenceFeedback.newRefusal();
         if (!this.absRefusals.refusal)
           this.#focusFirstInvalid(this.#absenceFeedback, "request-absence");

@@ -401,6 +401,13 @@ describe("till-schedule-screen", () => {
     expect(actions.shadowRoot!.textContent).toContain(codeMessage("absence.overlaps"));
     expect(actions.shadowRoot!.textContent).not.toContain("absence.overlaps");
     expect(root(el).textContent).not.toContain("absence.overlaps");
+    el.visitLocale = currentLocale() === "es-ES" ? "en-GB" : "es-ES";
+    await el.updateComplete;
+    root(el).querySelector<HTMLElement>("wt-button.abs-submit")!.click();
+    await flush(el);
+    expect(actions.shadowRoot!.textContent).toContain(
+      codeMessage("absence.overlaps", el.visitLocale),
+    );
   });
 
   it("surfaces a codeless rejection as the generic banner", async () => {

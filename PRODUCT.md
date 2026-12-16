@@ -65,8 +65,8 @@ venue having to think about it.
 
 - **During service:** tills and handhelds on the floor, prep-station screens in the kitchen,
   receipt and kitchen printers, a cash drawer, card readers. What a device may do is set by its
-  device profile and, where someone signs in, by that person's permissions as well; nobody signs in
-  on a prep station display (`packages/layouts/src/device-profile.ts`).
+  device profile and, where someone signs in, by that person's permissions as well. A personal
+  visit on Station or Pass leaves the kitchen screen responsible for dish actions.
 - **Before and after service:** the dashboard, usually on a laptop or desktop browser, sometimes a
   phone.
 - **Installing and recovering:** the setup page and the box's recovery page, reached from a browser

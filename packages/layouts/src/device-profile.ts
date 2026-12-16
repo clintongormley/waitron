@@ -10,7 +10,6 @@ import {
   type ProfileAction,
 } from "./device-types.js";
 
-/** A `kds` profile is a shared display: nobody signs in on it. */
 export function isSharedDisplay(formFactor: FormFactor): boolean {
   return formFactor === "kds";
 }
