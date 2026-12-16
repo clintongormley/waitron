@@ -8162,6 +8162,12 @@ describe.each([
     return { el, api, prints, before, panel };
   }
 
+  const barPrints = (): Partial<DashboardApi> => ({
+    listPrinterStationNames: vi
+      .fn()
+      .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Bar" }]),
+  });
+
   it.each([
     ["a receipt printer", "p1"],
     ["an A4 printer", "pp1"],
@@ -8190,15 +8196,24 @@ describe.each([
   });
 
   it("keeps what the printer prints already listed", async () => {
-    const { prints, before } = await openThenFail("p1", {
-      listPrinterStationNames: vi
-        .fn()
-        .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Bar" }]),
-    });
+    const { prints, before } = await openThenFail("p1", barPrints());
     expect(before).toContain("Bar");
     expect(before).toContain(t("printers.prints_no_tills"));
-    expect(prints()).toBe(before);
+    expect(prints()).toContain("Bar");
+    if (read === "listPrinterStationNames") expect(prints()).toBe(before);
   });
+
+  if (read === "listPrinterProfiles")
+    it("stops saying no till prints receipts on it until the read answers", async () => {
+      const { el, api, prints, before, panel } = await openThenFail("p1", barPrints());
+      expect(before).toContain(t("printers.prints_no_tills"));
+      expect(prints()).not.toContain(t("printers.prints_no_tills"));
+
+      vi.mocked(api[read]).mockResolvedValue([]);
+      retryIn(panel())!.click();
+      await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+      expect(prints()).toBe(before);
+    });
 });
 
 it("reopens printer status from its URL and reflects a saved drawer choice", async () => {

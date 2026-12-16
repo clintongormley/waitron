@@ -108,9 +108,8 @@ export const printerDetailsStyles = css`
 interface PrinterDetails {
   profiles: PrinterProfileOffer[];
   stations: PrinterStationName[];
+  /** Holds only the reads that answered and are not failing: without one, no usage does not mean none. */
   usageRead: ReadonlySet<"profiles" | "stations">;
-  /** The latest read of the profiles or the stations failed, so no usage does not mean none. */
-  usageFailing: boolean;
   canChangeProfiles: boolean;
   canOpen: (screen: "venue-operations" | "prep-stations") => boolean;
   reach: string;
@@ -413,7 +412,7 @@ function renderPrints(
     className: "used-by",
     rows,
     after:
-      rows.length === 0 && details.usageRead.size === 2 && !details.usageFailing
+      rows.length === 0 && details.usageRead.size === 2
         ? html`<div class="used-by-nothing" data-test="printer-used-by-nothing">
             ${emptyReadMessage(t("printers.used_by_nothing"))}
           </div>`

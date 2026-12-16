@@ -1217,6 +1217,13 @@ export class PrintersScreen extends LitElement {
     }
   }
 
+  get #usageAnswering(): typeof this.usageRead {
+    const answering = new Set(this.usageRead);
+    if (this.#queries.failing("listPrinterProfiles")) answering.delete("profiles");
+    if (this.#queries.failing("listPrinterStationNames")) answering.delete("stations");
+    return answering;
+  }
+
   // ── Agents: join-and-accept ──────────────────────────────────────────────────────────────────────
 
   /** Disarms any armed deny, since that row may no longer exist. */
@@ -3249,10 +3256,7 @@ export class PrintersScreen extends LitElement {
                     ? renderPrinterDetails(row, {
                         profiles: this.printerProfiles,
                         stations: this.printerStations,
-                        usageRead: this.usageRead,
-                        usageFailing:
-                          this.#queries.failing("listPrinterProfiles") ||
-                          this.#queries.failing("listPrinterStationNames"),
+                        usageRead: this.#usageAnswering,
                         canChangeProfiles: this.canChangeProfiles,
                         canOpen: (screen) => this.canOpen(screen),
                         reach:
