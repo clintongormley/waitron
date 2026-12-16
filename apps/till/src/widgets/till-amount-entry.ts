@@ -211,7 +211,7 @@ export function sidewaysAmountEntryStyles(layout: string, entry: string) {
   `;
 }
 
-/** A phone on its side where a layout's `data-words-above` applies. */
+/** A phone on its side where a layout's `data-words-above`, given no value, applies. */
 export const NARROW_LANDSCAPE_PHONE = `${LANDSCAPE_PHONE} and (max-width: 739.98px)`;
 
 const SMALL_LANDSCAPE_WIDTH = 660;

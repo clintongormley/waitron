@@ -640,7 +640,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
 );
 
 it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
-  "leaves no gap for the drawer's name when the till has none, in %s",
+  "Settle leaves no gap for the drawer's name when the till has none, in %s",
   async (locale) => {
     setLocale(locale);
     const { el } = await mountFloat(savedFloatApi(), "settle", null, "");
@@ -718,6 +718,24 @@ it("at 568 × 320, scrolled to its end, leaves room between the last keypad row 
     await pageAt(568, 320);
     setLocale("en-GB");
     await expectRoomUnderKeys(await mountTyping("withdraw"), { figure: false });
+  } finally {
+    await resetPage();
+  }
+});
+
+it("at 667 × 375, a refused float leaves the amount in view and the last key a scroll away", async () => {
+  try {
+    await pageAt(667, 375);
+    setLocale("en-GB");
+    const { el } = await mountFloat(
+      floatApi({ withdrawWaiterFloat: vi.fn().mockRejectedValue(new Error("offline")) }),
+      "withdraw",
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
+    await userEvent.keyboard("50.00");
+    await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
+    await expect.element(page.getByText(t("drawer_close.failed"), { exact: true })).toBeVisible();
+    await expectAmountInView(el, "50.00", { allKeys: false });
   } finally {
     await resetPage();
   }

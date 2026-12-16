@@ -114,6 +114,10 @@ export class TillWaiterFloat extends LitElement {
         .quick wt-choice-tile::part(button) {
           padding-inline: var(--wt-space-1);
         }
+        .typing .note {
+          padding-inline: var(--wt-space-1);
+          overflow-wrap: break-word;
+        }
       }
       @media ${unsafeCSS(SMALL_LANDSCAPE_PHONE)} {
         .words {
@@ -126,10 +130,6 @@ export class TillWaiterFloat extends LitElement {
         }
         .words wt-card {
           flex: 1;
-        }
-        .typing .note {
-          padding-inline: var(--wt-space-1);
-          overflow-wrap: break-word;
         }
       }
       .result {

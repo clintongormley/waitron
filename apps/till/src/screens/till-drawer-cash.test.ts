@@ -376,6 +376,20 @@ it.each([{ code: "storage.disk_full" }, { code: "venue.time_zone_not_ready", rea
   },
 );
 
+it("at 667 × 375, a refused entry leaves the amount in view and the last key a scroll away", async () => {
+  try {
+    await pageAt(667, 375);
+    const el = await mountFilled(
+      vi.fn<TillApi["saveDrawerEntry"]>().mockRejectedValue(new Error("offline")),
+    );
+    await userEvent.click(action(el, "save"));
+    await expect.poll(() => feedback(el)).toBe(en["drawer_close.failed"]);
+    await expectAmountInView(el, "3.00", { allKeys: false });
+  } finally {
+    await resetPage();
+  }
+});
+
 it("saves on Enter in the reason and on the keyboard's Enter at the pad", async () => {
   const saveDrawerEntry = vi
     .fn<TillApi["saveDrawerEntry"]>()

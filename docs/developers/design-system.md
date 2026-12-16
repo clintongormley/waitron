@@ -2495,7 +2495,10 @@ The border, its focus, invalid and disabled forms, and the missing bottom line c
 `boxedFieldStyles` in `packages/ui-core/src/field-styles.ts`, which `wt-input`'s
 `variant="outlined"` uses too. A primitive adds it after `fieldStyles`, puts `data-boxed` on its
 `.field`, and declares there `--wt-field-box-fill`, its background, and
-`--wt-field-box-line-invalid`, an invalid field's border width. For a standalone search, pass
+`--wt-field-box-line-invalid`, an invalid field's border width. The till's big centred amount
+does not use it: `centeredAmountEntryStyles` turns an ordinary `wt-price-input` into a box with its
+own copy of the border and of the invalid and disabled looks, so change both together. For a
+standalone search, pass
 `type="search"`, a `placeholder` that names what you can find, and a localized `clear-label`.
 While it has text, ✕ clears it and returns focus to the
 input. Escape clears editable search text outside text composition. The hint names the input
