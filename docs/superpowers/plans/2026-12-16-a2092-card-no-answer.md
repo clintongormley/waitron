@@ -47,6 +47,9 @@ App paths below start in `apps/server/src/` or `apps/till/src/`.
 reply for a matching whole bill or selected dishes. The other reader paths, shared pending
 rows on all five screens, permission tests and guides move to the start of slice 2.
 This changes the allocation below and in Pieces used. The owner lands each slice.
+At 23:02 the watcher kept the scheduled SumUp check unchanged until the waiter’s choice
+ships. Only a deliberate lookup preserves a missing reference beyond the grace period.
+Repeated checks cannot resolve a submission the box never received.
 
 1. **Check again · 350 / 410.** Extend payments, SumUp and Stripe `src/provider.ts`,
    `card-follow-up.ts` and `bill-payments-api.ts`. Check one authorised bill and submission,

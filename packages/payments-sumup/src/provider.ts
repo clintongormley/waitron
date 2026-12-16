@@ -618,7 +618,6 @@ export class SumUpCloudProvider implements PaymentProvider {
       if (t === null) {
         if (
           paymentRef !== undefined ||
-          row.billPaymentId !== null ||
           now.getTime() - new Date(row.createdAt).getTime() < NOT_FOUND_GRACE_MS
         ) {
           deferred = true;
@@ -699,7 +698,9 @@ export class SumUpCloudProvider implements PaymentProvider {
       const failed = await failWith(
         key,
         status,
-        outcome.kind === "failed" && row.billPaymentId !== null ? t.status : undefined,
+        paymentRef !== undefined && outcome.kind === "failed" && row.billPaymentId !== null
+          ? t.status
+          : undefined,
       );
       if (failed.raised) incidentsRaised++;
       if (failed.resolved) declined++;

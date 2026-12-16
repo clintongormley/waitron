@@ -567,6 +567,24 @@ describe("SumUpCloudProvider.resolvePending", () => {
     expect((await state("other")).state).toBe("attempting");
   });
 
+  it.each(["FAILED", "CANCELLED", "missing"])(
+    "the minute job leaves a bill checkout without a recorded resolution for %s",
+    async (status) => {
+      const { provider, attempting, fake, t, raised } = await setup();
+      const billPaymentId = await seedBillPayment(suite.db, t);
+      await attempting("sweep", { status, billPaymentId });
+      if (status === "missing") vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(null);
+      const later = new Date(Date.now() + NOT_FOUND_GRACE_MS + 1000);
+      await provider.resolvePending(later, await ownsEveryPayment(suite.db));
+      expect(
+        await suite.db.select().from(payments).where(eq(payments.billPaymentId, billPaymentId)),
+      ).toMatchObject([{ state: "failed", resolutionOutcome: null }]);
+      expect(raised).toHaveLength(status === "missing" ? 1 : 0);
+      if (status === "missing")
+        expect(raised[0]!.error.params).toEqual({ paymentRef: "sweep", status: "not_found" });
+    },
+  );
+
   it("keeps a missing bill checkout past the grace period and records a later charge", async () => {
     const { t, fake, provider, state } = await setup();
     const billPaymentId = await seedBillPayment(suite.db, t);
@@ -587,10 +605,9 @@ describe("SumUpCloudProvider.resolvePending", () => {
     const owners = await ownsEveryPayment(suite.db);
     const now = new Date(Date.now() + NOT_FOUND_GRACE_MS + 1000);
     vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(null);
-    const pass = await provider.resolvePending(now, owners);
+    await provider.checkPayment(key.paymentRef, now, owners);
     expect(await state(key.paymentRef)).toMatchObject({ state: "attempting", externalRef: ref });
-    expect(pass.nextDueAt).toEqual(new Date(now.getTime() + RESOLVE_RETRY_MS));
-    await provider.resolvePending(pass.nextDueAt!, owners);
+    await provider.checkPayment(key.paymentRef, now, owners);
     expect((await state(key.paymentRef)).state).toBe("captured");
   });
 
