@@ -1511,6 +1511,16 @@ const topics: {
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
+    name: "Galician image library",
+    english: MEDIA_STRINGS.en,
+    base: MEDIA_STRINGS["gl-ES"],
+  },
+  {
+    name: "Galician image library refusals",
+    english: localizedCodeText(MEDIA_CODE_MESSAGES, "en"),
+    base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
