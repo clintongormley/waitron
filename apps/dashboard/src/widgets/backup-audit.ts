@@ -218,10 +218,7 @@ export class BackupAudit extends LitElement {
         ${row.externalMachine ? html`<p>${t("payments.backup.machine")}: ${row.externalMachine}</p>` : nothing}
         ${row.externalRef ? html`<p>${t("payments.backup.operation")}: ${row.externalRef}</p>` : nothing}`;
     return html`
-      <p>
-        ${formatAbsoluteDate(audit.day, locale)} ·
-        ${formatVenueZone(audit.timeZone, locale)}
-      </p>
+      <p>${formatAbsoluteDate(audit.day, locale)} · ${formatVenueZone(audit.timeZone, locale)}</p>
       ${this.#paired(audit)}
       ${audit.complete ? nothing : html`<p role="status">${t("payments.backup.incomplete")}</p>`}
       ${
