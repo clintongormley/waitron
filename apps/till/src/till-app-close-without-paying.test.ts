@@ -229,8 +229,8 @@ it("backs out of approval and dismisses Close without paying without closing the
   const outerClose = vi.fn();
   screen(el)!.addEventListener("wt-close", outerClose);
   await screen(el)!.shadowRoot!.querySelector("wt-dialog")!.requestClose("escape");
-  expect(outerClose).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(screen(el)).toBeNull());
+  expect(outerClose).not.toHaveBeenCalled();
   expect(tableOrder(el)).not.toBeNull();
   expect(api.closeWithoutPaying).not.toHaveBeenCalled();
 });
