@@ -1739,6 +1739,12 @@ for (const locale of ["en", "es"] as const) {
       ].sort((a, b) => a.id - b.id);
       const orderLines = expected[phase].tables.working_order_lines!;
       orderLines.columns.splice(
+        orderLines.columns.findIndex((column) => column.name === "served_at") + 1,
+        0,
+        { name: "last_served_at", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(orderLines.rows)) row.last_served_at = null;
+      orderLines.columns.splice(
         orderLines.columns.findIndex((column) => column.name === "unit_precision") + 1,
         0,
         { name: "count_as_portions", type: "INTEGER", notnull: 1, dflt_value: "true", pk: 0 },

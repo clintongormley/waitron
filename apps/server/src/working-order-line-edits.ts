@@ -481,6 +481,7 @@ export async function applyLineEdits(
           ...stored!,
           id: dishId,
           lineNo: ++nextLineNo,
+          lastServedAt: null,
           servedAt: null,
           servedQuantity: 0,
           cohortOrdinal: ordinal++,
@@ -494,6 +495,7 @@ export async function applyLineEdits(
             id,
             parentLineId: dishId,
             lineNo: ++nextLineNo,
+            lastServedAt: null,
             servedAt: null,
             servedQuantity: 0,
           });

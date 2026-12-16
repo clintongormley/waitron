@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "65115c79-7755-4a00-9c86-4c6b60ce4f5b",
+  "id": "33c63c29-3da4-42eb-a13a-f8ae5e52e647",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -626,6 +626,13 @@
         },
         "served_at": {
           "name": "served_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_served_at": {
+          "name": "last_served_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
