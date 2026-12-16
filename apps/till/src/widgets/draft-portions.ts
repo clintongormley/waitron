@@ -1,3 +1,4 @@
+import { draftSelectBox } from "./row-selection.js";
 import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
@@ -11,7 +12,6 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { quantityText } from "./dish-format.js";
 import {
   draftPortionMore,
-  draftSelectBox,
   draftSplitChevron,
   offeredExtraNutrition,
   orderExtraLabel,

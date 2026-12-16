@@ -1,3 +1,7 @@
+import { courseSelectBox } from "./row-selection.js";
+import { groupName } from "./group-name.js";
+import type { SentSlice } from "../state/sent-panel.js";
+import type { TillSentOrders } from "./sent-orders.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { clockTime, countText, fill, t } from "../i18n/t.js";
@@ -24,7 +28,12 @@ export class CourseCompletion {
   done: { section: SentSection; servedAt: number }[] = [];
   next = Infinity;
 
-  update(opening: string, sections: readonly SentSection[] | null): void {
+  update(
+    opening: string,
+    sections: readonly SentSection[] | null,
+    picks?: ReadonlySet<string>,
+  ): void {
+    const previous = opening === this.#opening ? this.active : [];
     this.active = [];
     this.done = [];
     this.next = Infinity;
@@ -45,8 +54,11 @@ export class CourseCompletion {
       const readyAt =
         this.#readyAt?.get(key) ?? (this.#readyAt === undefined ? now : now + UNDO_MS);
       deadlines.set(key, readyAt);
-      if (readyAt <= now) this.done.push({ section, servedAt: at });
-      else {
+      if (readyAt <= now) {
+        if (coursePicked(section, picks) && previous.some((old) => courseKey(old) === key))
+          this.active.push(section);
+        else this.done.push({ section, servedAt: at });
+      } else {
         this.active.push(section);
         this.next = Math.min(this.next, readyAt);
       }
@@ -95,4 +107,57 @@ export function doneCourses(
         sectionView(section, fill(t("table.course_served_at"), { time: clockTime(servedAt) })),
     )}
   </wt-disclosure>`;
+}
+export function serveAll(
+  busy: boolean,
+  serve: (lines: { lineId: string; quantity: string }[], groupId: string | null) => void,
+  section: SentSection,
+  released: readonly SentSlice[],
+): TemplateResult {
+  const off = busy || released.length === 0;
+  const groupId = section.group?.id ?? null;
+  return html`<wt-button
+    slot="end"
+    data-serve-all
+    variant="ghost"
+    ?disabled=${off}
+    aria-label=${section.group === null ? nothing : `${t("table.serve_group")} · ${groupName(section.group)}`}
+    @click=${() =>
+      serve(
+        released.map((slice) => ({ lineId: slice.row.lineId, quantity: slice.quantity })),
+        groupId,
+      )}
+    >${t("table.serve_group")}</wt-button
+  >`;
+}
+
+export function sentCourseBox(
+  { sentPicks, toggleSent, busy }: TillSentOrders,
+  section: SentSection,
+  name: string,
+) {
+  if (!sentPicks?.size || !toggleSent) return nothing;
+  const ids = courseIds(section);
+  if (!ids.length) return nothing;
+  return courseSelectBox(
+    name || (section.group ? groupName(section.group) : t("table.sent_title")),
+    ids.filter((id) => sentPicks.has(id)).length,
+    ids.length,
+    busy,
+    () => toggleSent(ids),
+  );
+}
+
+export function coursePicked(section: SentSection, picks?: ReadonlySet<string>) {
+  return Boolean(picks?.size && courseIds(section).some((id) => picks.has(id)));
+}
+
+function courseIds(section: SentSection) {
+  return [
+    ...new Set(
+      section.rows.flatMap((row) =>
+        row.state === "cancelled_charged" ? [] : row.slices.map((slice) => slice.row.lineId),
+      ),
+    ),
+  ];
 }

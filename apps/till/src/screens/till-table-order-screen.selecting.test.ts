@@ -1,3 +1,4 @@
+import { sentDetailsButton } from "../../test/open-sent-row.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtRowActions, WtSelectingHeader, WtStepSheet } from "@waitron/ui";
@@ -6,7 +7,7 @@ import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, menuOpen, pressTick } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import {
   baskets,
   hold,
@@ -991,4 +992,148 @@ it("at 390×844 the foot and the Undo bar are both whole, and a tap at Undo land
   const box = undo.getBoundingClientRect();
   const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   expect(el.shadowRoot!.elementFromPoint(at.x, at.y)).toBe(undo);
+});
+
+async function startSent(el: TillTableOrderScreen) {
+  el.party = switcherParty;
+  el.bills = [partyBill("wo-4", 1, "38.50")];
+  await el.updateComplete;
+  const target = await sentDetailsButton(
+    el.shadowRoot!.querySelector("till-sent-orders")!,
+    "l-croq",
+    "fired",
+  );
+  const at = await hold(target);
+  pointer(window, "pointerup", at);
+  vi.useRealTimers();
+  await el.updateComplete;
+  expect(status(el)).toBe(t("table.selected_count").replace("{n}", "4"));
+}
+
+it("sent selection counts both parts of a partly served dish and drops vanished dishes without a draft", async () => {
+  const { el } = await open();
+  el.draftStore = null;
+  await startSent(el);
+  expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
+  (await sentDetailsButton(el.shadowRoot!.querySelector("till-sent-orders")!, "l-coffee")).click();
+  await el.updateComplete;
+  expect(status(el)).toBe("5 selected");
+  const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
+  await panel.updateComplete;
+  expect(panel.shadowRoot!.querySelector("[data-sent-dish-sheet][data-open]")).toBeNull();
+  el.currentOrders = { ...el.currentOrders!, groups: [], revision: 8 };
+  await el.updateComplete;
+  expect(status(el)).toBe("1 selected");
+  (await sentDetailsButton(el.shadowRoot!.querySelector("till-sent-orders")!, "l-coffee")).click();
+  await el.updateComplete;
+  expect(header(el).open).toBe(false);
+});
+
+it.each(["cancel", "escape", "bill", "settled", "visit", "party", "another party"])(
+  "%s clears sent selection alongside new dishes",
+  async (end) => {
+    const { el } = await open();
+    await startSent(el);
+    await holdRow(el, 1);
+    expect(ticked(el)).toEqual([]);
+    expect(status(el)).toBe("4 selected");
+    if (end === "cancel") await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+    if (end === "escape") {
+      q(el, "#draft-title").focus();
+      await userEvent.keyboard("{Escape}");
+    }
+    if (end === "bill") el.orderId = "other";
+    if (end === "visit") el.serviceVisit++;
+    if (end === "another party") el.party = { ...switcherParty, id: "another" };
+    if (end === "party") el.party = null;
+    if (end === "settled") el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
+    await el.updateComplete;
+    expect(header(el).open).toBe(false);
+  },
+);
+
+it("keeps new dishes visible without their grips or tick boxes while choosing sent dishes", async () => {
+  const { el } = await open();
+  const grips = () =>
+    [
+      ...el.shadowRoot!.querySelectorAll(
+        "[data-draft-grip], [data-draft-course-grip], [data-draft-select]",
+      ),
+    ].filter((node) => node.checkVisibility());
+  expect(grips().length).toBeGreaterThan(0);
+  await startSent(el);
+  expect(rowButton(el, 1).checkVisibility()).toBe(true);
+  expect(grips().length).toBe(0);
+  await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+  expect(grips().length).toBeGreaterThan(0);
+});
+
+it("explains an unavailable Station in the foot even with no new dishes", async () => {
+  const { el } = await open();
+  el.draftStore = null;
+  await startSent(el);
+  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]");
+  expect(button).not.toBeNull();
+  expect(button!.hasAttribute("unavailable")).toBe(true);
+  await userEvent.click(button!);
+  expect(el.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
+    "Croquetas has already been served",
+  );
+  expect(status(el)).toBe("4 selected");
+});
+
+it.each(["en", "es"] as const)(
+  "counts several served dishes in the Station refusal in %s",
+  async (locale) => {
+    const { el } = await open();
+    setLocale(locale);
+    await startSent(el);
+    el.sentSelection.toggle(["l-salad"]);
+    await el.updateComplete;
+    await userEvent.click(q(el, "[data-selected-station]"));
+    expect(el.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
+      t("table.several_served", locale).replace("{n}", "3"),
+    );
+  },
+);
+
+it("opens a paid dish on hold without offering sent selection", async () => {
+  const { el } = await open();
+  el.party = switcherParty;
+  el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
+  const target = await sentDetailsButton(panel, "l-croq", "fired");
+  const at = await hold(target);
+  vi.useRealTimers();
+  pointer(window, "pointerup", at);
+  await frames(3);
+  expect(panel.shadowRoot!.querySelector("[data-sent-select]")).toBeNull();
+  expect(target.closest("li")!.hasAttribute("data-open")).toBe(true);
+});
+
+it("keeps the selection when Escape belongs to a dialog", async () => {
+  const { el } = await open();
+  await startSent(el);
+  const dialog = document.createElement("dialog");
+  el.shadowRoot!.append(dialog);
+  dialog.showModal();
+  expect(el.shadowRoot!.activeElement).toBe(dialog);
+  await userEvent.keyboard("{Escape}");
+  expect(status(el)).toBe("4 selected");
+  expect(dialog.open).toBe(false);
+});
+
+it("keeps Serve all Undo above the full-width Station action", async () => {
+  const { el } = await open();
+  const undo = document.createElement("button");
+  undo.slot = "served-undo";
+  undo.textContent = "Undo";
+  el.append(undo);
+  el.servedUndoPending = true;
+  await startSent(el);
+  const station = q(el, "[data-selected-station]").getBoundingClientRect();
+  expect.soft(station.width).toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
+  expect(undo.checkVisibility()).toBe(true);
+  expect(undo.getBoundingClientRect().bottom).toBeLessThanOrEqual(station.top);
 });

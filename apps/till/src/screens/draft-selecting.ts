@@ -5,7 +5,6 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { familyLines } from "../widgets/draft-portions.js";
 import type { DraftRowTap } from "../widgets/draft-row.js";
-import { GRIP_WIDTH } from "../widgets/row-text.js";
 
 /** What selecting reads from the order screen. */
 export interface DraftSelectingScreen {
@@ -193,48 +192,8 @@ export class DraftSelecting implements ReactiveController {
 }
 
 export const draftSelectingStyles = css`
-  .draft-course-header {
-    position: relative;
-  }
-  .draft-course-header:has(> .draft-course-select) > wt-course-heading {
-    padding-inline-start: calc(${GRIP_WIDTH} + var(--wt-space-4));
-  }
-  .draft-course-header:has(> .draft-course-select) > [data-draft-course-grip] {
-    /* The checkbox takes the grip's place without changing the row's height. */
-    visibility: hidden;
-  }
-  .draft-course-select {
-    position: absolute;
-    z-index: 1;
-    inset-inline-start: 0;
-    inset-block-start: 50%;
-    transform: translateY(-50%);
-    display: grid;
-    align-items: center;
-    box-sizing: border-box;
-    padding-inline-start: var(--wt-space-2);
-    inline-size: var(--wt-tap-min);
-    block-size: var(--wt-tap-min);
-    cursor: pointer;
-  }
-  .draft-course-select:has(input:disabled) {
-    cursor: default;
-  }
-  .draft-course-select input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: inherit;
-  }
-  .draft-course-select .draft-select-box {
-    pointer-events: none;
-  }
-  .draft-course-select:has(input:focus-visible) .draft-select-box {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
+  [data-choosing-sent] :is(.draft-grip, .draft-row-select) {
+    display: none;
   }
   wt-selecting-header:not([open]) {
     position: absolute;

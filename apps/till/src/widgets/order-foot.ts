@@ -79,6 +79,7 @@ export const orderFootStyles = css`
     --wt-foot-actions-wrap: nowrap;
   }
 
+  .foot-bar [data-selected-station],
   .foot-bar .send,
   .foot-bar [data-pay-and-send],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {

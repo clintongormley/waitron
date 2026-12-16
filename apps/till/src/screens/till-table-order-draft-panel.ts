@@ -119,6 +119,7 @@ export function retainedDraftPanel(
 }
 
 interface DraftSections {
+  choosingSent: boolean;
   layout: readonly LayoutGroup[];
   names: ReadonlyMap<string, FireGroupName>;
   payFirst: boolean;
@@ -128,6 +129,7 @@ interface DraftSections {
 }
 
 export function draftSections({
+  choosingSent,
   layout,
   names,
   payFirst,
@@ -135,7 +137,12 @@ export function draftSections({
   drawHeading,
   drawSection,
 }: DraftSections): TemplateResult {
-  return html`<div class="draft-sections" data-draft-sections ?data-ruled=${payFirst}>
+  return html`<div
+    class="draft-sections"
+    data-draft-sections
+    ?data-choosing-sent=${choosingSent}
+    ?data-ruled=${payFirst}
+  >
     ${payFirst ? nothing : draftTitle("order")}
     ${repeat(
       layout,

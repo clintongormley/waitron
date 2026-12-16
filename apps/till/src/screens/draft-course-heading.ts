@@ -1,6 +1,6 @@
 import { preventTouchContextMenu } from "@waitron/ui";
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
+
 import "@waitron/ui/src/components/wt-course-heading.js";
 import { fill, t } from "../i18n/t.js";
 import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
@@ -14,7 +14,7 @@ import {
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { courseHeadingDragStyles } from "../widgets/course-heading-drag-paint.js";
-import { draftSelectBox } from "../widgets/draft-row.js";
+import { courseSelectBox } from "../widgets/row-selection.js";
 import { headingName } from "../widgets/group-name.js";
 import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
@@ -137,21 +137,9 @@ function courseCheckbox(
   const lines = group.sections.flatMap(({ indexes }) =>
     indexes.map((index) => store.lines[index]!),
   );
-  const count = selected.ticked(lines).length;
-  const checked = count === lines.length;
-  const mixed = count > 0 && !checked;
-  return html`<label class="draft-course-select">
-    <input
-      type="checkbox"
-      name="select-course"
-      aria-label=${fill(t("table.select_course"), { name })}
-      .checked=${live(checked)}
-      .indeterminate=${live(mixed)}
-      ?disabled=${disabled}
-      @change=${() => toggle(lines)}
-    />
-    ${draftSelectBox(mixed ? "mixed" : checked)}
-  </label>`;
+  return courseSelectBox(name, selected.ticked(lines).length, lines.length, disabled, () =>
+    toggle(lines),
+  );
 }
 
 export const draftCourseHeadingStyles = css`

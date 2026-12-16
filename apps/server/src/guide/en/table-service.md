@@ -755,6 +755,11 @@ Tap a sent row to open its sheet. **Serve 1** serves one dish. When more are lef
 such as **Serve 3** serves them all. To serve a particular portion, tap the arrow after the price,
 tap that portion, then choose **Serve 1**. The sheet also shows the dish's details and actions.
 
+To move several sent dishes to one station on an open table bill, hold the first dish and tap
+the others. Tap a course’s checkbox to select the whole course. To pick just one burger from
+a group, unfold the row before you hold the burger. Tap **Station**, then the station that
+should make the dishes. If any dish can’t move, they all stay where they are.
+
 If you mark a dish served by mistake on an open bill, tap its row and choose
 **Undo served**. Once you have served any portion, tap **Options**
 on its sheet to see the recorded choices.

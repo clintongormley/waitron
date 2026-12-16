@@ -187,22 +187,8 @@ export function draftDishChoices(line: OrderLine): string[] {
   );
 }
 
-const isCounted = (line: OrderLine) => line.notOffered === true || soldByTheUnit(line.product);
-
-/**
- * The row as staff read it — dish, quantity, guest and second line — since the box sits outside
- * the row's own button.
- */
-export function draftSelectLabel(line: OrderLine, guest: string | undefined): string {
-  const quantity = isCounted(line) ? `×${quantityText(line.quantity)}` : quantityLabel(line);
-  return [
-    t("table.select_line"),
-    `${lineProductName(line.product)} ${quantity}`,
-    ...(guest === undefined ? [] : [guest]),
-    ...draftDishChoices(line),
-    ...(line.note === undefined ? [] : [line.note]),
-  ].join(" · ");
-}
+export const isCounted = (line: OrderLine) =>
+  line.notOffered === true || soldByTheUnit(line.product);
 
 /**
  * A new dish as one row. The screen fills `grip-<n>` (the drag grip), `lead-<n>` (the selection
@@ -654,17 +640,6 @@ export function draftGrip(index: number, family?: readonly number[]): TemplateRe
   ></span>`;
 }
 
-/** The selection box's drawing, for the button the screen puts in `lead-<n>`. */
-export function draftSelectBox(selected: boolean | "mixed"): TemplateResult {
-  return html`<span
-    class="draft-select-box"
-    aria-hidden="true"
-    ?data-ticked=${Boolean(selected)}
-    ?data-mixed=${selected === "mixed"}
-    >${selected === true ? html`<wt-icon name="check"></wt-icon>` : nothing}</span
-  >`;
-}
-
 /** The split control's drawing, for the button the screen puts in `end-<n>`. */
 export function draftSplitChevron(): TemplateResult {
   return html`<wt-icon name="chevron-down" size="lg" aria-hidden="true"></wt-icon>`;
@@ -674,7 +649,7 @@ export function draftSplitChevron(): TemplateResult {
  * For the screen's own styles: what it slots into a row lives in the screen's tree, out of reach
  * of the basket's.
  */
-export const draftRowSlotStyles = css`
+export const draftOnlyStyles = css`
   ${draftPortionNoteStyles}
   ${dotPartStyles}
   ${quantitySizerStyles}
@@ -696,26 +671,6 @@ export const draftRowSlotStyles = css`
      touch on it to the tick box beside it. */
   .draft-grip:active {
     color: var(--wt-color-text);
-  }
-  .draft-row-select,
-  .draft-row-split {
-    display: grid;
-    place-items: center;
-    min-height: var(--wt-tap-min);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--wt-color-text-muted);
-    font: inherit;
-    cursor: pointer;
-  }
-  .draft-row-select:focus-visible {
-    outline: none;
-  }
-  .draft-row-select:focus-visible .draft-select-box {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
   }
   .draft-row-select {
     width: ${LEAD_WIDTH};
@@ -754,21 +709,6 @@ export const draftRowSlotStyles = css`
   .draft-row-split {
     width: var(--wt-tap-min);
   }
-  /* At rest the box is the keyboard's way in: hidden until it has keyboard focus, then drawn
-     over the grip. */
-  .draft-row-select[data-until-focused]:not(:focus-visible) {
-    ${visuallyHiddenStyles}
-  }
-  .draft-row-select[data-until-focused]:focus-visible {
-    position: absolute;
-    inset-block: 0;
-    /* Centred on the grip, so the box's ring stays clear of the quantity. */
-    inset-inline-start: calc((${GRIP_WIDTH} - var(--wt-tap-min)) / 2);
-    width: var(--wt-tap-min);
-    z-index: 1;
-    justify-items: center;
-    padding-inline-start: 0;
-  }
   /* A course's rows share one parent, so only the very next sibling is this row's own box. */
   .draft-grip:has(+ .draft-row-select[data-until-focused]:focus-visible) {
     visibility: hidden;
@@ -782,36 +722,6 @@ export const draftRowSlotStyles = css`
   .draft-row-select:disabled,
   .draft-row-split:disabled {
     cursor: default;
-  }
-  .draft-select-box {
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    width: var(--wt-space-5);
-    height: var(--wt-space-5);
-    border: 2px solid var(--wt-color-text-muted);
-    border-radius: calc(var(--wt-radius-sm) * 1.5);
-    background: transparent;
-    translate: var(--draft-select-nudge, 0) 0;
-  }
-  .draft-select-box[data-ticked] {
-    border-color: var(--wt-color-primary);
-    background: var(--wt-color-primary);
-  }
-  .draft-select-box wt-icon {
-    color: var(--wt-color-on-primary);
-  }
-  .draft-select-box[data-mixed]::before {
-    content: "";
-    inline-size: var(--wt-space-3);
-    block-size: var(--wt-field-line-width-active);
-    border-radius: var(--wt-radius-full);
-    background: var(--wt-color-on-primary);
-  }
-  @media (forced-colors: active) {
-    .draft-select-box[data-mixed]::before {
-      background: CanvasText;
-    }
   }
   .draft-row-split wt-icon {
     color: var(--wt-color-text-muted);

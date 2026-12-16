@@ -92,6 +92,10 @@ Send and then Pay.
 
 ## 4. The order screen
 
+2026-12-16 · [A2085](../plans/2026-12-16-h-a2085-sent-selection.md) changes the hold on a
+sent dish on an open table bill. It starts selection for Station. Cancel follows separately.
+The owner left Discount out of sent selection.
+
 **Top bar.** Back to the floor on the left. In the middle the table's name with a ⌄ ("Table 4 ⌄") and
 under it the guests and the party's name. Tapping the name opens **the table's menu** (§6).
 

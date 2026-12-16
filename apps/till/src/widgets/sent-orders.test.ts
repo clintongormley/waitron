@@ -24,6 +24,8 @@ type Panel = LitElement & {
   scope: string;
   billId: string;
   snapshot: { scope: string; billId: string; current: CurrentOrders } | null;
+  toggleSent?: (ids: string[]) => void;
+  sentPicks?: ReadonlySet<string>;
   busy: boolean;
   hasDraft: boolean;
   now: number;
@@ -1688,6 +1690,12 @@ it("puts a course already served when the bill opens straight into Done", async 
     now: Date.parse(servedAt) - 30_000,
   });
   expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
+  const heading = getComputedStyle(find(el, ".done-heading"));
+  expect(heading.textTransform).toBe("uppercase");
+  expect(getComputedStyle(find(el, ".done-heading .course-count")).textTransform).toBe("none");
+  el.sentPicks = new Set(["Beer"]);
+  await el.updateComplete;
+  expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
 });
 
 it("moves fired ages on their own clocks, redrawing the list only while a Ready age shows", async () => {
@@ -1806,7 +1814,9 @@ it("shows identical portions in separate served and active rows, and serves only
   expect(shownLines(el, "data-served-line")).toEqual([["burger-1", "1", "Burger", "€9.50"]]);
   const served = find(el, "[data-served-line] [data-sent-row]");
   expect(served.querySelector(".row-more")).toBeNull();
-  expect(served.querySelector('wt-icon[name="check"]')).not.toBeNull();
+  expect(find(el, '[data-served-line=burger-1] > wt-icon[name="check"]').checkVisibility()).toBe(
+    true,
+  );
   await expect.element(page.elementLocator(served)).toHaveAccessibleName(/Served/);
   expect(getComputedStyle(find(el, "[data-fired-line] .row-name")).color).not.toBe(
     getComputedStyle(find(el, "[data-served-line] .row-name")).color,
@@ -1869,13 +1879,20 @@ it("A803 portion grouping: a grouped row's information names every member by lin
   ]);
 });
 
-it("A803 portion grouping: a hold on a grouped row opens it, and its sheet names every member", async () => {
+it("A803 portion grouping: holding a group ticks every member once and tapping opens its sheet", async () => {
   const el = await mount(current([burger("burger-2", 2), burger("burger-1", 1)]), {
     lines: burgers,
   });
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
+  const ticks: string[][] = [];
+  el.toggleSent = (ids) => ticks.push(ids);
+  await el.updateComplete;
   await userEvent.click(find(el, "[data-sent-row=burger-1]"), { delay: 600 });
+  await new Promise(requestAnimationFrame);
+  expect(ticks).toEqual([["burger-1", "burger-2"]]);
+  expect(details).toEqual([]);
+  await click(el, "[data-sent-row=burger-1]");
   await el.updateComplete;
   expect(find(el, "[data-sent-row=burger-1]").getAttribute("aria-expanded")).toBe("true");
   expect(details).toEqual([
@@ -1884,7 +1901,7 @@ it("A803 portion grouping: a hold on a grouped row opens it, and its sheet names
   expect(serves).toEqual([]);
 });
 
-it("A803 portion grouping: a hold on a part-served row opens it, and its sheet names what is left and what was served", async () => {
+it("A803 portion grouping: holding a part-served row ticks what is left and tapping shows both parts", async () => {
   const el = await mount(
     current([
       burger("burger-3", 3),
@@ -1895,7 +1912,14 @@ it("A803 portion grouping: a hold on a part-served row opens it, and its sheet n
   );
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
+  const ticks: string[][] = [];
+  el.toggleSent = (ids) => ticks.push(ids);
+  await el.updateComplete;
   await userEvent.click(find(el, "[data-sent-row=burger-2]"), { delay: 600 });
+  await new Promise(requestAnimationFrame);
+  expect(ticks).toEqual([["burger-2", "burger-3"]]);
+  expect(details).toEqual([]);
+  await click(el, "[data-sent-row=burger-2]");
   await el.updateComplete;
   expect(find(el, "[data-sent-row=burger-2]").getAttribute("aria-expanded")).toBe("true");
   expect(details).toEqual([
@@ -2085,4 +2109,110 @@ it("combines covered soups of the same type but separates a surcharge and anothe
     ["soup-special", "1", "Soup menu", "€0.00"],
     ["soup-surcharge", "1", "Soup +€5.00", "€5.00"],
   ]);
+});
+
+it("offers keyboard selection for a sent dish and a mixed course", async () => {
+  const ticks: string[][] = [];
+  const el = await mount(
+    current([], [group("drinks", [row("Beer"), row("Water", { lineNo: 2 })], { state: "fired" })]),
+    {
+      toggleSent: (ids) => ticks.push(ids),
+    },
+  );
+  const beer = find(el, '[data-sent-select="Beer"]');
+  expect(beer).not.toBeNull();
+  beer.focus();
+  await userEvent.keyboard(" ");
+  expect(ticks).toEqual([["Beer"]]);
+  el.sentPicks = new Set(["Beer"]);
+  await el.updateComplete;
+  expect(beer.getAttribute("aria-checked")).toBe("true");
+  expect(find(el, '[data-sent-select="Water"]').getAttribute("aria-checked")).toBe("false");
+  const course = find(el, 'input[name="select-course"]') as HTMLInputElement;
+  expect(course.indeterminate).toBe(true);
+  course.focus();
+  await userEvent.keyboard(" ");
+  expect(ticks[1]).toEqual(["Beer", "Water"]);
+  el.sentPicks = new Set(ticks[1]);
+  await el.updateComplete;
+  expect(course.checked).toBe(true);
+  expect(course.indeterminate).toBe(false);
+  el.hasDraft = true;
+  await el.updateComplete;
+  expect(beer.checkVisibility()).toBe(true);
+});
+
+it("keeps a ticked course out of Done past the undo window until unticked", async () => {
+  const steady = vi.spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => {
+    steady.mockRestore();
+  });
+  const beer = row("Beer", { quantity: "1.000" });
+  const el = await mount(current([], [group("drinks", [beer], { state: "fired" })]), {
+    sentPicks: new Set(["Beer"]),
+  });
+  el.snapshot = {
+    ...el.snapshot!,
+    current: current(
+      [],
+      [
+        group("drinks", [{ ...beer, servedQuantity: "1.000", servedAt: at(59) }], {
+          state: "fired",
+        }),
+      ],
+    ),
+  };
+  await el.updateComplete;
+  steady.mockReturnValue(10001);
+  el.now++;
+  await el.updateComplete;
+  expect(find(el, "[data-done]")).toBeNull();
+  el.sentPicks = new Set();
+  await el.updateComplete;
+  expect(find(el, "[data-done]")).not.toBeNull();
+});
+
+it.each([true, false])("keeps capitals and end ticks (selecting %s)", async (selecting) => {
+  const el = await mount(
+    current(
+      [],
+      [
+        group(
+          "drinks",
+          [
+            row("Beer"),
+            row("Water", {
+              lineNo: 2,
+              quantity: "1.000",
+              servedQuantity: "1.000",
+              servedAt: at(59),
+            }),
+          ],
+          { state: "fired" },
+        ),
+      ],
+    ),
+    { sentPicks: new Set(selecting ? ["Beer"] : []), toggleSent: () => {} },
+  );
+  expect(getComputedStyle(find(el, ".section-title")).textTransform).toBe("uppercase");
+  const tick = find(el, "[data-served-line=Water] > .served-mark");
+  expect(tick).not.toBeNull();
+  const prices = every(el, ".row-price").map((node) => node.getBoundingClientRect().right);
+  expect(prices).toHaveLength(2);
+  expect(prices[0]).toBeCloseTo(prices[1]!);
+  expect(tick.getBoundingClientRect().left).toBeGreaterThan(prices[0]!);
+});
+
+it("ignores both a tap and a hold on a busy sent list", async () => {
+  const ticks: string[][] = [];
+  const el = await mount(current([burger("burger-1", 1)]), {
+    busy: true,
+    sentPicks: new Set(["burger-1"]),
+    toggleSent: (ids) => ticks.push(ids),
+  });
+  const button = find(el, "[data-sent-row]");
+  await userEvent.click(button);
+  await userEvent.click(button, { delay: 600 });
+  await new Promise(requestAnimationFrame);
+  expect(ticks).toEqual([]);
 });

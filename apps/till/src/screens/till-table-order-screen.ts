@@ -69,6 +69,7 @@ import { sellsFrom } from "../state/ended-menus.js";
 import "../widgets/basket.js";
 import { draftTitle } from "./draft-title.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
+import { SentSelecting } from "./sent-selecting.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
@@ -492,6 +493,12 @@ export class TillTableOrderScreen extends LitElement {
   });
   readonly #sent = TillTableOrderScreen.sentDishes(this);
 
+  readonly sentSelection = new SentSelecting(
+    this,
+    () => this.#sent.sentSlices(this.currentOrders!),
+    (slice) => this.#sent.canMoveSent(slice),
+    () => this.#controls.selecting.active,
+  );
   readonly #sentView = TillTableOrderScreen.sentView(this);
 
   private static sentView(screen: TillTableOrderScreen): TableOrderSentView {
@@ -1363,7 +1370,7 @@ export class TillTableOrderScreen extends LitElement {
       label: t("table.title"),
       heading: html`${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
       ${this.#topBar.selectingHeader(draft)}`,
-      top: this.#controls.selecting.active ? nothing : this.#topBar.orderTopBar(sheetUp, columns),
+      top: this.sentSelection.selecting ? nothing : this.#topBar.orderTopBar(sheetUp, columns),
       notices: columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns),
       menu: draft === null ? undefined : (hidden) => this.#menuPane.render(draft, hidden),
       rows:
@@ -1389,7 +1396,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#headBox.inert = sheetUp;
     render(
       html`${
-        this.#controls.selecting.active
+        this.sentSelection.selecting
           ? nothing
           : html`<till-table-warning-band
                 .tables=${this.tables}
@@ -1429,7 +1436,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderLead(): TemplateResult | typeof nothing {
     const dining = diningShown(this.dining, this.diningChoice, this.diningStart);
-    if (this.#controls.selecting.active || dining === null) return nothing;
+    if (this.sentSelection.selecting || dining === null) return nothing;
     return html`<div class="order-lead">${diningControl(dining, this)}</div>`;
   }
 

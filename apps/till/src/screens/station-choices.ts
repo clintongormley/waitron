@@ -153,6 +153,7 @@ export class StationChoices {
         name: string;
         stationId: string | null;
         counter?: boolean;
+        selection?: { moved: () => void };
         /** False once the ⋮ sheet Move to station… was tapped on has closed. */
         asked?: () => boolean;
       }>
@@ -385,7 +386,10 @@ export class StationChoices {
         live,
       );
       if (!live()) return;
-      if (this.movingStation === busy) this.movingStation = null;
+      if (this.movingStation === busy) {
+        this.movingStation = null;
+        open.selection?.moved();
+      }
       if (open.counter === true) {
         if (
           generation === this.store.loadGeneration &&

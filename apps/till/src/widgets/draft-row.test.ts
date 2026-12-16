@@ -6,12 +6,8 @@ import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import type { TillProduct } from "../api/menu-api.js";
 import "./basket.js";
 import type { TillBasket } from "./basket.js";
-import {
-  draftRowSlotStyles,
-  draftSelectBox,
-  draftSelectLabel,
-  draftSplitChevron,
-} from "./draft-row.js";
+import { draftRowSlotStyles, draftSelectBox, draftSelectLabel } from "./row-selection.js";
+import { draftSplitChevron } from "./draft-row.js";
 import {
   cleanupWidgets,
   mountWidget,

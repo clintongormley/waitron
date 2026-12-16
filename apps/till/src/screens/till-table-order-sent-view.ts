@@ -70,6 +70,8 @@ export class TableOrderSentView {
       ${host.currentOrders === null ? this.#sentFallback() : nothing}
       <till-sent-orders
         .courseCompletion=${this.#courseCompletion}
+        .sentPicks=${host.sentSelection.picks}
+        .toggleSent=${host.sentSelection.available ? host.sentSelection.toggle : undefined}
         .hasDraft=${hasDraft}
         .tablePayFirst=${host.tablePayFirst}
         .allergy=${this.options.allergy}

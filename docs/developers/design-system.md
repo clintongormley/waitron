@@ -1116,6 +1116,10 @@ What each element sends, and what its code does not show at a glance:
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
   `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
   stopped.
+- In [row-selection.ts](../../apps/till/src/widgets/row-selection.ts), `draftSelectBox` draws a mark
+  for `true`, `false` or `"mixed"`. Give the row button its own accessible name and checked state.
+  Pass the course name, selected count, total, disabled state and change handler to `courseSelectBox`.
+  It supplies the native checkbox. Include `rowSelectionStyles` in the host.
 - `wt-selecting-header`: it always holds a `role="status"` region, so keep it on the page while
   closed. `wt-selecting-cancel` — `{}`, for Cancel and for an Escape not already claimed.
 

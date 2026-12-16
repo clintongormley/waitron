@@ -26,6 +26,8 @@ type Panel = LitElement & {
   scope: string;
   billId: string;
   snapshot: { scope: string; billId: string; current: CurrentOrders } | null;
+  toggleSent?: (ids: string[]) => void;
+  sentPicks?: ReadonlySet<string>;
   busy: boolean;
   now: number;
   lines: readonly TabLine[];
@@ -281,6 +283,38 @@ it("holding the fold arrow does not open a dish sheet", async () => {
   await longPress(el, icon());
   expect(portions(el)).toEqual([]);
   expect(serves).toEqual([]);
+});
+
+it("holding one unfolded burger ticks only it, then a tap ticks its neighbour without opening either", async () => {
+  const ticks: string[][] = [];
+  const el = await mount(
+    sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2), burgerDish("burger-3", 3)]),
+    { lines: burgers, toggleSent: (ids) => ticks.push(ids) },
+  );
+  const opens = collect(el, "sent-row-opened");
+  await tap(el, arrow("burger-1"));
+  await longPress(el, portions(el)[1]!.querySelector<HTMLElement>("[data-sent-row]")!);
+  expect(ticks).toEqual([["burger-2"]]);
+  el.sentPicks = new Set(["burger-2"]);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-sent-unfold]")).toBeNull();
+  expect(el.shadowRoot!.textContent).toContain(t("table.family_unfolded"));
+  expect(
+    el.shadowRoot!.querySelector("[data-sent-select=burger-1]")?.getAttribute("aria-checked"),
+  ).toBe("false");
+  expect(portions(el)[1]!.hasAttribute("data-ticked")).toBe(true);
+  const family = find(el, "[data-sent-select=burger-1]")!.closest(".sent-row")!;
+  const middle = (selector: string) =>
+    middleOf(family.querySelector(selector)!.getBoundingClientRect());
+  for (const cell of [".row-qty", ".row-price"]) {
+    expect(Math.abs(middle(cell) - middle(".draft-select-box"))).toBeLessThan(2);
+  }
+  await userEvent.click(portions(el)[2]!.querySelector<HTMLElement>("[data-sent-row]")!);
+  await el.updateComplete;
+  expect(find(el, "[data-sent-dish-sheet][data-open]")).toBeNull();
+  expect(ticks).toEqual([["burger-2"], ["burger-3"]]);
+  expect(opens).toEqual([]);
+  expect(portions(el)).toHaveLength(3);
 });
 
 it("takes a long press on an unfolded portion as a tap on it, its row staying unfolded", async () => {

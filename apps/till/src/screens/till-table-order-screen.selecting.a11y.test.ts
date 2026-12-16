@@ -1,11 +1,13 @@
+import { sentDetailsButton } from "../../test/open-sent-row.js";
+import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { commands, page } from "vitest/browser";
 import type { WtSelectingHeader } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { baskets, hold, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { baskets, hold, pointer, open } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -56,4 +58,26 @@ describe.each(["en", "es"] as const)("selecting new dishes %s", (locale) => {
       await expectNoA11yViolations(host);
     });
   });
+});
+
+it("keeps the held dish selected after releasing a real press on a Spanish phone layout", async () => {
+  await page.viewport(390, 844);
+  setLocale("es");
+  const { el, host } = await open("390px");
+  el.party = switcherParty;
+  el.bills = [partyBill("wo-4", 1, "38.50")];
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
+  await sentDetailsButton(panel, "l-croq", "fired");
+  await commands.mouseDownOn('[data-fired-line="l-croq"] [data-sent-row="l-croq"]');
+  try {
+    await expect.poll(() => el.sentSelection.active).toBe(true);
+    await panel.updateComplete;
+  } finally {
+    await commands.mouseUp();
+  }
+  await el.updateComplete;
+  expect(panel.shadowRoot!.querySelector("[data-sent-dish-sheet][data-open]")).toBeNull();
+  expect([...el.sentSelection.picks]).toEqual(["l-croq"]);
+  await expectNoA11yViolations(host);
 });

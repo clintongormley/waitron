@@ -144,6 +144,7 @@ export class TableOrderTopBar {
 
   /** Mounted while the order shows, so its status region exists before the first count. */
   selectingHeader(store: WorkingOrderStore | null): TemplateResult {
+    const sent = this.options.host.sentSelection;
     const active = this.options.selecting() && store !== null;
     const count = active
       ? this.options.selected().counts(
@@ -151,10 +152,10 @@ export class TableOrderTopBar {
           (line) => this.options.draftDishes().canEditDraftLine(store, line),
           (line) => this.options.draftDishes().draftSendable(line),
         ).selected
-      : 0;
+      : sent.count;
     return html`<wt-selecting-header
-      ?open=${active}
-      label=${active ? countText(count, "table.selected_count", "table.selected_count_one") : ""}
+      ?open=${active || sent.active}
+      label=${active || sent.active ? countText(count, "table.selected_count", "table.selected_count_one") : ""}
       cancel-label=${t("action.cancel")}
     ></wt-selecting-header>`;
   }
