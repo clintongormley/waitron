@@ -607,7 +607,9 @@ describe("till-table-order-screen", () => {
     const sentRoot = el.shadowRoot!.querySelector("till-sent-orders")!.shadowRoot!;
     const servedButton = sentRoot.querySelector('[data-served-line="line-2"] [data-sent-row]');
     expect(servedButton).toHaveAccessibleName(/Served/);
-    expect(servedButton!.querySelector(".served-mark")).not.toBeNull();
+    expect(
+      servedButton!.closest("[data-served-line]")!.querySelector(".served-mark"),
+    ).not.toBeNull();
 
     const servedNow = { ...unserved, servedAt: servedLine.servedAt };
     el.lines = [servedNow, servedLine];

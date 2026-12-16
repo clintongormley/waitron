@@ -163,6 +163,7 @@ export function sentRow(view: SentRowView): TemplateResult {
     data-served-line=${row.left.length === 0 ? dish.lineId : nothing}
     ?data-served=${row.state === "served"}
     ?data-charged-cancellation=${row.state === "cancelled_charged"}
+    ?data-portions-shown=${selecting && view.unfolded}
     ?data-ticked=${checked}
     ?data-open=${open}
     part=${open ? "opened-row" : nothing}
@@ -338,6 +339,9 @@ export const sentRowStyles = [
     .sent-row-open > .row-text,
     .sent-row-open > .row-price {
       align-self: baseline;
+    }
+    .sent-row[data-portions-shown] .sent-row-open > :is(.row-qty, .row-price) {
+      align-self: center;
     }
     button.sent-row-open {
       cursor: pointer;

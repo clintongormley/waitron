@@ -62,8 +62,19 @@ export const sentOrdersStyles = [
       font-weight: var(--wt-font-weight-bold);
       color: var(--wt-color-text);
     }
+    [data-done] .section-title {
+      font-weight: var(--wt-font-weight-bold);
+    }
+    .done-heading .course-count {
+      font-size: var(--wt-font-size-md);
+      font-weight: var(--wt-font-weight-normal);
+      letter-spacing: normal;
+      text-transform: none;
+    }
     .done-heading {
       display: flex;
+      font-size: var(--wt-font-size-sm);
+      align-items: baseline;
       justify-content: space-between;
       gap: var(--wt-space-2);
     }

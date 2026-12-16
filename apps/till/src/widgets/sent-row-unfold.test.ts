@@ -303,6 +303,12 @@ it("holding one unfolded burger ticks only it, then a tap ticks its neighbour wi
     el.shadowRoot!.querySelector("[data-sent-select=burger-1]")?.getAttribute("aria-checked"),
   ).toBe("false");
   expect(portions(el)[1]!.hasAttribute("data-ticked")).toBe(true);
+  const family = find(el, "[data-sent-select=burger-1]")!.closest(".sent-row")!;
+  const middle = (selector: string) =>
+    middleOf(family.querySelector(selector)!.getBoundingClientRect());
+  for (const cell of [".row-qty", ".row-price"]) {
+    expect(Math.abs(middle(cell) - middle(".draft-select-box"))).toBeLessThan(2);
+  }
   await userEvent.click(portions(el)[2]!.querySelector<HTMLElement>("[data-sent-row]")!);
   await el.updateComplete;
   expect(find(el, "[data-sent-dish-sheet][data-open]")).toBeNull();

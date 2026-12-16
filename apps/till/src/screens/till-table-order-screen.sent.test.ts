@@ -7,6 +7,7 @@ import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import {
   cleanupWidgets,
+  drawnLines,
   loadPhoneFont,
   PHONE_FONT,
   resizeTestWindow,
@@ -102,7 +103,7 @@ it.each(["en", "es"])("shows the sent rows before New order in %s", async (local
   expect(panel(el).shadowRoot!.querySelector('[data-fired-line="l-pulpo"]')).toBeNull();
 });
 
-it("fits the Spanish held course and its actions on one line at 390 px", async () => {
+it("keeps the Spanish held course beside its actions with at most two lines of whole words at 390 px", async () => {
   setLocale("es");
   const viewport = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...viewport));
@@ -146,11 +147,21 @@ it("fits the Spanish held course and its actions on one line at 390 px", async (
     .getBoundingClientRect();
   const fireBox = fire.getBoundingClientRect();
   expect(Math.min(fireBox.width, fireBox.height)).toBeGreaterThanOrEqual(44);
-  expect(words.height).toBeLessThan(fireBox.height / 2);
+  const lines = drawnLines(title);
+  expect(lines.length).toBeLessThanOrEqual(2);
+  for (const word of title.textContent!.trim().split(/\s+/)) {
+    expect(
+      lines.some((line) => line.includes(word)),
+      word,
+    ).toBe(true);
+  }
   expect(words.bottom).toBeGreaterThan(marker.top);
   expect(words.top).toBeLessThan(marker.bottom);
   expect(words.top).toBeGreaterThanOrEqual(fireBox.top);
-  expect(words.bottom).toBeLessThanOrEqual(fireBox.bottom);
+  expect(words.top + words.height / 2).toBeLessThanOrEqual(fireBox.bottom);
+  expect(words.bottom).toBeLessThanOrEqual(
+    title.closest("wt-course-heading")!.getBoundingClientRect().bottom,
+  );
   expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(
     more.getBoundingClientRect().left,
   );

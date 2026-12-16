@@ -1690,6 +1690,9 @@ it("puts a course already served when the bill opens straight into Done", async 
     now: Date.parse(servedAt) - 30_000,
   });
   expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
+  const heading = getComputedStyle(find(el, ".done-heading"));
+  expect(heading.textTransform).toBe("uppercase");
+  expect(getComputedStyle(find(el, ".done-heading .course-count")).textTransform).toBe("none");
   el.sentPicks = new Set(["Beer"]);
   await el.updateComplete;
   expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
