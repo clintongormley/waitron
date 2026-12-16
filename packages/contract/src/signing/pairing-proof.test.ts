@@ -3,6 +3,7 @@ import {
   isPairingV4Profile,
   pairingDemoPayload,
   pairingPayload,
+  pairingGoLivePayload,
   pairingV4Payload,
   pairingV5Payload,
   pairingVenueName,
@@ -533,4 +534,38 @@ it("accepts exactly 8192 encoded characters and refuses a larger proof", () => {
   expect(() =>
     checkV4(signed(v4Vector("start", [callback + filler + "a", state, challenge])), "start"),
   ).toThrow(PairingError);
+});
+
+it("binds every go-live action to the preparation installation and both new keys", () => {
+  const sourceInstallationId = randomUUID();
+  const nodeId = randomUUID();
+  const tunnelPublicKey = Buffer.alloc(32, 7).toString("base64");
+  const organisationId = randomUUID();
+  const legalBusinessId = randomUUID();
+  for (const [action, args] of [
+    ["start", ["12345678", "Bar Pepe"]],
+    ["status", []],
+    ["complete", [organisationId, legalBusinessId]],
+  ] as const) {
+    const bytes = pairingGoLivePayload(
+      { ...claims, environment: "production", action, organisationId, legalBusinessId },
+      { sourceInstallationId, nodeId, tunnelPublicKey },
+    );
+    expect(bytes.toString()).toBe(
+      JSON.stringify([
+        "waitron-cloud-pair-go-live-v1",
+        claims.origin,
+        action,
+        claims.requestId,
+        claims.publicKey,
+        "production",
+        now,
+        claims.venueId,
+        sourceInstallationId,
+        nodeId,
+        tunnelPublicKey,
+        args,
+      ]),
+    );
+  }
 });

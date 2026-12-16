@@ -1,6 +1,7 @@
 export {
   pairingDemoPayload,
   pairingPayload,
+  pairingGoLivePayload,
   pairingV4Payload,
   pairingV5Payload,
   isPairingV4Profile,
