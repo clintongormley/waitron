@@ -392,7 +392,8 @@ envía un cambio, responde en **Comprueba tus horas** o **Mis horas** en el TPV,
 
 ## Compara el tiempo previsto con el real {#planned-actual}
 
-Abre **Previsto vs real** en el menú lateral del panel y elige una fecha en **Semana**. Pulsa
+Abre **Previsto vs real** en el menú lateral del panel. Usa las flechas para cambiar de semana
+y **Hoy** para volver a la semana actual. Pulsa
 el encabezado de una columna para ordenar las filas. Usa **Personalizar columnas** para cambiar
 su orden u ocultar **Avisos**.
 

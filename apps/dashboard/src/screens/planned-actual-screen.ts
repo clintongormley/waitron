@@ -2,8 +2,14 @@ import { formatDayLength } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-input.js";
+import {
+  baseStyles,
+  pageTitleStyles,
+  periodStepper,
+  periodStepperStyles,
+  type DataTableColumn,
+} from "@waitron/ui";
+import { periodLabel, periodLabelCandidates, periodStep } from "../hours-format.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -21,6 +27,7 @@ export class PlannedActualScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    periodStepperStyles,
     css`
       :host {
         display: block;
@@ -31,6 +38,10 @@ export class PlannedActualScreen extends LitElement {
       }
       .pickers {
         display: flex;
+        width: fit-content;
+        max-width: 100%;
+        align-items: center;
+        gap: var(--wt-space-2);
         margin-bottom: var(--wt-space-4);
       }
       .muted {
@@ -97,11 +108,7 @@ export class PlannedActualScreen extends LitElement {
     this.errorKey = codeOf(error);
   }
 
-  async #onSelectWeek(event: CustomEvent<{ value: string }>): Promise<void> {
-    event.stopPropagation();
-    const value = event.detail.value;
-    // A date field reads "" while cleared or part-typed, which parses to NaN.
-    if (Number.isNaN(Date.parse(`${value}T00:00:00Z`))) return;
+  async #onSelectWeek(value: string): Promise<void> {
     this.weekMonday = mondayOf(value);
     this.errorKey = null;
     try {
@@ -134,16 +141,18 @@ export class PlannedActualScreen extends LitElement {
   }
 
   #renderBody(): TemplateResult {
+    const week = { start: this.weekMonday, end: weekEnd(this.weekMonday) };
     return html`
-      <div class="pickers">
-        <wt-input
-          type="date"
-          data-test="week-picker"
-          name="week"
-          label=${t("planned.week")}
-          .value=${this.weekMonday}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => void this.#onSelectWeek(e)}
-        ></wt-input>
+      <div class="pickers" data-test="week-picker">
+        ${periodStepper({
+          title: html`<span aria-live="polite">${periodLabel(week)}</span>`,
+          candidates: periodLabelCandidates(),
+          previousLabel: t("hours.previous"),
+          nextLabel: t("hours.next"),
+          onStep: (step) => void this.#onSelectWeek(periodStep(week, step)),
+          todayLabel: t("hours.today"),
+          onToday: () => void this.#onSelectWeek(today()),
+        })}
       </div>
       ${
         this.rows.length === 0
