@@ -260,12 +260,17 @@ describe("approvals-screen", () => {
         api: stubApi({ [read]: vi.fn().mockResolvedValue([]) }),
       });
       await flush(el);
-      const frame = getComputedStyle(find(el, `[data-test=${empty}]`)!);
+      const card = find(el, `[data-test=${empty}]`)!;
+      expect(card.localName).toBe("wt-card");
+      expect(card.querySelector(".empty-read-message")).not.toBeNull();
+      const frame = getComputedStyle(card.shadowRoot!.querySelector(".card")!);
       const tokens = getComputedStyle(el);
       expect(frame.borderTopWidth).toBe("1px");
-      expect(frame.borderTopLeftRadius).toBe(tokens.getPropertyValue("--wt-radius-md").trim());
+      expect(frame.borderTopLeftRadius).toBe(tokens.getPropertyValue("--wt-radius-lg").trim());
       expect(frame.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-      const rows = getComputedStyle(find(el, ".queue ul")!);
+      const list = find(el, ".queue ul")!;
+      expect(list.closest("wt-card")).toBeNull();
+      const rows = getComputedStyle(list);
       expect(rows.borderTopWidth).toBe("0px");
       expect(rows.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     }

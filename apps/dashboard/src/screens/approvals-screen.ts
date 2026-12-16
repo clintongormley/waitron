@@ -7,6 +7,7 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -61,12 +62,6 @@ export class ApprovalsScreen extends LitElement {
       }
       .queue {
         flex: 1 1 var(--wt-approvals-queue-basis);
-      }
-      .empty-list {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        padding: var(--wt-space-4);
       }
       ul {
         list-style: none;
@@ -241,7 +236,7 @@ export class ApprovalsScreen extends LitElement {
     testId: string,
   ): TemplateResult | typeof nothing {
     if (this.#queries.failing(name) || this.#queries.failing("listStaff")) return nothing;
-    return html`<div class="empty-list" data-test=${testId}>${emptyReadMessage(t(message))}</div>`;
+    return html`<wt-card data-test=${testId}>${emptyReadMessage(t(message))}</wt-card>`;
   }
 
   override render(): TemplateResult {
