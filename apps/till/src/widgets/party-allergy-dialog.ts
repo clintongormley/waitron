@@ -527,8 +527,6 @@ export class TillPartyAllergyDialog extends LitElement {
   #clashes() {
     return this.#dishes().flatMap((dish) => {
       const owner = this.draft.guests[this.draft.ticks[lineKey(dish.line)] ?? -1];
-      // The nested Counter preview still includes previously sent, unassigned dishes.
-      if (this.mode === "check" && !owner) return [];
       return dishAllergyClash(dish, this.draft.guests, owner);
     });
   }

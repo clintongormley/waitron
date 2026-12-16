@@ -91,7 +91,7 @@ function view(answer: "allergies" | "none" | null = null): PartyAllergyRead {
 }
 async function mount(
   answer: "allergies" | "none" | null = null,
-  mode: "send" | "edit" = "send",
+  mode: "send" | "edit" | "check" = "send",
   read: PartyAllergyRead = view(answer),
 ) {
   const { el } = await mountWidget<TillPartyAllergyDialog>("till-party-allergy-dialog", {
@@ -1231,7 +1231,7 @@ describe("A931 a clash carried by an extra", () => {
   });
 });
 
-it("keeps a table dish's two guest clashes together and sends only after acknowledgement", async () => {
+it.each(["send", "check"] as const)("%s waits for both table warnings", async (mode) => {
   const read = view("allergies");
   read.snapshot.ticks = [];
   const [pasta, roast, special] = read.dishes;
@@ -1244,8 +1244,12 @@ it("keeps a table dish's two guest clashes together and sends only after acknowl
     { ...roast!, allergens: { eggs: {} } },
     special!,
   ];
-  const el = await mount("allergies", "send", read);
+  const el = await mount("allergies", mode, read);
   const result = confirmations(el);
+  expect([...el.shadowRoot!.querySelectorAll("wt-choice-tile")].map((tile) => tile.label)).toEqual([
+    "2 × Pasta",
+    "1 × Special",
+  ]);
 
   await click(el, "[data-primary]");
   await click(el, '[data-tick="1:1"]');
