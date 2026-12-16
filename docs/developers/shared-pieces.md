@@ -305,11 +305,13 @@ Use the existing hint for the name of the guest who already has the dish.
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. The failure notice uses the same danger panel styles and icons as `wt-banner variant="panel"`. `readStateCopy` supplies the waiting, retry and connection-failure wording in English and Spanish, with Catalan and Valencian wording staged. On a connection failure, `connectionDetail` supplies the line beneath the bold title. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. When the handler returns the read, keyboard focus moves from Try again to the same panel's Try again drawn again or, with none, to the window's or screen's heading. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
-- `FirstListRead` wires the Dashboard’s list placeholder and waiting notice to the host’s pending read.
+- `FirstListRead` wires a list’s placeholder and waiting notice to the host’s pending read. The
+  Dashboard’s own version supplies its language; a module package passes `{ locale: currentLocale }`.
   Venue settings and Email show one waiting notice at a time across their independently loading panels.
   `FirstListRead.insideCardStyles` fits the shapes inside a card the screen already draws.
   Tables use their own `loading` property. For cells waiting in an otherwise usable table, use
-  `FirstListRead.view` with `wt-placeholder`. [Source](../../apps/dashboard/src/widgets/first-list-read.ts)
+  `FirstListRead.view` with `wt-placeholder`. [Source](../../packages/ui/src/first-list-read.ts),
+  [Dashboard version](../../apps/dashboard/src/widgets/first-list-read.ts)
 
 - `dashboardReadNotice` turns a rejected Dashboard read into the shared panel. Pass the original error and the screen’s retry callback that returns the read; it receives the click event. Pass `inline` as `false` and draw the panel through `keptRead` to float it, with its shadow, over content kept on screen. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. In a module package, `readFailure` (`@waitron/dashboard-kit`) gives the same classification. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
 
