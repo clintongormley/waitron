@@ -1,9 +1,9 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
-  MediaQueryController,
   allergenGridStyles,
   baseStyles,
   draftScopeFor,
@@ -13,7 +13,7 @@ import {
   submitOnEnter,
   togglePillStyles,
 } from "@waitron/ui";
-import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
+import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type {
   AllergyDish,
   AllergyGuestInput,
@@ -35,10 +35,13 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dishAllergyClash } from "../state/party-allergy.js";
-import { PHONE_WIDTH } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { GuestAllergenGrid } from "./guest-allergen-grid.js";
-import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
+import {
+  OrderColumnPlace,
+  orderSheetPlacement,
+  type OrderSheetInsets,
+} from "../screens/table-action-panel-placement.js";
 import {
   allergenList,
   allergyAlert,
@@ -93,8 +96,22 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 
 @customElement("till-party-allergy-dialog")
 export class TillPartyAllergyDialog extends LitElement {
-  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   readonly #allergens = new GuestAllergenGrid(this);
+  // Growing the buttons after flex has broken the line leaves the wrap decision unchanged.
+  readonly #alertSize = new ResizeObserver(([entry]) => {
+    const bar = entry!.target;
+    const [back, proceed] = bar.children;
+    bar.toggleAttribute(
+      "data-stacked",
+      !!back &&
+        !!proceed &&
+        back.getBoundingClientRect().top !== proceed.getBoundingClientRect().top,
+    );
+  });
+  readonly #watchAlert = (bar?: Element) => {
+    this.#alertSize.disconnect();
+    if (bar) this.#alertSize.observe(bar);
+  };
   readonly #place = new OrderColumnPlace(this);
   static override styles = [
     baseStyles,
@@ -107,6 +124,8 @@ export class TillPartyAllergyDialog extends LitElement {
     AllergyMoveRead | Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
   @property({ attribute: false }) staged?: AllergyPatch;
   @property() mode: "send" | "edit" | "check" = "send";
+  @property({ attribute: false }) checkHeading?: string;
+  @property({ attribute: false }) insets?: OrderSheetInsets;
   @property() backLabel = "";
   @property() scopeKey = "";
   @property({ attribute: false }) draftParent?: object;
@@ -141,6 +160,13 @@ export class TillPartyAllergyDialog extends LitElement {
   };
   override willUpdate(changed: PropertyValues<this>): void {
     if (!this.view) return;
+    if (this.checkHeading !== undefined) {
+      this.#scope?.dispose();
+      this.#scope = undefined;
+      this.#opening = undefined;
+      this.active = true;
+      return;
+    }
     if (
       !this.#opening ||
       this.#opening.key !== this.scopeKey ||
@@ -225,7 +251,7 @@ export class TillPartyAllergyDialog extends LitElement {
     });
     this.#scope = scope;
     this.#leave = coordinator;
-    scope.commit(this.staged ? this.draft : this.#baseline);
+    scope.commit(this.mode === "check" ? this.draft : this.#baseline);
   }
   override disconnectedCallback(): void {
     this.#scope?.dispose();
@@ -238,14 +264,18 @@ export class TillPartyAllergyDialog extends LitElement {
     super.disconnectedCallback();
   }
   override async firstUpdated(): Promise<void> {
-    const dialog =
-      this.shadowRoot!.querySelector("wt-step-sheet") ??
-      this.shadowRoot!.querySelector("wt-dialog");
+    const dialog = this.shadowRoot!.querySelector("wt-step-sheet");
     await dialog?.updateComplete;
     await this.#focusPage(true);
   }
   override updated(changed: PropertyValues): void {
-    if (changed.has("page") || changed.has("editingGuest") || changed.has("dishGuest"))
+    if (this.checkHeading !== undefined) return;
+    if (
+      changed.has("checkHeading") ||
+      changed.has("page") ||
+      changed.has("editingGuest") ||
+      changed.has("dishGuest")
+    )
       void this.#focusPage(changed.has("scopeKey"));
     if (changed.has("fieldRefusal") && this.fieldRefusal) void focusFirstInvalid(this.shadowRoot!);
   }
@@ -527,8 +557,6 @@ export class TillPartyAllergyDialog extends LitElement {
   #clashes() {
     return this.#dishes().flatMap((dish) => {
       const owner = this.draft.guests[this.draft.ticks[lineKey(dish.line)] ?? -1];
-      // The nested Counter preview still includes previously sent, unassigned dishes.
-      if (this.mode === "check" && !owner) return [];
       return dishAllergyClash(dish, this.draft.guests, owner);
     });
   }
@@ -619,10 +647,6 @@ export class TillPartyAllergyDialog extends LitElement {
     else if (this.page === "guests" && this.mode === "send") this.page = "question";
     else void this.#dismiss("navigation");
   }
-  #closed(event: Event): void {
-    event.stopPropagation();
-    if (event.target === event.currentTarget) void this.#close(true);
-  }
   async #dismiss(reason: WtStepSheetDismissReason | "cancel"): Promise<void> {
     const leaveReason = reason === "swipe" ? "backdrop" : reason === "close" ? "cancel" : reason;
     if (await this.#beforeClose(leaveReason)) await this.#close(true);
@@ -631,11 +655,11 @@ export class TillPartyAllergyDialog extends LitElement {
     if (!this.active || !this.isConnected) return;
     const key = this.#opening?.key;
     const sheet = this.renderRoot.querySelector("wt-step-sheet");
-    this.active = false;
+    if (this.mode !== "check") this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#submitted = undefined;
-    if (sheet) {
+    if (sheet && this.mode !== "check") {
       await this.updateComplete;
       await sheet.updateComplete;
     }
@@ -784,10 +808,8 @@ export class TillPartyAllergyDialog extends LitElement {
         : picking && dishGuest
           ? fill(t("allergy.whose"), { who: dishGuest.who })
           : t("allergy.title");
-    const back = guests
-      ? !checking || (this.editingGuest ?? 0) > 0
-      : picking &&
-        (!checking || this.dishGuest > 0 || (!this.#baseline.guests.length && !this.staged));
+    const back =
+      guests || (picking && (!checking || this.dishGuest > 0 || !this.#baseline?.guests.length));
     const backLabel = back
       ? t("allergy.back")
       : this.page === "editor"
@@ -802,11 +824,7 @@ export class TillPartyAllergyDialog extends LitElement {
           : checking
             ? t(alert ? "allergy.continue_anyway" : "bill_pay.continue")
             : t(alert ? "allergy.anyway" : "allergy.send");
-    const cancel = () => {
-      if (checking)
-        void this.renderRoot.querySelector<WtDialog>("wt-dialog")?.requestClose("cancel");
-      else void this.#dismiss("cancel");
-    };
+    const cancel = () => void this.#dismiss("cancel");
     const add = async () => {
       if (guest && (await this.#focusInvalid())) return;
       this.#add();
@@ -873,10 +891,10 @@ export class TillPartyAllergyDialog extends LitElement {
           : nothing
       }
       ${picking ? this.#dishChoices(disabled) : nothing}
-      ${alert ? allergyAlert(this.#clashes()) : nothing}
+      ${alert ? allergyAlert(this.#clashes(), checking) : nothing}
     </div>`;
     const cancelButton = html`<wt-button
-      slot=${checking ? "cancel" : question ? "link" : nothing}
+      slot=${question ? "link" : nothing}
       data-cancel
       variant=${question ? "link" : "secondary"}
       ?disabled=${disabled}
@@ -893,52 +911,38 @@ export class TillPartyAllergyDialog extends LitElement {
           @click=${() => void this.#submit()}
           >${primaryLabel}</wt-button
         >`;
-    const actions = html`<wt-form-actions
-      slot="footer"
-      ?stacked=${checking && this.#phone.matches && (alert || (picking && !this.view.snapshot?.answer))}
-      .error=${this.refusal}
-    >
-      ${
-        checking
-          ? html`${cancelButton}${primaryButton}`
-          : html`<wt-foot-button-bar slot="above" layout="row" ?data-alert=${alert}
-              >${cancelButton}${primaryButton}</wt-foot-button-bar
-            >`
-      }
+    const actions = html`<wt-form-actions slot="footer" .error=${this.refusal}>
+      <wt-foot-button-bar
+        ${ref(alert ? this.#watchAlert : undefined)}
+        slot="above"
+        layout="row"
+        ?data-alert=${alert}
+        >${cancelButton}${primaryButton}</wt-foot-button-bar
+      >
     </wt-form-actions>`;
     const alertHeading = alert
       ? html`<h2 class="alert-title" slot="heading">${dangerIcon("warning")}${title}</h2>`
       : nothing;
-    const editor = checking
-      ? html`<wt-dialog
-          ${trackDialog()}
-          .open=${this.active}
-          .heading=${title}
-          .backLabel=${backLabel}
-          .backDisabled=${disabled}
-          .beforeClose=${this.#beforeClose}
-          @wt-dialog-back=${this.#back}
-          @wt-close=${this.#closed}
-          >${content}${actions}</wt-dialog
-        >`
-      : html`<wt-step-sheet
-          ${trackDialog()}
-          modal
-          heading-back
-          .open=${this.active}
-          .busy=${this.busy}
-          .heading=${alert ? "" : title}
-          .ariaLabel=${title}
-          .backLabel=${backLabel}
-          .backDisabled=${disabled}
-          style=${styleMap(this.#place.style)}
-          @wt-step-sheet-back=${this.#back}
-          @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
-            event.stopPropagation();
-            void this.#dismiss(event.detail.reason);
-          }}
-          >${alertHeading}${content}${actions}</wt-step-sheet
-        >`;
+    const pay = this.checkHeading !== undefined;
+    const editor = html`<wt-step-sheet
+      ${trackDialog()}
+      modal
+      heading-back
+      .open=${this.active}
+      .busy=${this.busy}
+      .heading=${pay || alert ? "" : title}
+      .ariaLabel=${this.checkHeading ?? title}
+      .backLabel=${pay ? "" : backLabel}
+      .backDisabled=${disabled}
+      style=${styleMap(this.insets ? orderSheetPlacement(this.insets) : this.#place.style)}
+      @wt-step-sheet-back=${this.#back}
+      @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
+        event.stopPropagation();
+        if (pay) this.dispatchEvent(new CustomEvent("check-cancel"));
+        else void this.#dismiss(event.detail.reason);
+      }}
+      >${pay ? html`<slot slot="heading" name="heading"></slot><slot></slot>` : html`${alertHeading}${content}${actions}`}</wt-step-sheet
+    >`;
     return html`${editor}
     ${
       this.confirmation?.kind === "delete"

@@ -7,6 +7,13 @@ import { dishAllergyClash } from "../state/party-allergy.js";
 import { dishQuantityText } from "./dish-format.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 
+export const checkSheetRows = css`
+  wt-step-sheet::part(rows) {
+    padding-block-start: var(--wt-space-3);
+    scroll-padding-block-start: var(--wt-space-1);
+  }
+`;
+
 export const allergyStepStyles = css`
   :host {
     display: block;
@@ -29,6 +36,7 @@ export const allergyStepStyles = css`
     padding: 0;
     border: 0;
   }
+  ${checkSheetRows}
   wt-step-sheet::part(heading) {
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-xl);
@@ -36,7 +44,7 @@ export const allergyStepStyles = css`
     text-transform: none;
   }
   wt-foot-button-bar {
-    width: 100%;
+    margin-inline: calc(-1 * var(--wt-space-1));
     --wt-foot-actions-wrap: nowrap;
   }
   wt-foot-button-bar::part(footer) {
@@ -54,6 +62,9 @@ export const allergyStepStyles = css`
   }
   wt-foot-button-bar[data-alert] [data-primary] {
     margin-inline-start: auto;
+  }
+  wt-foot-button-bar[data-stacked] wt-button {
+    flex-grow: 1;
   }
   .content[tabindex="-1"]:focus {
     outline: none;
@@ -208,17 +219,19 @@ export function allergyDishChoice(
   >`;
 }
 
-export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>) {
+export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>, counter: boolean) {
   return clashes.map(
     ({ dish, owner, allergens, codes, matches }) =>
       html`<section class="clash" data-clash>
         <header>
-          <strong>${dishLabel(dish)}</strong
-          ><strong
-            >${
-              owner ? fill(t("allergy.for_guest"), { who: owner.who }) : t("allergy.for_table")
-            }</strong
-          >
+          <strong>${dishLabel(dish)}</strong>
+          ${
+            owner
+              ? html`<strong>${fill(t("allergy.for_guest"), { who: owner.who })}</strong>`
+              : counter
+                ? nothing
+                : html`<strong>${t("allergy.for_table")}</strong>`
+          }
         </header>
         <strong class="contains">${containsList(allergens, codes)}</strong>
         ${

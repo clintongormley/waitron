@@ -507,12 +507,34 @@ describe("till-late-send-dialog", () => {
 });
 
 describe("Counter check", () => {
+  it("lines up the dining, allergy and closed kitchen choices on a phone", async ({
+    onTestFinished,
+  }) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 900);
+    const { el } = await mount({
+      dishes,
+      check: {
+        heading: "Pay €12",
+        action: "Pay €12",
+        dining: "eat_in",
+        allergy: { partyId: null, snapshot: null, dishes: [] },
+      },
+    });
+    const tiles = el.shadowRoot!.querySelectorAll("wt-choice-tile");
+    const column = tiles[1]!.getBoundingClientRect().left;
+    expect(tiles[3]!.getBoundingClientRect().left).toBe(column);
+    expect(tiles[5]!.getBoundingClientRect().left).toBe(column);
+  });
+
   it("asks the dining question and warns about closed dishes on one line", async () => {
     const { el } = await mount({
       dishes,
       check: { heading: "Send 2 dishes", action: "Send 2", dining: "eat_in" },
     });
     const root = el.shadowRoot!;
+    expect.soft(root.querySelector<HTMLElement>("[data-confirm]")!.offsetHeight).toBe(52);
     const headings = [...root.querySelectorAll("h3")];
     const dining = root.querySelector("wt-choice-tile")!.getBoundingClientRect();
     expect(headings[1]!.getBoundingClientRect().top - dining.bottom).toBe(16);

@@ -745,6 +745,10 @@ choose **Allergies**. Choose a guest to edit their details and dishes, including
 sent. You can also remove a guest. When you remove the last guest, the **Allergies** answer stays
 until you change it.
 
+At the counter, when **Pay** asks about allergies, choose **None** or **Add allergies**.
+Enter the guest's allergies and choose their dishes. **Continue** takes you back to **Pay**.
+Check the name and allergies there. Choose **Change** to review the dishes before you pay.
+
 Moving a counter bill to a table also checks that table's answer and offers the arriving dishes.
 Cancel leaves the bill where it is. If the table changes while you answer, review the refreshed
 information and confirm again before the move proceeds.

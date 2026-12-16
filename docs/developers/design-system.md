@@ -3275,15 +3275,16 @@ another screen that might draw its own dish list instead of these widgets.
 
 Pass `check.allergy` to `till-late-send-dialog` for the **Allergies?** question. Its
 `#allergyQuestion` reads `check.patch` to mark the selected tile. Saved guests skip the tiles.
-The assignment step uses `wt-dish-facts` for allergens on dishes and extras. On a phone the
-buttons stack when a warning lengthens the main action or Back shares the row.
+Keep one `till-party-allergy-dialog` in `check` mode for the order check and its allergy steps.
+Pass the order column’s `insets`, a stable `scopeKey` and a `view` with `partyId`, `snapshot` and
+`dishes`. Set `checkHeading` and supply the heading and questions through the heading and default
+slots for the order check. Clear `checkHeading` to show the editor in the same sheet.
+Use `checkSheetRows` in both dialogs to leave room for the first control’s focus ring.
+The alert’s Back and primary action take a full row each when they wrap.
 
-Use `till-party-allergy-dialog` in `check` mode after **Add allergies**. Pass a stable
-`scopeKey` for this opening and a `view` with `partyId`, `snapshot` and `dishes`. A new
-Counter order has a null party ID and snapshot. The editor starts with the first guest.
-If a dish or extra contains an allergen that guest avoids, the assignment step changes
-**Continue** to **Continue anyway**. Take the proposed changes from `allergy-confirm`’s
-`detail.patch` and keep them with the check until the person confirms the order.
+A new Counter order has a null party ID and snapshot. The editor starts with the first guest.
+A clash on a dish or extra opens **Allergy alert** before you return to Pay. Keep the
+`allergy-confirm` event’s `detail.patch` with the check until the person confirms the order.
 Pass that patch as `staged` to reopen the assignment step with the same guests and dishes.
 With saved guests, pass their snapshot and only unassigned dishes. The editor opens at
 assignment and keeps the guest details fixed.

@@ -91,7 +91,7 @@ function view(answer: "allergies" | "none" | null = null): PartyAllergyRead {
 }
 async function mount(
   answer: "allergies" | "none" | null = null,
-  mode: "send" | "edit" = "send",
+  mode: "send" | "edit" | "check" = "send",
   read: PartyAllergyRead = view(answer),
 ) {
   const { el } = await mountWidget<TillPartyAllergyDialog>("till-party-allergy-dialog", {
@@ -1231,7 +1231,37 @@ describe("A931 a clash carried by an extra", () => {
   });
 });
 
-it("keeps a table dish's two guest clashes together and sends only after acknowledgement", async () => {
+it("keeps the Spanish Counter alert on one line or stacks two full-width actions", async () => {
+  await usePhoneFont();
+  await pageAt(440, 844);
+  onTestFinished(resetPage);
+  setLocale("es-ES");
+  const read = view("allergies");
+  read.dishes = [{ ...read.dishes[0]!, allergens: { milk: {} }, extras: [] }];
+  const el = await mount("allergies", "check", read);
+  await click(el, "[data-primary]");
+  await click(el, "[data-primary]");
+  const rect = (selector: string) =>
+    el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+  await measured();
+  expect.soft(rect("[data-back]").top).toBe(rect("[data-primary]").top);
+  expect.soft(rect("[data-back]").left).toBe(rect("[data-clash]").left);
+  const required = rect("[data-back]").width + rect("[data-primary]").width + 8;
+  await page.viewport(390, 844);
+  await measured();
+  expect(rect("[data-back]").top === rect("[data-primary]").top).toBe(
+    required <= rect("[data-clash]").width,
+  );
+  expect(rect("[data-back]").left).toBe(rect("[data-clash]").left);
+  await page.viewport(360, 844);
+  await measured();
+  expect(rect("[data-back]").bottom).toBeLessThan(rect("[data-primary]").top);
+  for (const selector of ["[data-back]", "[data-primary]"]) {
+    expect.soft(rect(selector).width).toBe(rect("[data-clash]").width);
+  }
+});
+
+it.each(["send", "check"] as const)("%s waits for both table warnings", async (mode) => {
   const read = view("allergies");
   read.snapshot.ticks = [];
   const [pasta, roast, special] = read.dishes;
@@ -1244,8 +1274,12 @@ it("keeps a table dish's two guest clashes together and sends only after acknowl
     { ...roast!, allergens: { eggs: {} } },
     special!,
   ];
-  const el = await mount("allergies", "send", read);
+  const el = await mount("allergies", mode, read);
   const result = confirmations(el);
+  expect([...el.shadowRoot!.querySelectorAll("wt-choice-tile")].map((tile) => tile.label)).toEqual([
+    "2 × Pasta",
+    "1 × Special",
+  ]);
 
   await click(el, "[data-primary]");
   await click(el, '[data-tick="1:1"]');
@@ -1254,7 +1288,9 @@ it("keeps a table dish's two guest clashes together and sends only after acknowl
   expect(result).toHaveLength(0);
   const clashes = [...el.shadowRoot!.querySelectorAll("[data-clash]")];
   expect(clashes).toHaveLength(1);
-  expect(clashes[0]!.textContent).toContain("For the table");
+  const heading = clashes[0]!.querySelector("header")!.textContent.trim();
+  if (mode === "check") expect(heading).toBe("2 × Pasta");
+  else expect(heading).toContain("For the table");
   expect(clashes[0]!.textContent).toContain("Seat 3: milk");
   expect(clashes[0]!.textContent).toContain("Blue shirt: eggs");
 

@@ -1273,6 +1273,34 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(snapshot.answer).toBe("none");
   });
 
+  it("offers the parked portion but omits the sent table portion at Counter Pay", async () => {
+    const made = await strandedDish("Shared soup");
+    const id = randomUUID();
+    const item = { menuItemId: made.counterOffer, quantity: "1" };
+    await writeJson("POST", "/api/working-orders", {
+      id,
+      dining: "eat_in",
+      lines: [item, item],
+      allergy: {
+        party: { answer: "allergies", guests: [{ who: "May", allergens: { milk: {} }, note: "" }] },
+        ticks: [],
+      },
+    });
+    const [sent, parked] = await savedLines(id);
+    await suite.db
+      .update(workingOrderLines)
+      .set({ sentAt: new Date().toISOString() })
+      .where(eq(workingOrderLines.id, sent!.id));
+    const response = await writeJson("POST", "/api/dead-ends/sale", {
+      step: "pay",
+      workingOrderId: id,
+      lines: [sent!, parked!].map(({ id }) => ({ ...item, workingOrderLineId: id })),
+    });
+    expect(await response.json()).toMatchObject({
+      allergy: { dishes: [{ line: { kind: "working", id: parked!.id }, offeredBefore: false }] },
+    });
+  });
+
   it("reloads None, accepts a changed answer on retry and refuses a later replacement", async () => {
     const made = await strandedDish("Replay meal");
     const id = randomUUID();
