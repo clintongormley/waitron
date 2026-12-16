@@ -1270,7 +1270,7 @@ size, then cut.
 `wt-floor-map` refits when `fitKey` changes. Tables sharing a `joinId` are one button whose
 `data-table-id` is its first member's; a table's id in an event is that attribute. The `allergy` flag
 describes the party, not a dish. Set `unsent` on any member to draw one corner pencil for the
-joined table. On a turned rectangular table the pencil sits on the corner furthest up and to the right, or the top one when two tie. Fitted maps with a Key
+joined table. Set `--wt-floor-pencil-size` and `--wt-floor-pencil-icon` on the map to size the badge and its icon. On a turned rectangular table the pencil sits on the corner furthest up and to the right, or the top one when two tie. Fitted maps with a Key
 reserve space for the pencil even before an order starts. Supply `copy.unsent(name)` to localise the spoken name. By default the map says the name followed by “unsent”.
 A tap sends `wt-table-tap` at once; a press held 500 ms sends
 `wt-table-details` on release, or `wt-table-drag-end` if it was dragged, after which the table is
