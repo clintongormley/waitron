@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { table, zone } from "../../test/party-app-fixture.js";
 import type { TableState } from "../api/floor-api.js";
 import { floorViewChoices } from "../state/floor-view-memory.js";
@@ -216,6 +217,9 @@ it("shows parked balances and disables retrieval below the offline retry", async
   expect(row).toHaveProperty("disabled", true);
   expect(row).toHaveProperty("label", "No. 51 (was 41) · Terrace 4");
   expect(row).toHaveProperty("hint", "€2.00\n€1.00 to pay");
+  const hint = row.shadowRoot!.querySelector('[part="hint"]')!;
+  expect(getComputedStyle(hint).fontSize).toBe("12px");
+  expect(getComputedStyle(hint, "::first-line").color).not.toBe(getComputedStyle(hint).color);
   expect(root(el).querySelector('[data-parked="other"]')!).toHaveProperty(
     "hint",
     "€2.00\nOverpaid €3.00",
@@ -226,4 +230,71 @@ it("shows parked balances and disables retrieval below the offline retry", async
   expect(root(el).querySelector("[data-floor-refusal]")?.textContent?.trim()).toBe(
     "Could not do that.",
   );
+});
+
+it.each([100, 130])("keeps the sold-out alert inside the room at %i percent", async (scale) => {
+  const language = currentLocale();
+  try {
+    setLocale("es");
+    const name = scale === 100 ? "Patio" : "The garden terrace by the swimming pool";
+    const el = await mount(
+      {
+        zones: [{ ...zones[0]!, name }],
+        tables: [
+          { ...roomy, signals: [{ kind: "held_unavailable", groupId: "g", lineNames: ["Soup"] }] },
+        ],
+      },
+      360,
+      844,
+      { scale },
+    );
+    const row = root(el).querySelector("[data-floor-overview-zone][data-mark]")!;
+    const box = row.getBoundingClientRect();
+    const label = row.shadowRoot!.querySelector('[part="label"]')!;
+    const hint = row.shadowRoot!.querySelector('[part="hint"]')!;
+    expect(label.textContent).toContain(name);
+    for (const part of [label, hint]) {
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      const rect = range.getBoundingClientRect();
+      expect(rect.width).toBeGreaterThan(0);
+      expect(rect.left).toBeGreaterThanOrEqual(box.left);
+      expect(rect.right).toBeLessThanOrEqual(box.right);
+      expect(rect.top).toBeGreaterThanOrEqual(box.top);
+      expect(rect.bottom).toBeLessThanOrEqual(box.bottom);
+      if (scale === 100) expect(range.getClientRects()).toHaveLength(1);
+    }
+    if (scale === 100)
+      expect(hint.getBoundingClientRect().top).toBeLessThan(label.getBoundingClientRect().bottom);
+  } finally {
+    setLocale(language);
+  }
+});
+
+it("scrolls the last room above the bar on a sideways phone", async () => {
+  const rooms = Array.from({ length: 18 }, (_, i) => ({
+    ...zone,
+    id: String(i),
+    name: "Room " + i,
+    displayOrder: i,
+  }));
+  const el = await mount({ zones: rooms, tables: [] }, 844, 390);
+  const shell = el.closest("till-shell")!;
+  shell.style.minHeight = "0";
+  Object.assign(shell.parentElement!.style, {
+    display: "flex",
+    flexDirection: "column",
+    height: "100%",
+  });
+  await settle(el);
+  const rows = root(el).querySelectorAll("[data-floor-overview-zone]");
+  expect(rows).toHaveLength(rooms.length);
+  const last = rows[rows.length - 1]!;
+  const bar = shell.shadowRoot!.querySelector("footer")!;
+  expect(last.getBoundingClientRect().bottom).toBeGreaterThan(bar.getBoundingClientRect().top);
+  last.scrollIntoView({ block: "end", behavior: "instant" });
+  expect(last.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(last.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
+  expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
 });

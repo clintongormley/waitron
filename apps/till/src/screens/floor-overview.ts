@@ -207,11 +207,15 @@ export const floorOverviewStyles = css`
   [data-floor-overview] [data-parked]::part(hint) {
     white-space: pre-line;
     font-variant-numeric: tabular-nums;
+    font-size: var(--wt-font-size-sm);
+  }
+  [data-floor-overview] [data-parked]::part(hint)::first-line {
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-medium);
   }
   [data-floor-overview] [data-mark]::part(hint) {
-    max-inline-size: 70%;
+    max-inline-size: 80%;
     font-size: calc(var(--wt-font-size-md) * 15 / 14);
     color: var(--floor-mark-color, var(--wt-color-warning));
     font-weight: var(--wt-font-weight-medium);
