@@ -70,6 +70,7 @@ describe("package public surface (./index.js)", () => {
     expect(typeof listAttempting).toBe("function");
     expect(typeof stampAttemptingRef).toBe("function");
     const attempting: AttemptingPayment = {
+      billPaymentId: null,
       paymentRef: "ref-a",
       workingOrderId: "w",
       amount: "10.00",

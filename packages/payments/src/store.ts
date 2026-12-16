@@ -487,6 +487,7 @@ export async function findPaymentByRef(
  * stamping it; `createdAt` bounds how long a not-found row is still considered pending. */
 export interface AttemptingPayment {
   paymentRef: string;
+  billPaymentId: string | null;
   workingOrderId: string;
   amount: string;
   externalRef: string | null;
@@ -569,6 +570,7 @@ export async function listAttempting(
   const rows = await tx
     .select({
       paymentRef: payments.paymentRef,
+      billPaymentId: payments.billPaymentId,
       workingOrderId: payments.workingOrderId,
       amount: payments.amount,
       externalRef: payments.externalRef,

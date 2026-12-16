@@ -137,8 +137,10 @@ returned; its status alone cannot establish what remains collected.
 - An earlier pending-payment sweep returned `database is locked` despite its busy timeout (#653). The reason remains unknown.
 
 - A1089: repair a charged card payment that Waitron still cannot record after retries, preserving its original details and preventing a second charge.
-- SumUp has no permanent lock: its sweep resolves every `attempting` row this box owns against
-  SumUp, and fails one SumUp has never heard of after 15 minutes, with an incident. It also leaves uncertain refund evidence attempting for another check. The manager action refuses a SumUp payment
+- When SumUp cannot find a bill payment, the box keeps its reference and checks again
+  even after 15 minutes. A payment with no bill payment link still fails with an incident
+  after 15 minutes without a match. Uncertain refund evidence waits for another check.
+  The manager action refuses a SumUp payment
   (`payment.resolve_unsupported`).
 - The add-reader dismissal tests (`packages/payments-sumup/src/dashboard/sumup-add-reader.test.ts`
   and its Stripe twin, `stripe-add-reader.test.ts`) have not been re-measured since #721 made
@@ -456,7 +458,8 @@ Remaining Stripe qualification and maintenance.
   that arrives after the order is settled gets its receipt back, as a retry after a lost answer must
   (so a cash collect after the card settled answers the card's receipt). After a reader timeout,
   cash waits while the provider reports the card pending: with SumUp, for as long as SumUp answers
-  PENDING, and up to 15 minutes when SumUp has no record of the payment. Plan:
+  PENDING. The 15-minute limit for a missing payment applies only without a bill payment
+  link. Plan:
   [2026-10-12-a526-placed-order-one-payment.md](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-12-a526-placed-order-one-payment.md).
 
 - **A reader still paired at a provider that can unpair it (SumUp) is deleted in Waitron only

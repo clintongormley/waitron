@@ -16,7 +16,12 @@ import {
   stampAttemptingRef,
 } from "@waitron/payments";
 import type { IncidentSink } from "@waitron/payments";
-import { freshNif, ownsEveryPayment, seedWorkingOrder } from "@waitron/payments/test/seed.js";
+import {
+  freshNif,
+  ownsEveryPayment,
+  seedBillPayment,
+  seedWorkingOrder,
+} from "@waitron/payments/test/seed.js";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { FakeSumUp } from "./testing/fake-sumup.js";
 import { NOT_FOUND_GRACE_MS, RESOLVE_RETRY_MS, SumUpCloudProvider } from "./provider.js";
@@ -526,6 +531,33 @@ describe("SumUpCloudProvider.resolvePending", () => {
     await attempting("u", { stamped: false, status: "SUCCESSFUL" });
     expect((await provider.resolvePending(T0, await ownsEveryPayment(suite.db))).forwarded).toBe(1);
     expect((await state("u")).state).toBe("captured");
+  });
+
+  it("keeps a missing bill checkout past the grace period and records a later charge", async () => {
+    const { t, fake, provider, state } = await setup();
+    const billPaymentId = await seedBillPayment(suite.db, t);
+    const key = { provider: "sumup", paymentRef: "late-bill" };
+    const amount = decimal("10.00");
+    const ref = fake.hold({ foreignTransactionId: key.paymentRef, status: "SUCCESSFUL", amount });
+    await withTransaction(suite.db, async (tx) => {
+      await insertAttempting(tx, {
+        ...key,
+        billPaymentId,
+        amount,
+        origin: deviceOrigin(t.deviceId),
+        workingOrderId: t.workingOrderId,
+        nodeId: t.nodeId,
+      });
+      await stampAttemptingRef(tx, key, ref);
+    });
+    const owners = await ownsEveryPayment(suite.db);
+    const now = new Date(Date.now() + NOT_FOUND_GRACE_MS + 1000);
+    vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(null);
+    const pass = await provider.resolvePending(now, owners);
+    expect(await state(key.paymentRef)).toMatchObject({ state: "attempting", externalRef: ref });
+    expect(pass.nextDueAt).toEqual(new Date(now.getTime() + RESOLVE_RETRY_MS));
+    await provider.resolvePending(pass.nextDueAt!, owners);
+    expect((await state(key.paymentRef)).state).toBe("captured");
   });
 
   it("a row SumUp holds nothing for is pending inside the grace period, then failed WITH an incident after it", async () => {

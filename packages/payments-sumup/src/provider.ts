@@ -590,7 +590,11 @@ export class SumUpCloudProvider implements PaymentProvider {
         continue;
       }
       if (t === null) {
-        if (now.getTime() - new Date(row.createdAt).getTime() < NOT_FOUND_GRACE_MS) {
+        // A missing bill checkout can still be charged. Failing it discards its lookup reference.
+        if (
+          row.billPaymentId !== null ||
+          now.getTime() - new Date(row.createdAt).getTime() < NOT_FOUND_GRACE_MS
+        ) {
           deferred = true;
           continue;
         }
