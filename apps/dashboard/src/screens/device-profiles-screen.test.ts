@@ -1319,6 +1319,10 @@ describe("device-profiles-screen editor form", () => {
 
   it("retries a failed Edit for the selected profile without reloading the list", async () => {
     const api = stubApi({
+      listStations: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue([]),
       getDeviceProfile: vi
         .fn()
         .mockRejectedValueOnce({ code: "server.internal" })
@@ -1328,7 +1332,9 @@ describe("device-profiles-screen editor form", () => {
     await profileAction(el, "edit-p2");
     await flush(el);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    expect(el.shadowRoot!.querySelector("[data-stage=failed]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-stage=failed]")!.textContent).toContain(
+      t("device_profiles.edit_load_failed"),
+    );
     await table.updateComplete;
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() =>
@@ -1378,28 +1384,32 @@ describe("device-profiles-screen editor form", () => {
     },
   );
 
-  it("a list retry leaves an earlier Edit failure for its own retry", async () => {
-    const api = Object.assign(
-      stubApi({
-        getDeviceProfile: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "server.internal" })
-          .mockResolvedValue(profiles[0]),
-      }),
-      { liveData: new LiveData() },
-    );
-    const el = await mount(api);
-    await profileAction(el, "edit-p1");
-    await flush(el);
-    vi.mocked(api.listDeviceProfiles).mockRejectedValueOnce({ code: "connection.failed" });
-    api.liveData.refresh();
-    const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
-    await table.readError!.retry();
-    await flush(el);
-    expect(api.getDeviceProfile).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector("[data-stage=failed]")).not.toBeNull();
-  });
+  it.each(["server.internal", "connection.failed"])(
+    "a list retry repeats Edit only for a shared outage (%s)",
+    async (code) => {
+      const api = Object.assign(
+        stubApi({
+          getDeviceProfile: vi.fn().mockRejectedValueOnce({ code }).mockResolvedValue(profiles[0]),
+        }),
+        { liveData: new LiveData() },
+      );
+      const el = await mount(api);
+      await profileAction(el, "edit-p1");
+      await flush(el);
+      vi.mocked(api.listDeviceProfiles).mockRejectedValueOnce({ code: "connection.failed" });
+      api.liveData.refresh();
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
+      await table.readError!.retry();
+      await flush(el);
+      if (code === "connection.failed") {
+        expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
+        return;
+      }
+      expect(api.getDeviceProfile).toHaveBeenCalledOnce();
+      expect(el.shadowRoot!.querySelector("[data-stage=failed]")).not.toBeNull();
+    },
+  );
 
   it("Edit shows the read notice and stays in list mode when getDeviceProfile fails", async () => {
     const api = stubApi({

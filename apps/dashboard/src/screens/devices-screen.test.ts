@@ -681,13 +681,16 @@ describe("devices-screen", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
   });
 
-  it("names the printer read when the rows loaded", async () => {
-    const api = stubApi({ listPrinters: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  it.each([
+    ["listPrinters", "equipment.printers_load_failed"],
+    ["listDeviceProfiles", "device_profiles.load_failed"],
+    ["pairingMode", "devices.pairing_load_failed"],
+    ["joinRequests", "devices.numbers_load_failed"],
+  ] as const)("names the failed %s read when the rows loaded", async (read, subject) => {
+    const api = stubApi({ [read]: vi.fn().mockRejectedValue({ code: "server.internal" }) });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-stage=failed]")!.textContent).toContain(
-      t("equipment.printers_load_failed"),
-    );
+    expect(el.shadowRoot!.querySelector("[data-stage=failed]")!.textContent).toContain(t(subject));
   });
 
   it("retries a printer outage over the retained devices without reading devices again", async () => {
@@ -2688,7 +2691,7 @@ describe("the Edit dialog", () => {
     const el = await openEdit(api);
     expect(q(el, "[data-test=edit-reader]")).toBeNull();
     expect(await bottom(el)).toBe("");
-    expect(q(el, "wt-data-table wt-banner")).toBeNull();
+    expect(q(el, "wt-data-table wt-banner, [data-first-read-failed]")).toBeNull();
     await rename(el, "Cash till 2");
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
@@ -3423,7 +3426,7 @@ describe("the Edit dialog", () => {
       pending.reject({ code: "authorization.not_permitted" });
       await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
       expect(api.updateDevice).toHaveBeenCalledTimes(1);
-      expect(q(el, "wt-data-table wt-banner")).toBeNull();
+      expect(q(el, "wt-data-table wt-banner, [data-first-read-failed]")).toBeNull();
     });
 
     it.each([

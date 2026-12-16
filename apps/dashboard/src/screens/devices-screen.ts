@@ -2344,14 +2344,20 @@ export class DevicesScreen extends LitElement {
     const printers =
       this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
     const profiles = this.#queries.failure("listDeviceProfiles");
+    const numbers = this.#queries.failure("joinRequests");
+    const pairing = this.#queries.failure("pairingMode");
     const related = this.#queries.failing("listDevices")
       ? undefined
-      : (printers ?? profiles ?? this.#queries.anyFailure);
+      : (printers ?? profiles ?? numbers ?? pairing ?? this.#queries.anyFailure);
     const subject = printers
       ? "equipment.printers_load_failed"
       : profiles
         ? "device_profiles.load_failed"
-        : "options.load_error";
+        : numbers
+          ? "devices.numbers_load_failed"
+          : pairing
+            ? "devices.pairing_load_failed"
+            : "options.load_error";
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("devices.title")}</h1>

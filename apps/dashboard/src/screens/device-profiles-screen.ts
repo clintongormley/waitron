@@ -2133,14 +2133,14 @@ export class DeviceProfilesScreen extends LitElement {
       this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
     const related = profilesFailure
       ? undefined
-      : (printers ??
+      : (this.failedEdit ??
+        printers ??
         this.#queries.anyFailure ??
-        this.#listScopeQueries.failure("names") ??
-        this.failedEdit);
-    const subject = printers
-      ? "equipment.printers_load_failed"
-      : related === this.failedEdit
-        ? "device_profiles.edit_load_failed"
+        this.#listScopeQueries.failure("names"));
+    const subject = this.failedEdit
+      ? "device_profiles.edit_load_failed"
+      : printers
+        ? "equipment.printers_load_failed"
         : "options.load_error";
     const retry = async () => {
       const shown = profilesFailure ?? related;
