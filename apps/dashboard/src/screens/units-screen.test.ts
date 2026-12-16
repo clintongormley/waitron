@@ -519,7 +519,7 @@ describe("units-screen", () => {
     const menu = el
       .shadowRoot!.querySelector("wt-data-table")!
       .shadowRoot!.querySelector("wt-row-actions")!;
-    expect(menu.getAttribute("align")).toBe("end");
+    expect(menu.align).toBe("end");
     const buttons = [...menu.querySelectorAll("wt-button")];
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {

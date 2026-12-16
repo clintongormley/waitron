@@ -246,10 +246,7 @@ function actionsColumn(context: DeviceProfilesList): DataTableColumn<DeviceProfi
     label: t("device_profiles.row_actions"),
     pinned: "end",
     cell: (profile) =>
-      html`<wt-row-actions
-        align="end"
-        label=${`${t("device_profiles.row_actions")}: ${profile.name}`}
-      >
+      html`<wt-row-actions label=${`${t("device_profiles.row_actions")}: ${profile.name}`}>
         ${itemEditLink({
           test: `edit-${profile.id}`,
           href: deviceProfileAddress(profile.id),

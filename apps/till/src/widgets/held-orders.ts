@@ -157,7 +157,6 @@ export class TillHeldOrders extends LitElement {
       class="move"
       data-order-id=${order.id}
       label=${`${t("table.bill_actions")} ${scope}`}
-      align="end"
     >
       <div role="menu">
         <button

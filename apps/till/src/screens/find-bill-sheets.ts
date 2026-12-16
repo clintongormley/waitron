@@ -91,6 +91,7 @@ export function findBillStrip(options: {
   rows: TemplateResult;
 }) {
   return html`<wt-row-actions
+    align="start"
     class="strip"
     data-sheet=${options.name}
     bottom-sheet

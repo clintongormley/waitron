@@ -1036,7 +1036,7 @@ What each element sends, and what its code does not show at a glance:
   and `accessibleLabel` can supply a name with the detail and any visual warning. Use
   `--wt-tabs-weight` and `--wt-tabs-selected-weight` when a design calls for different weights.
   The selected weight also sizes the hidden copy that reserves the label width.
-- `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
+- `wt-row-actions` aligns the menu with the end of the trigger by default so a trailing ⋮ opens into the row. Use `align="start"` for a leading trigger. A click on an element marked `data-keep-open` inside the menu leaves it open.
   `wt-row-actions-toggle` — `{ open }`, also when it leaves the page while open, so listen on the menu
   itself.
 - `onWindowToggle(listener)` hears every `wt-dialog`, `wt-step-sheet` and `wt-row-actions` that

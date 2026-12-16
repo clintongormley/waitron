@@ -272,7 +272,7 @@ export class SetMenusScreen extends LitElement {
         label: t("menus.actions"),
         pinned: "end",
         cell: (menu) =>
-          html`<wt-row-actions align="end" label=${`${t("menus.actions")}: ${menu.name}`}>
+          html`<wt-row-actions label=${`${t("menus.actions")}: ${menu.name}`}>
             ${itemEditLink({
               test: `edit-${menu.id}`,
               href: setMenuAddress(menu.id),

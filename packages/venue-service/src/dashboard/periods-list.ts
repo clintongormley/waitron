@@ -356,7 +356,7 @@ export class PeriodsList extends LitElement {
   }
   private actions(row: PeriodRow) {
     if (row.kind !== "period") return nothing;
-    return html`<wt-row-actions label=${`${row.name}: ${t("menu.actions")}`} align="end">
+    return html`<wt-row-actions label=${`${row.name}: ${t("menu.actions")}`}>
       <wt-button icon="menu-edit" data-test="edit-period" @click=${() => this.edit(row)}
         >${t("venue.edit")}</wt-button
       >

@@ -256,11 +256,7 @@ export class EquipmentQrLabel extends LitElement {
         @click=${() => this.#printHere()}
         >${t("equipment.print")}</wt-button
       >`;
-    return html`<wt-row-actions
-      data-test="print-equipment-label"
-      align="end"
-      label=${t("equipment.print")}
-    >
+    return html`<wt-row-actions data-test="print-equipment-label" label=${t("equipment.print")}>
       <span slot="trigger">${t("equipment.print")} ▾</span>
       ${this.printers.map(
         (printer) =>

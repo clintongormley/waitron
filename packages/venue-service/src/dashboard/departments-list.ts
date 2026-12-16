@@ -498,7 +498,6 @@ export class DepartmentsList extends LitElement {
       part=${department ? "row-menu" : "row-menu zone-menu"}
       data-zone-id=${department ? nothing : row.id}
       label=${`${row.name}: ${t("venue.actions")}`}
-      align="end"
     >
       ${actions.map(
         (action) =>

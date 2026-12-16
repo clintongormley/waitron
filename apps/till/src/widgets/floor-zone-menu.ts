@@ -336,10 +336,7 @@ export class TillFloorZoneMenu extends LitElement {
     return html`${
       this.embedded
         ? nothing
-        : html`<wt-row-actions
-            label=${planned ? t("floor.zone_menu") : t("floor.view_menu")}
-            align="end"
-          >
+        : html`<wt-row-actions label=${planned ? t("floor.zone_menu") : t("floor.view_menu")}>
             ${
               this.phone
                 ? html`<wt-button

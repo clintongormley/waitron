@@ -230,7 +230,6 @@ export class TillKitchenDeviceHeader extends LitElement {
     const labels = themeLabels();
     return html`<wt-row-actions
       label=${t("shell.more")}
-      align="end"
       opens-below
       stays-below
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {

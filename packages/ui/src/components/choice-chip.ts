@@ -50,6 +50,7 @@ export function choiceChip<Key extends string>(options: {
 }) {
   const shown = options.choices.find((choice) => choice.key === options.chosen);
   return html`<wt-row-actions
+    align="start"
     class="chip"
     data-sheet=${options.name}
     ?bottom-sheet=${options.sheet}

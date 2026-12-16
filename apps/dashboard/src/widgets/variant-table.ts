@@ -387,7 +387,6 @@ export class VariantTable extends LitElement {
       </td>
       <td>
         <wt-row-actions
-          align="end"
           data-test=${`actions-${index}`}
           label=${`${t("editor.variant_actions")}: ${label}`}
           >${

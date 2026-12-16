@@ -587,7 +587,6 @@ export class FloorPlansScreen extends LitElement {
         department: department.name,
         actions: t("venue.actions"),
       })}
-      align="end"
     >
       <wt-button
         icon="menu-rename"

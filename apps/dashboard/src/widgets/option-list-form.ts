@@ -688,7 +688,7 @@ export class OptionListForm extends LitElement {
         /></label>
       </td>
       <td>
-        <wt-row-actions align="end" label=${`${t("options.option_actions")}: ${label.name}`}
+        <wt-row-actions label=${`${t("options.option_actions")}: ${label.name}`}
           >${this.#labelEditAction(label, index, href)}${rowActionTail(true, [
             html`<wt-button
               icon="menu-delete"

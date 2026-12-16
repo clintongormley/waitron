@@ -21,6 +21,7 @@ export function setMenuDiscountPicker(
   const label = t(key);
   const heading = label.replace(/…$/, "");
   return html`<wt-row-actions
+    align="start"
     class="table-action-sheet"
     data-set-menu-discount-picker
     data-keep-open
