@@ -350,6 +350,7 @@ it("shows the same staged price at an included dish and the other place it appea
 it.each([false, true])(
   "explains a price clash until the draft supplies a price (variant: %s)",
   async (withVariant) => {
+    if (!withVariant) await page.viewport(390, 844);
     const before = currentLocale();
     setLocale("en-GB");
     onTestFinished(() => setLocale(before));
@@ -415,6 +416,18 @@ it.each([false, true])(
       : "Price set to €2.00 in this menu's sections, €4.00 in Wines.";
     expect(clash(key)?.textContent).toBe(sentence);
     expect(field().placeholder).toBe("Set a price");
+    if (!withVariant) {
+      const input = field().shadowRoot!.querySelector("input")!;
+      const style = getComputedStyle(input);
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      const font = getComputedStyle(input, "::placeholder");
+      canvas.font = [font.fontWeight, font.fontSize, font.fontFamily].join(" ");
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const available =
+        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      expect(available).toBeGreaterThanOrEqual(canvas.measureText(input.placeholder).width);
+    }
     expect(field().hint).toBe(sentence);
 
     draft.setPrice(dish.id, variantId, "3.50");

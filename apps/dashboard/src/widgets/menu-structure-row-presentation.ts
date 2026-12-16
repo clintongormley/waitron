@@ -185,8 +185,11 @@ export const structureRowStyles = css`
   wt-data-table::part(structure-price-field) {
     grid-column: -2;
   }
-  wt-data-table[narrow]::part(structure-price-field) {
+  wt-data-table:where([narrow])::part(structure-price-field) {
     --wt-price-field-width: var(--structure-amount-width);
+  }
+  wt-data-table::part(clash-field) {
+    --wt-price-field-width: 10em;
   }
   wt-data-table::part(structure-clash) {
     grid-column: 1 / -1;

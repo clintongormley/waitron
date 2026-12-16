@@ -271,6 +271,7 @@ it("opens the set menu at list heading height with Back beside its name", async 
   expect(nav.nextElementSibling?.getAttribute("aria-hidden")).toBe("true");
   const back = page.getByRole("link", { name: "Set menus", exact: true }).element();
   expect(back.getAttribute("href")).toBe("/set-menus");
+  expect(getComputedStyle(back).fontSize).toBe(getComputedStyle(name.element()).fontSize);
   expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   expect(back.getBoundingClientRect().right).toBeLessThan(title.left);
   expect(back.getBoundingClientRect().bottom).toBeGreaterThan(title.top);

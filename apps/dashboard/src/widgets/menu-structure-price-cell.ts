@@ -117,7 +117,7 @@ export function structurePriceCell(
   const key = structurePriceKey(productId, variantId);
   return html`<span part="structure-price">
     <wt-price-input
-      part="structure-price-field"
+      part=${inheritedValue === null ? "structure-price-field clash-field" : "structure-price-field"}
       name="menu-price"
       data-price-key=${key}
       label=${fill("menu_prices.override_label", { name })}
