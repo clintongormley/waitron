@@ -2446,6 +2446,13 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         available("st-5", "Grill", []),
       ];
       const { el, api } = await mountFor("dev-1", { stations }, true);
+      const chip = el
+        .shadowRoot!.querySelector("till-station-today")!
+        .shadowRoot!.querySelector(".chip")!;
+      expect(
+        el.shadowRoot!.querySelector("[data-station-unavailable]")!.getBoundingClientRect().top -
+          chip.getBoundingClientRect().bottom,
+      ).toBeCloseTo(16);
       const sheet = await openStationSettings(el);
       await userEvent.click(segmentedButton(sheet, '[data-station-role="st-4"]', "watch")!);
       await userEvent.click(segmentedButton(sheet, '[data-station-role="st-5"]', "off")!);
@@ -2503,12 +2510,15 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       await close();
       expect(nextLeft()).toBeCloseTo(before);
       expect(read).toHaveBeenCalledWith("st-2", expect.anything());
-      expect(root.querySelector("[role=alert]")!.getBoundingClientRect().left).toBeCloseTo(
-        menu.getBoundingClientRect().left,
-      );
+      const row = el.shadowRoot!.querySelector(".station-controls")!;
       expect(menu.shadowRoot!.querySelector(":popover-open")).toBeNull();
-      expect(root.querySelector("[role=alert]")?.textContent).toBe(codeMessage("network.error"));
+      expect(root.querySelector("[role=alert]")).toBeNull();
+      const alert = row.nextElementSibling!;
+      expect(alert.matches(".error[role=alert]")).toBe(true);
+      expect(alert.textContent).toBe(codeMessage("network.error"));
+      expect(alert.getBoundingClientRect().width).toBeCloseTo(row.getBoundingClientRect().width);
       await close();
+      expect(alert.isConnected).toBe(false);
       const dialog = root.querySelector("till-station-today-dialog");
       expect(dialog?.stationName).toBe("Barra");
       vi.mocked(api.getDeviceStationScreen).mockResolvedValue({

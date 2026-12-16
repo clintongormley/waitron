@@ -79,11 +79,6 @@ export class TillStationToday extends LitElement {
         padding: 0;
         --wt-menu-row-height: 52px;
       }
-      .chip ~ .refusal {
-        grid-row: 2;
-        contain: inline-size;
-        overflow-wrap: anywhere;
-      }
     `,
 
     css`
@@ -105,6 +100,7 @@ export class TillStationToday extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) reportChipError?: (code?: string) => void;
   @property({ attribute: false }) chip?: ReturnType<typeof stationSummary>;
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) station?: Station;
@@ -146,6 +142,10 @@ export class TillStationToday extends LitElement {
   #current(generation: number, id: string): boolean {
     return this.isConnected && generation === this.#generation && this.station?.id === id;
   }
+  #refuse(code: string): void {
+    if (this.reportChipError && this.destinations === null) this.reportChipError(code);
+    else this.refusal = code;
+  }
   #code(error: unknown): string {
     return typeof error === "object" &&
       error !== null &&
@@ -175,6 +175,7 @@ export class TillStationToday extends LitElement {
     const id = station.id;
     this.busy = true;
     this.refusal = null;
+    this.reportChipError?.();
     try {
       const answer = await this.#readToday(id);
       if (this.#current(generation, id)) {
@@ -185,7 +186,7 @@ export class TillStationToday extends LitElement {
         } else this.#askDeviceManager({ state: "open" });
       }
     } catch (error) {
-      if (this.#current(generation, id)) this.refusal = this.#code(error);
+      if (this.#current(generation, id)) this.#refuse(this.#code(error));
     } finally {
       if (this.#current(generation, id)) this.busy = false;
     }
@@ -256,13 +257,13 @@ export class TillStationToday extends LitElement {
             if (this.deviceMode) this.#deviceAuthorizers = people;
           }
         } catch (readError) {
-          if (this.#current(generation, id)) this.refusal = this.#code(readError);
+          if (this.#current(generation, id)) this.#refuse(this.#code(readError));
         } finally {
           limit.done();
         }
       } else {
         this.authorizers = null;
-        this.refusal = code;
+        this.#refuse(code);
         const needsDishChoice =
           code === "management.request_invalid" &&
           typeof error === "object" &&
@@ -304,12 +305,14 @@ export class TillStationToday extends LitElement {
     const { count, work, closed, colour } = this.chip!;
     const dot = html`<span class="station-dot" data-station-colour=${colour ?? nothing}></span>`;
     const content = html`${dot}${station.open ? html`${station.name} <span class="muted">${count}</span>` : html`<span class="muted">${closed}</span>`}`;
-    if (!canChange) return html`<span class="chip">${content}</span>`;
+    const label = station.open ? `${station.name} ${work}` : closed;
+    if (!canChange)
+      return html`<span class="chip" role="img" aria-label=${label}>${content}</span>`;
     return html`<wt-row-actions
       class="chip"
       opens-below
       stays-below
-      label=${station.open ? `${station.name} ${work}` : closed}
+      label=${label}
       ?disabled=${this.busy}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open)}
     >

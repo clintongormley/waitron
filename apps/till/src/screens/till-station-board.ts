@@ -48,6 +48,8 @@ export interface StationBoardHost {
 }
 
 interface DeviceBoardHost extends StationBoardHost {
+  chipError?: string;
+  reportChipError?(code?: string): void;
   api: TillApi;
   reload(): Promise<void>;
 }
@@ -342,6 +344,7 @@ function mergedBody(
         (station) => stationToday(host, station, "chip"),
       )}
     </div>
+    ${host.chipError ? html`<p class="error" role="alert">${codeMessage(host.chipError)}</p>` : nothing}
     ${stationWarnings(stations)}`;
   return html`${externalHeader ? nothing : html`${status}${notices}`}
     <till-station-queue
@@ -370,6 +373,7 @@ function stationToday(
   const { today } = station;
   return html`<till-station-today
     slot=${nameAction || slot === "chip" ? nothing : (slot ?? nothing)}
+    .reportChipError=${slot === "chip" ? host.reportChipError : undefined}
     .chip=${slot === "chip" ? stationSummary(station) : undefined}
     ?quiet=${slot === "station-action"}
     .nameAction=${nameAction}

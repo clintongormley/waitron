@@ -171,6 +171,7 @@ export class TillStationScreen extends LitElement {
   readonly #stationSettings = new StationScreenSettings();
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
+  @state() private chipError?: string;
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
   @state() private moving: DishMove | null = null;
@@ -901,7 +902,15 @@ export class TillStationScreen extends LitElement {
         this.requestUpdate();
       },
       live: this.live,
-      host: { ...this.#boardHost, api: this.api, reload: () => this.#reload() },
+      host: {
+        ...this.#boardHost,
+        api: this.api,
+        reload: () => this.#reload(),
+        chipError: this.chipError,
+        reportChipError: (code) => {
+          this.chipError = code;
+        },
+      },
       status: this.#renderStatus(),
       open: (opener) => {
         this.settingsOpener = opener;

@@ -2190,7 +2190,8 @@ The age moves below the title when they cannot fit together without splitting a 
 
 On Merged, pass `stationSummary(station)` as the `chip` property of `till-station-today`.
 Keep one instance per available controlled station, keyed by its ID so a refresh keeps the
-confirmation with the station you chose. Leave `chip` unset for the ordinary station controls.
+confirmation with the station you chose. Supply `reportChipError` to show a refusal below the
+scrolling row. The next attempt clears it. A refusal about the open dialog stays there. Leave `chip` unset for the ordinary station controls.
 
 Use `columnHeading` with `kitchenBoardStyles` for Station, Pass and Pass display column buttons.
 Pass the column key, translated name, count, collapsed state and toggle callback. Station can also
