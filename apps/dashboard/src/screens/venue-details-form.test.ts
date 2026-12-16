@@ -37,32 +37,18 @@ it("clears the optional second address line with null", () => {
   expect(venueDetailProblems({ addressLine2: null })).toEqual({});
 });
 
-it("leaves normalized zone aliases, cutover spellings and unchanged legacy invalid values out", () => {
-  const saved = venueDetailsFixture({ timeZone: "US/Eastern", dayCutover: "06:00:00" }).details;
+it("leaves the province, time zone, day start and unchanged legacy invalid values out", () => {
+  const saved = venueDetailsFixture().details;
   expect(
-    venueDetailPatch(saved, { ...saved, timeZone: "America/New_York", dayCutover: "06:00" }),
+    venueDetailPatch(saved, {
+      ...saved,
+      province: "Sevilla",
+      timeZone: "America/New_York",
+      dayCutover: "04:30",
+    }),
   ).toEqual({});
   const legacy = venueDetailsFixture({ timeZone: "legacy-invalid" }).details;
   expect(venueDetailPatch(legacy, { ...legacy, name: "Changed" })).toEqual({ name: "Changed" });
-  const madrid = venueDetailsFixture().details;
-  expect(venueDetailPatch(madrid, { ...madrid, timeZone: " Europe/Madrid " })).toEqual({});
-});
-
-it("keeps proposed clock and city fields relative to the opening snapshot", () => {
-  const saved = venueDetailsFixture().details;
-  const proposal = { ...saved, timeZone: "Atlantic/Canary", city: "Toledo" };
-  expect(venueDetailPatch(saved, proposal)).toEqual({
-    timeZone: "Atlantic/Canary",
-    city: "Toledo",
-  });
-});
-
-it("only saves a padded legacy zone when the manager replaces it", () => {
-  const saved = venueDetailsFixture({ timeZone: " Europe/Madrid " }).details;
-  expect(venueDetailPatch(saved, { ...saved, name: "New name" })).toEqual({ name: "New name" });
-  expect(venueDetailPatch(saved, { ...saved, timeZone: "Europe/Madrid" })).toEqual({
-    timeZone: "Europe/Madrid",
-  });
 });
 
 it("marks every invalid changed required field", () => {
@@ -72,19 +58,42 @@ it("marks every invalid changed required field", () => {
       addressLine1: "",
       city: "",
       postalCode: "",
-      province: "",
-      timeZone: "",
-      dayCutover: "",
     }),
   ).toEqual({
     name: "required",
     addressLine1: "required",
     city: "required",
     postalCode: "required",
-    province: "required",
-    timeZone: "required",
-    dayCutover: "required",
   });
+});
+
+it.each([
+  ["another province's postcode", "ES", "Madrid", "08001", "postcode_province"],
+  [
+    "another province's postcode, the province saved as its code",
+    "ES",
+    "28",
+    "08001",
+    "postcode_province",
+  ],
+  ["the province's own postcode", "ES", "28", "28002", undefined],
+  ["a badly written postcode", "ES", "Madrid", "2800", "postcode"],
+  ["a badly written postcode without a province", "ES", null, "2800", "postcode"],
+  ["no province saved", "ES", null, "08001", undefined],
+  ["a province the country does not have", "ES", "Atlantis", "08001", undefined],
+  ["a country without provinces", "GB", "Madrid", "SW1A 1AA", undefined],
+  ["a country without a pack", "XX", "Madrid", "08001", undefined],
+] as const)("checks a changed postcode: %s", (_case, country, province, postalCode, problem) => {
+  expect(venueDetailProblems({ postalCode }, country, province)).toEqual(
+    problem === undefined ? {} : { postalCode: problem },
+  );
+});
+
+it("leaves an unchanged postcode of another province out of the checks", () => {
+  const saved = venueDetailsFixture({ postalCode: "08001" }).details;
+  const patch = venueDetailPatch(saved, { ...saved, name: "Changed", postalCode: " 08001 " });
+  expect(patch).toEqual({ name: "Changed" });
+  expect(venueDetailProblems(patch, "ES", saved.province)).toEqual({});
 });
 
 it.each(["name", "addressLine1", "addressLine2", "city"] as const)(
@@ -94,22 +103,3 @@ it.each(["name", "addressLine1", "addressLine2", "city"] as const)(
     expect(venueDetailProblems({ [field]: "😀".repeat(201) })).toEqual({ [field]: "length" });
   },
 );
-
-it.each(["bad/zone", "+02:00", "-0500"])("refuses %s as a changed named zone", (timeZone) => {
-  expect(venueDetailProblems({ timeZone })).toEqual({ timeZone: "time_zone" });
-});
-
-it.each(["04:00garbage", "25:00", "04:00:01"])("refuses the changed cutover %s", (dayCutover) => {
-  expect(venueDetailProblems({ dayCutover })).toEqual({ dayCutover: "cutover" });
-});
-
-it("normalizes a valid changed zone and HH:MM:00 cutover", () => {
-  const saved = venueDetailsFixture().details;
-  const patch = venueDetailPatch(saved, {
-    ...saved,
-    timeZone: "  US/Eastern ",
-    dayCutover: " 04:30:00 ",
-  });
-  expect(patch).toEqual({ timeZone: "America/New_York", dayCutover: "04:30" });
-  expect(venueDetailProblems(patch)).toEqual({});
-});

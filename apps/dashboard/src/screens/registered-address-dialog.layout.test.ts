@@ -29,7 +29,6 @@ async function opened(viewport: number): Promise<{ host: HTMLElement; dialog: Wt
   const api = {
     liveData: new LiveData(),
     getVenueDetails: vi.fn(async () => venueDetailsFixture()),
-    getVenueClockPreview: vi.fn(),
     patchVenueDetails: vi.fn(),
     changeTaxpayerDomicile: vi.fn(),
   } as unknown as DashboardApi;

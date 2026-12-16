@@ -229,7 +229,6 @@ export interface CountryPack {
   readonly defaultLocale: string;
   readonly defaultTimeZone: string;
   readonly timeZones: readonly string[];
-  readonly timeZoneNames?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly invoiceLocales: readonly string[];
   /** Resource locales can include display translations beyond the offered invoice locales. */
   readonly receiptLabels?: Readonly<Record<string, ReceiptLabels>>;
@@ -330,6 +329,25 @@ export function findAdministrativeAreaByPostalCode(
     }
   }
   return match?.area;
+}
+
+/** Always true in a country with no areas. */
+export function postalCodeFitsArea(
+  pack: CountryPack,
+  postalCode: string,
+  area: AdministrativeArea | undefined,
+): boolean {
+  if (pack.administrativeAreas.length === 0) return true;
+  return (
+    area !== undefined && findAdministrativeAreaByPostalCode(pack, postalCode)?.code === area.code
+  );
+}
+
+export function resolveAreaTimeZone(
+  pack: CountryPack,
+  area: AdministrativeArea | undefined,
+): string {
+  return area?.timeZone ?? pack.defaultTimeZone;
 }
 
 export function resolveFiscalJurisdiction(

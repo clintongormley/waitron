@@ -2466,7 +2466,7 @@ async function bootServer(
   const context = await withTransaction(db, async (tx) => {
     const context = await readZoneContext(tx, scope);
     if (context.savedZone.kind === "valid")
-      await validateRetainedZoneClock(tx, scope, context.savedZone.timeZone, now());
+      validateRetainedZoneClock(context.clock, context.savedZone.timeZone, now());
     return context;
   });
   if (!fenced) await checkLeaf();

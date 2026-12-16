@@ -2,7 +2,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { venueClockPreviewFixture, venueDetailsFixture } from "../testing/venue-details-fixture.js";
+import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel, VenueDetailWrite } from "../api/venue-api.js";
@@ -20,7 +20,6 @@ function filled(): VenueDetailsModel {
     ...model.businessDayClock,
     clock: { ...model.businessDayClock.clock, dayCutover: "06:00" },
   };
-  model.policy.province = { decision: "allow", reasons: [] };
   return model;
 }
 
@@ -29,7 +28,6 @@ function stubApi(model: VenueDetailsModel) {
   return {
     liveData: new LiveData(),
     getVenueDetails: vi.fn(async () => structuredClone(current)),
-    getVenueClockPreview: vi.fn(async () => venueClockPreviewFixture()),
     patchVenueDetails: vi.fn(async (body: VenueDetailWrite) => {
       current = { ...current, details: { ...current.details, ...body.changes } };
       return { changed: true, model: structuredClone(current) };
@@ -97,12 +95,11 @@ async function type(el: VenueDetailsPanel, name: string, value: string) {
 
 it("a filled record opens with Save quiet, and a press sends nothing and keeps the form open", async () => {
   const { el, api } = await mountOpen();
-  expect(q(el, "wt-combobox[name=province]")).not.toBeNull();
+  expect(q(el, "[data-test=locked-province]")?.textContent?.trim()).toBe("Madrid");
   expect(await state(el)).toEqual(quiet);
   await press(el, "[data-test=save]");
   expect(api.patchVenueDetails).not.toHaveBeenCalled();
   expect(q(el, "form")).not.toBeNull();
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
 });
 
 it("a record with unset address values opens with Save quiet", async () => {
@@ -122,33 +119,6 @@ it("wakes Save after an edit and quiets it when the stored value is restored", a
   expect(await state(el)).toEqual(ready);
   await type(el, "addressLine2", "Piso 2");
   expect(await state(el)).toEqual(quiet);
-  const picker = page.getByRole("combobox", { name: /Time zone/ });
-  await userEvent.click(picker);
-  await userEvent.click(
-    page.getByRole("option", { name: "Canary Islands (Western European Time)" }),
-  );
-  expect(await state(el)).toEqual(blocked);
-  await userEvent.click(picker);
-  await userEvent.click(
-    page.getByRole("option", { name: "Mainland Spain (Central European Time)" }),
-  );
-  expect(await state(el)).toEqual(quiet);
-});
-
-it("a changed province still needs acknowledgement before it can be saved", async () => {
-  const model = filled();
-  model.provinces.push({ code: "45", name: "Toledo" });
-  const { el, api } = await mountOpen(model);
-  await userEvent.click(page.getByRole("combobox", { name: /Province/ }));
-  await userEvent.click(page.getByRole("option", { name: "Toledo" }));
-  expect(await state(el)).toEqual(blocked);
-  await press(el, "[data-test=acknowledge]");
-  expect(await state(el)).toEqual(ready);
-  await press(el, "[data-test=save]");
-  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
-    changes: { province: "Toledo" },
-    expected: model.details,
-  });
 });
 
 it("marks a malformed changed postcode on Save and lets a corrected postcode be saved", async () => {
@@ -178,13 +148,94 @@ it("marks a malformed changed postcode on Save and lets a corrected postcode be 
   });
 });
 
+it("marks another province's postcode on Save, sends nothing, and wakes Save once it is corrected", async () => {
+  const { el, api } = await mountOpen();
+  const postcode = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=postalCode]")!;
+  await type(el, "postalCode", "08001");
+  expect(postcode.error).toBe("");
+  expect(await state(el)).toEqual(ready);
+  await press(el, "[data-test=save]");
+  expect(postcode.error).toBe("This postcode is in another province.");
+  expect(q<HTMLElementTagNameMap["wt-form-actions"]>(el, "form wt-form-actions")!.error).toBe(
+    "1 field is not valid.",
+  );
+  expect(await state(el)).toEqual(blocked);
+  expect(api.patchVenueDetails).not.toHaveBeenCalled();
+
+  await type(el, "postalCode", "28002");
+  expect(postcode.error).toBe("");
+  expect(await state(el)).toEqual(ready);
+  await press(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
+    changes: { postalCode: "28002" },
+    expected: expect.objectContaining({ postalCode: "28001" }),
+  });
+});
+
+it("saves another field beside a saved postcode of another province", async () => {
+  const model = filled();
+  model.details.postalCode = "08001";
+  const { el, api } = await mountOpen(model);
+  await type(el, "venueName", "New name");
+  await press(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
+    changes: { name: "New name" },
+    expected: expect.objectContaining({ postalCode: "08001" }),
+  });
+});
+
+it.each([
+  [
+    "a refused postcode stays refused",
+    {
+      postcode: "08001",
+      error: "This postcode is in another province.",
+      formError: "1 field is not valid.",
+      action: blocked,
+    },
+  ],
+  [
+    "a corrected postcode stays ready to save",
+    { postcode: "28002", error: "", formError: "", action: ready },
+  ],
+])(
+  "%s when another province arrives while the form is open",
+  async (_name, { postcode, error, formError, action }) => {
+    const { el, api } = await mountOpen();
+    await type(el, "postalCode", "08001");
+    await press(el, "[data-test=save]");
+    if (postcode !== "08001") await type(el, "postalCode", postcode);
+    const shown = async () => ({
+      error: q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=postalCode]")!.error,
+      formError: q<HTMLElementTagNameMap["wt-form-actions"]>(el, "form wt-form-actions")!.error,
+      action: await state(el),
+      province: q(el, "[data-test=locked-province]")?.textContent?.trim(),
+    });
+    const expected = { error, formError, action, province: "Madrid" };
+    expect(await shown()).toEqual(expected);
+
+    const moved = filled();
+    moved.details.province = "Barcelona";
+    api.getVenueDetails.mockResolvedValue(moved);
+    api.liveData.invalidate([{ type: "settings.business_day" }]);
+    await vi.waitFor(() => expect(api.getVenueDetails).toHaveBeenCalledTimes(2));
+    await settle(el);
+    expect(await shown()).toEqual(expected);
+    expect(api.patchVenueDetails).not.toHaveBeenCalled();
+
+    q(el, "[data-test=cancel]")!.click();
+    await settle(el);
+    expect(q(el, "[data-test=address]")?.textContent).toContain("Barcelona");
+  },
+);
+
 it("shows the server's postcode refusal beneath the field without disabling a retry", async () => {
   const { el, api } = await mountOpen();
   api.patchVenueDetails.mockRejectedValueOnce({
     code: "venue.detail_invalid",
     params: { field: "postalCode", reason: "postcode" },
   });
-  await type(el, "postalCode", "08001");
+  await type(el, "postalCode", "28002");
   await press(el, "[data-test=save]");
   expect(q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=postalCode]")!.error).toBe(
     t("venue_details.postcode_invalid"),

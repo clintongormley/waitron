@@ -23,8 +23,7 @@ import { offerProducts } from "./testing/zone-offers.js";
 import { counterFixtureOperator, deviceRequestCfg } from "./testing/session-device.js";
 import { eq, sql } from "drizzle-orm";
 import {
-  BUSINESS_DAY_SETTINGS,
-  readSettings,
+  dayCutoverChanges,
   withTransaction,
   installChangeFeed,
   subscribeToChanges,
@@ -61,10 +60,14 @@ beforeEach(async () => {
   );
 });
 const read = () => withTransaction(suite.db, (tx) => readVenueDetails(tx));
+const zoneLocked = {
+  code: "venue.detail_locked",
+  params: { field: "timeZone", reason: "geography_context" },
+};
 afterEach(() => vi.useRealTimers());
 
-describe("ordinary zone edit revision", () => {
-  it("leaves a padded saved zone alone until it is explicitly replaced", async () => {
+describe("the saved zone", () => {
+  it("leaves a padded saved zone alone and refuses to correct it", async () => {
     await suite.db.execute(
       sql`update settings set doc = json_set(doc, '$.timeZone', ' Europe/Madrid ') where module = 'business_day'`,
     );
@@ -83,25 +86,22 @@ describe("ordinary zone edit revision", () => {
           changes: { timeZone: "Atlantic/Canary" },
         }),
       ),
-    ).rejects.toMatchObject({ code: "venue.detail_changed", params: { field: "timeZone" } });
-    const corrected = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: retained.model.details,
-        changes: { timeZone: "Europe/Madrid" },
-      }),
-    );
-    expect(corrected.model.details.timeZone).toBe("Europe/Madrid");
+    ).rejects.toMatchObject(zoneLocked);
+    await expect(
+      withTransaction(suite.db, (tx) =>
+        writeVenueDetails(tx, {
+          expected: retained.model.details,
+          changes: { timeZone: "Europe/Madrid" },
+        }),
+      ),
+    ).rejects.toMatchObject(zoneLocked);
+    expect((await read()).details.timeZone).toBe(" Europe/Madrid ");
   });
-  it("uses an eligible committed zone edit for the next sale without restarting admission", async () => {
+  it("uses a committed zone for the next sale without restarting admission", async () => {
     const sell = await prepareSale();
-    const initial = await read();
-    const saved = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
-    );
-    expect(saved.model.businessDayClock.revision).toBe(2);
+    await seedBusinessDay(suite.db, { timeZone: "Atlantic/Canary" });
+    const saved = await read();
+    expect(saved.businessDayClock.revision).toBe(2);
     const result = await sell();
     expect(result).toMatchObject({ issuedAt: "2026-10-06T12:00:00.000Z", issuedOffsetMinutes: 60 });
     expect(suite.db.all(sql`select issued_offset_minutes from sales`)).toEqual([
@@ -110,14 +110,11 @@ describe("ordinary zone edit revision", () => {
     await expect(
       withTransaction(suite.db, (tx) =>
         writeVenueDetails(tx, {
-          expected: saved.model.details,
+          expected: saved.details,
           changes: { timeZone: "Europe/Madrid" },
         }),
       ),
-    ).rejects.toMatchObject({
-      code: "venue.detail_locked",
-      params: { field: "timeZone", reason: "sales" },
-    });
+    ).rejects.toMatchObject(zoneLocked);
   });
 
   it("propagates a formatter runtime fault without changing settings", async () => {
@@ -141,56 +138,12 @@ describe("ordinary zone edit revision", () => {
     expect((await read()).details.timeZone).toBe("Europe/Madrid");
     expect((await read()).businessDayClock.revision).toBe(1);
   });
-  it("advances the clock document revision once for a real zone change and not for a retry", async () => {
-    const initial = await read();
-    const saved = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
-    );
-    expect(saved.model.businessDayClock.revision).toBe(2);
-    const retry = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: " atlantic/canary " },
-      }),
-    );
-    expect(retry.changed).toBe(false);
-    expect(retry.model.businessDayClock.revision).toBe(2);
-    expect(suite.db.all(sql`select revision from settings where module = 'business_day'`)).toEqual([
-      { revision: 2 },
-    ]);
-  });
-  it("increments an existing revision and rolls both zone and revision back on refusal", async () => {
-    await suite.db.execute(sql`update settings set revision = 8 where module = 'business_day'`);
-    const initial = await read();
-    await expect(
-      withTransaction(suite.db, async (tx) => {
-        const saved = await writeVenueDetails(tx, {
-          expected: initial.details,
-          changes: { timeZone: "Atlantic/Canary" },
-        });
-        expect(saved.model.businessDayClock.revision).toBe(9);
-        throw new Error("abort zone edit");
-      }),
-    ).rejects.toThrow("abort zone edit");
-    expect((await read()).businessDayClock.revision).toBe(8);
-    expect((await read()).details.timeZone).toBe("Europe/Madrid");
-    const saved = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
-    );
-    expect(saved.model.businessDayClock.revision).toBe(9);
-  });
   it("leaves the clock document revision unchanged for an equivalent alias and an unrelated edit", async () => {
     const initial = await read();
     const saved = await withTransaction(suite.db, (tx) =>
       writeVenueDetails(tx, {
         expected: initial.details,
-        changes: { timeZone: "Europe/Madrid", name: "Updated label" },
+        changes: { timeZone: " europe/madrid ", name: "Updated label" },
       }),
     );
     expect(saved.model.businessDayClock.revision).toBe(1);
@@ -200,7 +153,6 @@ describe("ordinary zone edit revision", () => {
   });
   it("publishes a changed venue only after its zone and revision commit", async () => {
     await installChangeFeed(suite.db, CORE_CHANGE_SOURCES);
-    const initial = await read();
     const published: unknown[] = [];
     const unsubscribe = subscribeToChanges((event) =>
       published.push({
@@ -213,10 +165,7 @@ describe("ordinary zone edit revision", () => {
     );
     try {
       await withTransaction(suite.db, async (tx) => {
-        await writeVenueDetails(tx, {
-          expected: initial.details,
-          changes: { timeZone: "Atlantic/Canary" },
-        });
+        await seedBusinessDay(tx, { timeZone: "Atlantic/Canary" });
         expect(published).toEqual([]);
       });
       expect(published.length).toBeGreaterThan(0);
@@ -303,7 +252,7 @@ describe("venue detail edits", () => {
     ).toEqual([{ name: "New trading name", updated_by: person!.id, revision: 3 }]);
   });
 
-  it("reads the deployed address, issuer and history independently", async () => {
+  it("reads the deployed address and issuer independently", async () => {
     const model = await read();
     expect(model.details).toEqual({
       name: "Main room",
@@ -320,13 +269,11 @@ describe("venue detail edits", () => {
       legalName: "Deli Test SL",
       taxId: expect.any(String),
     });
-    expect([model.hasSales, model.hasOrderHistory]).toEqual([false, false]);
     expect(model.policy.name).toEqual({
       decision: "allow_with_warning",
       reasons: ["current_details_only"],
     });
     expect(model.policy.province).toEqual({ decision: "refuse", reasons: ["geography_context"] });
-    expect(model.provinces).toContainEqual({ code: "28", name: "Madrid" });
   });
   it("normalizes an edit and serves an equivalent retry even with a stale expected name", async () => {
     const initial = await read();
@@ -437,14 +384,12 @@ describe("venue detail edits", () => {
     [{ name: "a".repeat(201) }, "name", "length"],
     [{ addressLine1: null }, "addressLine1", "required"],
     [{ unexpected: "not echoed" }, "changes", "unknown_field"],
-    [{ timeZone: "not/a-zone" }, "timeZone", "time_zone"],
-    [{ timeZone: "+02:00" }, "timeZone", "time_zone"],
-    [{ timeZone: "-0500" }, "timeZone", "time_zone"],
     [{ dayCutover: "04:00garbage" }, "dayCutover", "cutover"],
     [{ dayCutover: "25:00" }, "dayCutover", "cutover"],
     [{ dayCutover: "04:00:01" }, "dayCutover", "cutover"],
     [{ postalCode: "abc" }, "postalCode", "postcode"],
-    [{ postalCode: "08001" }, "postalCode", "postcode"],
+    [{ postalCode: "08001" }, "postalCode", "postcode_province"],
+    [{ postalCode: "35001" }, "postalCode", "postcode_province"],
   ])("refuses malformed changes %j atomically", async (changes, field, reason) => {
     const initial = await read();
     await expect(
@@ -461,7 +406,7 @@ describe("venue detail edits", () => {
 
 describe("venue history locks", () => {
   it.each(["open", "placed", "settled", "abandoned"])(
-    "retains the clock after an %s order with no sale",
+    "retains the day start after an %s order with no sale",
     async (status) => {
       const id = randomUUID();
       await withTransaction(suite.db, (tx) => createOpenOrder(tx, venue.cfg, id, [], null));
@@ -472,27 +417,19 @@ describe("venue history locks", () => {
       else if (status !== "open")
         await suite.db.execute(sql`update working_orders set status = ${status} where id = ${id}`);
       const initial = await read();
-      expect([initial.hasSales, initial.hasOrderHistory]).toEqual([false, true]);
-      expect(initial.policy.timeZone).toEqual({ decision: "refuse", reasons: ["orders"] });
-      for (const changes of [{ timeZone: "Atlantic/Canary" }, { dayCutover: "04:00" }]) {
-        await expect(
-          withTransaction(suite.db, (tx) =>
-            writeVenueDetails(tx, {
-              expected: initial.details,
-              changes: { name: "Should roll back", ...changes },
-            }),
-          ),
-        ).rejects.toMatchObject({
-          code: Object.hasOwn(changes, "dayCutover")
-            ? "venue.business_day_invalid"
-            : "venue.detail_locked",
-          params: {
-            field: Object.keys(changes)[0],
-            reason: Object.hasOwn(changes, "dayCutover") ? "effective_date_required" : "orders",
-          },
-        });
-        expect((await read()).details).toEqual(initial.details);
-      }
+      expect(suite.db.all(sql`select id from sales`)).toEqual([]);
+      await expect(
+        withTransaction(suite.db, (tx) =>
+          writeVenueDetails(tx, {
+            expected: initial.details,
+            changes: { name: "Should roll back", dayCutover: "04:00" },
+          }),
+        ),
+      ).rejects.toMatchObject({
+        code: "venue.business_day_invalid",
+        params: { field: "dayCutover", reason: "effective_date_required" },
+      });
+      expect((await read()).details).toEqual(initial.details);
       const allowed = await withTransaction(suite.db, (tx) =>
         writeVenueDetails(tx, {
           expected: initial.details,
@@ -513,51 +450,78 @@ describe("venue history locks", () => {
       ).toBe(false);
     },
   );
-  it("allows changing the zone after a drawer close without sales or order history", async () => {
-    const { rows } = await suite.db.execute<{ id: string }>(
-      sql`select id from persons where display_name = 'The Manager' limit 1`,
-    );
-    await withTransaction(suite.db, (tx) =>
-      seedFinishedDrawer(tx, {
-        nodeId: venue.cfg.nodeId,
-        personId: rows[0]!.id,
-        recordedAt: "2026-10-01T12:00:00.000Z",
-      }),
-    );
-    const before = suite.db.all(sql`select * from drawer_entries order by sequence`);
+  it.each<[string, () => Promise<unknown>]>([
+    ["no history", async () => {}],
+    [
+      "an open order",
+      () =>
+        withTransaction(suite.db, (tx) => createOpenOrder(tx, venue.cfg, randomUUID(), [], null)),
+    ],
+    [
+      "a drawer close",
+      async () => {
+        const { rows } = await suite.db.execute<{ id: string }>(
+          sql`select id from persons where display_name = 'The Manager' limit 1`,
+        );
+        await withTransaction(suite.db, (tx) =>
+          seedFinishedDrawer(tx, {
+            nodeId: venue.cfg.nodeId,
+            personId: rows[0]!.id,
+            recordedAt: "2026-10-01T12:00:00.000Z",
+          }),
+        );
+      },
+    ],
+    ["a sale", async () => (await prepareSale())()],
+    [
+      "a dated day start",
+      () =>
+        suite.db
+          .insert(dayCutoverChanges)
+          .values({ effectiveBusinessDay: "2026-10-01", dayCutover: "07:00:00" }),
+    ],
+  ])("refuses every time-zone change with %s, saving nothing", async (_history, prepare) => {
+    await prepare();
     const initial = await read();
-    expect([initial.hasSales, initial.hasOrderHistory]).toEqual([false, false]);
     expect(initial.policy.timeZone).toEqual({
-      decision: "allow_with_warning",
-      reasons: ["clock_effects"],
+      decision: "refuse",
+      reasons: ["geography_context"],
     });
-    const saved = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
-    );
-    expect(saved).toMatchObject({
-      changed: true,
-      model: { details: { timeZone: "Atlantic/Canary" } },
-    });
-    expect(suite.db.all(sql`select * from drawer_entries order by sequence`)).toEqual(before);
+    const before = suite.db.all(sql`select * from settings order by module`);
+    for (const timeZone of [
+      "Atlantic/Canary",
+      "Europe/London",
+      "Etc/GMT+2",
+      "not/a-zone",
+      "+02:00",
+      "-0500",
+      "",
+      " ",
+    ])
+      await expect(
+        withTransaction(suite.db, (tx) =>
+          writeVenueDetails(tx, {
+            expected: initial.details,
+            changes: { name: "Must not save", timeZone },
+          }),
+        ),
+      ).rejects.toMatchObject(zoneLocked);
+    expect(suite.db.all(sql`select * from settings order by module`)).toEqual(before);
   });
-  it("locks province and clock after a real locally recorded sale", async () => {
+  it("refuses a province or day-start change after a real sale and still saves a name", async () => {
     await (
       await prepareSale()
     )();
     const initial = await read();
-    expect(initial.hasSales).toBe(true);
+    expect(suite.db.all(sql`select id from sales`)).toHaveLength(1);
     for (const [field, value] of [
-      ["timeZone", "Atlantic/Canary"],
       ["dayCutover", "04:00"],
       ["province", "Barcelona"],
     ] as const) {
       expect(initial.policy[field]).toEqual(
         field === "dayCutover"
           ? { decision: "allow_with_warning", reasons: ["clock_effects"] }
-          : { decision: "refuse", reasons: ["sales"] },
+          : { decision: "refuse", reasons: ["geography_context"] },
       );
       await expect(
         withTransaction(suite.db, (tx) =>
@@ -568,7 +532,10 @@ describe("venue history locks", () => {
         ),
       ).rejects.toMatchObject({
         code: field === "dayCutover" ? "venue.business_day_invalid" : "venue.detail_locked",
-        params: { field, reason: field === "dayCutover" ? "effective_date_required" : "sales" },
+        params: {
+          field,
+          reason: field === "dayCutover" ? "effective_date_required" : "geography_context",
+        },
       });
       expect((await read()).details).toEqual(initial.details);
     }
@@ -579,31 +546,6 @@ describe("venue history locks", () => {
       }),
     );
     expect(saved.model.details.name).toBe("Current display");
-  });
-  it("permits a time-zone override before operational history without saving the venue document", async () => {
-    const initial = await read();
-    const document = suite.db.all(sql`select * from settings where module = 'venue'`);
-    const activity = suite.db.all(
-      sql`select * from activity_log where kind = 'settings.saved' and subject_id = 'venue'`,
-    );
-    const saved = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
-    );
-    expect(saved.model.details.timeZone).toBe("Atlantic/Canary");
-    expect(saved.model.details.dayCutover).toBe("05:00");
-    expect(suite.db.all(sql`select * from settings where module = 'venue'`)).toEqual(document);
-    expect(
-      suite.db.all(
-        sql`select * from activity_log where kind = 'settings.saved' and subject_id = 'venue'`,
-      ),
-    ).toEqual(activity);
-    const { rows } = await suite.db.execute(
-      sql`select day_cutover from day_cutover_changes where effective_business_day = '2000-01-01'`,
-    );
-    expect(rows).toEqual([{ day_cutover: "05:00:00" }]);
   });
 });
 
@@ -657,19 +599,27 @@ describe("crafted detail bodies and legacy values", () => {
       params: { field: "city", reason: "required" },
     });
   });
-  it("refuses a cross-context province before sales but accepts a postcode correction in Madrid", async () => {
+  it("refuses every province change, even from a stale form, but accepts a postcode correction in Madrid", async () => {
     const initial = await read();
-    await expect(
-      withTransaction(suite.db, (tx) =>
-        writeVenueDetails(tx, {
-          expected: initial.details,
-          changes: { province: "Barcelona", name: "Not committed" },
-        }),
-      ),
-    ).rejects.toMatchObject({
-      code: "venue.detail_locked",
-      params: { field: "province", reason: "geography_context" },
-    });
+    for (const [province, shown] of [
+      ["Barcelona", "Madrid"],
+      ["Not a province", "Madrid"],
+      ["", "Madrid"],
+      [null, "Madrid"],
+      ["Barcelona", "Sevilla"],
+    ] as const)
+      await expect(
+        withTransaction(suite.db, (tx) =>
+          writeVenueDetails(tx, {
+            expected: { ...initial.details, province: shown },
+            changes: { province, name: "Not committed" },
+          }),
+        ),
+        `${province} from ${shown}`,
+      ).rejects.toMatchObject({
+        code: "venue.detail_locked",
+        params: { field: "province", reason: "geography_context" },
+      });
     expect((await read()).details).toEqual(initial.details);
     const saved = await withTransaction(suite.db, (tx) =>
       writeVenueDetails(tx, {
@@ -744,7 +694,6 @@ describe("unavailable country and own expected values", () => {
   it("offers no geography edit when the stored country has no installed pack", async () => {
     await suite.db.execute(sql`update taxpayer set country = 'ZZ' where id = 1`);
     const initial = await read();
-    expect(initial.provinces).toEqual([]);
     for (const field of ["city", "postalCode"] as const) {
       expect(initial.policy[field]).toEqual({ decision: "refuse", reasons: ["geography_context"] });
       await expect(
@@ -863,10 +812,7 @@ describe("venue details preserve committed history", () => {
           changes: { name: "Refused together", timeZone: "Atlantic/Canary" },
         }),
       ),
-    ).rejects.toMatchObject({
-      code: "venue.detail_locked",
-      params: { field: "timeZone", reason: "sales" },
-    });
+    ).rejects.toMatchObject(zoneLocked);
     expect(suite.db.all(sql`select * from settings order by module`)).toEqual(venueDoc);
     expect(retained()).toEqual(history);
     const saved = await withTransaction(suite.db, (tx) =>
@@ -895,16 +841,7 @@ describe("venue details preserve committed history", () => {
     try {
       await expect(sell()).rejects.toThrow("sale rollback probe");
       expect(retained()).toEqual(before);
-      const initial = await read();
-      expect([initial.hasSales, initial.hasOrderHistory]).toEqual([false, false]);
-      const saved = await withTransaction(suite.db, (tx) =>
-        writeVenueDetails(tx, {
-          expected: initial.details,
-          changes: { timeZone: "Atlantic/Canary" },
-        }),
-      );
-      expect(saved.changed).toBe(true);
-      expect(saved.model.details.timeZone).toBe("Atlantic/Canary");
+      expect(suite.db.all(sql`select id from sales`)).toEqual([]);
     } finally {
       await suite.db.execute(sql`drop trigger detail_sale_rollback`);
     }
@@ -970,27 +907,27 @@ describe("venue details preserve committed history", () => {
       timeZone: "US/Eastern",
     });
   });
-  it("queues a clock edit after a real sale and refuses it using the committed sale history", async () => {
+  it("refuses a province edit queued behind a real sale and keeps the sale", async () => {
     const sell = await prepareSale();
     const initial = await read();
     const sale = sell();
     const edit = withTransaction(suite.db, (tx) =>
       writeVenueDetails(tx, {
         expected: initial.details,
-        changes: { name: "Refused together", timeZone: "Atlantic/Canary" },
+        changes: { name: "Refused together", province: "Barcelona" },
       }),
     );
     // Attach the rejection observer before waiting for the first queued write.
     const refused = expect(edit).rejects.toMatchObject({
       code: "venue.detail_locked",
-      params: { field: "timeZone", reason: "sales" },
+      params: { field: "province", reason: "geography_context" },
     });
     await sale;
     await refused;
     expect((await read()).details).toEqual(initial.details);
     expect(suite.db.all(sql`select id from sales`)).toHaveLength(1);
   });
-  it("commits a queued clock edit before the following real sale reads current venue details", async () => {
+  it("commits a queued zone before the following real sale reads current venue details", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-06T12:00:00Z"));
     const clocksReadAtIssuance: unknown[] = [];
@@ -1019,18 +956,13 @@ describe("venue details preserve committed history", () => {
     });
     const initial = await read();
     const edit = withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
+      seedBusinessDay(tx, { timeZone: "Atlantic/Canary" }),
     );
     const sale = sell();
-    const saved = await edit;
-    expect(saved.changed).toBe(true);
+    await edit;
     await sale;
     const current = await read();
     expect(current.details).toEqual({ ...initial.details, timeZone: "Atlantic/Canary" });
-    expect(current.hasSales).toBe(true);
     expect(clocksReadAtIssuance.length).toBeGreaterThan(0);
     for (const clockRow of clocksReadAtIssuance)
       expect(clockRow).toEqual([{ time_zone: "Atlantic/Canary", day_cutover: "05:00:00" }]);
@@ -1038,9 +970,9 @@ describe("venue details preserve committed history", () => {
   });
 });
 
-describe("all retained sale rows lock venue clocks", () => {
+describe("province and day-start refusals beside retained sales", () => {
   it.each(["practice", "zero", "void", "correction", "other_node"] as const)(
-    "does not exclude %s history from the policy",
+    "refuses both and keeps %s history unchanged",
     async (kind) => {
       const saleId = randomUUID();
       const otherNode = kind === "other_node" ? await seedNode(suite.db) : randomUUID();
@@ -1076,12 +1008,9 @@ describe("all retained sale rows lock venue clocks", () => {
           correctionReason: "article_80",
         });
       const initial = await read();
-      expect(initial.hasSales).toBe(true);
-      expect(initial.hasOrderHistory).toBe(false);
-      expect(initial.policy.timeZone).toEqual({ decision: "refuse", reasons: ["sales"] });
       const stored = suite.db.all(sql`select * from sales order by invoice_number`);
+      expect(stored).toHaveLength(kind === "correction" ? 2 : 1);
       for (const [field, value] of [
-        ["timeZone", "Atlantic/Canary"],
         ["dayCutover", "04:30"],
         ["province", "Barcelona"],
       ] as const) {
@@ -1094,7 +1023,10 @@ describe("all retained sale rows lock venue clocks", () => {
           ),
         ).rejects.toMatchObject({
           code: field === "dayCutover" ? "venue.business_day_invalid" : "venue.detail_locked",
-          params: { field, reason: field === "dayCutover" ? "effective_date_required" : "sales" },
+          params: {
+            field,
+            reason: field === "dayCutover" ? "effective_date_required" : "geography_context",
+          },
         });
         expect((await read()).details).toEqual(initial.details);
         expect(suite.db.all(sql`select * from sales order by invoice_number`)).toEqual(stored);
@@ -1187,19 +1119,12 @@ describe("venue detail consumer reads", () => {
       open: [true, false, true, true],
       annotation: { reservedTime: "01:00" },
     });
-    const initial = await read();
-    await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
-    );
+    await seedBusinessDay(suite.db, { timeZone: "Atlantic/Canary" });
     expect(await readCurrent()).toEqual({
       open: [true, true, false, true],
       annotation: { reservedTime: "23:45" },
     });
     expect(retained()).toEqual(before);
-    expect((await read()).hasOrderHistory).toBe(false);
   });
 
   it("keeps operational reports and the drawer close after allowed corrections and a refused clock edit", async () => {
@@ -1314,10 +1239,7 @@ describe("venue detail consumer reads", () => {
           changes: { timeZone: "Atlantic/Canary", dayCutover: "06:00", name: "Must not save" },
         }),
       ),
-    ).rejects.toMatchObject({
-      code: "venue.detail_locked",
-      params: { field: "timeZone", reason: "sales" },
-    });
+    ).rejects.toMatchObject(zoneLocked);
     expect((await read()).details).toEqual(saved.model.details);
     expect(await reports()).toEqual(before);
     expect({
@@ -1352,29 +1274,24 @@ describe("complete editable field validation", () => {
       expect((await read()).details).toEqual(initial.details);
     }
   });
-  it.each([
-    "name",
-    "addressLine1",
-    "city",
-    "postalCode",
-    "province",
-    "timeZone",
-    "dayCutover",
-  ] as const)("refuses clearing required %s without saving a companion field", async (field) => {
-    const initial = await read();
-    await expect(
-      withTransaction(suite.db, (tx) =>
-        writeVenueDetails(tx, {
-          expected: initial.details,
-          changes: { addressLine2: "Must not save", [field]: " " },
-        }),
-      ),
-    ).rejects.toMatchObject({
-      code: "venue.detail_invalid",
-      params: { field, reason: "required" },
-    });
-    expect((await read()).details).toEqual(initial.details);
-  });
+  it.each(["name", "addressLine1", "city", "postalCode", "dayCutover"] as const)(
+    "refuses clearing required %s without saving a companion field",
+    async (field) => {
+      const initial = await read();
+      await expect(
+        withTransaction(suite.db, (tx) =>
+          writeVenueDetails(tx, {
+            expected: initial.details,
+            changes: { addressLine2: "Must not save", [field]: " " },
+          }),
+        ),
+      ).rejects.toMatchObject({
+        code: "venue.detail_invalid",
+        params: { field, reason: "required" },
+      });
+      expect((await read()).details).toEqual(initial.details);
+    },
+  );
   it.each(["name", "addressLine1", "addressLine2", "city"] as const)(
     "counts Unicode code points for %s, preserving interior spaces and case",
     async (field) => {
@@ -1412,8 +1329,8 @@ describe("complete editable field validation", () => {
       addressLine2: { decision: "allow", reasons: [] },
       city: { decision: "allow_with_warning", reasons: ["holiday_geography"] },
       postalCode: { decision: "allow_with_warning", reasons: ["current_details_only"] },
-      province: { decision: "refuse", reasons: ["sales"] },
-      timeZone: { decision: "refuse", reasons: ["sales"] },
+      province: { decision: "refuse", reasons: ["geography_context"] },
+      timeZone: { decision: "refuse", reasons: ["geography_context"] },
       dayCutover: { decision: "allow_with_warning", reasons: ["clock_effects"] },
     });
     const saved = await withTransaction(suite.db, (tx) =>
@@ -1466,7 +1383,7 @@ describe("complete editable field validation", () => {
 });
 
 describe("workforce facts after venue corrections", () => {
-  it("keeps midnight offset dates, the published roster and chain bytes through an eligible clock edit", async () => {
+  it("keeps midnight offset dates, the published roster and chain bytes through a zone change", async () => {
     const backend = new WorkforceBackend();
     const { rows } = await suite.db.execute<{ id: string }>(
       sql`select id from persons where display_name = 'The Manager' limit 1`,
@@ -1546,13 +1463,14 @@ describe("workforce facts after venue corrections", () => {
     const history = retained();
     expect(history.entries).toHaveLength(2);
     const initial = await read();
-    expect([initial.hasSales, initial.hasOrderHistory]).toEqual([false, false]);
+    expect(suite.db.all(sql`select id from sales`)).toEqual([]);
     await withTransaction(suite.db, (tx) =>
       writeVenueDetails(tx, {
         expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary", name: "Current venue label" },
+        changes: { name: "Current venue label" },
       }),
     );
+    await seedBusinessDay(suite.db, { timeZone: "Atlantic/Canary" });
     expect(await readCurrent()).toEqual(before);
     expect(retained()).toEqual(history);
     expect((await read()).details).toEqual({
@@ -1620,7 +1538,7 @@ describe("open kitchen work during venue corrections", () => {
       state: "queued",
     });
     const initial = await read();
-    expect([initial.hasSales, initial.hasOrderHistory]).toEqual([false, true]);
+    expect(suite.db.all(sql`select id from sales`)).toEqual([]);
     await expect(
       withTransaction(suite.db, (tx) =>
         writeVenueDetails(tx, {
@@ -1628,10 +1546,7 @@ describe("open kitchen work during venue corrections", () => {
           changes: { name: "Refused together", timeZone: "Atlantic/Canary" },
         }),
       ),
-    ).rejects.toMatchObject({
-      code: "venue.detail_locked",
-      params: { field: "timeZone", reason: "orders" },
-    });
+    ).rejects.toMatchObject(zoneLocked);
     expect((await read()).details).toEqual(initial.details);
     expect(retained()).toEqual(before);
     const saved = await withTransaction(suite.db, (tx) =>
@@ -1647,22 +1562,6 @@ describe("open kitchen work during venue corrections", () => {
     });
     expect(retained()).toEqual(before);
   });
-});
-
-it("refuses a named Etc zone outside the country pack", async () => {
-  const initial = await read();
-  await expect(
-    withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: " Etc/GMT+2 " },
-      }),
-    ),
-  ).rejects.toMatchObject({
-    code: "venue.detail_invalid",
-    params: { field: "timeZone", reason: "time_zone" },
-  });
-  expect((await read()).details).toEqual(initial.details);
 });
 
 it("reads a saved signed Etc zone in the reporting clock", async () => {
@@ -1806,19 +1705,4 @@ it("refuses a changed cutover beside a placed period and rolls back other detail
     },
   });
   expect((await read()).details).toEqual(initial.details);
-});
-
-it("a zone change raises the business-day document revision", async () => {
-  const initial = await read();
-  const saved = await withTransaction(suite.db, (tx) =>
-    writeVenueDetails(tx, {
-      expected: initial.details,
-      changes: { timeZone: "Atlantic/Canary" },
-    }),
-  );
-  expect(saved.model.businessDayClock.revision).toBe(2);
-  expect(await readSettings(suite.db, BUSINESS_DAY_SETTINGS)).toEqual({
-    doc: { timeZone: "Atlantic/Canary" },
-    revision: 2,
-  });
 });

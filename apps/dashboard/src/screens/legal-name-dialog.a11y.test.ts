@@ -36,7 +36,6 @@ it.each(cases)(
     const api = {
       liveData: new LiveData(),
       getVenueDetails: vi.fn(async () => venueDetailsFixture()),
-      getVenueClockPreview: vi.fn(),
       patchVenueDetails: vi.fn(),
       renameTaxpayer: vi.fn().mockRejectedValue(refusals[state]),
     } as unknown as DashboardApi;

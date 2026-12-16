@@ -110,8 +110,6 @@ function command(
     request.city,
     "--province",
     request.province,
-    "--time-zone",
-    request.timeZone,
     "--day-cutover",
     request.dayCutover,
     "--series-code",

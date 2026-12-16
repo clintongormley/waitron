@@ -268,8 +268,7 @@
           "ZoneRepairView",
           "VenueDetailsModel",
           "VenueDetailWrite",
-          "VenueClockView",
-          "VenueClockPreview",
+          "BackupDeadlines",
           "BusinessDayClockModel",
           "BusinessDayStartInput",
           "BusinessDayStartPreview",
@@ -347,7 +346,6 @@
           "getVenueTheme",
           "getThemeLogoPrint",
           "imageLibraryRequest",
-          "getVenueClockPreview",
           "previewBusinessDayStart",
           "taxOfficeMonthFileUrl",
           "approveBoxJoin"

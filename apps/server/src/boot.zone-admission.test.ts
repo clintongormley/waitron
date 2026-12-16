@@ -273,8 +273,11 @@ describe("startup zone admission", () => {
       .where(eq(incidents.code, "venue.time_zone_repaired"));
     expect(repaired).toHaveLength(1);
     expect(repaired[0]!.acknowledgedBy).toBe(manager);
+    expect(repaired[0]!.params).toMatchObject({ nodeId: NODE });
     const fault = new AppError("venue.time_zone_conversion_failed", { reason: "invalid_instant" });
-    vi.mocked(validateRetainedZoneClock).mockRejectedValueOnce(fault);
+    vi.mocked(validateRetainedZoneClock).mockImplementationOnce(() => {
+      throw fault;
+    });
     await expect(boot()).rejects.toBe(fault);
     noDuties();
     expect(
@@ -375,7 +378,7 @@ describe("startup zone admission", () => {
       const context = await request(PATH);
       expect(context.status).toBe(200);
       const view = await context.json();
-      expect(view).toMatchObject({ eligible: true, nodeId: NODE });
+      expect(view).toMatchObject({ eligible: true, suggestion: "Europe/Madrid" });
       expect(readVenueDetails).not.toHaveBeenCalled();
       noDuties();
       const startPage = await fetch(`${url}/`, { headers: { accept: "text/html" } });
@@ -582,7 +585,11 @@ describe("startup zone admission", () => {
     const status = await request(PATH);
     expect(status.status).toBe(200);
     const view = await status.json();
-    expect(view).toMatchObject({ eligible: true, category: "invalid", nodeId: NODE });
+    expect(view).toMatchObject({
+      eligible: true,
+      category: "invalid",
+      suggestion: "Europe/Madrid",
+    });
     noDuties();
     expect(readVenueDetails).not.toHaveBeenCalled();
   });
@@ -630,7 +637,9 @@ describe("startup zone admission", () => {
     const fault = new AppError("venue.time_zone_conversion_failed", {
       reason: "unreadable_offset",
     });
-    vi.mocked(validateRetainedZoneClock).mockRejectedValueOnce(fault);
+    vi.mocked(validateRetainedZoneClock).mockImplementationOnce(() => {
+      throw fault;
+    });
     await expect(boot()).rejects.toBe(fault);
     noDuties(0);
     expect(listener.current).toBeUndefined();

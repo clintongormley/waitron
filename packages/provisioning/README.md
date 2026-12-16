@@ -45,7 +45,7 @@ usage: waitron-provision <command> [options]
            [--taxpayer-domicile <address>]
            [--venue-name <name>] [--territory <t>] [--locale <l>]
            [--address-line1 <text>] [--address-line2 <text>]
-           [--postal-code <code>] [--city <name>] [--province <name>] [--time-zone <tz>]
+           [--postal-code <code>] [--city <name>] [--province <name>]
            [--day-cutover <HH:MM>] [--series-code <code>] [--full-series-code <code>]
            [--corrective-series-code <code>] [--full-corrective-series-code <code>]
            [--admin-name <name>] [--admin-email <email>]
@@ -55,6 +55,9 @@ usage: waitron-provision <command> [options]
 
 Most venue options are prompted for when omitted. `--full-series-code` defaults to `F` and
 `--full-corrective-series-code` to `FR`, both without a prompt.
+The venue's time zone follows `--country` and `--province`. For a Spanish venue, a province that does
+not exist, one outside `--territory`, or a postcode that is malformed or belongs to another province,
+is refused.
 `--admin-first-names` and `--admin-last-names` are read from flags but never prompted for, so a
 script that already drives `venue` non-interactively is not stopped by those questions.
 

@@ -365,7 +365,7 @@ it("keeps a stale draft visible and reopens on the settings saved elsewhere", as
   find(el, "[data-test=save]").click();
   await expect
     .poll(() => find<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions").error)
-    .toContain("changed in another session");
+    .toBe("This value changed in another session.");
   expect(find(el, "[data-test=language-effects]").textContent).toContain("Catalan");
   await expect
     .poll(() => find(el, "[data-test=customer-languages]").textContent)

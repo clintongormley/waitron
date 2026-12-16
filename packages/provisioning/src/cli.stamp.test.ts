@@ -57,8 +57,6 @@ const VENUE_ARGS = [
   "Madrid",
   "--province",
   "Madrid",
-  "--time-zone",
-  "Europe/Madrid",
   "--day-cutover",
   "06:00",
   "--series-code",

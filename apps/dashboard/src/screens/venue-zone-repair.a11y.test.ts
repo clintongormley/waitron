@@ -21,25 +21,18 @@ for (const locale of ["en-GB", "es-ES"] as const)
         setLocale(locale);
         chooseTheme(theme);
         let saved = false;
+        let previewed = false;
+        let refused = false;
         const status = {
-          nodeId: "node",
-          legalName: "Deli Test SL",
-          country: "ES",
-          province: "08",
           category: "invalid",
           eligible: true,
           clockRevision: 4,
-          choices: ["Europe/Madrid", "Atlantic/Canary"],
           suggestion: "Europe/Madrid",
           admission: { state: "invalid" },
-          clock: { dayCutover: "06:00", cutoverChanges: [] },
         };
         const preview = {
-          at: "2026-10-14T23:30:00.000Z",
-          timeZone: "Europe/Madrid",
           civilDate: "2026-10-15",
           timeOfDay: "01:30:00",
-          offsetMinutes: 120,
           businessDay: "2026-10-14",
           dayCutover: "06:00",
         };
@@ -65,11 +58,15 @@ for (const locale of ["en-GB", "es-ES"] as const)
           }),
           getGoogleConfig: vi.fn().mockResolvedValue({ configured: false }),
           getLegalAbout: vi.fn().mockResolvedValue({ release: null, build: "test" }),
-          getVenueZoneRepair: vi.fn(async (zone?: string) => {
+          getVenueZoneRepair: vi.fn(async () => {
             if (saved) throw { code: "connection.failed" };
-            return zone ? { ...status, preview } : status;
+            return { ...status, ...(previewed ? { preview } : {}) };
           }),
           confirmVenueZone: vi.fn(async () => {
+            if (!refused) {
+              refused = true;
+              throw { code: "venue.time_zone_conversion_failed", status: 409 };
+            }
             saved = true;
             return { repaired: true, clockRevision: 5, admission: "restart_required" };
           }),
@@ -86,7 +83,9 @@ for (const locale of ["en-GB", "es-ES"] as const)
         const editor = app.shadowRoot!.querySelector<VenueZoneRepair>(
           "dashboard-venue-zone-repair",
         )!;
-        await expect.poll(() => editor.shadowRoot!.querySelector("[name=timeZone]")).not.toBeNull();
+        await expect
+          .poll(() => editor.shadowRoot!.querySelector("[data-first-read-retry]"))
+          .not.toBeNull();
         const snapshot = async (state: string) => {
           await editor.updateComplete;
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
@@ -97,35 +96,26 @@ for (const locale of ["en-GB", "es-ES"] as const)
           });
         };
         if (width === 1280) expect(editor.getBoundingClientRect().width).toBeLessThanOrEqual(600);
-        await snapshot("initial");
-        editor.shadowRoot!.querySelector("[name=timeZone]")!.dispatchEvent(
-          new CustomEvent("wt-change", {
-            detail: { value: "Europe/Madrid" },
-            bubbles: true,
-            composed: true,
-          }),
+        await snapshot("preview-failed");
+        previewed = true;
+        await userEvent.click(
+          editor.shadowRoot!.querySelector<WtButton>("[data-first-read-retry]")!,
         );
         await expect
-          .poll(() => editor.shadowRoot!.querySelector("[data-test=preview]"))
+          .poll(() => editor.shadowRoot!.querySelector("[data-test=confirm]"))
           .not.toBeNull();
-        await userEvent.click(editor.shadowRoot!.querySelector<WtButton>("[data-test=save]")!);
-        await expect
-          .poll(() => editor.shadowRoot!.querySelector("[data-test=confirmation-error]"))
-          .not.toBeNull();
-        await snapshot("error");
-        editor
-          .shadowRoot!.querySelector("[name=confirmed]")!
-          .shadowRoot!.querySelector<HTMLInputElement>("input")!
-          .focus();
-        await userEvent.keyboard(" ");
-        await editor.updateComplete;
         await snapshot("preview");
-        await userEvent.click(editor.shadowRoot!.querySelector<WtButton>("[data-test=save]")!);
+        await userEvent.click(editor.shadowRoot!.querySelector<WtButton>("[data-test=confirm]")!);
+        await expect
+          .poll(() => editor.shadowRoot!.querySelector("wt-form-actions")!.error)
+          .not.toBe("");
+        await snapshot("refused");
+        await userEvent.click(editor.shadowRoot!.querySelector<WtButton>("[data-test=confirm]")!);
         await expect
           .poll(() => editor.shadowRoot!.querySelector("[data-test=load-error]"))
           .not.toBeNull();
         await snapshot("restart-load-failure");
-        expect(api.confirmVenueZone).toHaveBeenCalledTimes(1);
+        expect(api.confirmVenueZone).toHaveBeenCalledTimes(2);
         expect(api.passkeyAuthOptions).not.toHaveBeenCalled();
       });
     }

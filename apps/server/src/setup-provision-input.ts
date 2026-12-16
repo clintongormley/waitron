@@ -1,7 +1,8 @@
 import { ALL_MODULES } from "@waitron/composition";
 import {
   findAdministrativeArea,
-  findAdministrativeAreaByPostalCode,
+  postalCodeFitsArea,
+  resolveAreaTimeZone,
   resolveFiscalJurisdiction,
   receiptLanguageRules,
   resolveCountryDemoIdentity,
@@ -115,21 +116,13 @@ export function parseVenue(
 
   const taxId = country.taxIdentifier?.validate(taxIdInput);
   if (taxId?.valid === false) invalidRequest("taxId");
-  const postalCode = country.postalCode?.validate(postalCodeInput);
-  if (postalCode?.valid === false) invalidRequest("postalCode");
+  const postalCodeCheck = country.postalCode?.validate(postalCodeInput);
+  if (postalCodeCheck?.valid === false) invalidRequest("postalCode");
+  const postalCode = postalCodeCheck?.normalized ?? postalCodeInput;
 
   const area = findAdministrativeArea(country, provinceInput);
-  if (country.administrativeAreas.length > 0 && area === undefined) {
+  if (!postalCodeFitsArea(country, postalCode, area)) {
     invalidRequest("province");
-  }
-  if (country.administrativeAreas.length > 0) {
-    const postalArea =
-      postalCode?.valid === true
-        ? findAdministrativeAreaByPostalCode(country, postalCode.normalized)
-        : undefined;
-    if (postalArea === undefined || postalArea.code !== area?.code) {
-      invalidRequest("province");
-    }
   }
 
   const jurisdiction = resolveFiscalJurisdiction(country, area?.code);
@@ -137,9 +130,8 @@ export function parseVenue(
     invalidRequest("fiscalTerritory");
   }
   if (fiscalTerritoryInput !== jurisdiction.id) invalidRequest("fiscalTerritory");
-  if (timeZoneInput !== (area?.timeZone ?? country.defaultTimeZone)) {
-    invalidRequest("timeZone");
-  }
+  const timeZone = resolveAreaTimeZone(country, area);
+  if (timeZoneInput !== timeZone) invalidRequest("timeZone");
   // One receipt language, among the pack's, and the region's own where it fixes one.
   const receipt = receiptLanguageRules(country, area?.code);
   const [receiptLanguage] = invoiceLocales;
@@ -169,10 +161,10 @@ export function parseVenue(
     ...(staffLanguage === undefined ? {} : { staffLanguage }),
     addressLine1: asString(v.addressLine1, "addressLine1"),
     addressLine2: asNullableString(v.addressLine2, "addressLine2"),
-    postalCode: postalCode?.valid === true ? postalCode.normalized : postalCodeInput,
+    postalCode,
     city: asString(v.city, "city"),
     province,
-    timeZone: area?.timeZone ?? country.defaultTimeZone,
+    timeZone,
     dayCutover: asString(v.dayCutover, "dayCutover"),
     seriesCode: asString(v.seriesCode, "seriesCode"),
     fullSeriesCode: asString(v.fullSeriesCode, "fullSeriesCode"),

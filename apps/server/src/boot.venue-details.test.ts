@@ -10,7 +10,9 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { withTransaction } from "@waitron/db";
+import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
+import { withTransaction, type Database } from "@waitron/db";
+import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { hashPassword, hashPin, startManagementSession } from "@waitron/identity";
@@ -23,7 +25,7 @@ import { freePorts } from "./testing/free-ports.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { adoptRetainedListeners } from "./testing/retained-http-adoption.mjs";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
-import type { VenueDetailsModel } from "./venue-detail-types.js";
+import type { BusinessDayStartPreview, VenueDetailsModel } from "./venue-detail-types.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -148,6 +150,7 @@ async function startEmailBox(path: EmailPath, invitees: number) {
   await adoption.bound;
   let scratch: string | undefined;
   let server: StartedServer | undefined;
+  let database!: Database;
   const close = async () => {
     if (server !== undefined) await server.close();
     await smtp.close();
@@ -181,8 +184,13 @@ async function startEmailBox(path: EmailPath, invitees: number) {
         inviteeIds.push(person!.id);
       }
     }
-    const database = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
-    server = await startServer({ ...box.env, WAITRON_VENUE_DIR: dirname(database) }, box.env);
+    const { file } = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!;
+    server = await startServer({ ...box.env, WAITRON_VENUE_DIR: dirname(file) }, box.env, {
+      cardPool: ({ db }) => {
+        database = db;
+        return { get: async () => new FakePaymentProvider(db), evict() {} };
+      },
+    });
     await expect
       .poll(async () => (await fetch(`http://127.0.0.1:${httpPort()}/health`)).status)
       .toBe(200);
@@ -226,7 +234,7 @@ async function startEmailBox(path: EmailPath, invitees: number) {
     await expect.poll(() => smtp.messages.length).toBe(index + 1);
     return smtp.messages[index]!.replace(/=\n/g, "");
   };
-  return { request, send, close };
+  return { database, request, send, close };
 }
 
 describe("a running venue's account email clock", () => {
@@ -235,37 +243,34 @@ describe("a running venue's account email clock", () => {
     async (path) => {
       // No fake timers: under them each missed poll moves this pinned Date on by its interval.
       vi.setSystemTime(new Date("2026-10-06T12:00:00.000Z"));
-      const { request, send, close } = await startEmailBox(path, 3);
+      const { database, request, send, close } = await startEmailBox(path, 3);
       try {
         const model = (await (
           await request("/management-api/venue-details")
         ).json()) as VenueDetailsModel;
-        expect(model.hasSales || model.hasOrderHistory).toBe(false);
-        const previewPath =
-          "/management-api/venue-details/clock-preview?timeZone=Atlantic%2FCanary&dayCutover=05%3A00";
-        let retainedDeadline: string | null = null;
-        await expect
-          .poll(async () => {
-            const response = await request(previewPath);
-            expect(response.status).toBe(200);
-            const preview = await response.json();
-            retainedDeadline = preview.backupDeadlines.archive;
-            expect(retainedDeadline).toBe("2026-10-07T12:00:00.000Z");
-            expect(preview.backupDeadlines.cloud).toBeNull();
-            return true;
-          })
-          .toBe(true);
+        const deadlines = { archive: "2026-10-07T12:00:00.000Z", cloud: null };
+        const readDeadlines = async ({ businessDayClock }: VenueDetailsModel) => {
+          const query = new URLSearchParams({
+            dayCutover: "06:00",
+            expectedClockRevision: String(businessDayClock.revision),
+          });
+          const response = await request(
+            `/management-api/venue-details/business-day-start/preview?${query}`,
+          );
+          const body = await response.json();
+          expect(response.status, JSON.stringify(body)).toBe(200);
+          return (body as BusinessDayStartPreview).backupDeadlines;
+        };
+        await expect.poll(() => readDeadlines(model)).toEqual(deadlines);
         const minute = { invitation: "00", password_reset: "10", profile: "30" }[path];
         const oldTime = `14:${minute} CEST`;
         const newTime = `13:${minute} WEST`;
         const before = await send(0);
         expect(before).toContain(oldTime);
         expect(before).not.toContain(newTime);
-        const saved = await request("/management-api/venue-details", "PATCH", {
-          expected: model.details,
-          changes: { timeZone: "Atlantic/Canary" },
-        });
-        expect(saved.status).toBe(200);
+        await withTransaction(database, (tx) =>
+          seedBusinessDay(tx, { timeZone: "Atlantic/Canary" }),
+        );
         const updatedModel = {
           ...model,
           details: { ...model.details, timeZone: "Atlantic/Canary" },
@@ -275,17 +280,12 @@ describe("a running venue's account email clock", () => {
             clock: { ...model.businessDayClock.clock, timeZone: "Atlantic/Canary" },
           },
         };
-        expect(await saved.json()).toEqual({
-          changed: true,
-          model: updatedModel,
-        });
-        const clockPreview = await request(previewPath);
-        expect(clockPreview.status).toBe(200);
-        expect((await clockPreview.json()).backupDeadlines.archive).toBe(retainedDeadline);
+        expect(await (await request("/management-api/venue-details")).json()).toEqual(updatedModel);
+        expect(await readDeadlines(updatedModel)).toEqual(deadlines);
         const after = await send(1);
         expect(after).toContain(newTime);
         expect(after).not.toContain(oldTime);
-        for (const changes of [{ timeZone: "Atlantic/Canary" }, { timeZone: "not/a-zone" }]) {
+        for (const changes of [{ timeZone: "Atlantic/Canary" }, { timeZone: "Europe/Madrid" }]) {
           const response = await request("/management-api/venue-details", "PATCH", {
             expected: { ...model.details, timeZone: "Atlantic/Canary" },
             changes,
@@ -297,11 +297,11 @@ describe("a running venue's account email clock", () => {
               model: updatedModel,
             });
           } else {
-            expect(response.status).toBe(400);
+            expect(response.status).toBe(409);
             expect(await response.json()).toEqual({
               error: {
-                code: "venue.detail_invalid",
-                params: { field: "timeZone", reason: "time_zone" },
+                code: "venue.detail_locked",
+                params: { field: "timeZone", reason: "geography_context" },
               },
             });
           }

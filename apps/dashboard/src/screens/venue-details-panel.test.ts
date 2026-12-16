@@ -37,51 +37,6 @@ function rig(model = venueDetailsFixture()) {
   const api = {
     liveData,
     getVenueDetails: vi.fn(async () => structuredClone(current)),
-    getVenueClockPreview: vi.fn(async (clock: { timeZone: string; dayCutover: string }) => ({
-      at: "2026-10-06T04:30:00.000Z",
-      current: {
-        timeZone: "Europe/Madrid",
-        dayCutover: "06:00",
-        civilDate: "2026-10-06",
-        timeOfDay: "06:30",
-        businessDay: "2026-10-06",
-        transitions: [
-          {
-            at: "2026-10-25T01:00:00.000Z",
-            civilDate: "2026-10-25",
-            boundaryAt: "2026-10-25T05:00:00.000Z",
-            boundaryTime: "06:00",
-          },
-          {
-            at: "2027-03-28T01:00:00.000Z",
-            civilDate: "2027-03-28",
-            boundaryAt: "2027-03-28T04:00:00.000Z",
-            boundaryTime: "06:00",
-          },
-        ],
-      },
-      proposed: {
-        ...clock,
-        civilDate: "2026-10-06",
-        timeOfDay: "05:30",
-        businessDay: "2026-10-05",
-        transitions: [
-          {
-            at: "2026-10-25T01:00:00.000Z",
-            civilDate: "2026-10-25",
-            boundaryAt: "2026-10-25T06:00:00.000Z",
-            boundaryTime: "06:00",
-          },
-          {
-            at: "2027-03-28T01:00:00.000Z",
-            civilDate: "2027-03-28",
-            boundaryAt: "2027-03-28T05:00:00.000Z",
-            boundaryTime: "06:00",
-          },
-        ],
-      },
-      backupDeadlines: { archive: "2026-10-06T03:36:00.000Z", cloud: null },
-    })),
     patchVenueDetails: vi.fn(async (body: VenueDetailWrite) => {
       current = { ...current, details: { ...current.details, ...body.changes } };
       return { changed: true, model: structuredClone(current) };
@@ -156,12 +111,11 @@ it("shows loading shapes until the venue details arrive", async () => {
   await expect.poll(() => q(el, "[data-test=saved-name]")).not.toBeNull();
   expect(q(el, "wt-placeholder")).toBeNull();
 });
-it("offers no edit or confirmation to a read-only supervisor", async () => {
+it("offers no edit to a read-only supervisor", async () => {
   const el = await mount(rig().api, true);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Venue");
   expect(q(el, "[data-test=edit]")).toBeNull();
   expect(q(el, "wt-input")).toBeNull();
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
 });
 it("draws semantic shared fields and explicit unset text for a locked province", async () => {
   setLocale("en-GB");
@@ -179,40 +133,73 @@ it("draws semantic shared fields and explicit unset text for a locked province",
   expect(field(el, "venueName").required).toBe(true);
 });
 
-it("uses the country-pack dropdown to preview and save Canary Islands time", async () => {
-  setLocale("en-GB");
-  const r = rig(venueDetailsFixture({ timeZone: "europe/madrid" }));
-  const el = await editing(r.api);
-  const zone = q(el, 'wt-combobox[name="timeZone"]')!;
-  expect(zone).not.toBeNull();
-  expect(zone.shadowRoot!.querySelector('[role="combobox"]')?.textContent).toContain(
-    "Mainland Spain (Central European Time)",
-  );
-  await userEvent.click(page.getByRole("combobox", { name: /Time zone/ }));
-  expect(
-    [...zone.shadowRoot!.querySelectorAll('[role="option"]')].map((option) =>
-      option.textContent?.trim(),
-    ),
-  ).toEqual(["Mainland Spain (Central European Time)", "Canary Islands (Western European Time)"]);
-  await userEvent.click(
-    page.getByRole("option", { name: "Canary Islands (Western European Time)" }),
-  );
-  await flush(el);
-  expect(r.api.getVenueClockPreview).toHaveBeenCalledWith({
-    timeZone: "Atlantic/Canary",
-    dayCutover: "06:00",
-  });
-  const zoneOf = (clock: string) => q(el, `[data-test=${clock}] dd`)?.textContent;
-  expect(zoneOf("clock-current")).toBe("Mainland Spain (Central European Time)");
-  expect(zoneOf("clock-proposed")).toBe("Canary Islands (Western European Time)");
-  expect(save(el).disabled).toBe(true);
-  await click(el, "[data-test=acknowledge]");
-  await click(el, "[data-test=save]");
-  expect(r.api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
-    changes: { timeZone: "Atlantic/Canary" },
-    expected: r.model.details,
-  });
+it.each([
+  ["en-GB", "Time zone", "Central European Time"],
+  ["es-ES", "Zona horaria", "hora de Europa central"],
+  ["ca-ES", "Fus horari", "hora d’Europa central"],
+  ["ca-ES-valencia", "Fus horari", "hora d’Europa central"],
+])("shows the time zone as a read-only row while editing (%s)", async (locale, label, zone) => {
+  setLocale(locale);
+  const el = await editing(rig().api);
+  expect(q(el, "[name=timeZone]")).toBeNull();
+  expect(q(el, "wt-combobox")).toBeNull();
+  const row = q(el, "[data-test=locked-timeZone]")!;
+  expect(text(row)).toBe(zone);
+  expect(text(row.previousElementSibling)).toBe(label);
+  expect(row.closest("dl")).toBe(q(el, "[data-test=locked-province]")!.closest("dl"));
+  expect(q(el, "[data-test=reason-timeZone]")).toBeNull();
+  expect(row.hasAttribute("aria-describedby")).toBe(false);
 });
+
+it("saves a changed postcode with one press and nothing else to press", async () => {
+  const { api, model } = rig();
+  const el = await editing(api);
+  change(el, "postalCode", "28002");
+  await flush(el);
+  expect(
+    [...q(el, "form")!.querySelectorAll("wt-button")].map((button) =>
+      button.getAttribute("data-test"),
+    ),
+  ).toEqual(["cancel", "save"]);
+  await click(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
+    changes: { postalCode: "28002" },
+    expected: model.details,
+  });
+  expect(q(el, "form")).toBeNull();
+});
+
+it.each([
+  ["en-GB", "postcode_province", "This postcode is in another province."],
+  ["es-ES", "postcode_province", "Este código postal está en otra provincia."],
+  ["ca-ES", "postcode_province", "Aquest codi postal és en una altra província."],
+  ["ca-ES-valencia", "postcode_province", "Este codi postal és en una altra província."],
+  ["en-GB", "postcode", "This postcode is not valid."],
+  ["es-ES", "postcode", "Este código postal no es válido."],
+  ["ca-ES", "postcode", "Aquest codi postal no és vàlid."],
+  ["ca-ES-valencia", "postcode", "Este codi postal no és vàlid."],
+])(
+  "says on the field why the server refused a postcode, until it is corrected (%s, %s)",
+  async (locale, reason, sentence) => {
+    setLocale(locale);
+    const { api } = rig();
+    vi.mocked(api.patchVenueDetails).mockRejectedValueOnce({
+      code: "venue.detail_invalid",
+      params: { field: "postalCode", reason },
+    });
+    const el = await editing(api);
+    change(el, "postalCode", "28002");
+    await flush(el);
+    await click(el, "[data-test=save]");
+    expect(field(el, "postalCode").error).toBe(sentence);
+    expect(save(el).disabled).toBe(false);
+    change(el, "postalCode", "28003");
+    await flush(el);
+    expect(field(el, "postalCode").error).toBe("");
+    await click(el, "[data-test=save]");
+    expect(api.patchVenueDetails).toHaveBeenCalledTimes(2);
+  },
+);
 
 it.each([
   ["en-GB", "Central European Time"],
@@ -223,87 +210,7 @@ it.each([
   expect(q(el, "[data-test=saved-timeZone]")!.textContent!.trim()).toBe(zone);
 });
 
-it("names an off-list saved zone in words in the picker and both clock previews", async () => {
-  setLocale("en-GB");
-  const r = rig(venueDetailsFixture({ timeZone: "Europe/Berlin" }));
-  const answer = await r.api.getVenueClockPreview({
-    timeZone: "Europe/Madrid",
-    dayCutover: "06:00",
-  });
-  vi.mocked(r.api.getVenueClockPreview).mockResolvedValue({
-    ...answer,
-    current: { ...answer.current!, timeZone: "Europe/Berlin" },
-  });
-  const el = await editing(r.api);
-  const picker = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=timeZone]")!;
-  expect(picker.options[0]).toMatchObject({
-    value: "Europe/Berlin",
-    label: "Central European Time (current)",
-  });
-  change(el, "timeZone", "Europe/Madrid");
-  await flush(el);
-  expect(q(el, "[data-test=clock-current] dd")!.textContent).toBe("Central European Time");
-  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
-    "Mainland Spain (Central European Time)",
-  );
-});
-
-it("shows the off-list saved zone as a disabled choice and keeps Save quiet", async () => {
-  setLocale("es-ES");
-  const r = rig(venueDetailsFixture({ timeZone: " Europe/Madrid " }));
-  const el = await editing(r.api);
-  const picker = page.getByRole("combobox", { name: /Zona horaria/ });
-  await expect.element(picker).toHaveTextContent("Europe/Madrid");
-  await userEvent.click(picker);
-  await expect
-    .element(page.getByRole("option", { name: /Europe\/Madrid.*actual/i }))
-    .toHaveAttribute("aria-disabled", "true");
-  await expect
-    .element(page.getByRole("option", { name: "Islas Canarias (hora de Europa occidental)" }))
-    .toBeVisible();
-  expect(save(el).disabled).toBe(true);
-  expect(r.api.getVenueClockPreview).not.toHaveBeenCalled();
-});
-
-it.each(["ca-ES", "ca-ES-valencia"])("names both Spanish time zones in %s", async (locale) => {
-  setLocale(locale);
-  const el = await editing(rig().api);
-  const picker = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=timeZone]")!;
-  expect(picker.options.map(({ label }) => label)).toEqual([
-    "Espanya peninsular (hora d’Europa central)",
-    "Illes Canàries (hora d’Europa occidental)",
-  ]);
-});
-
-it("undoes a proposed replacement of an off-list zone and saves only the address edit", async () => {
-  setLocale("en-GB");
-  const r = rig(venueDetailsFixture({ timeZone: "UTC" }));
-  const el = await editing(r.api);
-  change(el, "addressLine1", "New street");
-  const picker = page.getByRole("combobox", { name: /Time zone/ });
-  await userEvent.click(picker);
-  await userEvent.click(
-    page.getByRole("option", { name: "Canary Islands (Western European Time)" }),
-  );
-  await flush(el);
-  expect(q(el, "[data-test=clock-preview]")).not.toBeNull();
-  await userEvent.click(picker);
-  const current = page.getByRole("option", { name: "UTC (current)" });
-  expect(
-    [...q(el, 'wt-combobox[name="timeZone"]')!.shadowRoot!.querySelectorAll('[role="option"]')].map(
-      (option) => option.textContent?.trim(),
-    ),
-  ).toContain("UTC (current)");
-  await userEvent.click(current);
-  await flush(el);
-  expect(q(el, "[data-test=clock-preview]")).toBeNull();
-  await click(el, "[data-test=save]");
-  expect(r.api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
-    changes: { addressLine1: "New street" },
-    expected: r.model.details,
-  });
-});
-it("saves a normalized venue name without a hint or acknowledgement", async () => {
+it("saves a normalized venue name without a hint", async () => {
   setLocale("en-GB");
   const { api, model } = rig();
   const el = await editing(api);
@@ -312,7 +219,6 @@ it("saves a normalized venue name without a hint or acknowledgement", async () =
   const name = field(el, "venueName");
   expect(name.nextElementSibling).toBeNull();
   expect(name.shadowRoot!.querySelector("input")?.getAttribute("aria-describedby")).toBeNull();
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
   expect(q(el, "[data-test=address-notice]")).toBeNull();
   expect(save(el).disabled).toBe(false);
   await click(el, "[data-test=save]");
@@ -413,24 +319,23 @@ it("keeps the draft and opening expected values across an external edit; Cancel 
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Other editor");
   expect(q(el, "[data-test=saved-addressLine1]")?.textContent?.trim()).toBe("My street");
 });
-it("a first sale updates locks without discarding the proposed clock value", async () => {
+it("a lock arriving while editing leaves the typed value in its field, with the reason beneath", async () => {
   setLocale("en-GB");
   const r = rig();
   const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
+  change(el, "city", "Toledo");
   await flush(el);
   const locked = venueDetailsFixture();
-  locked.hasSales = true;
-  locked.policy.timeZone = { decision: "refuse", reasons: ["sales"] };
-  locked.policy.dayCutover = { decision: "refuse", reasons: ["sales"] };
+  locked.policy.city = { decision: "refuse", reasons: ["geography_context"] };
   r.set(locked);
-  await r.notify(el, "sales");
-  expect(field(el, "timeZone").value).toBe("Atlantic/Canary");
-  expect(q(el, "[data-test=reason-timeZone]")?.textContent).toContain("sales");
-  await click(el, "[data-test=acknowledge]");
+  await r.notify(el);
+  expect(field(el, "city").value).toBe("Toledo");
+  expect(q(el, "[data-test=reason-city]")?.textContent?.trim()).toBe(
+    "This geography cannot be changed here.",
+  );
   await click(el, "[data-test=save]");
   expect(r.api.patchVenueDetails).toHaveBeenCalledWith({
-    changes: { timeZone: "Atlantic/Canary" },
+    changes: { city: "Toledo" },
     expected: r.model.details,
   });
 });
@@ -461,7 +366,7 @@ it("read failures and recovery cannot erase an action refusal", async () => {
   await flush(el);
   await click(el, "[data-test=save]");
   const refusal = field(el, "addressLine1").error;
-  expect(refusal).toContain("changed");
+  expect(refusal).toBe("This value changed in another session.");
   vi.mocked(r.api.getVenueDetails).mockRejectedValueOnce({ code: "connection.failed" });
   await r.notify(el);
   expect(field(el, "addressLine1").error).toBe(refusal);
@@ -478,24 +383,10 @@ it("does not PATCH or prompt when all values are unchanged, and keeps the quiet 
   expect([save(el).variant, save(el).disabled]).toEqual(["secondary", true]);
   await click(el, "[data-test=save]");
   expect(api.patchVenueDetails).not.toHaveBeenCalled();
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
   expect(q(el, "wt-input")).not.toBeNull();
   expect([save(el).variant, save(el).disabled]).toEqual(["secondary", true]);
 });
 
-it("editing away from an acknowledged patch and back requires a fresh acknowledgement", async () => {
-  const { api } = rig();
-  const el = await editing(api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  await click(el, "[data-test=acknowledge]");
-  change(el, "timeZone", "Europe/Madrid");
-  await flush(el);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(save(el).disabled).toBe(true);
-  expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
-});
 it("an unrelated edit keeps the server's field refusal until that field is edited", async () => {
   setLocale("en-GB");
   const { api } = rig();
@@ -508,25 +399,13 @@ it("an unrelated edit keeps the server's field refusal until that field is edite
   await flush(el);
   await click(el, "[data-test=save]");
   const refusal = field(el, "addressLine1").error;
-  expect(refusal).toContain("changed");
+  expect(refusal).toBe("This value changed in another session.");
   change(el, "addressLine2", "Upstairs");
   await flush(el);
   expect(field(el, "addressLine1").error).toBe(refusal);
   change(el, "addressLine1", "Corrected");
   await flush(el);
   expect(field(el, "addressLine1").error).toBe("");
-});
-it("blocks implicit Enter while the changed-field review is unresolved", async () => {
-  const { api } = rig();
-  const el = await editing(api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  field(el, "timeZone").dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
-  );
-  q(el, "form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-  await flush(el);
-  expect(api.patchVenueDetails).not.toHaveBeenCalled();
 });
 it("keeps the opening read generation separate from a reopened panel", async () => {
   const { api } = rig();
@@ -549,7 +428,7 @@ it("keeps the opening read generation separate from a reopened panel", async () 
   complete(venueDetailsFixture({ name: "Old generation" }));
   await flush(el);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Reopened");
-  expect(api.liveData!.interests).toHaveLength(6);
+  expect(api.liveData!.interests).toHaveLength(4);
   el.remove();
   expect(api.liveData!.interests).toEqual([]);
 });
@@ -612,7 +491,7 @@ it("leaves the address notice out of the edit form", async () => {
   expect(q(business, "[data-test=issuer]")?.textContent).toContain("Issuer SL");
 });
 
-it("waits for a valid draft before offering time zone acknowledgement", async () => {
+it("keeps field messages quiet until Save is pressed, and marks only the field at fault", async () => {
   setLocale("en-GB");
   const el = await editing(rig().api);
   change(el, "venueName", "Renamed");
@@ -620,11 +499,8 @@ it("waits for a valid draft before offering time zone acknowledgement", async ()
   await flush(el);
   expect(field(el, "city").nextElementSibling).toBeNull();
   change(el, "postalCode", "4");
-  change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
   expect(field(el, "postalCode").error).toBe("");
-  expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
   change(el, "venueName", "");
   await flush(el);
   expect(field(el, "venueName").shadowRoot!.querySelector("input")?.placeholder).toBe("");
@@ -638,370 +514,11 @@ it("waits for a valid draft before offering time zone acknowledgement", async ()
     expect(field(el, name).nextElementSibling).toBeNull();
     expect(field(el, name).shadowRoot!.querySelector("[data-hint]")).toBeNull();
   }
-  expect(q(el, "[data-test=warnings]")).toBeNull();
   expect(q(el, "[data-test=address-notice]")).toBeNull();
+  expect(save(el).disabled).toBe(true);
   change(el, "addressLine1", "New street");
   await flush(el);
-  expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
-});
-
-it("shows the clock warning and acknowledgement together after correcting a server field refusal", async () => {
-  setLocale("en-GB");
-  const { api } = rig();
-  vi.mocked(api.patchVenueDetails).mockRejectedValueOnce({
-    code: "venue.detail_invalid",
-    params: { field: "postalCode", reason: "postcode" },
-  });
-  const el = await editing(api);
-  change(el, "postalCode", "28002");
-  await flush(el);
-  await click(el, "[data-test=save]");
-  expect(field(el, "postalCode").error).toBe("Check the postcode for this address.");
   expect(save(el).disabled).toBe(false);
-
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(q(el, "[data-test=warnings]")).toBeNull();
-  expect(save(el).disabled).toBe(true);
-
-  change(el, "postalCode", "28003");
-  await flush(el);
-  expect(field(el, "postalCode").error).toBe("");
-  expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
-  expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
-  expect(save(el).disabled).toBe(true);
-  await click(el, "[data-test=acknowledge]");
-  expect(save(el).disabled).toBe(false);
-});
-
-it.each([
-  [
-    "en-GB",
-    "Opening hours, special dates, bookings and day overrides keep their times and dates.",
-    "Business day",
-  ],
-  [
-    "es",
-    "Los horarios de apertura, las fechas especiales, las reservas y las excepciones por día conservan sus horas y fechas.",
-    "Día de trabajo",
-  ],
-])(
-  "names opening hours and special dates in the clock warning (%s)",
-  async (locale, sentence, label) => {
-    setLocale(locale);
-    const el = await editing(rig().api);
-    change(el, "timeZone", "Atlantic/Canary");
-    await flush(el);
-    expect(q(el, "[data-test=warnings]")?.textContent).toContain(sentence);
-    expect(
-      Array.from(
-        q(el, "[data-test=clock-current]")!.querySelectorAll("dt"),
-        (term) => term.textContent,
-      ),
-    ).toContain(label);
-  },
-);
-
-it("shows captured old/new civil and business dates, transition boundaries and retained deadlines before clock acknowledgement", async () => {
-  setLocale("en-GB");
-  const r = rig();
-  const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(r.api.getVenueClockPreview).toHaveBeenCalledWith({
-    timeZone: "Atlantic/Canary",
-    dayCutover: "06:00",
-  });
-  const preview = q(el, "[data-test=clock-preview]")!;
-  const utc = preview.querySelector("wt-disclosure")!;
-  expect(utc.open).toBe(false);
-  expect(utc.heading).toBe("Times in UTC");
-  const utcRows = [
-    "Clock change: 25 Oct 2026 01:00",
-    "Business day starts: 25 Oct 2026 05:00",
-    "Clock change: 28 Mar 2027 01:00",
-    "Business day starts: 28 Mar 2027 04:00",
-    "Clock change: 25 Oct 2026 01:00",
-    "Business day starts: 25 Oct 2026 06:00",
-    "Clock change: 28 Mar 2027 01:00",
-    "Business day starts: 28 Mar 2027 05:00",
-    "Scheduled archive backup: 6 Oct 2026 03:36",
-    "Scheduled cloud snapshot: None scheduled",
-  ];
-  expect(rows(utc)).toEqual(utcRows);
-  expect(text(utc.querySelector("p"))).toBe("Preview time: 6 Oct 2026 04:30");
-  for (const shown of ["Preview time:", "6 Oct 2026 04:30", "25 Oct 2026 01:00", "03:36"])
-    expect(preview.innerText).not.toContain(shown);
-  await userEvent.click(page.elementLocator(utc.shadowRoot!.querySelector("button")!));
-  expect(utc.open).toBe(true);
-  expect(rows(q(el, "[data-test=clock-current]"))).toEqual([
-    "Time zone: Mainland Spain (Central European Time)",
-    "Business day starts at: 06:00",
-    "Local date and time: 6 Oct 2026 06:30",
-    "Business day: Tue 6 Oct",
-    "Business day starts: 25 Oct 2026 06:00",
-    "Business day starts: 28 Mar 2027 06:00",
-  ]);
-  expect(rows(q(el, "[data-test=clock-proposed]"))).toEqual([
-    "Time zone: Canary Islands (Western European Time)",
-    "Business day starts at: 06:00",
-    "Local date and time: 6 Oct 2026 05:30",
-    "Business day: Mon 5 Oct",
-    "Business day starts: 25 Oct 2026 06:00",
-    "Business day starts: 28 Mar 2027 06:00",
-  ]);
-  expect(save(el).disabled).toBe(true);
-  await click(el, "[data-test=acknowledge]");
-  expect(save(el).disabled).toBe(false);
-  expect(el.shadowRoot?.activeElement).toBe(save(el));
-  expect(save(el).shadowRoot?.activeElement?.localName).toBe("button");
-});
-
-it("dates each clock in its own zone when midnight falls between them", async () => {
-  setLocale("es-ES");
-  const r = rig();
-  const answer = await r.api.getVenueClockPreview({
-    timeZone: "Atlantic/Canary",
-    dayCutover: "06:00",
-  });
-  vi.mocked(r.api.getVenueClockPreview).mockResolvedValue({
-    ...answer,
-    at: "2026-12-15T23:30:00.000Z",
-    current: {
-      ...answer.current!,
-      civilDate: "2026-12-16",
-      timeOfDay: "00:30",
-      businessDay: "2026-12-15",
-      transitions: [
-        {
-          at: "2027-03-28T01:00:00.000Z",
-          civilDate: "2027-03-28",
-          boundaryAt: "2027-03-28T04:00:00.000Z",
-          boundaryTime: "06:00",
-        },
-        {
-          at: "2027-10-31T01:00:00.000Z",
-          civilDate: "2027-10-31",
-          boundaryAt: "2027-10-31T05:00:00.000Z",
-          boundaryTime: "06:00",
-        },
-      ],
-    },
-    proposed: {
-      ...answer.proposed,
-      civilDate: "2026-12-15",
-      timeOfDay: "23:30",
-      businessDay: "2026-12-15",
-      transitions: [
-        {
-          at: "2027-03-28T01:00:00.000Z",
-          civilDate: "2027-03-28",
-          boundaryAt: "2027-03-28T05:00:00.000Z",
-          boundaryTime: "06:00",
-        },
-        {
-          at: "2027-10-31T01:00:00.000Z",
-          civilDate: "2027-10-31",
-          boundaryAt: "2027-10-31T06:00:00.000Z",
-          boundaryTime: "06:00",
-        },
-      ],
-    },
-  });
-  const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  const shown = (clock: string) => rows(q(el, `[data-test=${clock}]`)).slice(2, 4);
-  const label = (name: "local_time" | "business_day") => t(`venue_details.${name}`);
-  expect(shown("clock-current")).toEqual([
-    `${label("local_time")}: 16 dic 2026 00:30`,
-    `${label("business_day")}: mar 15 dic`,
-  ]);
-  expect(shown("clock-proposed")).toEqual([
-    `${label("local_time")}: 15 dic 2026 23:30`,
-    `${label("business_day")}: mar 15 dic`,
-  ]);
-});
-
-it("shows the box's own readings where its time zone rules differ from the browser's", async () => {
-  setLocale("en-GB");
-  const r = rig(venueDetailsFixture({ dayCutover: "00:30" }));
-  const answer = await r.api.getVenueClockPreview({
-    timeZone: "Atlantic/Canary",
-    dayCutover: "00:30",
-  });
-  // This box keeps the proposed zone an hour ahead of the browser's rules for it, level with Madrid.
-  const reading = {
-    dayCutover: "00:30",
-    civilDate: "2026-12-16",
-    timeOfDay: "00:30",
-    businessDay: "2026-12-16",
-    transitions: [
-      {
-        at: "2027-03-28T01:00:00.000Z",
-        civilDate: "2027-03-28",
-        boundaryAt: "2027-03-27T23:30:00.000Z",
-        boundaryTime: "00:30",
-      },
-      {
-        at: "2027-10-31T01:00:00.000Z",
-        civilDate: "2027-10-31",
-        boundaryAt: "2027-10-30T22:30:00.000Z",
-        boundaryTime: "00:30",
-      },
-    ],
-  };
-  vi.mocked(r.api.getVenueClockPreview).mockResolvedValue({
-    ...answer,
-    at: "2026-12-15T23:30:00.000Z",
-    current: { ...answer.current!, ...reading },
-    proposed: { ...answer.proposed, ...reading },
-  });
-  const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(r.api.getVenueClockPreview).toHaveBeenNthCalledWith(2, {
-    timeZone: "Atlantic/Canary",
-    dayCutover: "00:30",
-  });
-  expect(rows(q(el, "[data-test=clock-proposed]"))).toEqual([
-    "Time zone: Canary Islands (Western European Time)",
-    "Business day starts at: 00:30",
-    "Local date and time: 16 Dec 2026 00:30",
-    "Business day: Wed 16 Dec",
-    "Business day starts: 28 Mar 2027 00:30",
-    "Business day starts: 31 Oct 2027 00:30",
-  ]);
-});
-
-it("offers the proposed clock when repairing a saved clock that cannot be read", async () => {
-  setLocale("en-GB");
-  const { api } = rig(venueDetailsFixture({ timeZone: "Mars/Base" }));
-  const original = vi.mocked(api.getVenueClockPreview).getMockImplementation()!;
-  vi.mocked(api.getVenueClockPreview).mockImplementationOnce(async (...args) => {
-    const result = await original(...args);
-    return {
-      ...result,
-      current: null,
-      proposed: { ...result.proposed, transitions: [] },
-      backupDeadlines: { archive: null, cloud: "2026-10-06T03:36:00.000Z" },
-    };
-  });
-  const el = await editing(api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(q(el, "[data-test=clock-current]")?.textContent).toContain(
-    "The saved clock cannot be previewed.",
-  );
-  const proposed = q(el, "[data-test=clock-proposed]")!;
-  expect(proposed.querySelector("dd")!.textContent).toBe("Canary Islands (Western European Time)");
-  expect(proposed.textContent).toContain("No clock change found within 400 days.");
-  const deadlines = q(el, "[data-test=clock-preview] wt-disclosure dl")!;
-  expect([...deadlines.querySelectorAll("dd")].map((value) => value.textContent)).toEqual([
-    "None scheduled",
-    "6 Oct 2026 03:36",
-  ]);
-  expect(save(el).disabled).toBe(true);
-  await click(el, "[data-test=acknowledge]");
-  expect(save(el).disabled).toBe(false);
-});
-
-it("blocks acknowledgement and Enter while the matching clock preview is pending, and ignores an obsolete reply", async () => {
-  const r = rig(venueDetailsFixture({ timeZone: "Europe/London" }));
-  let oldReply!: (value: Awaited<ReturnType<DashboardApi["getVenueClockPreview"]>>) => void;
-  const answer = await r.api.getVenueClockPreview({
-    timeZone: "Atlantic/Canary",
-    dayCutover: "06:00",
-  });
-  vi.mocked(r.api.getVenueClockPreview)
-    .mockClear()
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          oldReply = resolve;
-        }),
-    );
-  const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(q<WtButton>(el, "[data-test=acknowledge]")!.disabled).toBe(true);
-  await click(el, "[data-test=acknowledge]");
-  el.shadowRoot!.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  expect(r.api.patchVenueDetails).not.toHaveBeenCalled();
-  change(el, "timeZone", "Europe/Madrid");
-  await flush(el);
-  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
-    "España peninsular (hora de Europa central)",
-  );
-  oldReply(answer);
-  await flush(el);
-  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
-    "España peninsular (hora de Europa central)",
-  );
-});
-
-it("keeps the latest clock preview usable after the previous proposal fails", async () => {
-  const { api } = rig(venueDetailsFixture({ timeZone: "Europe/London" }));
-  type Preview = Awaited<ReturnType<DashboardApi["getVenueClockPreview"]>>;
-  const old = deferred<Preview>();
-  const current = deferred<Preview>();
-  const preview = await api.getVenueClockPreview({
-    timeZone: "Europe/Madrid",
-    dayCutover: "06:00",
-  });
-  vi.mocked(api.getVenueClockPreview)
-    .mockReturnValueOnce(old.promise)
-    .mockReturnValueOnce(current.promise);
-  const el = await editing(api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  change(el, "timeZone", "Europe/Madrid");
-  await flush(el);
-
-  old.reject({ code: "connection.failed" });
-  await flush(el);
-  expect(q(el, "[data-test=clock-error]")).toBeNull();
-  expect(save(el).disabled).toBe(true);
-
-  current.resolve(preview);
-  await flush(el);
-  expect(q(el, "[data-test=clock-proposed] dd")!.textContent).toBe(
-    "España peninsular (hora de Europa central)",
-  );
-  await click(el, "[data-test=acknowledge]");
-  expect(save(el).disabled).toBe(false);
-});
-
-it("allows a failed clock preview to retry without losing the draft", async () => {
-  setLocale("en-GB");
-  const r = rig();
-  vi.mocked(r.api.getVenueClockPreview).mockRejectedValueOnce({ code: "connection.failed" });
-  const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(field(el, "timeZone").value).toBe("Atlantic/Canary");
-  expect(q(el, "[data-test=clock-error]")).not.toBeNull();
-  expect(save(el).disabled).toBe(true);
-  await click(el, "[data-test=preview-retry]");
-  expect(q(el, "[data-test=clock-error]")).toBeNull();
-  expect(q(el, "[data-test=clock-preview]")).not.toBeNull();
-  await click(el, "[data-test=acknowledge]");
-  expect(save(el).disabled).toBe(false);
-});
-
-it("previews the latest saved start when only the zone is changed, preserving the opening draft", async () => {
-  const r = rig();
-  const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  r.set(venueDetailsFixture({ dayCutover: "02:30" }));
-  await r.notify(el);
-  expect(field(el, "timeZone").value).toBe("Atlantic/Canary");
-  expect(r.api.getVenueClockPreview).toHaveBeenLastCalledWith({
-    timeZone: "Atlantic/Canary",
-    dayCutover: "02:30",
-  });
-  expect(save(el).disabled).toBe(true);
 });
 
 it("explains an unavailable country beside the changed city and leaves retry available", async () => {
@@ -1178,41 +695,18 @@ it.each([
   },
 );
 
-it.each([
-  ["en-GB", "Locked: the venue has recorded sales.", "recorded sales"],
-  ["es", "Bloqueado: el local tiene ventas registradas.", "ventas registradas"],
-])("says the sales lock once beneath each affected field (%s)", async (locale, sentence, stem) => {
-  setLocale(locale);
-  const r = rig();
-  const el = await editing(r.api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  const locked = venueDetailsFixture();
-  locked.hasSales = true;
-  for (const key of ["city", "timeZone", "dayCutover"] as const)
-    locked.policy[key] = { decision: "refuse", reasons: ["sales"] };
-  r.set(locked);
-  await r.notify(el, "sales");
-  for (const name of ["city", "timeZone"]) {
-    const note = q(el, `[data-test=reason-${name}]`)!;
-    expect(count(text(note), stem)).toBe(1);
-    expect(text(note)).toBe(sentence);
-  }
-  expect(q(el, "[data-test=reason-dayCutover]")).toBeNull();
-});
-
-it("puts a sales-lock refusal from the server beside its field in words that read on their own", async () => {
+it("puts a lock refusal from the server beside its field in words that read on their own", async () => {
   setLocale("en-GB");
   const { api } = rig();
   vi.mocked(api.patchVenueDetails).mockRejectedValue({
     code: "venue.detail_locked",
-    params: { field: "addressLine1", reason: "sales" },
+    params: { field: "addressLine1", reason: "geography_context" },
   });
   const el = await editing(api);
   change(el, "addressLine1", "Different street");
   await flush(el);
   await click(el, "[data-test=save]");
-  expect(field(el, "addressLine1").error).toBe("Locked: the venue has recorded sales.");
+  expect(field(el, "addressLine1").error).toBe("This geography cannot be changed here.");
   expect(actions(el).error).toBe("1 field is not valid.");
 });
 
@@ -1310,10 +804,7 @@ it("lines a locked row's value up with the Business card's values on a wide wind
   const before = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(1280, 800);
   try {
-    const locked = venueDetailsFixture();
-    locked.hasSales = true;
-    locked.policy.timeZone = { decision: "refuse", reasons: ["sales"] };
-    const api = rig(locked).api;
+    const api = rig().api;
     const el = await editing(api);
     const business = await mount(api, false, "business");
     const lockedLeft = q(el, "[data-test=locked-timeZone]")!.getBoundingClientRect().left;
@@ -1329,7 +820,7 @@ it("puts city below a locked postcode on a wide window", async () => {
   await page.viewport(1280, 800);
   try {
     const locked = venueDetailsFixture();
-    locked.policy.postalCode = { decision: "refuse", reasons: ["sales"] };
+    locked.policy.postalCode = { decision: "refuse", reasons: ["geography_context"] };
     const el = await editing(rig(locked).api);
     const postcode = q(el, "[data-test=locked-postalCode]")!.getBoundingClientRect();
     const city = field(el, "city").getBoundingClientRect();
@@ -1369,22 +860,20 @@ it("paints the open Venue card's action row in the card's colour inside the page
   );
 });
 
-it("describes the time zone lock beneath its row when there have been sales", async () => {
+it("describes a locked postcode beneath its row, and a locked province not at all", async () => {
   setLocale("en-GB");
   const locked = venueDetailsFixture();
-  locked.hasSales = true;
-  locked.policy.province = { decision: "refuse", reasons: ["sales"] };
-  locked.policy.timeZone = { decision: "refuse", reasons: ["sales"] };
+  locked.policy.postalCode = { decision: "refuse", reasons: ["geography_context"] };
   const el = await editing(rig(locked).api);
   const province = q(el, "[data-test=locked-province]")!;
-  const zone = q(el, "[data-test=locked-timeZone]")!;
-  const note = q(el, "[data-test=reason-timeZone]")!;
-  expect(zone.textContent?.trim()).toBe("Central European Time");
-  expect(note.textContent?.trim()).toBe("Locked: the venue has recorded sales.");
-  expect(zone.getAttribute("aria-describedby")).toBe(note.id);
+  const postcode = q(el, "[data-test=locked-postalCode]")!;
+  const note = q(el, "[data-test=reason-postalCode]")!;
+  expect(postcode.textContent?.trim()).toBe("28001");
+  expect(note.textContent?.trim()).toBe("This geography cannot be changed here.");
+  expect(postcode.getAttribute("aria-describedby")).toBe(note.id);
   expect(province.hasAttribute("aria-describedby")).toBe(false);
   expect(note.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    zone.getBoundingClientRect().bottom,
+    postcode.getBoundingClientRect().bottom,
   );
   expect(q(el, "[data-test=reason-province]")).toBeNull();
   expect(save(el).disabled).toBe(true);
@@ -1475,8 +964,8 @@ it("reconnecting while a save is in flight keeps Save disabled, and its answer c
 it.each([
   [
     "under its field",
-    { code: "venue.detail_locked", params: { field: "addressLine1", reason: "sales" } },
-    "Locked: the venue has recorded sales.",
+    { code: "venue.detail_locked", params: { field: "addressLine1", reason: "geography_context" } },
+    "This geography cannot be changed here.",
     "1 field is not valid.",
   ],
   [
@@ -1716,44 +1205,17 @@ it("a save's answer arriving after a newer Retry read never replaces what Retry 
   followUp.resolve(venueDetailsFixture({ addressLine1: "Newer street" }));
 });
 
-it.each([
-  ["en-GB", "business_day_history"],
-  ["es", "business_day_history"],
-  ["en-GB", "sales"],
-  ["en-GB", "orders"],
-] as const)("explains the %s %s lock beneath its own row", async (locale, reason) => {
+it.each(["en-GB", "es"])("explains a lock beneath its own row (%s)", async (locale) => {
   setLocale(locale);
   const locked = venueDetailsFixture();
-  locked.policy.timeZone = { decision: "refuse", reasons: [reason] };
+  locked.policy.postalCode = { decision: "refuse", reasons: ["geography_context"] };
   const el = await editing(rig(locked).api);
-  const row = q(el, "[data-test=locked-timeZone]")!;
+  const row = q(el, "[data-test=locked-postalCode]")!;
   const note = row.parentElement!.nextElementSibling!;
-  expect(note?.textContent?.trim()).toBe(t(`venue_details.${reason}`));
+  expect(note?.textContent?.trim()).toBe(t("venue_details.geography_context"));
   expect(note?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     row.getBoundingClientRect().bottom,
   );
-});
-
-it.each([
-  ["en-GB", "Locked: the venue has recorded a change to its business-day start."],
-  ["es", "Bloqueado: el local tiene registrado un cambio del inicio de su día de trabajo."],
-])("explains a business-day-history save refusal in %s", async (locale, explanation) => {
-  setLocale(locale);
-  const { api } = rig();
-  vi.mocked(api.patchVenueDetails).mockRejectedValue({
-    code: "venue.detail_locked",
-    params: { field: "timeZone", reason: "business_day_history" },
-  });
-  const el = await editing(api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  await click(el, "[data-test=acknowledge]");
-  await click(el, "[data-test=save]");
-  expect(field(el, "timeZone").error).toBe(explanation);
-  expect(actions(el).error).toBe(
-    locale === "es" ? "1 campo no es válido." : "1 field is not valid.",
-  );
-  expect(save(el).disabled).toBe(false);
 });
 
 it("keeps one bottom correction message when the language changes, then clears it after correction", async () => {

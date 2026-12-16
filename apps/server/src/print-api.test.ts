@@ -87,7 +87,6 @@ import {
   type EnrolRateLimiter,
 } from "./enrol-rate-limit.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { readVenueDetails, writeVenueDetails } from "./venue-details.js";
 import "./errors.js";
 
 // Each case has its own venue rows so a pull cannot pick up another case's waiting work.
@@ -3068,8 +3067,6 @@ describe("mountPrintApi — management: print-test-page", () => {
   it("prints calibration in the committed venue zone without remounting the routes", async () => {
     const app = mountApp({ now: () => NOW });
     const printerId = await createNetworkPrinter(app, "10.0.0.129", 9100, "Clock edit calibration");
-    const initial = await withTransaction(suite.db, (tx) => readVenueDetails(tx));
-    expect(initial.details.timeZone).toBe("Europe/Madrid");
     const print = async () => {
       const response = await app.request(`/management-api/printers/${printerId}/print-test-page`, {
         method: "POST",
@@ -3082,42 +3079,9 @@ describe("mountPrintApi — management: print-test-page", () => {
       );
     };
     expect(await print()).toContain("1 oct 2026, 15:05");
-    const saved = await withTransaction(suite.db, (tx) =>
-      writeVenueDetails(tx, {
-        expected: initial.details,
-        changes: { timeZone: "Atlantic/Canary" },
-      }),
-    );
-    try {
+    await withVenueTimeZone("Atlantic/Canary", async () => {
       expect(await print()).toContain("1 oct 2026, 14:05");
-      await expect(
-        withTransaction(suite.db, (tx) =>
-          writeVenueDetails(tx, {
-            expected: saved.model.details,
-            changes: { timeZone: "Invalid/Zone" },
-          }),
-        ),
-      ).rejects.toMatchObject({
-        code: "venue.detail_invalid",
-        params: { field: "timeZone", reason: "time_zone" },
-      });
-      const noOp = await withTransaction(suite.db, (tx) =>
-        writeVenueDetails(tx, {
-          expected: saved.model.details,
-          changes: { timeZone: "Atlantic/Canary" },
-        }),
-      );
-      expect(noOp.changed).toBe(false);
-      expect(await print()).toContain("1 oct 2026, 14:05");
-    } finally {
-      const latest = await withTransaction(suite.db, (tx) => readVenueDetails(tx));
-      await withTransaction(suite.db, (tx) =>
-        writeVenueDetails(tx, {
-          expected: latest.details,
-          changes: { timeZone: initial.details.timeZone },
-        }),
-      );
-    }
+    });
   });
 
   it.each([

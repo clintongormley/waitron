@@ -53,7 +53,6 @@ function apiFor(model: VenueDetailsModel = venueDetailsFixture()) {
   return {
     liveData: new LiveData(),
     getVenueDetails: vi.fn(async () => structuredClone(current)),
-    getVenueClockPreview: vi.fn(),
     patchVenueDetails: vi.fn(async (body: VenueDetailWrite) => {
       current = { ...current, details: { ...current.details, ...body.changes } };
       return { changed: true, model: structuredClone(current) };
@@ -128,12 +127,7 @@ it("opens the address fields without asking Cloud at a venue outside Spain", asy
 it.each(["Alicante", "03"])(
   "accepts a suggestion in the venue's stored province %s",
   async (province) => {
-    const el = await editing(
-      apiFor({
-        ...venueDetailsFixture({ province }),
-        provinces: [{ code: "03", name: "Alicante/Alacant" }],
-      }),
-    );
+    const el = await editing(apiFor(venueDetailsFixture({ province })));
     await choose(el, {
       ...MADRID,
       lines: ["New Street 2"],
@@ -193,20 +187,13 @@ it("refuses an address in another country, filling nothing and saying why", asyn
   const el = await editing(apiFor());
   await choose(el, { ...MADRID, countryCode: "PT" });
   expect(field(el, "addressLine1").value).toBe("Calle Mayor 1");
-  expect(lookup(el)!.message).toBe(
-    "That address is not in Spain. Choose another or edit the street address.",
-  );
+  expect(lookup(el)!.message).toBe("That address is not in Spain.");
   await choose(el, MADRID);
   expect(lookup(el)!.message).toBe("");
 });
 
 it("refuses an address in another province, because the province cannot change here", async () => {
-  const model = venueDetailsFixture();
-  model.provinces = [
-    { code: "28", name: "Madrid" },
-    { code: "08", name: "Barcelona" },
-  ];
-  const el = await editing(apiFor(model));
+  const el = await editing(apiFor());
   for (const area of ["08", "Barcelona"]) {
     await choose(el, { ...MADRID, administrativeAreaCode: area, postalCode: "08001" });
     expect(field(el, "postalCode").value).toBe("28001");
@@ -217,13 +204,7 @@ it("refuses an address in another province, because the province cannot change h
 });
 
 it("matches the chosen address's province ignoring accents, case and spacing", async () => {
-  const model = venueDetailsFixture();
-  model.provinces = [
-    { code: "28", name: "Madrid" },
-    { code: "05", name: "Ávila" },
-    { code: "38", name: "Santa Cruz de Tenerife" },
-  ];
-  const el = await editing(apiFor(model));
+  const el = await editing(apiFor());
   for (const area of ["Avila", " ÁVILA ", "santa  cruz de tenerife"]) {
     await choose(el, { ...MADRID, administrativeAreaCode: area, postalCode: "05001" });
     expect(field(el, "postalCode").value, area).toBe("28001");
@@ -234,7 +215,7 @@ it("matches the chosen address's province ignoring accents, case and spacing", a
   expect(lookup(el)!.message).toBe("");
 });
 
-it("fills an address whose area the venue's list does not name, leaving the postcode to the server's check", async () => {
+it("fills an address whose area the country does not name", async () => {
   const el = await editing(apiFor());
   await choose(el, { ...MADRID, administrativeAreaCode: undefined });
   expect(field(el, "postalCode").value).toBe("28013");
@@ -242,11 +223,26 @@ it("fills an address whose area the venue's list does not name, leaving the post
   expect(field(el, "postalCode").value).toBe("28014");
 });
 
+it("marks a chosen address's postcode of another province on Save and sends nothing", async () => {
+  const api = apiFor();
+  const el = await editing(api);
+  await choose(el, { ...MADRID, postalCode: "08001" });
+  expect(field(el, "postalCode").value).toBe("08001");
+  await click(el, "[data-test=save]");
+  expect(field(el, "postalCode").error).toBe("This postcode is in another province.");
+  expect(q<WtButton>(el, "[data-test=save]")!.disabled).toBe(true);
+  expect(api.patchVenueDetails).not.toHaveBeenCalled();
+  await choose(el, MADRID);
+  expect(field(el, "postalCode").error).toBe("");
+  await click(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledOnce();
+});
+
 it.each(["postalCode", "city"] as const)(
   "offers no address search while the %s is locked",
   async (locked) => {
     const model = venueDetailsFixture();
-    model.policy[locked] = { decision: "refuse", reasons: ["sales"] };
+    model.policy[locked] = { decision: "refuse", reasons: ["geography_context"] };
     const el = await editing(apiFor(model));
     expect(lookup(el)!.provider).toBeUndefined();
   },
@@ -306,15 +302,10 @@ it("Enter on a suggestion fills the fields without pressing Save", async () => {
 
 it("speaks Spanish", async () => {
   setLocale("es-ES");
-  const model = venueDetailsFixture();
-  model.provinces = [
-    { code: "28", name: "Madrid" },
-    { code: "08", name: "Barcelona" },
-  ];
-  const el = await editing(apiFor(model));
+  const el = await editing(apiFor());
   expect(lookup(el)!.label).toBe(t("venue_details.addressLine1"));
   await choose(el, { ...MADRID, countryCode: "PT" });
-  expect(lookup(el)!.message).toBe("Esa dirección no está en España. Elige otra o edita la calle.");
+  expect(lookup(el)!.message).toBe("Esa dirección no está en España.");
   await choose(el, { ...MADRID, administrativeAreaCode: "08" });
   expect(lookup(el)!.message).toBe(
     "Esa dirección está en otra provincia, y la provincia no se puede cambiar aquí.",
@@ -418,7 +409,7 @@ it("typing a new street clears an earlier suggestion refusal", async () => {
   await choose(el, { ...MADRID, countryCode: "PT" });
   const status = () =>
     lookup(el)!.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim() ?? "";
-  expect(status()).toBe("That address is not in Spain. Choose another or edit the street address.");
+  expect(status()).toBe("That address is not in Spain.");
   await search(el, "Nowhere street");
   await vi.waitFor(() => expect(status()).toBe(""));
 });

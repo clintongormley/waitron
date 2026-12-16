@@ -1,14 +1,16 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
-  BUSINESS_DAY_SETTINGS,
-  saveSettings,
   readVenueAndBankAccount,
   saveVenueFields,
   taxpayer as taxpayerTable,
   type Transaction,
 } from "@waitron/db";
-import { findAdministrativeArea, findAdministrativeAreaByPostalCode } from "@waitron/country";
-import { getCountryPack, requireCountryTimeZone } from "@waitron/country-packs";
+import {
+  findAdministrativeArea,
+  findAdministrativeAreaByPostalCode,
+  postalCodeFitsArea,
+} from "@waitron/country";
+import { getCountryPack } from "@waitron/country-packs";
 import { readBusinessDayClockModel } from "./business-day-start.js";
 import {
   AppError,
@@ -87,13 +89,12 @@ function sameDetail(
   value: string | null,
   saved: string | null,
   country: string,
-  classifyValue = classifySavedTimeZone,
 ): boolean {
   if (field !== "timeZone")
     return equivalent(field, value, country) === equivalent(field, saved, country);
   if (value === saved) return true;
   const current = classifySavedTimeZone(saved);
-  const compared = classifyValue(value);
+  const compared = classifyTimeZone(value);
   return (
     current.kind === "valid" && compared.kind === "valid" && current.timeZone === compared.timeZone
   );
@@ -122,23 +123,7 @@ export async function readVenueDetails(
     taxId: taxpayer.taxId,
   };
   const pack = getCountryPack(issuer.country);
-  const { rows } = await tx.execute<{ sales: number; orders: number }>(sql`
-    select exists(select 1 from sales limit 1) as sales,
-      exists(select 1 from working_orders limit 1) as orders`);
-  const history = rows[0]!;
   const businessDayClock = clockModel ?? (await readBusinessDayClockModel(tx, at));
-  const clockReason =
-    businessDayClock.clock.cutoverChanges.length > 0
-      ? "business_day_history"
-      : history.sales
-        ? "sales"
-        : history.orders
-          ? "orders"
-          : undefined;
-  const clockPolicy: VenueDetailsModel["policy"]["timeZone"] =
-    clockReason === undefined
-      ? { decision: "allow_with_warning", reasons: ["clock_effects"] }
-      : { decision: "refuse", reasons: [clockReason] };
   return {
     businessDayClock,
     details: {
@@ -157,8 +142,6 @@ export async function readVenueDetails(
     issuer,
     taxpayerDomicile: taxpayer.domicile,
     bankAccount,
-    hasSales: Boolean(history.sales),
-    hasOrderHistory: Boolean(history.orders),
     policy: {
       name: { decision: "allow_with_warning", reasons: ["current_details_only"] },
       addressLine1: { decision: "allow", reasons: [] },
@@ -173,12 +156,10 @@ export async function readVenueDetails(
           (venue.province === null || findAdministrativeArea(pack, venue.province) === undefined))
           ? { decision: "refuse", reasons: ["geography_context"] }
           : { decision: "allow_with_warning", reasons: ["current_details_only"] },
-      province: { decision: "refuse", reasons: [history.sales ? "sales" : "geography_context"] },
-      timeZone: clockPolicy,
+      province: { decision: "refuse", reasons: ["geography_context"] },
+      timeZone: { decision: "refuse", reasons: ["geography_context"] },
       dayCutover: { decision: "allow_with_warning", reasons: ["clock_effects"] },
     },
-    provinces: pack?.administrativeAreas.map(({ code, name }) => ({ code, name })) ?? [],
-    timeZones: pack?.timeZones ?? [],
   };
 }
 export async function writeVenueDetails(
@@ -200,15 +181,18 @@ export async function writeVenueDetails(
       invalid(field, "type");
   }
   const model = await readVenueDetails(tx, at);
-  const delta: Partial<VenueDetailValues> = {};
+  const delta: Partial<
+    Pick<VenueDetailValues, "name" | "addressLine1" | "addressLine2" | "postalCode" | "city">
+  > = {};
   for (const field of fields) {
     if (!Object.hasOwn(changes, field)) continue;
     const value = changes[field];
     if (typeof value !== "string" && !(value === null && nullable.has(field)))
       invalid(field, "type");
     const typed = value as string | null;
-    if (sameDetail(field, typed, model.details[field], model.issuer.country, classifyTimeZone))
-      continue;
+    if (sameDetail(field, typed, model.details[field], model.issuer.country)) continue;
+    if (field === "province" || field === "timeZone")
+      throw new AppError("venue.detail_locked", { field, reason: "geography_context" });
     let normalized: string | null = typed === null ? null : normalizeVenueText(typed);
     if (field === "addressLine2" && normalized === "") normalized = null;
     if (field !== "addressLine2" && (normalized === null || normalized === ""))
@@ -219,15 +203,6 @@ export async function writeVenueDetails(
       [...normalized].length > 200
     )
       invalid(field, "length");
-    if (field === "timeZone") {
-      try {
-        normalized = requireCountryTimeZone(model.issuer.country, normalized);
-      } catch (error) {
-        if (error instanceof AppError && error.code === "venue.time_zone_invalid")
-          invalid(field, "time_zone");
-        throw error;
-      }
-    }
     if (field === "dayCutover") {
       if (!/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(normalized!)) invalid(field, "cutover");
       throw new AppError("venue.business_day_invalid", {
@@ -235,14 +210,9 @@ export async function writeVenueDetails(
         reason: "effective_date_required",
       });
     }
-    if (field === "postalCode" || field === "province" || field === "city") {
+    if (field === "postalCode" || field === "city") {
       const pack = getCountryPack(model.issuer.country);
       if (pack === undefined) invalid(field, "country_unavailable");
-      if (field === "province") {
-        const area = findAdministrativeArea(pack, normalized!);
-        if (area === undefined) invalid(field, "province");
-        normalized = area.name;
-      }
       if (field === "postalCode") {
         const result = pack.postalCode?.validate(normalized!);
         if (result !== undefined && !result.valid) invalid(field, "postcode");
@@ -253,8 +223,9 @@ export async function writeVenueDetails(
         if (pack.administrativeAreas.length > 0) {
           if (province === undefined)
             throw new AppError("venue.detail_locked", { field, reason: "geography_context" });
-          if (findAdministrativeAreaByPostalCode(pack, normalized!)?.code !== province.code)
+          if (findAdministrativeAreaByPostalCode(pack, normalized!) === undefined)
             invalid(field, "postcode");
+          if (!postalCodeFitsArea(pack, normalized!, province)) invalid(field, "postcode_province");
         }
         if (result?.valid) normalized = result.normalized;
       }
@@ -268,52 +239,9 @@ export async function writeVenueDetails(
       )
     )
       throw new AppError("venue.detail_changed", { field });
-    if (field === "province" || field === "timeZone") {
-      const reason =
-        field === "timeZone" && model.businessDayClock.clock.cutoverChanges.length > 0
-          ? "business_day_history"
-          : model.hasSales
-            ? "sales"
-            : field === "province"
-              ? "geography_context"
-              : model.hasOrderHistory
-                ? "orders"
-                : undefined;
-      if (reason !== undefined) throw new AppError("venue.detail_locked", { field, reason });
-    }
     Object.assign(delta, { [field]: normalized });
   }
   if (Object.keys(delta).length === 0) return { changed: false, model };
-  const venueFields: Partial<
-    Pick<
-      VenueDetailValues,
-      "name" | "addressLine1" | "addressLine2" | "postalCode" | "city" | "province"
-    >
-  > = {};
-  for (const field of [
-    "name",
-    "addressLine1",
-    "addressLine2",
-    "postalCode",
-    "city",
-    "province",
-  ] as const)
-    if (delta[field] !== undefined) Object.assign(venueFields, { [field]: delta[field] });
-  const { timeZone } = delta;
-  if (Object.keys(venueFields).length > 0) await saveVenueFields(tx, venueFields, personId);
-  if (timeZone !== undefined) {
-    await saveSettings(tx, BUSINESS_DAY_SETTINGS, {
-      doc: { timeZone },
-      expectedRevision: model.businessDayClock.revision,
-      personId,
-    });
-  }
-  return {
-    changed: true,
-    model: await readVenueDetails(
-      tx,
-      at,
-      delta.timeZone === undefined ? model.businessDayClock : undefined,
-    ),
-  };
+  await saveVenueFields(tx, delta, personId);
+  return { changed: true, model: await readVenueDetails(tx, at, model.businessDayClock) };
 }

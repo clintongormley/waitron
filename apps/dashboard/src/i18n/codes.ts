@@ -209,17 +209,17 @@ export const CODE_MESSAGES: Readonly<
   "venue.time_zone_invalid": {
     en: en["zone_repair.invalid_zone"],
     es: es["zone_repair.invalid_zone"],
-    "gl-ES": "O fuso horario escollido non é válido para o local.",
+    "gl-ES": "Ese fuso horario non é válido para este local.",
   },
   "venue.time_zone_conversion_failed": {
     en: en["zone_repair.conversion_failed"],
     es: es["zone_repair.conversion_failed"],
-    "gl-ES": "Non se puideron converter as horas ao novo fuso horario.",
+    "gl-ES": "Non se puido calcular a hora local deste fuso horario.",
   },
   "venue.time_zone_repair_not_needed": {
     en: en["zone_repair.not_needed"],
     es: es["zone_repair.not_needed"],
-    "gl-ES": "O fuso horario do local non precisa corrección.",
+    "gl-ES": "O local xa ten un fuso horario válido.",
   },
   "attendance.state_changed": {
     en: "The attendance record changed.",

@@ -39,7 +39,6 @@ it("the installed command refuses a missing host-state directory before creating
     "postal-code": "28001",
     city: "Madrid",
     province: "Madrid",
-    "time-zone": "Europe/Madrid",
     "day-cutover": "06:00",
     "series-code": "A",
     "corrective-series-code": "R",

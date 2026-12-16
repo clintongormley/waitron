@@ -274,7 +274,6 @@
   "src/screens/venue-settings-screen.test.ts": 0.9,
   "src/screens/venue-zone-repair.a11y.test.ts": 12.7,
   "src/screens/venue-zone-repair.test.ts": 2.3,
-  "src/screens/venue-zone-repair.unsaved.test.ts": 0.7,
   "src/session-signals.generation.test.ts": 0.3,
   "src/session-signals.test.ts": 0.4,
   "src/state/alert-arrivals.test.ts": 0.4,

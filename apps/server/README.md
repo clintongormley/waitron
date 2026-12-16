@@ -232,12 +232,16 @@ WAITRON_ADMIN_PASSWORD='choose-a-strong-one' \
     --taxpayer-domicile '8 Taxpayer Street, 28013 Madrid' \
     --venue-name Counter --territory ES-common --locale es-ES \
     --address-line1 '1 Main Street' --postal-code 28001 --city Madrid --province Madrid \
-    --time-zone Europe/Madrid --day-cutover 06:00 \
+    --day-cutover 06:00 \
     --series-code A --full-series-code FF --corrective-series-code R \
     --full-corrective-series-code RF \
     --admin-name 'Owner' --admin-email 'owner@example.com' \
     --yes
 ```
+
+The venue's time zone follows `--country` and `--province`. For a Spanish venue, a province that does
+not exist, one outside `--territory`, or a postcode that is malformed or belongs to another province,
+is refused.
 
 The command seeds the venue's first **admin** person. `--admin-name`, the required `--admin-email`
 and the optional `--admin-first-names` / `--admin-last-names` are not secrets, so they stay as

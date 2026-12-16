@@ -638,7 +638,7 @@ describe("transaction-time and persisted history checks", () => {
     });
     expect(await clockRows()).toEqual({ changes: [], settings: [{ revision: 1 }] });
   });
-  it("locks time-zone edits after clock history but permits a name edit", async () => {
+  it("refuses a time-zone edit after a dated start but permits a name edit", async () => {
     expect((await request("PUT", "/business-day-start", proposal())).status).toBe(200);
     const model = await inTx((tx) => readVenueDetails(tx));
     const timezone = await request("PATCH", "", {
@@ -951,23 +951,6 @@ describe("the preview chooses the changeover itself", () => {
       });
     });
   });
-});
-
-it("the general clock preview shows the dated start in force at the supplied instant", async () => {
-  await inTx((tx) =>
-    tx.insert(dayCutoverChanges).values({
-      effectiveBusinessDay: "2026-11-04",
-      dayCutover: "07:00:00",
-    }),
-  );
-  at = new Date("2026-11-04T06:00:00.000Z");
-  const response = await request(
-    "GET",
-    "/clock-preview?timeZone=Europe%2FMadrid&dayCutover=07%3A00",
-  );
-  expect(response.status).toBe(200);
-  const answer = await response.json();
-  expect(answer.current).toMatchObject({ businessDay: "2026-11-04", dayCutover: "07:00" });
 });
 
 describe("a Save takes the next changeover", () => {

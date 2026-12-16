@@ -53,11 +53,9 @@ import {
   writeVenueDetails,
 } from "./venue-details.js";
 import { previewBusinessDayStart, writeBusinessDayStart } from "./business-day-start.js";
-
-import { venueClockPreview } from "./venue-clock-preview.js";
 import { registeredAddressRefusal } from "./registered-address-check.js";
 import { privacyContactRequest } from "./venue-privacy.js";
-import type { VenueClockPreview, VenueDefaults, VenueDetailWrite } from "./venue-detail-types.js";
+import type { BackupDeadlines, VenueDefaults, VenueDetailWrite } from "./venue-detail-types.js";
 import { mountAddressLookupApi, type AddressLookupAccess } from "./address-lookup-api.js";
 import "./errors.js";
 
@@ -227,7 +225,7 @@ export function mountVenueSettingsApi(
     fiscal: FiscalContribution;
     addressLookup?: AddressLookupAccess;
     now?: () => Date;
-    readBackupDeadlines?: () => VenueClockPreview["backupDeadlines"];
+    readBackupDeadlines?: () => BackupDeadlines;
     venueLocale?: string;
     contentLanguageRules?: ContentLanguageRules;
     contentLanguageNote?: RequiredContentLanguageNote | null;
@@ -393,26 +391,6 @@ export function mountVenueSettingsApi(
         writeBusinessDayStart(tx, body, (deps.now ?? (() => new Date()))(), personId),
       );
       return c.json(result);
-    }),
-  );
-  app.get("/management-api/venue-details/clock-preview", (c) =>
-    run(c, log, async () => {
-      const model = await gated(
-        requireManagementSession(c),
-        async (tx) => ({ clock: (await readVenueDetails(tx)).businessDayClock.clock }),
-        "venue.view",
-      );
-      const preview = venueClockPreview(
-        (deps.now ?? (() => new Date()))(),
-        model.clock,
-        {
-          ...model.clock,
-          timeZone: c.req.query("timeZone") ?? "",
-          dayCutover: c.req.query("dayCutover") ?? "",
-        },
-        deps.readBackupDeadlines?.() ?? { archive: null, cloud: null },
-      );
-      return c.json(preview);
     }),
   );
   app.patch("/management-api/venue-details", (c) =>

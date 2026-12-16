@@ -1,9 +1,10 @@
-import type { WtInput } from "@waitron/ui";
+import type { WtFormActions, WtInput } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import type { DashboardApi } from "../api/client.js";
+import type { BusinessDayStartInput, BusinessDayStartPreview } from "../api/venue-api.js";
 import type { VenueDetailsPanel } from "./venue-details-panel.js";
 import { setLocale } from "../i18n/t.js";
 import "./venue-details-panel.js";
@@ -252,3 +253,175 @@ it("a real child save closes before the parent refresh fails and cannot submit t
   expect(editor.shadowRoot!.querySelector("wt-input")).toBeNull();
   expect(editor.shadowRoot!.querySelector("[data-test=save]")).toBeNull();
 });
+
+const CLOCK_CHANGED = "The business-day start has changed.";
+async function openOnSharedClock() {
+  setLocale("en-GB");
+  const server = { revision: 0, dayCutover: "05:00", refuseAlways: false, changeOnRead: false };
+  const counts = { previews: 0, passiveReads: 0 };
+  const writes: BusinessDayStartInput[] = [];
+  const details = () => {
+    const model = venueDetailsFixture({ dayCutover: server.dayCutover });
+    return {
+      ...model,
+      businessDayClock: { ...model.businessDayClock, revision: server.revision },
+    };
+  };
+  const check = (revision: number) => {
+    if (server.refuseAlways || revision !== server.revision)
+      throw { code: "venue.business_day_changed" };
+  };
+  const api = {
+    liveData: new LiveData(),
+    getVenueDetails: async () => details(),
+    background: {
+      getVenueDetails: async () => {
+        counts.passiveReads++;
+        // Without a timer turn, an endless loop would hang the page instead of failing a count.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        if (server.changeOnRead) server.revision++;
+        return details();
+      },
+    },
+    previewBusinessDayStart: async (input: {
+      dayCutover: string;
+      expectedClockRevision: number;
+    }): Promise<BusinessDayStartPreview> => {
+      counts.previews++;
+      check(input.expectedClockRevision);
+      return {
+        revision: server.revision,
+        previousDay: {
+          businessDay: "2026-10-06",
+          dayCutover: server.dayCutover,
+          startAt: "2026-10-06T03:00:00.000Z",
+          endAt: "2026-10-07T01:00:00.000Z",
+        },
+        effectiveDay: {
+          businessDay: "2026-10-07",
+          dayCutover: input.dayCutover,
+          startAt: "2026-10-07T01:00:00.000Z",
+          endAt: "2026-10-08T01:00:00.000Z",
+        },
+        conflicts: [],
+        conflictCount: 0,
+        unlistedCount: 0,
+        backupDeadlines: { archive: null, cloud: null },
+      };
+    },
+    putBusinessDayStart: async (input: BusinessDayStartInput) => {
+      writes.push(input);
+      check(input.expectedClockRevision);
+      return { changed: true, model: details() };
+    },
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<VenueDetailsPanel>("dashboard-venue-details-panel", { api });
+  const find = () => el.shadowRoot!.querySelector("dashboard-business-day-start-editor");
+  await expect.poll(find).toBeTruthy();
+  const editor = find()!;
+  await editor.updateComplete;
+  const q = <T extends HTMLElement>(sel: string) => editor.shadowRoot!.querySelector<T>(sel);
+  const press = async (action: string) => {
+    q(`[data-test=${action}]`)!.click();
+    await editor.updateComplete;
+  };
+  const field = () => q<WtInput>("[name=dayCutover]");
+  const type = async (value: string) => {
+    field()!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+    );
+    await editor.updateComplete;
+  };
+  const save = () => q<HTMLElementTagNameMap["wt-button"]>("[data-test=save]");
+  const refusals = () =>
+    [
+      field()?.error,
+      q<WtFormActions>("wt-form-actions")?.error,
+      ...[...editor.shadowRoot!.querySelectorAll("[role=alert]")].map((n) => n.textContent?.trim()),
+    ].filter(Boolean);
+  const reopen = async () => {
+    await press("cancel");
+    await expect.poll(field).toBeNull();
+    await press("change");
+  };
+  const settle = async () => {
+    for (let turn = 0; turn < 20; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await editor.updateComplete;
+    }
+  };
+  return { server, counts, writes, editor, press, field, type, save, refusals, reopen, settle };
+}
+
+it("reads the new start after a refused Save, so Cancel and reopening lets the next Save through", async () => {
+  const { server, counts, writes, editor, press, field, type, save, refusals, reopen } =
+    await openOnSharedClock();
+  await press("change");
+  await type("03:00");
+  await expect.poll(() => save()!.disabled).toBe(false);
+  Object.assign(server, { revision: 1, dayCutover: "04:00" });
+  await press("save");
+  await expect.poll(refusals).toEqual([CLOCK_CHANGED]);
+  await expect.poll(() => editor.model.revision).toBe(1);
+  await editor.updateComplete;
+  expect(refusals()).toEqual([CLOCK_CHANGED]);
+  expect(field()!.value).toBe("03:00");
+  await reopen();
+  expect(field()!.value).toBe("04:00");
+  expect(refusals()).toEqual([]);
+  await type("03:00");
+  await expect.poll(() => save()!.disabled).toBe(false);
+  expect(counts.passiveReads).toBe(1);
+  await press("save");
+  await expect.poll(field).toBeNull();
+  expect(writes.map((write) => write.expectedClockRevision)).toEqual([0, 1]);
+});
+it("reads the new start after a refused preview, so Cancel and reopening lets a Save through", async () => {
+  const { server, counts, writes, editor, press, field, type, save, refusals, reopen } =
+    await openOnSharedClock();
+  await press("change");
+  Object.assign(server, { revision: 1, dayCutover: "04:00" });
+  await type("03:00");
+  await expect.poll(refusals).toEqual([CLOCK_CHANGED]);
+  await expect.poll(() => editor.model.revision).toBe(1);
+  await editor.updateComplete;
+  expect(refusals()).toEqual([CLOCK_CHANGED]);
+  expect(field()!.value).toBe("03:00");
+  await reopen();
+  expect(field()!.value).toBe("04:00");
+  expect(refusals()).toEqual([]);
+  await type("03:00");
+  await expect.poll(() => save()!.disabled).toBe(false);
+  expect(counts.passiveReads).toBe(1);
+  await press("save");
+  await expect.poll(field).toBeNull();
+  expect(writes.map((write) => write.expectedClockRevision)).toEqual([1]);
+});
+it.each([
+  ["the same start", false],
+  ["a newer start each time", true],
+])(
+  "reads once for each refusal while the server keeps refusing and answers %s",
+  async (_answer, changeOnRead) => {
+    const { server, counts, writes, press, field, type, save, refusals, reopen, settle } =
+      await openOnSharedClock();
+    server.changeOnRead = changeOnRead;
+    await press("change");
+    await type("03:00");
+    await expect.poll(() => save()!.disabled).toBe(false);
+    server.refuseAlways = true;
+    await press("save");
+    await settle();
+    expect(writes).toHaveLength(1);
+    expect(counts).toEqual({ previews: 1, passiveReads: 1 });
+    expect(refusals()).toEqual([CLOCK_CHANGED]);
+    expect(field()!.value).toBe("03:00");
+    await reopen();
+    await type("03:00");
+    await settle();
+    expect(counts).toEqual({ previews: 2, passiveReads: 2 });
+    expect(refusals()).toEqual([CLOCK_CHANGED]);
+    expect(field()!.value).toBe("03:00");
+    expect(writes).toHaveLength(1);
+  },
+);

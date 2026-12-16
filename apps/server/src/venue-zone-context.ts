@@ -20,7 +20,6 @@ import type { IssueScope } from "@waitron/fiscal";
 
 export interface ZoneContext {
   nodeId: string;
-  legalName: string;
   country: string;
   province: string | null;
   savedZone: SavedTimeZone;
@@ -37,7 +36,6 @@ export async function readZoneContext(tx: Transaction, scope: IssueScope): Promi
   const clockRevision = await readBusinessDayRevision(tx);
   return {
     nodeId: scope.nodeId,
-    legalName: taxpayer.legalName,
     country: taxpayer.country,
     province: place.province,
     savedZone: classifySavedTimeZone(clock.timeZone),
@@ -59,17 +57,15 @@ export function validateZoneClock(clock: BusinessDayClock, at: Date): void {
   for (const day of days) businessDayBounds(clock, day);
 }
 
-export async function validateRetainedZoneClock(
-  tx: Transaction,
-  scope: IssueScope,
+export function validateRetainedZoneClock(
+  retained: BusinessDayClock,
   candidateZone: string,
   at: Date,
-): Promise<BusinessDayClock> {
-  const context = await readZoneContext(tx, scope);
+): BusinessDayClock {
   const zone = classifyTimeZone(candidateZone);
   if (zone.kind !== "valid") throw new AppError("venue.time_zone_invalid", { reason: zone.kind });
   timeZoneOffsetMinutes(zone.timeZone, at);
-  const clock = { ...context.clock, timeZone: zone.timeZone };
+  const clock = { ...retained, timeZone: zone.timeZone };
   validateZoneClock(clock, at);
   return clock;
 }

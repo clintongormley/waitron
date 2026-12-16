@@ -23,7 +23,6 @@ function stubApi(initial: Account = STORED) {
   return {
     liveData: new LiveData(),
     getVenueDetails: vi.fn(async () => structuredClone(current)),
-    getVenueClockPreview: vi.fn(),
     patchVenueDetails: vi.fn(),
     saveBankAccount: vi.fn(async ({ iban, bankName }: { iban: string; bankName: string }) => {
       current = withAccount(iban === "" ? null : { iban, bankName: bankName || null });

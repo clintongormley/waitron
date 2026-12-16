@@ -399,8 +399,6 @@ Object.defineProperty(performance, "now", { value: () => 0 });
     "Madrid",
     "--province",
     "Madrid",
-    "--time-zone",
-    "Europe/Madrid",
     "--day-cutover",
     "06:00",
     "--series-code",

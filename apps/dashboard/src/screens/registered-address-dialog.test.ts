@@ -66,7 +66,6 @@ function stubApi(stored: string | null = OLD, venue: Venue = {}) {
   return {
     liveData: new LiveData(),
     getVenueDetails: vi.fn(async () => structuredClone(current)),
-    getVenueClockPreview: vi.fn(),
     patchVenueDetails: vi.fn(),
     renameTaxpayer: vi.fn(),
     changeTaxpayerDomicile: vi.fn(
@@ -1073,9 +1072,7 @@ it("fills nothing from an address in another country, and says why on the search
   await open(panel);
   await choose(panel, { ...MADRID, countryCode: "PT", postalCode: "1100-148" });
   expect(values(panel)).toEqual(["Calle Fiscal 8", "", "28013", "Madrid", "Madrid"]);
-  expect(search(panel)!.message).toBe(
-    "That address is not in Spain. Choose another or edit the street address.",
-  );
+  expect(search(panel)!.message).toBe("That address is not in Spain.");
   await choose(panel, MADRID);
   expect(search(panel)!.message).toBe("");
 });

@@ -656,25 +656,16 @@ it("leaves the category report at time of sale alone when the menu is edited", a
   }
 });
 
-it.each(["settings.business_day", "taxpayer", "sales", "working_orders"])(
+it.each(["settings.business_day", "settings.venue", "taxpayer", "day_cutover_changes"])(
   "refreshes venue details passively after %s changes, retaining active PATCH activity",
   async (type) => {
     const model = venueDetailsFixture();
-    const afterSale = {
-      ...model,
-      hasSales: true,
-      policy: {
-        ...model.policy,
-        province: { decision: "refuse", reasons: ["sales"] },
-        timeZone: { decision: "refuse", reasons: ["sales"] },
-        dayCutover: { decision: "refuse", reasons: ["sales"] },
-      },
-    };
+    const changed = venueDetailsFixture({ name: "Changed elsewhere" });
     let reads = 0;
     const fetchImpl = vi.fn(async (_path: string, init: RequestInit) => {
       if (init.method === "PATCH") return new Response(JSON.stringify({ changed: false, model }));
       reads++;
-      return new Response(JSON.stringify(reads === 1 ? model : afterSale));
+      return new Response(JSON.stringify(reads === 1 ? model : changed));
     });
     const active = vi.fn();
     const api = new DashboardApi("", fetchImpl, undefined, active);
@@ -683,8 +674,6 @@ it.each(["settings.business_day", "taxpayer", "sales", "working_orders"])(
       { type: "settings.business_day" },
       { type: "settings.venue" },
       { type: "taxpayer" },
-      { type: "sales" },
-      { type: "working_orders" },
       { type: "day_cutover_changes" },
     ]);
     const observed = api.liveData.observe(query, () => {});
@@ -692,7 +681,7 @@ it.each(["settings.business_day", "taxpayer", "sales", "working_orders"])(
       await vi.waitFor(() => expect(observed.snapshot.status).toBe("ready"));
       expect(observed.snapshot.value).toEqual(model);
       api.liveData.invalidate([{ type, id: "another-client" }]);
-      await vi.waitFor(() => expect(observed.snapshot.value).toEqual(afterSale));
+      await vi.waitFor(() => expect(observed.snapshot.value).toEqual(changed));
       expect(fetchImpl.mock.calls.map(([path, init]) => [path, init.method])).toEqual([
         ["/management-api/venue-details", "GET"],
         ["/management-api/venue-details", "GET"],

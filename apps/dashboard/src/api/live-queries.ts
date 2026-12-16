@@ -431,15 +431,7 @@ export const QUERY_DEPENDENCIES = {
   getDepartmentReceipt: ["departments", "settings.business_day", "settings.venue"],
   // Each active device's resolved receipt printer (`activeReceiptSettings` in receipt-preview-api.ts).
   getReceiptPaperWidths: ["printers", "devices", "device_profiles"],
-  getVenueDetails: [
-    "settings.business_day",
-    "settings.venue",
-    "taxpayer",
-    "sales",
-    "working_orders",
-
-    "day_cutover_changes",
-  ],
+  getVenueDetails: ["settings.business_day", "settings.venue", "taxpayer", "day_cutover_changes"],
   getVenueLanguages: ["settings.venue", "settings.business_day", "taxpayer"],
   getVenueDefaults: ["settings.business_day", "settings.venue", "settings.menu", "taxpayer"],
   getVenuePrivacy: ["settings.venue"],

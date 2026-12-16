@@ -5,7 +5,9 @@ import {
   contentLanguageRules,
   findAdministrativeArea,
   findAdministrativeAreaByPostalCode,
+  postalCodeFitsArea,
   receiptLanguageRules,
+  resolveAreaTimeZone,
   resolveCountryLocale,
   resolveFiscalJurisdiction,
 } from "./country.js";
@@ -64,6 +66,21 @@ describe("country geography", () => {
       ],
     };
     expect(findAdministrativeAreaByPostalCode(overlapping, "10000")?.code).toBe("02");
+  });
+
+  it("says whether a postcode belongs to an area", () => {
+    const north = findAdministrativeArea(pack, "North");
+    expect(postalCodeFitsArea(pack, "10000", north)).toBe(true);
+    expect(postalCodeFitsArea(pack, "20000", north)).toBe(false);
+    expect(postalCodeFitsArea(pack, "99999", north)).toBe(false);
+    expect(postalCodeFitsArea(pack, "99999", undefined)).toBe(false);
+    expect(postalCodeFitsArea({ ...pack, administrativeAreas: [] }, "99999", undefined)).toBe(true);
+  });
+
+  it("answers an area's own time zone, else the country's", () => {
+    expect(resolveAreaTimeZone(pack, findAdministrativeArea(pack, "North"))).toBe("Europe/North");
+    expect(resolveAreaTimeZone(pack, findAdministrativeArea(pack, "South"))).toBe("Europe/Example");
+    expect(resolveAreaTimeZone(pack, undefined)).toBe("Europe/Example");
   });
 
   it("resolves supported and explicitly unsupported fiscal jurisdictions", () => {

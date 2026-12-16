@@ -314,7 +314,8 @@ the season painter continues saving through the season-week route._
   (owner, 2026-10-17: accepted as built, A755)**, such as "Locked: the venue has recorded sales.",
   and the "· locked" marker beside the field names which field it is, where the mock-up's foot
   named the field in the sentence. **2026-11-30:** A1666 slice 3 (#4791) moved each reason under its
-  own field and removed the "· locked" marker.
+  own field and removed the "· locked" marker. **2026-12-16:** the recorded-sales
+  reason is gone (A2076): no field is locked because of sales.
 
 - **A venue's province never changes (owner, 2026-10-17).** The Venue card shows Province as a
   locked row, and `apps/server/src/venue-details.ts` refuses every province change.
@@ -348,9 +349,9 @@ the season painter continues saving through the season-week route._
 
 - **Business-day changes are dated (A495, 2026-10-11).** You schedule one future start, from
   two to 366 business-calendar dates ahead. You can replace or cancel it before the preceding
-  business day begins. Time-zone edits remain locked after history or a dated start. A pending
-  change pauses time-affecting hours edits; names, colours and menus remain editable. Recurring
-  hours must remain valid under retained starts; an all-day range or a conflicting endpoint
+  business day begins. The venue's time zone follows its province and cannot be edited (owner,
+  2026-12-15, A2076). A pending change pauses time-affecting hours edits; names, colours and menus
+  remain editable. Recurring hours must remain valid under retained starts; an all-day range or a conflicting endpoint
   needs re-authoring before scheduling. Reports keep historical date boundaries, not snapshots
   of authored hours. Full backups retain the timeline; configuration export refuses a pending
   change and otherwise exports the active start with no history. The
@@ -399,10 +400,10 @@ the season painter continues saving through the season-week route._
   tree does.
 - **A9 wages** will read the calendar's holiday facts through its own composition contract;
   nothing in Hours computes pay. (A261 step 5, Hours, #1298.)
-- **Step 7 time zone and cutover** (A261). #1281 refuses a time zone or cutover change once the
-  venue has any sale, working order or daily close. Hours keeps wall times and date keys as stored and
-  reads again on a `locations` change; allowing a change after trading would need its own
-  decision on what stored hours mean.
+- **Step 7 time zone and cutover** (A261). Venue settings refuses every time-zone change (A2076),
+  and the day start changes only in its own editor, from the next changeover (A788). Hours keeps wall times and date
+  keys as stored and reads again on a `locations` change; allowing a zone change would need its
+  own decision on what stored hours mean.
   _2026-11-14 (A1308 5h):_ the old table is removed; see the [drop plan](https://github.com/clintongormley/waitron/blob/0a049fa0ff84a09bb0eb863af66338c63ebeb087/docs/superpowers/plans/2026-11-08-a1308-5h-locations-drop.md).
 - **Venue details (A261 step 7, #1281).** Changes needing another fiscal/geographic context or
   history removal use a separately approved setup/reset instead. Later

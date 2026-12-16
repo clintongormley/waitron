@@ -32,40 +32,21 @@ export type VenueDetailField = keyof VenueDetailValues;
 export type VenueDetailPatch = Partial<VenueDetailValues>;
 
 export type DetailReason =
-  | "sales"
-  | "orders"
-  | "geography_context"
-  | "current_details_only"
-  | "holiday_geography"
-  | "clock_effects"
-  | "business_day_history";
+  "geography_context" | "current_details_only" | "holiday_geography" | "clock_effects";
 
 export type TradingAdmissionView = {
   state: "ready" | "unchecked" | "missing" | "invalid" | "restart_required";
 };
 
 export interface ZoneRepairView {
-  nodeId: string;
-  legalName: string;
-  country: string;
-  province: string | null;
   category: "missing" | "invalid" | "valid";
   eligible: boolean;
   clockRevision: number;
-  timeZone?: string;
-  choices: readonly string[];
   suggestion: string | null;
   admission: TradingAdmissionView;
-  clock: {
-    dayCutover: string;
-    cutoverChanges: { effectiveBusinessDay: string; dayCutover: string }[];
-  };
   preview?: {
-    at: string;
-    timeZone: string;
     civilDate: string;
     timeOfDay: string;
-    offsetMinutes: number;
     businessDay: string;
     dayCutover: string;
   };
@@ -77,14 +58,10 @@ export interface VenueDetailsModel {
   issuer: { country: string; legalName: string; taxId: string };
   taxpayerDomicile: string | null;
   bankAccount: { iban: string; bankName: string | null } | null;
-  hasSales: boolean;
-  hasOrderHistory: boolean;
   policy: Record<
     VenueDetailField,
     { decision: "allow" | "allow_with_warning" | "refuse"; reasons: DetailReason[] }
   >;
-  provinces: { code: string; name: string }[];
-  timeZones: readonly string[];
 }
 
 export interface VenueDetailWrite {
@@ -92,20 +69,9 @@ export interface VenueDetailWrite {
   expected: VenueDetailValues;
 }
 
-export interface VenueClockView {
-  timeZone: string;
-  dayCutover: string;
-  civilDate: string;
-  timeOfDay: string;
-  businessDay: string;
-  transitions: { at: string; civilDate: string; boundaryAt: string; boundaryTime: string }[];
-}
-
-export interface VenueClockPreview {
-  at: string;
-  current: VenueClockView | null;
-  proposed: VenueClockView;
-  backupDeadlines: { archive: string | null; cloud: string | null };
+export interface BackupDeadlines {
+  archive: string | null;
+  cloud: string | null;
 }
 
 export interface BusinessDayClockModel {
@@ -149,7 +115,7 @@ export interface BusinessDayStartPreview {
   }[];
   conflictCount: number;
   unlistedCount: number;
-  backupDeadlines: VenueClockPreview["backupDeadlines"];
+  backupDeadlines: BackupDeadlines;
 }
 // ── Receipt-trim (configurable-till) types ────────────────────────────────────────────────────────
 
@@ -287,14 +253,10 @@ export class VenueApi extends PaymentsApi {
   }
   // ── Receipt-trim configuration ────────────────────────────────────────────────────────────────
 
-  getVenueZoneRepair(timeZone?: string): Promise<ZoneRepairView> {
-    const query = timeZone === undefined ? "" : `?timeZone=${encodeURIComponent(timeZone)}`;
-    return this.#request(
-      `/management-api/venue-details/time-zone-repair${query}`,
-      "GET",
-      undefined,
-      { passive: true },
-    );
+  getVenueZoneRepair(): Promise<ZoneRepairView> {
+    return this.#request("/management-api/venue-details/time-zone-repair", "GET", undefined, {
+      passive: true,
+    });
   }
   confirmVenueZone(input: {
     timeZone: string;

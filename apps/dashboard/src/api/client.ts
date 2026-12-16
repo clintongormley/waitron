@@ -54,7 +54,7 @@ export type {
 
 import type { MenuReadRevision } from "./menu-api.js";
 import type { ThemeLogoPrint } from "./email-theme-api.js";
-import type { VenueClockPreview, BusinessDayStartPreview } from "./venue-api.js";
+import type { BusinessDayStartPreview } from "./venue-api.js";
 import { StaffApi } from "./staff-api.js";
 export type { MenuPriceRow, MenuPriceVariant } from "@waitron/shared";
 export type {
@@ -229,14 +229,6 @@ export class DashboardApi extends StaffApi {
 
   get imageLibraryRequest(): DashboardRequest {
     return this.#request;
-  }
-
-  getVenueClockPreview(clock: {
-    timeZone: string;
-    dayCutover: string;
-  }): Promise<VenueClockPreview> {
-    const query = new URLSearchParams(clock);
-    return this.background.#request(`/management-api/venue-details/clock-preview?${query}`, "GET");
   }
 
   previewBusinessDayStart(input: {

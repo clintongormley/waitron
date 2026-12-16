@@ -428,19 +428,11 @@ it.each([
 });
 
 it.each([
-  ["connection.failed", "en-GB", "The business-day clock changed. Close and reopen to review it."],
-  [
-    "venue.business_day_locked",
-    "en-GB",
-    "The business-day clock changed. Close and reopen to review it.",
-  ],
-  [
-    "venue.business_day_locked",
-    "es-ES",
-    "El inicio del día ha cambiado. Cierra y vuelve a abrir para revisarlo.",
-  ],
+  ["connection.failed", "en-GB", "The business-day start has changed."],
+  ["venue.business_day_locked", "en-GB", "The business-day start has changed."],
+  ["venue.business_day_locked", "es-ES", "El inicio del día de trabajo ha cambiado."],
 ] as const)(
-  "shows how to reopen a stale edit alongside a %s refusal in %s",
+  "says the saved start changed alongside a %s refusal in %s",
   async (code, locale, staleMessage) => {
     setLocale(locale);
     const { el } = await rig({
@@ -489,6 +481,33 @@ it("shows the refusal once when Save already reported that the clock changed", a
   );
   expect(text(q(el, "[role=status]")) ?? "").toBe("");
   expect(save(el).disabled).toBe(true);
+});
+
+it("leaves the venue details unread when a preview is refused after the window closed", async () => {
+  let refuse!: (error: unknown) => void;
+  const { el, api } = await rig({
+    previewBusinessDayStart: () => new Promise((_resolve, reject) => (refuse = reject)),
+  });
+  await click(el, "change");
+  await change(el, "dayCutover", "03:00");
+  await click(el, "cancel");
+  await expect.poll(() => q(el, "[name=dayCutover]")).toBeNull();
+  refuse({ code: "venue.business_day_changed" });
+  await flush(el);
+  expect(api.liveData.invalidate).not.toHaveBeenCalled();
+  expect(q(el, "[role=alert]")).toBeNull();
+});
+it("leaves the venue details unread when a Save is refused after the card left the page", async () => {
+  let refuse!: (error: unknown) => void;
+  const { el, api } = await rig({
+    putBusinessDayStart: () => new Promise((_resolve, reject) => (refuse = reject)),
+  });
+  await ready(el);
+  await click(el, "save");
+  el.remove();
+  refuse({ code: "venue.business_day_changed" });
+  await flush(el);
+  expect(api.liveData.invalidate).not.toHaveBeenCalled();
 });
 
 it("presents preview boundaries on the venue clock", async () => {
@@ -985,8 +1004,8 @@ const refusing = (params: Record<string, unknown>) => ({
   },
 });
 it.each([
-  ["en-GB", "That changeover has just passed. Check the new time and save again."],
-  ["es-ES", "Ese cambio de día acaba de pasar. Revisa la nueva hora y vuelve a guardar."],
+  ["en-GB", "That changeover has just passed."],
+  ["es-ES", "Ese cambio de día acaba de pasar."],
 ])(
   "names a changeover that passed during Save in %s and previews again",
   async (locale, message) => {
@@ -1033,8 +1052,11 @@ it.each([
   },
 );
 it.each([
-  ["en-GB", "The clocks change on Sun 25 Oct. Save again from Mon 26 Oct, 02:30."],
-  ["es-ES", "La hora oficial cambia el dom 25 oct. Vuelve a guardar desde lun 26 oct, 02:30."],
+  ["en-GB", "The clocks change on Sun 25 Oct. The new start can be saved from Mon 26 Oct, 02:30."],
+  [
+    "es-ES",
+    "La hora oficial cambia el dom 25 oct. El nuevo inicio se puede guardar desde lun 26 oct, 02:30.",
+  ],
 ])("says when a Save will work after the clocks change in %s", async (locale, message) => {
   setLocale(locale);
   const { el } = await rig(
@@ -1073,7 +1095,8 @@ it("puts a preview refusal naming the time under the field, without Retry", asyn
   );
   await click(el, "change");
   await change(el, "dayCutover", "02:30");
-  const message = "The clocks change on Sun 25 Oct. Save again from Mon 26 Oct, 02:30.";
+  const message =
+    "The clocks change on Sun 25 Oct. The new start can be saved from Mon 26 Oct, 02:30.";
   await expect.poll(() => q<WtInput>(el, "[name=dayCutover]")!.error).toBe(message);
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   expect(q(el, "[data-test=preview-retry]")).toBeNull();
@@ -1106,7 +1129,7 @@ it("says the clock changed when it changes under a preview refused over the time
   await click(el, "change");
   await change(el, "dayCutover", "02:30");
   await expect.poll(() => q<WtInput>(el, "[name=dayCutover]")!.error).toBeTruthy();
-  const changed = "The business-day clock changed. Close and reopen to review it.";
+  const changed = "The business-day start has changed.";
   el.model = {
     ...october(),
     clock: {
