@@ -284,14 +284,10 @@ it.each([[320, 700] as const, PHONE, WIDE])(
   },
 );
 
-it("hides while a drag shows the bin, and comes back when the drag is given up", async () => {
-  const { floor } = await atFloor(PHONE);
-  floor.canChangeToday = true;
-  await refuse(floor, FIXED);
-  const shown = () => boxOf(floor)!.checkVisibility({ visibilityProperty: true });
-  expect(shown()).toBe(true);
-  const map = mapOf(floor)!;
-  const at = map.shadowRoot!.querySelector("[part=table]")!.getBoundingClientRect();
+/** Drags the first table until the bin shows, and returns what gives the drag up. */
+async function dragToBin(floor: TillFloorScreen): Promise<() => void> {
+  const table = mapOf(floor)!.shadowRoot!.querySelector("[part=table]")!;
+  const at = table.getBoundingClientRect();
   const x = at.left + at.width / 2;
   const y = at.top + at.height / 2;
   const pointer = (target: EventTarget, type: string, over: object = {}) =>
@@ -309,15 +305,48 @@ it("hides while a drag shows the bin, and comes back when the drag is given up",
         ...over,
       }),
     );
-  pointer(map.shadowRoot!.querySelector("[part=table]")!, "pointerdown");
+  pointer(table, "pointerdown");
   await new Promise((resolve) => setTimeout(resolve, 600));
   pointer(window, "pointermove", { clientX: x + 30, clientY: y + 60 });
   await expect
     .poll(() => floor.shadowRoot!.querySelector("till-drag-bin")!.getBoundingClientRect().height)
     .toBeGreaterThan(0);
+  return () => pointer(window, "pointercancel");
+}
+
+it("hides while a drag shows the bin, and comes back when the drag is given up", async () => {
+  const { floor } = await atFloor(PHONE);
+  floor.canChangeToday = true;
+  await refuse(floor, FIXED);
+  const shown = () => boxOf(floor)!.checkVisibility({ visibilityProperty: true });
+  expect(shown()).toBe(true);
+  const giveUp = await dragToBin(floor);
   await expect.poll(shown).toBe(false);
-  pointer(window, "pointercancel");
+  giveUp();
   await expect.poll(shown).toBe(true);
+});
+
+it("an ordinary notice sits where it does with no refusal while the bin hides the box", async () => {
+  const { el, floor } = await atFloor(PHONE);
+  floor.canChangeToday = true;
+  const notice = () => {
+    const { left, right, bottom } = el
+      .shadowRoot!.querySelector("[data-submitted-toast]")!
+      .getBoundingClientRect();
+    return { left, right, bottom };
+  };
+  Object.assign(el, { submittedNotice: "Bill 1 cancelled" });
+  await flush(el);
+  await expect.poll(() => notice().right).toBeGreaterThan(0);
+  const alone = notice();
+  await refuse(floor, FIXED);
+  await expect.poll(() => notice().bottom).toBeLessThan(alone.bottom);
+  const above = notice();
+  const giveUp = await dragToBin(floor);
+  await expect.poll(notice).toEqual(alone);
+  giveUp();
+  await expect.poll(notice).toEqual(above);
+  expect(words(floor)).toBe(FIXED);
 });
 
 it.each([PHONE, WIDE])("an ordinary notice sits 8 px above the box (%i×%i)", async (...size) => {
@@ -373,7 +402,6 @@ it("is gone, with the notices back in their place, on an order opened over the f
   emit(floor, "open-table", { tableId: "t4", seated: true });
   await expect.poll(() => tableOrder(el)).toBeTruthy();
   expect(floor.isConnected).toBe(false);
-  expect(top()).toBe(0);
-  for (const side of ["left", "width"])
+  for (const side of ["top", "left", "width"])
     expect(el.style.getPropertyValue(`--till-floor-refusal-${side}`)).toBe("");
 });

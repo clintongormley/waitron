@@ -24,14 +24,13 @@ export interface FloorRefusalPlace {
 
 /** Lines the app's notices up with the floor's refusal, or with nothing once it has gone. */
 export function placeNotices(style: CSSStyleDeclaration, place: FloorRefusalPlace | null): void {
-  style.setProperty("--till-floor-refusal-top", `${place?.top ?? 0}px`);
-  for (const side of ["left", "width"] as const)
+  for (const side of ["top", "left", "width"] as const)
     if (place === null) style.removeProperty(`--till-floor-refusal-${side}`);
     else style.setProperty(`--till-floor-refusal-${side}`, `${place[side]}px`);
 }
 
 /** Floats the floor's refusal 8 px above the foot of what the floor scrolls in, tells the app where
- * it is, so its notices sit above it, and hides it while a drag shows the bin. */
+ * it is, so its notices sit above it, and hides it, telling no place, while a drag shows the bin. */
 export class FloorRefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #close: () => void;
@@ -90,7 +89,9 @@ export class FloorRefusalBox implements ReactiveController {
     box.style.left = `calc(${screen.left}px + var(--wt-space-3))`;
     box.style.width = `calc(${screen.width}px - 2 * var(--wt-space-3))`;
     box.style.bottom = `calc(${foot}px + var(--wt-space-2))`;
-    box.style.visibility = (this.#in("till-drag-bin")?.offsetHeight ?? 0) > 0 ? "hidden" : "";
+    const hidden = (this.#in("till-drag-bin")?.offsetHeight ?? 0) > 0;
+    box.style.visibility = hidden ? "hidden" : "";
+    if (hidden) return this.#tell(null);
     this.#tell({
       top: innerHeight - box.getBoundingClientRect().top,
       left: screen.left,

@@ -1319,7 +1319,7 @@ no room clear of the corner keeps its usual fit.
 
 `till-floor-key` (`apps/till/src/widgets/floor-key.ts`) belongs to the till. It keeps
 its own open state: put one where a floor map shows and it draws the button and its sheet. Set
-`covered` while a notice is over the map: the button is hidden, an open sheet closes, and the button
+`covered` while a notice covers the button: the button is hidden, an open sheet closes, and the button
 keeps its size, so a map that has it as `corner` moves no table. Its
 `tap` part is the 44 px area around the 36 px button; a page that lines the button up with something
 else adjusts that part, as All zones does. A new map fill, outline or state needs a row in

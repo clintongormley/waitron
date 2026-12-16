@@ -147,7 +147,7 @@ export class TillFloorKey extends LitElement {
     `,
   ];
 
-  /** Set while a notice is over the map: hides the button and closes its sheet. The button keeps its
+  /** Set while a notice covers the button: hides it and closes its sheet. The button keeps its
    * size, so the map keeps the space it made for it and no table moves. */
   @property({ type: Boolean, reflect: true }) covered = false;
   @state() private open = false;

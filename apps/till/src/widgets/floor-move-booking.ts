@@ -27,7 +27,7 @@ export interface FloorBookingHost extends ReactiveControllerHost {
   operatorSession: number;
 }
 
-export interface BookingRefusal {
+interface BookingRefusal {
   booking: string;
   move?: (event: Event) => void;
 }
