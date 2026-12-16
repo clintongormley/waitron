@@ -493,6 +493,13 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   A1974 PR 3; it changes how bills move.
   [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
 
+- **A2084. Order first, place it later, and one bar on every till screen (owner, 2026-12-16).** Any
+  till can take an order before choosing where it goes; Send then asks for a table, an open bill or a
+  name. One bar (Floor, Menu, a third button still open, More) on every screen, All zones as a short
+  home page with parked orders, and leaving an order parks it. Builds on the entry above. Drawn and
+  decided; the bar's third button waits for the owner.
+  [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md).
+
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
   menu sections that say what they hold, and no table-shortcut band. Drawn and approved; the plan is in the detail.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
