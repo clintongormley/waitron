@@ -670,7 +670,8 @@ export class TillFloorScreen extends LitElement {
       (this.wideFloor || view === "list") &&
       !overviewMap &&
       firstRead === undefined &&
-      empty === nothing
+      empty === nothing &&
+      (!this.#showAllZones || this.tablesAnswered)
         ? floorJobs(listed, this.#drawnAt, this.#showAllZones ? this.counterCards : [])
         : null;
     const jobList =
@@ -810,15 +811,17 @@ export class TillFloorScreen extends LitElement {
                     this.#smallMapRoom(),
                   )
                 : view === "list"
-                  ? floorOverview(
-                      overviewRooms,
-                      this.#zone.marks,
-                      (key) => this.#selectZone(key),
-                      jobList,
-                      this.#showAllZones ? this.counterCards : [],
-                      this.openCounterFromCard ?? this.#openCounterFloor,
-                      this.#drawnAt,
-                    )
+                  ? jobs === null
+                    ? nothing
+                    : floorOverview(
+                        overviewRooms,
+                        this.#zone.marks,
+                        (key) => this.#selectZone(key),
+                        jobList,
+                        this.#showAllZones ? this.counterCards : [],
+                        this.openCounterFromCard ?? this.#openCounterFloor,
+                        this.#drawnAt,
+                      )
                   : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
         ${this.#refusalBox.render(this.refusal, offline)}
