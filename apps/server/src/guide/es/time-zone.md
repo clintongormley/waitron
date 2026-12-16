@@ -6,9 +6,9 @@ Si la zona horaria guardada del local falta o no es válida, Waitron detiene las
 
 ## Confirmar {#confirm}
 
-La página muestra la zona horaria que corresponde al país y la provincia guardados del local, con la fecha y hora local, la jornada y el cambio de jornada. Antes del cambio de jornada, la jornada puede ser la de ayer. Por ejemplo, a las 01:30 del 15 de octubre con un cambio a las 06:00, la jornada es el 14 de octubre.
+La página muestra la zona horaria que corresponde al país y la provincia guardados del local, con la fecha y hora local, el día de trabajo y la hora a la que empieza. Antes de esa hora, el día de trabajo puede ser el de ayer. Por ejemplo, a la 01:30 del 15 de octubre con un día de trabajo que empieza a las 06:00, el día de trabajo es el 14 de octubre.
 
-Pulsa **Confirmar zona horaria**. Se conservan el cambio de jornada y sus cambios programados.
+Pulsa **Confirmar zona horaria**. Se conservan la hora a la que empieza el día de trabajo y sus cambios programados.
 
 ## Después de guardar {#restart}
 

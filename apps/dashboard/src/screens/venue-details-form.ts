@@ -1,4 +1,4 @@
-import { getCountryPack } from "@waitron/country-packs";
+import { findAdministrativeArea, getCountryPack, postalCodeFitsArea } from "@waitron/country-packs";
 import type { VenueDetailPatch, VenueDetailValues, VenueDetailField } from "../api/venue-api.js";
 
 export type EditableVenueField = Exclude<VenueDetailField, "province" | "timeZone" | "dayCutover">;
@@ -34,6 +34,7 @@ export function venueDetailPatch(
 export function venueDetailProblems(
   patch: VenueDetailPatch,
   country?: string,
+  province?: string | null,
 ): Partial<Record<EditableVenueField, string>> {
   const problems: Partial<Record<EditableVenueField, string>> = {};
   for (const field of VENUE_DETAIL_FIELDS) {
@@ -46,8 +47,12 @@ export function venueDetailProblems(
     if (["name", "addressLine1", "addressLine2", "city"].includes(field) && [...value].length > 200)
       problems[field] = "length";
     if (field === "postalCode" && country !== undefined) {
-      const result = getCountryPack(country)?.postalCode?.validate(value);
-      if (result?.valid === false) problems[field] = "postcode";
+      const pack = getCountryPack(country);
+      const area = pack && findAdministrativeArea(pack, province ?? "");
+      if (pack?.postalCode?.validate(value).valid === false) problems[field] = "postcode";
+      // Without a known province the server refuses any postcode change, for that reason instead.
+      else if (pack && area && !postalCodeFitsArea(pack, value, area))
+        problems[field] = "postcode_province";
     }
   }
   return problems;

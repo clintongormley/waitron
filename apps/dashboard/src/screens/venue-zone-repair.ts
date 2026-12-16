@@ -31,9 +31,8 @@ export class VenueZoneRepair extends LitElement {
         display: block;
         min-width: 0;
         max-width: var(--wt-form-max-width);
-        --wt-form-actions-surface: var(--wt-color-bg);
       }
-      .confirm {
+      .settings-card {
         display: grid;
         gap: var(--wt-space-3);
       }
@@ -195,7 +194,7 @@ export class VenueZoneRepair extends LitElement {
             () => this.#loadStatus(),
             t("zone_repair.preview_load_failed"),
           );
-    return html`<div class="confirm">
+    return html`<div class="settings-card">
       ${settingsRows([
         {
           label: t("zone_repair.zone"),
@@ -211,14 +210,14 @@ export class VenueZoneRepair extends LitElement {
           dataTest: "local-time",
         },
         {
-          label: t("zone_repair.business_date"),
+          label: t("venue_settings.card.business_day"),
           value: formatBusinessDate(preview.businessDay),
-          dataTest: "business-date",
+          dataTest: "business-day",
         },
         {
-          label: t("zone_repair.cutover"),
+          label: t("venue_details.dayCutover"),
           value: preview.dayCutover,
-          dataTest: "day-changeover",
+          dataTest: "business-day-start",
         },
       ])}
       <wt-form-actions error=${this.actionError}>

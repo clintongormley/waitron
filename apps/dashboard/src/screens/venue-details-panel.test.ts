@@ -146,6 +146,7 @@ it.each([
   const row = q(el, "[data-test=locked-timeZone]")!;
   expect(text(row)).toBe(zone);
   expect(text(row.previousElementSibling)).toBe(label);
+  expect(row.closest("dl")).toBe(q(el, "[data-test=locked-province]")!.closest("dl"));
   expect(q(el, "[data-test=reason-timeZone]")).toBeNull();
   expect(row.hasAttribute("aria-describedby")).toBe(false);
 });
@@ -169,8 +170,8 @@ it("saves a changed postcode with one press and nothing else to press", async ()
 });
 
 it.each([
-  ["en-GB", "postcode_province", "That postcode is in another province."],
-  ["es-ES", "postcode_province", "Ese código postal está en otra provincia."],
+  ["en-GB", "postcode_province", "This postcode is in another province."],
+  ["es-ES", "postcode_province", "Este código postal está en otra provincia."],
   ["ca-ES", "postcode_province", "Aquest codi postal és en una altra província."],
   ["ca-ES-valencia", "postcode_province", "Este codi postal és en una altra província."],
   ["en-GB", "postcode", "This postcode is not valid."],
@@ -187,7 +188,7 @@ it.each([
       params: { field: "postalCode", reason },
     });
     const el = await editing(api);
-    change(el, "postalCode", "08001");
+    change(el, "postalCode", "28002");
     await flush(el);
     await click(el, "[data-test=save]");
     expect(field(el, "postalCode").error).toBe(sentence);
@@ -365,7 +366,7 @@ it("read failures and recovery cannot erase an action refusal", async () => {
   await flush(el);
   await click(el, "[data-test=save]");
   const refusal = field(el, "addressLine1").error;
-  expect(refusal).toContain("changed");
+  expect(refusal).toBe("This value changed in another session.");
   vi.mocked(r.api.getVenueDetails).mockRejectedValueOnce({ code: "connection.failed" });
   await r.notify(el);
   expect(field(el, "addressLine1").error).toBe(refusal);
@@ -398,7 +399,7 @@ it("an unrelated edit keeps the server's field refusal until that field is edite
   await flush(el);
   await click(el, "[data-test=save]");
   const refusal = field(el, "addressLine1").error;
-  expect(refusal).toContain("changed");
+  expect(refusal).toBe("This value changed in another session.");
   change(el, "addressLine2", "Upstairs");
   await flush(el);
   expect(field(el, "addressLine1").error).toBe(refusal);

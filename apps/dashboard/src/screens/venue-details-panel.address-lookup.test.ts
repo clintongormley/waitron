@@ -187,9 +187,7 @@ it("refuses an address in another country, filling nothing and saying why", asyn
   const el = await editing(apiFor());
   await choose(el, { ...MADRID, countryCode: "PT" });
   expect(field(el, "addressLine1").value).toBe("Calle Mayor 1");
-  expect(lookup(el)!.message).toBe(
-    "That address is not in Spain. Choose another or edit the street address.",
-  );
+  expect(lookup(el)!.message).toBe("That address is not in Spain.");
   await choose(el, MADRID);
   expect(lookup(el)!.message).toBe("");
 });
@@ -217,12 +215,27 @@ it("matches the chosen address's province ignoring accents, case and spacing", a
   expect(lookup(el)!.message).toBe("");
 });
 
-it("fills an address whose area the country does not name, leaving the postcode to the server's check", async () => {
+it("fills an address whose area the country does not name", async () => {
   const el = await editing(apiFor());
   await choose(el, { ...MADRID, administrativeAreaCode: undefined });
   expect(field(el, "postalCode").value).toBe("28013");
   await choose(el, { ...MADRID, administrativeAreaCode: "ES-M", postalCode: "28014" });
   expect(field(el, "postalCode").value).toBe("28014");
+});
+
+it("marks a chosen address's postcode of another province on Save and sends nothing", async () => {
+  const api = apiFor();
+  const el = await editing(api);
+  await choose(el, { ...MADRID, postalCode: "08001" });
+  expect(field(el, "postalCode").value).toBe("08001");
+  await click(el, "[data-test=save]");
+  expect(field(el, "postalCode").error).toBe("This postcode is in another province.");
+  expect(q<WtButton>(el, "[data-test=save]")!.disabled).toBe(true);
+  expect(api.patchVenueDetails).not.toHaveBeenCalled();
+  await choose(el, MADRID);
+  expect(field(el, "postalCode").error).toBe("");
+  await click(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledOnce();
 });
 
 it.each(["postalCode", "city"] as const)(
@@ -292,7 +305,7 @@ it("speaks Spanish", async () => {
   const el = await editing(apiFor());
   expect(lookup(el)!.label).toBe(t("venue_details.addressLine1"));
   await choose(el, { ...MADRID, countryCode: "PT" });
-  expect(lookup(el)!.message).toBe("Esa dirección no está en España. Elige otra o edita la calle.");
+  expect(lookup(el)!.message).toBe("Esa dirección no está en España.");
   await choose(el, { ...MADRID, administrativeAreaCode: "08" });
   expect(lookup(el)!.message).toBe(
     "Esa dirección está en otra provincia, y la provincia no se puede cambiar aquí.",
@@ -396,7 +409,7 @@ it("typing a new street clears an earlier suggestion refusal", async () => {
   await choose(el, { ...MADRID, countryCode: "PT" });
   const status = () =>
     lookup(el)!.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim() ?? "";
-  expect(status()).toBe("That address is not in Spain. Choose another or edit the street address.");
+  expect(status()).toBe("That address is not in Spain.");
   await search(el, "Nowhere street");
   await vi.waitFor(() => expect(status()).toBe(""));
 });

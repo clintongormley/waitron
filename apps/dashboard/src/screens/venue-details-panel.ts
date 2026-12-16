@@ -385,7 +385,7 @@ export class VenueDetailsPanel extends LitElement {
     return this.#expected && this.draft ? venueDetailPatch(this.#expected, this.draft) : {};
   }
   #problems(patch = this.#patch()): ReturnType<typeof venueDetailProblems> {
-    return venueDetailProblems(patch, this.model?.issuer.country);
+    return venueDetailProblems(patch, this.model?.issuer.country, this.model?.details.province);
   }
   #change(field: EditableVenueField, event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
@@ -516,17 +516,6 @@ export class VenueDetailsPanel extends LitElement {
     for (const line of place) lines.push(html`<div class="address-line">${line}</div>`);
     return lines.length ? lines : [html`<div>${t("venue_details.unset")}</div>`];
   }
-  #readOnlyRow(
-    field: "province" | "timeZone",
-    value: string,
-    label: string | TemplateResult = t(LABELS[field]),
-  ): TemplateResult {
-    return html`<div>
-      ${settingsRows([
-        { label, value: value || t("venue_details.unset"), dataTest: `locked-${field}` },
-      ])}
-    </div>`;
-  }
   #provinceLabel(): TemplateResult {
     const label = t(LABELS.province);
     return html`<span class="province-label"
@@ -625,8 +614,18 @@ export class VenueDetailsPanel extends LitElement {
           ? html`<div class="pair">${field("postalCode")} ${field("city")}</div>`
           : html`${field("postalCode")} ${field("city")}`
       }
-      ${this.#readOnlyRow("province", this.draft!.province ?? "", this.#provinceLabel())}
-      ${this.#readOnlyRow("timeZone", formatVenueZone(this.draft!.timeZone))}
+      ${settingsRows([
+        {
+          label: this.#provinceLabel(),
+          value: this.draft!.province || t("venue_details.unset"),
+          dataTest: "locked-province",
+        },
+        {
+          label: t(LABELS.timeZone),
+          value: formatVenueZone(this.draft!.timeZone) || t("venue_details.unset"),
+          dataTest: "locked-timeZone",
+        },
+      ])}
     </div>`;
   }
   readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {

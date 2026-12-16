@@ -9,4 +9,4 @@ export * from "./recipient-identifier.js";
 export * from "./same-customer.js";
 export * from "./invoice-tax-number.js";
 export * from "./cloud-address-provider.js";
-export { findAdministrativeArea } from "@waitron/country";
+export { findAdministrativeArea, postalCodeFitsArea } from "@waitron/country";

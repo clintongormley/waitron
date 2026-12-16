@@ -97,8 +97,8 @@ describe("what the page shows", () => {
     expect(facts(el)).toEqual([
       ["Time zone", "Central European Time"],
       ["Local date and time", "15 Oct 2026 01:30"],
-      ["Business date", "Wed 14 Oct"],
-      ["Day changeover", "06:00"],
+      ["Business day", "Wed 14 Oct"],
+      ["Business day starts at", "06:00"],
     ]);
     expect(confirmButton(el).textContent!.trim()).toBe("Confirm time zone");
     expect(confirmButton(el).variant).toBe("primary");
@@ -109,6 +109,29 @@ describe("what the page shows", () => {
     expect(api.confirmVenueZone).not.toHaveBeenCalled();
   });
 
+  it("draws the facts and the button in one card, between the explanation and the guide link", async () => {
+    const { el } = await ready();
+    expect(el.shadowRoot!.textContent).toContain(
+      "The venue’s saved time zone is missing or invalid. Trading is stopped until the time zone is confirmed.",
+    );
+    const card = q(el, ".settings-card");
+    const box = card.getBoundingClientRect();
+    expect(card.contains(q(el, "dl.settings-rows"))).toBe(true);
+    expect(card.querySelector("h1, h2, h3")).toBeNull();
+    expect(q(el, "h1 ~ p").getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+    expect(q(el, "a").getBoundingClientRect().top).toBeGreaterThanOrEqual(box.bottom);
+    const actions = q(el, "wt-form-actions");
+    expect(card.contains(actions)).toBe(true);
+    const style = getComputedStyle(card);
+    expect(Math.round(confirmButton(el).getBoundingClientRect().right)).toBe(
+      Math.round(
+        box.right - parseFloat(style.paddingInlineEnd) - parseFloat(style.borderInlineEndWidth),
+      ),
+    );
+    expect(style.backgroundColor).not.toBe(getComputedStyle(el.parentElement!).backgroundColor);
+    expect(getComputedStyle(actions).backgroundColor).toBe(style.backgroundColor);
+  });
+
   it("states the same facts in Spanish", async () => {
     const locale = "es-ES";
     setLocale(locale);
@@ -116,8 +139,8 @@ describe("what the page shows", () => {
     expect(facts(el)).toEqual([
       [es["zone_repair.zone"], formatVenueZone("Europe/Madrid", locale)],
       [es["zone_repair.local_time"], `${formatAbsoluteDate("2026-10-15", locale)} 01:30`],
-      [es["zone_repair.business_date"], formatBusinessDate("2026-10-14", locale)],
-      [es["zone_repair.cutover"], "06:00"],
+      [es["venue_settings.card.business_day"], formatBusinessDate("2026-10-14", locale)],
+      [es["venue_details.dayCutover"], "06:00"],
     ]);
     expect(confirmButton(el).textContent!.trim()).toBe(es["zone_repair.confirm"]);
   });
@@ -129,9 +152,9 @@ describe("what the page shows", () => {
   ])("offers Try again and no Confirm when the read carries %s", async (_case, answer) => {
     const read = vi.fn().mockResolvedValueOnce(answer).mockResolvedValue(status);
     const { el } = await mount({ getVenueZoneRepair: read });
-    await expect.poll(() => failedPanel(el)).toBe("The preview could not be loaded.");
+    await expect.poll(() => failedPanel(el)).toBe("The local date and time could not be loaded.");
     expect(confirmButton(el)).toBeNull();
-    expect(q(el, "dl")).toBeNull();
+    expect(q(el, ".settings-card")).toBeNull();
     await userEvent.click(q(el, "[data-first-read-retry]"));
     await expect.poll(() => confirmButton(el)).not.toBeNull();
     expect(q(el, "[data-first-read-failed]")).toBeNull();
@@ -145,7 +168,7 @@ describe("what the page shows", () => {
         .mockResolvedValueOnce(withoutPreview)
         .mockRejectedValue({ code: "connection.failed" }),
     });
-    await expect.poll(() => failedPanel(el)).toBe("The preview could not be loaded.");
+    await expect.poll(() => failedPanel(el)).toBe("The local date and time could not be loaded.");
     await userEvent.click(q(el, "[data-first-read-retry]"));
     await expect.poll(() => q(el, "[data-stage=unreachable]")).not.toBeNull();
     expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
@@ -293,8 +316,8 @@ describe("confirming", () => {
     });
     await expect.poll(() => confirmButton(el).disabled).toBe(false);
     expect(facts(el).slice(2)).toEqual([
-      ["Business date", "Thu 15 Oct"],
-      ["Day changeover", "01:00"],
+      ["Business day", "Thu 15 Oct"],
+      ["Business day starts at", "01:00"],
     ]);
     await confirm(el);
     await expect.poll(() => write.mock.calls.length).toBe(2);
@@ -386,7 +409,7 @@ describe("leaving and returning", () => {
       await expect.poll(() => confirmButton(el)?.disabled).toBe(false);
       lost.resolve({ ...status, clockRevision: 1, preview: { ...preview, dayCutover: "01:00" } });
       await settle(el);
-      expect(facts(el)).toContainEqual(["Day changeover", "06:00"]);
+      expect(facts(el)).toContainEqual(["Business day starts at", "06:00"]);
       expect(read).toHaveBeenCalledTimes(2);
     },
   );

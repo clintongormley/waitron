@@ -6,9 +6,9 @@ If the venue's saved time zone is missing or invalid, Waitron stops trading befo
 
 ## Confirm {#confirm}
 
-The page shows the time zone for the venue's saved country and province, with the local date and time there, the business date and the day changeover. The business date can be yesterday before your day changeover. For example, at 01:30 on 15 October with a 06:00 changeover, the business date is 14 October.
+The page shows the time zone for the venue's saved country and province, with the local date and time there, the business day and the time your business day starts. Before that time, the business day can be yesterday. For example, at 01:30 on 15 October with a business day that starts at 06:00, the business day is 14 October.
 
-Choose **Confirm time zone**. Your day changeover and its scheduled changes stay as they are.
+Choose **Confirm time zone**. The time your business day starts and its scheduled changes stay as they are.
 
 ## After saving {#restart}
 

@@ -148,13 +148,62 @@ it("marks a malformed changed postcode on Save and lets a corrected postcode be 
   });
 });
 
+it("marks another province's postcode on Save, sends nothing, and wakes Save once it is corrected", async () => {
+  const { el, api } = await mountOpen();
+  const postcode = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=postalCode]")!;
+  await type(el, "postalCode", "08001");
+  expect(postcode.error).toBe("");
+  expect(await state(el)).toEqual(ready);
+  await press(el, "[data-test=save]");
+  expect(postcode.error).toBe("This postcode is in another province.");
+  expect(q<HTMLElementTagNameMap["wt-form-actions"]>(el, "form wt-form-actions")!.error).toBe(
+    "1 field is not valid.",
+  );
+  expect(await state(el)).toEqual(blocked);
+  expect(api.patchVenueDetails).not.toHaveBeenCalled();
+
+  await type(el, "postalCode", "28002");
+  expect(postcode.error).toBe("");
+  expect(await state(el)).toEqual(ready);
+  await press(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
+    changes: { postalCode: "28002" },
+    expected: expect.objectContaining({ postalCode: "28001" }),
+  });
+});
+
+it("saves another field beside a saved postcode of another province", async () => {
+  const model = filled();
+  model.details.postalCode = "08001";
+  const { el, api } = await mountOpen(model);
+  await type(el, "venueName", "New name");
+  await press(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
+    changes: { name: "New name" },
+    expected: expect.objectContaining({ postalCode: "08001" }),
+  });
+});
+
+it("checks the postcode against the province the box last sent, as the server will", async () => {
+  const { el, api } = await mountOpen();
+  await type(el, "postalCode", "08001");
+  const moved = filled();
+  moved.details.province = "Barcelona";
+  api.getVenueDetails.mockResolvedValue(moved);
+  api.liveData.invalidate([{ type: "settings.business_day" }]);
+  await vi.waitFor(() => expect(api.getVenueDetails).toHaveBeenCalledTimes(2));
+  await settle(el);
+  await press(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledOnce();
+});
+
 it("shows the server's postcode refusal beneath the field without disabling a retry", async () => {
   const { el, api } = await mountOpen();
   api.patchVenueDetails.mockRejectedValueOnce({
     code: "venue.detail_invalid",
     params: { field: "postalCode", reason: "postcode" },
   });
-  await type(el, "postalCode", "08001");
+  await type(el, "postalCode", "28002");
   await press(el, "[data-test=save]");
   expect(q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=postalCode]")!.error).toBe(
     t("venue_details.postcode_invalid"),
