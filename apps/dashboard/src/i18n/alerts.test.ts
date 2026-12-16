@@ -18,6 +18,7 @@ it.each([
 it.each([
   ["en", "A manager confirmed the venue time zone: Central European Time."],
   ["es", "Un responsable ha confirmado la zona horaria del local: hora de Europa central."],
+  ["gl-ES", "Unha persoa responsable confirmou o fuso horario do local: hora de Europa central."],
 ])("names the confirmed time zone in words (%s)", (locale, expected) => {
   expect(alertMessage("venue.time_zone_repaired", { timeZone: "Europe/Madrid" }, locale)).toBe(
     expected,
