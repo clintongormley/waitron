@@ -3250,6 +3250,9 @@ export class PrintersScreen extends LitElement {
                         profiles: this.printerProfiles,
                         stations: this.printerStations,
                         usageRead: this.usageRead,
+                        usageFailing:
+                          this.#queries.failing("listPrinterProfiles") ||
+                          this.#queries.failing("listPrinterStationNames"),
                         canChangeProfiles: this.canChangeProfiles,
                         canOpen: (screen) => this.canOpen(screen),
                         reach:

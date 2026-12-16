@@ -8131,6 +8131,76 @@ it.each(["listPrinterProfiles", "listPrinterStationNames"] as const)(
   },
 );
 
+describe.each([
+  { read: "listPrinterProfiles", resource: "device_profiles" },
+  { read: "listPrinterStationNames", resource: "kitchen_stations" },
+] as const)("a later failure of $read while a printer's window is open", ({ read, resource }) => {
+  async function openThenFail(id: string, overrides: Partial<DashboardApi> = {}) {
+    history.replaceState(null, "", `/printers/view/printers/printer/${id}`);
+    const api = Object.assign(
+      stubApi({
+        listPagePrinters: vi.fn().mockResolvedValue([pageRow()]),
+        listPrinterProfiles: vi.fn().mockResolvedValue([]),
+        listPrinterStationNames: vi.fn().mockResolvedValue([]),
+        ...overrides,
+      }),
+      { liveData: new LiveData() },
+    );
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    const prints = () => text(el, "[data-test=printer-section-used-by]")!;
+    const before = prints();
+    const panel = () =>
+      q(
+        el,
+        "[data-test=printer-details-body] [data-test=printer-refresh-error] [data-first-read-failed]",
+      );
+    vi.mocked(api[read]).mockRejectedValue({ code: "connection.failed" });
+    api.liveData.invalidate([{ type: resource }]);
+    await vi.waitFor(() => expect(panelWords(panel())).toBe(unreachable()));
+    await flush(el);
+    return { el, api, prints, before, panel };
+  }
+
+  it.each([
+    ["a receipt printer", "p1"],
+    ["an A4 printer", "pp1"],
+  ])("stops saying nothing uses %s until the read answers", async (_kind, id) => {
+    const { el, api, prints, before, panel } = await openThenFail(id);
+    expect(before).toContain(t("printers.used_by_nothing"));
+    expect(prints()).not.toContain(t("printers.used_by_nothing"));
+    expect(prints()).toContain(t("printers.list_prints"));
+
+    let answer!: (rows: never[]) => void;
+    vi.mocked(api[read]).mockReturnValueOnce(
+      new Promise<never[]>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const reads = vi.mocked(api[read]).mock.calls.length;
+    retryIn(panel())!.click();
+    await vi.waitFor(() => expect(api[read]).toHaveBeenCalledTimes(reads + 1));
+    await flush(el);
+    expect(retryIn(panel())!.loading).toBe(true);
+    expect(prints()).not.toContain(t("printers.used_by_nothing"));
+
+    answer([]);
+    await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+    expect(prints()).toContain(t("printers.used_by_nothing"));
+  });
+
+  it("keeps what the printer prints already listed", async () => {
+    const { prints, before } = await openThenFail("p1", {
+      listPrinterStationNames: vi
+        .fn()
+        .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Bar" }]),
+    });
+    expect(before).toContain("Bar");
+    expect(before).toContain(t("printers.prints_no_tills"));
+    expect(prints()).toBe(before);
+  });
+});
+
 it("reopens printer status from its URL and reflects a saved drawer choice", async () => {
   history.replaceState(null, "", "/printers/view/printers/printer/p1?keep=yes");
   let stored = { ...printers[0]! };
