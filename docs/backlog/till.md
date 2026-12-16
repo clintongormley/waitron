@@ -2451,7 +2451,7 @@ Department transfers now keep the queue, local copies and list refreshes togethe
 Held and Waiting orders share one loader. Table and Counter dining changes share a separate file.
 One reader refreshes the open table’s lines, groups and bills. Allergy refresh and draft Send
 recovery still fetch groups and current orders directly. The app still chooses the bill to show.
-Find a bill keeps receipt opening, Give back and the return to search together.
+Find a bill or receipt keeps receipt opening, Give back and the return to search together.
 Bill payment results now have their own file. The app still reads the settled receipt and shows Paid.
 Bill refund approval, retries and acknowledgment now sit beside the refund window.
 Whole table payments and opening Pay from Find a bill share a file. The app still draws Pay.

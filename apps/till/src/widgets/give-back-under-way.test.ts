@@ -3027,7 +3027,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     expect(lines(nothingSent)).toEqual([
       finishedWords(),
       "Cancellation invoice R/7",
-      "Cancellation invoice: available in Find a bill.",
+      "Cancellation invoice: available in Find a bill or receipt.",
     ]);
     cleanupWidgets();
     localStorage.clear();

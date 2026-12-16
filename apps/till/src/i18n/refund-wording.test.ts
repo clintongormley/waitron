@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en, es } from "./strings.js";
 import { CODE_TABLES, codeMessage, freeItemAtFinishMessage } from "./codes.js";
-import { helpEn, helpEs } from "./help-strings.js";
+import { helpEn, helpEs, helpText } from "./help-strings.js";
 import { t } from "./t.js";
 
 describe("A803 refund wording", () => {
@@ -235,3 +235,29 @@ describe("the Refund window's titles that share a phone's bar with the back link
     expect(t(key, locale)).toBe(title);
   });
 });
+
+it.each([
+  ["en-GB", "Find a bill or receipt"],
+  ["es-ES", "Buscar cuenta o ticket"],
+  ["ca-ES", "Cerca un compte o tiquet"],
+  ["ca-ES-valencia", "Busca un compte o tiquet"],
+  ["gl-ES", "Busca unha conta ou tícket"],
+])(
+  "names the bill search menu entry in invoice and payment messages in %s",
+  (language, heading) => {
+    expect(t("find_bill.open", language)).toBe(heading);
+    const reference = language.startsWith("ca-") ? `«${heading}»` : heading;
+    expect.soft(codeMessage("invoice_delivery.corrective_only", language)).toContain(reference);
+    expect(helpText("help.give_money_back", language)).toContain(reference);
+    for (const key of [
+      "customer_change.invoice_not_sent",
+      "bill_pay.items_barred_found",
+      "give_back.corrective_not_sent",
+      "give_back.cancellation_not_sent",
+      "give_back.print_later_invoice",
+      "give_back.print_later_cancellation_invoice",
+    ] as const) {
+      expect.soft(t(key, language), key).toContain(reference);
+    }
+  },
+);

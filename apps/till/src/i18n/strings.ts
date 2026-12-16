@@ -250,7 +250,8 @@ export const en = {
     "Invoice correction: printed on the receipt printer · {printer}",
   "give_back.corrective_emailed": "Invoice correction: emailed to {address}",
   "give_back.corrective_emailed_customer": "Invoice correction: emailed to the customer",
-  "give_back.corrective_not_sent": "Invoice correction: not sent; available in Find a bill",
+  "give_back.corrective_not_sent":
+    "Invoice correction: not sent; available in Find a bill or receipt",
   "give_back.corrective_change": "Change",
   "give_back.corrective_heading": "Invoice correction",
   "give_back.cancellation_printed_a4": "Cancellation invoice: printed on A4 · {printer}",
@@ -259,7 +260,8 @@ export const en = {
     "Cancellation invoice: printed on the receipt printer · {printer}",
   "give_back.cancellation_emailed": "Cancellation invoice: emailed to {address}",
   "give_back.cancellation_emailed_customer": "Cancellation invoice: emailed to the customer",
-  "give_back.cancellation_not_sent": "Cancellation invoice: not sent; available in Find a bill",
+  "give_back.cancellation_not_sent":
+    "Cancellation invoice: not sent; available in Find a bill or receipt",
   "give_back.cancellation_heading": "Cancellation invoice",
   "give_back.corrective_printer_invalid": "That printer is no longer available.",
   "give_back.corrective_email_unavailable": "Email cannot be sent now.",
@@ -301,8 +303,9 @@ export const en = {
   "give_back.waiting_amount": "{amount} still waiting",
   "give_back.nothing_refunded": "Nothing was refunded",
   "give_back.not_recorded": "The refund could not be recorded.",
-  "give_back.print_later_invoice": "Invoice correction: available in Find a bill.",
-  "give_back.print_later_cancellation_invoice": "Cancellation invoice: available in Find a bill.",
+  "give_back.print_later_invoice": "Invoice correction: available in Find a bill or receipt.",
+  "give_back.print_later_cancellation_invoice":
+    "Cancellation invoice: available in Find a bill or receipt.",
   "give_back.printing_on_receipt_not_a4":
     "The invoice correction is printing on the receipt printer, instead of A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -452,7 +455,7 @@ export const en = {
     "New invoice: printed on the receipt printer · {printer}",
   "customer_change.invoice_emailed": "New invoice: emailed to {address}",
   "customer_change.invoice_emailed_customer": "New invoice: emailed to the customer",
-  "customer_change.invoice_not_sent": "New invoice: not sent; available in Find a bill",
+  "customer_change.invoice_not_sent": "New invoice: not sent; available in Find a bill or receipt",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -2560,7 +2563,7 @@ export const en = {
   "bill_pay.items_barred_counter_prepay":
     "A Counter order in a zone paid before preparation is paid with An amount, Split equally or Whole bill.",
   "bill_pay.items_barred_found":
-    "From Find a bill, a printed table bill is paid with An amount, Split equally or Whole bill.",
+    "From Find a bill or receipt, a printed table bill is paid with An amount, Split equally or Whole bill.",
   "bill_pay.items_required": "Choose at least one item.",
   "bill_pay.paying_portions": "Paying for",
   "bill_pay.amount": "Amount",
@@ -3327,7 +3330,8 @@ export const es: Record<StringKey, string> = {
     "Corrección de factura: se imprime en la impresora de tickets · {printer}",
   "give_back.corrective_emailed": "Corrección de factura: se envía por correo a {address}",
   "give_back.corrective_emailed_customer": "Corrección de factura: se envía por correo al cliente",
-  "give_back.corrective_not_sent": "Corrección de factura: no se envía; está en Buscar cuenta",
+  "give_back.corrective_not_sent":
+    "Corrección de factura: no se envía; está en Buscar cuenta o ticket",
   "give_back.corrective_change": "Cambiar",
   "give_back.corrective_heading": "Corrección de factura",
   "give_back.cancellation_printed_a4": "Factura de anulación: se imprime en A4 · {printer}",
@@ -3337,7 +3341,8 @@ export const es: Record<StringKey, string> = {
     "Factura de anulación: se imprime en la impresora de tickets · {printer}",
   "give_back.cancellation_emailed": "Factura de anulación: se envía por correo a {address}",
   "give_back.cancellation_emailed_customer": "Factura de anulación: se envía por correo al cliente",
-  "give_back.cancellation_not_sent": "Factura de anulación: no se envía; está en Buscar cuenta",
+  "give_back.cancellation_not_sent":
+    "Factura de anulación: no se envía; está en Buscar cuenta o ticket",
   "give_back.cancellation_heading": "Factura de anulación",
   "give_back.corrective_printer_invalid": "Esa impresora ya no está disponible.",
   "give_back.corrective_email_unavailable": "Ahora no se puede enviar por correo.",
@@ -3378,8 +3383,9 @@ export const es: Record<StringKey, string> = {
   "give_back.waiting_amount": "{amount} pendientes",
   "give_back.nothing_refunded": "No se devolvió nada",
   "give_back.not_recorded": "No se pudo registrar la devolución.",
-  "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta.",
-  "give_back.print_later_cancellation_invoice": "Factura de anulación: está en Buscar cuenta.",
+  "give_back.print_later_invoice": "Corrección de factura: está en Buscar cuenta o ticket.",
+  "give_back.print_later_cancellation_invoice":
+    "Factura de anulación: está en Buscar cuenta o ticket.",
   "give_back.printing_on_receipt_not_a4":
     "La corrección de factura se está imprimiendo en la impresora de tickets en lugar de A4.",
   "give_back.printed_on_receipt_not_a4":
@@ -3528,7 +3534,7 @@ export const es: Record<StringKey, string> = {
     "Factura nueva: se imprime en la impresora de tickets · {printer}",
   "customer_change.invoice_emailed": "Factura nueva: se envía por correo a {address}",
   "customer_change.invoice_emailed_customer": "Factura nueva: se envía por correo al cliente",
-  "customer_change.invoice_not_sent": "Factura nueva: no se envía; está en Buscar cuenta",
+  "customer_change.invoice_not_sent": "Factura nueva: no se envía; está en Buscar cuenta o ticket",
   "full_invoice.show": "Abrir la factura completa",
   "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
   "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",
@@ -5631,7 +5637,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_barred_counter_prepay":
     "Un pedido de mostrador en una zona que se paga antes de preparar se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
   "bill_pay.items_barred_found":
-    "Desde Buscar cuenta, una cuenta de mesa impresa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
+    "Desde Buscar cuenta o ticket, una cuenta de mesa impresa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
   "bill_pay.items_required": "Elige al menos un artículo.",
   "bill_pay.paying_portions": "Paga",
   "bill_pay.amount": "Importe",
