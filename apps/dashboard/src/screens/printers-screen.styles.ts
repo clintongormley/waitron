@@ -27,9 +27,6 @@ export const printersScreenStyles = css`
   .test-page-note {
     font-size: var(--wt-font-size-sm);
   }
-  .test-page-note p {
-    margin: 0;
-  }
   /* A row of fields is one line of the form: in a modal it takes a field's width, so the button
      beside a field stays beside it instead of at the modal's far edge. */
   .field-row {
@@ -142,6 +139,9 @@ export const printersScreenStyles = css`
   }
   [data-test="join-panel"] > wt-button {
     margin-block-start: var(--wt-space-3);
+  }
+  :not(.form-fields) > [data-test="printer-refresh-error"] {
+    margin-block-end: var(--wt-space-3);
   }
   .error {
     color: var(--wt-color-danger);

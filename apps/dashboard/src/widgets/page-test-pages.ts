@@ -48,7 +48,7 @@ export class PageTestPages implements ReactiveController {
   /** The printer whose failed test-page read last set `readError`; another printer's successful read leaves it. */
   #readErrorFrom: string | null = null;
   /** One poll per printer; a read that returns after its poll was replaced is dropped. */
-  readonly #polls = new Map<string, { timer: ReturnType<typeof setTimeout> }>();
+  readonly #polls = new Map<string, { timer?: ReturnType<typeof setTimeout> }>();
   readonly #host: ReactiveControllerHost & HTMLElement;
   readonly #api: () => PageTestPagesApi | undefined;
   readonly #pollMs: () => number;
@@ -129,6 +129,16 @@ export class PageTestPages implements ReactiveController {
       timer: setTimeout(() => void this.#read(id, poll), this.#pollMs()),
     };
     this.#polls.set(id, poll);
+  }
+
+  /** Reads the failed test page again at once; `readError` stays until this read answers. */
+  readAgain(): Promise<void> | undefined {
+    const id = this.#readErrorFrom;
+    if (this.readError === null || id === null) return undefined;
+    clearTimeout(this.#polls.get(id)?.timer);
+    const poll = {};
+    this.#polls.set(id, poll);
+    return this.#read(id, poll);
   }
 
   async #read(id: string, poll: object): Promise<void> {

@@ -108,6 +108,7 @@ export const printerDetailsStyles = css`
 interface PrinterDetails {
   profiles: PrinterProfileOffer[];
   stations: PrinterStationName[];
+  /** Holds only the reads that answered and are not failing: without one, no usage does not mean none. */
   usageRead: ReadonlySet<"profiles" | "stations">;
   canChangeProfiles: boolean;
   canOpen: (screen: "venue-operations" | "prep-stations") => boolean;

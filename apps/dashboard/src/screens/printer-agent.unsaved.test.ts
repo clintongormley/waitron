@@ -2,11 +2,12 @@ import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, registerIcons, type WtModal } from "@waitron/ui";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { kitchenAgent as agent } from "../testing/printer-settings-fixture.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { PrintersScreen } from "./printers-screen.js";
 
@@ -210,8 +211,8 @@ it("agent success clears its warning before a refused refresh", async () => {
   await expect.poll(() => dirtyAtRefresh).toBe(false);
   expect(received).toEqual({ id: "a1", body: { name: "Saved box" } });
   await expect.poll(() => modal(mounted.screen)).toBeNull();
-  expect(q(mounted.screen, "[data-test=printer-refresh-error]")?.textContent).toContain(
-    t("printers.refresh_failed"),
+  expect(q(mounted.screen, "[data-first-read-failed]")?.textContent).toContain(
+    readStateCopy(currentLocale()).unreachable,
   );
 });
 it("a newer delivered agent name stays dirty against the submitted name", async () => {

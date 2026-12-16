@@ -39,6 +39,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-spinner.js";
@@ -158,10 +159,12 @@ import {
 } from "./printer-queue-view.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
+  dashboardReadError,
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { PanelRetry } from "./panel-retry.js";
 import { printersScreenStyles } from "./printers-screen.styles.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 import { pageSize, printerDetailsStyles, renderPrinterDetails } from "./printer-details-view.js";
@@ -338,16 +341,16 @@ export class PrintersScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
+    () => {},
     (error) => {
-      this.refreshErrorKey = codeOf(error);
-    },
-    (error) => {
-      if (this.refreshErrorKey === codeOf(error)) this.refreshErrorKey = null;
+      if (!this.#retry.out && this.refreshErrorKey === codeOf(error)) this.refreshErrorKey = null;
       if (this.#loadFailed) void this.#watchLists();
     },
   );
   #loadFailed = false;
-  @state() private discoveredUnread = false;
+  /** Why a search's repeat read or a status read of the found printers last failed, until a read of
+   * them answers. */
+  @state() private discoveredError: string | null = null;
 
   @state() private view = "";
   @state() private queuePrinter: { id: string; name: string } | null = null;
@@ -900,8 +903,6 @@ export class PrintersScreen extends LitElement {
   /** `#readCount` at the live query's last answer. The query starts its next read only after that
    * answer (`#schedule`, `packages/dashboard-kit/src/live-data.ts`), so the read began later. */
   #liveReadFloor = 0;
-  /** The refresh error a failed status read showed, so the next good read can take it back. */
-  #commandReadError: string | null = null;
   /** Not `submitting`: the listen runs for seconds and must not block Add or Register. */
   @state() private scanning = false;
   @state() private probeHost = "";
@@ -963,10 +964,16 @@ export class PrintersScreen extends LitElement {
   @state() private testPagesPrinting: ReadonlySet<string> = new Set();
   /** The printer a test page was last sent to, while its notice shows. */
   @state() private testPageSent: string | null = null;
+  /** The last failure of a read of the A4 printers made outside `#queries`, which holds its own
+   * reads' failures. */
   @state() private refreshErrorKey: string | null = null;
   /** Add an agent's own failed poll, apart from `refreshErrorKey` so that its recovery never clears
    * another read's failure, even one with the same code. */
   @state() private agentPollError: string | null = null;
+  /** Counts the join request reads sent, the poll's and the live ones. */
+  #joinReads = 0;
+  /** `#joinReads` at the failed poll: only a read sent since may clear its failure. */
+  #agentPollFailedRead = 0;
   @state() private addedPrinterName: string | null = null;
   /** The portable printer whose QR label or NFC sticker window is open. */
   @state() private labelPrinterId: string | null = null;
@@ -1012,7 +1019,7 @@ export class PrintersScreen extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("view") && this.view !== "queue") this.queuePrinter = null;
     // A new A4 list supersedes a failed test-page read's message, as a fresh read of the rows.
-    if (changed.has("pagePrinters")) this.#testPages.readError = null;
+    if (changed.has("pagePrinters") && !this.#retry.out) this.#testPages.readError = null;
     this.#preview.refresh(this.jobs);
     if (changed.has("jobs") && this.reprintJob !== null) {
       const id = this.reprintJob.id;
@@ -1050,6 +1057,7 @@ export class PrintersScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#retriedError = null;
     this.#deleteDialog.close();
     this.#closeEveryStation();
     this.#disposeDetailDrafts();
@@ -1075,70 +1083,104 @@ export class PrintersScreen extends LitElement {
     await this.#watchLists();
   }
 
-  async #watchLists(): Promise<void> {
-    this.#loadFailed = false;
-    const discovery = this.#queries
-      .watch("listDiscoveredPrinters", [], (devices) => {
+  #listReads: Promise<unknown> = Promise.resolve();
+  /** What the panel said at Try again, which it says until the retry ends if nothing else fails. */
+  #retriedError: string | null = null;
+  readonly #retry = new PanelRetry(
+    this,
+    "wt-data-table, [data-test=printer-refresh-error]",
+    async () => {
+      this.armedDenyId = null;
+      this.#retriedError = this.#shownRefreshError;
+      this.refreshErrorKey = null;
+      void this.#watchLists(this.#startReads(this.#jobsPageAsked));
+      await this.#testPages.readAgain();
+      // An action's reload replaces these reads, which then settle at once.
+      let waited;
+      do await (waited = this.#listReads);
+      while (waited !== this.#listReads);
+      this.#retriedError = null;
+    },
+  );
+
+  /** The found printers' read, then the rest. */
+  #startReads(jobsPage: number): Promise<void>[] {
+    return [
+      this.#queries.watch("listDiscoveredPrinters", [], (devices) => {
         this.#setDiscovered(devices);
         this.#liveReadFloor = ++this.#readCount;
-      })
-      .catch((error) => {
-        this.refreshErrorKey = codeOf(error);
-      });
-    try {
-      await Promise.all([
-        this.#queries.watch("listAgents", [], (agents) => {
-          this.agents = agents;
-          this.#agentsReady = true;
-          this.#restoreAgentTarget();
-        }),
-        this.#queries.watch("listPrinters", [], (printers) => {
-          const listed = new Set(printers.map(({ id }) => id));
-          const gone = this.printers.filter(({ id }) => !listed.has(id));
-          this.printers = printers;
-          this.#printersReady = true;
-          for (const { id } of gone) this.#printerGone(id, true);
-          this.#restorePrinterTarget();
-        }),
-        this.#watchJobs(this.completedJobsPage),
-        this.#queries.watch("listPrinterProfiles", [], (printerProfiles) => {
-          this.printerProfiles = printerProfiles;
-          this.usageRead = new Set([...this.usageRead, "profiles"]);
-        }),
-        this.#queries.watch("listPrinterStationNames", [], (printerStations) => {
-          this.printerStations = printerStations;
-          this.usageRead = new Set([...this.usageRead, "stations"]);
-        }),
-        this.#queries.watch("listPagePrinters", [], (pagePrinters) => {
-          this.pagePrinters = pagePrinters;
-          this.#pagePrintersReady = true;
-          this.#restorePrinterTarget();
-          this.#pagePrinterLiveAt = ++this.#pagePrinterReads;
-        }),
-        this.#queries.watch("listPagePrinterSummaries", [], (rows) => {
-          this.pagePrinterSummaries = new Map(rows.map((row) => [row.id, row]));
-        }),
-        this.#queries.watch("pairingMode", [], (pairing) => {
-          this.pairing = pairing;
-        }),
-        this.#queries.watch("joinRequests", ["print_agent"], (pendingJoins) => {
+      }),
+      this.#queries.watch("listAgents", [], (agents) => {
+        this.agents = agents;
+        this.#agentsReady = true;
+        this.#restoreAgentTarget();
+      }),
+      this.#queries.watch("listPrinters", [], (printers) => {
+        const listed = new Set(printers.map(({ id }) => id));
+        const gone = this.printers.filter(({ id }) => !listed.has(id));
+        this.printers = printers;
+        this.#printersReady = true;
+        for (const { id } of gone) this.#printerGone(id, true);
+        this.#restorePrinterTarget();
+      }),
+      this.#watchJobs(jobsPage),
+      this.#queries.watch("listPrinterProfiles", [], (printerProfiles) => {
+        this.printerProfiles = printerProfiles;
+        this.usageRead = new Set([...this.usageRead, "profiles"]);
+      }),
+      this.#queries.watch("listPrinterStationNames", [], (printerStations) => {
+        this.printerStations = printerStations;
+        this.usageRead = new Set([...this.usageRead, "stations"]);
+      }),
+      this.#queries.watch("listPagePrinters", [], (pagePrinters) => {
+        this.pagePrinters = pagePrinters;
+        this.#pagePrintersReady = true;
+        this.#restorePrinterTarget();
+        this.#pagePrinterLiveAt = ++this.#pagePrinterReads;
+      }),
+      this.#queries.watch("listPagePrinterSummaries", [], (rows) => {
+        this.pagePrinterSummaries = new Map(rows.map((row) => [row.id, row]));
+      }),
+      this.#queries.watch("pairingMode", [], (pairing) => {
+        this.pairing = pairing;
+      }),
+      this.#queries.watchSent(
+        "joinRequests",
+        ["print_agent"],
+        async (read) => ({ sent: ++this.#joinReads, pendingJoins: await read() }),
+        ({ sent, pendingJoins }) => {
           this.#setPendingJoins(pendingJoins);
-        }),
-      ]);
+          if (sent > this.#agentPollFailedRead) this.agentPollError = null;
+        },
+      ),
+    ];
+  }
+
+  async #watchLists(reads = this.#startReads(this.completedJobsPage)): Promise<void> {
+    this.#loadFailed = false;
+    this.#listReads = Promise.allSettled(reads);
+    const [found, ...lists] = reads;
+    // The page opens on the other lists whether or not the found printers could be read.
+    const foundSettled = found!.catch(() => {});
+    try {
+      await Promise.all(lists);
       if (!this.view) {
         this.view = this.#defaultView();
         if (this.#url.read("dashboard") === "printers") this.#url.write({ view: this.view }, true);
       }
-      await discovery;
-    } catch (error) {
+      await foundSettled;
+    } catch {
       this.#loadFailed = true;
-      this.refreshErrorKey = codeOf(error);
     } finally {
       this.loading = false;
     }
   }
 
+  /** The page last asked for, which a failed read leaves apart from the one shown. */
+  #jobsPageAsked = 0;
+
   #watchJobs(page: number): Promise<void> {
+    this.#jobsPageAsked = page;
     return this.#queries.watch("listRecentJobs", page === 0 ? [] : [page], (jobs) => {
       this.completedJobsPage = page;
       this.jobs = jobs;
@@ -1152,8 +1194,8 @@ export class PrintersScreen extends LitElement {
     this.readingCompletedJobs = true;
     try {
       await this.#watchJobs(page);
-    } catch (error) {
-      this.refreshErrorKey = codeOf(error);
+    } catch {
+      // `#queries` holds the failure, which the panel shows.
     } finally {
       this.readingCompletedJobs = false;
       await this.updateComplete;
@@ -1173,6 +1215,13 @@ export class PrintersScreen extends LitElement {
     } catch (error) {
       this.errorKey = codeOf(error);
     }
+  }
+
+  get #usageAnswering(): typeof this.usageRead {
+    const answering = new Set(this.usageRead);
+    if (this.#queries.failing("listPrinterProfiles")) answering.delete("profiles");
+    if (this.#queries.failing("listPrinterStationNames")) answering.delete("stations");
+    return answering;
   }
 
   // ── Agents: join-and-accept ──────────────────────────────────────────────────────────────────────
@@ -1214,6 +1263,7 @@ export class PrintersScreen extends LitElement {
     this.addingAgent = false;
     this.#agentEpoch++;
     this.#agentReadInFlight = false;
+    if (this.agentPollError !== null && this.pendingJoins.length === 0) this.joinsRead = false;
     this.openRequest = this.agentPollError = null;
     this.#agentClock.stop();
     this.scanningAgents = false;
@@ -1234,6 +1284,7 @@ export class PrintersScreen extends LitElement {
     if (!this.addingAgent || this.#agentReadInFlight) return;
     this.#agentReadInFlight = true;
     const epoch = this.#agentEpoch;
+    const sent = ++this.#joinReads;
     try {
       const api = this.api.background ?? this.api;
       const pending = await api.joinRequests("print_agent");
@@ -1244,6 +1295,7 @@ export class PrintersScreen extends LitElement {
     } catch (error) {
       if (epoch !== this.#agentEpoch) return;
       this.agentPollError = codeOf(error);
+      this.#agentPollFailedRead = sent;
       this.scanningAgents = false;
     } finally {
       if (epoch === this.#agentEpoch) {
@@ -1393,9 +1445,13 @@ export class PrintersScreen extends LitElement {
     this.#setDiscovered(devices);
   }
 
+  get #discoveredFailing(): boolean {
+    return this.discoveredError !== null || this.#queries.failing("listDiscoveredPrinters");
+  }
+
   // Keep successful additions hidden even if the subsequent inventory refresh fails.
   #setDiscovered(devices: DiscoveredPrinter[]): void {
-    this.discoveredUnread = false;
+    this.discoveredError = null;
     this.discovered = devices.map((device) => ({
       ...device,
       alreadyRegistered: device.alreadyRegistered || this.#registeredDevices.has(deviceKey(device)),
@@ -1517,8 +1573,7 @@ export class PrintersScreen extends LitElement {
       await this.#loadDiscovered(epoch, true);
     } catch (error) {
       if (epoch !== this.#scanEpoch) return;
-      this.refreshErrorKey = codeOf(error);
-      this.discoveredUnread = true;
+      this.discoveredError = codeOf(error);
       this.probeStatus = "idle";
       this.#endScan();
       return;
@@ -1904,20 +1959,12 @@ export class PrintersScreen extends LitElement {
     try {
       devices = await (this.api.background ?? this.api).listDiscoveredPrinters();
     } catch (error) {
-      if (epoch === this.#commandEpoch) {
-        this.#commandReadError = codeOf(error);
-        this.refreshErrorKey = this.#commandReadError;
-        this.discoveredUnread = true;
-      }
+      if (epoch === this.#commandEpoch) this.discoveredError = codeOf(error);
     }
     if (epoch !== this.#commandEpoch) return;
     this.#commandReadInFlight = false;
-    if (devices) {
-      if (this.#commandReadError !== null && this.refreshErrorKey === this.#commandReadError)
-        this.refreshErrorKey = null;
-      this.#commandReadError = null;
-      this.#setDiscovered(devices);
-    } else this.#absorbCommands([]);
+    if (devices) this.#setDiscovered(devices);
+    else this.#absorbCommands([]);
     this.#settleCommandPoll();
   }
 
@@ -1940,7 +1987,6 @@ export class PrintersScreen extends LitElement {
     this.#commandEpoch++;
     this.#commandClock.stop();
     this.#commandReadInFlight = false;
-    this.#commandReadError = null;
   }
 
   #noticeGone(key: string, id: string): void {
@@ -2134,7 +2180,7 @@ export class PrintersScreen extends LitElement {
         <wt-spinner decorative size="sm"></wt-spinner>
         ${fill("printers.pair_again_looking", { printer: printer.name })}
       </p>`;
-    else if (this.errorKey === null)
+    else if (this.errorKey === null && !this.#discoveredFailing)
       status = html`<p data-test="pair-again-status">
         ${fill("printers.pair_again_missing", { printer: printer.name })}
       </p>`;
@@ -2489,19 +2535,20 @@ export class PrintersScreen extends LitElement {
 
   #renderAgentsSection(): TemplateResult {
     const rows = printAgentRows(this.agents, this.printers, this.pagePrinters, this.discovered);
-    const unread = rows.length === 0 && this.#queries.failing("listAgents");
+    const unread = rows.length === 0 ? this.#tabFailure("agents") : undefined;
     const add = printAgentAddButton(
       this.#openAgentModal,
       rows.length === 0 ? "empty-action" : "toolbar-end",
     );
     return html`<section>
-      ${printAgentsIntro()} ${unread ? printAgentAddButton(this.#openAgentModal) : nothing}
-      ${this.#unreadTable(unread, (errorMessage) =>
+      ${this.#renderTabRefreshError("agents", unread)}${printAgentsIntro()}
+      ${unread ? printAgentAddButton(this.#openAgentModal) : nothing}
+      ${this.#tabTable("agents", unread, (readError) =>
         printAgentsTable(
           rows,
           this.#agentColumns(),
           this.loading,
-          errorMessage,
+          readError,
           unread ? nothing : add,
           (agent, opener) => this.#openAgentEditor(agent, opener),
           this.#agentRefusals.render(
@@ -2567,9 +2614,11 @@ export class PrintersScreen extends LitElement {
           !this.joinsRead
             ? this.#joinsLoading.render("join-requests-loading")
             : this.pendingJoins.length === 0
-              ? html`<div data-test="no-join-requests">
-                  <wt-card>${emptyReadMessage(t("printers.join_none"))}</wt-card>
-                </div>`
+              ? this.agentPollError !== null || this.#queries.failing("joinRequests")
+                ? nothing
+                : html`<div data-test="no-join-requests">
+                    <wt-card>${emptyReadMessage(t("printers.join_none"))}</wt-card>
+                  </div>`
               : html`<ol class="pairing-requests" role="list" aria-labelledby="join-waiting-title">
                   ${this.pendingJoins.map((r) => this.#renderJoinRequest(r))}
                 </ol>`
@@ -3202,7 +3251,7 @@ export class PrintersScreen extends LitElement {
                     ? renderPrinterDetails(row, {
                         profiles: this.printerProfiles,
                         stations: this.printerStations,
-                        usageRead: this.usageRead,
+                        usageRead: this.#usageAnswering,
                         canChangeProfiles: this.canChangeProfiles,
                         canOpen: (screen) => this.canOpen(screen),
                         reach:
@@ -3256,7 +3305,6 @@ export class PrintersScreen extends LitElement {
     const pages = this.#testPages;
     const refused = pages.actionErrorFrom === row.id ? pages.actionError : null;
     const note = pages.noteFor(row);
-    const readError = pages.readError;
     return html`<div slot="footer" class="a4-footer">
       <wt-form-actions .error=${refused === null ? "" : codeMessage(refused)}>
         ${this.#closeDetailsButton()}
@@ -3284,20 +3332,7 @@ export class PrintersScreen extends LitElement {
             : nothing
         }
       </wt-form-actions>
-      ${
-        note === nothing && readError === null
-          ? nothing
-          : html`<div class="test-page-note">
-              ${
-                readError === null
-                  ? nothing
-                  : html`<p role="alert" data-test="page-printer-test-page-read-error">
-                      ${t("printers.refresh_failed")} ${codeMessage(readError)}
-                    </p>`
-              }
-              ${note}
-            </div>`
-      }
+      ${note === nothing ? nothing : html`<div class="test-page-note">${note}</div>`}
     </div>`;
   }
 
@@ -3706,17 +3741,19 @@ export class PrintersScreen extends LitElement {
       selected.every((status) =>
         printerAttentionStatuses.some((attention) => attention === status),
       );
+    const unread = rows.length === 0 ? this.#tabFailure("printers") : undefined;
     return html`<section class="printer-list">
+      ${this.#renderTabRefreshError("printers", unread)}
       ${renderPrinterAttention(
         rows,
         attentionOnly
           ? undefined
           : () => table()?.chooseFilter("printerStatus", printerAttentionStatuses),
       )}
-      ${this.#unreadTable(
-        rows.length === 0 &&
-          (this.#queries.failing("listPrinters") || this.#queries.failing("listPagePrinters")),
-        (errorMessage) =>
+      ${this.#tabTable(
+        "printers",
+        unread,
+        (readError) =>
           html`<wt-data-table
             noMatchesMessage=${tableNoMatches()}
             filterSearchPlaceholder=${t("categories.combobox_search")}
@@ -3765,7 +3802,7 @@ export class PrintersScreen extends LitElement {
             .loading=${this.loading}
             .loadingMessage=${t("printers.table_loading")}
             .emptyMessage=${t("printers.no_printers")}
-            .errorMessage=${errorMessage}
+            .readError=${readError}
             >${this.#listRefusals.render(
               !dialogOpen && this.view === "printers"
                 ? this.#bluetoothRefusal(this.#listRefusal)
@@ -3781,13 +3818,6 @@ export class PrintersScreen extends LitElement {
           ? nothing
           : html`<p class="error" role="alert" data-test="page-printers-action-error">
               ${codeMessage(pages.actionError)}
-            </p>`
-      }
-      ${
-        pages.readError === null
-          ? nothing
-          : html`<p class="error" role="alert" data-test="page-printers-read-error">
-              ${t("printers.refresh_failed")} ${codeMessage(pages.readError)}
             </p>`
       }
     </section>`;
@@ -4012,74 +4042,77 @@ export class PrintersScreen extends LitElement {
     ];
   }
 
-  get #jobsUnread() {
-    return this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
-  }
-
   #renderJobsSection(linkRefusal: string | null): TemplateResult {
+    const unread = this.jobs.length === 0 ? this.#tabFailure("queue") : undefined;
     return html`<section>
-      ${this.#unreadTable(
-        this.#jobsUnread,
-        (errorMessage) =>
-          html`<div class="printer-tab-help">${printQueueIntro()}</div>
-            ${renderMoveResult(this.moveResult)}
-            ${
-              this.canManage
-                ? renderQueueMoves(this.jobs.moveOffers ?? [], this.jobs, (offer) => {
-                    this.#savedPrinterRefusals.clear();
-                    this.moveResult = null;
-                    this.moveOffer = offer;
-                  })
-                : nothing
-            }
-            ${printQueuePagination(
-              this.jobs,
-              this.completedJobsPage,
-              (page) => void this.#showCompletedJobs(page),
-            )}
-            ${keyed(
-              this.queuePrinter,
-              html` <wt-data-table
-                noMatchesMessage=${tableNoMatches()}
-                filterSearchPlaceholder=${t("categories.combobox_search")}
-                filterNoResultsLabel=${t("categories.combobox_no_results")}
-                data-test="jobs-table"
-                wrap-to-fit
-                aria-busy=${this.readingCompletedJobs}
-                searchable
-                searchLabel=${t("printers.jobs_search")}
-                viewKey="waitron.printers.jobs.table"
-                customiseColumnsLabel=${t("table.customise_columns")}
-                customiseLabel=${t("table.customise")}
-                restoreColumnsLabel=${t("table.restore_columns")}
-                doneLabel=${t("table.done")}
-                moveColumnLabel=${t("table.move_column")}
-                showColumnLabel=${t("table.show_column")}
-                hideColumnLabel=${t("table.hide_column")}
-                alwaysShownColumnLabel=${t("table.column_always_shown")}
-                lastShownColumnLabel=${t("table.column_last_shown")}
-                columnPositionLabel=${t("table.column_position")}
-                filtersLabel=${t("table.filters")}
-                filteredColumnLabel=${t("table.filtered_column")}
-                filtersClearAllLabel=${t("table.filters_clear_all")}
-                filtersCloseLabel=${t("table.filters_close")}
-                aria-label=${t("printers.jobs_title")}
-                .rows=${this.jobs}
-                .columns=${this.#jobColumns()}
-                .phoneRow=${(job: PrintJobRow) =>
-                  printJobPhoneRow(
-                    job,
-                    this.#jobPrinterCell(job, false),
-                    this.canManage ? (row) => this.#reprint(row, true) : undefined,
-                  )}
-                .rowKey=${(j: PrintJobRow) => j.id}
-                .loading=${this.loading}
-                .loadingMessage=${t("printers.table_loading")}
-                .emptyMessage=${t("printers.no_jobs")}
-                .errorMessage=${errorMessage}
-                >${this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
-              >`,
-            )}`,
+      ${this.#renderTabRefreshError("queue", unread)}
+      ${
+        unread
+          ? nothing
+          : html`<div class="printer-tab-help">${printQueueIntro()}</div>
+              ${renderMoveResult(this.moveResult)}
+              ${
+                this.canManage
+                  ? renderQueueMoves(this.jobs.moveOffers ?? [], this.jobs, (offer) => {
+                      this.#savedPrinterRefusals.clear();
+                      this.moveResult = null;
+                      this.moveOffer = offer;
+                    })
+                  : nothing
+              }
+              ${printQueuePagination(
+                this.jobs,
+                this.completedJobsPage,
+                (page) => void this.#showCompletedJobs(page),
+              )}`
+      }
+      ${this.#tabTable(
+        "queue",
+        unread,
+        (readError) =>
+          html`${keyed(
+            this.queuePrinter,
+            html` <wt-data-table
+              noMatchesMessage=${tableNoMatches()}
+              filterSearchPlaceholder=${t("categories.combobox_search")}
+              filterNoResultsLabel=${t("categories.combobox_no_results")}
+              data-test="jobs-table"
+              wrap-to-fit
+              aria-busy=${this.readingCompletedJobs}
+              searchable
+              searchLabel=${t("printers.jobs_search")}
+              viewKey="waitron.printers.jobs.table"
+              customiseColumnsLabel=${t("table.customise_columns")}
+              customiseLabel=${t("table.customise")}
+              restoreColumnsLabel=${t("table.restore_columns")}
+              doneLabel=${t("table.done")}
+              moveColumnLabel=${t("table.move_column")}
+              showColumnLabel=${t("table.show_column")}
+              hideColumnLabel=${t("table.hide_column")}
+              alwaysShownColumnLabel=${t("table.column_always_shown")}
+              lastShownColumnLabel=${t("table.column_last_shown")}
+              columnPositionLabel=${t("table.column_position")}
+              filtersLabel=${t("table.filters")}
+              filteredColumnLabel=${t("table.filtered_column")}
+              filtersClearAllLabel=${t("table.filters_clear_all")}
+              filtersCloseLabel=${t("table.filters_close")}
+              aria-label=${t("printers.jobs_title")}
+              .rows=${this.jobs}
+              .columns=${this.#jobColumns()}
+              .phoneRow=${(job: PrintJobRow) =>
+                printJobPhoneRow(
+                  job,
+                  this.#jobPrinterCell(job, false),
+                  this.canManage ? (row) => this.#reprint(row, true) : undefined,
+                )}
+              .rowKey=${(j: PrintJobRow) => j.id}
+              .loading=${this.loading}
+              .loadingMessage=${t("printers.table_loading")}
+              .emptyMessage=${t("printers.no_jobs")}
+              .readError=${readError}
+              >${this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
+            >`,
+          )}`,
       )}
     </section>`;
   }
@@ -4213,29 +4246,65 @@ export class PrintersScreen extends LitElement {
     await closed;
   }
 
-  /** An empty list whose read failed never says there is nothing: the refresh alert says the read
-   * failed, and the list is left out; with no alert showing, the list says it. */
-  #unreadTable(
-    unread: boolean,
-    table: (errorMessage: string) => TemplateResult,
+  /** An empty list whose read failed never says there is nothing: it draws the failed-load panel or,
+   * where another panel speaks for it, is left out. */
+  #tabTable(
+    tab: string,
+    unread: { error: unknown } | undefined,
+    table: (readError?: TableReadError) => TemplateResult,
   ): TemplateResult | typeof nothing {
-    if (!unread) return table("");
-    return this.#shownRefreshError === null ? table(t("printers.refresh_failed")) : nothing;
+    if (unread === undefined) return table();
+    if (tab !== this.#shownTab || this.#windowShowsRefreshError) return nothing;
+    return table({
+      ...dashboardReadError(unread.error, t("printers.refresh_failed")),
+      retry: this.#retry.start,
+    });
+  }
+
+  /** The failed read of the tab's own table. */
+  #tabFailure(tab: string): { error: unknown } | undefined {
+    if (tab === "queue") return this.#queries.failure("listRecentJobs");
+    if (tab === "agents") return this.#queries.failure("listAgents");
+    return this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
+  }
+
+  /** `wt-tabs` opens its first tab until the lists have chosen one. */
+  get #shownTab(): string {
+    return this.view || "printers";
+  }
+
+  get #windowShowsRefreshError(): boolean {
+    return (
+      this.#shownRefreshError !== null &&
+      (this.#dialogShowsRefreshError || this.selectedPrinterId !== null)
+    );
+  }
+
+  /** At the top of the tab a person sees, unless its table has no rows and draws the panel. */
+  #renderTabRefreshError(tab: string, unread: unknown): TemplateResult | typeof nothing {
+    if (tab !== this.#shownTab || this.#windowShowsRefreshError || unread !== undefined)
+      return nothing;
+    return this.#renderRefreshError();
   }
 
   get #shownRefreshError(): string | null {
-    return this.agentPollError ?? this.refreshErrorKey;
+    const read = this.#queries.anyFailure;
+    return (
+      this.agentPollError ??
+      this.refreshErrorKey ??
+      (read ? codeOf(read.error) : null) ??
+      // After `read`, so that a failure of Try again's own read of them shows instead.
+      this.discoveredError ??
+      this.#testPages.readError ??
+      this.#retriedError
+    );
   }
 
-  /** A failed read, with its own retry, stays at the top of the page or the dialog. */
   #renderRefreshError(): TemplateResult | typeof nothing {
     const code = this.#shownRefreshError;
     if (!code) return nothing;
-    return html`<div data-test="printer-refresh-error" role="alert">
-      <p class="error">${t("printers.refresh_failed")} ${codeMessage(code)}</p>
-      <wt-button data-test="refresh-printer-lists" @click=${() => void this.#load()}
-        >${t("printers.refresh_lists")}</wt-button
-      >
+    return html`<div data-test="printer-refresh-error">
+      ${dashboardReadNotice({ code }, this.#retry.start, t("printers.refresh_failed"))}
     </div>`;
   }
 
@@ -4866,29 +4935,28 @@ export class PrintersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${this.#unreadTable(
-        rows.length + lost.size === 0 &&
-          (this.discoveredUnread || this.#queries.failing("listDiscoveredPrinters")),
-        (errorMessage) =>
-          html`<wt-data-table
-            noMatchesMessage=${tableNoMatches()}
-            data-test="discovered-table"
-            wrap-to-fit
-            aria-label=${t("printers.discovered_title")}
-            .columns=${columns}
-            .rows=${displayed}
-            .rowCellParts=${() => "found-printer-cell"}
-            .rowKey=${rowKey}
-            .emptyMessage=${t(
-              addable.length < found.length
-                ? "printers.discovered_all_added"
-                : this.scanning
-                  ? "printers.scan_empty"
-                  : "printers.no_discovered",
-            )}
-            .errorMessage=${errorMessage}
-          ></wt-data-table>`,
-      )}
+      ${
+        // The window's own panel speaks for a failed read.
+        rows.length + lost.size === 0 && this.#discoveredFailing
+          ? nothing
+          : html`<wt-data-table
+              noMatchesMessage=${tableNoMatches()}
+              data-test="discovered-table"
+              wrap-to-fit
+              aria-label=${t("printers.discovered_title")}
+              .columns=${columns}
+              .rows=${displayed}
+              .rowCellParts=${() => "found-printer-cell"}
+              .rowKey=${rowKey}
+              .emptyMessage=${t(
+                addable.length < found.length
+                  ? "printers.discovered_all_added"
+                  : this.scanning
+                    ? "printers.scan_empty"
+                    : "printers.no_discovered",
+              )}
+            ></wt-data-table>`
+      }
       <wt-disclosure
         class="probe-panel"
         data-test="probe-panel"
@@ -5099,7 +5167,6 @@ export class PrintersScreen extends LitElement {
   get #dialogShowsRefreshError(): boolean {
     return (
       this.addingAgent ||
-      this.deletingAgent !== null ||
       this.addingPrinter ||
       this.pairAgain !== null ||
       this.editingAgent !== null ||
@@ -5114,7 +5181,10 @@ export class PrintersScreen extends LitElement {
       PRINTER_NOTICE_MS,
       () => (this.reprintSentTo = null),
     );
-    const dialogOpen = this.#dialogShowsRefreshError || this.selectedPrinterId !== null;
+    const dialogOpen =
+      this.#dialogShowsRefreshError ||
+      this.deletingAgent !== null ||
+      this.selectedPrinterId !== null;
     const queueLinkRefusal =
       this.view === "queue" && this.#listRefusal === "printers.link_unavailable";
     const pageError =
@@ -5158,16 +5228,7 @@ export class PrintersScreen extends LitElement {
       ${
         dialogOpen
           ? nothing
-          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${pageError ? html`<p class="error" role="alert">${this.#bluetoothRefusal(pageError)}</p>` : nothing}
-            ${this.#renderRefreshError()}
-            ${
-              queueLinkRefusal && this.#jobsUnread && this.refreshErrorKey !== null
-                ? this.#savedPrinterRefusals.render(
-                    t("printers.link_unavailable"),
-                    t("action.close"),
-                  )
-                : nothing
-            }`
+          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${pageError ? html`<p class="error" role="alert">${this.#bluetoothRefusal(pageError)}</p>` : nothing}`
       }
       ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}
       ${this.#preview.render(

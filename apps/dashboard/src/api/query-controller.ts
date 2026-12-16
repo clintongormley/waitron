@@ -33,6 +33,15 @@ export class DashboardQueries {
     return this.#queries.failure(name);
   }
 
+  /** The failure of one of the queries watched here, while any is failing. */
+  get anyFailure(): { error: unknown } | undefined {
+    for (const name of this.#initialized) {
+      const failure = this.failure(name);
+      if (failure) return failure;
+    }
+    return undefined;
+  }
+
   settled(name: DashboardQueryName): Promise<void> {
     return this.#queries.settled(name);
   }

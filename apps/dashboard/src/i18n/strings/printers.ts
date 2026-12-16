@@ -358,7 +358,6 @@ export const catalanPrinters = {
   "printers.sample_receipt": "Imprimeix un tiquet de mostra",
   "printers.test_answer_choose": "Tria una resposta",
   "printers.added": "S’ha afegit {name}.",
-  "printers.refresh_lists": "Actualitza les llistes",
   "printers.qr_square": "Quadrat negre del codi QR",
   "printers.test_qr_40": "Més a prop de 40 mm",
   "printers.test_qr_45": "Més a prop de 45 mm",

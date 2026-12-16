@@ -355,6 +355,55 @@ it("keeps the page through a failed outcome read, shows it as a load failure, an
   expect(api.printPagePrinterTestPage).toHaveBeenCalledTimes(1);
 });
 
+it("readAgain reads the failed printer's page at once and clears the failure only when it answers", async () => {
+  const { el, api } = await mount();
+  expect(el.pages.readAgain()).toBeUndefined();
+  let answer!: (page: PageTestPage) => void;
+  api.background.readPagePrinterTestPage
+    .mockImplementationOnce(() => {
+      el.testPagePollMs = 60_000;
+      return Promise.reject({ code: "connection.failed" });
+    })
+    .mockReturnValueOnce(
+      new Promise<PageTestPage>((resolve) => {
+        answer = resolve;
+      }),
+    );
+  await click(el, "[data-test=print-test-page-pp2]");
+  await vi.waitFor(() => expect(el.pages.readError).toBe("connection.failed"));
+
+  const read = el.pages.readAgain();
+  expect(api.background.readPagePrinterTestPage.mock.calls).toEqual([["pp2"], ["pp2"]]);
+  expect(el.pages.readError).toBe("connection.failed");
+  answer({ id: "tp1", status: "sent" });
+  await read;
+  expect(el.pages.readError).toBeNull();
+  await flush(el);
+  expect(testPageNote(el)).toBe(t("printers.test_page_printed"));
+  expect(el.pages.readAgain()).toBeUndefined();
+});
+
+it("drops the read already out when readAgain replaces it", async () => {
+  const { el, api } = await mount();
+  let late!: (page: PageTestPage) => void;
+  api.background.readPagePrinterTestPage
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockReturnValueOnce(
+      new Promise<PageTestPage>((resolve) => {
+        late = resolve;
+      }),
+    )
+    .mockResolvedValueOnce({ id: "tp1", status: "sent" });
+  await click(el, "[data-test=print-test-page-pp2]");
+  await vi.waitFor(() => expect(api.background.readPagePrinterTestPage).toHaveBeenCalledTimes(2));
+
+  await el.pages.readAgain();
+  late({ id: "tp1", status: "printing" });
+  await flush(el);
+  expect(testPageNote(el)).toBe(t("printers.test_page_printed"));
+  expect(api.background.readPagePrinterTestPage).toHaveBeenCalledTimes(3);
+});
+
 it("leaves one printer's failed read in place when another printer's read succeeds", async () => {
   const { el, api } = await mount();
   let failed = false;

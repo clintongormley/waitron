@@ -12,6 +12,7 @@ import {
   phoneRowJoined,
   phoneRowLabelled,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -33,6 +34,9 @@ export const printAgentsStyles = css`
     border: var(--wt-field-line-width) solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     padding: var(--wt-space-3) var(--wt-space-4);
+    margin-block-end: var(--wt-space-3);
+  }
+  [data-test="open-add-agent"]:not([slot]) {
     margin-block-end: var(--wt-space-3);
   }
   .print-agents-intro p {
@@ -262,7 +266,7 @@ export function printAgentsTable(
   rows: PrintAgentTableRow[],
   columns: DataTableColumn<PrintAgentTableRow>[],
   loading: boolean,
-  errorMessage: string,
+  readError: TableReadError | undefined,
   add: TemplateResult | typeof nothing,
   openAgent: (agent: PrintAgentRow, opener: HTMLElement) => void,
   refusal: TemplateResult | typeof nothing,
@@ -301,7 +305,7 @@ export function printAgentsTable(
     .loading=${loading}
     .loadingMessage=${t("printers.table_loading")}
     .emptyMessage=${t("printers.no_agents")}
-    .errorMessage=${errorMessage}
+    .readError=${readError}
     >${add}${refusal}</wt-data-table
   >`;
 }

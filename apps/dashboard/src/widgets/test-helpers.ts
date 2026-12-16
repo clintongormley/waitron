@@ -777,3 +777,13 @@ export function textInAlertRows(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
   return [...node.childNodes].map(textInAlertRows).join("");
 }
+
+/** Every failed-load panel drawn under `root`, nested shadow trees included. */
+export function readPanels(root: ParentNode): HTMLElement[] {
+  return [
+    ...root.querySelectorAll<HTMLElement>("[data-first-read-failed]"),
+    ...[...root.querySelectorAll("*")].flatMap((node) =>
+      node.shadowRoot ? readPanels(node.shadowRoot) : [],
+    ),
+  ];
+}

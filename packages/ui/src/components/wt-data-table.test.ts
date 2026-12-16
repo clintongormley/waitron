@@ -21,6 +21,7 @@ declare module "vitest/browser" {
     emulateReducedMotion: (reducedMotion: "reduce" | "no-preference" | null) => Promise<void>;
   }
 }
+import "./wt-banner.js";
 import "./wt-button.js";
 import "./wt-data-table.js";
 import { phoneRowJoined, phoneRowLabelled } from "./wt-data-table-phone-row.js";
@@ -749,6 +750,50 @@ test.each([1, 12])(
     const frame = root.querySelector(".scroll")!.getBoundingClientRect();
     const headings = root.querySelector("thead")!.getBoundingClientRect();
     expect(panel.top).toBeCloseTo(headings.bottom, 0);
+    expect(panel.bottom).toBeLessThanOrEqual(frame.bottom);
+  },
+);
+
+test.each([
+  { kept: 0, width: 1280 },
+  { kept: 1, width: 1280 },
+  { kept: 12, width: 1280 },
+  { kept: 1, width: 390 },
+  { kept: 12, width: 390 },
+])(
+  "keeps a row refusal and a floating read panel apart, with $kept rows kept at $width px",
+  async ({ kept, width }) => {
+    const el = await table({
+      rows: Array.from({ length: kept }, (_, i) => ({ id: `r${i}`, name: `Row ${i}`, count: i })),
+    });
+    el.style.width = `${width}px`;
+    el.insertAdjacentHTML(
+      "beforeend",
+      `<div slot="row-refusal"><wt-banner variant="floating-dismissible" tone="error"
+        close-label="Close" message="This printer is no longer available."></wt-banner></div>`,
+    );
+    const root = el.shadowRoot!;
+    const banner = el.querySelector("wt-banner")!;
+    await banner.updateComplete;
+    await vi.waitFor(() =>
+      expect(root.querySelector(".table-rows")!.hasAttribute("data-refusal")).toBe(true),
+    );
+    const refusalBox = () =>
+      banner
+        .shadowRoot!.querySelector("[data-danger-title]")!
+        .parentElement!.getBoundingClientRect();
+    const alone = refusalBox();
+    el.readError = { message: "Printer information could not be loaded.", retry: vi.fn() };
+    await el.updateComplete;
+    const refusal = refusalBox();
+    const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    expect(refusal.height).toBeGreaterThan(0);
+    expect(panel.top - refusal.bottom).toBeCloseTo(8, 0);
+    if (kept === 0) return;
+    expect(refusal.top).toBeCloseTo(alone.top, 0);
+    const rowsTop = root.querySelector("tbody")!.getBoundingClientRect().top;
+    expect(refusal.top).toBeGreaterThanOrEqual(rowsTop - 1);
+    const frame = root.querySelector(".scroll")!.getBoundingClientRect();
     expect(panel.bottom).toBeLessThanOrEqual(frame.bottom);
   },
 );
