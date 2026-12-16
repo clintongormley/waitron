@@ -242,15 +242,21 @@ it.each([
   ["ca-ES", "Cerca un compte o tiquet"],
   ["ca-ES-valencia", "Busca un compte o tiquet"],
   ["gl-ES", "Busca unha conta ou tícket"],
-])("names the bill search menu entry on unsent refund invoices in %s", (language, heading) => {
-  expect(t("find_bill.open", language)).toBe(heading);
-  expect(helpText("help.give_money_back", language)).toContain(heading);
-  for (const key of [
-    "give_back.corrective_not_sent",
-    "give_back.cancellation_not_sent",
-    "give_back.print_later_invoice",
-    "give_back.print_later_cancellation_invoice",
-  ] as const) {
-    expect(t(key, language)).toContain(heading);
-  }
-});
+])(
+  "names the bill search menu entry in invoice and payment messages in %s",
+  (language, heading) => {
+    expect(t("find_bill.open", language)).toBe(heading);
+    expect.soft(codeMessage("invoice_delivery.corrective_only", language)).toContain(heading);
+    expect(helpText("help.give_money_back", language)).toContain(heading);
+    for (const key of [
+      "customer_change.invoice_not_sent",
+      "bill_pay.items_barred_found",
+      "give_back.corrective_not_sent",
+      "give_back.cancellation_not_sent",
+      "give_back.print_later_invoice",
+      "give_back.print_later_cancellation_invoice",
+    ] as const) {
+      expect.soft(t(key, language), key).toContain(heading);
+    }
+  },
+);

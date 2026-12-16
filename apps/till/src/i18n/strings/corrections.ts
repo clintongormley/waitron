@@ -366,7 +366,8 @@ export const catalanCorrections = {
     "Factura nova: s’imprimeix a la impressora de tiquets · {printer}",
   "customer_change.invoice_emailed": "Factura nova: s’envia per correu a {address}",
   "customer_change.invoice_emailed_customer": "Factura nova: s’envia per correu al client",
-  "customer_change.invoice_not_sent": "Factura nova: disponible a «Cerca un compte», sense enviar",
+  "customer_change.invoice_not_sent":
+    "Factura nova: disponible a «Cerca un compte o tiquet», sense enviar",
   "invoice.retry_original": "Torna a provar d’imprimir l’original",
   "invoice.retry_original_on": "Torna a provar d’imprimir l’original a {printer}",
   "invoice.receipt_instead_on": "Imprimeix a {printer}",
@@ -658,7 +659,8 @@ export const valencianCorrections = {
   "customer_change.invoice_printed_receipt": "Factura nova: s’imprimix en la impressora de tiquets",
   "customer_change.invoice_printed_receipt_on":
     "Factura nova: s’imprimix en la impressora de tiquets · {printer}",
-  "customer_change.invoice_not_sent": "Factura nova: disponible en «Busca un compte», sense enviar",
+  "customer_change.invoice_not_sent":
+    "Factura nova: disponible en «Busca un compte o tiquet», sense enviar",
   "invoice.receipt_instead_on": "Imprimix en {printer}",
   "invoice.print_original": "Imprimix l’original",
   "invoice.print_failed_check": "No s’ha pogut imprimir. Pot ser que la factura ja s’haja lliurat.",

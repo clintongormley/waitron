@@ -127,7 +127,8 @@ export const galicianCorrections = {
   "customer_change.invoice_emailed": "Factura nova: envíase por correo a {address}",
   "customer_change.invoice_emailed_customer": "Factura nova: envíase por correo ao cliente",
   "customer_change.invoice_heading": "Factura nova",
-  "customer_change.invoice_not_sent": "Factura nova sen enviar, dispoñible en «Busca unha conta»",
+  "customer_change.invoice_not_sent":
+    "Factura nova sen enviar, dispoñible en «Busca unha conta ou tícket»",
   "customer_change.invoice_printed_a4": "Factura nova: imprímese en A4\u00a0·\u00a0{printer}",
   "customer_change.invoice_printed_receipt": "Factura nova: imprímese na impresora de tíckets",
   "customer_change.invoice_printed_receipt_on":
