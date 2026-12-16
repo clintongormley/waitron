@@ -3034,7 +3034,7 @@ describe("printers-screen", () => {
   );
 
   // A wrong tap has already denied the request server-side.
-  it("treats a mismatch as terminal: the row goes, and the banner tells them to ask again", async () => {
+  it("treats a mismatch as terminal: the row goes, and the banner says the number did not match", async () => {
     const api = stubApi({
       acceptPrintAgentJoinRequest: vi.fn().mockRejectedValue({ code: "device.join_mismatch" }),
       joinRequests: vi
