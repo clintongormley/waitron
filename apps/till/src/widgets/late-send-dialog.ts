@@ -79,7 +79,7 @@ export class TillLateSendDialog extends LitElement {
       .answers {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      .answers:has([data-allergy-add]) {
+      .check > div:only-of-type > .answers:has([data-allergy-add]) {
         grid-template-columns: minmax(0, 1fr) minmax(
             min(var(--wt-till-settlement-action-min-width), 56%),
             1fr
