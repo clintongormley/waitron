@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
+import { applyTokens } from "@waitron/ui";
 import {
   currentLocale,
   registerCodeMessages,
@@ -12,6 +13,8 @@ import { VERIFACTU_DASHBOARD } from "./index.js";
 import type { CertificateCardView, InstallAnswerView, InstallBody } from "./client.js";
 import type { AeatCertificateCard } from "./certificate-card.js";
 import type { AeatCertificateDialog } from "./certificate-dialog.js";
+
+applyTokens(document.documentElement);
 
 // The dashboard host registers this code's sentence; a module's suite stands in for it.
 const CONNECTION_FAILED = "This browser could not connect to Waitron.";
