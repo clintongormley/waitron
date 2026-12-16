@@ -143,7 +143,13 @@ describe("the Point of Sale shell", () => {
       clockState: null,
     });
     const more = await openTillMore(el);
-    expect(more.querySelector("[data-clock-retry]")).not.toBeNull();
+    const retry = more.querySelector("[data-clock-retry]")!;
+    expect(retry).not.toBeNull();
+    const group = retry.closest("section")!;
+    const message = group.querySelector(".clock-message")!;
+    expect.soft(message.getBoundingClientRect().left - group.getBoundingClientRect().left).toBe(20);
+    const line = (el: Element) => parseFloat(getComputedStyle(el).borderBottomWidth);
+    expect(line(group) + line(retry)).toBe(1);
     expect(
       el.shadowRoot!.querySelector("[data-clock-action]")?.hasAttribute("disabled") ?? true,
     ).toBe(true);

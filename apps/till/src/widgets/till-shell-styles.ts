@@ -118,8 +118,14 @@ export const tillShellStyles = css`
   }
 
   .clock-message {
+    display: block;
+    margin-inline: var(--wt-menu-row-padding-start);
     white-space: normal;
-    max-width: calc(var(--wt-tap-min) * 6);
+  }
+
+  .floor-menu [data-clock-retry]:last-child {
+    --wt-sheet-row-divider-width: 0px;
+    --wt-menu-row-outer-divider: var(--wt-field-line-width);
   }
 
   .press-buzz-switch {
