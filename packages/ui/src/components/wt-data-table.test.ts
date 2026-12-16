@@ -788,7 +788,7 @@ test.each([
     const refusal = refusalBox();
     const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
     expect(refusal.height).toBeGreaterThan(0);
-    expect(panel.top).toBeGreaterThanOrEqual(refusal.bottom);
+    expect(panel.top - refusal.bottom).toBeCloseTo(8, 0);
     if (kept === 0) return;
     expect(refusal.top).toBeCloseTo(alone.top, 0);
     const rowsTop = root.querySelector("tbody")!.getBoundingClientRect().top;
