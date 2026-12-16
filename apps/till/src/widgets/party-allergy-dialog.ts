@@ -891,7 +891,7 @@ export class TillPartyAllergyDialog extends LitElement {
           : nothing
       }
       ${picking ? this.#dishChoices(disabled) : nothing}
-      ${alert ? allergyAlert(this.#clashes()) : nothing}
+      ${alert ? allergyAlert(this.#clashes(), checking) : nothing}
     </div>`;
     const cancelButton = html`<wt-button
       slot=${question ? "link" : nothing}

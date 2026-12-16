@@ -1288,7 +1288,9 @@ it.each(["send", "check"] as const)("%s waits for both table warnings", async (m
   expect(result).toHaveLength(0);
   const clashes = [...el.shadowRoot!.querySelectorAll("[data-clash]")];
   expect(clashes).toHaveLength(1);
-  expect(clashes[0]!.textContent).toContain("For the table");
+  const heading = clashes[0]!.querySelector("header")!.textContent.trim();
+  if (mode === "check") expect(heading).toBe("2 × Pasta");
+  else expect(heading).toContain("For the table");
   expect(clashes[0]!.textContent).toContain("Seat 3: milk");
   expect(clashes[0]!.textContent).toContain("Blue shirt: eggs");
 

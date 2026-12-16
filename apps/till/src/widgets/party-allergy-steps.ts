@@ -219,17 +219,19 @@ export function allergyDishChoice(
   >`;
 }
 
-export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>) {
+export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>, counter: boolean) {
   return clashes.map(
     ({ dish, owner, allergens, codes, matches }) =>
       html`<section class="clash" data-clash>
         <header>
-          <strong>${dishLabel(dish)}</strong
-          ><strong
-            >${
-              owner ? fill(t("allergy.for_guest"), { who: owner.who }) : t("allergy.for_table")
-            }</strong
-          >
+          <strong>${dishLabel(dish)}</strong>
+          ${
+            owner
+              ? html`<strong>${fill(t("allergy.for_guest"), { who: owner.who })}</strong>`
+              : counter
+                ? nothing
+                : html`<strong>${t("allergy.for_table")}</strong>`
+          }
         </header>
         <strong class="contains">${containsList(allergens, codes)}</strong>
         ${
