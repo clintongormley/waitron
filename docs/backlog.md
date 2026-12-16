@@ -830,8 +830,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
   labels, the box’s startup waiting, public handover and restore clock pages, Dashboard Returned
   invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
-  The Dashboard handover messages and the till’s My schedule and Department transfers wording
-  are also staged in both languages.
+  The till’s My schedule and Department transfers wording is also staged in both languages.
+  The Dashboard handover catalogue has both languages. Check the separate wording on the
+  handover page that Servers opens and in Setup’s waiting messages.
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording.
   Check the shared restore clock window in both previews before enabling them.
