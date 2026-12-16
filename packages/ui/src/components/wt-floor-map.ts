@@ -1137,7 +1137,7 @@ export class WtFloorMap extends LitElement {
               part="unsent"
               aria-hidden="true"
               ?data-round=${!merged && first.placement.shape === "round"}
-              style=${styleMap(pencilPosition(members, group.box))}
+              style=${styleMap(pencilPosition(members, group.box, view.scale))}
             >
               <wt-icon name="floor-unsent"></wt-icon
             ></span>`

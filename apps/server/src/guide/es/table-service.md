@@ -877,6 +877,7 @@ también los abre, entre las tareas o al elegir su estación en **Para recoger**
 
 Si la mesa está en otra sala, elige esa sala en **Mesas**. En el mapa, un lápiz en la esquina
 indica que hay platos sin enviar. Las mesas unidas comparten un solo lápiz.
+Mientras otra persona toma un pedido, el lápiz de ese pedido no aparece hasta un minuto después de su último cambio.
 
 ## Abrir Mesas o la carta cuando el servidor tarda {#floor-first-read}
 

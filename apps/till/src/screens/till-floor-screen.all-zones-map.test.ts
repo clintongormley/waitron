@@ -889,6 +889,34 @@ describe("All zones on a phone: a block's colours", () => {
     lineCount: 2,
     savedAt: ago(4),
   };
+  it.each([true, false])(
+    "restores the pencil without a new read (all zones %s)",
+    async (allZones) => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      vi.setSystemTime(now + 59_000);
+      const row = {
+        ...seated({ today: roomy.today }, { unsentDrafts: [{ ...draft, savedAt: ago(0) }] }),
+        floorPerson: "p2",
+      };
+      const el = await mount({ allZones, selectedZoneId: "z1", tables: [row, ...cramped] });
+      Object.assign(el, { now: undefined });
+      await settle(el);
+      const map = () =>
+        (allZones ? smallMap(el, "z1") : root(el).querySelector<WtFloorMap>("wt-floor-map"))!;
+      const look = () => [
+        map().tables[0]!.fill,
+        !!map().shadowRoot!.querySelector('[part="unsent"]'),
+      ];
+      expect(look()).toEqual(["calm", false]);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await settle(el);
+      expect(look()).toEqual(["seated", true]);
+      if (allZones) expect(card(el, "z1").querySelector("[data-floor-alert-dot]")).not.toBeNull();
+    },
+  );
   it("uses a small pencil on an All zones map", async () => {
     const el = await mount({
       tables: [seated({ today: roomy.today }, { unsentDrafts: [draft] }), ...cramped],

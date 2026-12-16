@@ -831,6 +831,7 @@ too, among the jobs or after you choose its station under **To collect** in the 
 
 If the table is in another room, choose that room in **Tables**. On the map, a pencil in the
 corner marks a table with unsent dishes. Tables pushed together share one pencil.
+While somebody else is taking an order, its pencil stays hidden until a minute after their last change.
 
 ## Open Tables or the menu when the box is slow {#floor-first-read}
 

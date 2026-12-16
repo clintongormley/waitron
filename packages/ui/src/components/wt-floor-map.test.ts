@@ -1021,12 +1021,36 @@ describe("the whole table shows its state", () => {
   });
 });
 
-it("anchors the pencil to the upper corner of a square turned 30 degrees", async () => {
-  const el = await map([t("a", "A", { rotation: 30 }, { unsent: true })]);
+it.each([
+  [15, 8, 0.211325],
+  [30, 8, 0.366025],
+  [30, 16, 0.535898],
+] as const)(
+  "keeps the pencil at the right corner at %i degrees and width %i",
+  async (rotation, width, fraction) => {
+    const el = await map([t("a", "A", { rotation, width }, { unsent: true, allergy: true })]);
+    const box = button(el, "a").getBoundingClientRect();
+    const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+    expect(mark.left + mark.width / 2).toBeCloseTo(box.right, 0);
+    expect(mark.top + mark.height / 2).toBeCloseTo(box.top + box.height * fraction, 0);
+    expect(mark.left).toBeGreaterThan(within(el, "allergy", "a")!.getBoundingClientRect().right);
+  },
+);
+
+it("keeps a joined round table's pencil on its rim", async () => {
+  const el = await map([
+    t("a", "A", { shape: "round" }, { joinId: "j" }),
+    t("b", "B", { y: 8 }, { joinId: "j", unsent: true }),
+  ]);
   const box = button(el, "a").getBoundingClientRect();
   const mark = within(el, "unsent", "a")!.getBoundingClientRect();
-  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width * 0.3660254, 0);
-  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+  const radius = box.width / 2;
+  expect(
+    Math.hypot(
+      mark.left + mark.width / 2 - box.left - radius,
+      mark.top + mark.height / 2 - box.top - radius,
+    ),
+  ).toBeCloseTo(radius, 0);
 });
 
 it("places the pencil on the upper member of an uneven join", async () => {

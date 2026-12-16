@@ -401,6 +401,33 @@ describe("till-floor-screen: a table's unsent orders", () => {
   const trayMark = (el: TillFloorScreen) =>
     tokenMark(el.shadowRoot!.querySelector<Token>('[data-tray-table="t4"] wt-table-token')!);
 
+  it("names only the unattended bill under the map", async () => {
+    const draft = {
+      billId: "b1",
+      billNumber: 1,
+      ownerId: "a",
+      ownerName: "Alex",
+      lineCount: 2,
+      savedAt: "2026-10-26T12:00:00Z",
+    };
+    const row = {
+      ...seated(
+        {},
+        {
+          unsentDrafts: [
+            draft,
+            { ...draft, billId: "b2", billNumber: 2, ownerId: "s", ownerName: "Sam" },
+          ],
+        },
+      ),
+      floorPerson: "a",
+    };
+    const el = await mountFloor([table({ id: "t5", label: "5", ...onMap }), row], {
+      now: Date.parse(draft.savedAt),
+    });
+    expect(await trayMark(el)).toBe("Unsent: Bill 1 · Alex has an unsent order: 2 items");
+  });
+
   it("says Not sent on the table's row in List", async () => {
     const el = await mountFloor([
       seated(

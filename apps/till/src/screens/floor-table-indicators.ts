@@ -7,7 +7,7 @@ import type { MapKind } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { shownUnder } from "../state/floor-today.js";
 import { reminderDueAt } from "../state/release-reminder.js";
-import { byPrecedence, lateBand } from "../state/table-precedence.js";
+import { byPrecedence, draftMarkAt, lateBand } from "../state/table-precedence.js";
 import { chipState, heldChip, signalChips } from "../widgets/signal-chips.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import { partyTitle } from "../widgets/table-targets.js";
@@ -93,7 +93,9 @@ export function floorTableToken(
       tabTotal,
       status,
       reservedTime: table.nextReservation?.time ?? null,
-      unsentDrafts: table.party?.unsentDrafts.map((draft) => unsentText(draft)),
+      unsentDrafts: table.party?.unsentDrafts
+        .filter((draft) => draftMarkAt(table, draft) <= now)
+        .map((draft) => unsentText(draft)),
       partyName: shownPartyName(table, tables),
       fireDue,
       chips: tableChips(table, now),

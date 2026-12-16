@@ -1,3 +1,4 @@
+import type { UnsentDraft } from "../api/drafts-api.js";
 import { worstBand, type TimingBand } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { reminderDueAt } from "./release-reminder.js";
@@ -32,16 +33,15 @@ export function lateBand(table: TableState): TimingBand {
 
 export type FloorTable = TableState & { floorPerson?: string; ownUnsent?: boolean | undefined };
 
+export function draftMarkAt(table: FloorTable, draft: UnsentDraft): number {
+  if (table.floorPerson === undefined || draft.ownerId === table.floorPerson)
+    return table.ownUnsent === false ? Infinity : -Infinity;
+  return Date.parse(draft.savedAt) + 60_000;
+}
+
 export function notSentAt(table: FloorTable): number {
-  if (table.ownUnsent) return -Infinity;
-  let at = Infinity;
-  for (const draft of table.party?.unsentDrafts ?? []) {
-    if (table.floorPerson === undefined || draft.ownerId === table.floorPerson) {
-      if (table.ownUnsent === undefined) return -Infinity;
-    } else {
-      at = Math.min(at, Date.parse(draft.savedAt) + 60_000);
-    }
-  }
+  let at = table.ownUnsent ? -Infinity : Infinity;
+  for (const draft of table.party?.unsentDrafts ?? []) at = Math.min(at, draftMarkAt(table, draft));
   return at;
 }
 
