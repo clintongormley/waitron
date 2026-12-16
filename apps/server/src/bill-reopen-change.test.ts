@@ -1079,7 +1079,7 @@ describe("what cannot be worked out", () => {
     });
   });
 
-  it("refuses a bill whose earlier correction took off more than an added row of its product", async () => {
+  it("refuses a bill whose earlier correction took money off naming no row, beside an added row of its product", async () => {
     const { billId } = await taken("Rice pot");
     const receiptId = await print(billId);
     const goodwill = { name: "Goodwill", unitPrice: "2.00", correctsLineId: null };

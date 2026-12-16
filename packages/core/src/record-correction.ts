@@ -87,7 +87,7 @@ export interface RecordCorrectionInput {
    * (`sale.series_wrong_purpose`); none is provisioned here. */
   seriesId: SeriesId;
   /** The earlier sale being corrected; the correction is filed against the invoice
-   * `correctionTargetFor` answers, whose lines `correctsLineId` then names. */
+   * `correctionTargetFor` answers. */
   correctsSaleId: SaleId;
   /**
    * The corrective invoice's own, already-signed total: negative for a reversal, which
@@ -121,7 +121,7 @@ export interface RecordCorrectionInput {
   keepDeductions?: true;
   /**
    * The exact VAT split of a partial correction, signed as filed, stored and filed in place of
-   * one derived from `lines`. Each line must then state its gross, and each that names an invoice
+   * one derived from `lines`. Each line must then state its gross, and each that names a
    * line names a different one, which it takes from; a line naming none adds a dish or takes money
    * off. Refused together with `wholeInvoice`.
    */
@@ -197,8 +197,9 @@ export interface RecordCorrectionInput {
  * the number, with the same code when it disagrees with the invoice or the corrections already
  * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
- * or not; without `partialVatBreakdown` they may name the same one, and with it each that names one
- * names a different line. A restatement whose earlier versions already take an invoice line past
+ * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
+ * correction added (`sale.correction_breakdown_invalid`), and with it each that names one names a
+ * different line. A restatement whose earlier versions already take an invoice line past
  * its price is refused with `sale.correction_history_unusable` after all of those and before the
  * number; then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with

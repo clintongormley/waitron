@@ -49,7 +49,7 @@ interface Group {
 
 /**
  * The supplied split, checked against the correction's own total and lines, at the cent and
- * sorted by rate. Every amount is signed as filed. A line naming an invoice line is a dish row,
+ * sorted by rate. Every amount is signed as filed. A line naming a line is a dish row,
  * its gross below zero and its base at or below it, or a deduction reversed: gross above zero, its
  * base within nothing and that gross and its unit price at or below zero (`checkDeductionReversals`
  * checks one naming a deduction reverses it whole; `checkPartialCorrectionHistory` refuses one

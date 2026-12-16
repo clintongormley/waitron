@@ -38,7 +38,8 @@ function reaches(money: SQL, returned: SQL): SQL {
  *
  * A divided takeaway set menu's dishes count at what they sold for: the net that goes with each
  * dish row's part of the set menu's price counts under the set menu it was divided from (a
- * corrective's, under the original sale's), shared by price when that sale has several.
+ * corrective's, under that of the sale holding the line it names), shared by price when that sale has
+ * several.
  *
  * Invalid inputs are a caller precondition and throw a plain `Error` before any query runs.
  */
@@ -83,7 +84,8 @@ export async function computeTopSellers(
         ${nodeClause}
     ),
     -- A dish row's part of a divided set menu's price, as net (rounded half away from zero), and
-    -- the sale whose set menu it was divided from: the original sale, for a corrective's row.
+    -- the sale whose set menu it was divided from: for a corrective's row, the sale holding
+    -- the line it names.
     moved as (
       select l.id, l.sign, l.sale_id, coalesce(o.sale_id, l.sale_id) as owner_sale,
         cast(round(1.0 * l.line_total * l.set_menu_part / l.line_gross) as integer) as net

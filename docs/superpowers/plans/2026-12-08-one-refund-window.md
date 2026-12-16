@@ -952,8 +952,9 @@ range).
 
 _2026-12-16, A1950's goodwill pull request, which replaces the sentences above on a decrease of a
 dish added in an earlier reopening: its negative line now **names the added row**, and core accepts
-it when the correction sends its split. Core's reader of earlier corrections
-(`packages/core/src/correction-history.ts`) still refuses a negative line naming nothing, with
+it when the correction sends its split. That line is not linked in `sale_line_dishes`, and the
+corrected bill no longer matches a line naming nothing to an added row. Core's reader of earlier
+corrections (`packages/core/src/correction-history.ts`) still refuses a negative line naming nothing, with
 `sale.correction_history_unusable`._
 
 _Handed on from there:_

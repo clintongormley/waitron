@@ -923,15 +923,6 @@ stands at._
   - **`GET /api/cancel-credit-authorizers` (B33) lists the active holders of `sale.rectify`.**
     Every role holding `sale.rectify` today also holds `sale.refund`, `sale.void` and
     `cash.drawer`, so its cases cannot tell which of those it reads.
-  - **Done by C132 (landed as #1060, 2026-10-03): a credit note's line names the invoice line it reverses.**
-    `sale_lines.corrects_line_id` (core migration `0070_sale_line_corrects`, a foreign key to
-    `sale_lines.id`) holds, on a corrective invoice's line, the original line it reverses or
-    adjusts. A partial correction keeps the looser rule: its lines may name a line or not. No
-    report reads the link yet. Open, for partial corrections only, which no product code makes yet
-    (only tests and demo scripts do): whether a line a correction ADDS (a new charge, not a change
-    to an invoice line) stays unlinked, and whether two adjustments may name the same invoice
-    line. When a report starts reading the link it will want an index on the column, as
-    `sales_corrects_idx` serves `sales.corrects_sale_id`.
   - **A fully credited bill's original invoice can still be reprinted**, from the till and from
     the dashboard; the server allows it. Whether a reprint should say the invoice was credited is
     not decided.

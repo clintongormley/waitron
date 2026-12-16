@@ -1000,7 +1000,7 @@ describe("readRestatedInvoice", () => {
     expect(restated!.total).toBe("11.20");
   });
 
-  it("refuses sale.correction_history_unusable when a line takes off more than every added row linked to its dishes", async () => {
+  it("refuses sale.correction_history_unusable when a line linked to a dish takes money off naming no row, beside added rows of its product", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
     const coffee = await dishLine();
     const first = await goodwill(invoice, "2.20", [COFFEE]);
