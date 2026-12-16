@@ -1154,7 +1154,7 @@ se ha enviado nada, **Cerrar sin cobrar** retira de una vez los platos sin envia
 
 Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
 pagado. Si se registran sin pagar platos servidos de una cuenta que aún no tenía ticket, el ticket se
-imprime en este dispositivo. Si no se puede imprimir ni enviar, aparece en **Avisos** del panel:
+imprime en este dispositivo, o la factura completa sale por la vía elegida. Si no se puede imprimir ni enviar, aparece en **Avisos** del panel:
 imprímelo allí desde **Pedidos**. Cuando
 el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
@@ -1167,7 +1167,7 @@ una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En e
 como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
-imprimirlo. Aparece en **Avisos** del panel: imprímelo allí desde
+imprimirlo. Si no ha llegado al cliente, aparece en **Avisos** del panel: imprímelo allí desde
 **Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Una cuenta con platos en espera
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
