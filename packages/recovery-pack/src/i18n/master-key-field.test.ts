@@ -99,3 +99,10 @@ describe("the master-key field's words", () => {
     );
   });
 });
+
+it("identifies the expected key and the pack that holds it in Galician", () => {
+  const words = MASTER_KEY_FIELD_WORDS["gl-ES"];
+  expect(words.wrongKey("2026-11-23 · QZJV")).toContain("2026-11-23 · QZJV");
+  expect(words.elsewhere(42)).toContain("42");
+  expect(words.elsewhere(null)).not.toContain("null");
+});

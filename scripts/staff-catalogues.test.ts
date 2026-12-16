@@ -3323,3 +3323,10 @@ it.each(Object.entries(tillCodeTables))(
     checkWords(english, galician);
   },
 );
+
+it("names the Galician filing page consistently in navigation and the rejection alert", () => {
+  const filing = AEAT_CERTIFICATE_STRINGS["gl-ES"];
+  const title = filing["fiscal_filing.title"];
+  expect(filing["nav.fiscal_filing"]).toBe(title);
+  expect(ALERT_MESSAGES["fiscal.registro_rechazado"]!["gl-ES"]).toContain(`«${title}»`);
+});
