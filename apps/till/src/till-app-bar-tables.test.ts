@@ -373,11 +373,10 @@ async function toFloor(el: TillApp): Promise<void> {
   }
 }
 
-async function openFloorDraft(el: TillApp, tableId: string): Promise<void> {
+async function openRoomDraft(el: TillApp, zoneId: string, name: string): Promise<void> {
   if (tableOrder(el) !== null) await toFloor(el);
-  const button = barButton(el, tableId);
-  if (button === null) await unsentRow(tableId.toUpperCase()).click();
-  else button.click();
+  shell(el).shadowRoot!.querySelector<HTMLElement>(`[data-floor-zone="${zoneId}"]`)!.click();
+  await unsentRow(name).click({ timeout: 1500 });
 }
 
 async function openTable(el: TillApp, tableId = "t4"): Promise<TillTableOrderScreen> {
@@ -767,12 +766,12 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await tap(el, "Beer");
     expect(shortcuts(el)).toEqual(["[✎ T4]", "✎ T9"]);
 
-    await openFloorDraft(el, "t9");
+    await openRoomDraft(el, "z2", "T9");
     await flush(el);
     expect(api.listZoneOffers).toHaveBeenLastCalledWith("z2", { signal: expect.any(AbortSignal) });
     expect(selected(el)).toEqual(["T9"]);
 
-    await openFloorDraft(el, "t4");
+    await openRoomDraft(el, "z1", "T4");
     await flush(el, 6);
     expect(tableOrder(el)?.party?.id).toBe("v1");
     expect(selected(el)).toEqual(["T4"]);
@@ -792,7 +791,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await openTable(el);
     await tap(el, "Beer");
 
-    await openFloorDraft(el, "t9");
+    await openRoomDraft(el, "z2", "T9");
     await flush(el, 6);
     expect(api.listZoneOffers).toHaveBeenLastCalledWith("z2", { signal: expect.any(AbortSignal) });
     expect(tableOrder(el)).toBeNull();
@@ -800,7 +799,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(shortcuts(el)).toEqual(["✎ T4", "✎ T9"]);
 
     const offerReads = api.listZoneOffers!.mock.calls.length;
-    await openFloorDraft(el, "t4");
+    await openRoomDraft(el, "z1", "T4");
     await flush(el, 6);
     expect(api.listZoneOffers).toHaveBeenCalledTimes(offerReads);
     expect(shortcuts(el)).toEqual(["[✎ T4]", "✎ T9"]);
@@ -1120,7 +1119,8 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     await openTable(el, "t9");
     expect(tableOrder(el)?.orderId).toBe("wo-9");
 
-    await openFloorDraft(el, "t4");
+    await toFloor(el);
+    await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
     expect(selected(el)).toEqual(["T4"]);
     expect(tableOrder(el)?.party?.id).toBe("v1");
@@ -1221,7 +1221,8 @@ describe("till-app: a table left for another keeps its button", () => {
   }
 
   async function openT9(el: TillApp): Promise<void> {
-    await openFloorDraft(el, "t9");
+    await toFloor(el);
+    await unsentRow("T9").click({ timeout: 1500 });
     await flush(el, 1);
   }
 
@@ -1294,7 +1295,8 @@ describe("till-app: a table left for another keeps its button", () => {
     await flush(el, 6);
     expect(shortcuts(el)).toContain("✎ T4");
 
-    await openFloorDraft(el, "t4");
+    await toFloor(el);
+    await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
     expect(tableOrder(el)?.party?.id).toBe("v1");
     expect(tableOrder(el)!.retainedDraft?.lines.map((line) => line.product.name)).toEqual(["Beer"]);
@@ -1388,7 +1390,8 @@ describe("till-app: a table left for another keeps its button", () => {
   it("drops T4's kept button once T4 is reopened, its kept copy discarded and T4 left again", async () => {
     const { el, answer } = await leaveT4ForT9();
     await failT4Save(el, answer);
-    await openFloorDraft(el, "t4");
+    await toFloor(el);
+    await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
     const candidate = tableOrder(el)!.retainedDraft!;
     expect(candidate.lines).toHaveLength(1);
