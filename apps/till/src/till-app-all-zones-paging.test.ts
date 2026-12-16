@@ -793,7 +793,7 @@ for (const [width, height] of [
       ...free[1]!.today!,
       placement: { ...free[1]!.today!.placement!, x: 90 },
     };
-    const { root } = await allZones(
+    const { root, controls } = await allZones(
       width,
       height,
       [...free, tableIn("z2", 4, { today: far })],
@@ -816,8 +816,12 @@ for (const [width, height] of [
     );
     const cards = [...root.querySelectorAll(".overview-room, .floor-counter-card")];
     expect(cards).toHaveLength(4);
-    for (const card of cards) expect([box(card).left, box(card).right]).toEqual([16, width - 16]);
-    expect(box(root.querySelector("till-floor-key")!).right).toBeCloseTo(width - 16);
+    // Where a scrollbar takes room, as in Chromium on Linux, the page ends where that room starts.
+    const pageWidth = controls.querySelector<HTMLElement>("main.body")!.clientWidth;
+    expect([width, width - 15]).toContain(pageWidth);
+    for (const card of cards)
+      expect([box(card).left, box(card).right]).toEqual([16, pageWidth - 16]);
+    expect(box(root.querySelector("till-floor-key")!).right).toBeCloseTo(pageWidth - 16);
     for (const [at, card] of cards.slice(1).entries())
       expect(box(card).top - box(cards[at]!).bottom).toBeCloseTo(16);
   });
