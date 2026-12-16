@@ -4,7 +4,7 @@
 
 - `git diff 482dde1058f6 7b4f2114ee` (main merge base to #6178). Restart on main.
   Port lost-reply, stale-balance and item cases from `till-app-find-bill-pay.test.ts`.
-  Drop the blanket block in `unconfirmed-ways.ts` and reader resends.
+  Leave #6178’s blanket block and charge resends out. Replace any resend on main with a lookup.
 - Searched apps, packages and docs for `resolvePending`, `pendingCard`, Check again and A764.
   Share the minute job’s provider reads and `settleFromProviderRow`. Stripe’s manager
   resolution can cancel (`packages/payments-stripe/src/provider.ts:465`), so skip it.
@@ -27,15 +27,18 @@
 - `packages/ui/src/components/wt-{share-list,button,top-bar,foot-button-bar}.ts`.
   `packages/shared/src/{date-time,money-format}.ts` supply `formatClockTime` and `formatMoney`.
 
+Extend the pending row in `bill-payments-list.ts` once for Pay, Paid, Part paid, Find a bill
+and Split equally. Use it for both actions and the last check time.
+
 ## Build · estimated production / test lines including generated files
 
-Driver handles Claude review, **PLAN FOR APPROVAL**, watcher decisions and the queue’s two
-run-it reviews before build. Three hours to PR per slice. Start with failing cases.
+Four owner-landed PRs, three hours each. Before building, obtain watcher clearance, the
+owner’s receipt decision and both run-it reviews. Start each slice with failing cases.
 App paths below start in `apps/server/src/` or `apps/till/src/`.
 
 1. **Check again · 350 / 410.** Extend payments, SumUp and Stripe `src/provider.ts`,
    `card-follow-up.ts` and `bill-payments-api.ts`. Check one authorised bill and submission,
-   including `pay-for-items.ts`’s `earlierItemsBill`. Wire `api/payments-api.ts` and
+   including `pay-for-items.ts`’s `earlierItemsBill`. Wire `apps/till/src/api/payments-api.ts` and
    `state/{presented-reader,found-bill-pay,bill-payment-results}.ts`.
    `bill-payments-api.test.ts` covers missing submissions and lost readers without charging.
    `resolve-pending.test.ts` and `provider-unknown.test.ts` distinguish confirmed failure
@@ -51,6 +54,8 @@ App paths below start in `apps/server/src/` or `apps/till/src/`.
    `bill-payment-rows.ts` reservations and `bill-payment-settlement.ts` so replacements free
    the hold and counted cards reduce only the balance. Reuse `issueUnpaidInvoice`
    in `working-order-invoice.ts` when counted cards cover the last of the bill.
+   Exclude replaced holds from the pending check when real payments cover the bill.
+   Keep the order placed until funds cover it. Never reverse settlement.
    Wire Pay, Paid, `find-bill-bills.ts`, `box-staff-notices.ts` and `i18n/{staff-notices,strings}.ts`.
    `bill-payments-loop.test.ts`, `bill-payments.cash-up.test.ts`, `box-staff-notices.test.ts`
    and `till-app-find-bill-pay.test.ts` check late and competing answers, one receipt,
@@ -60,7 +65,8 @@ App paths below start in `apps/server/src/` or `apps/till/src/`.
    `pay-for-items.card.test.ts`, `till-app-pay-for-items.test.ts` and
    `widgets/bill-pay-dialog.split-equally.test.ts` check no duplicate move and €60 left.
 
-No fiscal changes or automatic refunds. Update both backlog files, guides and shared-piece docs.
+Reuse fiscal issuance unchanged. No automatic refunds for these choices.
+Update both backlog files, guides and shared-piece docs.
 Full branch review and one fresh read of fixes. **READY FOR LANE P** with every state beside
 its drawing at 390/1024, English/Spanish, light/dark. **READY TO LAND** after design review
 and current-head checks. The owner lands it.

@@ -5,11 +5,11 @@
 **When the reader gives up, you choose whether to take another payment or count the card
 as paid.** The owner’s 18:17 correction (“even with the payment as pending”, Lane E queue,
 A2092) supersedes 18:14’s automatic “Not paid” and [A764’s hold](../../backlog/payments.md#decisions-and-deliberate-limits).
-The box counts from sending the card, two minutes for SumUp and one for Stripe.
+Use the reader’s collection limit from dispatch, two minutes for SumUp and one for Stripe.
 Losing the connection or reopening Pay does not restart the wait. There is no extra countdown.
 
 While a €60 card waits on a €120 bill, take the other €60 by card, **Cash** or **Other
-card machine**. Only a hold covering everything left greys the latter two. A new card
+card machine**. Only a hold covering everything left during collection greys the latter two. A new card
 cannot charge the held amount either. For a second card on the rest, the red line comes
 above **Take another** (#6178 at 17:58, A2091 frames 1, 5–7).
 
@@ -19,29 +19,31 @@ The box checks every minute, continues after either choice and resumes after out
 
 ## Proposed choice and late answers · for the watcher
 
-Lane P’s A2093 drawings (18:32) await approval. Show both choices and the last check time
-on Pay, with no second question. Timeout alone neither releases the hold nor pays the bill.
-Leaving keeps the choice open on every till. In Find a bill, keep Pay available and grey
-out Defer payment and Reopen bill until an answer or choice.
+Lane P’s A2093 drawings (18:32) await approval. When the box sees collection end without
+an answer or reaches the reader’s limit, enable all payment methods for a replacement.
+Show the last check and both choices together. Leaving keeps the choice open across tills.
+The timeout itself releases nothing. Keep Defer payment and Reopen bill unavailable while
+any card is unresolved so the answer stays with the original bill.
 
-| What you do | If the original card was charged | If it was not charged |
+| Your choice | Charged later | Not charged later |
 | --- | --- | --- |
-| **Count as paid** beside Check again. Show **Pending** on Paid without a tick. | Replace Pending with the actual amount once. Show the tick for a full charge. | Restore the shortfall in **Find a bill**, even after the guest leaves. |
-| Take another payment at the foot. Keep the original as **No answer**. | Record both. Show the excess as **Overpaid** for staff to refund there. | Keep the replacement and clear No answer. |
+| **Count as paid** beside Check again. Leave the reader alone. | Replace the assumed amount with the actual amount once. | Restore the shortfall in **Find a bill**. |
+| Take another payment at the foot. Keep the first card as **No answer**. | Record both. Any excess is **Overpaid** for staff to refund. | Keep the replacement and clear No answer. |
 
-Keep the choice with its card, including a guest’s share or selected dishes. Counting
-€60 leaves €60 to pay. Replacing it with €60 cash does too. Ask the reader to stop before
-replacement. A stop request leaves the outcome uncertain. Record who chose and when.
-Apply any intervening answer first. Never refund automatically.
+On replacement, request Stop and check for a result. Apply any definite answer first.
+Otherwise release just that card’s hold as you accept the replacement request. Record who
+chose and when. Counting or replacing €60 on €120 leaves €60, including a guest’s share
+or selected dishes. Apply a smaller charge to the bill first. A missing tip creates no debt.
+Never refund automatically for these choices.
 
-**Should we adopt these proposals with A2093?** Issue and print or email the usual receipt
-once when the bill is covered. Use the existing unpaid invoice path for money still pending.
-Collect any shortfall on that receipt. No changes to fiscal records, numbering or filing.
+## Recommendations awaiting decisions
 
-Keep pending cards on the bill, outside card and tip totals. Count each actual payment
-once on the business day of `received_at`, including a replacement
-(`packages/reporting/src/cash-up.ts:114–121`).
-
-If a counted card fails, show one staff notice per bill even with Pay closed.
-“S/101 · The €60.00 card payment was not charged. €60.00 is still owed.”
-Update the balance and clear the notice when nothing is owed.
+1. **Receipt (owner).** When coverage includes a pending card, keep the order placed and
+   show Paid with Pending and no tick. Issue and print or email one receipt through existing
+   deferred issuance. Settle only on confirmed funds. Collect a later shortfall on that same
+   sale. Keep issued records and invoice numbering intact.
+2. **Totals.** Count actual payments and tips once on the business day of `received_at`,
+   even if later than the invoice day. Exclude assumptions (`packages/reporting/src/cash-up.ts:114–121`).
+3. **Notices.** Even with Pay closed, show one notice per affected bill for a shortfall or
+   excess. “S/101 · The €60.00 card payment was not charged. €60.00 is still owed.”
+   Use the actual difference for a partial charge or Overpaid. Clear when resolved.
