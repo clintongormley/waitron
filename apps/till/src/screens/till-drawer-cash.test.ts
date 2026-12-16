@@ -1,12 +1,26 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import {
+  WIDE_FONT,
+  expectAmountInView,
+  expectBigCentredAmount,
+  expectOneKeypadColumn,
+  shownAmount,
+} from "../../test/amount-screen.js";
 import { deferred } from "../../test/clock-app.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { TillApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  drawnLines,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+} from "../widgets/test-helpers.js";
 
 const previousLocale = currentLocale();
 afterEach(() => {
@@ -118,8 +132,10 @@ it.each([
     expect(firstPadKey?.textContent?.trim()).toBe("1");
     const field = amountField(dialog).getBoundingClientRect();
     const pad = dialog.shadowRoot!.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.top - field.bottom).toBeGreaterThanOrEqual(0);
-    expect(pad.top - field.bottom).toBeLessThan(16);
+    const why = dialog.shadowRoot!.querySelector("[name=reason]")!.getBoundingClientRect();
+    expect(why.top - field.bottom).toBeGreaterThanOrEqual(0);
+    expect(why.top - field.bottom).toBeLessThan(16);
+    expect(pad.top).toBeGreaterThanOrEqual(why.bottom);
     await enterAmount(dialog, "12.50");
     await userEvent.fill(input(dialog, "reason"), "Paid supplier");
     const reasonLabel = input(dialog, "reason").getRootNode() as ShadowRoot;
@@ -237,7 +253,7 @@ it("keeps the reason and amount together at phone width", async () => {
     const reason = root.querySelector('[name="reason"]')!.getBoundingClientRect();
     const amount = amountField(el).getBoundingClientRect();
     const gap = parseFloat(getComputedStyle(root.querySelector("form")!).rowGap);
-    expect(amount.top - reason.bottom).toBeCloseTo(gap);
+    expect(reason.top - amount.bottom).toBeCloseTo(gap);
   } finally {
     await page.viewport(1280, 900);
   }
@@ -412,22 +428,77 @@ it("dismisses an untouched form when Floor is pressed", async () => {
   await expect.poll(() => dismissed.mock.calls.length).toBe(1);
 });
 
-it("at 1024 × 768 draws the amount as wide as Why, not the narrower keypad", async () => {
+it("at 1024 × 768 keeps the amount, Why and the keypad in one centred column", async () => {
   try {
     await pageAt(1024, 768);
-    setLocale("en-GB");
-    const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
-      "till-drawer-cash",
-      { api: { saveDrawerEntry: vi.fn() }, printerId: "bar" },
-    );
-    const root = el.shadowRoot!;
-    const field = amountField(el).getBoundingClientRect();
-    const why = root.querySelector("wt-input[name=reason]")!.getBoundingClientRect();
-    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.width).toBeLessThan(why.width - 100);
-    expect(field.left).toBe(why.left);
-    expect(field.width).toBe(why.width);
+    const el = await mountFilled(vi.fn());
+    await expectBigCentredAmount(el, "Amount", ["[name=reason]"]);
+    await expectOneKeypadColumn(el, ["[name=reason]"]);
   } finally {
     await resetPage();
   }
 });
+
+it("at 390 × 844 draws one big centred amount under Cash in and Cash out, then Why and the keypad at the foot", async () => {
+  try {
+    await pageAt(390, 844);
+    const el = await mountFilled(vi.fn());
+    await expectBigCentredAmount(el, "Amount", ["[name=reason]"]);
+    await expectOneKeypadColumn(el, ["[name=reason]"]);
+  } finally {
+    await resetPage();
+  }
+});
+
+it.each([
+  ["en-GB", "€0.00"],
+  ["es-ES", "0,00€"],
+])("shows an empty amount as a grey zero in %s", async (locale, zero) => {
+  setLocale(locale);
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>("till-drawer-cash", {
+    api: { saveDrawerEntry: vi.fn() },
+    printerId: "bar",
+  });
+  expect(await shownAmount(el)).toEqual({
+    text: zero,
+    colour: tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+  });
+});
+
+it.each(
+  [
+    [844, 390],
+    [740, 360],
+    [667, 375],
+    [568, 320],
+  ].flatMap(([width, height]) =>
+    [
+      ["en-GB", "2412.30"],
+      ["es-ES", "2412,30"],
+      ["gl-ES", "2412,30"],
+    ].map(([locale, shown]) => [width!, height!, locale!, shown!] as const),
+  ),
+)(
+  "at %i × %i in %s, keeps the amount's label and the whole of %s in view in a wide font, clear of the words and the keypad",
+  async (width, height, locale, shown) => {
+    try {
+      await pageAt(width, height);
+      setLocale(locale);
+      const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+        "till-drawer-cash",
+        { api: { saveDrawerEntry: vi.fn() }, printerId: "bar" },
+      );
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
+      await choose(el, 1);
+      await userEvent.keyboard("2412.30");
+      await expectAmountInView(el, shown, { allKeys: width >= 740 });
+      for (const tile of el.shadowRoot!.querySelectorAll("wt-choice-tile")) {
+        const label = tile.shadowRoot!.querySelector('[part="label"]')!;
+        const words = label.textContent!.trim().split(/\s+/);
+        expect(drawnLines(label).length, "no word is broken").toBeLessThanOrEqual(words.length);
+      }
+    } finally {
+      await resetPage();
+    }
+  },
+);

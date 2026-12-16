@@ -180,11 +180,15 @@ export function sidewaysAmountEntryStyles(layout: string, entry: string) {
   `;
 }
 
+/** A phone on its side too narrow for a screen's words beside both its amount and its keypad. */
+export const NARROW_LANDSCAPE_PHONE = `${LANDSCAPE_PHONE} and (max-width: 739.98px)`;
+
 /** For a screen that is a centred {@link amountEntry} and a few words. `layout` is the only child of
  * the screen's scrolling column and holds one element of words, then `entry`, which holds one element
  * of lines (the label, the field and what goes under it) and then the keypad. Upright they are one
  * column as wide as the keypad, the keypad at its foot. On a phone held sideways the words, the lines
- * and the keypad stand side by side. Add it after the screen's own rules for that column. */
+ * and the keypad stand side by side; a `layout` with `data-words-above`, for words that need more
+ * than a narrow column, puts them above the other two on a {@link NARROW_LANDSCAPE_PHONE}. Add it after the screen's own rules for that column. */
 export function centeredAmountColumnStyles(layout: string, entry: string) {
   const outer = unsafeCSS(layout);
   const inner = unsafeCSS(entry);
@@ -239,6 +243,12 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
 
       ${inner} > till-numeric-pad {
         margin-block-start: 0;
+      }
+    }
+
+    @media ${unsafeCSS(NARROW_LANDSCAPE_PHONE)} {
+      ${outer}[data-words-above] {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
   `;

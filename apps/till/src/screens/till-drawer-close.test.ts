@@ -15,6 +15,11 @@ import {
   resetPage,
 } from "../widgets/test-helpers.js";
 import "../till-app.js";
+import {
+  expectAmountInView,
+  expectBigCentredAmount,
+  shownAmount,
+} from "../../test/amount-screen.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { galicianHoursAndDrawer } from "../i18n/strings/hours-and-drawer.js";
 import type { TillDrawerClose } from "./till-drawer-close.js";
@@ -870,28 +875,7 @@ it.each([
       });
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("412.30");
-      const root = el.shadowRoot!;
-      const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-        'wt-price-input[name="counted"]',
-      )!;
-      await field.updateComplete;
-      expect(field.hasAttribute("data-centered-amount")).toBe(true);
-      const typed = field.shadowRoot!.querySelector('[part~="amount"]')!;
-      expect(parseFloat(getComputedStyle(typed).fontSize)).toBeGreaterThanOrEqual(40);
-      const label = root.querySelector("[data-amount-entry-label]")!;
-      expect(label.textContent).toBe("Count all the cash in the drawer");
-      const labelBox = label.getBoundingClientRect();
-      const fieldBox = field.getBoundingClientRect();
-      const hint = root.querySelector("#count-note")!.getBoundingClientRect();
-      const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-      const body = root.querySelector(".content")!.getBoundingClientRect();
-      expect(labelBox.bottom).toBeLessThanOrEqual(fieldBox.top + 0.5);
-      expect(
-        Math.abs(labelBox.left + labelBox.width / 2 - (fieldBox.left + fieldBox.width / 2)),
-      ).toBeLessThanOrEqual(1);
-      expect(hint.top).toBeGreaterThanOrEqual(fieldBox.bottom - 0.5);
-      expect(pad.top).toBeGreaterThan(hint.bottom);
-      expect(body.bottom - pad.bottom).toBeLessThanOrEqual(16);
+      await expectBigCentredAmount(el, "Count all the cash in the drawer", ["#count-note"]);
     } finally {
       await page.viewport(size.width, size.height);
     }
@@ -910,21 +894,11 @@ it.each([
       printerId: "bar",
     });
     await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    const shown = async () => {
-      const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-        'wt-price-input[name="counted"]',
-      )!;
-      await field.updateComplete;
-      const box = field.shadowRoot!.querySelector(".amount-box")!;
-      const sign = box.querySelector('[part="currency"]')!.textContent!.trim();
-      const digits = box.querySelector("input")!.placeholder;
-      return box.classList.contains("after") ? `${digits}${sign}` : `${sign}${digits}`;
-    };
-    expect(await shown()).toBe(zero);
+    expect((await shownAmount(el)).text).toBe(zero);
     await userEvent.keyboard("42{Enter}");
     await press(el, "recount");
     await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    expect(await shown()).toBe(zero);
+    expect((await shownAmount(el)).text).toBe(zero);
   },
 );
 
@@ -940,28 +914,7 @@ it("on a phone on its side keeps the count's label, its whole amount and all twe
     });
     await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
     await userEvent.keyboard("2412.30");
-    const root = el.shadowRoot!;
-    const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-      'wt-price-input[name="counted"]',
-    )!;
-    await field.updateComplete;
-    const top = root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom;
-    const footTop = root.querySelector("[slot=footer]")!.getBoundingClientRect().top;
-    const label = root.querySelector("[data-amount-entry-label]")!.getBoundingClientRect();
-    const figure = field.shadowRoot!.querySelector('[part~="amount"]')!.getBoundingClientRect();
-    const keys = [
-      ...root.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
-    ];
-    expect(keys).toHaveLength(12);
-    const boxes = keys.map((key) => key.getBoundingClientRect());
-    expect(label.top).toBeGreaterThanOrEqual(top - 0.5);
-    expect(figure.top).toBeGreaterThanOrEqual(top - 0.5);
-    expect(figure.bottom).toBeLessThanOrEqual(footTop + 0.5);
-    const typed = field.shadowRoot!.querySelector<HTMLInputElement>('[part~="amount"]')!;
-    expect(typed.value).toBe("2412.30");
-    expect(typed.scrollWidth).toBeLessThanOrEqual(typed.clientWidth);
-    expect(Math.min(...boxes.map((box) => box.top))).toBeGreaterThanOrEqual(top - 0.5);
-    expect(Math.max(...boxes.map((box) => box.bottom))).toBeLessThanOrEqual(footTop + 0.5);
+    await expectAmountInView(el, "2412.30", { allKeys: true });
   } finally {
     await page.viewport(size.width, size.height);
   }
