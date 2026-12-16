@@ -1,4 +1,11 @@
-import { currentLocale, isUnreachableReadError, t as tableText } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  isUnreachableReadError,
+  readFailure,
+  t as tableText,
+} from "@waitron/dashboard-kit";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { CalendarColour } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
@@ -72,6 +79,8 @@ export class PeriodsList extends LitElement {
     baseStyles,
     pageTitleStyles,
     ListRefusalActions.styles,
+    emptyReadMessageStyles,
+    firstReadNoticeStyles,
     periodsListStyles,
   ];
 
@@ -80,8 +89,8 @@ export class PeriodsList extends LitElement {
   @property({ attribute: false }) draftParent?: object;
   @state() private model?: OpeningHoursModel;
   @state() private painted?: Map<string, PaintedIn>;
-  @state() private readError = "";
-  @state() private paintedInError = "";
+  @state() private readError?: { error: unknown };
+  @state() private paintedInError?: { error: unknown };
   @state() private periodNotice?: "period.link_unavailable" | "period.edit_not_allowed";
   readonly #linkRefusal = new ListRefusalActions(this, ".periods", () => {
     this.periodNotice = undefined;
@@ -201,28 +210,28 @@ export class PeriodsList extends LitElement {
     this.detach = this.api.watchOpeningHours(
       (model) => {
         this.model = model;
-        this.readError = "";
+        this.readError = undefined;
         this.followDeletion();
         this.restoreAddress();
       },
-      () => {
-        this.readError = t("period.load_error");
+      (error) => {
+        this.readError = { error };
       },
       () => {
-        this.readError = "";
+        this.readError = undefined;
       },
     );
     this.paintedDetach = this.api.watchPaintedIn(
       (rows) => {
         this.painted = new Map(rows.map(({ periodId, ...painted }) => [periodId, painted]));
-        this.paintedInError = "";
+        this.paintedInError = undefined;
         this.rereadImpact();
       },
-      () => {
-        this.paintedInError = t("period.painted_in_error");
+      (error) => {
+        this.paintedInError = { error };
       },
       () => {
-        this.paintedInError = "";
+        this.paintedInError = undefined;
       },
     );
     this.periods.watchFloorPlans();
@@ -394,6 +403,30 @@ export class PeriodsList extends LitElement {
   private nowMark(row: ListedPeriod) {
     return row.running ? html`<span part="now">${t("period.now")}</span>` : nothing;
   }
+  /** The one panel's words for this page's three reads: an unreachable box first, else the first
+   *  read that failed. */
+  #failure() {
+    const failures = [
+      { read: this.readError, subject: t("period.load_error") },
+      { read: this.paintedInError, subject: t("period.painted_in_error") },
+      { read: this.periods.floorPlansFailure, subject: t("period.floor_plans_load_error") },
+    ].flatMap(({ read, subject }) => (read ? [readFailure(read.error, subject, "")] : []));
+    return failures.find(({ unreachable }) => unreachable) ?? failures[0];
+  }
+  readonly #reread = () => {
+    this.api.rereadWatches();
+  };
+  #renderFailure(failure: ReturnType<typeof readFailure> | undefined) {
+    if (!failure) return nothing;
+    return html`<div class="read-notice">
+      ${firstReadNotice(
+        failure.unreachable ? "unreachable" : { failed: failure.message },
+        readStateCopy(currentLocale()),
+        this.#reread,
+        true,
+      )}
+    </div>`;
+  }
   #renderLinkRefusal(slot?: string) {
     return this.#linkRefusal.render(
       this.address === null && this.periodNotice ? t(this.periodNotice) : null,
@@ -424,6 +457,8 @@ export class PeriodsList extends LitElement {
 
   override render() {
     const model = this.model;
+    const failure = this.#failure();
+    const listFailure = this.address === null ? failure : undefined;
     const season = this.currentSeason();
     const groups = (model?.departments ?? [])
       .filter((department) => department.active)
@@ -556,9 +591,7 @@ export class PeriodsList extends LitElement {
               >`
         }
       </div>
-      ${this.readError ? html`<p role="alert" data-test="read-error">${this.readError}</p>` : nothing}
-      ${this.paintedInError ? html`<p role="alert" data-test="painted-in-error">${this.paintedInError}</p>` : nothing}
-      ${this.periods.floorPlansFailed ? html`<p role="alert" data-test="floor-plans-error">${t("period.floor_plans_load_error")}</p>` : nothing}
+      ${this.address === null ? nothing : this.#renderFailure(failure)}
       <div class="periods" ?hidden=${this.address !== null}>
         <p class="intro">
           ${t("period.intro")} ${t("period.calendar_before")}<a href=${hoursPath()}
@@ -566,53 +599,59 @@ export class PeriodsList extends LitElement {
           >${t("period.calendar_after")}
         </p>
         ${
-          !model
-            ? nothing
-            : rows.length === 0
-              ? html`${this.#renderLinkRefusal()}
-                  <p data-test="no-departments">${t("menu.no_departments")}</p>`
-              : html`<wt-data-table
-                  wrap-to-fit
-                  lang=${formatLocale()}
-                  aria-label=${t("period.title")}
-                  viewKey="waitron.periods.table"
-                  customiseColumnsLabel=${tableText("table.customise_columns")}
-                  customiseLabel=${tableText("table.customise")}
-                  restoreColumnsLabel=${tableText("table.restore_columns")}
-                  doneLabel=${tableText("table.done")}
-                  moveColumnLabel=${tableText("table.move_column")}
-                  showColumnLabel=${tableText("table.show_column")}
-                  hideColumnLabel=${tableText("table.hide_column")}
-                  alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-                  lastShownColumnLabel=${tableText("table.column_last_shown")}
-                  columnPositionLabel=${tableText("table.column_position")}
-                  .columns=${columns}
-                  .phoneRow=${(row: PeriodRow) => this.phoneRow(row)}
-                  .rows=${rows}
-                  .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
-                  .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
-                  hide-tree-spacer
-                  .rowCollapsible=${() => false}
-                  .rowRepeatsHeadings=${(row: PeriodRow) =>
-                    row.kind === "department" &&
-                    (row.periods.length > 0 ||
-                      (this.address === null &&
-                        this.periodNotice !== undefined &&
-                        row.id === groups[0]?.department.id))}
-                  .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
-                  .rowCellParts=${(row: PeriodRow) =>
-                    row.kind !== "department"
-                      ? ""
-                      : row.id === groups[0]?.department.id
-                        ? "department-cell first-department-cell"
-                        : "department-cell"}
-                  .rowHref=${(row: PeriodRow) =>
-                    !this.readOnly && row.kind === "period" ? periodPath(row.id) : null}
-                  .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
-                  .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
-                  .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
-                  >${this.#renderLinkRefusal("row-refusal")}</wt-data-table
-                >`
+          model && rows.length === 0
+            ? html`${this.#renderLinkRefusal()} ${this.#renderFailure(listFailure)}
+              ${
+                this.readError
+                  ? nothing
+                  : html`<div data-test="no-departments">
+                      ${emptyReadMessage(t("menu.no_departments"))}
+                    </div>`
+              }`
+            : html`<wt-data-table
+                wrap-to-fit
+                lang=${formatLocale()}
+                aria-label=${t("period.title")}
+                viewKey="waitron.periods.table"
+                customiseColumnsLabel=${tableText("table.customise_columns")}
+                customiseLabel=${tableText("table.customise")}
+                restoreColumnsLabel=${tableText("table.restore_columns")}
+                doneLabel=${tableText("table.done")}
+                moveColumnLabel=${tableText("table.move_column")}
+                showColumnLabel=${tableText("table.show_column")}
+                hideColumnLabel=${tableText("table.hide_column")}
+                alwaysShownColumnLabel=${tableText("table.column_always_shown")}
+                lastShownColumnLabel=${tableText("table.column_last_shown")}
+                columnPositionLabel=${tableText("table.column_position")}
+                .columns=${columns}
+                .phoneRow=${(row: PeriodRow) => this.phoneRow(row)}
+                .rows=${rows}
+                .loading=${!model && !failure}
+                .readError=${listFailure && { ...listFailure, retry: this.#reread }}
+                .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
+                .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
+                hide-tree-spacer
+                .rowCollapsible=${() => false}
+                .rowRepeatsHeadings=${(row: PeriodRow) =>
+                  row.kind === "department" &&
+                  (row.periods.length > 0 ||
+                    (this.address === null &&
+                      this.periodNotice !== undefined &&
+                      row.id === groups[0]?.department.id))}
+                .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
+                .rowCellParts=${(row: PeriodRow) =>
+                  row.kind !== "department"
+                    ? ""
+                    : row.id === groups[0]?.department.id
+                      ? "department-cell first-department-cell"
+                      : "department-cell"}
+                .rowHref=${(row: PeriodRow) =>
+                  !this.readOnly && row.kind === "period" ? periodPath(row.id) : null}
+                .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
+                .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
+                .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
+                >${this.#renderLinkRefusal("row-refusal")}</wt-data-table
+              >`
         }
       </div>
       ${model && !this.readOnly ? this.periods.render() : nothing}

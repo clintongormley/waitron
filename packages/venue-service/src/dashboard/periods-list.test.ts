@@ -2,7 +2,7 @@ import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { clickRowBlank } from "@waitron/ui/src/test-helpers.js";
-import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, type WtDataTable } from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
@@ -123,9 +123,13 @@ function answering(
         : structuredClone(await read())) as DashboardRequest;
 }
 
-async function mount(request: DashboardRequest = answering(), readOnly = false) {
+async function mount(
+  request: DashboardRequest = answering(),
+  readOnly = false,
+  liveData?: LiveData,
+) {
   const el = document.createElement("periods-list") as PeriodsList;
-  el.api = new OpeningHoursApi(request);
+  el.api = new OpeningHoursApi(request, liveData);
   el.readOnly = readOnly;
   applyTokens(el);
   hosts.push(el);
@@ -136,9 +140,20 @@ async function mount(request: DashboardRequest = answering(), readOnly = false) 
 function table(el: PeriodsList) {
   return el.shadowRoot!.querySelector<WtDataTable<PeriodRow>>("wt-data-table");
 }
+/** Every failed-load panel a person can see, on the page or in its table. */
+function failedPanels(el: PeriodsList) {
+  return [el.shadowRoot!, table(el)?.shadowRoot]
+    .flatMap((root) => [...(root?.querySelectorAll("[data-first-read-failed]") ?? [])])
+    .filter((panel) => panel.checkVisibility());
+}
+const failedWords = (el: PeriodsList) =>
+  failedPanels(el).map((panel) => panel.querySelector("[role=alert]")!.textContent!.trim());
+const tryAgain = (el: PeriodsList) =>
+  failedPanels(el)[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!;
 async function loaded(el: PeriodsList) {
   await expect.poll(() => table(el)).not.toBeNull();
   const grid = table(el)!;
+  await expect.poll(() => grid.rows.length).toBeGreaterThan(0);
   await grid.updateComplete;
   return grid;
 }
@@ -816,13 +831,13 @@ it("recovers a failed first read and ignores reads that answer after removal", a
       });
     }),
   );
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")!.textContent).toBe(
-    "Periods could not be loaded. It will be tried again.",
-  );
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  expect(table(el)!.readError!.message).toBe("Periods could not be loaded.");
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(table(el)!.shadowRoot);
   el.api.rereadWatches();
   const grid = await loaded(el);
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
+  expect(grid.readError).toBeUndefined();
+  expect(failedWords(el)).toEqual([]);
   el.api.rereadWatches();
   el.remove();
   const data = model();
@@ -834,7 +849,7 @@ it("recovers a failed first read and ignores reads that answer after removal", a
   expect(keys(grid)).toHaveLength(5);
 });
 
-it("says when where periods are painted cannot be read, and clears it on a good read", async () => {
+it("shows one panel when where periods are painted cannot be read, and Try again reads it again", async () => {
   let reads = 0;
   const el = await mount(
     answering(model, () => {
@@ -842,14 +857,120 @@ it("says when where periods are painted cannot be read, and clears it on a good 
       return paintedIn();
     }),
   );
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=painted-in-error]")?.textContent)
-    .toBe("Where periods are painted could not be loaded. It will be tried again.");
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
-  el.api.rereadWatches();
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=painted-in-error]")).toBeNull();
   const grid = await loaded(el);
+  await expect
+    .poll(() => failedWords(el))
+    .toEqual(["Where periods are painted could not be loaded."]);
+  expect(grid.readError!.message).toBe(VENUE_SERVICE_STRINGS.en["period.painted_in_error"]);
+  tryAgain(el).click();
+  await expect.poll(() => failedWords(el)).toEqual([]);
+  expect(reads).toBe(2);
   await expect.poll(() => grid.shadowRoot!.querySelectorAll("a[part~=chip]").length).toBe(3);
+});
+
+it("draws the table's grey shapes until the periods are first read", async () => {
+  let answer!: (data: OpeningHoursModel) => void;
+  const el = await mount(
+    answering(
+      () =>
+        new Promise((done) => {
+          answer = done;
+        }),
+    ),
+  );
+  expect(table(el)?.loading).toBe(true);
+  await expect
+    .poll(() => table(el)!.shadowRoot!.querySelectorAll("wt-placeholder").length)
+    .toBeGreaterThan(0);
+  answer(model());
+  const grid = await loaded(el);
+  expect(grid.loading).toBe(false);
+  expect(grid.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+});
+
+it.each([false, true])(
+  "Try again reads the periods, where they are painted and the floor plans again (live data: %s)",
+  async (live) => {
+    const reads = { periods: 0, painted: 0, floorPlans: 0 };
+    let down = true;
+    const read = <T>(name: keyof typeof reads, value: () => T) => {
+      reads[name]++;
+      if (down) throw new Error("offline");
+      return value();
+    };
+    const el = await mount(
+      answering(
+        () => read("periods", model),
+        () => read("painted", paintedIn),
+        () => read("floorPlans", noTables),
+      ),
+      false,
+      live ? new LiveData() : undefined,
+    );
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await expect.poll(() => reads).toEqual({ periods: 1, painted: 1, floorPlans: 1 });
+    down = false;
+    tryAgain(el).click();
+    await expect.poll(() => reads).toEqual({ periods: 2, painted: 2, floorPlans: 2 });
+    await loaded(el);
+    await expect.poll(() => failedWords(el)).toEqual([]);
+  },
+);
+
+it("says the box cannot be reached when any of the three reads could not reach it", async () => {
+  const el = await mount(
+    answering(
+      () => Promise.reject(new Error("down")),
+      paintedIn,
+      () => Promise.reject({ code: "connection.failed" }),
+    ),
+  );
+  await expect.poll(() => failedWords(el)).toEqual(["Can't reach the box."]);
+});
+
+it("with no departments, a failed periods read replaces the empty sentence with the panel", async () => {
+  const data = model();
+  data.departments = [];
+  let down = false;
+  const el = await mount(
+    answering(() => {
+      if (down) throw new Error("down");
+      return data;
+    }),
+  );
+  const sentence = () =>
+    el.shadowRoot!.querySelector("[data-test=no-departments] .empty-read-message");
+  await expect
+    .poll(() => sentence()?.textContent)
+    .toBe("No departments yet. Add one in Departments and zones.");
+  expect(failedWords(el)).toEqual([]);
+  down = true;
+  el.api.rereadWatches();
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+  expect(sentence()).toBeNull();
+  down = false;
+  tryAgain(el).click();
+  await expect.poll(sentence).not.toBeNull();
+  expect(failedWords(el)).toEqual([]);
+});
+
+it("with no departments, another failed read shows its panel above the empty sentence", async () => {
+  const data = model();
+  data.departments = [];
+  const el = await mount(
+    answering(
+      () => data,
+      () => Promise.reject(new Error("down")),
+    ),
+  );
+  const sentence = () =>
+    el.shadowRoot!.querySelector("[data-test=no-departments] .empty-read-message");
+  await expect.poll(sentence).not.toBeNull();
+  await expect
+    .poll(() => failedWords(el))
+    .toEqual(["Where periods are painted could not be loaded."]);
+  const panel = failedPanels(el)[0]!.getBoundingClientRect();
+  expect(panel.bottom).toBeLessThanOrEqual(sentence()!.getBoundingClientRect().top);
 });
 
 it("explains a venue with no departments", async () => {
@@ -1103,9 +1224,13 @@ it("the period dialog opened from a row offers the department's sets and sends t
 it("says when the floor plan sets cannot be read", async () => {
   const el = await mount(answering(model, paintedIn, () => Promise.reject(new Error("down"))));
   await loaded(el);
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=floor-plans-error]")?.textContent)
-    .toBe("Floor plans could not be loaded. It will be tried again.");
+  await expect.poll(() => failedWords(el)).toEqual(["Floor plans could not be loaded."]);
+  const grid = table(el)!;
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(grid.shadowRoot);
+  expect(keys(grid)).toHaveLength(5);
+  expect(Number(getComputedStyle(grid.shadowRoot!.querySelector("tbody")!).opacity)).toBeLessThan(
+    1,
+  );
 });
 
 it("shows a fixed default by name and a missing plan ID as a dash", async () => {

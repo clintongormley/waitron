@@ -57,16 +57,16 @@ export class PeriodEditing implements ReactiveController {
   }
 
   #floorPlans?: PeriodFloorPlans;
-  #floorPlansFailed = false;
+  #floorPlansFailure?: { error: unknown };
   #stopFloorPlans?: () => void;
 
   /** The departments' floor plan choices, for the dialog's Floor plan field. */
   get floorPlans(): PeriodFloorPlans | undefined {
     return this.#floorPlans;
   }
-  /** Whether the latest floor plan sets read failed. */
-  get floorPlansFailed(): boolean {
-    return this.#floorPlansFailed;
+  /** Why the latest floor plan sets read failed, until one succeeds. */
+  get floorPlansFailure(): { error: unknown } | undefined {
+    return this.#floorPlansFailure;
   }
 
   hostConnected() {
@@ -78,15 +78,15 @@ export class PeriodEditing implements ReactiveController {
     this.#stopFloorPlans = this.options.api().watchPeriodFloorPlans(
       (model) => {
         this.#floorPlans = model;
-        this.#floorPlansFailed = false;
+        this.#floorPlansFailure = undefined;
+        this.host.requestUpdate();
+      },
+      (error) => {
+        this.#floorPlansFailure = { error };
         this.host.requestUpdate();
       },
       () => {
-        this.#floorPlansFailed = true;
-        this.host.requestUpdate();
-      },
-      () => {
-        this.#floorPlansFailed = false;
+        this.#floorPlansFailure = undefined;
         this.host.requestUpdate();
       },
     );

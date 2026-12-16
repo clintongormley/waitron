@@ -58,6 +58,9 @@ export const periodsListStyles = css`
     max-inline-size: calc(28 * var(--wt-space-5));
     color: var(--wt-color-text-muted);
   }
+  .read-notice {
+    margin-block-end: var(--wt-space-4);
+  }
   wt-data-table::part(swatch) {
     display: inline-block;
     flex-shrink: 0;

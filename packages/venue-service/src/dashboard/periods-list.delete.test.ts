@@ -111,12 +111,22 @@ async function mount(
   if (into === document.body) hosts.push(el);
   into.append(el);
   await expect.poll(() => table(el)).not.toBeNull();
+  await expect.poll(() => table(el)!.loading).toBe(false);
   await table(el)!.updateComplete;
   return el;
 }
 function table(el: PeriodsList) {
   return el.shadowRoot!.querySelector<WtDataTable<PeriodRow>>("wt-data-table");
 }
+
+/** Every failed-load panel a person can see, on the page or in its table. */
+function failedPanels(el: PeriodsList) {
+  return [el.shadowRoot!, table(el)?.shadowRoot]
+    .flatMap((root) => [...(root?.querySelectorAll("[data-first-read-failed]") ?? [])])
+    .filter((panel) => panel.checkVisibility());
+}
+const failedWords = (el: PeriodsList) =>
+  failedPanels(el).map((panel) => panel.querySelector("[role=alert]")!.textContent!.trim());
 function rowButton(el: PeriodsList, test: "edit-period" | "delete-period", id = "p1") {
   const row = table(el)!.shadowRoot!.querySelector(`tr[data-row-key="period:${id}"]`);
   const button = row?.querySelector<HTMLElement>(
@@ -286,15 +296,21 @@ it("shows the routing targets from the impact, keeps them current, and deletes o
 
 it("ignores an impact read that answers after a newer one, and keeps the shown impact until the new one answers", async () => {
   const answers: ((impact: PeriodDeleteImpact) => void)[] = [];
-  const el = await mount(
-    fake({
-      impact: () =>
-        new Promise<PeriodDeleteImpact>((done) => {
-          answers.push(done);
-        }),
-      paintedInDelay: 20,
-    }),
-  );
+  let paintedReads = 0;
+  const request = fake({
+    impact: () =>
+      new Promise<PeriodDeleteImpact>((done) => {
+        answers.push(done);
+      }),
+    paintedInDelay: 20,
+  });
+  const el = await mount((async (path, method, body, options) => {
+    const answer = await request(path, method, body, options);
+    if (path === PAINTED_IN) paintedReads++;
+    return answer;
+  }) as DashboardRequest);
+  // Where periods are painted, once read, reads the impact again.
+  await expect.poll(() => paintedReads).toBe(1);
   const dialog = await removePeriod(el);
   await expect.poll(() => answers.length).toBe(1);
   answers[0]!(impactOf({ seasons: ["Winter"] }));
@@ -380,7 +396,7 @@ it("a failed then recovered list read leaves the delete dialog's refusal in plac
     .toBe("The business-day start changed. Check what deleting it changes, then delete it again.");
   failRead = true;
   el.api.rereadWatches();
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
+  await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
   expect(bottom(dialog)).toBe(
     "The business-day start changed. Check what deleting it changes, then delete it again.",
   );
@@ -390,7 +406,7 @@ it("a failed then recovered list read leaves the delete dialog's refusal in plac
   await expect
     .poll(() => table(el)!.rows.find((row) => row.kind === "period")?.name)
     .toBe("Renamed lunch");
-  expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
+  expect(failedWords(el)).toEqual([]);
   await dialog.updateComplete;
   expect(deleteDialog(el)).toBe(dialog);
   expect(heading(dialog)).toBe("Delete Renamed lunch?");
@@ -905,6 +921,8 @@ it("blocks opening a period page while a delete dialog is open, and the other wa
   add.click();
   await el.updateComplete;
   expect(periodDialog(el)).toBeNull();
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 class LeaveApp extends LitElement {
