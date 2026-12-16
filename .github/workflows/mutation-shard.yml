@@ -1,0 +1,166 @@
+name: Mutation shard
+
+on:
+  workflow_call:
+    secrets:
+      DISPOSABLE_CAPACITY_READ_TOKEN:
+        required: true
+    inputs:
+      package:
+        type: string
+        required: true
+      browser:
+        type: boolean
+        required: true
+      minutes:
+        type: number
+        required: true
+      shard:
+        type: number
+        required: true
+      total:
+        type: number
+        required: true
+      hosted_group:
+        type: number
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  choose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    concurrency:
+      group: ${{ format('mutation-choice-{0}-{1}', github.run_id, inputs.package == 'ui' && 'ui' || 'other') }}
+      queue: max
+      cancel-in-progress: false
+    outputs:
+      route: ${{ steps.place.outcome == 'success' && steps.place.outputs.server_route || 'hosted' }}
+    steps:
+      - id: place
+        if: github.run_attempt == 1 && vars.DISPOSABLE_TESTS_MODE == 'server' && (vars.DISPOSABLE_TESTS_HEAD == '' || vars.DISPOSABLE_TESTS_HEAD == github.sha)
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAPACITY_READ_TOKEN: ${{ secrets.DISPOSABLE_CAPACITY_READ_TOKEN }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/ci-server-health.mjs?ref=$GITHUB_WORKFLOW_SHA" \
+            -H "Accept: application/vnd.github.raw+json" > "$RUNNER_TEMP/ci-server-health.mjs" ||
+            { sleep 1; gh api "repos/$GITHUB_REPOSITORY/contents/scripts/ci-server-health.mjs?ref=$GITHUB_WORKFLOW_SHA" \
+              -H "Accept: application/vnd.github.raw+json" > "$RUNNER_TEMP/ci-server-health.mjs"; }
+          node "$RUNNER_TEMP/ci-server-health.mjs" mutation-route
+
+  shard:
+    needs: choose
+    if: always() && !cancelled()
+    runs-on: ${{ github.run_attempt == 1 && needs.choose.outputs.route == 'server' && fromJSON(format('["self-hosted",{0}]', toJSON(format('{0}-{1}-{2}-{3}-mutation-{4}-{5}', vars.DISPOSABLE_TESTS_LABEL_PREFIX || 'dt', github.repository_id, github.run_id, github.run_attempt, inputs.package, inputs.shard)))) || 'ubuntu-latest' }}
+    concurrency:
+      group: ${{ github.run_attempt == 1 && needs.choose.outputs.route == 'server' && format('server-{0}-{1}-{2}', github.run_id, inputs.package, inputs.shard) || format('mutation-{0}-{1}-{2}', github.run_id, inputs.package, inputs.hosted_group) }}
+      queue: max
+      cancel-in-progress: false
+    env:
+      PACKAGE: ${{ inputs.package }}
+    timeout-minutes: ${{ inputs.minutes }}
+    steps:
+      - id: checkout
+        name: Check out the code
+        uses: actions/checkout@v7
+        timeout-minutes: 2
+        continue-on-error: true
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
+      - name: Stop the first checkout's leftover git
+        if: steps.checkout.outcome == 'failure'
+        run: for p in $(pgrep '^git(-remote-https?)?$'); do [ "$(readlink /proc/$p/cwd)" = "$GITHUB_WORKSPACE" ] && kill -9 "$p" && echo "stopped git $p"; done; true
+      - name: Check out the code, second attempt
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 2
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
+
+      - name: Set up pnpm
+        timeout-minutes: 5
+        run: bash scripts/ci-setup-pnpm.sh
+
+      - id: setup-node
+        name: Set up Node
+        uses: actions/setup-node@v7
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          node-version-file: ".nvmrc"
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      - name: Set up Node, second attempt
+        if: steps.setup-node.outcome == 'failure'
+        uses: actions/setup-node@v7
+        timeout-minutes: 2
+        with:
+          node-version-file: ".nvmrc"
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Resolve installed Playwright version
+        if: inputs.browser && runner.environment == 'github-hosted'
+        id: playwright-version
+        run: echo "version=$(pnpm --filter "@waitron/$PACKAGE" exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        if: inputs.browser && runner.environment == 'github-hosted'
+        uses: actions/cache@v6
+        id: browser-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Clear incomplete browser cache
+        if: steps.browser-cache.outcome == 'failure'
+        timeout-minutes: 1
+        run: rm -rf -- "$HOME/.cache/ms-playwright"
+
+      - name: Install Chromium
+        if: inputs.browser
+        run: pnpm --filter "@waitron/$PACKAGE" exec playwright install chromium
+
+      - name: Run mutation shard ${{ inputs.shard }} of ${{ inputs.total }}
+        env:
+          SHARD: ${{ inputs.shard }}
+          TOTAL: ${{ inputs.total }}
+        run: |
+          set -euo pipefail
+          FILES=$(node scripts/mutation-shard.mjs "$PACKAGE" "$SHARD" "$TOTAL")
+          if [ -z "$FILES" ]; then
+            echo "shard $SHARD/$TOTAL selected no files — refusing to run stryker with an empty --mutate" >&2
+            exit 1
+          fi
+          echo "Shard $SHARD/$TOTAL mutates: $FILES"
+          pnpm --filter "@waitron/$PACKAGE" exec stryker run --mutate "$FILES"
+
+      - id: upload_blob
+        name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          name: mutation-report-${{ inputs.package }}-shard-${{ inputs.shard }}
+          path: packages/${{ inputs.package }}/reports/mutation/
+          retention-days: 30
+
+      - name: Retry artifact upload
+        if: always() && steps.upload_blob.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        timeout-minutes: 1
+        with:
+          name: mutation-report-${{ inputs.package }}-shard-${{ inputs.shard }}
+          path: packages/${{ inputs.package }}/reports/mutation/
+          retention-days: 30
+          overwrite: true

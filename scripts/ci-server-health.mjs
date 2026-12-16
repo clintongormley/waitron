@@ -199,17 +199,21 @@ async function readInventory(read, unavailable) {
 
 export async function serverHealth(options, unavailable, staleQueuedCount, plannerShortfall) {
   const { repository, repositoryId, now = Date.now(), prefix = "dt" } = options;
+  const workflow = options.mutationOnly ? "mutation.yml" : "ci.yml";
+  const statuses = options.mutationOnly
+    ? ["queued", "in_progress", "pending"]
+    : ["queued", "in_progress"];
   // Exclude the whole start second so a job reported within it cannot establish prior occupancy.
   const firstScanSecond = Math.floor(now / 1000) * 1000;
   const busyRunnerStarts = new Map();
   assert.match(repository, /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/);
   const runs = new Map();
-  for (const status of ["queued", "in_progress"]) {
+  for (const status of statuses) {
     for (const run of await readInventory(
       () =>
         inventory(
           inventoryReader(options),
-          `/repos/${repository}/actions/workflows/ci.yml/runs?status=${status}`,
+          `/repos/${repository}/actions/workflows/${workflow}/runs?status=${status}`,
           "workflow_runs",
           undefined,
           100,
@@ -541,8 +545,29 @@ function controllerOccupancy(observation) {
   return `Controller occupancy: ${serverOccupied} occupied, ${serverPromised} promised; read ${readAt}.`;
 }
 
+function stalledMutation(options, run, jobs) {
+  const { repositoryId, prefix = "dt", now = Date.now() } = options;
+  if (
+    !owned(run, repositoryId) ||
+    run.path !== ".github/workflows/mutation.yml" ||
+    !["schedule", "workflow_dispatch"].includes(run.event) ||
+    jobs.some(assigned)
+  )
+    return false;
+  return jobs.some((job) => {
+    const match = /^mutation-(ui|db|ui-core) \/ mutation \(([1-9]\d*)\) \/ shard$/.exec(job.name);
+    return (
+      match &&
+      job.status === "queued" &&
+      old(job, now) &&
+      job.labels.includes("self-hosted") &&
+      job.labels.includes(`${prefix}-${repositoryId}-${run.id}-1-mutation-${match[1]}-${match[2]}`)
+    );
+  });
+}
+
 export async function recoverServer(options) {
-  const { request, repository, wait = delay, plannersOnly = false } = options;
+  const { request, repository, wait = delay, plannersOnly = false, mutationOnly = false } = options;
   const capacity = plannersOnly ? currentServerCapacity(options).current : undefined;
   if (capacity && capacity.serverRunning >= capacity.slots) {
     options.report?.("Planner rescue skipped: server is full in a fresh capacity snapshot.");
@@ -564,9 +589,15 @@ export async function recoverServer(options) {
       undefined,
       plannersOnly ? (message) => options.report?.(`Planner ${message}`) : undefined,
     );
-  if (!plannersOnly && state.stuck.length && (await completedServerTraffic(options)))
+  if (
+    !mutationOnly &&
+    !plannersOnly &&
+    state.stuck.length &&
+    (await completedServerTraffic(options))
+  )
     return { retried };
-  const oldest = state.stuck.sort(
+  // Mutation runs keep completed reports. Only work still running in this run delays recovery.
+  const oldest = (mutationOnly ? state.waitingRuns : state.stuck).sort(
     (a, b) =>
       Date.parse(a.run_started_at || a.created_at) - Date.parse(b.run_started_at || b.created_at),
   );
@@ -617,6 +648,16 @@ export async function recoverServer(options) {
         }
       }
       const jobs = await runJobs(options, current);
+      if (mutationOnly) {
+        if (current.workflow_id !== run.workflow_id || !stalledMutation(options, current, jobs))
+          return;
+        const capacity = (await options.refreshCapacity()).read;
+        if (currentServerCapacity({ ...options, capacity }).current?.mutationAtLimit === true) {
+          options.report?.(`Mutation run ${run.id} is waiting for its server share.`);
+          return;
+        }
+        return current;
+      }
       if (plannersOnly) {
         const planners = jobs.filter(
           (job) =>
@@ -659,9 +700,10 @@ export async function recoverServer(options) {
       }
       return current;
     };
-    if (!plannersOnly && !(await eligible())) continue;
+    if (!plannersOnly && !mutationOnly && !(await eligible())) continue;
     if (
       !plannersOnly &&
+      !mutationOnly &&
       !(await serverHealth(options)).stuck.some(
         (current) => current.id === run.id && current.run_attempt === run.run_attempt,
       )
@@ -719,7 +761,7 @@ export async function recoverServer(options) {
             );
           }
         }
-        await request(path + "/rerun", { method: "POST" });
+        await request(path + (mutationOnly ? "/rerun-failed-jobs" : "/rerun"), { method: "POST" });
         retried.push(run.id);
         if (plannersOnly) options.report?.(`Retried PR run ${run.id} on GitHub.`);
       } catch (error) {
@@ -789,7 +831,22 @@ export async function needsServerProbe(options) {
 export async function healthCommand(command, requestOptions, { report, output, refreshCapacity }) {
   const options = { ...requestOptions, healthInventory: command !== "route" };
   try {
-    if (command === "route") {
+    if (command === "mutation-route") {
+      const { live, read } = await refreshCapacity();
+      const capacity = live && read();
+      const age = (options.now ?? Date.now()) - capacity.observedAt;
+      const server =
+        live &&
+        age >= 0 &&
+        age < 300_000 &&
+        capacity.serverWaiting === 0 &&
+        capacity.serverRunning < capacity.slots &&
+        Number.isSafeInteger(capacity.mutationFree) &&
+        capacity.mutationFree > 0;
+      const route = server ? "server" : "hosted";
+      output(`server_route=${route}`);
+      report(`Mutation route: ${route}. Capacity: ${JSON.stringify(capacity)}`);
+    } else if (command === "route") {
       let answer;
       try {
         answer = await serverRoute({ ...options, report });
@@ -907,10 +964,12 @@ export async function healthCommand(command, requestOptions, { report, output, r
         report("Queued workflow inventory was short; unread runs may contain waiting work.");
       else if (!waitingRunIds && !unreadableRuns.length)
         report("No stalled server queue needs attention.");
-    } else if (command === "recover" || command === "recover-planners") {
+    } else if (["recover", "recover-planners", "recover-mutation"].includes(command)) {
       const { retried, preserved = [] } = await recoverServer({
         ...options,
         plannersOnly: command === "recover-planners",
+        mutationOnly: command === "recover-mutation",
+        refreshCapacity,
         report,
       });
       if (preserved.length)

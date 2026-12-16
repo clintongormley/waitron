@@ -189,20 +189,20 @@ describe("server-first workflow routing", () => {
       }
     }
   });
-  it("gives the capacity read credential only to planner recovery and the queue check", () => {
+  it("gives the capacity read credential only to scoped recovery and the queue check", () => {
     const source = readFileSync(
       new URL("../.github/workflows/server-health.yml", import.meta.url),
       "utf8",
     );
     const secret = "${{ secrets.DISPOSABLE_CAPACITY_READ_TOKEN }}";
     const workflow = parse(source);
-    for (const command of ["recover-planners", "check"]) {
+    for (const command of ["recover-planners", "recover-mutation", "check"]) {
       const step = workflow.jobs.check.steps.find(
         (step) => step.run === `node scripts/ci-server-health.mjs ${command}`,
       );
       expect(step?.env?.CAPACITY_READ_TOKEN, command).toBe(secret);
     }
-    expect(source.match(/\bDISPOSABLE_CAPACITY_READ_TOKEN\b/gi)).toHaveLength(2);
+    expect(source.match(/\bDISPOSABLE_CAPACITY_READ_TOKEN\b/gi)).toHaveLength(3);
   });
   it("keeps new work on GitHub when routing selects hosted without server jobs", () => {
     for (const job of jobs.filter(

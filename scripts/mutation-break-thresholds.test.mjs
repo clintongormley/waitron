@@ -88,7 +88,8 @@ describe("every mutation-tested package declares the bar it fails at", () => {
   });
 
   it("every sharded package writes a json report inside the directory its shards upload", () => {
-    const lines = common.split("\n").map((line) => line.trim());
+    const shard = readFileSync(join(root, ".github/workflows/mutation-shard.yml"), "utf8");
+    const lines = shard.split("\n").map((line) => line.trim());
     const at = lines.findIndex((line) =>
       line.startsWith("name: mutation-report-${{ inputs.package }}-shard-"),
     );

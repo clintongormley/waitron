@@ -645,6 +645,37 @@ describe("queue-pressure routing", () => {
     }
   });
 
+  it.each([
+    [{}, "server"],
+    [{ serverWaiting: 1 }, "hosted"],
+    [{ serverRunning: 6 }, "hosted"],
+    [{ mutationFree: 0 }, "hosted"],
+    [{ mutationFree: undefined }, "hosted"],
+    [{ observedAt: 700_000 }, "hosted"],
+    [{ observedAt: 1_000_001 }, "hosted"],
+    [null, "hosted"],
+  ])("places a mutation shard only with live spare capacity %j", async (changes, route) => {
+    const output = [];
+    const capacity = {
+      slots: 6,
+      serverRunning: 5,
+      serverWaiting: 0,
+      mutationFree: 1,
+      observedAt: 700_001,
+      ...changes,
+    };
+    await healthCommand(
+      "mutation-route",
+      { now: 1_000_000 },
+      {
+        refreshCapacity: async () => ({ live: changes !== null, read: () => capacity }),
+        output: (line) => output.push(line),
+        report: () => {},
+      },
+    );
+    expect(output).toEqual([`server_route=${route}`]);
+  });
+
   it("counts all hosted jobs when GitHub refuses job pages over 30 records", async () => {
     const f = fixture(61),
       request = f.options.request;

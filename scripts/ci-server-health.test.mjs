@@ -84,7 +84,7 @@ function fixture() {
       job.conclusion = "cancelled";
       return null;
     }
-    if (path.endsWith("/rerun")) {
+    if (path.endsWith("/rerun") || path.endsWith("/rerun-failed-jobs")) {
       run.run_attempt++;
       return null;
     }
@@ -120,6 +120,93 @@ function sibling(f, fields, after = 0) {
 }
 
 describe("server health recovery", () => {
+  it.each([
+    ["finished sibling", true],
+    ["pending run", true],
+    ["pending run with a running sibling", false],
+    ["scheduled", true],
+    ["expired share observation", true],
+    ["share exhausted", false],
+    ["hosted sibling started on reread", false],
+    ["picked up on reread", false],
+    ["different label", false],
+    ["ordinary workflow", false],
+    ["push", false],
+    ["only a newer shard still waiting", false],
+    ["under five minutes", false],
+  ])(
+    "recovers only stalled mutation shards with no active siblings — %s",
+    async (scenario, retry) => {
+      const f = fixture();
+      Object.assign(f.run, {
+        event:
+          scenario === "scheduled"
+            ? "schedule"
+            : scenario === "push"
+              ? "push"
+              : "workflow_dispatch",
+        workflow_id: 322140533,
+        path:
+          scenario === "ordinary workflow"
+            ? ".github/workflows/ci.yml"
+            : ".github/workflows/mutation.yml",
+      });
+      f.job.name = "mutation-db / mutation (2) / shard";
+      if (scenario.startsWith("pending run")) {
+        f.run.status = "pending";
+        f.options.request = async (path, options) => {
+          const reply = await f.request(path, options);
+          if (!path.includes("/runs?")) return reply;
+          const runs = path.includes("status=pending") ? [f.run] : [];
+          return { total_count: runs.length, workflow_runs: runs };
+        };
+      }
+      if (scenario !== "different label") f.job.labels[1] = "dt-42-12-1-mutation-db-2";
+      if (scenario === "under five minutes") f.job.started_at = date(4);
+      const active =
+        scenario === "hosted sibling started on reread" ||
+        scenario === "pending run with a running sibling";
+      sibling(
+        f,
+        {
+          labels: ["ubuntu-latest"],
+          status: active ? "in_progress" : "completed",
+          conclusion: active ? null : "success",
+          runner_id: 9,
+        },
+        active ? 1 : 0,
+      );
+      if (scenario === "picked up on reread") replyJobs(f, [{ ...f.job, runner_id: 11 }], 1);
+      if (scenario === "only a newer shard still waiting")
+        replyJobs(f, [{ ...f.job, id: 125, started_at: date(1) }], 1);
+      const reports = [];
+      await health.healthCommand("recover-mutation", f.options, {
+        report: (line) => reports.push(line),
+        refreshCapacity: async () => ({
+          live: true,
+          read: () => ({
+            ...f.options.capacity,
+            serverRunning: 3,
+            mutationAtLimit: ["share exhausted", "expired share observation"].includes(scenario),
+            observedAt: scenario === "expired share observation" ? now - 300_000 : now,
+          }),
+        }),
+      });
+      expect(f.calls[0][0]).toContain("/workflows/mutation.yml/runs?");
+      if (scenario === "pending run with a running sibling")
+        expect(f.calls.some(([url]) => url.includes("/runs/12/attempts/1/jobs?"))).toBe(true);
+      expect(f.calls.filter(([, o]) => o.method).map(([url]) => url)).toEqual(
+        retry
+          ? [
+              "/repos/fixture/waitron/actions/runs/12/force-cancel",
+              "/repos/fixture/waitron/actions/runs/12/rerun-failed-jobs",
+            ]
+          : [],
+      );
+      if (scenario === "share exhausted") expect(reports.join(" ")).not.toContain("SERVER STUCK");
+    },
+  );
+
   it.each(["free", "zero", "stale", "future", "text-running", "missing", "invalid", "full"])(
     "checks a stalled queue without writes when capacity is %s",
     async (state) => {
