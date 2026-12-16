@@ -211,52 +211,77 @@ function resave(partyId: string, { edit, draft }: BillDraftSnapshot) {
 }
 
 describe("moving unsent dishes to another table", () => {
-  it("keeps a dish held when Split then Move this bill leaves its course behind", async () => {
+  it.each([true, false])(
+    "keeps held dishes in order when their course stays behind (one request %s)",
+    async (direct) => {
+      const p = await setup();
+      const { source, snapshot } = await withSentFood(p, false, [], "grouped");
+      const saved = await inTx(venue, (tx) =>
+        saveDraft(tx, p.partyId, venue.operatorId, {
+          billId: p.billId,
+          draftId: snapshot.draft!.id,
+          revision: snapshot.draft!.revision,
+          expectedEdit: snapshot.edit,
+          lines: snapshot.draft!.lines.map((line, i) =>
+            i === 0
+              ? { ...line, slot: 0, joinGroupId: source.groupId! }
+              : { ...line, slot: 1, afterGroupId: source.groupId! },
+          ),
+        }),
+      );
+      const table = await inTx(venue, (tx) =>
+        createTable(tx, { label: randomUUID(), zoneId: venue.zoneId }),
+      );
+      const split = await send(venue.app, venue.cookie, "POST", p.path, {
+        ...p.body,
+        lineIds: saved.draft!.lines.map((l) => l.id),
+        ...(direct ? { toTableId: table.id, otherPartyId: null, expectedEdits: [] } : {}),
+        expectedPartyRevision: snapshot.revision,
+        expectedEdit: saved.edit,
+      });
+      expect(split.status, JSON.stringify(split.json)).toBe(200);
+      const { destination, revision } = split.json as unknown as SplitDraftResult;
+      if (!direct) {
+        const moved = await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/bills/${destination.edit.billId}/move`,
+          {
+            to: { tableId: table.id },
+            partyId: p.partyId,
+            expectedPartyRevision: revision,
+            otherPartyId: null,
+            expectedEdits: [destination.edit],
+          },
+        );
+        expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+      }
+      expect(
+        await venue.db
+          .select()
+          .from(orderDraftLines)
+          .where(eq(orderDraftLines.draftId, destination.draft!.id))
+          .orderBy(orderDraftLines.slot),
+      ).toMatchObject([
+        { note: "Dish 1", slot: 1, joinGroupId: null },
+        { note: "Dish 2", slot: 2, afterGroupId: null },
+      ]);
+    },
+  );
+
+  it("requires a table's occupancy and refuses a simultaneous bill target", async () => {
     const p = await setup();
-    const { source, snapshot } = await withSentFood(p, false, [], "grouped");
-    const saved = await inTx(venue, (tx) =>
-      saveDraft(tx, p.partyId, venue.operatorId, {
-        billId: p.billId,
-        draftId: snapshot.draft!.id,
-        revision: snapshot.draft!.revision,
-        expectedEdit: snapshot.edit,
-        lines: snapshot.draft!.lines.map((line) => ({
-          ...line,
-          slot: 0,
-          joinGroupId: source.groupId!,
-        })),
-      }),
-    );
-    const split = await send(venue.app, venue.cookie, "POST", p.path, {
-      ...p.body,
-      expectedPartyRevision: snapshot.revision,
-      expectedEdit: saved.edit,
-    });
-    expect(split.status, JSON.stringify(split.json)).toBe(200);
-    const { destination, revision } = split.json as unknown as SplitDraftResult;
-    const table = await inTx(venue, (tx) =>
-      createTable(tx, { label: randomUUID(), zoneId: venue.zoneId }),
-    );
-    const moved = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/bills/${destination.edit.billId}/move`,
-      {
-        to: { tableId: table.id },
-        partyId: p.partyId,
-        expectedPartyRevision: revision,
-        otherPartyId: null,
-        expectedEdits: [destination.edit],
-      },
-    );
-    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
-    expect(
-      await venue.db
-        .select()
-        .from(orderDraftLines)
-        .where(eq(orderDraftLines.draftId, destination.draft!.id)),
-    ).toMatchObject([{ slot: 1, joinGroupId: null }]);
+    const body = { ...p.body, toTableId: randomUUID(), expectedEdits: [] };
+    for (const [field, values] of [
+      ["otherPartyId", body],
+      ["toTableId", { ...body, otherPartyId: null, destinationEdit: p.snapshot.edit }],
+    ] as const) {
+      expect(await send(venue.app, venue.cookie, "POST", p.path, values)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field } },
+      });
+    }
   });
 
   it("moves only the selection to an occupied table once and binds the retry to that table", async () => {

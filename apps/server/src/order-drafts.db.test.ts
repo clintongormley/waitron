@@ -4753,7 +4753,7 @@ describe("fresh drafts alongside existing bill families", () => {
           split
             ? freshBefore
             : [
-                { ...freshBefore[0], slot: 3, joinGroupId: null },
+                { ...freshBefore[0], slot: 1, joinGroupId: null },
                 { ...freshBefore[1], afterGroupId: null },
               ],
         );
@@ -4773,7 +4773,7 @@ describe("fresh drafts alongside existing bill families", () => {
         const reads = await draftsOf(partyId);
         expect(reads).toHaveLength(own === null ? 1 : 2);
         expect(reads.find((row) => row.id === draft.id)!.lines).toMatchObject([
-          { id: draft.lines[0]!.id, slot: split ? 0 : 3, joinGroupId: split ? groupId : null },
+          { id: draft.lines[0]!.id, slot: split ? 0 : 1, joinGroupId: split ? groupId : null },
           { id: draft.lines[1]!.id, slot: 2, afterGroupId: split ? groupId : null },
         ]);
         expect(await draftsOf(from.partyId)).toEqual([]);
@@ -5037,7 +5037,7 @@ describe("fresh drafts alongside existing bill families", () => {
       billId: target.tabId,
     });
     expect(await storedLines(moving.draft.id)).toEqual([
-      { ...freshBefore[0], slot: 3, joinGroupId: null },
+      { ...freshBefore[0], slot: 1, joinGroupId: null },
       { ...freshBefore[1], afterGroupId: null },
     ]);
     const reads = await draftsOf(target.partyId);

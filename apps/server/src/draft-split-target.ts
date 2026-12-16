@@ -1,6 +1,6 @@
 import { refuseCancelledBill } from "./cancelled-bill.js";
 import { draftLineMergeKey } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { orderGroups, orderDraftLines, newId, orderDrafts, type Transaction } from "@waitron/db";
 import { invalid } from "./bill-allocation.js";
 import { acquireBillEditor, requireBillEditors } from "./bill-editing.js";
@@ -107,25 +107,36 @@ export async function keepDraftPlaces(tx: Transaction, draftId: string, partyId:
     .from(orderDraftLines)
     .where(eq(orderDraftLines.draftId, draftId))
     .orderBy(orderDraftLines.position);
-  if (!lines.some((line) => line.join || line.before || line.after)) return;
+  const link = (line: (typeof lines)[number]) => line.join ?? line.before ?? line.after;
+  const ids = lines.flatMap((line) => link(line) ?? []);
+  if (!ids.length) return;
   const groups = await tx
-    .select({ id: orderGroups.id })
+    .select({ id: orderGroups.id, partyId: orderGroups.partyId, position: orderGroups.position })
     .from(orderGroups)
-    .where(eq(orderGroups.partyId, partyId));
-  const here = new Set(groups.map((group) => group.id));
-  const slots = new Map<string, number>();
-  let last = lines.reduce((max, line) => Math.max(max, line.slot), 0);
-  for (const line of lines) {
-    const link = line.join ?? line.before ?? line.after;
-    if (link === null || here.has(link)) continue;
-    if (line.join && !slots.has(link)) slots.set(link, ++last);
+    .where(inArray(orderGroups.id, ids));
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  // Match heldOrder on the till: before, joined, after, then unanchored slots.
+  const rank = (line: (typeof lines)[number]) => {
+    const group = byId.get(link(line) ?? "");
+    return group ? group.position * 3 + (line.before ? -1 : line.after ? 1 : 0) : Infinity;
+  };
+  if (!ids.some((id) => byId.get(id)?.partyId !== partyId)) return;
+  const slots = new Map<string | number, number>();
+  for (const line of lines.sort((a, b) => rank(a) - rank(b) || a.slot - b.slot)) {
+    const id = link(line);
+    if (id && byId.get(id)?.partyId === partyId) continue;
+    if (!id && line.slot === 0) continue;
+    const key = line.join ?? line.slot;
+    if (!slots.has(key)) slots.set(key, slots.size + 1);
+    const slot = slots.get(key)!;
+    if (!id && slot === line.slot) continue;
     await tx
       .update(orderDraftLines)
       .set({
         joinGroupId: null,
         beforeGroupId: null,
         afterGroupId: null,
-        slot: line.join ? slots.get(link)! : line.slot,
+        slot,
       })
       .where(eq(orderDraftLines.id, line.id));
   }

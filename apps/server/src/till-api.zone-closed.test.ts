@@ -1097,6 +1097,40 @@ describe("moving into closed zones", () => {
       tables: await suite.db.select().from(partyTables),
     };
   }
+  it("confirms a draft split into a closed zone once and replays without confirmation", async () => {
+    const { v, dining } = await moveVenue();
+    const source = await seated(v, dining);
+    const target = await freeTable(v.zoneId);
+    const saved = await request(v, "PUT", `/api/parties/${source.partyId}/drafts`, {
+      billId: source.tabId,
+      expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, source.tabId)),
+      draftId: null,
+      revision: 0,
+      lines: [line(v)],
+    });
+    expect(saved.status).toBe(200);
+    const { draft, edit } = saved.json as unknown as {
+      draft: { id: string; lines: { id: string }[] };
+      edit: unknown;
+    };
+    const [party] = await suite.db.select().from(parties).where(eq(parties.id, source.partyId));
+    const route = `/api/parties/${source.partyId}/drafts/${draft.id}/split`;
+    const body = {
+      submissionId: randomUUID(),
+      expectedPartyRevision: party!.revision,
+      expectedEdit: edit,
+      lineIds: [draft.lines[0]!.id],
+      toTableId: target.id,
+      otherPartyId: null,
+      expectedEdits: [],
+    };
+    at("23:45");
+    expect(await request(v, "POST", route, body)).toEqual(refused(v));
+    const confirmed = await request(v, "POST", route, { ...body, closedZoneId: v.zoneId });
+    expect(confirmed).toMatchObject({ status: 200 });
+    expect(await request(v, "POST", route, body)).toEqual(confirmed);
+  });
+
   it.each(["free table", "held table", "counter"])(
     "moves a bill into a closed zone at a %s only after confirmation",
     async (target) => {
