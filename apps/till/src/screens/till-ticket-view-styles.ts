@@ -1,8 +1,8 @@
 import { css, type CSSResult } from "lit";
 import { formMessageStyles } from "@waitron/ui";
 
-/** Each row's heading above its figures, at the distance of the heading's own wrapped lines. */
-const headingOnItsOwnLine = (table: CSSResult) => css`
+/** Lays a table's rows out on its own grid columns, so that a row can take several lines. */
+const rowsOnGrid = (table: CSSResult) => css`
   ${table} {
     display: grid;
     white-space: normal;
@@ -17,39 +17,47 @@ const headingOnItsOwnLine = (table: CSSResult) => css`
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
-
-  ${table} :is([data-label], [scope="row"]) {
-    grid-area: 1 / 1 / auto / -1;
-    padding-block-end: 0;
-  }
-
-  ${table} :is(td, th):not([data-label], [scope="row"]) {
-    padding-block: 0 var(--wt-space-2);
-  }
-
-  ${table} :is(td, th):is(:first-child, [data-label], [scope="row"]) {
-    padding-inline-start: var(--receipt-indent, 0);
-    text-align: start;
-  }
 `;
 
-const dishOnItsOwnLine = css`
-  ${headingOnItsOwnLine(css`.item-table`)}
+/** A dish's quantity and name, then its figures at the distance of the name's own wrapped lines. */
+const figuresBelowDish = css`
+  ${rowsOnGrid(css`.item-table`)}
 
   .item-table {
-    grid-template-columns: 1fr repeat(2, auto);
+    grid-template-columns: min-content 1fr auto;
   }
 
   .item-table:has(td:nth-child(5)) {
-    grid-template-columns: 1fr repeat(3, auto);
+    grid-template-columns: min-content 1fr repeat(2, auto);
   }
 
-  .item-table:not(:has(td:nth-child(5))) :is(td, th):nth-child(4) {
+  .item-table tr {
+    padding-block-end: var(--wt-space-1);
+  }
+
+  .item-table :is(td, th):nth-child(-n + 2) {
+    padding-block-end: 0;
+  }
+
+  .item-table :is(td, th):first-child {
+    padding-inline-end: var(--wt-space-1);
+  }
+
+  .item-table :is(td, th):nth-child(2) {
+    grid-column: 2 / -1;
+  }
+
+  .item-table :is(td, th):nth-child(n + 3) {
+    padding-block-start: 0;
+  }
+
+  /* Wide figures need the room below the quantity too. */
+  .item-table :is(td, th):nth-child(3) {
+    grid-column: 1 / 3;
+  }
+
+  .item-table :is(td, th):nth-child(n + 4) {
     padding-inline-start: var(--wt-space-3);
-  }
-
-  .item-table + .receipt-line {
-    padding-inline-start: 0;
   }
 `;
 
@@ -171,21 +179,35 @@ export const tillTicketViewStyles = css`
     padding-inline-start: calc(var(--wt-space-1) + var(--receipt-indent, 0));
   }
 
-  /* In the card's own text size, so larger text gives each dish's name its own line sooner. A
+  /* In the card's own text size, so larger text moves each dish's figures below its name sooner. A
      found receipt is set in smaller text but draws its dishes' table the same size, so its limit
      is higher. */
   @container (width < 21em) {
-    ${dishOnItsOwnLine}
+    ${figuresBelowDish}
   }
 
   @container found-receipt (width < 23em) {
-    ${dishOnItsOwnLine}
+    ${figuresBelowDish}
   }
 
-  ${headingOnItsOwnLine(css`.tax-table[data-stacked]`)}
+  ${rowsOnGrid(css`.tax-table[data-stacked]`)}
 
   .tax-table[data-stacked] {
     grid-template-columns: repeat(3, auto);
+  }
+
+  .tax-table[data-stacked] :is([data-label], [scope="row"]) {
+    grid-area: 1 / 1 / auto / -1;
+    padding-block-end: 0;
+  }
+
+  .tax-table[data-stacked] :is(td, th):not([data-label], [scope="row"]) {
+    padding-block: 0 var(--wt-space-2);
+  }
+
+  .tax-table[data-stacked] :is(td, th):is(:first-child, [data-label], [scope="row"]) {
+    padding-inline-start: var(--receipt-indent, 0);
+    text-align: start;
   }
 
   .ticket hr {

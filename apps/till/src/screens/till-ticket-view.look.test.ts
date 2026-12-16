@@ -372,34 +372,44 @@ describe.each(
       expect(textRects(names[2]!)[0]!.left).toBeGreaterThan(textRects(names[0]!)[0]!.left + 5);
 
       const lines = [...article.querySelectorAll("table:first-child tr")];
-      for (const column of withRate ? [3, 4, 5] : [3, 4]) {
-        const ends = lines.map(
-          (line) => textRects(line.querySelector(`:nth-child(${column})`)!)[0]!.right,
-        );
-        for (const end of ends) expect(end).toBeCloseTo(ends[0]!, 0);
-      }
-
       const stacked = width === 320 || scale === 130;
+      const columns = (withRate ? [1, 3, 4, 5] : [1, 3, 4]).map((column) => {
+        const boxes = lines.map(
+          (line) => textRects(line.querySelector(`:nth-child(${column})`)!)[0]!,
+        );
+        for (const { right } of boxes) expect(right).toBeCloseTo(boxes[0]!.right, 0);
+        return { left: Math.min(...boxes.map(({ left }) => left)), right: boxes[0]!.right };
+      });
+      const card = article.getBoundingClientRect();
+      const inset = (card.width - contentWidth(article)) / 2;
+      // A browser's own table cell has 1 px of padding.
+      expect(Math.abs(columns[0]!.left - card.left - inset)).toBeLessThan(1.5);
+      if (stacked && withRate)
+        expect(columns[3]!.left - columns[2]!.right).toBeGreaterThanOrEqual(12);
+
       for (const line of lines) {
         const heading = line.querySelector("[data-label], [scope=row]")!;
         const { bottom } = textRects(heading).at(-1)!;
-        const tops = [...line.children]
-          .filter((cell) => cell !== heading)
-          .map((cell) => textRects(cell)[0]!.top);
+        const tops = [...line.children].slice(2).map((cell) => textRects(cell)[0]!.top);
         for (const top of tops) expect(top, line.textContent!).toBeCloseTo(tops[0]!, 0);
         expect(bottom <= tops[0]!, line.textContent!).toBe(stacked);
+        const [units, name] = [...line.children].map((cell) => textRects(cell));
+        expect(units![0]!.top, line.textContent!).toBeCloseTo(name![0]!.top, 0);
+        for (const { left } of name!) {
+          expect(left, line.textContent!).toBeCloseTo(name![0]!.left, 0);
+          expect(left, line.textContent!).toBeGreaterThan(units![0]!.right + (stacked ? 7 : 3));
+        }
       }
       if (!stacked) return;
       const wrapped = textRects(names[2]!);
       const lineHeight = wrapped[1]!.top - wrapped[0]!.top;
       for (const [index, line] of lines.entries()) {
-        const [units, name] = [...line.children].map((cell) => textRects(cell));
-        expect(units![0]!.left, line.textContent!).toBeCloseTo(name![0]!.left, 0);
-        expect(units![0]!.top - name!.at(-1)!.top, line.textContent!).toBeCloseTo(lineHeight, 0);
+        const [, name, price] = [...line.children].map((cell) => textRects(cell));
+        expect(price![0]!.top - name!.at(-1)!.top, line.textContent!).toBeCloseTo(lineHeight, 0);
         const next = lines[index + 1];
         if (next)
           expect(
-            textRects(next.children[1]!)[0]!.top - units![0]!.top,
+            textRects(next.children[1]!)[0]!.top - price![0]!.top,
             line.textContent!,
           ).toBeGreaterThanOrEqual(lineHeight + 11);
       }
@@ -425,7 +435,7 @@ describe.each(
     },
   );
 
-  it("parts whole prices from amounts, and starts the line under the dishes level with their names, in the narrow form", async () => {
+  it("parts whole prices from amounts in the narrow form, and sets the line under the dishes in", async () => {
     const rows = [{ units: "0,35 kg", item: "Fish", price: "1.234,56", amount: "12.345,60" }];
     const article = await mountReceipt(
       [
@@ -436,16 +446,12 @@ describe.each(
     );
     for (const cell of article.querySelectorAll("td"))
       expect(textRects(cell), cell.textContent!).toHaveLength(1);
-    const [name, note] = ["tbody th", ".receipt-line"].map(
+    const [price, amount, note] = ["td:nth-child(3)", "td:nth-child(4)", ".receipt-line"].map(
       (part) => textRects(article.querySelector(part)!)[0]!,
     );
-    const [price, amount] = ["td:nth-child(3)", "td:nth-child(4)"].map(
-      (part) => textRects(article.querySelector(part)!)[0]!,
-    );
-    if (width === 320 || scale === 130) {
-      expect(note!.left).toBeCloseTo(name!.left, 0);
+    if (width === 320 || scale === 130)
       expect(amount!.left - price!.right).toBeGreaterThanOrEqual(12);
-    } else expect(note!.left).toBeGreaterThan(article.getBoundingClientRect().left + 25);
+    expect(note!.left).toBeGreaterThan(article.getBoundingClientRect().left + 25);
   });
 
   it("keeps a long unit, wide figures and a VAT column inside the card", async () => {
@@ -458,7 +464,7 @@ describe.each(
             header: { ...header, item: "Description", amount: "Amount due", rate: "VAT" },
             withRate: true,
             rows: [
-              { units: "12 tasting menu portions", item: "Fish", ...figures },
+              { units: "12 tasting menu portions", item: "Strawberries", ...figures },
               { units: "1", item: overlong, ...figures },
             ],
           },
@@ -476,8 +482,17 @@ describe.each(
     expectTextInside(article);
     const units = article.querySelector("td")!;
     const price = article.querySelector("td:nth-child(3)")!;
-    for (const line of textRects(units))
-      expect(line.right).toBeLessThanOrEqual(textRects(price)[0]!.left);
+    const nameLines = textRects(article.querySelector("tbody th")!);
+    const unitLines = textRects(units);
+    for (const line of unitLines) expect(line.right).toBeLessThan(nameLines[0]!.left - 3);
+    if (width === 320 || scale === 130) {
+      expect(nameLines).toHaveLength(1);
+      const wrapped = textRects(article.querySelectorAll("tbody th")[1]!);
+      const lineHeight = wrapped[1]!.top - wrapped[0]!.top;
+      expect(textRects(price)[0]!.top - unitLines.at(-1)!.top).toBeCloseTo(lineHeight, 0);
+    } else
+      for (const line of unitLines)
+        expect(line.right).toBeLessThanOrEqual(textRects(price)[0]!.left);
     expect(units.textContent).toBe("12\u00a0tasting menu portions");
     const text = document.createTreeWalker(units, NodeFilter.SHOW_TEXT).nextNode()!;
     expect(textRange(text, 0, "12 tasting".length).getClientRects()).toHaveLength(1);
