@@ -44,7 +44,8 @@ export class PanelRetry implements ReactiveController {
   hostUpdate(): void {
     this.#focused =
       this.out &&
-      (this.#button()?.matches(":focus-within") === true || (this.#focused && this.#focusLost));
+      (this.#buttons().some((button) => button.matches(":focus-within")) ||
+        (this.#focused && this.#focusLost));
   }
 
   hostUpdated(): void {
@@ -56,12 +57,11 @@ export class PanelRetry implements ReactiveController {
     return this.host.ownerDocument.activeElement === this.host.ownerDocument.body;
   }
 
-  #button(): WtButton | null {
-    for (const at of this.host.renderRoot.querySelectorAll(this.panels)) {
-      const button = (at.shadowRoot ?? at).querySelector<WtButton>("[data-first-read-retry]");
-      if (button) return button;
-    }
-    return null;
+  /** More than one while a window is open over another: the one behind keeps its panel, hidden. */
+  #buttons(): WtButton[] {
+    return [...this.host.renderRoot.querySelectorAll(this.panels)].flatMap((at) => [
+      ...(at.shadowRoot ?? at).querySelectorAll<WtButton>("[data-first-read-retry]"),
+    ]);
   }
 
   async #carry(focused: boolean): Promise<void> {
@@ -72,9 +72,10 @@ export class PanelRetry implements ReactiveController {
         (at) => at.updateComplete,
       ),
     );
-    const button = this.#button();
+    const buttons = this.#buttons();
+    for (const button of buttons) button.loading = this.out;
+    const button = buttons.find((drawn) => drawn.checkVisibility());
     if (!button) return;
-    button.loading = this.out;
     await button.updateComplete;
     if (focused && this.#focusLost) button.focus();
     this.#focused = false;

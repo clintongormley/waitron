@@ -10565,6 +10565,69 @@ describe("printers-screen tabs, tables and refresh edges", () => {
       expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
     });
 
+    it("stays busy, with the keyboard on it, until an action's reload of the lists answers too", async () => {
+      const sent = later<{ jobId: string }>();
+      const reload = later<PrinterProfileOffer[]>();
+      const { el, api } = await mounted({ printTestPage: vi.fn().mockReturnValue(sent.read) });
+      q(el, "[data-test=print-test-page-p1]")!.click();
+      vi.mocked(api.listPrinterProfiles)
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockReturnValueOnce(reload.read);
+      const reads = vi.mocked(api.listPrinterProfiles).mock.calls.length;
+      api.liveData.invalidate([{ type: "device_profiles" }]);
+      await vi.waitFor(() => expect(tabPanel(el)).not.toBeNull());
+      onlyRetry(el).focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      sent.answer({ jobId: "j9" });
+      await vi.waitFor(() => expect(api.listPrinterProfiles).toHaveBeenCalledTimes(reads + 3));
+      await flush(el);
+      await flush(el);
+      expect(onlyRetry(el).loading).toBe(true);
+      expect(onlyRetry(el).matches(":focus-within")).toBe(true);
+
+      reload.answer(printerProfiles);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toEqual([]);
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+    });
+
+    it("draws Try again busy in a printer's naming window opened over Add a printer, and frees both at the end", async () => {
+      const stations = later<PrinterStationName[]>();
+      const { el, api } = await mounted({
+        listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
+      });
+      await openDiscovery(el);
+      vi.mocked(api.listPrinterProfiles).mockRejectedValue({ code: "connection.failed" });
+      api.liveData.invalidate([{ type: "device_profiles" }]);
+      await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toHaveLength(1));
+      vi.mocked(api.listPrinterStationNames).mockReturnValueOnce(stations.read);
+      onlyRetry(el).click();
+      await flush(el);
+      q(el, '[data-test^="register-"]')!.click();
+      await flush(el);
+      const drawn = () =>
+        readPanels(el.shadowRoot!).map((panel) => ({
+          in: panel.closest("wt-modal")?.dataset.test,
+          shown: panel.checkVisibility(),
+          busy: retryIn(panel)!.loading,
+        }));
+      const bothBusy = (busy: boolean) =>
+        expect.arrayContaining([
+          { in: "new-printer-modal", shown: false, busy },
+          { in: "name-printer-modal", shown: true, busy },
+        ]);
+      expect(drawn()).toHaveLength(2);
+      expect(drawn()).toEqual(bothBusy(true));
+      stations.answer([]);
+      await flush(el);
+      await flush(el);
+      expect(drawn()).toHaveLength(2);
+      expect(drawn()).toEqual(bothBusy(false));
+    });
+
     it("stays busy after one read fails again until the others answer", async () => {
       const second = later<PrintJobRow[]>();
       const { el } = await mounted({
@@ -18430,6 +18493,39 @@ describe("an A4 printer's details", () => {
     await flush(el);
     expect(readPanels(el.shadowRoot!)).toEqual([tabPanel(el)]);
     expect(retryIn(tabPanel(el))!.loading).toBe(false);
+  });
+
+  it("takes the panel back when a new read answers after the page was left while its retry was out", async () => {
+    const { el, background } = await openA4();
+    let answer!: (page: PageTestPage) => void;
+    background.readPagePrinterTestPage
+      .mockImplementationOnce(() => {
+        el.testPagePollMs = 60_000;
+        return Promise.reject({ code: "connection.failed" });
+      })
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockReturnValueOnce(
+        new Promise<PageTestPage>((resolve) => {
+          answer = resolve;
+        }),
+      );
+    inDetails(el, "[data-test=print-page-test-pp1]")!.click();
+    await vi.waitFor(() => expect(windowPanel(el)).not.toBeNull());
+    await flush(el);
+    retryIn(windowPanel(el))!.click();
+    await vi.waitFor(() => expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(2));
+    await flush(el);
+    const parent = el.parentElement!;
+    el.remove();
+    el.testPagePollMs = 1;
+    parent.append(el);
+    await vi.waitFor(() => expect(background.readPagePrinterTestPage).toHaveBeenCalledTimes(3));
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    answer({ id: "tp1", status: "sent" });
+    await flush(el);
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toEqual([]);
   });
 
   it("a later list clears the load failure", async () => {

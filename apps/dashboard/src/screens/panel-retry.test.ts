@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { LitElement, html, nothing } from "lit";
 import { property } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -9,16 +9,17 @@ afterEach(cleanupWidgets);
 
 class PanelRetryHost extends LitElement {
   @property() place = "a";
+  /** A window behind the one on top: it draws its own panel, hidden. */
+  @property({ type: Boolean }) behind = false;
   read: () => Promise<unknown> = () => Promise.resolve();
   readonly retry = new PanelRetry(this, "section", () => this.read());
 
   override render() {
-    return ["a", "b", "c"].map(
-      (place) =>
-        html`<section id=${place}>
-          ${place === this.place ? html`<wt-button data-first-read-retry>Retry</wt-button>` : nothing}
-        </section>`,
-    );
+    const retry = html`<wt-button data-first-read-retry>Retry</wt-button>`;
+    return html`${this.behind ? html`<section id="behind" style="display: none">${retry}</section>` : nothing}
+    ${["a", "b", "c"].map(
+      (place) => html`<section id=${place}>${place === this.place ? retry : nothing}</section>`,
+    )}`;
   }
 }
 customElements.define("panel-retry-host", PanelRetryHost);
@@ -68,4 +69,39 @@ it("has the keyboard on a panel its last answer moved by the time the retry sett
   };
   await el.retry.start();
   expect(el.shadowRoot!.activeElement).toBe(button("b"));
+});
+
+it("leaves the keyboard on a control the person goes to before the panel's move has landed", async () => {
+  const { el, button } = await mounted();
+  const other = document.createElement("button");
+  el.after(other);
+  onTestFinished(() => other.remove());
+  el.read = () => new Promise(() => {});
+  void el.retry.start();
+  el.place = "b";
+  await el.updateComplete;
+  expect(document.activeElement).toBe(document.body);
+  other.focus();
+  await vi.waitFor(() => expect(button("b")!.loading).toBe(true));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(document.activeElement).toBe(other);
+});
+
+it("makes every Try again busy, frees them all, and takes the keyboard to the one that shows", async () => {
+  const { el, button } = await mounted();
+  let finish!: () => void;
+  el.read = () => new Promise<void>((resolve) => (finish = resolve));
+  const retry = el.retry.start();
+  el.behind = true;
+  el.place = "b";
+  await vi.waitFor(() => expect(button("b")?.loading).toBe(true));
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(button("b")));
+  expect(button("behind")!.loading).toBe(true);
+  el.place = "c";
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(button("c")));
+  finish();
+  await retry;
+  await vi.waitFor(() => expect(button("c")!.loading).toBe(false));
+  expect(button("behind")!.loading).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(button("c"));
 });

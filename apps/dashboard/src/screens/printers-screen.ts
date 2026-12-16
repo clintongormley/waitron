@@ -1056,6 +1056,7 @@ export class PrintersScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#retriedError = null;
     this.#deleteDialog.close();
     this.#closeEveryStation();
     this.#disposeDetailDrafts();
@@ -1081,6 +1082,7 @@ export class PrintersScreen extends LitElement {
     await this.#watchLists();
   }
 
+  #listReads: Promise<unknown> = Promise.resolve();
   /** What the panel said at Try again, which it says until the retry ends if nothing else fails. */
   #retriedError: string | null = null;
   readonly #retry = new PanelRetry(
@@ -1091,8 +1093,12 @@ export class PrintersScreen extends LitElement {
       // The found printers' table can draw the panel with no code to show.
       this.#retriedError = this.#shownRefreshError ?? codeOf(undefined);
       this.refreshErrorKey = null;
-      const reads = this.#startReads(this.#jobsPageAsked);
-      await Promise.allSettled([this.#watchLists(reads), ...reads, this.#testPages.readAgain()]);
+      void this.#watchLists(this.#startReads(this.#jobsPageAsked));
+      await this.#testPages.readAgain();
+      // An action's reload replaces these reads, which then settle at once.
+      let waited;
+      do await (waited = this.#listReads);
+      while (waited !== this.#listReads);
       this.#retriedError = null;
     },
   );
@@ -1152,6 +1158,7 @@ export class PrintersScreen extends LitElement {
 
   async #watchLists(reads = this.#startReads(this.completedJobsPage)): Promise<void> {
     this.#loadFailed = false;
+    this.#listReads = Promise.allSettled(reads);
     const [found, ...lists] = reads;
     // The page opens on the other lists whether or not the found printers could be read.
     const foundSettled = found!.catch(() => {});
