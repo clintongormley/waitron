@@ -121,7 +121,11 @@ export class LoginScreen extends LitElement {
         margin-top: var(--wt-space-4);
       }
 
-      wt-form-actions.reset-resend {
+      .reset-resend {
+        --wt-form-actions-in-place: true;
+      }
+
+      .reset-resend wt-form-actions {
         margin-top: var(--wt-space-1);
       }
 
@@ -1393,16 +1397,18 @@ export class LoginScreen extends LitElement {
                             ${
                               this.recovery === null
                                 ? nothing
-                                : html` <wt-form-actions class="reset-resend" stacked>
-                                    <wt-button
-                                      variant="link"
-                                      data-test="resend-reset"
-                                      ?disabled=${this.busy || resetSeconds > 0}
-                                      @click=${() => void this.#requestPasswordReset()}
-                                    >
-                                      ${resetSeconds > 0 ? fill("login.resend_countdown", { seconds: String(resetSeconds) }) : t("login.resend_temporary_password")}
-                                    </wt-button>
-                                  </wt-form-actions>`
+                                : html` <div class="reset-resend">
+                                    <wt-form-actions stacked>
+                                      <wt-button
+                                        variant="link"
+                                        data-test="resend-reset"
+                                        ?disabled=${this.busy || resetSeconds > 0}
+                                        @click=${() => void this.#requestPasswordReset()}
+                                      >
+                                        ${resetSeconds > 0 ? fill("login.resend_countdown", { seconds: String(resetSeconds) }) : t("login.resend_temporary_password")}
+                                      </wt-button>
+                                    </wt-form-actions>
+                                  </div>`
                             }`,
                           form.bottom,
                         )}
