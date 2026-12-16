@@ -120,7 +120,7 @@ export const firstReadNoticeStyles = css`
     margin-block-start: var(--wt-floating-refusal-offset, 0px);
   }
   .read-kept:has(> [data-first-read-failed]:not(.inline)) > .read-kept-content,
-  .read-kept[data-grey-under-inline]:has(> [data-first-read-failed]) > .read-kept-content {
+  .read-kept[data-dim-under-inline]:has(> [data-first-read-failed]) > .read-kept-content {
     isolation: isolate;
     opacity: var(--wt-opacity-disabled);
   }
@@ -282,7 +282,7 @@ export function listReadShapes() {
 }
 
 export function keptRead(notice: unknown, content: unknown, greyUnderInline = false) {
-  return html`<div class="read-kept" ?data-grey-under-inline=${greyUnderInline}>
+  return html`<div class="read-kept" ?data-dim-under-inline=${greyUnderInline}>
     ${notice}
     <div class="read-kept-content">${content}</div>
   </div>`;
