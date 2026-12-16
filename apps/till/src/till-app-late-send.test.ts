@@ -1853,7 +1853,7 @@ describe("counter pay", () => {
     const modal = editor.querySelector("wt-step-sheet")!;
     const rows = modal.shadowRoot!.querySelector('[part="rows"]')!;
     const title = sheet.querySelector("h2")!;
-    expect.soft(sheet.querySelector("[data-confirm]")!.getBoundingClientRect().height).toBe(52);
+    expect.soft(sheet.querySelector<HTMLElement>("[data-confirm]")!.offsetHeight).toBe(52);
     const titleSize = getComputedStyle(title).fontSize;
     expect(modal.open).toBe(true);
     expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);

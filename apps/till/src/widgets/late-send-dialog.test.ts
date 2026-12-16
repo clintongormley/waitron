@@ -513,7 +513,7 @@ describe("Counter check", () => {
       check: { heading: "Send 2 dishes", action: "Send 2", dining: "eat_in" },
     });
     const root = el.shadowRoot!;
-    expect.soft(root.querySelector("[data-confirm]")!.getBoundingClientRect().height).toBe(52);
+    expect.soft(root.querySelector<HTMLElement>("[data-confirm]")!.offsetHeight).toBe(52);
     const headings = [...root.querySelectorAll("h3")];
     const dining = root.querySelector("wt-choice-tile")!.getBoundingClientRect();
     expect(headings[1]!.getBoundingClientRect().top - dining.bottom).toBe(16);
