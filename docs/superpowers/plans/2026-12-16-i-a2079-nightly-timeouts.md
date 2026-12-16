@@ -10,9 +10,9 @@ Lane I, A2079 · 16 December 2026 · [Both nightly timeouts](../../backlog/ci.md
 
 ## Till · first PR
 
-Group 4 received more work than estimated. The other 47 listed files that finished took 743 seconds against 382 estimated, plus 228 seconds for unlisted files. The nightly showed no general slowdown.
+Group 4 received more work than estimated. The other 47 listed files that finished took 743 seconds against 382 estimated, plus 228 seconds for unlisted files. Across the 903 files timed both nights the total fell from 8,664 seconds on 15 December to 8,454 on the 16th.
 
-- [ ] [Refresh the table](../../developers/ci-and-gates.md#package-duration-tables) using the six-run procedure with passing coverage-on Till jobs, from 11–16 December including the eight passing jobs on the 16th. Check GitHub incident history, checkout times and download errors before using measurements. From the root run `node scripts/test-durations.mjs <scratch>/measured.json <qualified Till logs>`. Overlay measurements on `apps/till/test-durations.json`, keeping only paths from `pnpm --filter @waitron/till exec vitest list --filesOnly --json`. Compare all nine groups with the same refreshed weights before and after packing. Record the refresh and fallback in the CI guide.
+- [ ] [Refresh the table](../../developers/ci-and-gates.md#package-duration-tables) using the six-run procedure with passing coverage-on Till jobs, from 11–16 December considering all eight passing jobs on the 16th. Check GitHub incident history, checkout times and download errors before using measurements. From the root run `node scripts/test-durations.mjs <scratch>/measured.json <qualified Till logs>`. Overlay measurements on `apps/till/test-durations.json`, keeping only paths from `pnpm --filter @waitron/till exec vitest list --filesOnly --json`. Compare all nine groups with the same refreshed weights before and after packing. Record the refresh and fallback in the CI guide.
 
 ## Till · second PR
 

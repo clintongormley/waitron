@@ -3736,6 +3736,26 @@ The retained measurement inputs showed no relevant overlapping incident or downl
 the accepted jobs' slowest checkouts were at most 10 seconds. This exception supplies initial
 weights, not a measured speed improvement.
 
+**16 December 2026, A2079.** The Till refresh used 45 passing coverage jobs from
+[11 December](https://github.com/clintongormley/waitron/actions/runs/48697460350),
+[12 December](https://github.com/clintongormley/waitron/actions/runs/48918544741),
+[13 December](https://github.com/clintongormley/waitron/actions/runs/49055941166),
+[14 December](https://github.com/clintongormley/waitron/actions/runs/49197980658),
+[15 December](https://github.com/clintongormley/waitron/actions/runs/49446082768) and
+[16 December](https://github.com/clintongormley/waitron/actions/runs/49699776988).
+Seven jobs failed. Two others (149688427379 and 153096873583) took 11 seconds to check out.
+The remaining checkout steps took at most ten seconds. The logs showed no download HTTP 5xx
+and [GitHub’s incident history](https://www.githubstatus.com/history) showed no overlapping incident.
+
+We kept the medians from `scripts/test-durations.mjs` for 951 of the 953 distinct paths from
+`pnpm --filter @waitron/till exec vitest list --filesOnly --json`. The two missing files
+(`till-floor-screen.refusal-box.test.ts` and `till-table-order-screen.close-without-paying.test.ts`)
+use the table mean of 8.2 seconds. Four qualifying jobs ran drafts in 187.2, 197.4, 203.4 and
+211.1 seconds, giving it 200.4 seconds. Scoring both allocations with these weights,
+`balancedShards` gave 740–974 seconds of file work per group with the old allocation and
+869 seconds per group rounded with the new one. Workers run in parallel, so these sums
+do not predict when a job will finish.
+
 **5 December 2026, A1870.** This refresh used 42 passing, coverage-on Till jobs from
 [nightly 45099556798](https://github.com/clintongormley/waitron/actions/runs/45099556798),
 [45311390022](https://github.com/clintongormley/waitron/actions/runs/45311390022),
