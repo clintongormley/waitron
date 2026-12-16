@@ -5912,7 +5912,14 @@ export class TillApp extends LitElement {
 
   async #onOpenTable(event: Event): Promise<void> {
     const detail = (event as CustomEvent<OpenTableDetail>).detail;
-    if (detail.draft && !detail.floorAction && this.#billNavigation.resumeDraft(detail.tableId))
+    if (
+      detail.seated &&
+      !detail.floorAction &&
+      !detail.billId &&
+      this.formFactor === "phone-portrait" &&
+      this.#activeTab() === "floor" &&
+      this.#billNavigation.resumeTable(detail.tableId)
+    )
       return;
     const seatingDraft =
       !detail.seated && detail.tableId === this.activeTableId && this.orderParty === null;

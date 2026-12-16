@@ -1517,7 +1517,7 @@ describe("till-app: the party on a handheld", () => {
       reads.other.acted = true;
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
-      emit(shell(el), "open-bar-table", { tableId: "t4", held: true });
+      openTestTable(el);
       await flush(el);
       expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);
       emit(orderCard(el)!, type, detail);
@@ -1549,7 +1549,7 @@ describe("till-app: the party on a handheld", () => {
       await flush(el);
     }
     async function backToOrder(el: TillApp, tableId = "t4"): Promise<void> {
-      emit(shell(el), "open-bar-table", { tableId, held: true });
+      openTestTable(el, tableId);
       await flush(el);
     }
     async function openOnPhone(el: TillApp, tableId = "t4"): Promise<TillTableOrderScreen> {
@@ -1570,7 +1570,8 @@ describe("till-app: the party on a handheld", () => {
 
       answer.settle({ state: "closed" });
       await flush(el);
-      await backToOrder(el);
+      emit(shell(el), "screen-select", { screen: "order" });
+      await flush(el);
 
       expect(call).toHaveBeenCalledWith("v1", 3, closingEdits);
       expect(orderCard(el)!.party).toBeNull();
@@ -1596,7 +1597,8 @@ describe("till-app: the party on a handheld", () => {
       await flush(el);
       offersRead.answer.refuse(new TypeError("Failed to fetch"));
       await flush(el);
-      await backToOrder(el);
+      emit(shell(el), "screen-select", { screen: "order" });
+      await flush(el);
 
       expect(offersRead.call).toHaveBeenCalledOnce();
       expect(orderCard(el)!.party).toBeNull();
@@ -1633,7 +1635,8 @@ describe("till-app: the party on a handheld", () => {
 
       expect(call).toHaveBeenCalledOnce();
       expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull();
-      await backToOrder(el);
+      emit(shell(el), "screen-select", { screen: "order" });
+      await flush(el);
       expect(orderCard(el)!.party).toBeNull();
       expect(orderCard(el)!.orderId).toBeUndefined();
     });
