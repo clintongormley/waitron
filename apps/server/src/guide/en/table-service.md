@@ -322,8 +322,6 @@ If the list fails to load, choose **Try again**. Your search and date choice sta
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to
 your search.
 
-On a handheld, tap a table shortcut beside **More** to open that table.
-
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Find a bill or receipt** to check its receipt in the 80 mm paper layout. The receipt uses
@@ -829,11 +827,10 @@ Send or remove the unsent dishes before taking the next payment.
 
 Tap a table on **Map**, or its row among the room's jobs that shows **Not sent**,
 to reopen your unsent dishes. When the table shows **Not sent**, its row under **To collect** opens them
-too, among the jobs or after you choose its station under **To collect** in the zone picker. On a narrow Tables screen, open **List** to see the jobs, and look for
-**✎** at the top of Tables when the room is off screen, when the dishes
-are saved only on this device, or when Tables could not refresh. For tables pushed together, the
-shortcut joins their short names with **+**, as in **✎ T4 + T5**. On a wide handheld Tables screen,
-use **✎** to return to any table where you have unsent dishes.
+too, among the jobs or after you choose its station under **To collect** in the zone picker. On a narrow screen, open **List** to see the jobs.
+
+If the table is in another room, choose that room in **Tables**. On the map, a pencil in the
+corner marks a table with unsent dishes. Tables pushed together share one pencil.
 
 ## Open Tables or the menu when the box is slow {#floor-first-read}
 
@@ -953,7 +950,7 @@ under **Parked**. Once you save an order with a priced set menu, its dining choi
 
 ## Give a table a short name {#short-names}
 
-A phone or tablet shows a table's short name in the bar's table buttons and the Ready bar, where
+A phone or tablet shows a table's short name in the Ready bar, where
 space is tight, and the cards on the [station screen](kitchen-service.md#kitchen-screen) and the
 [pass](kitchen-service.md#pass-screen) name their table by it. On the till's map, a zone shows every
 table by its short name when any of its tables is too small for its full name, and so does the
@@ -1373,7 +1370,7 @@ at least five minutes and no dish is late.
 
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
 In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
-dot in either place means an order is late. Look under **Jobs** (on a narrow screen showing the
+dot in either place means an order is late. Look in the jobs list (on a narrow screen showing the
 room maps, choose **List** first) for the order number and how long it has been preparing, **Late** in amber or **Forgotten** in red. Tap the job or the card to
 open that counter’s list, where a late order under **Preparing** says **Late** in amber or **Forgotten** in red, with its minutes.
 
@@ -1388,7 +1385,7 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
-If the table is still taken when the booking is due, **Jobs** shows the table and **Booking due at**
+If the table is still taken when the booking is due, the jobs list shows the table and **Booking due at**
 with the booking time for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
 a table with a booking still waiting or due later that day. The row can also show the guest’s name
 and party size. Choose a table and confirm. A table booked at the same time cannot take this booking.
@@ -1406,17 +1403,17 @@ have been ready. The rows are grouped by prep station, with the longest wait fir
 served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-In **Jobs**, each table has one row: its name and its most urgent job. A late or forgotten row
+In the jobs list, each table has one row: its name and its most urgent job. A late or forgotten row
 names the course, such as **Mains · Late 12 min**. Small grey icons at the end of the row are the
 table's other jobs, and the **Key** on the map names the **Held** and **Not sent** icons. A due booking on
-a table with another job keeps its own row, at the bottom of **Jobs**. A table with dishes under
+a table with another job keeps its own row, at the bottom of the jobs list. A table with dishes under
 **To collect** shows its next job here, if it has one. Check the course on a **Fire** row, then tap **Fire** to send those
 dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
 
 Tap an **Accept transfer** row to review the request. The time beside its title shows how
-long the request has been waiting. Find the row under **Jobs** or above the map if you are
+long the request has been waiting. Find the row in the jobs list or above the map if you are
 using **Map** on a narrow screen.
 
 If you cover several rooms, choose **All zones** in the zone menu. The maps show each room with

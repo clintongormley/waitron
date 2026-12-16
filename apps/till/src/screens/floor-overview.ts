@@ -392,6 +392,11 @@ export const floorOverviewStyles = css`
       flex: 1 1 max(4 * var(--wt-tap-min), (100% - 2 * var(--wt-space-4)) / 3);
     }
   }
+  .overview-room wt-floor-map::part(unsent) {
+    --wt-floor-pencil-size: calc(var(--wt-space-1) * 3.5);
+    --wt-floor-pencil-icon: var(--wt-space-2);
+    border-width: 1px;
+  }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {
     font-size: var(--wt-font-size-sm);

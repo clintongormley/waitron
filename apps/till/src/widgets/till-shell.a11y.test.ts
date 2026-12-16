@@ -298,18 +298,14 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     }
   });
 
-  it("the bar with a selected table button and an unsent one has no violations", async () => {
+  it("the handheld floor without table shortcuts has no violations", async () => {
     const { el, host } = await mountHandheldFloor(
       {
         operatorName: "Ana",
-        barTables: [
-          { tableId: "t4", name: "T4", unsent: true, current: false, held: false },
-          { tableId: "t9", name: "T9", unsent: false, current: true, held: false },
-        ],
       },
       theme,
     );
-    expect(el.shadowRoot!.querySelectorAll("[data-bar-table]")).toHaveLength(2);
+    expect(el.shadowRoot!.querySelectorAll("[data-bar-table]")).toHaveLength(0);
     await expectNoA11yViolations(host);
   });
 

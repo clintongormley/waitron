@@ -1092,7 +1092,7 @@ export class TillApp extends LitElement {
   /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
   @state() private floorAllZones = false;
-  /** The last floor read that answered: a failed {@link #reloadTables} empties `tables`, not the bar. */
+  /** The last floor read that answered: a failed {@link #reloadTables} empties `tables` while the offline floor keeps this copy. */
   @state() private barFloor: TableState[] = [];
   /** An enrolled KDS display: no login, boots straight into its queue. Set only by {@link #boot}. */
   @state() private deviceMode = false;
@@ -1479,11 +1479,11 @@ export class TillApp extends LitElement {
     switchTableDining: (dining) => this.#dining.switchTableDining(dining),
     loadStations: () => this.#loadStations(),
     openingTableId: () => this.openingTableId,
+    newlySeated: (table) => this.#tableOpener.newlySeated(table),
     releasedBills: () => this.#tableDraftFlow.releasedBills(),
     tableDraft: () => this.#tableDraft(),
     drilling: () => this.drill !== undefined,
     requestLeave: (proceed) => this.#requestLeave(proceed),
-    openTable: (event) => this.#onOpenTable(event),
     orderScreen: () => this.renderRoot.querySelector("till-table-order-screen"),
     partyBills: () => this.partyBills,
     showBills: (bills) => {
@@ -3479,7 +3479,6 @@ export class TillApp extends LitElement {
           () => replaced() || this.#orderVisit !== visit,
           undefined,
           shownEarly,
-          false,
           undefined,
           undefined,
           null,
@@ -5855,6 +5854,7 @@ export class TillApp extends LitElement {
     setTables: (tables) => (this.tables = tables),
     setZones: (zones) => (this.zones = zones),
     keepAnsweredTables: (tables) => {
+      this.#tableOpener.observeSeating(tables);
       this.barFloor = this.tables;
       if (this.deviceId !== undefined)
         rememberFloorPlan({ origin: this.#serverOrigin(), deviceId: this.deviceId }, tables);
@@ -5910,6 +5910,15 @@ export class TillApp extends LitElement {
 
   async #onOpenTable(event: Event): Promise<void> {
     const detail = (event as CustomEvent<OpenTableDetail>).detail;
+    if (
+      detail.seated &&
+      !detail.floorAction &&
+      !detail.billId &&
+      this.formFactor === "phone-portrait" &&
+      this.#activeTab() === "floor" &&
+      this.#billNavigation.resumeTable(detail.tableId)
+    )
+      return;
     const seatingDraft =
       !detail.seated && detail.tableId === this.activeTableId && this.orderParty === null;
     if (!seatingDraft && this.#partylessScope?.isDirty()) {
@@ -9052,7 +9061,7 @@ export class TillApp extends LitElement {
             ? startingZoneId
             : undefined
         }
-        .tables=${signingIn ? [] : offlineAt === undefined ? this.tables : this.barFloor}
+        .tables=${signingIn ? [] : this.#billNavigation.floorTables(offlineAt === undefined ? this.tables : this.barFloor)}
         .tablesReadAt=${this.#floorRead.tablesReadAt}
         .tablesAnswered=${!signingIn && (this.#floorRead.tablesAnswered || offlineAt !== undefined)}
         .floorReadFailed=${!signingIn && this.#floorRead.failed}
@@ -9076,7 +9085,7 @@ export class TillApp extends LitElement {
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
         .floorBillRequest=${this.#billRequests.fromFloor}
-        .hasSavedFloorDraft=${this.#billNavigation.hasSavedFloorDraft}
+        .hasFloorDraft=${this.#billNavigation.hasFloorDraft}
         .floorJobSettled=${this.#floorJobSettled}
         .handheld=${this.#handheld()}
         .viewMemory=${this.#floorViewChoices()}
@@ -10248,11 +10257,6 @@ export class TillApp extends LitElement {
                           .checkTimesCount=${this.#ownTime.checkTimesCount}
                           .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
-                          .barTables=${signingIn ? [] : this.#billNavigation.barTables()}
-                          .tableShortcutsDisabled=${staleFloorShown}
-                          @open-bar-table=${(
-                            event: CustomEvent<{ tableId: string; held: boolean }>,
-                          ) => this.#billNavigation.onOpenBarTable(event.detail)}
                           .kiosk=${this.deviceMode}
                           .kitchenDeviceHeader=${this.deviceMode && this.#activeTab() === "kitchen" && this.kitchenScreenNotice === undefined}
                           .canChooseDevice=${this.#canChooseKitchenDevice()}

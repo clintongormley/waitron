@@ -2,13 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
-import {
-  cleanupWidgets,
-  mountHandheldFloor,
-  mountWidget,
-  namedIcons,
-  openTillMore,
-} from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, namedIcons, openTillMore } from "./test-helpers.js";
 import "../screens/till-floor-screen.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -401,65 +395,6 @@ it.each(["till", "phone-portrait"] as const)(
     el.canCloseDrawer = false;
     await el.updateComplete;
     expect((await openTillMore(el)).querySelector(".drawer-close")).toBeNull();
-  },
-);
-
-it.each([
-  ["en-GB", "T4 unsent"],
-  ["es-ES", "T4 sin enviar"],
-] as const)("names the table shortcuts and marks the current table (%s)", async (locale, label) => {
-  const before = currentLocale();
-  setLocale(locale);
-  try {
-    const { el } = await mountHandheldFloor({
-      barTables: [
-        { tableId: "t4", name: "T4", unsent: true, current: false, held: false },
-        { tableId: "t9", name: "T9", unsent: false, current: true, held: true },
-      ],
-    });
-    const shortcuts = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-bar-table]")];
-    expect(shortcuts.map((button) => button.textContent!.trim())).toEqual(["T4", "T9"]);
-    expect(shortcuts[0]!.getAttribute("aria-label")).toBe(label);
-    expect(shortcuts[0]!.hasAttribute("aria-current")).toBe(false);
-    expect(shortcuts[1]!.hasAttribute("aria-label")).toBe(false);
-    expect(shortcuts[1]!.getAttribute("aria-current")).toBe("true");
-    const opened = vi.fn();
-    el.addEventListener("open-bar-table", opened);
-    await userEvent.click(shortcuts[1]!);
-    expect(opened).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        bubbles: true,
-        composed: true,
-        detail: { tableId: "t9", held: true },
-      }),
-    );
-  } finally {
-    setLocale(before);
-  }
-});
-
-it.each(["light", "dark"] as const)(
-  "dims the unavailable shortcut's pencil with its label in %s",
-  async (theme) => {
-    const { el } = await mountHandheldFloor(
-      {
-        barTables: [{ tableId: "t4", name: "T4", unsent: true, current: false, held: false }],
-      },
-      theme,
-    );
-    const shortcut = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-bar-table="t4"]')!;
-    const pencil = shortcut.querySelector("wt-icon")!;
-    await pencil.updateComplete;
-    const shape = pencil.shadowRoot!.querySelector("path")!;
-    const enabledColor = getComputedStyle(shortcut).color;
-    expect(getComputedStyle(shape).fill).toBe(enabledColor);
-
-    el.tableShortcutsDisabled = true;
-    await el.updateComplete;
-
-    const disabledColor = getComputedStyle(shortcut).color;
-    expect(disabledColor).not.toBe(enabledColor);
-    expect(getComputedStyle(shape).fill).toBe(disabledColor);
   },
 );
 

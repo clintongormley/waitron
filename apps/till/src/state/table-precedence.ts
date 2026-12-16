@@ -31,7 +31,10 @@ export function lateBand(table: TableState): TimingBand {
 }
 
 /** Every state the table is in, in `PRECEDENCE` order. */
-export function tableStates(table: TableState, now: number): TableStateKind[] {
+export function tableStates(
+  table: TableState & { unsent?: boolean },
+  now: number,
+): TableStateKind[] {
   const has = (kind: TableState["signals"][number]["kind"]) =>
     table.signals.some((signal) => signal.kind === kind);
   const band = lateBand(table);
@@ -44,7 +47,7 @@ export function tableStates(table: TableState, now: number): TableStateKind[] {
   if (has("bill_requested")) active.add("bill");
   if (has("ready") || table.readyToServe > 0) active.add("ready");
   if (has("no_order_yet") || has("quiet_table")) active.add("table-warning");
-  if ((table.party?.unsentDrafts.length ?? 0) > 0) active.add("not-sent");
+  if (table.unsent ?? (table.party?.unsentDrafts.length ?? 0) > 0) active.add("not-sent");
   if (band === "warm") active.add("waiting");
   if (table.condition === "needs_clearing") active.add("clearing");
   if (has("held") && !fire) active.add("held");

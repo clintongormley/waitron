@@ -594,6 +594,19 @@ const unsentDraft = {
   savedAt: new Date(now).toISOString(),
 };
 
+it("keeps the clearing dialog on a fixed till even for a row with my draft", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [seated({ condition: "needs_clearing" }, { unsentDrafts: [unsentDraft] })],
+    zones: [zone],
+    useFloorFooter: true,
+    handheld: false,
+    hasFloorDraft: () => true,
+    now,
+  });
+  await userEvent.click(el.shadowRoot!.querySelector(".floor-job-open")!);
+  expect(el.shadowRoot!.querySelector("[data-clear-dialog]")).not.toBeNull();
+});
+
 it.each([
   {
     label: "a Not sent row",
@@ -707,6 +720,7 @@ it.each([
         now,
       });
       const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-words')!;
+      expect(el.shadowRoot!.querySelector(".floor-job-section")).toBeNull();
       const age = title.querySelector(".floor-job-time")!;
       expect(age.textContent).toBe(elapsed);
       expect(title.textContent!.replace(/\s+/g, " ").trim()).toMatch(new RegExp(` · ${elapsed}$`));

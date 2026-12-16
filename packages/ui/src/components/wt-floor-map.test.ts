@@ -52,6 +52,65 @@ const button = (el: WtFloorMap, id: string) =>
 const within = (el: WtFloorMap, part: string, id: string) =>
   button(el, id).querySelector<HTMLElement>(`[part="${part}"]`);
 
+it("marks a joined table once for unsent dishes alongside its allergy and service state", async () => {
+  const el = await map(
+    [
+      t("a", "A", {}, { joinId: "j", allergy: true, description: "Forgotten" }),
+      t("b", "B", { x: 8 }, { joinId: "j", unsent: true }),
+      t("c", "C", { x: 20 }),
+    ],
+    { copy: { label: "Tables", allergy: "Allergy", unsent: (name) => name + " pending" } },
+  );
+  expect(el.shadowRoot!.querySelectorAll('[part="unsent"]')).toHaveLength(1);
+  const mark = within(el, "unsent", "a")!;
+  expect(Number(getComputedStyle(mark).zIndex)).toBeLessThan(
+    Number(getComputedStyle(within(el, "allergy", "a")!).zIndex),
+  );
+  expect(mark.querySelector("wt-icon")?.getAttribute("name")).toBe("floor-unsent");
+  expect(mark.getBoundingClientRect().right).toBeGreaterThan(
+    button(el, "a").getBoundingClientRect().right,
+  );
+  expect(button(el, "a").ariaLabel).toBe("A+B pending, Forgotten, Allergy");
+  expect(button(el, "c").ariaLabel).toBe("C, Free");
+});
+
+it("keeps the pencil clear of a small round table's name", async () => {
+  const el = await map([
+    t("a", "D5", { shape: "round" }, { unsent: true }),
+    t("b", "B", { y: 56 }),
+  ]);
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  const box = button(el, "a").getBoundingClientRect();
+  expect(mark.left + mark.width / 2 - box.left - box.width / 2).toBeGreaterThanOrEqual(18.99);
+  const name = document.createRange();
+  name.selectNodeContents(within(el, "name", "a")!);
+  const text = name.getBoundingClientRect();
+  expect(text.width).toBeGreaterThan(0);
+  const radius = mark.width / 2;
+  expect(Math.hypot(mark.left + radius - text.right, text.top - mark.top - radius)).toBeGreaterThan(
+    radius,
+  );
+});
+
+it("centres the pencil on a large round table's rim", async () => {
+  const el = await map([t("r", "R", { shape: "round" }, { unsent: true })]);
+  const box = button(el, "r").getBoundingClientRect();
+  const mark = within(el, "unsent", "r")!.getBoundingClientRect();
+  const x = mark.left + mark.width / 2 - box.left - box.width / 2;
+  const y = box.top + box.height / 2 - mark.top - mark.height / 2;
+  expect(x).toBeGreaterThan(19);
+  expect(y).toBeCloseTo(x, 0);
+  expect(Math.hypot(x, y)).toBeCloseTo(box.width / 2, 0);
+});
+
+it("centres the pencil on the top point of a diamond", async () => {
+  const el = await map([t("a", "A", { rotation: 45 }, { unsent: true })]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+  expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
+});
+
 it("A669 draws an allergy mark beside the existing pulse and removes it on refresh", async () => {
   const allergic = t("t1", "T1", {}, { allergy: true, fill: "seated", pulse: "forgotten" });
   const el = await map([allergic, t("t2", "T2", { x: 12 })], {

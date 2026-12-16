@@ -124,6 +124,24 @@ export interface TillTableOpeningHost {
 export class TillTableOpening {
   constructor(private readonly host: TillTableOpeningHost) {}
 
+  #newPartyId?: string;
+
+  observeSeating(tables: readonly TableState[]): void {
+    if (this.#newPartyId && tables.some((table) => table.party?.id === this.#newPartyId))
+      this.#newPartyId = undefined;
+  }
+
+  newlySeated(table: TableState): TableParty | null {
+    if (this.host.formFactor() === "till") return null;
+    const party = this.host.orderParty();
+    return party &&
+      party.id === this.#newPartyId &&
+      table.condition === "free" &&
+      table.id === this.host.activeTableId()
+      ? party
+      : null;
+  }
+
   nextRoundPick(pick?: MenuPick) {
     if (pick === undefined) return;
     const visit = this.host.orderVisit();
@@ -318,12 +336,11 @@ export class TillTableOpening {
       name: partyName,
       bookingId,
       withTableIds,
-      fromBar = false,
       billId,
       draft,
       floorAction,
     } = detail;
-    const table = this.#openingFloor(fromBar).find((row) => row.id === tableId);
+    const table = this.host.tables().find((row) => row.id === tableId);
     if (
       floorAction !== undefined &&
       (this.host.activeTab() !== "floor" ||
@@ -371,7 +388,6 @@ export class TillTableOpening {
         abandoned,
         carried,
         true,
-        fromBar,
         floorAction?.kind === "pay"
           ? floorAction.billId
           : draft && table?.party != null
@@ -401,10 +417,6 @@ export class TillTableOpening {
     }
   }
 
-  #openingFloor(fromBar: boolean): readonly TableState[] {
-    return fromBar ? this.host.barFloor() : this.host.tables();
-  }
-
   /** An undefined guest count resumes the existing party. */
   async openTable(
     tableId: string,
@@ -414,7 +426,6 @@ export class TillTableOpening {
     left: () => boolean = () => false,
     carried?: { note: string | null; lines: OrderLine[]; carrier: string; dining: Dining | null },
     shownEarly = false,
-    fromBar = false,
     billId?: string,
     partyName?: string,
     address?: TableAddress | null,
@@ -422,7 +433,7 @@ export class TillTableOpening {
   ): Promise<void> {
     try {
       const session = this.host.operatorSession();
-      const table = this.#openingFloor(fromBar).find((candidate) => candidate.id === tableId);
+      const table = this.host.tables().find((candidate) => candidate.id === tableId);
       const heldZone = this.host.menuPoll().running ? (table?.zoneId ?? undefined) : undefined;
       const held =
         heldZone === undefined ? undefined : this.host.menuOffers().heldZoneOffers(heldZone);
@@ -524,7 +535,7 @@ export class TillTableOpening {
       this.#openClaimed = Math.max(this.#openClaimed, offerRequest);
       this.host.clearRefusals();
       if (guestCount === undefined) {
-        const party = newestOpeningParty(table, this.#openingFloor(fromBar));
+        const party = newestOpeningParty(table, this.host.tables());
         if (
           address == null ||
           party?.id !== this.host.orderParty()?.id ||
@@ -596,6 +607,8 @@ export class TillTableOpening {
           this.host.setActiveTableId(tableId);
           this.host.rememberFloorReturnZone();
           this.host.chooseBill(tabId);
+          this.#newPartyId = partyId;
+          this.observeSeating(this.host.tables());
           this.host.setOrderParty({
             id: partyId,
             revision,

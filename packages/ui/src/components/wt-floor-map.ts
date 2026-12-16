@@ -83,12 +83,14 @@ export interface FloorMapTable {
   /** Read after the name: "Seated, 2 ready". */
   description: string;
   allergy?: boolean;
+  unsent?: boolean;
 }
 
 export interface FloorMapCopy {
   /** The tables' group name. */
   label: string;
   allergy: string;
+  unsent?: (name: string) => string;
   pan?: string;
   joinSeparator?: string;
 }
@@ -902,14 +904,17 @@ export class WtFloorMap extends LitElement {
     );
   }
 
+  #placements(): PlanPlacement[] {
+    return this.placeholders.length === 0
+      ? this.tables.map((table) => table.placement)
+      : this.placeholders.map((rect) => ({ ...rect, shape: "rect" as const, rotation: 0 }));
+  }
+
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("fitKey") && this.#enterFrom !== 0 && !this.#still())
       this.#swipePreview = -Math.sign(this.#enterFrom);
     if (changed.has("tables") || changed.has("compact") || changed.has("placeholders")) {
-      const placements =
-        this.placeholders.length === 0
-          ? this.tables.map((table) => table.placement)
-          : this.placeholders.map((rect) => ({ ...rect, shape: "rect" as const, rotation: 0 }));
+      const placements = this.#placements();
       const crop = cropToTables(placements, this.compact ? 0 : undefined);
       // With a corner, a table moved inside the same crop can change the fit.
       if (!this.#touched && (this.corner || !sameRect(crop, this.#tablesCrop)))
@@ -953,8 +958,7 @@ export class WtFloorMap extends LitElement {
     const room = { width: size.width - 2 * inset, height: size.height - 2 * inset };
     const scale = Math.max(0, Math.min(MAX_FIT_SCALE, fitScale(crop, room)));
     const centred = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
-    const placements = this.tables.map((table) => table.placement);
-    return this.#corner.clear(centred, size, crop, inset, placements);
+    return this.#corner.clear(centred, size, crop, inset, this.#placements());
   }
 
   #fitView(): void {
@@ -1089,6 +1093,7 @@ export class WtFloorMap extends LitElement {
     const merged = members.length > 1;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
     const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
+    const unsent = members.some((member) => member.unsent);
     const allergy = members.some((member) => member.allergy);
     const ownName =
       caption !== null && caption.name !== label ? `${label}, ${caption.name}` : label;
@@ -1104,7 +1109,7 @@ export class WtFloorMap extends LitElement {
       tabindex=${tabStop ? 0 : -1}
       aria-disabled=${this.tableActionsDisabled ? "true" : nothing}
       aria-label=${[
-        spokenName,
+        unsent ? (this.copy.unsent?.(spokenName) ?? `${spokenName} unsent`) : spokenName,
         ...(job !== null
           ? [job.text, ...(job.time === undefined ? [] : [job.time])]
           : cue === null || cue.text === ""
@@ -1125,6 +1130,18 @@ export class WtFloorMap extends LitElement {
       })}
     >
       ${members.map((m) => this.#renderShape(m, box, view.scale, still, target))}
+      ${
+        unsent
+          ? html`<span
+              part="unsent"
+              aria-hidden="true"
+              ?data-round=${!merged && first.placement.shape === "round"}
+              ?data-turned=${!merged && first.placement.rotation % 90 !== 0}
+            >
+              <wt-icon name="floor-unsent"></wt-icon
+            ></span>`
+          : nothing
+      }
       ${allergy ? html`<span part="allergy" aria-hidden="true">!</span>` : nothing}
       ${drag !== null && dropTarget !== null ? nothing : (caption?.content ?? nothing)}
     </button>`;

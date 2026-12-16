@@ -163,7 +163,7 @@ export const floorMapStyles = css`
       pointer-events: none;
     }
 
-    :is([part="allergy"], .ring, .pulse) {
+    :is([part="allergy"], [part="unsent"], .ring, .pulse) {
       visibility: hidden;
     }
   }
@@ -189,7 +189,8 @@ export const floorMapStyles = css`
     border-radius: 50%;
   }
 
-  [part="allergy"] {
+  [part="allergy"],
+  [part="unsent"] {
     position: absolute;
     z-index: 2;
     top: 0;
@@ -206,6 +207,33 @@ export const floorMapStyles = css`
     font-weight: var(--wt-font-weight-bold);
     transform: translate(-50%, -50%);
     pointer-events: none;
+  }
+  [part="unsent"] {
+    z-index: 1;
+    left: auto;
+    --pencil-size: var(--wt-floor-pencil-size, calc(var(--wt-space-1) * 6.5));
+    --pencil-clearance: calc(var(--pencil-size) / 2 + var(--wt-space-3) / 2);
+    --pencil-inset: min(0px, 50% - var(--pencil-clearance));
+    top: var(--pencil-inset);
+    right: var(--pencil-inset);
+    transform: translate(50%, -50%);
+    width: var(--pencil-size);
+    height: var(--pencil-size);
+    background-color: var(--wt-color-surface);
+    border-color: var(--wt-color-field-line);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-sm);
+  }
+  [part="unsent"] wt-icon {
+    width: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
+    height: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
+  }
+  [part="unsent"][data-turned] {
+    top: min(0px, 50% - var(--pencil-clearance) - 1px);
+    right: 50%;
+  }
+  [part="unsent"][data-round] {
+    --pencil-inset: min(14.645%, 50% - var(--pencil-clearance));
   }
   [data-swipe-preview] {
     position: absolute;

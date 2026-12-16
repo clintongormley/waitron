@@ -70,13 +70,18 @@ describe.each(["light", "dark"] as const)("wt-floor-map a11y (%s theme)", (theme
       theme,
       [
         t("T1", { x: 0 }, { allergy: true, fill: "calm", pulse: "overdue" }),
-        t("T2", { x: 8 }, { allergy: true, fill: "danger", pulse: "forgotten", joinId: "j" }),
+        t(
+          "T2",
+          { x: 8 },
+          { unsent: true, allergy: true, fill: "danger", pulse: "forgotten", joinId: "j" },
+        ),
         t("T3", { x: 14 }, { allergy: true, fill: "danger", pulse: "forgotten", joinId: "j" }),
         t("T4", { x: 30, width: 1, height: 1 }, { allergy: true }),
       ],
       false,
     );
     const root = host.querySelector("wt-floor-map")!.shadowRoot!;
+    expect(root.querySelectorAll('[part="unsent"]')).toHaveLength(1);
     expect(root.querySelectorAll('[part="allergy"]')).toHaveLength(3);
     expect(root.querySelectorAll("[data-pulse]")).toHaveLength(3);
     await expectNoA11yViolations(host);

@@ -18,9 +18,10 @@ import {
 import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { floorListCard } from "./floor-list-cards.js";
 import type { FloorSeating } from "./floor-seating.js";
-import { floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
+import { floorMapPanel, floorTrayItem, overMapCorner } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import {
@@ -85,8 +86,6 @@ import {
   type FloorBillRequest,
   type FloorJobSettled,
 } from "../state/floor-job-actions.js";
-
-import { needsClearing } from "./floor-table-indicators.js";
 
 import {
   FloorLayoutEdits,
@@ -155,7 +154,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
   @property({ attribute: false }) floorJobSettled?: FloorJobSettled;
   @property({ attribute: false }) canPayFloorJobs = false;
-  @property({ attribute: false }) hasSavedFloorDraft?: (
+  @property({ attribute: false }) hasFloorDraft?: (
     party: NonNullable<TableState["party"]>,
   ) => boolean;
   readonly #jobActions = new FloorJobActions(this, (cause) => {
@@ -617,18 +616,6 @@ export class TillFloorScreen extends LitElement {
     );
   }
 
-  coversDraft(tableId: string): boolean {
-    const table = this.#zone?.listed.find(({ id }) => id === tableId);
-    return (
-      !this.floorReadFailed &&
-      this.firstRead === undefined &&
-      table?.party != null &&
-      !needsMovingToday(table) &&
-      !needsClearing(table) &&
-      this.hasSavedFloorDraft?.(table.party) === true
-    );
-  }
-
   focusZoneToolbar(): void {
     this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
   }
@@ -787,12 +774,13 @@ export class TillFloorScreen extends LitElement {
                 () => this.#requestFloorRefresh({ zones: true }),
                 shapes?.length
                   ? html`<wt-floor-map
-                      inert
-                      aria-hidden="true"
-                      .placeholders=${shapes}
-                      .fitKey=${knownZone!.id}
-                      .compact=${this.#compactFloor}
-                    ></wt-floor-map>`
+                        inert
+                        aria-hidden="true"
+                        .placeholders=${shapes}
+                        .fitKey=${knownZone!.id}
+                        .compact=${this.#compactFloor}
+                      ></wt-floor-map
+                      ><till-floor-key covered ${ref(overMapCorner)}></till-floor-key>`
                   : undefined,
               )
             : empty !== nothing

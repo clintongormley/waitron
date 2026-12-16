@@ -481,17 +481,22 @@ function describe(kinds: readonly MapKind[], members: readonly TableState[], now
 }
 
 /** The map look of a table, or of a merge or linked party when its members are passed together. */
-export function mapLook(members: readonly TableState[], now: number): MapLook {
-  const kinds = settled(new Set(members.flatMap((member) => mapKinds(member, now))));
+export function mapLook(
+  members: readonly TableState[],
+  now: number,
+  unsentMark: "inline" | "corner" = "inline",
+): MapLook {
+  const states = settled(new Set(members.flatMap((member) => mapKinds(member, now))));
+  const kinds = unsentMark === "corner" ? states.filter((kind) => kind !== "not-sent") : states;
   const top = kinds[0];
   return {
-    fill: fillOf(kinds, members),
+    fill: fillOf(states, members),
     outline: outlineOf(kinds),
     pulse: PULSES.find((pulse) => kinds.includes(pulse)) ?? null,
     cue: top === undefined ? null : kindCue(top, members, now),
     job: floorJob(top, members, now),
     top,
-    kinds,
+    kinds: states,
     description: describe(kinds, members, now),
   };
 }

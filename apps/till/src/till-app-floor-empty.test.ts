@@ -441,7 +441,7 @@ it("shows the stale Floor when a tables poll reaches its deadline", async () => 
   expect(readFailed(el)?.textContent ?? "").toContain("Can't reach the box.");
 });
 
-it("blocks an unsent order shortcut while the Floor is stale", async ({ onTestFinished }) => {
+it("blocks opening an unsent order while the Floor is stale", async ({ onTestFinished }) => {
   onTestFinished(resetPage);
   await pageAt(1280, 800);
   const table: TableState = {
@@ -466,23 +466,23 @@ it("blocks an unsent order shortcut while the Floor is stale", async ({ onTestFi
     .mockRejectedValueOnce(new TypeError("Failed to fetch"))
     .mockResolvedValue([table]);
   const el = await onFloor(stubApi({ getTablesState }), true);
-  const shell = el.shadowRoot!.querySelector("till-shell")!;
-  const shortcut = () =>
-    shell.shadowRoot!.querySelector<HTMLButtonElement>('[data-bar-table="t2"]');
-  await vi.waitFor(() => expect(shortcut()).not.toBeNull());
+  const row = () =>
+    floorOf(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-job-table="t2"] button')!;
+  await vi.waitFor(() => expect(row()).toBeTruthy());
   const opened = vi.fn();
-  shell.addEventListener("open-bar-table", opened);
+  floorOf(el)!.addEventListener("open-table", opened);
 
   emit(floorOf(el)!, "floor-refresh", { poll: true });
   await settle(el);
-  shortcut()!.focus();
-  expect(shell.shadowRoot!.activeElement).toBe(shortcut());
+  row().focus();
+  expect(floorOf(el)!.shadowRoot!.activeElement).toBe(row());
+  expect(row().getAttribute("aria-disabled")).toBe("true");
   await userEvent.keyboard("{Enter}");
   expect(opened).not.toHaveBeenCalled();
 
   emit(floorOf(el)!, "floor-refresh", { poll: true });
   await settle(el);
-  shortcut()!.focus();
+  row().focus();
   await userEvent.keyboard("{Enter}");
   expect(opened).toHaveBeenCalledOnce();
 });

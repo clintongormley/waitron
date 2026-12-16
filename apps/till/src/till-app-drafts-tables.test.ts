@@ -783,7 +783,7 @@ describe("till-app: the next person after an ordinary sign-out", () => {
     await flush(el, 6);
 
     await signIn(el, "p2", "Sam");
-    shell(el).shadowRoot!.querySelector<HTMLElement>('[data-bar-table="t4"]')!.click();
+    await page.getByRole("button", { name: /Not sent/ }).click({ timeout: 2000 });
     await flush(el);
 
     expect(tableOrder(el)!.orderId).toBe("wo-4");

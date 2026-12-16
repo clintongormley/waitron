@@ -2825,8 +2825,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       const { el, settle, saved, reads } = await changeHeld(phoneFormFactor);
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
-      emit(shell(el), "open-bar-table", { tableId: openTable.id, held: true });
-      await flush(el);
+      await openFromFloor(el, openTable);
       const readsBack = reads();
 
       saved();
@@ -2843,8 +2842,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       const { el, settle, reads } = await changeHeld(phoneFormFactor);
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
-      emit(shell(el), "open-bar-table", { tableId: openTable.id, held: true });
-      await flush(el);
+      await openFromFloor(el, openTable);
       const readsBack = reads();
 
       settle().reject({ code: "ticket.already_started" });

@@ -17,6 +17,7 @@ export function floorMapCopy(): FloorMapCopy {
       copy: {
         label: t("floor.map_label"),
         allergy: t("floor.allergy"),
+        unsent: (name) => t("shell.table_unsent").replace("{table}", () => name),
         pan: t("floor.map_pan"),
         joinSeparator: FLOOR_JOIN_SEPARATOR,
       },
@@ -26,11 +27,20 @@ export function floorMapCopy(): FloorMapCopy {
 
 type Look = Pick<
   FloorMapTable,
-  "fill" | "outline" | "pulse" | "cue" | "job" | "description" | "allergy" | "canUseDragBin"
+  | "fill"
+  | "outline"
+  | "pulse"
+  | "cue"
+  | "job"
+  | "description"
+  | "allergy"
+  | "unsent"
+  | "canUseDragBin"
 >;
 
 function lookOf(members: readonly TableState[], now: number): Look {
-  const { fill, outline, pulse, cue, job, description } = mapLook(members, now);
+  const { fill, outline, pulse, cue, job, description, kinds } = mapLook(members, now, "corner");
+  const unsent = kinds.includes("not-sent");
   return {
     fill,
     outline,
@@ -38,6 +48,7 @@ function lookOf(members: readonly TableState[], now: number): Look {
     cue,
     job,
     description,
+    ...(unsent ? { unsent: true } : {}),
     ...(members.some((member) => member.hasAllergy) ? { allergy: true } : {}),
     ...(canTakeOff(members) ? { canUseDragBin: true } : {}),
   };

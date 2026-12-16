@@ -657,16 +657,8 @@ drawn (Recommended)" (`~/waitron-campaign-shared/mockups/2026-12-09-calmer-phone
 and Paid keep their approved layout. The [plan](../superpowers/plans/2026-12-12-a1975-calmer-phone-till.md)
 cuts the work into pull requests. Every point below is the owner's unless marked as the critique's.
 
-- **No table-shortcut band.** The "✎ 4" shortcut leaves Find a bill's bottom bar ("it doesn't really
-  fit") and the floor. A table with any unsent order carries the unsent mark on the table
-  itself, in its own zone, so the plan keeps its full height (owner chose this over a labelled band
-  or no mark), except while somebody has that order open (owner, 9 December 21:50: "any unsent order,
-  but not while somebody has that order open"). A forgotten table with unsent dishes shows both
-  marks; today the red hides the pencil. The band also carries the way back to a bill left part-way through
-  (`apps/till/src/state/bar-tables.ts`): keep that working.
-- **Floor list:** drop the "JOBS" heading when nothing is above it
-  (`apps/till/src/screens/floor-job-list.ts`). An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
-  21:50, "No, keep how long ago"); Late, Forgotten and Check the table say "21 h 7 min" (A1974).
+- **Orders in progress.** Hide the pencil while somebody has the order open (owner, 9 December
+  21:50, "any unsent order, but not while somebody has that order open"). See PR 4 in the plan.
 - **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
@@ -765,6 +757,10 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   (watcher, 14 December at 00:17).
 
 ## Decisions and deliberate limits
+
+- **Floor jobs (A1975, owner, 9 December 2026 at 21:50).** “No, keep how long ago.”
+  An age over an hour still reads “21 h 7 min ago”. Late, Forgotten and Check the table
+  read “21 h 7 min” (A1974).
 
 - **Moving a served portion (watcher, 15 December 2026).** If you serve portions of a dish at
   different times on one line, moving one from the partly served line uses the latest serving
@@ -2293,7 +2289,7 @@ delivery. From there you can open delivery controls, pay the named next bill or 
 table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
 balance. **Pay the rest** opens **Whole bill** for that bill.
 Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
-Tables and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
+Tables and Counter.
 The Tables zone chooser opens selected Counter zones on tills and handhelds, and opens the
 device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
 **New order**. On a till that starts on Tables, **New sale** on Paid returns to that Counter's
@@ -2441,7 +2437,7 @@ Table Order’s action window holds the draft and draws the table and bill actio
 Table Order’s payment amounts and Pay entry share a file. Its naming and guest-count windows
 have their own file. The Sent list has its own file. Bill documents include the bill menu
 and Finish refusal. The top bar handles the table menu, bill switcher, selection count and
-next round. Bill switching and handheld table shortcuts share a file.
+next round. Bill switching and returning to a held bill share a file.
 The Reprint action sits with the kitchen notice. The set-menu display and first-read timer
 have moved out of the screen.
 The Menu pane has its own file. The kitchen note and round controls sit with the draft panels.
