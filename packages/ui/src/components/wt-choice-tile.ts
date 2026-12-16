@@ -223,6 +223,22 @@ export class WtChoiceTile extends LitElement {
         color: inherit;
       }
 
+      :host([centered]) button {
+        position: relative;
+      }
+
+      :host([centered]) [part="label"] {
+        padding-inline: var(--wt-font-size-xl);
+        text-align: center;
+        /* Keep whole words in the tile's minimum width so a flex group can wrap the tile. */
+        overflow-wrap: break-word;
+      }
+
+      :host([centered]) [part="check"] {
+        position: absolute;
+        inset-inline-end: var(--wt-space-3);
+      }
+
       [part="check"] {
         display: grid;
         place-items: center;
@@ -264,6 +280,7 @@ export class WtChoiceTile extends LitElement {
   ];
 
   @property() label = "";
+  @property({ type: Boolean, reflect: true }) centered = false;
   /** Spoken instead of the label, hint and detail, for a tile whose label is a sign such as "…". */
   @property({ attribute: "accessible-name" }) accessibleName = "";
   @property() hint = "";

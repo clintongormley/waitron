@@ -65,30 +65,18 @@ export class TillDrawerCash extends LitElement {
       }
 
       .movement {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        display: flex;
+        flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
 
       .movement > p {
-        grid-column: 1 / -1;
+        flex-basis: 100%;
         margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
       }
 
       wt-choice-tile {
-        position: relative;
-      }
-
-      wt-choice-tile::part(label) {
-        padding-inline: var(--wt-font-size-xl);
-        text-align: center;
-      }
-
-      wt-choice-tile::part(check) {
-        position: absolute;
-        inset-inline-end: var(--wt-space-3);
-        inset-block-start: 50%;
-        translate: 0 -50%;
+        flex: 1 1 calc(50% - var(--wt-space-2) / 2);
       }
 
       .words {
@@ -106,13 +94,25 @@ export class TillDrawerCash extends LitElement {
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
         .movement {
+          display: grid;
           grid-template-columns: minmax(0, 1fr);
+          container-type: inline-size;
+          --label-size: var(--wt-font-size-lg);
+          --tick-room: var(--wt-font-size-xl);
+          --tick-size: var(--wt-font-size-md);
+        }
+
+        /* The keypad leaves a fixed column. Scale the label and its tick together. */
+        wt-choice-tile {
+          --wt-font-size-lg: min(var(--label-size), 12cqi);
+          --wt-font-size-xl: min(var(--tick-room), 12.5cqi);
+          --wt-font-size-md: min(var(--tick-size), 11cqi);
         }
       }
 
       @media ${unsafeCSS(SMALL_LANDSCAPE_PHONE)} {
         .movement {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          display: flex;
           flex: 2;
         }
 
@@ -351,12 +351,14 @@ export class TillDrawerCash extends LitElement {
                   aria-label=${t("drawer_entry.direction")}
                 >
                   <wt-choice-tile
+                    centered
                     .label=${t("drawer_entry.in")}
                     .selected=${this.draft.kind === "cash_in"}
                     .disabled=${this.busy}
                     @click=${() => this.#change("kind", "cash_in")}
                   ></wt-choice-tile>
                   <wt-choice-tile
+                    centered
                     .label=${t("drawer_entry.out")}
                     .selected=${this.draft.kind === "cash_out"}
                     .disabled=${this.busy}

@@ -5,6 +5,16 @@ import "../index.js";
 
 afterEach(cleanup);
 
+test("centres a short label when centered is set by property", async () => {
+  const tile = (await mount(
+    '<wt-choice-tile label="Cash in" selected></wt-choice-tile>',
+  )) as HTMLElementTagNameMap["wt-choice-tile"];
+  tile.centered = true;
+  await tile.updateComplete;
+  const label = tile.shadowRoot!.querySelector("[part=label]")!;
+  expect(getComputedStyle(label).textAlign).toBe("center");
+});
+
 test("selected pills use the dark fill and keep a native pressed state without a check", async () => {
   const tile = await mount(
     '<wt-choice-tile variant="pill" label="Bill 2" selected></wt-choice-tile>',

@@ -57,6 +57,45 @@ async function enterAmount(dialog: HTMLElement, amount: string) {
 }
 
 it.each([
+  [390, 844, "en-GB", 200],
+  [360, 780, "gl-ES", 130],
+  [568, 320, "es-ES", 200],
+  [640, 360, "gl-ES", 130],
+  [667, 375, "es-ES", 130],
+  [667, 375, "es-ES", 200],
+  [667, 375, "en-GB", 130],
+  [667, 375, "en-GB", 200],
+] as const)(
+  "keeps words clear of the tick at %ix%i %s %i%%",
+  async (width, height, locale, scale) => {
+    const root = document.documentElement.style;
+    const previous = root.fontSize;
+    try {
+      await pageAt(width, height, scale === 200 ? 100 : scale);
+      if (scale === 200) root.fontSize = "32px";
+      setLocale(locale);
+      const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+        "till-drawer-cash",
+        { printerId: "bar" },
+      );
+      await document.fonts.ready;
+      expectNoBrokenTileWords(el);
+      const tiles = el.shadowRoot!.querySelectorAll("wt-choice-tile");
+      expect(tiles[0]!.offsetWidth).toBe(tiles[1]!.offsetWidth);
+      for (const tile of tiles) {
+        const range = document.createRange();
+        range.selectNodeContents(tile.shadowRoot!.querySelector("[part=label]")!);
+        const tick = tile.shadowRoot!.querySelector("[part=check]")!.getBoundingClientRect();
+        expect(range.getBoundingClientRect().right).toBeLessThan(tick.left);
+      }
+    } finally {
+      root.fontSize = previous;
+      await resetPage();
+    }
+  },
+);
+
+it.each([
   ["wide", true],
   ["narrow", false],
 ])(
