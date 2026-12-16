@@ -320,7 +320,7 @@ it("the refund row sends a refund with the free items when it takes all", async 
   await stepCount(el, 1);
   expect(labels(el)).toEqual([t("cancel.paid_still_charge"), "Cancel and refund €11.67"]);
   const row = root(el).querySelector(answer("cancel_item.refund"))!;
-  expect(row.getAttribute("description")).toBe("Comes back with it, given free: 1 × Water");
+  expect(row.getAttribute("description")).toBe("Comes back with it, given free: Water");
   await tap(el, answer("cancel_item.refund"));
   await tap(el, "[data-no-reason]");
   expect(calls).toEqual([

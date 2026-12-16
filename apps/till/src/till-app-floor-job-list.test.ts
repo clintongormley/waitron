@@ -476,7 +476,7 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(table4).toBeVisible();
   await expect.element(table7Row).toBeVisible();
   const dishes = table7Row.element().querySelector(".floor-job-detail")!;
-  expect(dishes.textContent).toBe("1.5 × Lager · 2 × Soda");
+  expect(dishes.textContent).toBe("Lager\u00a0×\u00a01.5 · Soda\u00a0×\u00a02");
   expect(dishes.querySelector("strong")).toBeNull();
   expect(page.getByRole("button", { name: "Collected · 8", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
@@ -600,8 +600,10 @@ it("collects the table across stations and restores both rows with one Undo", as
   expect(markServed.mock.calls).toEqual([
     ["v1", tableItems, { expectedPartyRevision: 3, submissionId: expect.any(String) }],
   ]);
-  await expect.element(page.getByText("1.5 × Lager", { exact: true })).not.toBeInTheDocument();
-  await expect.element(page.getByText("1 × Bravas", { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("Lager\u00a0×\u00a01.5", { exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText("Bravas", { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByText("Collected for 4", { exact: true })).toBeVisible();
   expect(floor(el)!.shadowRoot!.querySelector('wt-toast[variant="bar"]')).toBeVisible();
   const scroller = shell(el).shadowRoot!.querySelector("main")!;
@@ -690,7 +692,7 @@ it.each(["Floor", "station"])(
 
 it("leaves collection rows openable on a profile that cannot hand over orders", async () => {
   await phone({}, ["take-orders"]);
-  await expect.element(page.getByRole("button", { name: /4.*1\.5 × Lager/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /4.*Lager × 1\.5/ })).toBeVisible();
   expect(collect().query()).toBeNull();
 });
 

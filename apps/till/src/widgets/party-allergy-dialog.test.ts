@@ -1277,8 +1277,8 @@ it.each(["send", "check"] as const)("%s waits for both table warnings", async (m
   const el = await mount("allergies", mode, read);
   const result = confirmations(el);
   expect([...el.shadowRoot!.querySelectorAll("wt-choice-tile")].map((tile) => tile.label)).toEqual([
-    "2 × Pasta",
-    "1 × Special",
+    "Pasta\u00a0×\u00a02",
+    "Special",
   ]);
 
   await click(el, "[data-primary]");
@@ -1289,7 +1289,7 @@ it.each(["send", "check"] as const)("%s waits for both table warnings", async (m
   const clashes = [...el.shadowRoot!.querySelectorAll("[data-clash]")];
   expect(clashes).toHaveLength(1);
   const heading = clashes[0]!.querySelector("header")!.textContent.trim();
-  if (mode === "check") expect(heading).toBe("2 × Pasta");
+  if (mode === "check") expect(heading).toBe("Pasta\u00a0×\u00a02");
   else expect(heading).toContain("For the table");
   expect(clashes[0]!.textContent).toContain("Seat 3: milk");
   expect(clashes[0]!.textContent).toContain("Blue shirt: eggs");
@@ -1364,11 +1364,11 @@ it.each([
     ];
     const el = await mount("allergies", "send", read);
     expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="0"]')!.label).toBe(
-      `${dish} × Octopus`,
+      `Octopus\u00a0×\u00a0${dish}`,
     );
-    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]')!.label).toBe("1 × Toast");
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]')!.label).toBe("Toast");
     expect(el.shadowRoot!.querySelector('[data-extra="1:0"]')!.textContent).toContain(
-      `+ ${extra} × Ham`,
+      `+ Ham\u00a0×\u00a0${extra}`,
     );
   },
 );

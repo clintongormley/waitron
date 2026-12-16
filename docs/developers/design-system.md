@@ -2114,7 +2114,7 @@ item name. Use `formatQuantityName("2", "Croquette")` for `2 × Croquette` and
 `formatQuantityName("0,35", "Fish", "kg")` for `0,35 kg Fish`. Pass the quantity with the screen’s
 decimal mark and trailing zeros removed.
 
-For Dashboard Order details and the Fire confirmation, use `formatNameWithQuantity` from
+For Dashboard Order details, Fire and short till lists, use `formatNameWithQuantity` from
 `@waitron/shared`. Pass the formatted amount first, then the name and optional unit.
 `formatNameWithQuantity("2", "Croquette")` gives `Croquette × 2` and
 `formatNameWithQuantity("1", "Fish", "kg")` gives `Fish 1 kg`. An empty amount or a count of one

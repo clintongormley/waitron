@@ -23,7 +23,7 @@ import type { AdjustmentReason } from "../api/payments-api.js";
 import type { FinishCancellation, UnservedDish } from "../api/finish-table-types.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText, quantityText } from "./dish-format.js";
 import { tickStyles } from "./portion-picker.js";
 import { footLine } from "./recovery-refusal.js";
 import { trackDialog } from "./track-dialog.js";
@@ -384,7 +384,7 @@ export class TillFinishTableDialog extends LitElement {
         ${this.dishes.map((dish, index) => {
           const choice = this.draft.choices[index];
           return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
-            <p class="name">${quantityText(dish.quantity)} × ${dish.name}</p>
+            <p class="name">${dishQuantityText(dish.name, dish.quantity)}</p>
             ${
               this.#asks(dish)
                 ? html`<fieldset>

@@ -460,7 +460,7 @@ it.each([
       const check = (id: string, words: string, token: string) => {
         const state = row(id).querySelector<HTMLElement>(".state")!;
         const word = state.querySelector<HTMLElement>(".lateness")!;
-        expect(state.textContent!.replace(/\s+/g, " ").trim()).toBe(`2 × Croquetas · ${words}`);
+        expect(state.textContent!.replace(/\s+/g, " ").trim()).toBe(`Croquetas × 2 · ${words}`);
         expect(word.textContent).toBe(words);
         expect(getComputedStyle(word).fontWeight).toBe(
           getComputedStyle(row(id).querySelector(".number")!).fontWeight,
@@ -476,7 +476,7 @@ it.each([
       check("forgotten", forgotten, "--wt-color-danger");
       const plain = row("on-time").querySelector(".state")!;
       expect(plain.querySelector(".lateness")).toBeNull();
-      expect(plain.textContent!.replace(/\s+/g, " ").trim()).toBe("2 × Croquetas · 3 min");
+      expect(plain.textContent!.replace(/\s+/g, " ").trim()).toBe("Croquetas × 2 · 3 min");
     } finally {
       vi.useRealTimers();
     }

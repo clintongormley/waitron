@@ -3,6 +3,7 @@ import {
   conjunctionList,
   decimal,
   divideDecimal,
+  formatNameWithQuantity,
   formatQuantityName,
   perDishOptionQuantity,
   QUANTITY_SCALE,
@@ -73,15 +74,16 @@ export function countedNameText(n: string | null, name: string): string {
   return n === null ? name : `${quantityText(n)} ${name}`;
 }
 
-export function dishQuantityText(name: string, quantity: string): string {
-  return formatQuantityName(quantityText(quantity), name);
+export function dishQuantityText(
+  name: string,
+  quantity: string,
+  unitName?: Record<string, string> | null,
+): string {
+  return formatNameWithQuantity(quantityText(quantity), name, unitText(unitName));
 }
 
-/** A not-served dish as listed: "Steak", or "2 × Beer" for any other quantity. */
 export function unservedDishText(dish: { dishName: string; quantity: string }): string {
-  return compareDecimal(decimal(dish.quantity), decimal("1")) === 0
-    ? dish.dishName
-    : dishQuantityText(dish.dishName, dish.quantity);
+  return dishQuantityText(dish.dishName, dish.quantity);
 }
 
 export function reopenUnservedText(
@@ -174,22 +176,11 @@ export function storedExtraLabel(
   extra: { name: string; quantity: string; unitName?: Record<string, string> | undefined },
   dishQuantity: string,
 ): string {
-  const unitName = extra.unitName ?? null;
-  return extraLine({
-    name: extra.name,
-    unitName,
-    soldInEach: unitName === null,
-    perDish: perDishOptionQuantity(extra.quantity, dishQuantity),
-    ...(unitName === null
-      ? {}
-      : {
-          amountPerDish: divideDecimal(
-            decimal(extra.quantity),
-            decimal(dishQuantity),
-            QUANTITY_SCALE,
-          ),
-        }),
-  });
+  const amount =
+    extra.unitName === undefined
+      ? String(perDishOptionQuantity(extra.quantity, dishQuantity))
+      : divideDecimal(decimal(extra.quantity), decimal(dishQuantity), QUANTITY_SCALE);
+  return dishQuantityText(extra.name, amount, extra.unitName);
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

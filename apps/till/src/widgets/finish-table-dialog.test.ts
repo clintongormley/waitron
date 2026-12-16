@@ -668,7 +668,7 @@ it("localises the unserved total and dish quantity in Spanish", async () => {
   setLocale("es-ES");
   const el = await mount({ dishes: [{ ...dish("flan"), quantity: "0.500" }] });
   expect(root(el).querySelector("wt-top-bar")!.subtitle).toContain("0,5");
-  expect(root(el).querySelector(".name")!.textContent).toContain("0,5 × Flan");
+  expect(root(el).querySelector(".name")!.textContent).toContain("Flan\u00a0×\u00a00,5");
 });
 
 const water = (): UnservedDish => {

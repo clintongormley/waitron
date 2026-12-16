@@ -92,9 +92,13 @@ describe.each(["en-GB", "es-ES"])("A738 native previews %s", (locale) => {
           [...preview.querySelectorAll(".preview-quantity")].map((quantity) =>
             quantity.textContent!.trim(),
           ),
-        ).toEqual(["2 × Roasted pumpkin soup (Large portion)", "2 × Mineral water", "1 × Pan"]);
+        ).toEqual([
+          "Roasted pumpkin soup (Large portion)\u00a0×\u00a02",
+          "Mineral water\u00a0×\u00a02",
+          "Pan",
+        ]);
         expect(extra.textContent?.trim()).toBe(
-          `+ ${locale === "es-ES" ? "0,375" : "0.375"} kg Mature farmhouse sheep cheese`,
+          `+ Mature farmhouse sheep cheese\u00a0${locale === "es-ES" ? "0,375" : "0.375"}\u00a0kg`,
         );
         expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(
           parseFloat(getComputedStyle(row).getPropertyValue("--wt-tap-min")),

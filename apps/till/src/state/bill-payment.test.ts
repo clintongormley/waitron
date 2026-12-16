@@ -769,7 +769,7 @@ describe("payLines", () => {
         lineNo: 2,
         lineId: "line-2",
         name: "Burger",
-        description: ["2 × Cheese"],
+        description: ["Cheese\u00a0×\u00a02"],
         quantity: "2",
         total: "23.00",
         unitTotal: null,

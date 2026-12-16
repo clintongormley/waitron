@@ -1051,7 +1051,7 @@ describe("editing a row through the dish options panel", () => {
     expect(recordedGroups(picker)).toEqual([
       [t("table.split_quantity"), "2"],
       ["Doneness", "Rare"],
-      ["Sauce", "0.25 kg Pepper"],
+      ["Sauce", "Pepper\u00a00.25\u00a0kg"],
       [t("line.note.button"), "Well rested"],
     ]);
     pickerCancel(picker).click();
@@ -1060,7 +1060,7 @@ describe("editing a row through the dish options panel", () => {
 
   it("shows a saved extra's measure in a read-only panel before sending", async () => {
     const { picker } = await savedRow("", false);
-    expect(recordedGroups(picker)).toContainEqual(["Sauce", "0.25 kg Pepper"]);
+    expect(recordedGroups(picker)).toContainEqual(["Sauce", "Pepper\u00a00.25\u00a0kg"]);
   });
 
   it("a sent row's note keeps its line breaks", async () => {

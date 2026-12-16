@@ -122,7 +122,7 @@ describe("till-close-without-paying", () => {
       "A cancel slip is sent.",
     );
     expect(root(el).querySelectorAll("[data-cancel-slip]")).toHaveLength(1);
-    expect(rows(el, "served").map(rowText)).toEqual(["1 Steak €22.00", "1 Beer €2.50"]);
+    expect(rows(el, "served").map(rowText)).toEqual(["Steak €22.00", "Beer €2.50"]);
   });
 
   it("strikes through the prices of the dishes coming off, and only theirs", async () => {
@@ -156,11 +156,11 @@ describe("till-close-without-paying", () => {
     const muted = color(root(el).querySelector('[data-group="sent"] .group-detail'));
     const servedRow = rows(el, "served")[0]!;
 
-    expect(color(servedRow.querySelector(".row-qty"))).not.toBe(muted);
+    expect(servedRow.querySelector(".row-qty")).toBeNull();
     expect(color(servedRow.querySelector(".row-name"))).not.toBe(muted);
     expect(color(root(el).querySelector('[data-group="served"] .group-total'))).not.toBe(muted);
     for (const row of [...rows(el, "sent"), ...rows(el, "held")]) {
-      expect(color(row.querySelector(".row-qty"))).toBe(muted);
+      expect(row.querySelector(".row-qty")).toBeNull();
       expect(color(row.querySelector(".row-name"))).toBe(muted);
     }
     for (const group of ["sent", "held"])
@@ -183,7 +183,7 @@ describe("till-close-without-paying", () => {
     expect(struck(kept!)).toBeNull();
     expect(price(kept!)).toBe("€0.00");
     const [unpriced] = rows(el, "held");
-    expect(rowText(unpriced)).toBe("1 Flan");
+    expect(rowText(unpriced)).toBe("Flan");
     expect(root(el).querySelector("[data-cancel-slip]")).toBeNull();
   });
 
@@ -193,7 +193,7 @@ describe("till-close-without-paying", () => {
         served: { total: "7.00", dishes: [dish("Octopus", "7.00", { quantity: "0.350" })] },
       }),
     });
-    expect(text(rows(el, "served")[0]!.querySelector(".row-qty"))).toBe("0.35");
+    expect(text(rows(el, "served")[0]!.querySelector(".row-name"))).toBe("Octopus × 0.35");
   });
 
   it("leaves out a group with no dishes", async () => {
@@ -443,7 +443,7 @@ describe("till-close-without-paying", () => {
     it("tints the moved row and the new Unpaid line, and no row that stayed", async () => {
       const el = await mount({ view: moved, replaced: servedView(), changed: true });
 
-      expect(tinted(el)).toEqual(["1 Beer Was €2.50", "Unpaid €22.00"]);
+      expect(tinted(el)).toEqual(["Beer Was €2.50", "Unpaid €22.00"]);
       const background = (node: Element) => getComputedStyle(node).backgroundColor;
       const [beer, croquettes] = rows(el, "sent");
       expect(background(beer!)).not.toBe(background(croquettes!));
@@ -468,7 +468,7 @@ describe("till-close-without-paying", () => {
       });
       const el = await mount({ view: now, replaced: before });
 
-      expect(tinted(el)).toEqual(["1 Croquettes Was €9.50", "1 Beer Was €2.50"]);
+      expect(tinted(el)).toEqual(["Croquettes Was €9.50", "Beer Was €2.50"]);
     });
 
     it("tints the bottom line when the same figure becomes a refund", async () => {

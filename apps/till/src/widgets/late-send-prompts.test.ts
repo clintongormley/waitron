@@ -246,7 +246,7 @@ describe("withRest", () => {
   });
 });
 
-it("puts a repeated extra's count first and leaves a single extra bare", () => {
+it("puts a repeated extra's count after its name and leaves a single extra bare", () => {
   const dish = {
     ...steak,
     extras: [
@@ -255,5 +255,5 @@ it("puts a repeated extra's count first and leaves a single extra bare", () => {
     ],
   };
   const prompt = lateSendPrompt([dish], [lunch], "extras", vi.fn(), vi.fn());
-  expect(prompt.dishes[0]?.extras).toEqual(["2 × Cheese", "Bacon"]);
+  expect(prompt.dishes[0]?.extras).toEqual(["Cheese\u00a0×\u00a02", "Bacon"]);
 });
