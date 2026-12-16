@@ -139,9 +139,10 @@ export function keypadAmountEntryStyles(container: string) {
 }
 
 /** On a phone held sideways, for a screen whose `layout` holds its words and figures and then
- * `entry`, which holds an {@link amountEntry}'s field and keypad: the field sits in a 170 px column
- * left of the keypad, both at the top. Their side keeps room for the field and three 56 px keys and
- * the figures take the rest. Add it after the screen's own rules for the field and keypad. */
+ * `entry`, which holds an {@link amountEntry}'s field and keypad: the field sits in a column left of
+ * the keypad, 170 px wide unless the screen sets its own, both at the top. Their side keeps room for
+ * the field and three 56 px keys and the figures take the rest. Add it after the screen's own rules
+ * for the field and keypad. */
 export function sidewaysAmountEntryStyles(layout: string, entry: string) {
   const outer = unsafeCSS(layout);
   const inner = unsafeCSS(entry);
@@ -186,15 +187,16 @@ export function sidewaysAmountEntryStyles(layout: string, entry: string) {
   `;
 }
 
-/** A phone on its side too narrow for a screen's words beside both its amount and its keypad. */
+/** A phone on its side where a layout's `data-words-above` applies. */
 export const NARROW_LANDSCAPE_PHONE = `${LANDSCAPE_PHONE} and (max-width: 739.98px)`;
 
 /** For a screen that is a centred {@link amountEntry} and a few words. `layout` is the only child of
  * the screen's scrolling column and holds one element of words, then `entry`, which holds one element
- * of lines (the label, the field and what goes under it) and then the keypad. Upright they are one
- * column as wide as the keypad, the keypad at its foot. On a phone held sideways the words, the lines
- * and the keypad stand side by side; a `layout` with `data-words-above`, for words that need more
- * than a narrow column, puts them above the other two on a {@link NARROW_LANDSCAPE_PHONE}. Add it after the screen's own rules for that column. */
+ * of lines (the label, the field and what goes under it) and then the keypad. Upright, `entry` is a
+ * centred column as wide as the keypad, under the words, with the keypad at its foot. On a phone held
+ * sideways the words, the lines and the keypad stand side by side; a `layout` with
+ * `data-words-above`, for words that need more than a narrow column, puts them above the other two on
+ * a {@link NARROW_LANDSCAPE_PHONE}. Add it after the screen's own rules for that column. */
 export function centeredAmountColumnStyles(layout: string, entry: string) {
   const outer = unsafeCSS(layout);
   const inner = unsafeCSS(entry);

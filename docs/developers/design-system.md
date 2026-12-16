@@ -815,8 +815,8 @@ for setting a first PIN from an invitation. It chooses the prompt from the selec
 invitation status and uses the same email refusal in both flows.
 
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`PanelKeysFit`,
-`DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad, unless it is centred; pass
-`wideField` to keep it as wide as its form. The keypad's optional `locale` writes its decimal key in
+`DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
+`wideField` to keep it as wide as its form. A centred one is as wide as what holds it. The keypad's optional `locale` writes its decimal key in
 that language (default: the staff's); the keys' spoken names stay in the staff's language and are
 marked with it.
 

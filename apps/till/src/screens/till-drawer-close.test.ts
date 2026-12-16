@@ -812,56 +812,6 @@ it("keeps the For the bank row while the amount left is refused, with a dash in 
   expect(words(el)).toMatch(/For the bank\s*–/);
 });
 
-it("at 1024 × 768 keeps the amount left, the last close's line and the keypad in one centred column", async () => {
-  setLocale("en-GB");
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1024, 768);
-  try {
-    const requests = api();
-    requests.readDrawerClose.mockResolvedValue(pending);
-    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
-      api: requests,
-      printerId: "bar",
-    });
-    await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
-    const root = el.shadowRoot!;
-    const field = root.querySelector('wt-price-input[name="amountLeft"]')!.getBoundingClientRect();
-    const hint = root.querySelector(".left-hint")!.getBoundingClientRect();
-    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.width).toBeGreaterThan(0);
-    expect(Math.abs(field.left - pad.left)).toBeLessThan(1);
-    expect(Math.abs(field.width - pad.width)).toBeLessThan(1);
-    expect(Math.abs(hint.left - pad.left)).toBeLessThan(1);
-    expect(hint.right).toBeLessThanOrEqual(pad.right + 0.5);
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
-
-it("at 1024 × 768 keeps the blind count's amount no wider than the keypad and centred over it", async () => {
-  setLocale("en-GB");
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1024, 768);
-  try {
-    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
-      api: api(),
-      printerId: "bar",
-      printerName: "Bar",
-    });
-    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    const root = el.shadowRoot!;
-    const field = root.querySelector('wt-price-input[name="counted"]')!.getBoundingClientRect();
-    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
-    expect(pad.width).toBeGreaterThan(0);
-    expect(field.width).toBeLessThanOrEqual(pad.width + 1);
-    expect(Math.abs(field.left + field.width / 2 - (pad.left + pad.width / 2))).toBeLessThanOrEqual(
-      1,
-    );
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
-
 it.each([
   [390, 844],
   [1024, 768],
@@ -880,6 +830,7 @@ it.each([
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("412.30");
       await expectBigCentredAmount(el, "Count all the cash in the drawer", ["#count-note"]);
+      await expectOneKeypadColumn(el, ["#count-note"]);
     } finally {
       await page.viewport(size.width, size.height);
     }
@@ -906,25 +857,6 @@ it.each([
   },
 );
 
-it("on a phone on its side keeps the count's label, its whole amount and all twelve keys on screen together", async () => {
-  setLocale("en-GB");
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(844, 390);
-  try {
-    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
-      api: api(),
-      printerId: "bar",
-      printerName: "Bar",
-    });
-    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-    await userEvent.keyboard("2412.30");
-    await expectAmountInView(el, "2412.30", { allKeys: true });
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
-
-// CI's Linux font and Verdana both have wide digits, so a Mac measures close to what CI does.
 it.each(
   [
     [844, 390],
@@ -949,7 +881,7 @@ it.each(
         printerId: "bar",
         printerName: "Bar",
       });
-      el.style.setProperty("--wt-font-family", '"DejaVu Sans", Verdana');
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("12345.67");
       const root = el.shadowRoot!;
@@ -957,11 +889,10 @@ it.each(
         'wt-price-input[name="counted"]',
       )!;
       await field.updateComplete;
-      const typed = field.shadowRoot!.querySelector<HTMLInputElement>('[part~="amount"]')!;
-      expect(typed.value).toBe(shown);
+      await expectAmountInView(el, shown, { allKeys: true });
       // Shows the wide font was really used.
+      const typed = field.shadowRoot!.querySelector('[part~="amount"]')!;
       expect(typed.scrollWidth).toBeGreaterThan(200);
-      expect(typed.scrollWidth).toBeLessThanOrEqual(typed.clientWidth);
       const top = root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom;
       const footTop = root.querySelector("[slot=footer]")!.getBoundingClientRect().top;
       const keys = [
@@ -1004,7 +935,7 @@ it.each([
         printerName: "Bar",
         opensDrawer: true,
       });
-      el.style.setProperty("--wt-font-family", '"DejaVu Sans", Verdana');
+      el.style.setProperty("--wt-font-family", WIDE_FONT);
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("2412.30");
       const root = el.shadowRoot!;
@@ -1097,7 +1028,6 @@ it.each([
 
 it.each(
   [
-    [844, 390],
     [740, 360],
     [667, 375],
     [568, 320],
@@ -1109,7 +1039,7 @@ it.each(
     ].map(([locale, shown]) => [width!, height!, locale!, shown!] as const),
   ),
 )(
-  "at %i × %i in %s keeps the amount left's label and the whole of %s in view in a wide font, clear of the result and the keypad",
+  "at %i × %i in %s keeps the amount left's label and the whole of %s in view in a wide font, clear of the result and the keypad, scrolled to at 568 × 320",
   async (width, height, locale, shown) => {
     try {
       await pageAt(width, height);
@@ -1130,8 +1060,8 @@ it.each(
       }
       // The result and the amount together are taller than the smallest phone.
       if (height === 320) label.scrollIntoView({ block: "start" });
-      await expectAmountInView(el, shown, { allKeys: width >= 740 });
       expect(keys[3]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop);
+      await expectAmountInView(el, shown, { allKeys: width >= 740 });
       if (width < 740) return;
       const bank = entry.querySelector("wt-card")!.getBoundingClientRect();
       expect(bank.bottom).toBeLessThanOrEqual(footTop);

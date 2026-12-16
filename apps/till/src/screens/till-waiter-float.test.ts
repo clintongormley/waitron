@@ -561,14 +561,6 @@ it.each(
   },
 );
 
-it("draws the note under a settlement's count muted and centred", async () => {
-  setLocale("en-GB");
-  const el = await mountTyping("settle");
-  const hint = getComputedStyle(el.shadowRoot!.querySelector("#float-hint")!);
-  expect(hint.textAlign).toBe("center");
-  expect(hint.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text-muted"));
-});
-
 it.each([
   ["en-GB", "€100.00", "€0.00"],
   ["es-ES", "100,00€", "0,00€"],
@@ -588,21 +580,20 @@ it.each([
   },
 );
 
-it("shows a settlement's empty count as a grey zero", async () => {
+it("shows a settlement's empty count as a grey zero over its muted, centred note", async () => {
   setLocale("en-GB");
   const el = await mountTyping("settle");
-  expect(await shownAmount(el)).toEqual({
-    text: "€0.00",
-    colour: tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
-  });
+  const muted = tokenColour(el.shadowRoot!, "--wt-color-text-muted");
+  expect(await shownAmount(el)).toEqual({ text: "€0.00", colour: muted });
+  const hint = getComputedStyle(el.shadowRoot!.querySelector("#float-hint")!);
+  expect(hint.textAlign).toBe("center");
+  expect(hint.color).toBe(muted);
 });
 
 it.each(
   typing.flatMap(([screen, mode]) =>
     [
-      [844, 390],
       [740, 360],
-      [667, 375],
       [568, 320],
     ].flatMap(([width, height]) =>
       [

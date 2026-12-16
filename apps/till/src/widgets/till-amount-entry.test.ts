@@ -295,7 +295,7 @@ it("centres a centred field's error under its amount, and leaves any other field
   expect(plain!.before).toBeLessThan(1);
 });
 
-it("on a phone on its side sets any number of lines under a centred amount beside its keypad, without spreading them", async () => {
+it("on a phone on its side keeps two lines under a centred amount 8 px apart, beside its keypad", async () => {
   await pageAt(844, 390);
   try {
     const { el: host } = await mountWidget("div", {});

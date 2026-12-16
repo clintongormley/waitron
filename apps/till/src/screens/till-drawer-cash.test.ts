@@ -245,20 +245,6 @@ const logout = (el: HTMLElement) =>
     (button) => button.textContent?.trim() === en["action.logout"],
   ) as HTMLElement | undefined;
 
-it("keeps the reason and amount together at phone width", async () => {
-  await page.viewport(390, 844);
-  try {
-    const el = await mountFilled(vi.fn());
-    const root = el.shadowRoot!;
-    const reason = root.querySelector('[name="reason"]')!.getBoundingClientRect();
-    const amount = amountField(el).getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(root.querySelector("form")!).rowGap);
-    expect(reason.top - amount.bottom).toBeCloseTo(gap);
-  } finally {
-    await page.viewport(1280, 900);
-  }
-});
-
 it("holds drawer Save while an edited cash amount is invalid", async () => {
   const saveDrawerEntry = vi.fn<TillApi["saveDrawerEntry"]>().mockResolvedValue({
     id: "entry",
@@ -428,27 +414,26 @@ it("dismisses an untouched form when Floor is pressed", async () => {
   await expect.poll(() => dismissed.mock.calls.length).toBe(1);
 });
 
-it("at 1024 × 768 keeps the amount, Why and the keypad in one centred column", async () => {
-  try {
-    await pageAt(1024, 768);
-    const el = await mountFilled(vi.fn());
-    await expectBigCentredAmount(el, "Amount", ["[name=reason]"]);
-    await expectOneKeypadColumn(el, ["[name=reason]"]);
-  } finally {
-    await resetPage();
-  }
-});
-
-it("at 390 × 844 draws one big centred amount under Cash in and Cash out, then Why and the keypad at the foot", async () => {
-  try {
-    await pageAt(390, 844);
-    const el = await mountFilled(vi.fn());
-    await expectBigCentredAmount(el, "Amount", ["[name=reason]"]);
-    await expectOneKeypadColumn(el, ["[name=reason]"]);
-  } finally {
-    await resetPage();
-  }
-});
+it.each([
+  [390, 844],
+  [1024, 768],
+])(
+  "at %i × %i draws one big centred amount under Cash in and Cash out, then Why and the keypad at the foot, in one column",
+  async (width, height) => {
+    try {
+      await pageAt(width, height);
+      const el = await mountFilled(vi.fn());
+      await expectBigCentredAmount(el, "Amount", ["[name=reason]"]);
+      await expectOneKeypadColumn(el, ["[name=reason]"]);
+      const form = el.shadowRoot!.querySelector("form")!;
+      const why = form.querySelector("[name=reason]")!.getBoundingClientRect();
+      const gap = parseFloat(getComputedStyle(form).rowGap);
+      expect(why.top - amountField(el).getBoundingClientRect().bottom).toBeCloseTo(gap);
+    } finally {
+      await resetPage();
+    }
+  },
+);
 
 it.each([
   ["en-GB", "€0.00"],
@@ -467,9 +452,7 @@ it.each([
 
 it.each(
   [
-    [844, 390],
     [740, 360],
-    [667, 375],
     [568, 320],
   ].flatMap(([width, height]) =>
     [

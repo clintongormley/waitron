@@ -25,6 +25,22 @@ export async function amountScreen(el: HTMLElement) {
   };
 }
 
+/** The amount as drawn: its digits and the sign before or after them. */
+function drawnFigure(typed: HTMLInputElement) {
+  const sign = typed.closest(".amount-box")!.querySelector('[part="currency"]')!;
+  const box = typed.getBoundingClientRect();
+  const { paddingLeft, paddingRight } = getComputedStyle(typed);
+  const digits = {
+    left: box.left + parseFloat(paddingLeft),
+    right: box.right - parseFloat(paddingRight),
+  };
+  const boxes = [digits, sign.getBoundingClientRect()];
+  return {
+    left: Math.min(...boxes.map((box) => box.left)),
+    right: Math.max(...boxes.map((box) => box.right)),
+  };
+}
+
 /** The label, one big amount centred under it, then `under` in order, then the keypad at the foot. */
 export async function expectBigCentredAmount(el: HTMLElement, label: string, under: string[]) {
   const screen = await amountScreen(el);
@@ -36,9 +52,12 @@ export async function expectBigCentredAmount(el: HTMLElement, label: string, und
   const pad = screen.pad.getBoundingClientRect();
   expect(screen.words.getBoundingClientRect().bottom).toBeLessThanOrEqual(labelBox.top + 0.5);
   expect(labelBox.bottom).toBeLessThanOrEqual(fieldBox.top + 0.5);
-  expect(
-    Math.abs(labelBox.left + labelBox.width / 2 - (fieldBox.left + fieldBox.width / 2)),
-  ).toBeLessThanOrEqual(1);
+  const centre = fieldBox.left + fieldBox.width / 2;
+  expect(Math.abs(labelBox.left + labelBox.width / 2 - centre)).toBeLessThanOrEqual(1);
+  expect(screen.typed.scrollWidth).toBeLessThanOrEqual(screen.typed.clientWidth);
+  const figure = drawnFigure(screen.typed);
+  expect(figure.right - figure.left).toBeLessThan(fieldBox.width - 50);
+  expect(Math.abs((figure.left + figure.right) / 2 - centre)).toBeLessThanOrEqual(1);
   let above = fieldBox;
   for (const selector of under) {
     const box = screen.entry.querySelector(selector)!.getBoundingClientRect();
@@ -50,7 +69,7 @@ export async function expectBigCentredAmount(el: HTMLElement, label: string, und
 }
 
 /** On a phone on its side, the label and the whole of `shown` are on screen, clear of the words and
- * of the keypad, and with `allKeys` so are all twelve keys. */
+ * of the keypad. All twelve keys are too, or without `allKeys` the last one scrolls into view. */
 export async function expectAmountInView(
   el: HTMLElement,
   shown: string,
@@ -71,9 +90,15 @@ export async function expectAmountInView(
     "the words are clear of the amount",
   ).toBe(true);
   expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
-  expect(figure.right).toBeLessThanOrEqual(pad.getBoundingClientRect().left);
+  expect(drawnFigure(typed).right).toBeLessThanOrEqual(pad.getBoundingClientRect().left);
   expect(keys).toHaveLength(12);
-  if (!allKeys) return;
+  if (!allKeys) {
+    keys[11]!.scrollIntoView({ block: "end" });
+    const last = keys[11]!.getBoundingClientRect();
+    expect(last.top).toBeGreaterThanOrEqual(top - 0.5);
+    expect(last.bottom).toBeLessThanOrEqual(footTop + 0.5);
+    return;
+  }
   const boxes = keys.map((key) => key.getBoundingClientRect());
   expect(Math.min(...boxes.map((box) => box.top))).toBeGreaterThanOrEqual(top - 0.5);
   expect(Math.max(...boxes.map((box) => box.bottom))).toBeLessThanOrEqual(footTop + 0.5);
@@ -85,8 +110,13 @@ export function expectNoBrokenTileWords(el: HTMLElement) {
   expect(tiles.length).toBeGreaterThan(0);
   for (const tile of tiles) {
     const label = tile.shadowRoot!.querySelector('[part="label"]')!;
-    const words = label.textContent!.trim().split(/[ \n]+/);
-    expect(drawnLines(label).length, words.join(" ")).toBeLessThanOrEqual(words.length);
+    const words = label
+      .textContent!.trim()
+      .split(/[ \n]+/)
+      .map((word) => word.replace(/\s/g, ""));
+    const lines = drawnLines(label);
+    const broken = words.filter((word) => !lines.some((line) => line.includes(word)));
+    expect(broken, lines.join(" / ")).toEqual([]);
   }
 }
 
