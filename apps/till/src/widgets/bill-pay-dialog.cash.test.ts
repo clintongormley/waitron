@@ -9,6 +9,7 @@ import {
   onTestFinished,
 } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { cardPaymentOf } from "../../test/bill-pay-app.js";
 import { LitElement, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import {
@@ -2055,11 +2056,12 @@ it.each([
   [360, 640],
   [844, 390],
   [1024, 768],
+  [1280, 800],
 ])("keeps the number keys still after a late decline at %i by %i", async (width, height) => {
   await page.viewport(width, height);
   onTestFinished(() => page.viewport(414, 896));
   const el = await mount({
-    handheld: true,
+    handheld: width !== 1280,
     takesReaderCard: true,
     takesCash: true,
     cardReader: "stripe_terminal",
@@ -2068,7 +2070,7 @@ it.each([
   el.taken = first;
   el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
   await el.updateComplete;
-  find(el, "[data-pay-next]")!.click();
+  if (el.handheld) find(el, "[data-pay-next]")!.click();
   await el.updateComplete;
   await openAmount(el);
   find(el, "till-numeric-pad")!.focus();
@@ -2082,19 +2084,30 @@ it.each([
   expect(find(el, "[data-pay-uncertain]")).not.toBeNull();
   await new Promise(requestAnimationFrame);
   const before = top();
-  el.taken = null;
-  el.notice = {
-    message: t("bill_pay.late_not_charged").replace("{amount}", money("20.00")),
-    tone: "error",
-  };
-  el.cardEnded(first, false);
-  el.balance = { ...el.balance!, reserved: "0.00", outstanding: "80.52" };
+  const message = t("bill_pay.late_not_charged").replace("{amount}", money("20.00"));
+  if (el.handheld) {
+    el.taken = null;
+    el.notice = { message, tone: "error", lateDecline: true };
+    el.cardEnded(first, false);
+  }
+  const declined = cardPaymentOf({
+    id: "p1",
+    state: "declined",
+    applied: "20.00",
+    receivedAt: null,
+  });
+  el.balance = { ...el.balance!, reserved: "0.00", outstanding: "80.52", payments: [declined] };
   await el.updateComplete;
   expect(find(el, "[data-pay-uncertain]")).toBeNull();
   await new Promise(requestAnimationFrame);
   expect(top()).toBe(before);
   expect(find(el, "till-numeric-pad")!.matches(":focus-within")).toBe(true);
   expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "12");
+  expect(find(el, ".amount-pay-figures .form-message")?.textContent?.trim()).toBe(message);
+  await userEvent.keyboard("3");
+  await new Promise(requestAnimationFrame);
+  expect(top()).toBe(before);
+  expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "123");
 });
 
 it("checks a blank contribution on Pay before advancing and clears that check on Back", async () => {
@@ -2106,7 +2119,7 @@ it("checks a blank contribution on Pay before advancing and clears that check on
   await el.updateComplete;
   expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty(
     "error",
-    t("bill_pay.amount_invalid"),
+    "An amount is required.",
   );
   expect(pay).toHaveProperty("disabled", true);
   find(el, "[data-amount-pay] wt-top-bar")!.dispatchEvent(

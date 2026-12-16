@@ -315,7 +315,13 @@ export class TillWaiterFloat extends LitElement {
   #amountError() {
     return this.#feedback.error(
       this.#entered() === null
-        ? t(this.stage === "withdraw" ? "drawer_entry.amount_error" : "drawer_close.amount")
+        ? t(
+            !this.input.trim()
+              ? "amount.required"
+              : this.stage === "withdraw"
+                ? "drawer_entry.amount_error"
+                : "drawer_close.amount",
+          )
         : "",
     );
   }

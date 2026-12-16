@@ -35,7 +35,7 @@ export function payFieldErrors(method: Method, form: PayFieldValues): Map<Field,
   };
   if (form.way === "items" && form.picked === 0) errors.set("lines", t("bill_pay.items_required"));
   if (form.way === "contribution" && !positive(form.amount))
-    errors.set("amount", t("bill_pay.amount_invalid"));
+    errors.set("amount", t(form.amount.trim() ? "bill_pay.amount_invalid" : "amount.required"));
   if (form.way === "share" && !PEOPLE.test(form.people.trim()))
     errors.set("people", t("bill_pay.people_invalid"));
   if (method === "cash") {

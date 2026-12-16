@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   WIDE_FONT,
@@ -253,7 +253,12 @@ it("holds drawer Save while an edited cash amount is invalid", async () => {
     id: "entry",
     printerId: "bar",
   });
+  await pageAt(360, 640);
+  onTestFinished(resetPage);
   const el = await mountFilled(saveDrawerEntry);
+  const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+  const key = pad.shadowRoot!.querySelector('[data-key="1"]')!;
+  const before = key.getBoundingClientRect().top;
   const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
     'wt-price-input[name="amount"]',
   );
@@ -262,8 +267,10 @@ it("holds drawer Save while an edited cash amount is invalid", async () => {
   await userEvent.fill(native, "12.501");
   await userEvent.click(action(el, "save"));
   expect(field!.error).toBe(en["drawer_entry.amount_error"]);
+  expect(key.getBoundingClientRect().top).toBe(before);
   expect(action(el, "save").disabled).toBe(true);
   await userEvent.fill(native, "12.50");
+  expect(key.getBoundingClientRect().top).toBe(before);
   expect(action(el, "save").disabled).toBe(false);
 });
 
@@ -606,6 +613,9 @@ it("checks direction on Save after entering an amount", async () => {
   expect(el.shadowRoot!.querySelector(".movement")!.getAttribute("aria-invalid")).toBe("true");
   expect(action(el, "save").disabled).toBe(true);
   expect(saveDrawerEntry).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector(".movement .error")?.textContent).toBe(
+    en["drawer_entry.direction_error"],
+  );
   await choose(el, 0);
   expect(action(el, "save").disabled).toBe(false);
 });

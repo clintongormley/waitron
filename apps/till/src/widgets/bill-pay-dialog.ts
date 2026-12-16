@@ -1556,8 +1556,9 @@ export class TillBillPayDialog extends LitElement {
     return amountPay(this, this.#feedback, {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
-      notices: this.#notices(this.#held()),
-      feedback: this.#footLine(this.#messages.bottom() || this.#late),
+      decline: this.notice?.lateDecline ? this.notice.message : this.#late,
+      notices: this.#notices(this.#held(), !this.notice?.lateDecline),
+      feedback: this.#footLine(this.#messages.bottom()),
       back: () => this.#backFromChild("amount"),
       type: (value) => {
         this.typedAmountValue = value;

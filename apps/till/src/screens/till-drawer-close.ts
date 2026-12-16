@@ -380,7 +380,7 @@ export class TillDrawerClose extends LitElement {
 
   #amountError(): string {
     const amount = cashAmount(this.input);
-    if (amount === null) return t("drawer_close.amount");
+    if (amount === null) return t(this.input.trim() ? "drawer_close.amount" : "amount.required");
     return this.snapshot?.state === "counted" &&
       !this.recounting &&
       compareDecimal(amount, decimal(this.snapshot.available)) > 0

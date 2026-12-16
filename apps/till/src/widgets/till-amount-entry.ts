@@ -119,6 +119,7 @@ export const centeredAmountEntryStyles = css`
   }
 
   wt-price-input[data-centered-amount]::part(error) {
+    text-wrap: balance;
     text-align: center;
   }
 `;

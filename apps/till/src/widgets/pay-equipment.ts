@@ -39,6 +39,7 @@ export interface PayEquipmentPick {
 
 /** What a sticker's tap or scan did, shown inside an open pay sheet. */
 export interface PayNotice {
+  lateDecline?: true;
   message: string;
   tone: "info" | "error";
   /** The refusal sends staff to the equipment list. */

@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
+  fieldFeedbackStyles,
   formMessage,
   formMessageStyles,
   saveActionState,
@@ -43,6 +44,7 @@ export class TillDrawerCash extends LitElement {
     centeredAmountEntryStyles,
     baseStyles,
     formMessageStyles,
+    fieldFeedbackStyles,
     css`
       form {
         display: flex;
@@ -66,6 +68,11 @@ export class TillDrawerCash extends LitElement {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--wt-space-2);
+      }
+
+      .movement .error {
+        grid-column: 1 / -1;
+        margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
       }
 
       wt-choice-tile {
@@ -114,7 +121,7 @@ export class TillDrawerCash extends LitElement {
           align-items: center;
         }
 
-        .words p {
+        .words > p {
           flex: 1;
         }
       }
@@ -213,8 +220,12 @@ export class TillDrawerCash extends LitElement {
         : null;
     const reason = this.draft.reason.trim();
     const errors = {
-      amount: amount === null ? t("drawer_entry.amount_error") : "",
-      reason: !reason || reason.length > 500 ? t("drawer_entry.reason_error") : "",
+      amount: amount === null ? t(entered ? "drawer_entry.amount_error" : "amount.required") : "",
+      reason: !reason
+        ? t("drawer_entry.reason_required")
+        : reason.length > 500
+          ? t("drawer_entry.reason_error")
+          : "",
     };
     return { amount, reason, errors };
   }
@@ -288,6 +299,7 @@ export class TillDrawerCash extends LitElement {
       placeholder: "0.00",
       required: true,
       error: errors.amount,
+      reserveError: t("drawer_entry.amount_error"),
       compact: true,
       centered: true,
       disabled: this.busy,
@@ -350,8 +362,8 @@ export class TillDrawerCash extends LitElement {
                     .disabled=${this.busy}
                     @click=${() => this.#change("kind", "cash_out")}
                   ></wt-choice-tile>
+                  ${missingKind ? html`<p class="error" id="direction-error">${t("drawer_entry.direction_error")}</p>` : nothing}
                 </div>
-                ${missingKind ? html`<div id="direction-error">${formMessage(t("drawer_entry.direction_error"))}</div>` : nothing}
                 ${this.opensDrawer ? nothing : html`<p>${t("drawer_close.use_key")}</p>`}
               </div>
               <div class="amount-entry">

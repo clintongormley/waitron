@@ -1,6 +1,6 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
-import { submitOnEnter } from "@waitron/ui";
+import { formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -18,6 +18,7 @@ import {
 } from "./till-amount-entry.js";
 
 export const amountPayStyles = css`
+  ${formMessageStyles}
   ${centeredAmountEntryStyles}
   ${typedAmountEntryStyles}
   ${keypadAmountEntryStyles(".amount-pay")}
@@ -38,6 +39,7 @@ export const amountPayStyles = css`
   }
   ${centeredAmountColumnStyles(".amount-pay-layout", ".amount-pay-entry")}
   .amount-pay-figures {
+    --wt-form-message-margin: 0;
     overflow-anchor: none;
     display: grid;
     align-content: start;
@@ -94,6 +96,7 @@ export const amountPayStyles = css`
 `;
 
 interface AmountPaySource extends OwnReceiptView {
+  taken: { pending?: string } | null;
   shadowRoot: ShadowRoot | null;
   balance: BillBalance | null;
   billName: string;
@@ -104,6 +107,7 @@ interface AmountPaySource extends OwnReceiptView {
 interface AmountPay {
   value: string;
   ownReceipt: boolean | null;
+  decline: string;
   notices: TemplateResult;
   feedback: TemplateResult;
   back: () => void;
@@ -120,9 +124,11 @@ export function amountPay(
   // On a short phone the figures and keys may already fill the panel. Keep the
   // figures' space for this step if an earlier card's warning disappears.
   const figures = source.shadowRoot?.querySelector<HTMLElement>(".amount-pay-figures");
-  const reserved = figures?.querySelector("[data-pay-uncertain]")
-    ? figures.offsetHeight + "px"
-    : figures?.style.minBlockSize;
+  const reserved =
+    (source.taken?.pending === undefined || screen.decline) &&
+    figures?.querySelector("[data-pay-uncertain]")
+      ? figures.offsetHeight + "px"
+      : figures?.style.minBlockSize;
   const money = (amount: string) => formatMoney(amount, currentLocale());
   const amount = typedMoney(screen.value);
   const outstanding = source.balance?.outstanding;
@@ -136,7 +142,9 @@ export function amountPay(
     outstanding !== undefined &&
     compareDecimal(decimal(outstanding), decimal("0")) > 0;
   const error = feedback.error(
-    amount !== null && compareDecimal(amount, decimal("0")) > 0 ? "" : t("bill_pay.amount_invalid"),
+    amount !== null && compareDecimal(amount, decimal("0")) > 0
+      ? ""
+      : t(screen.value.trim() ? "bill_pay.amount_invalid" : "amount.required"),
   );
   const disabled = source.busy || source.confirmationLocked;
   const blocked =
@@ -193,7 +201,7 @@ export function amountPay(
             class="amount-pay-figures"
             style=${reserved ? `min-block-size:${reserved}` : nothing}
           >
-            ${screen.notices} ${entry.label} ${entry.field}
+            ${screen.notices} ${formMessage(screen.decline)} ${entry.label} ${entry.field}
             <div class="amount-pay-remainder" data-amount-remainder>
               <span>${t("bill_pay.amount_remainder")}</span>
               <strong
