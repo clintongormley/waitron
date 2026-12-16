@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -24,6 +23,7 @@ const PROFILE: OwnProfile = {
   email: "alex@example.com",
   pendingEmail: "next@example.com",
   locale: "es-ES",
+  hasPin: true,
   hasPassword: true,
   hasTotp: false,
   hasGoogle: false,
@@ -144,7 +144,7 @@ async function openMode(mode: Mode, overrides = {}) {
   else q(mounted.el, `[data-test=${opener}]`)!.click();
   await settle(mounted.el);
   const modal = mode === "remove" ? "wt-delete-dialog" : "wt-modal";
-  expect(mounted.el.shadowRoot!.querySelector(modal)!.open).toBe(true);
+  expect(mounted.el.shadowRoot!.querySelector(modal)!.open).toBe(mode !== "details");
   return mounted;
 }
 
@@ -208,7 +208,7 @@ it.each(["details", "password", "pin", "email", ...SECURED_MODES] as Mode[])(
     await settle(el);
     expect(sent(api)).toEqual([]);
     expect(errors(el)).toEqual([]);
-    expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open).toBe(true);
+    expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open).toBe(mode !== "details");
   },
 );
 
@@ -229,15 +229,6 @@ it.each([
   },
 );
 
-it("choosing another language wakes Save, and choosing the stored one again quiets it", async () => {
-  const { el } = await openMode("details");
-  const locale = q(el, "wt-combobox[name=locale]")!;
-  await chooseOption(locale, "en-GB");
-  expect(await state(el)).toEqual(ready);
-  await chooseOption(locale, "es-ES");
-  expect(await state(el)).toEqual(quiet);
-});
-
 it("an edited detail is ready and sends the stored fields beside it", async () => {
   const { el, api } = await openMode("details");
   await type(el, "telephone", "+34 600 000 001");
@@ -250,7 +241,6 @@ it("an edited detail is ready and sends the stored fields beside it", async () =
     lastNames: "Rivera",
     telephone: "+34 600 000 001",
     email: "alex@example.com",
-    locale: "es-ES",
   });
 });
 
@@ -335,7 +325,7 @@ it("after a save the person kept editing through, Save is quiet once the sent va
   );
   finish();
   await settle(el);
-  expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open).toBe(true);
+  expect(q(el, "[name=lastNames]")).not.toBeNull();
   expect(await state(el)).toEqual(ready);
   await type(el, "lastNames", "Rivera");
   expect(await state(el)).toEqual(quiet);

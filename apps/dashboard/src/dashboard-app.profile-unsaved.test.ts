@@ -4,7 +4,7 @@ import { leaveCoordinatorFor, type WtInput } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import type { OwnProfile } from "./api/account-api.js";
 import { DashboardApp } from "./dashboard-app.js";
-import { setLocale } from "./i18n/t.js";
+import { setLocale, t } from "./i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 
 const profile: OwnProfile = {
@@ -15,6 +15,7 @@ const profile: OwnProfile = {
   email: "ada@example.com",
   pendingEmail: null,
   locale: "en-GB",
+  hasPin: true,
   hasPassword: true,
   hasTotp: false,
   hasGoogle: false,
@@ -112,29 +113,86 @@ async function choose({ question }: Mounted, decision: "keep" | "discard") {
   question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
   await expect.poll(() => question.open).toBe(false);
 }
-function close(mounted: Mounted, route: "footer" | "escape") {
-  if (route === "footer")
-    mounted.app.shadowRoot!.querySelector<HTMLElement>("[data-test=close-profile]")!.click();
+function close(mounted: Mounted, route: "navigation" | "escape") {
+  if (route === "navigation") void mounted.outer.requestClose("navigation");
   else
     mounted.outer
       .shadowRoot!.querySelector("dialog")!
       .dispatchEvent(new Event("cancel", { cancelable: true }));
 }
 
+it("edits details in the one Account settings window", async () => {
+  const m = await mount();
+  const { app, screen, outer, inner } = m;
+  const root = screen.shadowRoot!;
+  expect(root.activeElement).toBe(root.querySelector("[name=firstNames]"));
+  expect(
+    app.shadowRoot!.querySelector("[data-test=close-profile], [data-test=edit-profile-details]"),
+  ).toBeNull();
+  expect(inner.open).toBe(false);
+  const dialog = outer.shadowRoot!.querySelector("dialog")!;
+  expect(dialog.getBoundingClientRect().top).toBe(40);
+  expect(dialog.computedStyleMap().get("height")?.toString()).toBe("fit-content");
+  expect(outer.heading).toBe(t("action.account_settings"));
+  change(m, "123456");
+  const cancel = outer.querySelector<HTMLElement>("[data-test=cancel]")!;
+  expect(cancel?.closest("wt-form-actions")?.assignedSlot?.name).toBe("footer");
+  cancel.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(telephone(m)).toBe("123456");
+  cancel.click();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect
+    .poll(() => app.shadowRoot!.activeElement?.getAttribute("data-test"))
+    .toBe("edit-profile-details");
+  expect(root.querySelector("[name=telephone]")).toBeNull();
+});
+
+it("saves the edited phone number once on Enter in Account settings", async () => {
+  const saveProfile = vi.fn().mockResolvedValue({ emailVerificationSent: false });
+  const m = await mount({ saveProfile });
+  change(m, "123456");
+  await m.screen.updateComplete;
+  m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(saveProfile).toHaveBeenCalledTimes(1);
+  expect(saveProfile).toHaveBeenCalledWith(expect.objectContaining({ telephone: "123456" }));
+});
+
 it("validates the profile telephone in the session's venue country", async () => {
   const saveProfile = vi.fn();
   const m = await mount({ saveProfile }, "ES");
   change(m, "512 345 678");
   await m.screen.updateComplete;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect
     .poll(() => m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.error)
     .not.toBe("");
   expect(saveProfile).not.toHaveBeenCalled();
 });
 
-// Removing either outer dismissal gate loses the child value before a decision.
-for (const route of ["footer", "escape"] as const) {
+it("keeps edits on the details tab until the person discards them to open Sign-in", async () => {
+  const m = await mount();
+  change(m, "123456");
+  const tabs = m.screen.shadowRoot!.querySelector("wt-tabs")!;
+  const signIn = tabs.shadowRoot!.querySelector<HTMLElement>("[data-key=security]")!;
+  signIn.click();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(tabs.value).toBe("details");
+  expect(telephone(m)).toBe("123456");
+  signIn.click();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect.poll(() => tabs.value).toBe("security");
+  expect(m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
+  expect(m.app.shadowRoot!.querySelector("[data-test=close-profile]")).not.toBeNull();
+});
+
+for (const route of ["navigation", "escape"] as const) {
   it(`outer ${route} retains edited child values on Keep and closes only after Discard`, async () => {
     const m = await mount();
     change(m, "+34 600 000 001");
@@ -143,7 +201,7 @@ for (const route of ["footer", "escape"] as const) {
     close(m, route);
     await expect.poll(() => m.question.open).toBe(true);
     expect(m.outer.shadowRoot!.querySelector("dialog")!.open).toBe(true);
-    expect(m.inner.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+    expect(m.inner.open).toBe(false);
     expect(location.pathname).toBe("/profile");
     close(m, route);
     await choose(m, "keep");
@@ -179,7 +237,7 @@ it("outer close directly leaves clean and reverted child forms", async () => {
   expect(unload()).toBe(true);
   change(m, "");
   expect(unload()).toBe(false);
-  close(m, "footer");
+  close(m, "navigation");
   await expect.poll(() => m.screen.isConnected).toBe(false);
   expect(m.question.open).toBe(false);
   expect(location.pathname).toBe("/my-schedule");
@@ -194,11 +252,11 @@ it("outer close never interrupts a child's in-flight save, and a refusal remains
   });
   change(m, "123456");
   await m.screen.updateComplete;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect
     .poll(() => m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.disabled)
     .toBe(true);
-  close(m, "footer");
+  close(m, "navigation");
   close(m, "escape");
   await m.app.updateComplete;
   expect(m.screen.isConnected).toBe(true);
@@ -206,15 +264,16 @@ it("outer close never interrupts a child's in-flight save, and a refusal remains
   expect(m.question.open).toBe(false);
   expect(location.pathname).toBe("/profile");
   refuse({ code: "connection.failed" });
+  await expect.poll(() => m.outer.querySelector("wt-form-actions")?.error).toBeTruthy();
   await expect
     .poll(() => m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.disabled)
     .toBe(false);
-  close(m, "footer");
+  close(m, "navigation");
   await expect.poll(() => m.question.open).toBe(true);
   await choose(m, "keep");
   expect(telephone(m)).toBe("123456");
 });
-it("native child Escape preserves its editor and outer profile after Keep", async () => {
+it("native Escape preserves its editor and outer profile after Keep", async () => {
   const m = await mount();
   change(m, "123456");
   await m.screen.updateComplete;
@@ -224,7 +283,7 @@ it("native child Escape preserves its editor and outer profile after Keep", asyn
   await choose(m, "keep");
   expect(telephone(m)).toBe("123456");
   expect(m.outer.open).toBe(true);
-  expect(m.inner.open).toBe(true);
+  expect(m.inner.open).toBe(false);
   expect(m.screen.shadowRoot!.activeElement).toBe(
     m.screen.shadowRoot!.querySelector("wt-input[name=telephone]"),
   );
@@ -233,7 +292,7 @@ it("disconnect cancels a pending outer answer and clears sensitive child input",
   const m = await mount();
   change(m, "123456");
   await m.screen.updateComplete;
-  close(m, "footer");
+  close(m, "navigation");
   await expect.poll(() => m.question.open).toBe(true);
   await m.question.updateComplete;
   const oldDiscard = m.question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
@@ -260,18 +319,17 @@ it("a successful child write commits before a refused refresh, then outer close 
   });
   change(m, "123456");
   await m.screen.updateComplete;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
-  await expect.poll(() => m.inner.open).toBe(false);
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   expect(received).toEqual({
     displayName: "Ada",
     firstNames: "Ada",
     lastNames: "Lovelace",
     telephone: "123456",
     email: "ada@example.com",
-    locale: "en-GB",
   });
   expect(unload()).toBe(false);
-  close(m, "footer");
+  close(m, "navigation");
   await expect.poll(() => m.screen.isConnected).toBe(false);
   expect(m.question.open).toBe(false);
 });
@@ -290,7 +348,7 @@ it("closing a clean profile leaves an unrelated page draft protected", async () 
   });
   value = "page draft";
   scope.changed();
-  close(m, "footer");
+  close(m, "navigation");
   await expect.poll(() => m.screen.isConnected).toBe(false);
   expect(m.question.open).toBe(false);
   expect(value).toBe("page draft");
@@ -300,8 +358,8 @@ it("closing a clean profile leaves an unrelated page draft protected", async () 
 });
 it("forced expiry bypasses a pending outer close and clears credential input", async () => {
   const m = await mount();
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
-  await expect.poll(() => m.inner.open).toBe(false);
+  m.outer.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=change-password]")!.click();
   await m.screen.updateComplete;
   await m.inner.updateComplete;
@@ -309,7 +367,7 @@ it("forced expiry bypasses a pending outer close and clears credential input", a
     .shadowRoot!.querySelector("wt-input[name=password]")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "sensitive proof" } }));
   await m.screen.updateComplete;
-  close(m, "footer");
+  close(m, "navigation");
   await expect.poll(() => m.question.open).toBe(true);
   await m.question.updateComplete;
   const oldDiscard = m.question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
@@ -336,12 +394,12 @@ it("a save invalidates an older outer Discard without closing the saved profile"
   });
   change(m, "123456");
   await m.screen.updateComplete;
-  close(m, "footer");
+  close(m, "navigation");
   await expect.poll(() => m.question.open).toBe(true);
   await m.question.updateComplete;
   const oldDiscard = m.question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
-  await expect.poll(() => m.inner.open).toBe(false);
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   await expect.poll(() => m.question.open).toBe(false);
   oldDiscard.click();
   await m.app.updateComplete;
@@ -351,7 +409,6 @@ it("a save invalidates an older outer Discard without closing the saved profile"
     lastNames: "Lovelace",
     telephone: "123456",
     email: "ada@example.com",
-    locale: "en-GB",
   });
   expect(m.outer.open).toBe(true);
   expect(m.screen.isConnected).toBe(true);

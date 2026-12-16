@@ -853,7 +853,7 @@ trusts the box keep native details.
 What each element sends, and what its code does not show at a glance:
 
 - `wt-button`: `aria-label`, `aria-description`, `aria-haspopup`, `aria-expanded` and `aria-invalid`
-  are forwarded to the inner `<button>`. Native `click`.
+  are forwarded to the inner `<button>`. With `href`, the inner link receives `aria-label` and `aria-current`. Native `click`.
 - `wt-icon-button`: `.pressed` is a property only: omit it for an action, set `false` or `true` for a
   toggle; the consumer sets it.
 - `wt-card`: `cardFrameStyles` and `cardRaisedStyles` export its frame for a component drawn as a
@@ -2659,9 +2659,11 @@ stack and the update bar to the editor's `notices` slot while it is open.
 Signed out, `wt-theme-chooser` and then `wt-language-chooser` sit at the trailing edge; signed in,
 Theme and Language are in the account menu. The dashboard and the till share
 `themeChoices` in `packages/ui/src/theme-choices.ts`: a `wt-segmented-control` with
-`manual-activation`; its `onPick` gets the choice and the bar, and the owner closes its menu. Its
-`layout` uses `wt-language-chooser`'s layout names: `group` draws the label and the bar from
-`choiceGroupStyles`, which the host adopts; `segmented` is a `wt-menu-row`. With `reselect`, a pick
+`manual-activation`; its `onPick` gets the choice and the bar, and the owner closes its menu. Use
+`layout: "group"` for a label beside the bar or `"buttons"` for a label above three separate
+buttons in the dashboard account menu. Both use `choiceGroupStyles` on the host. The buttons use
+the optional `icon` on each `wt-segmented-control` option, drawn before the text.
+The `"segmented"` layout uses a `wt-menu-row`. With `reselect`, a pick
 of the checked choice reaches `onPick` too.
 
 The "add no height to the banner" cases in `apps/dashboard/src/dashboard-app.help.test.ts` check
@@ -2790,8 +2792,10 @@ one field, and never give a card a single action when each row inside it does so
 Every one of these actions opens a `wt-modal`, not an inline mode-swap that replaces the page.
 
 **A screen that isn't itself a navigable destination is the whole page in a modal**
-(`dashboard-profile-screen`, opened through `profileOpen` in `dashboard-app.ts`). Its own per-field
-edits open their own modal inside the outer one. Two traps:
+(`dashboard-profile-screen`, opened through `profileOpen` in `dashboard-app.ts`). In Account settings,
+**Edit** replaces the rows in **Your details** with the form. Changing tabs with unsaved edits
+asks whether to discard them. Smaller forms such as **Change PIN** open in a second modal.
+Two traps:
 
 - **`wt-close` is `composed: true` and bubbles**, so when two modals nest, each listener needs an
   `event.target === event.currentTarget` guard, or dismissing the inner modal also closes the outer.

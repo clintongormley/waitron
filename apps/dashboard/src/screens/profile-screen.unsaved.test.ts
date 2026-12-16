@@ -15,6 +15,7 @@ const profile: OwnProfile = {
   email: "ada@example.com",
   pendingEmail: "new@example.com",
   locale: "en-GB",
+  hasPin: true,
   hasPassword: true,
   hasTotp: true,
   hasGoogle: true,
@@ -167,7 +168,7 @@ it("details compare normalized names and telephone, with clean and reverted dism
   change(screen, "telephone", "");
   expect(unload()).toBe(false);
   await click(screen, "cancel");
-  await expect.poll(() => screen.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
+  await expect.poll(() => screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
 it("a refused credential write retains its values and blocks dismissal during the write", async () => {
@@ -237,7 +238,6 @@ it("commits a submitted profile before refresh refuses, without losing newer del
     lastNames: "Lovelace",
     telephone: null,
     email: "ada@example.com",
-    locale: "en-GB",
   });
   expect(value(mounted.screen, "displayName")).toBe("Ada C");
   change(mounted.screen, "displayName", "Ada B");

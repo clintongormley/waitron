@@ -19,6 +19,25 @@ export const choiceGroupStyles = css`
     padding-block-end: var(--wt-space-4);
   }
 
+  .choice-group[data-buttons] .theme-choices {
+    --wt-segmented-selected-fill: var(--wt-color-row-selected);
+    --wt-segmented-selected-ink: var(--wt-color-text);
+    inline-size: 100%;
+  }
+  .choice-group[data-buttons] .theme-choices::part(choices) {
+    gap: var(--wt-space-1);
+  }
+  .choice-group[data-buttons] .theme-choices::part(button) {
+    border-inline-start-width: 1px;
+    border-radius: var(--wt-radius-md);
+    padding-inline: var(--wt-space-1);
+    font-size: var(--wt-font-size-sm);
+  }
+  .choice-group[data-buttons] .theme-choices::part(selected):not(:focus-visible) {
+    outline: var(--wt-selected-ring);
+    outline-offset: calc(-1 * var(--wt-field-line-width-active));
+  }
+
   .choice-group-label {
     flex: 1;
     color: var(--wt-color-text-muted);

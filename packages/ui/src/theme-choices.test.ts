@@ -20,7 +20,7 @@ function mountChoices(
   active: ThemeChoice,
   onPick: (choice: ThemeChoice) => void = () => {},
   reselect?: boolean,
-  layout: "group" | "segmented" = "group",
+  layout: "group" | "segmented" | "buttons" = "group",
 ) {
   const host = document.createElement("div");
   host.style.width = "320px";
@@ -35,6 +35,13 @@ function mountChoices(
   const radios = () => [...bar.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
   return { root, bar, radios };
 }
+
+it("draws an icon for each theme button", async () => {
+  const { bar, radios } = mountChoices("device", undefined, false, "buttons");
+  await bar.updateComplete;
+  for (const radio of radios())
+    expect(radio.querySelector("wt-icon")?.shadowRoot?.querySelector("path")).toBeTruthy();
+});
 
 it("is a radio group named Theme with a text-only radio for each choice", async () => {
   const { root, bar, radios } = mountChoices("device");

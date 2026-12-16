@@ -73,7 +73,7 @@ async function mount(path = "/my-schedule") {
     } as unknown as DashboardApi,
   });
   await expect
-    .poll(() => app.shadowRoot!.querySelector("[data-test=nav-my-schedule]"))
+    .poll(() => app.shadowRoot!.querySelector("[data-test=account-menu] [href='/my-schedule']"))
     .toBeTruthy();
   return { app, logouts: () => logouts, locales };
 }
@@ -154,7 +154,7 @@ for (const action of ["sidebar", "logout", "locale"] as const) {
 }
 it("native history Back keeps the schedule and URL until Discard replays the traversal", async () => {
   const { app } = await mount("/orders");
-  nav(app, "my-schedule");
+  app.shadowRoot!.querySelector<HTMLElement>("[href='/my-schedule']")!.click();
   const screen = await edit(app);
   history.back();
   await choose(app, "keep");

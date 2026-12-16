@@ -869,28 +869,33 @@ it.each(["row", "picker", "request"])("guards the %s draft on Back", async (sour
   }
 });
 
-it("lets a manager open their own hours as a separate page from Team", async () => {
-  const { el, requests } = await mount(["workforce"], [], "manager");
-  const link = el.shadowRoot!.querySelector<HTMLElement>(
-    "#nav-group-panel-team [data-test=nav-my-hours]",
-  );
+async function openMyHours(el: DashboardApp) {
+  const menu = el.shadowRoot!.querySelector("[data-test=account-menu]")!;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  const link = menu.querySelector<HTMLElement>("[href='/my-hours']");
   expect(link?.textContent?.trim()).toBe("My hours");
-  const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
-  if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
   await userEvent.click(link!);
+  return link!;
+}
+
+it("lets a manager open their own hours from the account menu", async () => {
+  const { el, requests } = await mount(["workforce"], [], "manager");
+  expect(el.shadowRoot!.querySelector("[data-test=nav-my-hours]")).toBeNull();
+  const link = await openMyHours(el);
   await expect.poll(() => location.pathname).toBe("/my-hours");
   await expect.poll(() => requests).toContain("/management-api/me/attendance/hours?kind=week");
-  expect(link!.getAttribute("aria-current")).toBe("page");
+  expect(link.shadowRoot!.querySelector("a")!.getAttribute("aria-current")).toBe("page");
   const panel = el.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
   expect(panel.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("My hours");
   expect(panel.shadowRoot!.querySelector("wt-tabs")).toBeNull();
   expect(el.shadowRoot!.querySelector("dashboard-my-schedule-screen")).toBeNull();
 });
 
-it("keeps My hours out of the side menu and makes no attendance read without Workforce", async () => {
+it("keeps My hours out of the account menu and makes no attendance read without Workforce", async () => {
   const { el, requests } = await mount([], [], "staff", "/my-hours");
   expect(location.pathname).toBe("/my-schedule");
   expect(el.shadowRoot!.querySelector("[data-test=nav-my-hours]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[href='/my-hours']")).toBeNull();
   expect(el.shadowRoot!.querySelector("dashboard-my-hours-panel")).toBeNull();
   expect(requests).toEqual([]);
 });
@@ -911,7 +916,7 @@ it("protects a dirty My schedule draft when staff open their own hours", async (
   );
   await screen.updateComplete;
   expect(screen.shadowRoot!.querySelector("wt-tabs")).toBeNull();
-  await userEvent.click(el.shadowRoot!.querySelector('[data-test="nav-my-hours"]')!);
+  await openMyHours(el);
   await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
   expect(location.pathname).toBe("/my-schedule");
   expect(screen.shadowRoot!.querySelector('[data-test="abs-note"]')).toBe(note);
@@ -928,7 +933,7 @@ it("lets a supervisor open their own Hours without workforce.correct", async () 
 
 it("Back from My hours protects a dirty own request and returns to My schedule on discard", async () => {
   const { el } = await mount(["workforce"], [], "staff");
-  await userEvent.click(el.shadowRoot!.querySelector('[data-test="nav-my-hours"]')!);
+  await openMyHours(el);
   const panel = el.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
   await expect
     .poll(() => panel.shadowRoot!.querySelector("workforce-hours-view")?.view)
@@ -1031,10 +1036,12 @@ it.each(["own", "manager"] as const)(
       mode === "own" ? "staff" : "manager",
       mode === "own" ? "/my-schedule" : "/",
     );
-    const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
-    if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
-    const pageName = mode === "own" ? "my-hours" : "hours";
-    await userEvent.click(el.shadowRoot!.querySelector(`[data-test="nav-${pageName}"]`)!);
+    if (mode === "own") await openMyHours(el);
+    else {
+      const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
+      if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
+      await userEvent.click(el.shadowRoot!.querySelector("[data-test=nav-hours]")!);
+    }
     const parent = () =>
       mode === "own"
         ? el.shadowRoot!.querySelector("dashboard-my-hours-panel")

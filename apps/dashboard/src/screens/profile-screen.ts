@@ -1,5 +1,6 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
+import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   ChangeObserver,
@@ -23,7 +24,6 @@ import {
   isValidEmail,
 } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
-import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
@@ -65,7 +65,6 @@ type Field =
   | "lastNames"
   | "telephone"
   | "email"
-  | "locale"
   | "password"
   | "confirmPassword"
   | "pin"
@@ -78,7 +77,6 @@ const emptyFields = (): Record<Field, string> => ({
   lastNames: "",
   telephone: "",
   email: "",
-  locale: "",
   password: "",
   confirmPassword: "",
   pin: "",
@@ -125,11 +123,15 @@ export class ProfileScreen extends LitElement {
   @property({ type: Boolean }) canAdminister = false;
   /** False for a session holding `invoice.inspect` alone, whose PIN change the server refuses. */
   @property({ attribute: false }) tillPin = true;
+  @property({ attribute: false }) externalActions = false;
+  readonly #detailsSave = createRef<HTMLElement>();
+  protected override updated(): void {
+    if (this.externalActions && this.mode === "details")
+      this.dispatchEvent(new CustomEvent("footer-change"));
+  }
   @state() private emailStatus: "sent" | "captured" | "unconfigured" | null = null;
   @state() private saved = false;
   @state() private busy = false;
-  @state() private locales: Array<{ code: string; label: string }> = [];
-  private venueLocale = "";
   private removingId = "";
   @state() private totpSetup: { enrollmentId: string; secret: string; uri: string } | null = null;
   @state() private totpQr = "";
@@ -210,11 +212,13 @@ export class ProfileScreen extends LitElement {
     this.#announceTab();
     void this.#load();
   }
-  #initialDetailsChecked = false;
   #announceTab(): void {
     this.dispatchEvent(
       new CustomEvent("profile-tab-change", {
-        detail: { tab: this.activeTab, ready: this.profile !== null },
+        detail: {
+          tab: this.mode === "details" ? "edit" : this.activeTab,
+          ready: this.profile !== null,
+        },
         bubbles: true,
         composed: true,
       }),
@@ -224,11 +228,14 @@ export class ProfileScreen extends LitElement {
   editDetails(): void {
     if (this.profile === null) return;
     this.#edit("details");
+    void this.updateComplete.then(() => {
+      this.renderRoot.querySelector<HTMLElement>("[name=firstNames]")?.focus();
+    });
   }
 
   async #load(): Promise<OwnProfile | undefined> {
     let applied: OwnProfile | undefined;
-    const reads = await Promise.allSettled([
+    await Promise.allSettled([
       this.#queries.watch("getProfile", [], (value) => {
         this.profile = value;
         applied = value;
@@ -238,30 +245,7 @@ export class ProfileScreen extends LitElement {
         this.googleConfigured = value.configured;
         this.privacyNoticeUrl = value.privacyNoticeUrl ?? "";
       }),
-      this.#queries.watch("getLocales", [], (locales) => {
-        this.locales = locales.locales;
-        this.venueLocale = locales.venueDefault;
-      }),
     ]);
-    if (
-      reads.every((read) => read.status === "fulfilled") &&
-      !this.#initialDetailsChecked &&
-      this.profile !== null &&
-      this.isConnected
-    ) {
-      this.#initialDetailsChecked = true;
-      if (
-        this.mode === "view" &&
-        [
-          this.profile.displayName,
-          this.profile.firstNames,
-          this.profile.lastNames,
-          this.profile.email,
-        ].some((value) => !value?.trim())
-      ) {
-        this.#edit("details");
-      }
-    }
     return applied;
   }
   #showError(message: string | TemplateResult, fromRead = false): void {
@@ -275,7 +259,9 @@ export class ProfileScreen extends LitElement {
   }
   #edit(mode: Mode, id = ""): void {
     if (this.busy) return;
+    const details = this.mode === "details" || mode === "details";
     this.mode = mode;
+    if (details) this.#announceTab();
     if (mode === "details") this.emailStatus = null;
     this.removingId = id;
     this.#feedback.reset();
@@ -293,7 +279,6 @@ export class ProfileScreen extends LitElement {
       lastNames: this.profile!.lastNames ?? "",
       telephone: this.profile!.telephone ?? "",
       email: this.profile!.email ?? "",
-      locale: this.profile!.locale ?? this.venueLocale,
     };
     this.#registerDraft();
   }
@@ -302,14 +287,18 @@ export class ProfileScreen extends LitElement {
   #closingModal = false;
   async #closeModal(): Promise<void> {
     if (this.busy) return;
-    if (this.#leave) await this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+    if (this.mode === "details") {
+      // Leaving the inline form offers Keep. The coordinator's "cancel" discards immediately.
+      if (await this.requestLeave("navigation")) this.#edit("view");
+    } else if (this.#leave)
+      await this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     else {
       this.#closingModal = true;
       this.#edit("view");
     }
   }
   #closeSaved(): void {
-    if (this.mode !== "remove") {
+    if (this.mode !== "remove" && this.mode !== "details") {
       this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
       this.#closingModal = true;
     }
@@ -330,11 +319,6 @@ export class ProfileScreen extends LitElement {
     );
   }
 
-  #changeLocale(event: CustomEvent<{ value: string }>): void {
-    this.fields = { ...this.fields, locale: event.detail.value };
-    this.#scope?.changed();
-    this.#feedback.dismiss("locale");
-  }
   #credentialVisibility(field: Field) {
     switch (field) {
       case "password":
@@ -372,7 +356,7 @@ export class ProfileScreen extends LitElement {
       autocomplete=${autocomplete}
       .value=${this.fields[field]}
       error=${this.#fieldErrors[field] ?? ""}
-      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
+      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.#detailsSave.value ?? this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         const prev = this.fields;
@@ -420,7 +404,7 @@ export class ProfileScreen extends LitElement {
     const shown = new Set<Field>();
     const add = (...fields: Field[]) => fields.forEach((field) => shown.add(field));
     if (this.mode === "details")
-      add("firstNames", "lastNames", "displayName", "email", "telephone", "locale");
+      add("firstNames", "lastNames", "displayName", "email", "telephone");
     if (this.needsCredentials) add(...(this.profile?.hasTotp ? ["totp" as const] : []));
     if (this.mode === "password") add("password", "confirmPassword");
     if (this.mode === "pin") add("pin", "confirmPin");
@@ -481,7 +465,13 @@ export class ProfileScreen extends LitElement {
   #focusFirstInvalid(): void {
     void this.updateComplete.then(() => {
       const dialog = this.isConnected
-        ? this.shadowRoot!.querySelector(this.mode === "remove" ? "wt-delete-dialog" : "wt-modal")
+        ? this.shadowRoot!.querySelector<HTMLElement>(
+            this.mode === "details"
+              ? "[slot=details]"
+              : this.mode === "remove"
+                ? "wt-delete-dialog"
+                : "wt-modal",
+          )
         : null;
       if (dialog) void this.#feedback.focus(dialog);
     });
@@ -515,7 +505,6 @@ export class ProfileScreen extends LitElement {
           lastNames: f.lastNames.trim(),
           telephone: f.telephone.trim() || null,
           email: f.email.trim(),
-          locale: f.locale,
           ...credentials,
         });
       else if (this.mode === "password")
@@ -598,11 +587,9 @@ export class ProfileScreen extends LitElement {
                     ? "password"
                     : code === "pin.too_short"
                       ? "pin"
-                      : code === "locale.unsupported"
-                        ? "locale"
-                        : code === "account_action.invalid" && this.mode === "email"
-                          ? "setupCode"
-                          : undefined;
+                      : code === "account_action.invalid" && this.mode === "email"
+                        ? "setupCode"
+                        : undefined;
       if (field !== undefined && this.#shownFields().has(field)) {
         this.#feedback.newRefusal(field);
         this.requestRefused = { [field]: message };
@@ -695,11 +682,10 @@ export class ProfileScreen extends LitElement {
   #modalHeading(): string {
     switch (this.mode) {
       case "view":
+      case "details":
         return "";
       case "codes":
         return t("profile.recovery_codes");
-      case "details":
-        return t("profile.details");
       case "password":
         return t(this.profile?.hasPassword ? "profile.change_password" : "profile.add_password");
       case "pin":
@@ -722,39 +708,35 @@ export class ProfileScreen extends LitElement {
         return "";
     }
   }
-  #selectTab(event: CustomEvent<{ value: string }>): void {
+  async #selectTab(event: CustomEvent<{ value: string }>): Promise<void> {
+    if (this.mode === "details") {
+      (event.currentTarget as HTMLElementTagNameMap["wt-tabs"]).value = this.activeTab;
+      if (!(await this.requestLeave("navigation"))) return;
+      this.#edit("view");
+    }
     this.activeTab = event.detail.value as "details" | "security";
     this.#announceTab();
   }
-  #renderDetails(p: OwnProfile) {
-    return html`
-      <wt-tabs
-        label=${t("profile.title")}
-        .value=${this.activeTab}
-        .items=${[
-          { key: "details", label: t("profile.details") },
-          { key: "security", label: t("profile.security") },
-        ]}
-        @wt-tab-change=${(event: CustomEvent<{ value: string }>) => this.#selectTab(event)}
-      >
+  #renderDetails(p: OwnProfile, editor?: TemplateResult) {
+    const details =
+      editor ??
+      html`
         <div slot="details">
           <div class="row">
-            <span class="field-label">${t("person.display_name")}</span>
-            <span class="field-value">${p.displayName}</span>
-          </div>
-          <div class="row">
             <span class="field-label">${t("person.first_names")}</span>
-            <span class="field-value">${p.firstNames ?? "—"}</span>
+            <span class="field-value"
+              >${p.firstNames?.trim() || html`<span class="missing">${t("profile.missing")}</span>`}</span
+            >
           </div>
           <div class="row">
             <span class="field-label">${t("person.last_names")}</span>
-            <span class="field-value">${p.lastNames ?? "—"}</span>
+            <span class="field-value"
+              >${p.lastNames?.trim() || html`<span class="missing">${t("profile.missing")}</span>`}</span
+            >
           </div>
           <div class="row">
-            <span class="field-label">${t("person.telephone")}</span>
-            <span class="field-value"
-              >${p.telephone ?? "—"} ${p.telephone ? t("profile.phone_unverified") : ""}</span
-            >
+            <span class="field-label">${t("person.display_name")}</span>
+            <span class="field-value">${p.displayName}</span>
           </div>
           <div class="row">
             <span class="field-label">${t("login.email")}</span>
@@ -777,15 +759,33 @@ export class ProfileScreen extends LitElement {
                 </div>`
           }
           <div class="row">
-            <span class="field-label">${t("profile.language")}</span>
-            <span class="field-value"
-              >${this.locales.find((l) => l.code === (p.locale ?? this.venueLocale))?.label}</span
-            >
+            <span class="field-label">${t("staff.field_telephone")}</span>
+            <span class="field-value">${p.telephone ?? "—"}</span>
           </div>
+          ${
+            this.tillPin
+              ? html`<div class="action-row">
+                  <div class="text">
+                    <span class="field-label">${t("person.pin")}</span>
+                    <span class="field-value"
+                      >${t(p.hasPin ? "profile.pin_set" : "profile.pin_unset")}</span
+                    >
+                  </div>
+                  <wt-button
+                    data-test="change-pin"
+                    class="card-action accent-primary"
+                    aria-label=${t("profile.change_pin")}
+                    ?disabled=${this.starting !== null}
+                    @click=${() => this.#edit("pin")}
+                    >${t("action.change")}</wt-button
+                  >
+                </div>`
+              : nothing
+          }
           <div class="action-row">
             <div class="text">
               <span class="labelled"
-                ><span class="field-value">${t("profile.data_copy")}</span
+                ><span class="field-label">${t("profile.data_copy")}</span
                 ><wt-help-tooltip
                   mode="help-mode"
                   aria-label=${t("profile.data_copy_help_label")}
@@ -794,7 +794,7 @@ export class ProfileScreen extends LitElement {
                   >${t("profile.data_copy_holds")}</wt-help-tooltip
                 ></span
               >
-              <span class="field-meta">${t("profile.data_copy_hint")}</span>
+              <span class="field-value">${t("profile.data_copy_hint")}</span>
             </div>
             <wt-button
               data-test="download-data-copy"
@@ -813,10 +813,23 @@ export class ProfileScreen extends LitElement {
                 </p>`
           }
         </div>
+      `;
+    return html`
+      <wt-tabs
+        label=${t("profile.title")}
+        .value=${this.activeTab}
+        .items=${[
+          { key: "details", label: t("profile.details") },
+          { key: "security", label: t("profile.security") },
+        ]}
+        @wt-tab-change=${(event: CustomEvent<{ value: string }>) => void this.#selectTab(event)}
+      >
+        ${details}
         <div slot="security">
           <div class="action-row">
             <div class="text">
-              <span class="field-value">${t("login.password")}</span>
+              <span class="field-label">${t("login.password")}</span>
+              ${p.hasPassword ? html`<span class="field-value">${t("profile.password_set")}</span>` : nothing}
               ${!p.hasPassword && p.passkeys.length === 0 ? html`<span class="field-meta">${t("profile.password_recovery")}</span>` : nothing}
             </div>
             ${
@@ -832,24 +845,12 @@ export class ProfileScreen extends LitElement {
                 : nothing
             }
           </div>
-          ${
-            this.tillPin
-              ? html`<div class="action-row">
-                  <span class="field-value">${t("person.pin")}</span>
-                  <wt-button
-                    data-test="change-pin"
-                    class="card-action accent-primary"
-                    aria-label=${t("profile.change_pin")}
-                    ?disabled=${this.starting !== null}
-                    @click=${() => this.#edit("pin")}
-                    >${t("action.change")}</wt-button
-                  >
-                </div>`
-              : nothing
-          }
 
           <div class="action-row passkeys-row">
-            <span class="field-value">${t("profile.passkeys")}</span>
+            <div class="text">
+              <span class="field-label">${t("profile.passkeys")}</span>
+              ${p.passkeys.length === 0 ? html`<span class="field-value">${t("profile.no_passkeys")}</span>` : nothing}
+            </div>
             <wt-button
               data-test="add-passkey"
               class="card-action accent-primary"
@@ -859,7 +860,6 @@ export class ProfileScreen extends LitElement {
               >${t("staff.add_passkey")}</wt-button
             >
             ${this.#startError("passkey")}
-            ${p.passkeys.length === 0 ? html`<span class="field-meta hint">${t("profile.no_passkeys")}</span>` : nothing}
           </div>
           ${p.passkeys.map((key, index) => {
             const name = passkeyName(key, index);
@@ -875,8 +875,10 @@ export class ProfileScreen extends LitElement {
                   );
             return html`<div class="action-row passkey-item">
               <div class="text">
-                <span class="passkey-text">${name} · ${created}</span>
-                <span class="field-meta"><span class="passkey-use">${lastUsed}</span></span>
+                <span class="passkey-text field-value">${name}</span>
+                <span class="field-meta"
+                  >${created} · <span class="passkey-use">${lastUsed}</span></span
+                >
               </div>
               <wt-button
                 data-test="remove-passkey"
@@ -891,8 +893,8 @@ export class ProfileScreen extends LitElement {
 
           <div class="action-row">
             <div class="text">
-              <span class="field-value">${t("profile.authenticator")}</span>
-              <span class="field-meta"
+              <span class="field-label">${t("profile.authenticator")}</span>
+              <span class="field-value"
                 >${p.hasTotp ? t("profile.authenticator_enabled") : t("profile.authenticator_hint")}</span
               >
             </div>
@@ -927,44 +929,43 @@ export class ProfileScreen extends LitElement {
             }
           </div>
           ${this.#startError("totp")}
-
-          <div class="action-row">
-            <div class="text">
-              <span class="field-value">${t("profile.google_login")}</span>
-              <span class="field-meta"
-                >${
-                  p.hasGoogle
-                    ? t("profile.google_linked")
-                    : this.googleConfigured
-                      ? t("profile.google_hint")
-                      : t("profile.google_unavailable")
-                }</span
-              >
-            </div>
-            ${
-              p.hasGoogle
-                ? html`<wt-button
-                    data-test="unlink-google"
-                    class="card-action accent-danger"
-                    aria-label=${t("profile.unlink_google")}
-                    ?disabled=${this.starting !== null}
-                    @click=${() => this.#edit("unlink-google")}
-                    >${t("action.remove")}</wt-button
-                  >`
-                : this.googleConfigured
-                  ? html`<wt-button
-                      data-test="setup-google"
-                      class="card-action accent-primary"
-                      aria-label=${t("profile.setup_google")}
-                      ?disabled=${this.starting !== null && this.starting !== "google"}
-                      ?loading=${this.starting === "google"}
-                      @click=${() => void this.#start("google")}
-                      >${t("action.setup")}</wt-button
-                    >`
-                  : nothing
-            }
-          </div>
-          ${this.#startError("google")}
+          ${
+            this.googleConfigured || p.hasGoogle
+              ? html`
+                  <div class="action-row">
+                    <div class="text">
+                      <span class="field-label">${t("profile.google_login")}</span>
+                      <span class="field-value"
+                        >${
+                          p.hasGoogle ? t("profile.google_linked") : t("profile.google_hint")
+                        }</span
+                      >
+                    </div>
+                    ${
+                      p.hasGoogle
+                        ? html`<wt-button
+                            data-test="unlink-google"
+                            class="card-action accent-danger"
+                            aria-label=${t("profile.unlink_google")}
+                            ?disabled=${this.starting !== null}
+                            @click=${() => this.#edit("unlink-google")}
+                            >${t("action.remove")}</wt-button
+                          >`
+                        : html`<wt-button
+                            data-test="setup-google"
+                            class="card-action accent-primary"
+                            aria-label=${t("profile.setup_google")}
+                            ?disabled=${this.starting !== null && this.starting !== "google"}
+                            ?loading=${this.starting === "google"}
+                            @click=${() => void this.#start("google")}
+                            >${t("action.setup")}</wt-button
+                          >`
+                    }
+                  </div>
+                  ${this.#startError("google")}
+                `
+              : nothing
+          }
         </div>
       </wt-tabs>
       ${
@@ -992,20 +993,7 @@ export class ProfileScreen extends LitElement {
     return html`
       ${
         this.mode === "details"
-          ? html`${this.#input("firstNames", "person.first_names", "text", "given-name")}${this.#input("lastNames", "person.last_names", "text", "family-name")}${this.#input("displayName", "person.display_name", "text", "nickname")}${this.#input("email", "login.email", "email", "email")}${this.#input("telephone", "person.telephone", "text", "tel", false)}
-              <wt-combobox
-                name="locale"
-                label=${t("profile.language")}
-                required
-                ?disabled=${this.busy}
-                search="auto"
-                searchPlaceholder=${t("categories.combobox_search")}
-                noResultsLabel=${t("categories.combobox_no_results")}
-                .options=${this.locales.map((locale) => ({ value: locale.code, label: locale.label }))}
-                .value=${this.fields.locale}
-                error=${this.#fieldErrors.locale ?? ""}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeLocale(event)}
-              ></wt-combobox>`
+          ? html`${this.#input("firstNames", "person.first_names", "text", "given-name")}${this.#input("lastNames", "person.last_names", "text", "family-name")}${this.#input("displayName", "person.display_name", "text", "nickname")}${this.#input("email", "login.email", "email", "email")}${this.#input("telephone", "staff.field_telephone", "text", "tel", false)}`
           : nothing
       }
       ${
@@ -1040,18 +1028,48 @@ export class ProfileScreen extends LitElement {
       }
     `;
   }
-  #renderModal(p: OwnProfile) {
+  renderDetailsFooter() {
+    if (this.mode !== "details") return nothing;
+    const form = this.#formState();
+    const s = saveActionState(this.#scope);
+    return html`<wt-form-actions slot="footer" .error=${form.bottom}>
+      <wt-button
+        slot="cancel"
+        data-test="cancel"
+        ?disabled=${this.busy}
+        @click=${() => void this.#closeModal()}
+        >${t("action.cancel")}</wt-button
+      >
+      <wt-button
+        variant=${s.variant}
+        ${ref(this.#detailsSave)}
+        data-test="save"
+        ?disabled=${s.unchanged || this.busy || form.blocked}
+        @click=${() => void this.#save()}
+        >${t("action.save")}</wt-button
+      >
+    </wt-form-actions>`;
+  }
+
+  #renderAccount(p: OwnProfile) {
     const form = this.#formState();
     const s =
       this.#shownFields().size === 0
         ? { variant: "primary", unchanged: false }
         : saveActionState(this.#scope);
     this.#fieldErrors = form.fields;
+    const editing = this.mode === "details";
+    const fields = html`
+      <div class="fields">
+        ${this.mode === "codes" ? this.#renderCodesBody() : this.mode === "view" || this.mode === "remove" ? nothing : this.#renderEditBody(p)}
+      </div>
+    `;
     return html`
+      ${this.#renderDetails(p, editing ? html`<div slot="details">${fields}${this.externalActions ? nothing : this.renderDetailsFooter()}</div>` : undefined)}
       <wt-modal
-        size=${this.mode === "details" || this.mode === "totp" ? "standard" : "compact"}
+        size=${this.mode === "totp" ? "standard" : "compact"}
         heading=${this.#modalHeading()}
-        .open=${this.mode !== "view" && this.mode !== "remove"}
+        .open=${!editing && this.mode !== "view" && this.mode !== "remove"}
         .dismissible=${!this.busy}
         .beforeClose=${this.#leave ? this.requestLeave : undefined}
         @wt-close=${(e: Event) => {
@@ -1064,34 +1082,36 @@ export class ProfileScreen extends LitElement {
           if (this.mode !== "remove") this.#edit("view");
         }}
       >
-        <div class="fields">
-          ${this.mode === "codes" ? this.#renderCodesBody() : this.mode === "view" || this.mode === "remove" ? nothing : this.#renderEditBody(p)}
-        </div>
-        <wt-form-actions slot="footer" .error=${form.bottom}>
-          <wt-button
-            slot="cancel"
-            data-test="cancel"
-            ?disabled=${this.busy}
-            @click=${() => void this.#closeModal()}
-            >${this.mode === "codes" ? t("action.done") : t("action.cancel")}</wt-button
-          >
-          ${
-            this.mode === "codes"
-              ? html`<wt-button
-                  variant="primary"
-                  data-test="download-recovery-codes"
-                  @click=${() => this.#downloadRecoveryCodes()}
-                  >${t("action.download")}</wt-button
-                >`
-              : html`<wt-button
-                  variant=${s.variant}
-                  data-test="save"
-                  ?disabled=${s.unchanged || this.busy || form.blocked}
-                  @click=${() => void this.#save()}
-                  >${t(this.mode === "unlink-google" ? "action.remove" : this.mode === "passkey" ? "action.add" : "action.save")}</wt-button
-                >`
-          }
-        </wt-form-actions>
+        ${
+          editing
+            ? nothing
+            : html`${fields}
+                <wt-form-actions slot="footer" .error=${form.bottom}>
+                  <wt-button
+                    slot="cancel"
+                    data-test="cancel"
+                    ?disabled=${this.busy}
+                    @click=${() => void this.#closeModal()}
+                    >${this.mode === "codes" ? t("action.done") : t("action.cancel")}</wt-button
+                  >
+                  ${
+                    this.mode === "codes"
+                      ? html`<wt-button
+                          variant="primary"
+                          data-test="download-recovery-codes"
+                          @click=${() => this.#downloadRecoveryCodes()}
+                          >${t("action.download")}</wt-button
+                        >`
+                      : html`<wt-button
+                          variant=${s.variant}
+                          data-test="save"
+                          ?disabled=${s.unchanged || this.busy || form.blocked}
+                          @click=${() => void this.#save()}
+                          >${t(this.mode === "unlink-google" ? "action.remove" : this.mode === "passkey" ? "action.add" : "action.save")}</wt-button
+                        >`
+                  }
+                </wt-form-actions>`
+        }
       </wt-modal>
       ${this.#renderPasskeyDelete(p, form.bottom, s.unchanged || form.blocked)}
     `;
@@ -1170,7 +1190,7 @@ export class ProfileScreen extends LitElement {
               ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
               <wt-button @click=${() => void this.#load()}>${t("profile.reload")}</wt-button>
             `
-          : html`${this.#renderDetails(p)}${this.#renderModal(p)}`
+          : this.#renderAccount(p)
       }
     </div>`;
   }

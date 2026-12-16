@@ -23,6 +23,7 @@ export interface OwnProfile {
   email: string | null;
   pendingEmail: string | null;
   locale: string | null;
+  hasPin: boolean;
   hasPassword: boolean;
   hasTotp: boolean;
   hasGoogle: boolean;
@@ -45,7 +46,6 @@ export interface ProfileDetails extends ProfileCredentials {
   lastNames: string;
   telephone: string | null;
   email: string;
-  locale: string;
 }
 
 export type PasskeyOptions = Record<string, unknown>;

@@ -22,6 +22,7 @@ const PROFILE: OwnProfile = {
   email: "alex@example.com",
   pendingEmail: null,
   locale: "en-GB",
+  hasPin: true,
   hasPassword: true,
   hasTotp: false,
   hasGoogle: false,
@@ -64,10 +65,6 @@ async function settle(el: ProfileScreen) {
 async function mount(overrides: Record<string, unknown> = {}, profile = PROFILE) {
   const api = {
     getProfile: vi.fn().mockResolvedValue(profile),
-    getLocales: vi.fn().mockResolvedValue({
-      locales: [{ code: "en-GB", label: "English" }],
-      venueDefault: "en-GB",
-    }),
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: true }),
     beginTotp: vi.fn().mockResolvedValue(SETUP),
     finishTotp: vi.fn().mockResolvedValue({ codes: ["RECOVERY"] }),
@@ -270,6 +267,10 @@ it.each([
   "%s has the focus again once its window has saved and closed",
   async (action, request, fields) => {
     const { el } = await mount({ [request]: vi.fn().mockResolvedValue({}) });
+    if (action === "change-pin") {
+      $(el, "wt-tabs")!.shadowRoot!.querySelector<HTMLElement>("[data-key=details]")!.click();
+      await settle(el);
+    }
     await press(el, action);
     for (const [name, value] of Object.entries(fields))
       $(el, `wt-input[name=${name}]`)!.dispatchEvent(
@@ -315,13 +316,13 @@ describe("an authenticator app added elsewhere since this screen loaded", () => 
 
   it("setup-authenticator leaves the refreshed row, its actions held back until the reload ends, with nothing refused", async () => {
     const getProfile = vi.fn().mockResolvedValueOnce(PROFILE).mockResolvedValue(ENROLLED);
-    const locales = { locales: [], venueDefault: "en-GB" };
-    let endReload!: (value: typeof locales) => void;
+    const config = { configured: true };
+    let endReload!: (value: typeof config) => void;
     const { el } = await mount({
       getProfile,
-      getLocales: vi
+      getGoogleConfig: vi
         .fn()
-        .mockResolvedValueOnce(locales)
+        .mockResolvedValueOnce(config)
         .mockImplementation(() => new Promise((resolve) => (endReload = resolve))),
       beginTotp: vi.fn().mockRejectedValue(REFUSED),
     });
@@ -329,7 +330,7 @@ describe("an authenticator app added elsewhere since this screen loaded", () => 
     await vi.waitFor(() => expect(button(el, "recovery-codes")).not.toBeNull());
     const actions = ["recovery-codes", "disable-authenticator", "add-passkey", "setup-google"];
     for (const action of actions) expect(button(el, action).disabled, action).toBe(true);
-    endReload(locales);
+    endReload(config);
     await settle(el);
     expect(button(el, "setup-authenticator")).toBeNull();
     for (const action of actions) expect(button(el, action).disabled, action).toBe(false);

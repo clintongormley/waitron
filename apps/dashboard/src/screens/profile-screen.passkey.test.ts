@@ -28,6 +28,7 @@ const PROFILE: OwnProfile = {
   email: "alex@example.com",
   pendingEmail: null,
   locale: "en-GB",
+  hasPin: true,
   hasPassword: true,
   hasTotp: false,
   hasGoogle: false,
@@ -246,6 +247,8 @@ it("says under Passkeys that the server refused, and drops the sentence once ano
     expect(refusal(el)?.textContent?.trim()).toBe(codeMessage("passkey.challenge_expired")),
   );
   expect($(el, "[role=status]")).toBeNull();
+  $(el, "wt-tabs")!.shadowRoot!.querySelector<HTMLElement>("[data-key=details]")!.click();
+  await settle(el);
   $(el, "[data-test=change-pin]")!.click();
   await settle(el);
   expect(modalOpen(el)).toBe(true);

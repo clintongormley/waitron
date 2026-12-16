@@ -182,6 +182,7 @@ function profile(): OwnProfile {
     email: "marta@example.test",
     pendingEmail: null,
     locale: null,
+    hasPin: true,
     hasPassword: true,
     hasTotp: false,
     hasGoogle: false,

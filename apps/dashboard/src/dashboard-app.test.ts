@@ -1149,7 +1149,7 @@ describe("dashboard-app", () => {
   });
 
   it.each([
-    ["payment.take", ["payment.take"], ["my-schedule", "orders"]],
+    ["payment.take", ["payment.take"], ["orders"]],
     [
       "venue.view",
       ["venue.view"],
@@ -1171,7 +1171,7 @@ describe("dashboard-app", () => {
         "orders",
       ],
     ],
-    ["nothing", [], ["my-schedule", "orders"]],
+    ["nothing", [], ["orders"]],
     [
       "menu.manage",
       ["menu.manage"],
@@ -1229,7 +1229,7 @@ describe("dashboard-app", () => {
     expect(countH1(el)).toBe(1);
   });
 
-  it("a staff session sees Orders and My schedule, without manager pages", async () => {
+  it("staff see Orders in the sidebar and My schedule in their account", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({
         personId: "p9",
@@ -1247,7 +1247,9 @@ describe("dashboard-app", () => {
     expect(navProducts(el)).toBeNull();
     expect(navRoster(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=nav-orders]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=nav-my-schedule]")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("[data-test=account-menu] [href='/my-schedule']"),
+    ).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=nav-search]")).toBeNull();
     expect(logoutBtn(el)).toBeTruthy();
   });
@@ -1406,7 +1408,7 @@ describe("dashboard-app", () => {
       .shadowRoot!.querySelector("wt-input[name=displayName]")!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Alex Rivera" } }));
     await profileScreen.updateComplete;
-    profileScreen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(".account-settings [data-test=save]")!.click();
     await flush(el);
     await flush(el); // the save's own profile-updated -> #probeSession() round trip
     expect(saveProfile).toHaveBeenCalledOnce();
@@ -1974,7 +1976,7 @@ describe("dashboard-app", () => {
     expect(editButton()!.disabled).toBe(false);
   });
 
-  it("closing profile-screen's OWN nested edit modal does not also close the outer profile modal", async () => {
+  it("closing Change PIN leaves Account settings open", async () => {
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
         listStaff: vi.fn().mockResolvedValue([]),
@@ -1986,6 +1988,7 @@ describe("dashboard-app", () => {
           email: "alex@example.com",
           pendingEmail: null,
           locale: "en-GB",
+          hasPin: true,
           hasPassword: true,
           hasTotp: false,
           hasGoogle: false,
@@ -2003,7 +2006,7 @@ describe("dashboard-app", () => {
     await new Promise((r) => setTimeout(r, 0));
     await profileScreen.updateComplete;
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-profile-details"]')!.click();
+    profileScreen.shadowRoot!.querySelector<HTMLElement>("[data-test=change-pin]")!.click();
     await profileScreen.updateComplete;
     const innerModal = profileScreen.shadowRoot!.querySelector("wt-modal")!;
     expect(innerModal.open).toBe(true);
@@ -6070,7 +6073,7 @@ describe("dashboard-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=nav-toggle]")).not.toBeNull();
   });
 
-  it("a staff session's navigation landmark holds only My schedule and Orders", async () => {
+  it("a staff session’s navigation landmark holds only Orders", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({
         personId: "p9",
@@ -6089,7 +6092,7 @@ describe("dashboard-app", () => {
       [...sidebarNav(el)!.querySelectorAll("[data-test^=nav-]")].map((item) =>
         item.getAttribute("data-test"),
       ),
-    ).toEqual(["nav-my-schedule", "nav-orders"]);
+    ).toEqual(["nav-orders"]);
   });
 
   const inspectorMe = {
@@ -6111,7 +6114,7 @@ describe("dashboard-app", () => {
       await flush(el);
       expect(el.shadowRoot!.querySelector("dashboard-alerts-screen")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=nav-orders]")).toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-test=nav-my-schedule]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=account-menu] [href^='/my-']")).toBeNull();
       expect(el.shadowRoot!.querySelector("dashboard-orders-screen")).toBeNull();
       expect(mySchedule(el)).toBeNull();
       expect(["/orders", "/my-schedule"]).not.toContain(location.pathname);

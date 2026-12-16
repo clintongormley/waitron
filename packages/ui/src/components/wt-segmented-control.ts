@@ -9,6 +9,7 @@ export interface SegmentedOption {
   value: string;
   label: string;
   detail?: string;
+  icon?: string;
   inherited?: true;
   accessibleLabel?: string;
   attention?: boolean;
@@ -413,7 +414,9 @@ export class WtSegmentedControl extends LitElement {
                       ></wt-icon
                       >${option.label}</span
                     >`
-                  : option.label
+                  : option.icon
+                    ? html`<wt-icon name=${option.icon}></wt-icon> ${option.label}`
+                    : option.label
               }${
                 option.detail === undefined
                   ? nothing

@@ -195,7 +195,6 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
         lastNames: textField(body, "lastNames"),
         telephone: body.telephone === null ? null : textField(body, "telephone"),
         email: textField(body, "email"),
-        locale: textField(body, "locale"),
         ...credentials(body),
       };
       const { changed, mode } = await updateProfile(

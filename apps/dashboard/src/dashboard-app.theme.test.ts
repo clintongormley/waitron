@@ -226,6 +226,19 @@ async function openAccountMenu(el: DashboardApp): Promise<void> {
   await vi.waitFor(() => expect(menuPopup(el).matches(":popover-open")).toBe(true));
 }
 
+it.each(["light", "dark"] as const)(
+  "marks the chosen theme with a pale fill and primary ring in %s",
+  async (theme) => {
+    const { el } = await mountApp(signedInApi("en-GB"), theme);
+    await openAccountMenu(el);
+    const selected = choiceButtons(el).find((b) => b.getAttribute("aria-checked") === "true")!;
+    const style = getComputedStyle(selected);
+    expect(style.backgroundColor).toBe(resolvedToken(selected, "--wt-color-row-selected"));
+    expect(style.outlineStyle).toBe("solid");
+    expect(style.outlineColor).toBe(resolvedToken(selected, "--wt-color-primary"));
+  },
+);
+
 it("signed out, puts the theme chooser in the banner just before the language chooser", async () => {
   const { el } = await mountApp(stubApi("en-GB"));
   const actions = q(el, ".banner-actions")!;
@@ -248,6 +261,8 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
     null,
     "account-identity",
     null,
+    "my-schedule",
+    null,
     "profile-row",
     null,
     "theme-row",
@@ -267,7 +282,15 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
   expect(buttons).toHaveLength(3);
   expect(buttons.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
   expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Light", "Dark", "Device"]);
-  expect(themeBar(el).shadowRoot!.querySelector("wt-icon")).toBeNull();
+  expect(buttons.map((b) => b.querySelector("wt-icon")?.name)).toEqual([
+    "theme-light",
+    "theme-dark",
+    "theme-screen",
+  ]);
+  const [light, dark, device] = buttons.map((b) => b.getBoundingClientRect());
+  expect(light!.right).toBeLessThan(dark!.left);
+  expect(dark!.right).toBeLessThan(device!.left);
+  expect(light!.width).toBeCloseTo(device!.width, 0);
 });
 
 it("shows one initial and no email row for a one-word name without an email", async () => {

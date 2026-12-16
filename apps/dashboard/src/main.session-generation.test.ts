@@ -113,6 +113,7 @@ it("the actual entry shares one epoch with shell, API, module requests and backg
         email: "marta@example.test",
         pendingEmail: null,
         locale: null,
+        hasPin: true,
         hasPassword: true,
         hasTotp: false,
         hasGoogle: false,

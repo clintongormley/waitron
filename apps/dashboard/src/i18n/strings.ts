@@ -25,7 +25,11 @@ import { catalanBackups, valencianBackups } from "./strings/backups.js";
 import { catalanDevices, valencianDevices } from "./strings/devices.js";
 import { catalanPrinters, valencianPrinters } from "./strings/printers.js";
 import { catalanServers, valencianServers } from "./strings/servers.js";
-import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in-shell.js";
+import {
+  catalanProfile,
+  catalanSignInAndShell,
+  valencianSignInAndShell,
+} from "./strings/sign-in-shell.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianOrders } from "./strings/orders-gl.js";
 import { galicianOverview } from "./strings/overview-gl.js";
@@ -1876,9 +1880,13 @@ export const en = {
   "email.settings.testing": "Sending test…",
   "email.settings.test_help": "Help with the test result",
   "email.settings.accepted": "The mail server accepted the test message. Check your inbox.",
-  "profile.title": "Your profile",
+  "profile.title": "Account settings",
   "profile.details": "Your details",
-  "profile.security": "Security",
+  "profile.security": "Sign-in",
+  "profile.missing": "Missing",
+  "profile.pin_set": "Set",
+  "profile.pin_unset": "Not set",
+  "profile.password_set": "Set",
   "profile.language": "Language",
   "profile.saved": "Your changes have been saved.",
   "staff.invitation_captured":
@@ -1902,7 +1910,6 @@ export const en = {
   "profile.change_password": "Change password",
   "profile.add_password": "Set a password",
   "profile.change_pin": "Change PIN",
-  "profile.phone_unverified": "(Unverified)",
   "profile.pending_email": "New email awaiting confirmation",
   "profile.confirm_email": "Confirm new email",
   "profile.email_code": "Email confirmation code",
@@ -1910,8 +1917,8 @@ export const en = {
   "profile.email_code_required": "Enter the code from your email",
   "profile.email_code_refused": "This code is incorrect or no longer valid.",
   "profile.authenticator": "Authenticator app",
-  "profile.authenticator_enabled": "An authenticator app is enabled.",
-  "profile.authenticator_hint": "Use an authenticator app for an extra sign-in check.",
+  "profile.authenticator_enabled": "Set up",
+  "profile.authenticator_hint": "Not set up",
   "profile.setup_authenticator": "Set up authenticator",
   "profile.authenticator_scan":
     "Scan this QR code with your authenticator app, then enter its current six-digit code.",
@@ -1926,8 +1933,6 @@ export const en = {
   "profile.google_linked": "Your Google account is linked.",
   "profile.google_hint": "Link your Google account as another way to log in.",
   "profile.setup_google": "Set up Google login",
-  "profile.google_unavailable":
-    "Google login becomes available when it is configured for this installation.",
   "action.done": "Done",
   "action.download": "Download",
   "profile.passkeys": "Passkeys",
@@ -7302,9 +7307,13 @@ export const es: Record<StringKey, string> = {
   "email.settings.testing": "Enviando prueba…",
   "email.settings.test_help": "Ayuda con el resultado de la prueba",
   "email.settings.accepted": "El servidor de correo ha aceptado la prueba. Revisa tu bandeja.",
-  "profile.title": "Tu perfil",
+  "profile.title": "Configuración de la cuenta",
   "profile.details": "Tus datos",
-  "profile.security": "Seguridad",
+  "profile.security": "Inicio de sesión",
+  "profile.missing": "Falta",
+  "profile.pin_set": "Configurado",
+  "profile.pin_unset": "Sin configurar",
+  "profile.password_set": "Configurada",
   "profile.language": "Idioma",
   "profile.saved": "Se han guardado tus cambios.",
   "staff.invitation_captured":
@@ -7328,7 +7337,6 @@ export const es: Record<StringKey, string> = {
   "profile.change_password": "Cambiar contraseña",
   "profile.add_password": "Crear una contraseña",
   "profile.change_pin": "Cambiar PIN",
-  "profile.phone_unverified": "(Sin verificar)",
   "profile.pending_email": "Nuevo correo pendiente de confirmación",
   "profile.confirm_email": "Confirmar nuevo correo",
   "profile.email_code": "Código de confirmación del correo",
@@ -7337,8 +7345,8 @@ export const es: Record<StringKey, string> = {
   "profile.email_code_required": "Introduce el código de tu correo",
   "profile.email_code_refused": "Este código no es correcto o ya no es válido.",
   "profile.authenticator": "Aplicación de autenticación",
-  "profile.authenticator_enabled": "Hay una aplicación de autenticación activada.",
-  "profile.authenticator_hint": "Usa una aplicación de autenticación como comprobación adicional.",
+  "profile.authenticator_enabled": "Configurada",
+  "profile.authenticator_hint": "Sin configurar",
   "profile.setup_authenticator": "Configurar autenticador",
   "profile.authenticator_scan":
     "Escanea este código QR con tu aplicación de autenticación e introduce su código actual de seis dígitos.",
@@ -7353,8 +7361,6 @@ export const es: Record<StringKey, string> = {
   "profile.google_linked": "Tu cuenta de Google está vinculada.",
   "profile.google_hint": "Vincula tu cuenta de Google como otra forma de iniciar sesión.",
   "profile.setup_google": "Configurar el inicio con Google",
-  "profile.google_unavailable":
-    "El inicio con Google estará disponible cuando se configure para esta instalación.",
   "action.done": "Listo",
   "action.download": "Descargar",
   "profile.passkeys": "Passkeys",
@@ -10974,6 +10980,7 @@ export const regionalDashboardCatalogues = {
   },
   "ca-ES": {
     ...catalanSignInAndShell,
+    ...catalanProfile,
     ...catalanUsersAndAccessRoles,
     ...catalanServers,
     ...catalanBackups,

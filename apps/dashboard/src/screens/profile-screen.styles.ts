@@ -7,6 +7,10 @@ export const profileScreenStyles = css`
   section {
     margin-block: var(--wt-space-6);
   }
+  [slot="details"] .fields {
+    max-inline-size: var(--wt-form-max-width);
+    margin-block: var(--wt-space-4);
+  }
   .fields {
     display: grid;
     gap: var(--wt-space-4);
@@ -18,15 +22,8 @@ export const profileScreenStyles = css`
     display: flex;
     gap: var(--wt-space-2);
   }
-  /* Each passkey is a member of the "Passkeys" row above it, not a setting in its own right —
-     inset and in the muted/normal-weight voice (vs. the bold field-value every other row here
-     uses) so the list reads as subordinate detail. */
   .passkey-item {
     padding-left: var(--wt-space-5);
-  }
-  .passkey-text {
-    font-weight: var(--wt-font-weight-normal);
-    color: var(--wt-color-text-muted);
   }
   /* When the row is too narrow, the last-use phrase moves to the next line whole. */
   .passkey-use {
@@ -36,6 +33,10 @@ export const profileScreenStyles = css`
   .action-row {
     padding-block: var(--wt-space-3);
   }
+  .missing {
+    color: var(--wt-color-warning);
+  }
+  .row:not(:first-child),
   .action-row:not(:first-child) {
     border-top: 1px solid var(--wt-color-border);
   }
@@ -59,7 +60,6 @@ export const profileScreenStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .passkeys-row .hint,
   .passkeys-row .error {
     grid-column: 1 / -1;
     margin: 0;
@@ -82,6 +82,7 @@ export const profileScreenStyles = css`
     min-width: 0;
   }
   .action-row .labelled {
+    font-size: var(--wt-font-size-sm);
     position: relative;
     align-self: flex-start;
     /* Half a badge of room after the label, so the badge starts where the words end. */

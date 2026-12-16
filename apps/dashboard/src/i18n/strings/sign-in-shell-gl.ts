@@ -200,7 +200,7 @@ export const galicianSignInAndShell = {
   "person.email": "Correo electrónico",
   "profile.data_copy_download": "Descarga unha copia dos teus datos",
   "profile.language": "Idioma",
-  "profile.title": "O teu perfil",
+  "profile.title": "Configuración da conta",
   "tax_office.download_month": "Descarga {month}",
   "tax_office.download_no_month": "Descarga o mes",
   "tax_office.notice_failed": "Non se puideron preparar as facturas de {month}.",

@@ -17,6 +17,7 @@ function stubApi(): DashboardApi {
       telephone: "+34 600 000 000",
       email: "alex@example.com",
       locale: "en-GB",
+      hasPin: true,
       hasPassword: true,
       hasTotp: false,
       hasGoogle: false,

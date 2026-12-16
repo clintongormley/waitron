@@ -21,8 +21,13 @@ export const galicianProfile = {
   "person.last_names": "Apelido ou apelidos",
   "person.pin": "PIN",
   "person.telephone": "Teléfono",
+  "staff.field_telephone": "Teléfono",
   "profile.details": "Os teus datos",
-  "profile.security": "Seguridade",
+  "profile.security": "Inicio de sesión",
+  "profile.missing": "Falta",
+  "profile.pin_set": "Configurado",
+  "profile.pin_unset": "Sen configurar",
+  "profile.password_set": "Configurado",
   "profile.saved": "Gardáronse os teus cambios.",
   "profile.email_sent":
     "Enviouse o correo de confirmación. Introduce o código que recibas no novo enderezo.",
@@ -36,7 +41,6 @@ export const galicianProfile = {
   "profile.change_password": "Cambia o contrasinal",
   "profile.add_password": "Configura un contrasinal",
   "profile.change_pin": "Cambia o PIN",
-  "profile.phone_unverified": "(Sen verificar)",
   "profile.pending_email": "Novo correo pendente de confirmación",
   "profile.confirm_email": "Confirma o novo correo",
   "profile.email_code": "Código de confirmación do correo",
@@ -44,9 +48,8 @@ export const galicianProfile = {
   "profile.email_code_required": "Introduce o código do correo",
   "profile.email_code_refused": "Este código non é correcto ou xa non é válido.",
   "profile.authenticator": "Aplicación de autenticación",
-  "profile.authenticator_enabled": "Hai unha aplicación de autenticación activada.",
-  "profile.authenticator_hint":
-    "Unha aplicación de autenticación engade unha comprobación ao inicio de sesión.",
+  "profile.authenticator_enabled": "Configurada",
+  "profile.authenticator_hint": "Sen configurar",
   "profile.setup_authenticator": "Configura a aplicación",
   "profile.authenticator_scan":
     "Escanea este código QR coa aplicación de autenticación e introduce o código actual de seis díxitos.",
@@ -61,8 +64,6 @@ export const galicianProfile = {
   "profile.google_linked": "A túa conta de Google está vinculada.",
   "profile.google_hint": "Vincula a túa conta de Google para ter outro xeito de iniciar sesión.",
   "profile.setup_google": "Configura o inicio de sesión con Google",
-  "profile.google_unavailable":
-    "O inicio de sesión con Google estará dispoñible cando se configure nesta instalación.",
   "profile.passkeys": "Chaves de acceso",
   "profile.no_passkeys": "Aínda non engadiches ningunha chave de acceso.",
   "profile.remove_passkey": "Queres quitar {name}?",
