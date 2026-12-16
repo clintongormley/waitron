@@ -251,7 +251,9 @@ it("names the zone of a venue on UTC as UTC", async () => {
     api: { getBackupAudit: async () => ({ ...result, timeZone: "UTC" }) },
   } as never);
   await expect
-    .poll(() => el.shadowRoot?.querySelector("section > p:nth-of-type(2)")?.textContent?.trim())
+    .poll(() =>
+      el.shadowRoot?.querySelector(".read-kept-content > p:first-of-type")?.textContent?.trim(),
+    )
     .toMatch(/^1 Jul 2026 ·\s+UTC$/);
 });
 
