@@ -234,6 +234,49 @@ it("recovers a failed initial load and ignores model reads that settle after rem
   expect(el.shadowRoot!.querySelector("opening-hours-year")!.year).toBe(2026);
 });
 
+it("draws grey shapes under the heading until the opening hours are first read", async () => {
+  let answer!: (data: OpeningHoursModel) => void;
+  const el = document.createElement("dashboard-opening-hours-screen");
+  el.api = new OpeningHoursApi((async (path: string) =>
+    path.includes("/opening-hours/year?")
+      ? yearRead(2026)
+      : new Promise<OpeningHoursModel>((done) => {
+          answer = done;
+        })) as DashboardRequest);
+  applyTokens(el);
+  hosts.push(el);
+  document.body.append(el);
+  const shape = () => el.shadowRoot!.querySelector("[data-test=calendar-loading] wt-placeholder");
+  await expect.poll(shape, { timeout: 5_000 }).not.toBeNull();
+  const heading = el.shadowRoot!.querySelector("h1")!.getBoundingClientRect();
+  expect(shape()!.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(shape()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(heading.bottom);
+  expect(drawnView(el as Screen)).toBeUndefined();
+  answer(model());
+  await expect.poll(() => drawnView(el as Screen)).toBe("year");
+  expect(el.shadowRoot!.querySelector("[data-test=calendar-loading]")).toBeNull();
+});
+
+it("ends the grey shapes when the first read fails", async () => {
+  let refuse!: (error: Error) => void;
+  const el = document.createElement("dashboard-opening-hours-screen");
+  el.api = new OpeningHoursApi(
+    (() =>
+      new Promise((_, reject) => {
+        refuse = reject;
+      })) as DashboardRequest,
+  );
+  hosts.push(el);
+  document.body.append(el);
+  const loading = () => el.shadowRoot!.querySelector("[data-test=calendar-loading]");
+  await expect
+    .poll(() => loading()?.querySelector("wt-placeholder"), { timeout: 5_000 })
+    .toBeTruthy();
+  refuse(new Error("offline"));
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull();
+  expect(loading()).toBeNull();
+});
+
 it("reads no prep-station list, on the Year or on an old station address", async () => {
   const paths: string[] = [];
   const read = (async (path: string) => {

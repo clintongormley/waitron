@@ -3,6 +3,7 @@ import { zoneDateFormatter } from "@waitron/shared";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  currentLocale,
   t as tKit,
   type CalendarViewEntry,
   type CalendarViewHost,
@@ -19,6 +20,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import "./season-painter.js";
 import type { PainterNavigation } from "./season-painter.js";
 import "./opening-hours-year.js";
@@ -121,6 +123,7 @@ export class OpeningHoursScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    FirstListRead.styles,
     calendarNowStyles,
     calendarSelectionStyles,
     calendarSelectModeStyles,
@@ -223,6 +226,9 @@ export class OpeningHoursScreen extends LitElement {
   /** What a box button does once the box has closed. */
   private afterDayBox?: () => unknown;
   @state() private readError = "";
+  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
+    locale: currentLocale,
+  });
   @state() private seasonDialog?: SeasonDialog;
   @state() private seasonActionError = "";
   @state() private failedSelection?: readonly LocalDate[];
@@ -1614,7 +1620,9 @@ export class OpeningHoursScreen extends LitElement {
       this.moduleView && (this.model || this.readError)
         ? this.moduleContent(this.moduleView)
         : !this.model
-          ? nothing
+          ? this.readError
+            ? nothing
+            : this.#firstRead.render("calendar-loading")
           : this.view === "year"
             ? html`${this.yearReadError ? html`<p role="alert" data-test="year-read-error">${this.yearReadError}</p>` : nothing}
                 <opening-hours-year
