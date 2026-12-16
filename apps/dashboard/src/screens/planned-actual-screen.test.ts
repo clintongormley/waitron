@@ -1,11 +1,11 @@
 import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { t } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PersonSummary, PlannedVsActualRow } from "../api/staff-api.js";
@@ -72,6 +72,11 @@ const refused = (code: string) => `${t("planned.load_failed")} ${codeMessage(cod
 const placeholders = (el: PlannedActualScreen) =>
   reportRoot(el).querySelectorAll("wt-placeholder").length;
 
+const days = (el: PlannedActualScreen) =>
+  [...reportRoot(el).querySelectorAll("tbody tr")].map((row) =>
+    row.children[1]?.textContent?.trim(),
+  );
+
 function step(el: PlannedActualScreen, direction: "previous" | "next" | "today"): void {
   const button = el.shadowRoot!.querySelector<HTMLElement>(`[data-step=${direction}]`);
   expect(button).not.toBeNull();
@@ -129,6 +134,45 @@ describe("planned-actual-screen", () => {
 
     await page.getByRole("button", { name: t("planned.planned"), exact: true }).click();
     await expect.poll(displayedDurations).toEqual(["15 min", "1 h", "2 h", "3 h"]);
+  });
+
+  it("writes each day as Hours does, with the year only outside the week's own, and again when the language changes", async () => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    const api = stubApi({
+      getPlannedVsActual: vi.fn().mockResolvedValue([
+        { ...rows[0]!, workDate: "2026-12-28" },
+        { ...rows[0]!, workDate: "2027-01-01" },
+      ]),
+    });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await flush(el);
+    expect(days(el)).toEqual(["lun 28 dic", "vie 1 ene 2027"]);
+
+    setLocale("en-GB");
+    await expect.poll(() => days(el)).toEqual(["Mon 28 Dec", "Fri 1 Jan 2027"]);
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Planned vs actual");
+  });
+
+  it("sorts Day by date, not by the words shown", async () => {
+    setLocale("en-GB");
+    vi.setSystemTime(new Date("2026-03-02T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    const api = stubApi({
+      getPlannedVsActual: vi
+        .fn()
+        .mockResolvedValue(
+          ["2026-03-06", "2026-03-02", "2026-03-04"].map((workDate) => ({ ...rows[0]!, workDate })),
+        ),
+    });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await flush(el);
+    await page.getByRole("button", { name: t("planned.day"), exact: true }).click();
+    await expect.poll(() => days(el)).toEqual(["Mon 2 Mar", "Wed 4 Mar", "Fri 6 Mar"]);
   });
 
   it("right-aligns the three duration headings and values with even-width digits", async () => {

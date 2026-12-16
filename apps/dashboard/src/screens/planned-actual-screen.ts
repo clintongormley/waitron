@@ -14,8 +14,10 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import { t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PlannedVsActualRow } from "../api/staff-api.js";
+import { hoursDate } from "../hours-format.js";
 import { MS_PER_DAY, mondayOf, today } from "../date-utils.js";
 import { personNameMap, resolvePersonName } from "../person-utils.js";
+import { LocaleChangeController } from "../state/locale-controller.js";
 import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 
 function weekEnd(monday: string): string {
@@ -58,6 +60,11 @@ export class PlannedActualScreen extends LitElement {
   @state() private rows: PlannedVsActualRow[] = [];
   @state() private rowsLoaded = false;
   #names = new Map<string, string>();
+
+  constructor() {
+    super();
+    new LocaleChangeController(this);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -130,11 +137,15 @@ export class PlannedActualScreen extends LitElement {
   }
   #renderTable(): TemplateResult {
     const name = (row: PlannedVsActualRow) => this.#name(row.personId);
-    const day = (row: PlannedVsActualRow) => row.workDate;
     const flags = (row: PlannedVsActualRow) => this.#flags(row);
     const columns: DataTableColumn<PlannedVsActualRow>[] = [
       { key: "person", label: t("planned.person"), rowHeader: true, cell: name, sortValue: name },
-      { key: "day", label: t("planned.day"), cell: day, sortValue: day },
+      {
+        key: "day",
+        label: t("planned.day"),
+        cell: (row) => hoursDate(row.workDate, this.weekMonday),
+        sortValue: (row) => row.workDate,
+      },
       ...(["planned", "worked", "late"] as const).map((kind) => {
         const key = `${kind}Minutes` as const;
         const minutes = (row: PlannedVsActualRow) => row[key];
