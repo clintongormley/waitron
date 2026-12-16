@@ -115,7 +115,11 @@ export class TableBillNavigation {
       ...this.host.releasedBills(),
       held,
     ]);
-    if (billId === undefined || billId === this.host.activeTabId()) return;
+    if (billId === undefined || billId === this.host.activeTabId()) {
+      // Another till may have settled this bill while the floor was showing.
+      void this.host.loadLinesAndBills(undefined, true);
+      return;
+    }
     if (await this.switchToBill(billId))
       await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
   }
