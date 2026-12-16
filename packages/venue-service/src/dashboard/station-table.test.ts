@@ -416,7 +416,9 @@ it("A773 station policy: shows whether each station waits for the pass", async (
   const column = el
     .shadowRoot!.querySelector("wt-data-table")!
     .columns.find(({ key }) => key === "waitsForPass")!;
-  expect(column.help?.text).toBe("Its dishes wait at the pass until the pass sends them out.");
+  expect(column.help?.text).toBe(
+    "Its dishes wait on the station’s screen until the pass fires them.",
+  );
   setLocale("es");
   const es = await mount(stations);
   expect(cell(es, "grill")).toBe("Sí");

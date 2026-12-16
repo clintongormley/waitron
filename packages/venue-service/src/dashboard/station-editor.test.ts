@@ -868,7 +868,7 @@ it("keeps Name, Colour, Ticket printers and Held at the pass visible before the 
   expect(waitsSwitch(el).label).toBe("Held at the pass");
   expect(waitsSwitch(el).checked).toBe(true);
   expect(waitsHint(el).textContent).toBe(
-    "Its dishes wait at the pass until the pass sends them out.",
+    "Its dishes wait on the station’s screen until the pass fires them.",
   );
 });
 
