@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import { appText } from "../test/order-refusal.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
 import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
@@ -263,8 +264,7 @@ const unanswered = (workingOrderId: string) => ({
   workingOrderId,
 });
 const presented = (el: TillApp) => el.shadowRoot!.querySelector("till-presented-pay-dialog");
-const saysUnanswered = (el: TillApp) =>
-  el.shadowRoot!.textContent!.includes(codeMessage("copied_bill.unanswered"));
+const saysUnanswered = (el: TillApp) => appText(el).includes(codeMessage("copied_bill.unanswered"));
 
 async function typeNumber(el: TillApp, number: string): Promise<void> {
   const open = sheet(el)!;

@@ -6499,7 +6499,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
     expect(reads()).toBe(1);
     expect(dialog(el)!.refusal).toBeNull();
-    expect(el.shadowRoot!.textContent + dialog(el)!.shadowRoot!.textContent).not.toContain(
+    expect(appText(el) + dialog(el)!.shadowRoot!.textContent).not.toContain(
       t("bill_pay.read_failed"),
     );
     expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();

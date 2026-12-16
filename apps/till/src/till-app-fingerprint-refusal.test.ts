@@ -1,5 +1,5 @@
 import { leaveCoordinatorFor } from "@waitron/ui";
-import { appRefusal } from "../test/order-refusal.js";
+import { appRefusal, appText } from "../test/order-refusal.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CloseWithoutPayingView } from "./api/client.js";
@@ -117,7 +117,7 @@ async function openCounter(el: TillApp) {
 
 function expectRefused(el: TillApp) {
   expect(banner(el)?.textContent?.trim()).toBe(codeMessage(refusal.code));
-  expect(el.shadowRoot!.textContent).not.toContain(refusal.code);
+  expect(appText(el)).not.toContain(refusal.code);
   expect(
     el.shadowRoot!.querySelector("till-ticket-view, till-settlement-document-dialog"),
   ).toBeNull();
