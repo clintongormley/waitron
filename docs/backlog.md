@@ -696,10 +696,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#task-17-991-a-bill-left-unpaid)
 
 
-- **A1913. Remaining quantity labels.** Receipts and the printed bill move to the shared form
-  (`0,35 kg Pescado`, `2 × Gravy`; today `0,350 kg Pescado`, `Gravy x2`), printed text only, the
-  stored record and its hash input unchanged (watcher, 2026-12-14 22:14).
-
 - **Loose ends left by the table actions plan (Task 8, #869; C77/C86; C84).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 

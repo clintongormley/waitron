@@ -1,7 +1,7 @@
 import { customerColumns, formatInvoiceNumber, storedCounterparty } from "@waitron/core";
 import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
-import { isEachUnitSnapshot } from "@waitron/orders-sales/receipt-figures.js";
+import { isCountedInEach } from "@waitron/orders-sales/receipt-figures.js";
 import {
   type Transaction,
   persons,
@@ -445,20 +445,23 @@ async function readSaleLines(tx: Transaction, saleId: string): Promise<OrderLine
     .from(saleLines)
     .where(eq(saleLines.saleId, saleId))
     .orderBy(saleLines.lineNo);
-  return rows.map((line) => ({
-    sentNutrition: null,
-    sent: false,
-    lineNo: line.lineNo,
-    name: line.name,
-    variantName: line.variantName,
-    quantity: thousandthsToDecimal(line.quantity),
-    ...(line.unitName === null || isEachUnitSnapshot(line.unitName)
-      ? {}
-      : { unitName: line.unitName }),
-    total: centsToDecimal(line.gross ?? line.total),
-    listUnitPrice: null,
-    creditedTo: null,
-  }));
+  return rows.map((line) => {
+    const quantity = thousandthsToDecimal(line.quantity);
+    return {
+      sentNutrition: null,
+      sent: false,
+      lineNo: line.lineNo,
+      name: line.name,
+      variantName: line.variantName,
+      quantity,
+      ...(line.unitName === null || isCountedInEach(line.unitName, quantity)
+        ? {}
+        : { unitName: line.unitName }),
+      total: centsToDecimal(line.gross ?? line.total),
+      listUnitPrice: null,
+      creditedTo: null,
+    };
+  });
 }
 
 function invoiceReference(invoice: {

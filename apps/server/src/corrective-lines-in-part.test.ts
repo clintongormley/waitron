@@ -21,6 +21,7 @@ import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { markGivenBackInPart } from "./corrective-lines-in-part.js";
 import { receiptFigures } from "./receipt-facts.js";
+import { columnText } from "./receipt-figures.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -255,7 +256,7 @@ it.each(["12.00", "36.00"])(
         section.kind === "withVat"
           ? [
               [
-                section.group.quantity,
+                columnText(section.group.quantity),
                 section.group.item,
                 section.group.amount,
                 section.group.adjustments.map((each) => [each.item, each.amount]),

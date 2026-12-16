@@ -13,7 +13,6 @@ import {
   isZeroDecimal,
   multiplyDecimal,
   negateDecimal,
-  perDishOptionQuantity,
   resolveSnapshotText,
   subtractDecimal,
   sumDecimals,
@@ -25,13 +24,16 @@ import {
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import {
   beforeVatFigures,
+  columnText,
   invoiceDiscounts,
   isFiled,
+  NO_QUANTITY,
   quantityText,
   type FiguredGroup,
   type FiguredLine,
   type FiledLine,
   type GroupDiscount,
+  type QuantityText,
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
 import { formatAmount, formatVatRate, type MoneyPaper } from "./receipt-money.js";
@@ -127,8 +129,9 @@ export interface FiledFigureRow {
 
 export interface WithVatOption {
   item: string;
-  quantity: string;
-  combinedCount?: string;
+  /** The extra's total over its dishes. Empty for an extra given back in part, and for one extra on
+   *  one dish of a simplified invoice. */
+  quantity: QuantityText;
   amount: Decimal;
   rateLetter: string;
 }
@@ -142,7 +145,9 @@ export interface WithVatAdjustment {
 
 /** A dish priced with VAT: every line of a simplified invoice, and an unfiled dish on a full one. */
 export interface WithVatFigures {
-  quantity: string;
+  /** Empty for a dish given back in part, and for the one line of a document that takes its invoice
+   *  to zero. */
+  quantity: QuantityText;
   item: string;
   /** Absent for a set menu's covered dish. */
   amount?: Decimal;
@@ -316,7 +321,7 @@ function oneLineFigures(
     const lines: FigureSection[] = rates.map(({ rate, gross }) => ({
       kind: "withVat",
       group: {
-        quantity: "",
+        quantity: NO_QUANTITY,
         item,
         amount: gross,
         rateLetter: (rate === undefined ? undefined : letters?.get(rate)) ?? "",
@@ -345,6 +350,11 @@ function oneLineFigures(
         ? [{ kind: "filed", rows: [...rows, ...first.rows] }, ...rest]
         : [{ kind: "filed", rows }, ...figures.sections],
   };
+}
+
+/** One, sold or credited. */
+function isOne(quantity: string): boolean {
+  return Math.abs(Number(quantity)) === 1;
 }
 
 export function receiptFigures(
@@ -443,7 +453,9 @@ export function receiptFigures(
     const { line, figures } = figuredLine;
     const heading: FiledFigureRow = {
       kind: line.givenBackAsDiscount ? "discount" : line.advance === undefined ? kind : "advance",
-      units: line.givenBackInPart ? "" : quantityText(line, namesLocale, locale),
+      units: columnText(
+        line.givenBackInPart ? NO_QUANTITY : quantityText(line, namesLocale, locale),
+      ),
       item: itemName(line),
       indent,
     };
@@ -496,13 +508,20 @@ export function receiptFigures(
       tableRows.push(discountRow(discount, 2, withVat.under.get(at)![index]!));
     }
   };
+  const optionQuantity = (option: TillSaleLine, dish: TillSaleLine): QuantityText => {
+    if (option.givenBackInPart) return NO_QUANTITY;
+    const { quantity, unitName, soldInEach } = option;
+    const shown = quantityText({ quantity, unitName, soldInEach }, namesLocale, locale);
+    const oneOnOneDish = shown.unit === null && isOne(quantity) && isOne(dish.quantity);
+    return simplified && oneOnOneDish ? NO_QUANTITY : shown;
+  };
   const withVatGroup = ({ dish, options }: LineGroup): WithVatFigures => {
     // Without its filed figures, a dish priced per pack prints its quantity, not its packs.
     const { quantity: count, unitName, soldInEach } = dish;
     const shown = quantityText({ quantity: count, unitName, soldInEach }, namesLocale, locale);
     const amount = dish.listGross === undefined ? soldGross(dish) : decimal(dish.listGross);
     const group: WithVatFigures = {
-      quantity: dish.givenBackInPart ? "" : shown,
+      quantity: dish.givenBackInPart ? NO_QUANTITY : shown,
       item: itemName(dish),
       ...(isCoveredDish(dish) ? {} : { amount }),
       ...(simplified && isSurcharge(dish, amount) ? { surcharge: true as const } : {}),
@@ -513,8 +532,6 @@ export function receiptFigures(
       adjustments: [],
     };
     const sold = decimal(count);
-    const dishCount = Number(count);
-    const groupedCount = dishCount >= 2 && Number.isInteger(dishCount);
     const recorded = dish.listGross === undefined ? dish.unitPriceGross : dish.listUnitPriceGross;
     if (
       simplified &&
@@ -527,35 +544,14 @@ export function receiptFigures(
       const unit = decimal(recorded);
       // A weighed amount is rounded to the cent, so the price it was sold at may not give it back.
       if (compareDecimal(multiplyDecimal(unit, sold), amount) === 0) {
-        // Counted exactly when the quantity printed above carries no unit name.
         group.perUnit =
-          shown === formatDecimalInput(count, locale)
-            ? { price: unit }
-            : { price: unit, unitName: resolveSnapshotText(unitName!, namesLocale, namesLocale) };
+          shown.unit === null ? { price: unit } : { price: unit, unitName: shown.unit };
       }
     }
     for (const option of options) {
-      const item = itemName(option);
-      let quantity: string;
-      let combinedCount: string | undefined;
-      if (option.givenBackInPart) {
-        quantity = "";
-      } else if (!simplified) {
-        const { quantity: count, unitName, soldInEach } = option;
-        quantity = quantityText({ quantity: count, unitName, soldInEach }, namesLocale, locale);
-      } else if (option.unitName == null || option.soldInEach === true) {
-        const perDish = perDishOptionQuantity(option.quantity, dish.quantity);
-        quantity = perDish > 1 ? `x${perDish}` : "";
-        if (groupedCount || (dishCount === 1 && perDish > 1)) {
-          combinedCount = formatDecimalInput(option.quantity, locale);
-        }
-      } else {
-        quantity = `${formatDecimalInput(option.quantity, locale)} ${resolveSnapshotText(option.unitName, namesLocale, namesLocale)}`;
-      }
       group.options.push({
-        item,
-        quantity,
-        ...(combinedCount === undefined ? {} : { combinedCount }),
+        item: itemName(option),
+        quantity: optionQuantity(option, dish),
         amount: decimal(option.listGross ?? option.gross),
         rateLetter: letter(option),
       });

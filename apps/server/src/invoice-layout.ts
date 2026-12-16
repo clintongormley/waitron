@@ -38,6 +38,7 @@ import {
   type FigureSection,
   type ReceiptFacts,
 } from "./receipt-facts.js";
+import { columnText } from "./receipt-figures.js";
 import { formatMoney, formatVatRate, receiptRefundLabel } from "./receipt-money.js";
 
 const MARGIN = 36;
@@ -364,7 +365,7 @@ const QUANTITY_WIDTH = 40;
 const QUANTITY_MAX_WIDTH = 72;
 
 function tableColumns({ labels, simplified }: ReceiptFacts, rows: TableRow[]): TableColumn[] {
-  // A weighed quantity ("0,350 kg") wraps in the narrow column, so the column grows to its widest
+  // A weighed quantity ("0,375 kg") wraps in the narrow column, so the column grows to its widest
   // quantity and Description gives up the room.
   const quantity = Math.min(
     QUANTITY_MAX_WIDTH,
@@ -445,11 +446,17 @@ function tableRows(facts: ReceiptFacts): TableRow[] {
         group.amount === undefined
           ? group.rateLetter
           : `${plus}${lettered(group.amount, group.rateLetter)}`;
-      rows.push(withVat(group.item, group.quantity, price, amount, 0));
+      rows.push(withVat(group.item, columnText(group.quantity), price, amount, 0));
       for (const answer of group.answers) rows.push(withVat(answer, "", "", "", 2));
       for (const option of group.options) {
         rows.push(
-          withVat(option.item, option.quantity, "", lettered(option.amount, option.rateLetter), 2),
+          withVat(
+            option.item,
+            columnText(option.quantity),
+            "",
+            lettered(option.amount, option.rateLetter),
+            2,
+          ),
         );
       }
       for (const adjustment of group.adjustments) {

@@ -1414,7 +1414,7 @@ describe("a whole credit of the rest's invoice (ruling L9)", () => {
     expect(sumDecimals(ticket.lines.map((line) => decimal(line.gross)))).toBe(ticket.total);
     const words = await caption(rest.advanceIds[0]!);
     const entries = printed(ticket);
-    expect(entries).toContain(`-1 ${words} 30,00`);
+    expect(entries).toContain(`-1 × ${words} 30,00`);
     expect(entries.some((line) => line.startsWith(`${spanish.total} -90,00`))).toBe(true);
   });
 

@@ -16,17 +16,16 @@ import {
 } from "@waitron/printing";
 import {
   conjunctionList,
-  formatQuantityName,
   partyTablesName,
+  quantityLead,
   stringToThousandths,
   thousandthsToDecimal,
 } from "@waitron/shared";
 import type { TicketGrouping } from "@waitron/shared";
 import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
-import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import { kitchenAllergenLabel, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
-import { trimQuantityForDisplay } from "./receipt-lines.js";
+import { quantityForDisplay } from "./receipt-lines.js";
 import {
   kitchenLanguageFor as ticketLanguage,
   kitchenTicketWords,
@@ -205,16 +204,6 @@ export function arrangeTicketItems(
   }));
 }
 
-export function kitchenQuantityText(qty: number | string, locale: string): string {
-  return formatDecimalInput(trimQuantityForDisplay(String(qty)), locale);
-}
-
-/** What comes before a dish's name: `2 × ` for a counted dish, `0,5 kg ` for a measured one. */
-function quantityPrefix(item: Pick<KitchenTicketItem, "qty" | "unit">, locale: string): string {
-  const amount = kitchenQuantityText(item.qty, locale);
-  return item.unit ? `${amount} ${item.unit} ` : formatQuantityName(amount, "");
-}
-
 /**
  * The note is operator-typed, so it can carry line breaks and other control bytes that would split it
  * across lines or reach the printer as commands. Each run of them becomes one space. Only the note is
@@ -303,7 +292,7 @@ function emitItem(
   const text = (s: string, indent: number): void => {
     for (const line of wrapText(prepareText(s), columns, indent)) b.line(line);
   };
-  const prefix = `${sign}${quantityPrefix(item, locale)}`;
+  const prefix = `${sign}${quantityLead(quantityForDisplay(item.qty, locale), item.unit)}`;
   text(`${prefix}${item.name}`, prepareText(prefix).length);
   for (const modifier of item.modifiers ?? []) text(`  + ${modifier}`, 4);
   for (const ref of item.crossRefs ?? []) text(`  > ${ref}`, 4);
@@ -543,7 +532,7 @@ export function formatKitchenTicket(
     const { alsoOnOrder: heading, onHold: held } = kitchenTicketWords(alsoOnOrder.locale);
     emitMarkedHeading(b, `-- ${heading} --`);
     for (const item of alsoOnOrder.items) {
-      const prefix = quantityPrefix(item, alsoOnOrder.locale);
+      const prefix = quantityLead(quantityForDisplay(item.qty, alsoOnOrder.locale), item.unit);
       const line = `${prefix}${item.name} — ${item.stationName}${item.held ? ` ${held}` : ""}`;
       for (const part of wrapText(prepareText(line), columns, prepareText(prefix).length)) {
         b.line(part);

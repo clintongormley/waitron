@@ -8,6 +8,7 @@ import {
   type ReceiptDocumentInput,
   type ReceiptFigures,
 } from "./receipt-facts.js";
+import { columnText } from "./receipt-figures.js";
 import type { TillSaleLine } from "./receipt-lines.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "../test/full-invoice-fixture.js";
 import {
@@ -558,12 +559,12 @@ describe("receipt figure details", () => {
     const [section] = receiptFigures(input).sections;
     expect(section).toMatchObject({
       kind: "withVat",
-      group: { item: "Pie", quantity, amount: gross },
+      group: { item: "Pie", quantity: { amount: quantity, unit: null }, amount: gross },
     });
     expect(section?.kind === "withVat" && section.group).not.toHaveProperty("perUnit");
   });
 
-  it("carries combined counts for counted extras and the measured extra's total quantity", () => {
+  it("carries every extra's total, counted or measured", () => {
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.invoiceLocale = "en-GB";
     input.result.invoiceType = "F2";
@@ -588,45 +589,73 @@ describe("receipt figure details", () => {
     const [section] = receiptFigures(input).sections;
     expect(section?.kind === "withVat" && section.group).not.toHaveProperty("surcharge");
     expect(section?.kind === "withVat" && section.group.options).toEqual([
-      { item: "Wafer", quantity: "x2", combinedCount: "4", amount: "2.00", rateLetter: "" },
-      { item: "Cherry", quantity: "", combinedCount: "2", amount: "1.00", rateLetter: "" },
-      { item: "Berries", quantity: "0.250 kg", amount: "3.00", rateLetter: "" },
+      { item: "Wafer", quantity: { amount: "4", unit: null }, amount: "2.00", rateLetter: "" },
+      { item: "Cherry", quantity: { amount: "2", unit: null }, amount: "1.00", rateLetter: "" },
+      { item: "Berries", quantity: { amount: "0.25", unit: "kg" }, amount: "3.00", rateLetter: "" },
     ]);
   });
 
   it.each([
-    ["two named portions", "2", "4", "2.00", "4"],
-    ["one dish", "1", "2", "2.00", "2"],
-    ["two refunded portions", "-2", "-4", "-2.00", undefined],
+    ["two named portions", "2", "4", "2.00"],
+    ["one dish", "1", "2", "2.00"],
+    ["half a dish", "0.5", "1", "2.00"],
+    ["two refunded portions", "-2", "-4", "-2.00"],
+  ] as const)("carries the expected extra count for %s", (_kind, dishCount, quantity, amount) => {
+    const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
+    input.invoiceLocale = "en-GB";
+    input.result.invoiceType = dishCount === "-2" ? "R5" : "F2";
+    if (input.result.invoiceType === "R5") {
+      input.result.corrects = { invoiceNumber: "T/37", issuedAt: "2026-08-16T20:00:00.000Z" };
+    }
+    input.result.lines = [
+      {
+        descriptions: { en: "Pie" },
+        quantity: dishCount,
+        gross: dishCount === "-2" ? "-8.00" : "8.00",
+        unitName: { en: "slice" },
+        unitPrecision: 0,
+      },
+      { descriptions: { en: "Gravy" }, quantity, gross: amount, parentLineNo: 1 },
+    ];
+
+    const [section] = receiptFigures(input).sections;
+    expect(section?.kind === "withVat" && section.group.options).toEqual([
+      {
+        item: "Gravy",
+        quantity: { amount: quantity, unit: null },
+        amount,
+        rateLetter: "",
+      },
+    ]);
+  });
+
+  it.each([
+    ["half a unit", "1", "0.500", undefined, { amount: "0.5", unit: "ea" }],
+    ["one and a half", "1", "1.500", undefined, { amount: "1.5", unit: "ea" }],
+    ["one and a half credited", "-1", "-1.500", undefined, { amount: "-1.5", unit: "ea" }],
+    ["two", "1", "2.000", undefined, { amount: "2", unit: null }],
+    ["one on one dish", "1", "1.000", undefined, { amount: "", unit: null }],
+    ["two of the real Each unit", "1", "2", true, { amount: "2", unit: null }],
   ] as const)(
-    "carries the expected extra count for %s",
-    (_kind, dishCount, quantity, amount, combinedCount) => {
+    "counts a whole extra, and keeps a fraction's unit, in a unit only named like Each: %s",
+    (_kind, dishCount, extraCount, soldInEach, quantity) => {
       const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
       input.invoiceLocale = "en-GB";
-      input.result.invoiceType = dishCount === "-2" ? "R5" : "F2";
-      if (input.result.invoiceType === "R5") {
-        input.result.corrects = { invoiceNumber: "T/37", issuedAt: "2026-08-16T20:00:00.000Z" };
-      }
+      input.result.invoiceType = "F2";
       input.result.lines = [
+        { descriptions: { en: "Toast" }, quantity: dishCount, gross: "2.00" },
         {
-          descriptions: { en: "Pie" },
-          quantity: dishCount,
-          gross: dishCount === "-2" ? "-8.00" : "8.00",
-          unitName: { en: "slice" },
-          unitPrecision: 0,
+          descriptions: { en: "Eggs" },
+          quantity: extraCount,
+          gross: "1.00",
+          parentLineNo: 1,
+          unitName: { es: "ud", en: "ea" },
+          ...(soldInEach && { soldInEach }),
         },
-        { descriptions: { en: "Gravy" }, quantity, gross: amount, parentLineNo: 1 },
       ];
-
       const [section] = receiptFigures(input).sections;
       expect(section?.kind === "withVat" && section.group.options).toEqual([
-        {
-          item: "Gravy",
-          quantity: "x2",
-          amount,
-          rateLetter: "",
-          ...(combinedCount === undefined ? {} : { combinedCount }),
-        },
+        { item: "Eggs", quantity, amount: "1.00", rateLetter: "" },
       ]);
     },
   );
@@ -823,7 +852,7 @@ describe("a simplified ticket of a divided set menu", () => {
     ]);
     expect(
       receiptFigures(input).sections.map((section) =>
-        section.kind === "withVat" ? section.group.quantity : section.kind,
+        section.kind === "withVat" ? columnText(section.group.quantity) : section.kind,
       ),
     ).toEqual(["2", "2", "2"]);
   });
@@ -1111,7 +1140,12 @@ describe("a corrective holding a whole line and a line given back in part", () =
   it("leaves the quantity off the part line of a corrective receipt", () => {
     const groups = receiptFigures(correctiveWithPartLine("R5")).sections.map((section) =>
       section.kind === "withVat"
-        ? [section.group.quantity, section.group.item, section.group.amount, section.group.perUnit]
+        ? [
+            columnText(section.group.quantity),
+            section.group.item,
+            section.group.amount,
+            section.group.perUnit,
+          ]
         : section.kind,
     );
     expect(groups).toEqual([
@@ -1134,9 +1168,11 @@ describe("a corrective holding a whole line and a line given back in part", () =
     input.result.lines = [whole!, extra(false), part!, extra(true)];
     input.result.lines[3]!.parentLineNo = 3;
     const counts = receiptFigures(input).sections.flatMap((section) =>
-      section.kind === "withVat" ? section.group.options.map((option) => option.quantity) : [],
+      section.kind === "withVat"
+        ? section.group.options.map((option) => columnText(option.quantity))
+        : [],
     );
-    expect(counts).toEqual(["x2", ""]);
+    expect(counts).toEqual(["-2", ""]);
   });
 });
 
@@ -1365,7 +1401,7 @@ describe("a restatement's reductions", () => {
     expect(
       withVatRows(figures).map(({ item, quantity, amount, rateLetter }) => [
         item,
-        quantity,
+        columnText(quantity),
         amount,
         rateLetter,
       ]),

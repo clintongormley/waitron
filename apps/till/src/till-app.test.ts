@@ -4448,9 +4448,9 @@ describe("till-app", () => {
         receiptPreview: [
           {
             kind: "amount",
-            caption: "3  Agua mineral",
+            caption: "3 × Agua mineral",
             amount: "6,00 €",
-            indent: { after: "3  " },
+            indent: { after: "3 × " },
           },
         ],
       }),

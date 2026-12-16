@@ -1367,7 +1367,7 @@ describe("ordering extras and options — parent + child lines", () => {
     ).join("\n");
 
     expect(result.lines[1]).toMatchObject({ soldInEach: true, quantity: "3" });
-    expect(paper).toMatch(/^ {2}3 {2}Bacon customer +1,50$/mu);
+    expect(paper).toMatch(/^ {2}3 × Bacon customer +1,50$/mu);
     expect(paper).not.toContain("3 pzas");
 
     await withTransaction(suite.db, async (tx) => {
@@ -1407,7 +1407,7 @@ describe("ordering extras and options — parent + child lines", () => {
 
     expect(result.lines[1]).toMatchObject({ quantity: "150" });
     expect(result.lines[1]?.soldInEach).toBeUndefined();
-    expect(paper).toContain("Queso customer 150 ml");
+    expect(paper).toContain("150 ml Queso customer");
     expect(paper).not.toContain("Queso customer x150");
   });
 

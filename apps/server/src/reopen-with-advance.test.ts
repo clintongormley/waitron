@@ -1449,7 +1449,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
       advance: { base: "18.18", tax: "1.82" },
     });
     expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual([
-      `1 ${await caption(advanceId)} -20,00`,
+      `1 × ${await caption(advanceId)} -20,00`,
       ownFigures("18,18", "10 %", "1,82"),
     ]);
   });
@@ -1466,7 +1466,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
       advance: { base: "27.27", tax: "2.73" },
     });
     expect(await advanceAndBeneath(y.correctiveId, advanceId)).toEqual([
-      `-1 ${await caption(advanceId)} 30,00`,
+      `-1 × ${await caption(advanceId)} 30,00`,
       ownFigures("27,27", "10 %", "2,73"),
     ]);
   });
@@ -1487,7 +1487,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
     expect(await advanceAndBeneath(y.correctiveId, advanceId)).toEqual(creditBefore);
     const final = await payRestOf(y.billId, "100.00");
     expect(await advanceAndBeneath(final, advanceId)).toEqual([
-      `1 ${await caption(advanceId)} -20,00`,
+      `1 × ${await caption(advanceId)} -20,00`,
       ownFigures("18,18", "10 %", "1,82"),
     ]);
   });
@@ -1528,7 +1528,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
 
       expect((await issuedAt(correction)) - (await issuedAt(xReceipt))).toBe(offset);
       expect(before).toEqual([
-        `1 ${await caption(advanceId)} -30,00`,
+        `1 × ${await caption(advanceId)} -30,00`,
         ownFigures("27,27", "10 %", "2,73"),
       ]);
       expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual(before);
@@ -1548,7 +1548,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
 
     expect(await issuedAt(final)).toBeLessThan(await issuedAt(correction));
     expect(await advanceAndBeneath(final, advanceId)).toEqual([
-      `1 ${await caption(advanceId)} -20,00`,
+      `1 × ${await caption(advanceId)} -20,00`,
       ownFigures("18,18", "10 %", "1,82"),
     ]);
   });

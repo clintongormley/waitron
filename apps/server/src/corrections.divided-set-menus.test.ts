@@ -228,10 +228,10 @@ describe("money given back on a set menu", () => {
     // The 14.00 receipt is restated as 12.00: the roll prints the set menu as sold with the share
     // given back under it, and the 21% rate less the lemonade's 2.00.
     expect(await printedItems(correctiveId)).toEqual([
-      "1 Soup A",
-      "1 Hake A",
-      "1 Lemonade B",
-      "1 Lunch menu 14,00",
+      "1 × Soup A",
+      "1 × Hake A",
+      "1 × Lemonade B",
+      "1 × Lunch menu 14,00",
       "Descuento -2,00",
       "TOTAL 12,00 €",
       "A 10 % 10,65 1,07 11,72",

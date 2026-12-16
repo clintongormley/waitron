@@ -8,6 +8,7 @@ import {
   printsOnTicket,
   ticketLinesFrom,
   withReceiptListPrices,
+  quantityForDisplay,
 } from "./receipt-lines.js";
 import type { TillSaleLine } from "./receipt-lines.js";
 
@@ -462,5 +463,20 @@ describe("mergeIdenticalGroups", () => {
     const before = structuredClone(groups);
     mergeIdenticalGroups(groups, true);
     expect(groups).toEqual(before);
+  });
+});
+
+describe("quantityForDisplay", () => {
+  it.each([
+    ["es-ES", "0.350", "0,35"],
+    ["en-GB", "0.350", "0.35"],
+    ["ca-ES", "0.350", "0,35"],
+    ["gl-ES", "0.350", "0,35"],
+    ["es-ES", "-0.350", "-0,35"],
+    ["es-ES", "2.000", "2"],
+    ["es-ES", "10", "10"],
+    ["es-ES", 1.5, "1,5"],
+  ])("writes in %s the amount %s as %s", (locale, quantity, shown) => {
+    expect(quantityForDisplay(quantity, locale)).toBe(shown);
   });
 });

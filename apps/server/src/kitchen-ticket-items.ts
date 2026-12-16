@@ -16,16 +16,18 @@ import {
   formatQuantityName,
   perDishOptionQuantity,
   partyTablesName,
+  quantityLead,
   type TicketGrouping,
 } from "@waitron/shared";
 import { eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { kitchenAllergenLabel, extraWithAllergens } from "./i18n/kitchen-allergy.js";
 import { kitchenLanguageFor } from "./i18n/kitchen-ticket.js";
-import { type KitchenTicketItem, kitchenQuantityText, crossRefText } from "./kitchen-ticket.js";
+import { type KitchenTicketItem, crossRefText } from "./kitchen-ticket.js";
 import { readLineNutrition } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readGroupNumberLabels } from "./order-group-records.js";
+import { quantityForDisplay } from "./receipt-lines.js";
 import type { TradingContext } from "./trading-context.js";
 
 /**
@@ -84,7 +86,8 @@ export function extraLabel(
   locale: string,
   unitName?: string,
 ): string {
-  if (unitName !== undefined) return `${kitchenQuantityText(quantity, locale)} ${unitName} ${name}`;
+  if (unitName !== undefined)
+    return `${quantityLead(quantityForDisplay(quantity, locale), unitName)}${name}`;
   const perDish = perDishOptionQuantity(quantity, dishQuantity);
   return perDish > 1 ? formatQuantityName(String(perDish), name) : name;
 }

@@ -10,7 +10,6 @@ const formatter = "packages/shared/src/quantity.ts";
 const otherSurfaces = {
   "apps/customer-menu/src/customer-menu-dish.ts": 1,
   "apps/customer-menu/src/customer-menu-page.ts": 1,
-  "apps/server/src/order-group-reads.ts": 1,
   "apps/till/src/screens/till-table-order-lines.ts": 1,
   "apps/till/src/screens/till-table-order-service-dialogs.ts": 3,
   "apps/till/src/widgets/cancel-sheet.ts": 1,
@@ -24,7 +23,7 @@ const suffixSurfaces = {};
 
 // Weaker than its name: checks literal template joins and suffixes.
 // Expressions with braces, computed separators and joins split across helpers or markup
-// are outside the check. Receipt suffixes and the Counter preview fall into those gaps.
+// are outside the check. The Counter preview falls into those gaps.
 const literalJoin = /\$\{([^{}\r\n]+)\}[ \t]*[×x][ \t]*\$\{([^{}\r\n]+)\}/g;
 const literalSuffix = /\x60[ \t]+[×x]\$\{/g;
 const endsWithWidth = /(?:\bwidth(?:Dots|Bytes)?|Width(?:Dots|Bytes)?)$/;

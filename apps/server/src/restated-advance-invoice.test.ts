@@ -368,7 +368,7 @@ async function exampleTicket() {
 /** The paper from its first dish line on: the dishes, what was taken off them, the total and the
  * VAT table. */
 const fromTheBurger = (lines: readonly string[]) =>
-  lines.slice(lines.findIndex((entry) => entry.startsWith("1 Burger")));
+  lines.slice(lines.findIndex((entry) => entry.startsWith("1 × Burger")));
 
 const english = receiptLabelsFor("en-GB");
 
@@ -404,10 +404,10 @@ describe("a ticket restated with its payment on account backed out", () => {
       spanishAmountLine("-33,00 €", "-55,00", "22,00", advanceNumber),
     );
     expect(fromTheBurger(spanishLines)).toEqual([
-      "1 Burger (customer) 16,50",
-      "1 Salad (customer) 11,00",
-      "1 Bottle of wine (customer) 22,00",
-      "1 Bottle of wine (customer) 22,00",
+      "1 × Burger (customer) 16,50",
+      "1 × Salad (customer) 11,00",
+      "1 × Bottle of wine (customer) 22,00",
+      "1 × Bottle of wine (customer) 22,00",
       `${spanish.reduction} -55,00`,
       "TOTAL 16,50 €",
       vatHeader(spanish),
@@ -419,10 +419,10 @@ describe("a ticket restated with its payment on account backed out", () => {
     const englishLines = printed({ ...ticket, locale: "en-GB" });
     expect(englishLines).toEqual(expect.arrayContaining(["Reduction -55.00", "TOTAL €16.50"]));
     expect(fromTheBurger(englishLines)).toEqual([
-      "1 Burger (customer) 16.50",
-      "1 Salad (customer) 11.00",
-      "1 Bottle of wine (customer) 22.00",
-      "1 Bottle of wine (customer) 22.00",
+      "1 × Burger (customer) 16.50",
+      "1 × Salad (customer) 11.00",
+      "1 × Bottle of wine (customer) 22.00",
+      "1 × Bottle of wine (customer) 22.00",
       "Reduction -55.00",
       "TOTAL €16.50",
       vatHeader(english),
@@ -450,12 +450,12 @@ describe("a ticket restated with its payment on account backed out", () => {
       spanishAmountLine("-33,00 €", "-55,00", "22,00", advanceNumber),
     );
     expect(fromTheBurger(spanishLines)).toEqual([
-      "1 Burger (customer) 16,50",
-      "1 Salad (customer) 11,00",
+      "1 × Burger (customer) 16,50",
+      "1 × Salad (customer) 11,00",
       `${spanish.discount} 100 % -11,00`,
-      "1 Bottle of wine (customer) 22,00",
+      "1 × Bottle of wine (customer) 22,00",
       `${spanish.discount} 100 % -22,00`,
-      "1 Bottle of wine (customer) 22,00",
+      "1 × Bottle of wine (customer) 22,00",
       `${spanish.discount} 100 % -22,00`,
       "TOTAL 16,50 €",
       vatHeader(spanish),
@@ -467,12 +467,12 @@ describe("a ticket restated with its payment on account backed out", () => {
     expect(englishLines).toEqual(expect.arrayContaining(["TOTAL €16.50"]));
     expect(englishLines.filter((entry) => entry.startsWith("Reduction"))).toEqual([]);
     expect(fromTheBurger(englishLines)).toEqual([
-      "1 Burger (customer) 16.50",
-      "1 Salad (customer) 11.00",
+      "1 × Burger (customer) 16.50",
+      "1 × Salad (customer) 11.00",
       "Discount 100% -11.00",
-      "1 Bottle of wine (customer) 22.00",
+      "1 × Bottle of wine (customer) 22.00",
       "Discount 100% -22.00",
-      "1 Bottle of wine (customer) 22.00",
+      "1 × Bottle of wine (customer) 22.00",
       "Discount 100% -22.00",
       "TOTAL €16.50",
       vatHeader(english),
