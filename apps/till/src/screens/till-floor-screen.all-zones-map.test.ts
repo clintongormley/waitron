@@ -4,7 +4,14 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 import { table, zone } from "../../test/party-app-fixture.js";
 import type { TableState } from "../api/floor-api.js";
 import { floorViewChoices } from "../state/floor-view-memory.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+  usePhoneFont,
+} from "../widgets/test-helpers.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import { ALL_ZONES_KEY } from "./floor-zone-paging.js";
@@ -236,6 +243,7 @@ it.each([100, 130])("keeps the sold-out alert inside the room at %i percent", as
   const language = currentLocale();
   try {
     setLocale("es");
+    await usePhoneFont();
     const name = scale === 100 ? "Patio" : "The garden terrace by the swimming pool";
     const el = await mount(
       {
@@ -254,6 +262,7 @@ it.each([100, 130])("keeps the sold-out alert inside the room at %i percent", as
     const hint = row.shadowRoot!.querySelector('[part="hint"]')!;
     expect(label.textContent).toContain(name);
     for (const part of [label, hint]) {
+      expect(getComputedStyle(part).fontFamily).toBe(PHONE_FONT);
       const range = document.createRange();
       range.selectNodeContents(part);
       const rect = range.getBoundingClientRect();

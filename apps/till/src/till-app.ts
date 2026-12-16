@@ -3403,12 +3403,7 @@ export class TillApp extends LitElement {
     );
   }
 
-  async #selectCounterZone(
-    zoneId: string,
-    counterFloor = false,
-    fromHistory = false,
-    parked?: Event,
-  ) {
+  async #selectCounterZone(zoneId: string, floor = false, fromHistory = false, parked?: Event) {
     if (!this.#canOpenCounterZone(zoneId)) return;
     const hasItems = this.#counterHasItems;
     if (hasItems || this.#counterOrderInFlight()) {
@@ -3419,7 +3414,7 @@ export class TillApp extends LitElement {
         )
           this.errorKey = undefined;
         if (this.activeTabKey !== "counter" || this.drill !== undefined)
-          this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
+          this.#onTabSelect("counter", fromHistory, fromHistory, floor);
         return;
       }
       this.errorKey = hasItems ? "service_zone.basket_active" : "service_zone.order_in_progress";
@@ -3428,7 +3423,7 @@ export class TillApp extends LitElement {
     }
     const request = ++this.#counterOfferRequest;
     if (fromHistory && zoneId === this.counterServiceZoneId) {
-      this.#onTabSelect("counter", true, true, counterFloor);
+      this.#onTabSelect("counter", true, true, floor);
       return;
     }
     const session = this.#operatorSession;
@@ -3457,7 +3452,7 @@ export class TillApp extends LitElement {
       if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
-      this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
+      this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
       if (parked && this.activeTabKey === "counter") void this.#loading.onRetrieveOrder(parked);

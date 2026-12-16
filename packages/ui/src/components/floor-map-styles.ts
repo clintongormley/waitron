@@ -211,7 +211,7 @@ export const floorMapStyles = css`
   [part="unsent"] {
     z-index: 1;
     left: auto;
-    --pencil-size: var(--wt-floor-pencil-size, calc(var(--wt-space-1) * 6.5));
+    --pencil-size: calc(var(--wt-space-1) * 6.5);
     --pencil-clearance: calc(var(--pencil-size) / 2 + var(--wt-space-3) / 2);
     --pencil-inset: min(0px, 50% - var(--pencil-clearance));
     top: var(--pencil-inset);
@@ -225,8 +225,8 @@ export const floorMapStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   [part="unsent"] wt-icon {
-    width: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
-    height: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
+    width: var(--wt-font-size-md);
+    height: var(--wt-font-size-md);
   }
   [part="unsent"][data-round] {
     --pencil-inset: min(14.645%, 50% - var(--pencil-clearance));
