@@ -69,7 +69,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.floor.tables_map_view":
     "Toca una mesa ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles. Sus detalles muestran Tomar nota cuando aún no se ha enviado un pedido.",
   "help.floor.tables_list":
-    "Toca una mesa ocupada para volver a su pedido o, si puedes tomar pedidos, una libre para sentar a los clientes. Una mesa con el aviso Recoge la mesa tiene un botón para ello; una con Mueve la mesa también, si puedes tomar pedidos. Si puedes tomar pedidos, toca Posponer 5 min en Tomar nota o Pasar por la mesa para volver más tarde, o Revisada en Pasar por la mesa cuando ya hayas visto a los clientes.",
+    "Toca una mesa ocupada para volver a su pedido o, si puedes tomar pedidos, una libre para sentar a los clientes. Una mesa con el aviso Recoger la mesa tiene un botón para ello; una con Mover la mesa también, si puedes tomar pedidos. Si puedes tomar pedidos, toca Posponer 5 min en Tomar nota o Pasar por la mesa para volver más tarde, o Revisada en Pasar por la mesa cuando ya hayas visto a los clientes.",
   "help.floor.layout_due":
     "Actualizar plano coloca ya las mesas libres de esta zona según el plano nuevo. Las mesas con clientes o por recoger se quedan donde están hasta quedar libres, y entonces aparecen Por mover. Las mesas libres que hayas quitado vuelven según el plano nuevo.",
   "help.floor.needs_moving":
