@@ -758,21 +758,36 @@ describe("till-app: a table's draft is kept on the server", () => {
     ]);
   });
 
-  it("sends no move if the new dish cannot be saved", async () => {
-    const splitDraft = vi.fn();
-    const { el } = await mountApp({ splitDraft });
-    const order = await openTable(el);
-    await tap(el, "Beer");
-    api.saveDraft.mockRejectedValue(new TypeError("offline"));
-    emit(order, "move-dishes", { lineIds: [], draftLines: [draft(el).lines[0]!], toBillId: null });
-    await flush(el);
-    expect(api.saveDraft).toHaveBeenCalled();
-    expect(splitDraft).not.toHaveBeenCalled();
-    expect(retainedCandidate(el)?.lines).toMatchObject([
-      { product: { name: "Beer" }, quantity: "1" },
-    ]);
-    expect(draft(el).editsLocked).toBe(true);
-  });
+  it.each(["offline", "refused"])(
+    "sends no move if the new dish cannot be saved (%s)",
+    async (failure) => {
+      const splitDraft = vi.fn();
+      const { el } = await mountApp({ splitDraft });
+      const order = await openTable(el);
+      await tap(el, "Beer");
+      api.saveDraft.mockRejectedValue(
+        failure === "offline"
+          ? new TypeError("offline")
+          : { code: "tab.portions_too_many", status: 400 },
+      );
+      emit(order, "move-dishes", {
+        lineIds: [],
+        draftLines: [draft(el).lines[0]!],
+        toBillId: null,
+      });
+      await flush(el);
+      expect(api.saveDraft).toHaveBeenCalled();
+      expect(splitDraft).not.toHaveBeenCalled();
+      if (failure === "refused") {
+        expect(banner(el)?.textContent).toContain(codeMessage("tab.portions_too_many"));
+        return;
+      }
+      expect(retainedCandidate(el)?.lines).toMatchObject([
+        { product: { name: "Beer" }, quantity: "1" },
+      ]);
+      expect(draft(el).editsLocked).toBe(true);
+    },
+  );
 
   it("keeps each bill's draft separate when switching and returning", async () => {
     const { el } = await mountApp();

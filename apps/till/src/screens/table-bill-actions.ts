@@ -856,7 +856,7 @@ export class TableBillActions {
           ? "table.move_bill_gone"
           : { code: outcome.refused, ...(bill === undefined ? {} : { bill }) };
     } else {
-      this.host.errorKey = "table.error";
+      this.host.errorKey ??= "table.error";
       return;
     }
     await this.host.reloadOrder();

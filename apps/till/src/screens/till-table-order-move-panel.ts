@@ -1,7 +1,10 @@
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { toDraftLineInput } from "../state/draft-lines.js";
-import { lineProductName } from "../widgets/product-name.js";
+import { draftDishChoices } from "../widgets/draft-row.js";
+import { quantityLabel } from "../state/order-line.js";
+import type { TillPortionPicker } from "../widgets/portion-picker.js";
+import { lineProductName, soldByTheUnit } from "../widgets/product-name.js";
 import { splitDraftLine, splitsIntoPortions } from "../widgets/draft-portions.js";
 import { formatMoney } from "@waitron/shared";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -157,7 +160,7 @@ export function tableTargetPicker({
 }
 
 interface MoveDishesStep {
-  draft?: { name: string; price: string; ids: string[] };
+  draft?: TillPortionPicker["draft"];
   rows: readonly PickRow[];
   picks: Picks;
   chosen: string | null | { toTableId: string } | undefined;
@@ -307,15 +310,12 @@ export class TableOrderMoveDishes {
   #portion: SelectedPortion | undefined;
 
   #draft?:
-    | {
+    | (NonNullable<TillPortionPicker["draft"]> & {
         split: () => OrderLine[];
-        ids: string[];
         current: () => boolean;
         back: () => boolean;
         restore: (picks: Picks) => boolean;
-        name: string;
-        price: string;
-      }
+      })
     | undefined;
 
   offerDraftMove(
@@ -388,7 +388,10 @@ export class TableOrderMoveDishes {
             offer?.();
             return !!this.#draft;
           },
-          name: lineProductName(first.product),
+          name: soldByTheUnit(first.product)
+            ? lineProductName(first.product)
+            : `${quantityLabel(first)} ${lineProductName(first.product)}`,
+          details: draftDishChoices(first),
           price: formatMoney(draftLinePrice(first), currentLocale()),
         };
         return new Set(ids);
@@ -592,10 +595,11 @@ export class TableOrderMoveDishes {
       : pickedLineIds(rows, options.moveDishesPicks);
     const chosen = this.chosen();
     const locked = draft ? draft.ids.length === 1 : this.#portion !== undefined;
+    const current = draft?.current() ?? true;
     const canMove =
       lineIds.length > 0 &&
       chosen !== undefined &&
-      (draft ? draft.current() : !locked || rows[0]!.limit === 1);
+      (draft ? current : !locked || rows[0]!.limit === 1);
     const bills = options.otherOpenBills();
     const inText = (bill: string) => (currentLocale() === "es-ES" ? billLabelInText(bill) : bill);
     const toBill = bills.find((bill) => bill.workingOrderId === chosen);
@@ -622,7 +626,7 @@ export class TableOrderMoveDishes {
       showLabel: !locked,
     };
     return moveDishesStep({
-      draft,
+      draft: current ? draft : undefined,
       rows,
       picks: options.moveDishesPicks,
       chosen,

@@ -174,7 +174,12 @@ export class TillPortionPicker extends LitElement {
   @property({ attribute: false }) rows: readonly PickRow[] = [];
   @property({ attribute: false }) picks: Picks = new Set();
   @property() mode: "check" | "quantity" = "check";
-  @property({ attribute: false }) draft?: { name: string; price: string; ids: string[] };
+  @property({ attribute: false }) draft?: {
+    name: string;
+    details: string[];
+    price: string;
+    ids: string[];
+  };
   @property({ type: Boolean }) locked = false;
   /** The whole bill is chosen: every row draws ticked with no stepper, whatever `picks` holds, and
    * unticking a row emits the other rows' members. */
@@ -389,10 +394,18 @@ export class TillPortionPicker extends LitElement {
 
   override render() {
     if (this.draft) {
-      const { name, price, ids } = this.draft;
+      const { name, details, price, ids } = this.draft;
       const detail = this.locked ? price : fill(t("table.pick_on_bill"), { n: String(ids.length) });
-      return this.#quantity("draft", name, "", [detail], "", "", this.picks.size, ids.length, (n) =>
-        this.#emit(new Set(ids.slice(0, n))),
+      return this.#quantity(
+        "draft",
+        name,
+        "",
+        [...details, detail],
+        "",
+        "",
+        this.picks.size,
+        ids.length,
+        (n) => this.#emit(new Set(ids.slice(0, n))),
       );
     }
     if (this.rows.length === 0) return emptyReadMessage(t("table.move_dishes_none"));

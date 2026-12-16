@@ -16,7 +16,13 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { sentWindowShare } from "../state/sent-window.js";
-import { kitchenExtraLabel, quantityText, sentQuantityText, sentUnitText } from "./dish-format.js";
+import {
+  dishUnitPrice,
+  kitchenExtraLabel,
+  quantityText,
+  sentQuantityText,
+  sentUnitText,
+} from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import {
   type SentChangeStep,
@@ -356,8 +362,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
       divideDecimal(decimal(view.unitPriceAmount), decimal(view.quantity), MONEY_SCALE),
       currentLocale(),
     );
-    const unit = sentUnitText(view.row);
-    unitPrice = unit === "" ? fill(t("basket_refresh.each"), { price }) : `${price} / ${unit}`;
+    unitPrice = dishUnitPrice(price, sentUnitText(view.row));
   }
   const subtitle = [unitPrice, typeof view.state === "string" ? view.state : undefined, view.served]
     .filter(Boolean)

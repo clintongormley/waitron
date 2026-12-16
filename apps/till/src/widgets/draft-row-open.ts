@@ -21,7 +21,7 @@ import type { savedDishView } from "./basket-adjustment-actions.js";
 import { dishFacts as savedFacts, dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
 import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
 import { formatMoney } from "@waitron/shared";
-import { quantityText } from "./dish-format.js";
+import { dishUnitPrice, quantityText } from "./dish-format.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -296,7 +296,13 @@ export class OpenDraftRow implements ReactiveController {
             }}
           ></wt-button>`
         : nothing;
-    const subtitle = `${formatMoney(line.product.unitPrice, currentLocale())} · ${t("floor.job_not_sent")}`;
+    const price = formatMoney(line.product.unitPrice, currentLocale());
+    const unitPrice = soldByTheUnit(line.product)
+      ? count > 1
+        ? dishUnitPrice(price, "")
+        : price
+      : dishUnitPrice(price, unitName(line.product));
+    const subtitle = `${unitPrice} · ${t("floor.job_not_sent")}`;
     return html`<div slot=${slot} data-draft-open=${index}>
       ${
         this.sheet

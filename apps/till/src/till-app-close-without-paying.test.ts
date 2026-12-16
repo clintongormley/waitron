@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -939,9 +940,14 @@ describe("a bill with a receipt cancelled while it holds money", () => {
       await flush(el, 5);
       expect(refundsSent(api)).toHaveLength(1);
       emit(tableOrder(el), "back-to-floor");
-      await flush(el, 5);
+      await waitForTableExit(el);
       emit(floor(el), "open-table", { tableId: "t5", seated: true });
-      await flush(el, 5);
+      await expect
+        .poll(() => {
+          const order = tableOrder(el);
+          return order?.orderId === "wo-5" && !!order.shadowRoot?.querySelector("[data-pay-sheet]");
+        })
+        .toBe(true);
       return { el, api };
     }
 

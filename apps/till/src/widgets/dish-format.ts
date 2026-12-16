@@ -22,6 +22,10 @@ export function wholePortions(quantity: string | null | undefined): string | nul
   return /^[1-9]\d*$/.test(quantity ?? "") ? quantity! : null;
 }
 
+export function dishUnitPrice(price: string, unit: string): string {
+  return unit === "" ? fill(t("basket_refresh.each"), { price }) : `${price} / ${unit}`;
+}
+
 export function quantityText(quantity: string, unitName?: Record<string, string> | null): string {
   return withUnit(quantity, unitText(unitName));
 }

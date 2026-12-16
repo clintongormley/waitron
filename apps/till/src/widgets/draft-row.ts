@@ -180,6 +180,13 @@ export const draftRowTap = (store: WorkingOrderStore, line: OrderLine, index: nu
     composed: true,
   });
 
+export function draftDishChoices(line: OrderLine): string[] {
+  return [
+    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map(orderExtraLabel),
+    ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
+  ];
+}
+
 const isCounted = (line: OrderLine) => line.notOffered === true || soldByTheUnit(line.product);
 
 /**
@@ -192,10 +199,7 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
     t("table.select_line"),
     `${lineProductName(line.product)} ${quantity}`,
     ...(guest === undefined ? [] : [guest]),
-    ...[...(line.extras ?? []), ...(line.notOfferedExtras ?? [])].map((extra) =>
-      orderExtraLabel(extra),
-    ),
-    ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
+    ...draftDishChoices(line),
     ...(line.note === undefined ? [] : [line.note]),
   ].join(" · ");
 }
