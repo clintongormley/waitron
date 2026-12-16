@@ -2878,14 +2878,10 @@ function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
 
 function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const sections =
-    /^(membership|mirror|backup)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
+    /^(membership|mirror|backup|handover)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
   return Object.fromEntries(
     Object.entries(dashboardCodes)
-      .filter(
-        ([code, words]) =>
-          (sections.test(code) || (code.startsWith("handover.") && words["ca-ES"] !== undefined)) &&
-          words[locale] !== undefined,
-      )
+      .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
       .map(([code, words]) => [code, words[locale]!]),
   );
 }
