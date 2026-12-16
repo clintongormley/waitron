@@ -3516,12 +3516,12 @@ describe("the Edit dialog", () => {
     const el = host.shadowRoot!.querySelector<DevicesScreen>("dashboard-devices-screen")!;
     await flush(el);
     const table = devicesTable(el);
-    const menu = table.shadowRoot!.querySelector<
-      HTMLElement & { updateComplete: Promise<unknown> }
-    >('tr[data-row-key="t1"] dashboard-row-actions')!;
+    const menu = table.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-row-actions"]>(
+      'tr[data-row-key="t1"] dashboard-row-actions',
+    )!;
     await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>("button")!);
     await menu.updateComplete;
-    expect(menu.getAttribute("align")).toBe("end");
+    expect(menu.align).toBe("end");
     const push = vi.spyOn(history, "pushState");
     await userEvent.click(menu.querySelector<HTMLElement>("[data-test=edit-device-t1]")!);
     expect(push).toHaveBeenCalledTimes(1);
