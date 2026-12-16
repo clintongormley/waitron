@@ -27,7 +27,12 @@ import {
 } from "./testing/bill-venue.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
-import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import {
+  adminTillCookie,
+  ask,
+  giveBackBody,
+  makeFullInvoice,
+} from "./testing/full-invoice-give-back.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
@@ -779,21 +784,26 @@ describe("where a settle close sends the corrected receipt", () => {
   });
 });
 
+/** Gives the venue's first till its receipt printer, or takes it away. */
+const firstTillPrints = (on: boolean) =>
+  venue().db.run(sql`update devices set receipt_printer_id = ${on ? v.printer1 : null}
+    where id = ${venue().deviceId}`);
+
+/** The documents queued for the bill's own sale and its corrections, and the drawer jobs. */
+const jobsNow = (billId: string) => ({
+  printed: printedFor(billId),
+  drawers: venue().db.all(sql`select id from print_jobs where kind = 'drawer' order by rowid`),
+});
+
+/** How the first receipt stood before its correction: whether the till had a printer when the bill
+ * was paid, and what Alerts then says. */
+const FIRST_RECEIPTS: [string, boolean, string[]][] = [
+  ["was listed as not delivered", false, ["failed"]],
+  ["was never queued", true, []],
+];
+
 describe("a bill reopened and closed again, then refunded and recorded as left unpaid", () => {
-  const firstTillPrints = (on: boolean) =>
-    venue().db.run(sql`update devices set receipt_printer_id = ${on ? v.printer1 : null}
-      where id = ${venue().deviceId}`);
-
-  /** The documents queued for the bill's own sale and its corrections, and the drawer jobs. */
-  const jobsNow = (billId: string) => ({
-    printed: printedFor(billId),
-    drawers: venue().db.all(sql`select id from print_jobs where kind = 'drawer' order by rowid`),
-  });
-
-  it.each([
-    ["was listed as not delivered", false, ["failed"]],
-    ["was never queued", true, []],
-  ])(
+  it.each(FIRST_RECEIPTS)(
     "prints no first receipt that a correction replaced, when it %s",
     async (_first, printerAtPayment, listed) => {
       onTestFinished(() => void firstTillPrints(true));
@@ -835,6 +845,39 @@ describe("a bill reopened and closed again, then refunded and recorded as left u
     expect(printersOf(saleId)).toEqual([{ printerId: v.printer1 }]);
     expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 500 }]);
   });
+});
+
+describe("a paid bill never reopened, corrected by money given back, then refunded and recorded as left unpaid", () => {
+  it.each(FIRST_RECEIPTS)(
+    "prints no first receipt that the correction replaced, when it %s",
+    async (_first, printerAtPayment, listed) => {
+      onTestFinished(() => void firstTillPrints(true));
+      firstTillPrints(printerAtPayment);
+      const { partyId, tabId } = await seatedWith(venue(), "Octopus", "Croquettes");
+      await pay(tabId, "cash", "10.00");
+      const cardId = await pay(tabId, "card", "20.00");
+      const saleId = await ownSale(tabId);
+      expect(await alertsOf(venue(), saleId)).toEqual(listed);
+      firstTillPrints(true);
+      const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+      const reasonId = await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house));
+      const body = await giveBackBody(venue(), cookie, saleId, ask("goodwill", "2.00"), reasonId);
+      ok(await send(venue().app, cookie, "POST", `/api/transactions/${saleId}/give-back`, body));
+      const [correction] = correctivesOf(saleId);
+      expect(correction).toMatchObject({ restatesSaleId: saleId, restated: 2800 });
+      ok(await refund(tabId, cardId, "5.00"));
+      const before = jobsNow(tabId);
+      expect(before.printed).toEqual([correction!.id]);
+      const filed = fiscalRecordCount(venue());
+
+      ok(await leaveUnpaid(partyId, tabId));
+
+      expect(await reopeningsOf(tabId)).toEqual([]);
+      expect(jobsNow(tabId)).toEqual(before);
+      expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 500 }]);
+      expect(fiscalRecordCount(venue())).toBe(filed);
+    },
+  );
 });
 
 describe("a card payment completing on a reopened bill", () => {

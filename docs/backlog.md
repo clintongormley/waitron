@@ -159,11 +159,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   replacement or cancellation receipt listed or printed again when its print gave up, while a
   receipt's credit is printed again for a day but never listed. The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
+  Once a correction that replaces a receipt is filed, on a reopened bill or after money given back,
+  the job that prints owed receipts still prints the replaced receipt for a day if it was never queued
+  (`owedSales`, `apps/server/src/owed-receipts.ts`).
   Before the till can reopen a closed bill in place (A1950): once a correction that replaces a listed
-  receipt is filed, copies print the correction, so the receipt's alert never clears. If that receipt was
-  never queued, the job that prints owed receipts still prints it for a day (`owedSales`,
-  `apps/server/src/owed-receipts.ts`). A reopened bill that closes by itself prints its correction
-  even on a till whose profile may not print receipts (`apps/server/src/bill-reopen-close.ts`).
+  receipt is filed, copies print the correction, so the receipt's alert never clears. A reopened bill
+  that closes by itself prints its correction even on a till whose profile may not print receipts
+  (`apps/server/src/bill-reopen-close.ts`).
   Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a and 3f.
 - **A1950: goodwill on a bill that was reopened and had a dish added files no correction** (fiscal;
   the owner lands it). The guest gets the money back, but no corrected receipt is filed and the

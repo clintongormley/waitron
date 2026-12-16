@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { correctionTargetFor, latestVersionOf } from "@waitron/core";
 import { parties, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { AppError, centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
@@ -9,7 +10,6 @@ import { optionalDocument } from "./optional-document.js";
 import { departureOwesReceipt } from "./owed-receipts.js";
 import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
-import { receiptVersionOf } from "./receipt-version.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -55,7 +55,8 @@ export async function leaveSettledUnpaid(
     sale!.id,
     async () =>
       (await departureOwesReceipt(tx, sale!.id)) &&
-      (await receiptVersionOf(tx, req.billId, sale!.id)) === sale!.id,
+      (await latestVersionOf(tx, await correctionTargetFor(tx, brandSaleId(sale!.id)))) ===
+        sale!.id,
   );
   // A failed read still delivers: an original is never queued twice.
   if (owesReceipt !== false)
