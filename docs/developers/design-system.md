@@ -1036,7 +1036,7 @@ What each element sends, and what its code does not show at a glance:
   and `accessibleLabel` can supply a name with the detail and any visual warning. Use
   `--wt-tabs-weight` and `--wt-tabs-selected-weight` when a design calls for different weights.
   The selected weight also sizes the hidden copy that reserves the label width.
-- `wt-row-actions` aligns the menu with the end of the trigger by default so a trailing ⋮ opens into the row. Use `align="start"` for a leading trigger. A click on an element marked `data-keep-open` inside the menu leaves it open.
+- `wt-row-actions` opens a menu. A click on an element marked `data-keep-open` inside the menu leaves it open.
   `wt-row-actions-toggle` — `{ open }`, also when it leaves the page while open, so listen on the menu
   itself.
 - `onWindowToggle(listener)` hears every `wt-dialog`, `wt-step-sheet` and `wt-row-actions` that
@@ -3057,8 +3057,11 @@ The menu learns of the click only when the click reaches it, so an action's clic
 stop the click's propagation, or the menu stays open. A link slotted directly into the popover
 keeps its navigation; one marked `aria-disabled="true"` opens nothing on a click or middle-click
 and leaves the menu open. Use `rowActionTail` to put Delete, Remove and Disable after ordinary rows
-and to add the separator when both groups have rows. A menu anchored at the trailing edge of a wide
-surface, or a per-row menu in a table inside a modal, passes `align="end"`.
+and to add the separator when both groups have rows.
+
+A trailing ⋮ needs no alignment setting. By default, the pop-up lines up with the end of the
+trigger so it opens into the row. Use `align="start"` for a leading trigger. In a wide till panel,
+`end` uses the right edge and `start` uses the left, regardless of text direction.
 
 `scripts/action-menu-styles.test.ts` guards literal menu fragments, subclass callers and its named
 helper list. It rejects reserved alignment-property overrides, menu-rooted item CSS, and explicit
