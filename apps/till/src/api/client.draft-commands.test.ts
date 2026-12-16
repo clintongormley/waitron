@@ -59,6 +59,28 @@ describe("TillApi draft source commands", () => {
     );
   });
 
+  it("sends both observed edits to move unsent dishes to an existing bill", async () => {
+    const fetcher = vi.fn().mockResolvedValue(json({}));
+    const api = new TillApi("", fetcher);
+    const destinationEdit = {
+      billId: "bill-3",
+      editorVersion: 4,
+      draftId: "draft-3",
+      draftRevision: 6,
+    };
+    await api.splitDraft("party-1", "draft-1", {
+      submissionId: "move",
+      expectedPartyRevision: 9,
+      expectedEdit,
+      destinationEdit,
+      lineIds: ["fresh-1"],
+    });
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toMatchObject({
+      expectedEdit,
+      destinationEdit,
+    });
+  });
+
   it("splits a held sent line through the public group command with session cancellation", async () => {
     const fetcher = vi.fn().mockResolvedValue(json({ revision: 10 }));
     const api = new TillApi("", fetcher);

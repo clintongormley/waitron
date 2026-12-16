@@ -193,7 +193,12 @@ export class OpenDraftRow implements ReactiveController {
     store: WorkingOrderStore,
     line: OrderLine,
     index: number,
-    remove?: { allowed: boolean; binWithoutStepper?: boolean; run: () => void },
+    remove?: {
+      move?: (event: Event) => void;
+      allowed: boolean;
+      binWithoutStepper?: boolean;
+      run: () => void;
+    },
     portion = false,
     group?: {
       lines: readonly OrderLine[];
@@ -317,6 +322,21 @@ export class OpenDraftRow implements ReactiveController {
       }
       ${this.sheet ? [false, true].map((note) => this.#detailButton(note, disabled, details)) : nothing}
       ${saved?.discount}
+      ${
+        this.sheet && remove?.move
+          ? html`<button
+              type="button"
+              data-row-choice
+              data-sent-action
+              data-draft-open-move
+              @click=${(event: Event) => {
+                if (live()) remove.move?.(event);
+              }}
+            >
+              ${dishSheetAction("menu-move", t("table.move_to_another_bill"), true)}
+            </button>`
+          : nothing
+      }
       ${
         this.sheet && remove?.allowed
           ? html`<button

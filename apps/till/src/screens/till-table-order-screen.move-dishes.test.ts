@@ -17,7 +17,7 @@ import type { OrderGroup, TabLine } from "../api/kitchen-api.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillPortionPicker } from "../widgets/portion-picker.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { orderBackButton, resized } from "./till-table-order-screen.test-helpers.js";
+import { beer, orderBackButton, resized } from "./till-table-order-screen.test-helpers.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
@@ -196,6 +196,91 @@ beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
   setLocale("en");
+});
+
+describe("moving new dishes", () => {
+  async function dish(count: string) {
+    const draftStore = new DraftStore();
+    draftStore.loadFrom("draft", [{ product: beer, quantity: count, place: { kind: "fire" } }]);
+    const el = await mountScreen({ draftStore, tables: [table("t4"), table("other")] });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="0"]')!);
+    const move = () => el.shadowRoot!.querySelector<HTMLButtonElement>("[data-draft-open-move]");
+    expect(move()).not.toBeNull();
+    await userEvent.click(move()!);
+    await el.updateComplete;
+    return { el, draftStore, move };
+  }
+
+  it.each(["out of zone", "locked", "set menu"])(
+    "omits Move for a dish that is %s",
+    async (reason) => {
+      const draftStore = new DraftStore();
+      draftStore.loadFrom("draft", [
+        {
+          product: beer,
+          quantity: "1",
+          place: { kind: "fire" },
+          ...(reason === "set menu" ? { setMenuId: "lunch" } : {}),
+        },
+      ]);
+      const el = await mountScreen({ draftStore });
+      if (reason === "out of zone") el.draftActionsAllowed = false;
+      if (reason === "locked") draftStore.lockEdits();
+      await el.updateComplete;
+      const basket = el.shadowRoot!.querySelector("till-basket")!;
+      const row = basket.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-row="0"]')!;
+      row.click();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[data-draft-open-move]")).toBeNull();
+    },
+  );
+
+  it("chooses two of three new dishes and offers only bills at this table", async () => {
+    const { el, draftStore } = await dish("3");
+    expect(destinations(el).map((choice) => choice.dataset.moveDishesTo)).toEqual([
+      "wo-1",
+      "wo-3",
+      "wo-4",
+      "new",
+    ]);
+    expect(draftStore.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
+    await changeCount(el, "draft", -1);
+    await userEvent.click(destination(el, "wo-1"));
+    const sent = capture(el, "move-dishes");
+    await userEvent.click(confirm(el));
+    expect(sent).toMatchObject([{ toBillId: "wo-1", draftLines: draftStore.lines.slice(0, 2) }]);
+    const saved = draftStore.lines.map((line, i) => {
+      line.draftLineId = String(i);
+      return { ...line };
+    });
+    draftStore.loadFrom("draft", saved);
+    await expect.poll(() => panel(el)).toBeNull();
+    (sent[0] as { review: () => void }).review();
+    await el.updateComplete;
+    expect(pressed(el)).toEqual(["wo-1"]);
+    expect(quantity(el, "draft").value).toBe(2);
+  });
+
+  it("returns to the new dish on Back", async () => {
+    const { el, move } = await dish("1");
+    await userEvent.click(
+      panel(el)!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+    );
+    await expect.poll(() => panel(el)).toBeNull();
+    await expect.poll(() => move()).not.toBeNull();
+    expect(move()).toBeVisible();
+  });
+
+  it("disables Move when the chosen new dish changes", async () => {
+    const { el, draftStore } = await dish("1");
+    await userEvent.click(destination(el, "new"));
+    expect(confirm(el).disabled).toBe(false);
+    draftStore.removeLine(0);
+    expect(draftStore.lines).toHaveLength(0);
+    await el.updateComplete;
+    expect(confirm(el).disabled).toBe(true);
+  });
 });
 
 describe("A803 move dishes panel", () => {

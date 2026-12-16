@@ -674,7 +674,7 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker icon sizes
   against b2 frame 6. Use the same leading
   icon size for Full invoice on the Counter's bill menu.
-- **Move draft dishes** to another bill in PR 6b.
+- **Move unsent dishes to another table.** The picker offers bills at the same table only.
 - **One check at Send** in place of two dialogs.
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.

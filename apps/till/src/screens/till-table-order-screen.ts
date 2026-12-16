@@ -174,6 +174,7 @@ export type SwitchBillDetail = {
 };
 
 export type MoveDishesDetail = {
+  draftLines?: OrderLine[];
   lineIds: string[];
   part?: MoveDishPart;
   toBillId: string | null;
@@ -1503,6 +1504,10 @@ export class TillTableOrderScreen extends LitElement {
 
   readonly #undo = new DraftUndo(this);
   readonly #draftDishes = new TableOrderDraftDishes({
+    offerMove: (store, lines, canEdit) =>
+      this.#moveDishes.offerDraftMove(store, lines, canEdit, (initial) =>
+        this.#actionWindow.chooseVerb("move-dishes", initial),
+      ),
     host: this,
     drag: this.#controls.drag,
     move: this.#controls.move,

@@ -401,7 +401,11 @@ export class DraftsApi extends PaymentsApi {
   splitDraft(
     partyId: string,
     draftId: string,
-    command: GroupCommand & { expectedEdit: BillEditExpected; lineIds: string[] },
+    command: GroupCommand & {
+      expectedEdit: BillEditExpected;
+      destinationEdit?: BillEditExpected;
+      lineIds: string[];
+    },
     options: ReadOptions = {},
   ): Promise<{
     billId: string;

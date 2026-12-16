@@ -1,3 +1,9 @@
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import { draftLinePrice } from "../state/draft-layout.js";
+import { toDraftLineInput } from "../state/draft-lines.js";
+import { lineProductName } from "../widgets/product-name.js";
+import { splitDraftLine, splitsIntoPortions } from "../widgets/draft-portions.js";
+import { formatMoney } from "@waitron/shared";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { formMessage, type WtRowActions } from "@waitron/ui";
@@ -151,6 +157,7 @@ export function tableTargetPicker({
 }
 
 interface MoveDishesStep {
+  draft?: { name: string; price: string; ids: string[] };
   rows: readonly PickRow[];
   picks: Picks;
   chosen: string | null | { toTableId: string } | undefined;
@@ -176,6 +183,7 @@ interface MoveDishesStep {
 }
 
 export function moveDishesStep({
+  draft,
   rows,
   picks,
   chosen,
@@ -210,6 +218,7 @@ export function moveDishesStep({
     ></wt-choice-tile>`;
   const body = html`<till-portion-picker
       mode="quantity"
+      .draft=${draft}
       .locked=${locked}
       .rows=${rows}
       .picks=${picks}
@@ -297,11 +306,97 @@ export class TableOrderMoveDishes {
   #freePickRows = freePickRows();
   #portion: SelectedPortion | undefined;
 
+  #draft?:
+    | {
+        lines: OrderLine[];
+        ids: string[];
+        current: () => boolean;
+        back: () => boolean;
+        restore: (picks: Picks) => boolean;
+        name: string;
+        price: string;
+      }
+    | undefined;
+
+  offerDraftMove(
+    store: WorkingOrderStore,
+    family: readonly OrderLine[],
+    canEdit: (line: OrderLine) => boolean,
+    open: (initial: () => Picks | undefined) => void,
+  ) {
+    const host = this.options.host;
+    const billId = host.orderId;
+    const valid = () =>
+      host.party !== null &&
+      host.orderId === billId &&
+      host.bills.some(
+        (bill) =>
+          bill.workingOrderId === billId &&
+          bill.partyId === host.party?.id &&
+          bill.status === "open",
+      ) &&
+      family.every((line) => line.setMenuId === undefined && canEdit(line));
+    if (!valid()) return;
+    return () => {
+      open(() => {
+        if (!valid()) return;
+        const lines = family.flatMap((line) => {
+          if (!splitsIntoPortions(line)) return [line];
+          splitDraftLine(store, line);
+          return store.portionsOf(line) ?? [];
+        });
+        if (!lines.length) return;
+        const ids = lines.map((_, i) => String(i));
+        const snapshot = () =>
+          JSON.stringify(lines.map((line) => ({ ...toDraftLineInput(line), id: undefined })));
+        const seen = snapshot();
+        const current = () => valid() && lines.every(canEdit) && snapshot() === seen;
+        const first = lines[0]!;
+        const back = () => {
+          if (!current()) return false;
+          const index = store.lines.indexOf(first);
+          const root = host.renderRoot;
+          const opener =
+            root.querySelector<HTMLElement>(`[data-draft-family="${index}"]`) ??
+            [...root.querySelectorAll("till-basket")]
+              .map((b) => b.shadowRoot?.querySelector<HTMLElement>(`[data-draft-row="${index}"]`))
+              .find(Boolean);
+          opener?.click();
+          return !!opener;
+        };
+        this.#draft = {
+          lines,
+          ids,
+          current,
+          back,
+          restore: (picks) => {
+            const fresh = lines.map((line) =>
+              store.lines.find(
+                (item) => item.draftLineId !== undefined && item.draftLineId === line.draftLineId,
+              ),
+            );
+            if (fresh.some((line) => !line)) return false;
+            const offer = this.offerDraftMove(store, fresh as OrderLine[], canEdit, (initial) => {
+              if (initial()) this.options.moveDishesPicks = picks;
+            });
+            offer?.();
+            return !!this.#draft;
+          },
+          name: lineProductName(first.product),
+          price: formatMoney(draftLinePrice(first), currentLocale()),
+        };
+        return new Set(ids);
+      });
+    };
+  }
+
   resetPortion(): void {
+    this.#draft = undefined;
     this.#portion = undefined;
   }
 
   returnToPortion(): boolean {
+    if (this.#draft) return this.#draft.back();
     const sheet = this.#portion?.sheet;
     if (sheet == null || !sheet.checkVisibility()) return false;
     sheet.show();
@@ -435,6 +530,7 @@ export class TableOrderMoveDishes {
 
   tidyPicks(): void {
     const options = this.options;
+    if (this.#draft) return;
     const drawn = this.#moveDishesDrawn;
     if (
       options.actionStep !== "move-dishes" ||
@@ -482,12 +578,18 @@ export class TableOrderMoveDishes {
   step(): TemplateResult {
     const options = this.options;
     const sources = options.dishSources();
-    const rows = this.#moveDishesRows(options.moveDishesPicks, sources);
+    const draft = this.#draft;
+    const rows = draft ? [] : this.#moveDishesRows(options.moveDishesPicks, sources);
     this.#moveDishesDrawn = { ...sources, rows };
-    const lineIds = pickedLineIds(rows, options.moveDishesPicks);
+    const lineIds = draft
+      ? [...options.moveDishesPicks]
+      : pickedLineIds(rows, options.moveDishesPicks);
     const chosen = this.chosen();
-    const locked = this.#portion !== undefined;
-    const canMove = lineIds.length > 0 && chosen !== undefined && (!locked || rows[0]!.limit === 1);
+    const locked = draft ? draft.lines.length === 1 : this.#portion !== undefined;
+    const canMove =
+      lineIds.length > 0 &&
+      chosen !== undefined &&
+      (draft ? draft.current() : !locked || rows[0]!.limit === 1);
     const bills = options.otherOpenBills();
     const inText = (bill: string) => (currentLocale() === "es-ES" ? billLabelInText(bill) : bill);
     const toBill = bills.find((bill) => bill.workingOrderId === chosen);
@@ -514,6 +616,7 @@ export class TableOrderMoveDishes {
       showLabel: !locked,
     };
     return moveDishesStep({
+      draft,
       rows,
       picks: options.moveDishesPicks,
       chosen,
@@ -531,7 +634,7 @@ export class TableOrderMoveDishes {
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, options.nameForLine),
       freeOf: this.#freePickRows(options.dishGroupsFor(sources), sources.lines, sources.discounts),
       money: (amount) => options.money(amount),
-      hasTableTargets: () => options.tableTargets().length > 0,
+      hasTableTargets: () => !draft && options.tableTargets().length > 0,
       tableName: table === undefined ? undefined : shownTableName(table),
       onDestination: (to, event) => {
         if (!options.actionControlCurrent(event)) return;
@@ -563,6 +666,31 @@ export class TableOrderMoveDishes {
     const options = this.options;
     const button = event.currentTarget as HTMLElementTagNameMap["wt-button"];
     if (!options.actionControlCurrent(event) || button.disabled) return;
+    const draft = this.#draft;
+    if (draft) {
+      const toBillId = this.chosen();
+      const draftLines = draft.lines.filter((_, i) => options.moveDishesPicks.has(draft.ids[i]!));
+      if (
+        !draft.current() ||
+        !draftLines.length ||
+        toBillId === undefined ||
+        (toBillId !== null && typeof toBillId === "object")
+      )
+        return;
+      const picks = options.moveDishesPicks;
+      options.closeActions();
+      const review = () => {
+        if (!options.host.isConnected || options.actionStep !== "closed" || !draft.restore(picks))
+          return;
+        options.actionVerb = "move-dishes";
+        options.actionStep = "move-dishes";
+        options.moveDishesTo = toBillId;
+        options.focusStep();
+        options.watchActions();
+      };
+      options.dispatch("move-dishes", { lineIds: [], draftLines, toBillId, review });
+      return;
+    }
     const rows = this.#moveDishesRows();
     const lineIds = pickedLineIds(rows, options.moveDishesPicks);
     const portion = this.#portion;

@@ -1228,7 +1228,12 @@ alert before marking it handled; later payments may not be listed there.
 
 ## Move dishes to another bill {#move-dishes}
 
-When one guest decides to pay for their own drinks, move those dishes onto a bill of their own. Open
+For a dish in **New order**, tap the dish and choose **Move to another bill…**. If the row
+shows several portions, choose how many to move. Choose another open bill at this table or
+**New bill**, then confirm. The dishes stay in **New order** on that bill. You can’t move a
+single dish out of a set menu.
+
+For dishes you’ve already sent, open
 the **⋮** menu and choose **Move dishes**. It is there for a table's bill that is still open, even
 when part of it is paid.
 
