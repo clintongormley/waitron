@@ -12700,10 +12700,17 @@ describe("startup zone repair", () => {
         category: "invalid",
         eligible: true,
         clockRevision: 2,
-        choices: ["Europe/Madrid", "Atlantic/Canary"],
         suggestion: "Europe/Madrid",
         admission: { state: "invalid" },
         clock: { dayCutover: "06:00", cutoverChanges: [] },
+        preview: {
+          at: "2026-10-14T23:30:00.000Z",
+          timeZone: "Europe/Madrid",
+          civilDate: "2026-10-15",
+          timeOfDay: "01:30:00",
+          businessDay: "2026-10-14",
+          dayCutover: "06:00",
+        },
       }),
       getVenueDetails: vi.fn(),
     });
@@ -12728,7 +12735,7 @@ describe("startup zone repair", () => {
     expect(el.shadowRoot!.textContent).toContain("Deli Test SL");
     const repair = el.shadowRoot!.querySelector("dashboard-venue-zone-repair")!;
     await expect
-      .poll(() => !!repair.shadowRoot?.querySelector("[name=timeZone]"))
+      .poll(() => !!repair.shadowRoot?.querySelector("[data-test=confirm]"))
       .toBe(role === "manager");
     expect(api.getVenueZoneRepair).toHaveBeenCalledTimes(role === "manager" ? 1 : 0);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=zone-logout]")!.click();
@@ -12841,17 +12848,24 @@ it("switches repair language locally without requesting a forbidden profile writ
   expect(document.documentElement.lang).toBe("es-ES");
   expect(api.putLocale).not.toHaveBeenCalled();
 });
-it("expires a dirty repair session without retaining its draft or leave question", async () => {
+it("leaves the repair page for sign-in when the session expires, with no leave question", async () => {
   const status = {
     eligible: true,
     category: "invalid",
-    choices: ["Europe/Madrid"],
     suggestion: "Europe/Madrid",
     country: "ES",
     province: null,
     clockRevision: 0,
     admission: { state: "invalid" },
     clock: { dayCutover: "06:00", cutoverChanges: [] },
+    preview: {
+      at: "2026-10-14T23:30:00.000Z",
+      timeZone: "Europe/Madrid",
+      civilDate: "2026-10-15",
+      timeOfDay: "01:30:00",
+      businessDay: "2026-10-14",
+      dayCutover: "06:00",
+    },
   };
   const api = stubApi({
     getMe: vi.fn().mockResolvedValue({
@@ -12866,21 +12880,9 @@ it("expires a dirty repair session without retaining its draft or leave question
     .poll(() =>
       el
         .shadowRoot!.querySelector("dashboard-venue-zone-repair")
-        ?.shadowRoot?.querySelector("[name=timeZone]"),
+        ?.shadowRoot?.querySelector("[data-test=confirm]"),
     )
     .toBeTruthy();
-  const repair = el.shadowRoot!.querySelector("dashboard-venue-zone-repair")!;
-  repair.shadowRoot!.querySelector("[name=timeZone]")!.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "Europe/Madrid" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  await repair.updateComplete;
-  const before = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(before);
-  expect(before.defaultPrevented).toBe(true);
   window.dispatchEvent(
     new CustomEvent("waitron-session-invalid", { detail: { code: "management_session.expired" } }),
   );

@@ -534,7 +534,7 @@ it("serves a native same-origin browser GET with the dashboard no-referrer polic
       eligible: true,
       category: "invalid",
       clockRevision: 1,
-      preview: { civilDate: "2026-10-15", offsetMinutes: 120 },
+      preview: { civilDate: "2026-10-15", timeOfDay: "01:30:00" },
     });
     const saved = await page.evaluate(
       async ({ path, input }) => {

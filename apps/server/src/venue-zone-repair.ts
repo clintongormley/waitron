@@ -76,7 +76,6 @@ async function readLocalTimePreview(
       timeZone,
       civilDate: civil.slice(0, 10),
       timeOfDay: civil.slice(11, 19),
-      offsetMinutes,
       businessDay,
       dayCutover: cutoverForBusinessDay(clock, businessDay),
     };

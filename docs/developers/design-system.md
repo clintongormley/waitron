@@ -621,9 +621,7 @@ returns the words before and after the visible day number, with the year include
 On the Dashboard, write a time zone with `formatVenueZone(timeZone)` from `@waitron/dashboard-kit`,
 never as a raw name such as `Europe/Madrid`. It writes "Central European Time" /
 "hora de Europa central", keeps `UTC` as it is, and shows a saved zone it cannot read as it was saved.
-Where a person picks a zone or compares two, use `venueZoneLabel(country, timeZone)`, which puts the
-country pack's name for the place first when it has one: "Mainland Spain (Central European Time)". In
-alert wording, write the slot as `{timeZone:zone}`. Elsewhere, use `formatZoneName` from
+In alert wording, write the slot as `{timeZone:zone}`. Elsewhere, use `formatZoneName` from
 `@waitron/shared`, which gives the short name (`CET`) unless you pass `"longGeneric"`. Emails use the
 short name. The stored value and an option's value stay the raw zone name.
 

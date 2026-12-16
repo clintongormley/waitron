@@ -282,10 +282,8 @@ Use the existing hint for the name of the guest who already has the dish.
   `shortAttendanceLabel` for dated shift endpoints such as `02:00 (+1)`. It takes the stored
   clock reading and the work date, or the shift’s start date if the work date is unavailable. [Source](../../packages/workforce/src/hours-ui/time.ts)
 - `formatVenueZone(timeZone)` names a time zone in words on the Dashboard, as "Central European Time".
-  `venueZoneLabel(country, timeZone)` puts the country pack's name for the place first when it
-  has one, for a picker or for comparing two clocks. Elsewhere use `formatZoneName`.
+  Elsewhere use `formatZoneName`.
   [Dashboard wrapper](../../packages/dashboard-kit/src/date-format.ts),
-  [picker label](../../apps/dashboard/src/venue-zone-label.ts),
   [formatter](../../packages/shared/src/date-time.ts)
 - Pass the screen’s locale to `formatElapsedAgo` for ages and `formatDuration` for a span without a
   direction. Use `formatMoney` for euros, `formatPercent` for a percentage including its sign,

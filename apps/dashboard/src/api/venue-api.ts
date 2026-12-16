@@ -47,7 +47,6 @@ export interface ZoneRepairView {
   eligible: boolean;
   clockRevision: number;
   timeZone?: string;
-  choices: readonly string[];
   suggestion: string | null;
   admission: TradingAdmissionView;
   clock: {
@@ -59,7 +58,6 @@ export interface ZoneRepairView {
     timeZone: string;
     civilDate: string;
     timeOfDay: string;
-    offsetMinutes: number;
     businessDay: string;
     dayCutover: string;
   };
@@ -267,14 +265,10 @@ export class VenueApi extends PaymentsApi {
   }
   // ── Receipt-trim configuration ────────────────────────────────────────────────────────────────
 
-  getVenueZoneRepair(timeZone?: string): Promise<ZoneRepairView> {
-    const query = timeZone === undefined ? "" : `?timeZone=${encodeURIComponent(timeZone)}`;
-    return this.#request(
-      `/management-api/venue-details/time-zone-repair${query}`,
-      "GET",
-      undefined,
-      { passive: true },
-    );
+  getVenueZoneRepair(): Promise<ZoneRepairView> {
+    return this.#request("/management-api/venue-details/time-zone-repair", "GET", undefined, {
+      passive: true,
+    });
   }
   confirmVenueZone(input: {
     timeZone: string;

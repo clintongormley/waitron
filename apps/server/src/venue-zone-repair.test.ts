@@ -299,7 +299,6 @@ describe("atomic unusable-zone confirmation", () => {
         timeZone: "Europe/Madrid",
         civilDate: "2026-10-15",
         timeOfDay: "01:30:00",
-        offsetMinutes: 120,
         businessDay: "2026-10-14",
         dayCutover: "06:00",
       },
@@ -341,7 +340,7 @@ describe("atomic unusable-zone confirmation", () => {
     expect(await read()).toMatchObject({
       suggestion: "Atlantic/Canary",
       eligible: true,
-      preview: { timeZone: "Atlantic/Canary", timeOfDay: "00:30:00", offsetMinutes: 60 },
+      preview: { timeZone: "Atlantic/Canary", timeOfDay: "00:30:00" },
     });
     expect(
       suite.db.all<{ timeZone: string }>(
