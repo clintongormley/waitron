@@ -64,7 +64,7 @@ export function sentSheetState(slice: SentSlice, orders: CurrentOrders | null) {
     group,
     state: sentSliceState(slice, group),
     cancelledCharged: slice.kind === "cancelled_charged",
-  };
+  } as const;
 }
 
 export function sentFactsLines(row: CurrentOrderRow, lines: readonly TabLine[]) {
