@@ -1536,6 +1536,16 @@ const topics: {
     base: localizedCodeText(SET_MENU_FIELDS, "gl-ES"),
   },
   {
+    name: "Galician Dashboard Set menus",
+    english: dashboardSetMenus(dashboardEnglish),
+    base: dashboardSetMenus(dashboardGalician),
+  },
+  {
+    name: "Galician Dashboard menu publication and corrections",
+    english: dashboardMenuPublishing(dashboardEnglish),
+    base: dashboardMenuPublishing(dashboardGalician),
+  },
+  {
     name: "Galician Dashboard menu editor",
     english: dashboardMenuEditor(dashboardEnglish),
     base: dashboardMenuEditor(dashboardGalician),
