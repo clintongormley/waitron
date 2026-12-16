@@ -280,6 +280,7 @@ export class WtChoiceTile extends LitElement {
   ];
 
   @property() label = "";
+  @property({ type: Boolean, reflect: true }) centered = false;
   /** Spoken instead of the label, hint and detail, for a tile whose label is a sign such as "…". */
   @property({ attribute: "accessible-name" }) accessibleName = "";
   @property() hint = "";

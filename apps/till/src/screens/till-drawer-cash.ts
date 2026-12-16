@@ -76,7 +76,7 @@ export class TillDrawerCash extends LitElement {
       }
 
       wt-choice-tile {
-        flex: 1;
+        flex: 1 1 calc(50% - var(--wt-space-2) / 2);
       }
 
       .words {
@@ -96,6 +96,17 @@ export class TillDrawerCash extends LitElement {
         .movement {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
+          container-type: inline-size;
+          --label-size: var(--wt-font-size-lg);
+          --tick-room: var(--wt-font-size-xl);
+          --tick-size: var(--wt-font-size-md);
+        }
+
+        /* The keypad leaves a fixed column. Scale the label and its tick together. */
+        wt-choice-tile {
+          --wt-font-size-lg: min(var(--label-size), 12cqi);
+          --wt-font-size-xl: min(var(--tick-room), 15cqi);
+          --wt-font-size-md: min(var(--tick-size), 11cqi);
         }
       }
 
