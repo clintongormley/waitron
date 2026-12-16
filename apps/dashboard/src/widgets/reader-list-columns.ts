@@ -87,9 +87,9 @@ interface ReaderListContext {
   statusKey: (reader: ReaderRow) => ReaderStatusKey;
   status: (reader: ReaderRow) => ReaderStatusView | string | undefined;
   providerName: (providerId: string) => string;
-  href: (reader: ReaderRow) => string;
+  href: (reader: ReaderRow, editor?: "details") => string;
   onEdit: (reader: ReaderRow, link: HTMLAnchorElement) => void;
-  onDetails: (reader: ReaderRow, event: Event) => void;
+  onDetails: (reader: ReaderRow, link: HTMLAnchorElement) => void;
   onLabel: (reader: ReaderRow, window: EquipmentLabelWindow, opener: HTMLElement) => void;
   onRemove: (reader: ReaderRow, event: Event) => void;
 }
@@ -186,13 +186,14 @@ function actionsColumn(context: ReaderListContext): DataTableColumn<ReaderRow> {
           content: t("action.edit_dialog"),
           open: (link) => context.onEdit(reader, link),
         })}
-        <wt-button
-          icon="menu-details"
-          data-test=${`details-${reader.id}`}
-          ?disabled=${context.busy}
-          @click=${(event: Event) => context.onDetails(reader, event)}
-          >${t("payments.details")}</wt-button
-        >
+        ${itemEditLink({
+          test: `details-${reader.id}`,
+          href: context.href(reader, "details"),
+          disabled: context.busy,
+          icon: "menu-details",
+          content: t("payments.details"),
+          open: (link) => context.onDetails(reader, link),
+        })}
         ${equipmentLabelItems(reader.id, (window, opener) =>
           context.onLabel(reader, window, opener),
         )}

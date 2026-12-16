@@ -11,7 +11,7 @@ the devices where it was chosen on the device and the device profiles that list 
 **Change in Device profiles** to change which profiles use it.
 
 To edit a reader in a new tab, Ctrl-click its row or **Edit…** in the **⋮** menu
-(Cmd-click on a Mac).
+(Cmd-click on a Mac). To check its status in a new tab, Ctrl-click **Details** in the same menu.
 
 To let staff pick a reader up by scanning it, choose **QR label…** in its menu and stick the label
 on it. In Chrome on an Android phone, **NFC sticker…** writes a sticker they tap instead.

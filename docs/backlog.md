@@ -834,7 +834,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
   Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
   Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles and card readers.
-  A card reader’s Details window still needs an address and a link.
+  The Details link opens a card reader’s status in its own window.
   A unit’s Edit and Products windows each have an address. Card readers links directly to Card
   providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
   Edit links to the placement editor for a saved included menu. Structure's Edit product and photo

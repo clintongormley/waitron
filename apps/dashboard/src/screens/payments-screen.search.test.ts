@@ -96,50 +96,63 @@ it("opens the draggable reader row link and returns focus on Back", async () => 
   expect(location.pathname).toBe("/payments/reader/r1");
 });
 
-it("opens a displayed reader when Forward is waiting for its failed list read", async () => {
-  let failing = false;
-  const { app, api } = await mountReaderApp({
-    respond: (path) =>
-      failing && path === "/management-api/payments/readers"
-        ? Promise.resolve(
-            new Response(JSON.stringify({ code: "connection.failed" }), { status: 503 }),
-          )
-        : undefined,
-  });
-  const screen = readerScreen(app);
-  const link = () =>
-    screen
-      .shadowRoot!.querySelector("wt-data-table")
-      ?.shadowRoot?.querySelector<HTMLElement>("tbody a.row-activate");
-  await expect.poll(link).toBeTruthy();
-  await userEvent.click(link()!, { position: { x: 8, y: 12 } });
-  await readyReaderEditor(app);
-
-  history.back();
-  await expect.poll(() => location.pathname).toBe("/payments");
-  failing = true;
-  api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
-  await expect
-    .poll(() =>
+it.each(["", "/editor/details"])(
+  "opens the row for Edit while Forward waits for a failed read at %s",
+  async (suffix) => {
+    let failing = false;
+    const { app, api } = await mountReaderApp({
+      respond: (path) =>
+        failing && path === "/management-api/payments/readers"
+          ? Promise.resolve(
+              new Response(JSON.stringify({ code: "connection.failed" }), { status: 503 }),
+            )
+          : undefined,
+    });
+    const screen = readerScreen(app);
+    const link = () =>
       screen
         .shadowRoot!.querySelector("wt-data-table")
-        ?.shadowRoot?.querySelector("[data-first-read-failed] [role=alert]"),
-    )
-    .toBeTruthy();
-  history.forward();
-  await expect.poll(() => location.pathname).toBe("/payments/reader/r1");
-  expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
+        ?.shadowRoot?.querySelector<HTMLElement>("tbody a.row-activate");
+    await expect.poll(link).toBeTruthy();
+    if (suffix) {
+      (deep(screen.shadowRoot!, "[data-test=details-r1]") as HTMLElement).click();
+      await expect
+        .poll(() => screen.shadowRoot!.querySelector("dashboard-reader-details-dialog"))
+        .toBeTruthy();
+    } else {
+      await userEvent.click(link()!, { position: { x: 8, y: 12 } });
+      await readyReaderEditor(app);
+    }
+    expect(location.pathname).toBe("/payments/reader/r1" + suffix);
 
-  const push = vi.spyOn(history, "pushState");
-  link()!.focus();
-  await userEvent.keyboard("{Enter}");
-  const modal = await readyReaderEditor(app);
-  expect(push).not.toHaveBeenCalled();
-  const closed = dialogClosed(modal);
-  await userEvent.click(modal.querySelector<HTMLElement>("[data-test=close-reader-editor]")!);
-  await closed;
-  await expect.poll(() => location.pathname).toBe("/payments");
-});
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/payments");
+    failing = true;
+    api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
+    await expect
+      .poll(() =>
+        screen
+          .shadowRoot!.querySelector("wt-data-table")
+          ?.shadowRoot?.querySelector("[data-first-read-failed] [role=alert]"),
+      )
+      .toBeTruthy();
+    history.forward();
+    await expect.poll(() => location.pathname).toBe("/payments/reader/r1" + suffix);
+    expect(screen.shadowRoot!.querySelector("dashboard-reader-details-dialog")).toBeNull();
+    expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
+
+    const push = vi.spyOn(history, "pushState");
+    link()!.focus();
+    await userEvent.keyboard("{Enter}");
+    const modal = await readyReaderEditor(app);
+    expect(location.pathname).toBe("/payments/reader/r1");
+    expect(push).not.toHaveBeenCalled();
+    const closed = dialogClosed(modal);
+    await userEvent.click(modal.querySelector<HTMLElement>("[data-test=close-reader-editor]")!);
+    await closed;
+    await expect.poll(() => location.pathname).toBe("/payments");
+  },
+);
 
 it("linked reader follows history/remount and close/unknown cleanup", async () => {
   const { app } = await mountReaderApp();
@@ -167,7 +180,7 @@ it("linked reader follows history/remount and close/unknown cleanup", async () =
   await expect.poll(() => location.pathname).toBe("/payments");
   expect(screen.shadowRoot!.activeElement).toBe(screen.shadowRoot!.querySelector("h1"));
   await navigationGuardFor(window)!.write(
-    new URL("/payments/reader/missing", location.origin).href,
+    new URL("/payments/reader/missing/editor/details", location.origin).href,
     false,
   );
   await expect.poll(() => location.pathname).toBe("/payments");
@@ -241,4 +254,72 @@ it("live reads retain the linked draft and disappearance clears its address", as
     .toBeNull();
   expect(location.pathname).toBe("/payments");
   expect(readerScreen(app).shadowRoot!.textContent).toContain(codeMessage("reader.not_found"));
+});
+
+it.each(["Close", "Escape"])(
+  "opens a copied Details address and returns to the readers view on %s",
+  async (action) => {
+    const path = "/payments/view/readers/reader/r%2F%2B/editor/details";
+    const { app } = await mountReaderApp({ path, readers: [{ ...reader, id: "r/+" }] });
+    const screen = readerScreen(app);
+    const root = screen.shadowRoot!;
+    const details = () => root.querySelector("dashboard-reader-details-dialog");
+    await expect.poll(() => details()?.name).toBe("Counter");
+    const parent = screen.parentElement!;
+    screen.remove();
+    parent.append(screen);
+    await expect.poll(() => details()?.name).toBe("Counter");
+    expect(location.pathname).toBe(path);
+    expect(root.querySelector("[data-test=reader-editor]")).toBeNull();
+    const closed = new Promise<void>((resolve) =>
+      screen.addEventListener("reader-details-close", () => resolve(), { once: true }),
+    );
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else
+      await userEvent.click(
+        details()!.shadowRoot!.querySelector<HTMLElement>("[data-test=reader-details-close]")!,
+      );
+    await closed;
+    await expect.poll(() => location.pathname).toBe("/payments/view/readers");
+    expect(details()).toBeNull();
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+  },
+);
+
+it("links to Details from the reader menu and restores menu focus on Back", async () => {
+  const { app } = await mountReaderApp();
+  const root = readerScreen(app).shadowRoot!;
+  const link = () => deep(root, "a[data-test=details-r1]") as HTMLAnchorElement;
+  await expect.poll(link).toBeTruthy();
+  expect(link().getAttribute("href")).toBe("/payments/reader/r1/editor/details");
+  expect(link().textContent?.trim()).toBe(t("payments.details"));
+  const menu = link().closest("wt-row-actions")!;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  await userEvent.click(trigger);
+  await userEvent.click(link());
+  const details = () => root.querySelector("dashboard-reader-details-dialog");
+  await expect.poll(() => details()?.name).toBe("Counter");
+  expect(location.pathname).toBe("/payments/reader/r1/editor/details");
+  history.back();
+  await expect.poll(details).toBeNull();
+  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+});
+
+it("clears the Details address when the reader disappears", async () => {
+  let rows = [reader];
+  const { app, api } = await mountReaderApp({
+    path: "/payments/reader/r1/editor/details",
+    respond: (path) =>
+      path === "/management-api/payments/readers"
+        ? Promise.resolve(Response.json(rows))
+        : undefined,
+  });
+  const root = readerScreen(app).shadowRoot!;
+  const details = () => root.querySelector("dashboard-reader-details-dialog");
+  await expect.poll(details).toBeTruthy();
+  rows = [];
+  api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
+  await expect.poll(details).toBeNull();
+  expect(location.pathname).toBe("/payments");
+  expect(root.textContent).toContain(codeMessage("reader.not_found"));
 });

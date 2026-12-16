@@ -3102,6 +3102,11 @@ describe("the readers table's row click", () => {
     q(el, "[data-test=save-reader]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
     await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(2));
+    const details = () => qCell(el, "[data-test=details-r-1]")!;
+    expect(details().getAttribute("aria-disabled")).toBe("true");
+    details().click();
+    await flush(el);
+    expect(detailsDialog(el)).toBeNull();
     const edit = () => qCell(el, "[data-test=edit-r-1]")!;
     expect(edit().getAttribute("aria-disabled")).toBe("true");
     edit().click();
@@ -3115,6 +3120,7 @@ describe("the readers table's row click", () => {
     expect(q(el, "[data-test=reader-editor]")).toBeNull();
     release(READERS);
     await flush(el);
+    expect(details().hasAttribute("aria-disabled")).toBe(false);
     edit().click();
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).not.toBeNull());
   });

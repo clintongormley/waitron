@@ -183,7 +183,7 @@ export const dashboardPath: UrlPathConfig = {
     modules: { provider: "provider", view: "view", state: "state", returnTo: "return-to" },
     printers: { view: "view", agent: "agent", printer: "printer", editor: "editor", step: "step" },
     devices: { "devices-profile": "profile", device: "device" },
-    payments: { view: "view", reader: "reader" },
+    payments: { view: "view", reader: "reader", editor: "editor" },
     purchases: { purchase: "purchase" },
     "device-profiles": { profile: "profile", editor: "editor", view: "view" },
     "floor-plan": { set: "set", zone: "zone" },
