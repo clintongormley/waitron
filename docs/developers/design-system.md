@@ -530,7 +530,7 @@ notice sits above the content and greys nothing, unless `greyUnderInline`, the t
 `true`, as on the SumUp comparison. Set `--wt-floating-refusal-offset` on a parent to
 start the floating panel lower, such as below a table's headings. If the content's elements were
 spaced by their parent's `gap`, move that rule to `.read-kept-content`. For a connection failure, `connectionDetail` appears below the bold
-title. On Schedule, Purchases, Check card payments, Approvals, Email, the windows that print or reprint a receipt or
+title. On Schedule, Purchases, Check card payments, Approvals, Email, Printers, Periods, the windows that print or reprint a receipt or
 invoice, and the till's Department transfers, use the in-page panel for a reload so the retained content's
 actions stay visible.
 Only the message is inside `role="alert"`. **Try again** stays outside the announcement and calls
@@ -542,6 +542,7 @@ screen's `wt-top-bar` or `h1`, unless the screen has already moved it. Pass `ret
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
+In a module package, `readFailure` from `@waitron/dashboard-kit` gives the same classification.
 `dashboardReadNotice` draws the in-page panel unless its `inline` argument is `false`.
 Draw a floating one through `keptRead`.
 `isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.
