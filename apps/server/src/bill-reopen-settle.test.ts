@@ -128,6 +128,18 @@ const printJobCount = () =>
     sql`select count(*) as n from print_jobs where kind = 'document'`,
   )[0]!.n;
 
+/** The sale of each document queued to print for the bill's own sale and its corrections, oldest
+ * first. */
+const printedFor = (billId: string) =>
+  venue()
+    .db.all<{ saleId: string }>(
+      sql`select job.sale_id as saleId from print_jobs job join sales on sales.id = job.sale_id
+        left join sales own on own.id = sales.corrects_sale_id
+        where job.kind = 'document' and ${billId} in (sales.working_order_id, own.working_order_id)
+        order by job.rowid`,
+    )
+    .map((job) => job.saleId);
+
 const loopDeps = (more: Partial<BillPaymentsLoopDeps> = {}): BillPaymentsLoopDeps => ({
   admission: testTradingAdmission(),
   db: venue().db,
@@ -449,6 +461,56 @@ describe("a reopened bill closes by itself once it is settled", () => {
 
     expect(await statusOf(venue(), party.tabId)).toBe("settled");
     expect(partyMarks(party.partyId)).toEqual({ requested: null, paidAt: null });
+  });
+
+  it("answers the payment of a bill reopened and closed unpaid with the correction's ticket, and the same press again alike, printing and filing nothing more", async () => {
+    const { partyId, tabId } = await printed(
+      venue(),
+      await seatedWith(venue(), "Octopus", "Croquettes"),
+    );
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${tabId}/close-reopened`,
+        { how: "print", expectedRevision: await billRevisionOf(venue(), tabId) },
+      ),
+    );
+    expect(await statusOf(venue(), tabId)).toBe("placed");
+    const saleId = await ownSale(tabId);
+    const [corrective] = correctivesOf(saleId);
+    const filed = fiscalRecordCount(venue());
+    expect(printedFor(tabId)).toEqual([saleId, corrective!.id]);
+    const body = {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "36.50",
+      method: "cash",
+      tendered: "36.50",
+      applied: "36.50",
+      tip: "0.00",
+    };
+    const press = () =>
+      send(venue().app, venue().cookie, "POST", `/api/working-orders/${tabId}/payments`, body);
+
+    const answer = await press();
+
+    ok(answer);
+    expect(answer.json).toMatchObject({
+      balance: { status: "settled", total: "36.50" },
+      invoice: {
+        total: "36.50",
+        invoiceType: "R5",
+        payments: [{ method: "cash", amount: "36.50" }],
+      },
+    });
+    expect(answer.json.invoice).toEqual(await ticketOf(corrective!.id));
+    expect((await press()).json.invoice).toEqual(answer.json.invoice);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(printedFor(tabId)).toEqual([saleId, corrective!.id]);
   });
 
   it("answers a zero payment on an emptied, closed bill with the correction that replaced its receipt", async () => {

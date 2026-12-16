@@ -175,9 +175,11 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
 - **3-i-a:** after 2c-i and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
   unchanged reopened bill). +~150 code, +~200 tests.
-  One point left by 2c-i (16 Dec): goodwill on a bill that was reopened and had a dish added files no
+  Two points left by 2c-i (16 Dec): goodwill on a bill that was reopened and had a dish added files no
   correction (`docs/backlog.md`, A1950), to fix in a pull request of its own landed before this one
-  (watcher, 16 Dec 00:29).
+  (watcher, 16 Dec 00:29); and `GET /api/sales/:id` still answers a reopened bill's first receipt, and
+  the Paid screen reads it after a reader card or a lost answer; closing as a deferred payment needs
+  its `newestVersion`.
 - **3-i-b:** Task 3.7's reopened Counter order shows the same money. +~30 lines.
 - **4b-i:** the refund window opened from a reopened bill's Overpaid is frame 4 from Overpaid. No
   size change.

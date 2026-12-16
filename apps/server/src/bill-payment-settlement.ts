@@ -89,6 +89,7 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 import { priceOrderInvoice, filedLines } from "./working-order-invoice.js";
 import { moveOrderLines } from "./working-order-transfer.js";
+import { readBillTicket, wasReopened } from "./receipt-version.js";
 import { settleReopenedBill } from "./reopened-bill-settle.js";
 import "./errors.js";
 
@@ -459,7 +460,10 @@ async function issueOrSettleWhenFullyPaid(
     });
     if (!zero)
       await enqueueSaleReceipt(tx, cfg, ticket, issued.saleId, options.printers, "while-preparing");
-    return { invoice: ticket, figures };
+    const invoice = (await wasReopened(tx, workingOrderId))
+      ? await readBillTicket(deps.backend, tx, cfg, workingOrderId)
+      : ticket;
+    return { invoice, figures };
   }
 
   await crystalliseBillDiscounts(tx, cfg, workingOrderId, {

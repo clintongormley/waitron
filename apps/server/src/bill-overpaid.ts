@@ -69,11 +69,11 @@ export async function excessOnIssuedSale(
 
 /**
  * Keep what an open or placed bill was paid over its total as a tip, then issue the bill, or close
- * it if it was reopened, if that leaves it paid: the excess moves from `applied` to
- * `tip` on its received card payments, the newest first, each giving up no more than its refunds have left of its applied money. A tip is
- * never recorded on cash (owner, 2026-12-04), so what the card payments cannot hold stays overpaid,
- * to be given back. A payment that paid an advance or already has a tender keeps its money as it is.
- * An issued bill settles against its existing sale.
+ * it if it was reopened, if that leaves it paid: the excess moves from `applied` to `tip` on its
+ * received card payments, the newest first, each giving up no more than its refunds have left of
+ * its applied money. A tip is never recorded on cash (owner, 2026-12-04), so what the card payments
+ * cannot hold stays overpaid, to be given back. A payment that paid an advance or already has a
+ * tender keeps its money as it is. An issued bill settles against its existing sale.
  *
  * `bill.not_overpaid` when nothing is paid over the total; `bill.tip_needs_a_sale` when the bill
  * comes to nothing, as there is no sale to tip on; `bill.tip_not_allowed_on_excess` while the venue
