@@ -136,7 +136,8 @@ documento, la impresora, la hora y el estado. La vista previa muestra la mesa im
 Usa las flechas de abajo o las teclas de flecha izquierda y derecha para recorrer las impresiones
 de esa página de la cola. En una pantalla pequeña, desplázate de lado para ver una página ancha.
 Elige **Reimprimir** desde la vista previa o la cola cuando esté disponible. Si falla la solicitud
-con la vista previa abierta, busca el motivo encima de sus botones.
+con la vista previa abierta, busca el motivo encima de sus botones. Si la vista previa no puede
+cargar la impresión, elige **Reintentar**.
 
 Si un trabajo está atascado o ha fallado, elige **Imprimir en otra impresora** en su fila
 para ver qué impresoras lo admiten. Si hay varios trabajos atascados en una impresora, el
@@ -185,7 +186,7 @@ En **Impresoras**, abre **Agentes** para ver dónde se ejecuta cada agente y a q
 
 Para cambiar el nombre de un agente, selecciona su fila o elige **Editar** en su menú. Para abrir el editor en otra pestaña, haz Ctrl-clic en la fila o en **Editar** (Cmd-clic en Mac).
 
-El servidor principal y el de reserva ya tienen un agente. Si conectas una impresora USB o Bluetooth a otro dispositivo, elige **Añadir un agente** y sigue los pasos de configuración. En el panel de control, busca la solicitud por nombre y hora en **Agentes de impresión que solicitan emparejarse**. Pulsa **Emparejar** en su tarjeta y luego pulsa el número que muestra la página de configuración del agente. Si cerraste el diálogo antes de emparejarlo, vuelve a abrirlo y espera a que aparezca otro número. Tras emparejarlo, busca y añade de nuevo sus impresoras A4.
+El servidor principal y el de reserva ya tienen un agente. Si conectas una impresora USB o Bluetooth a otro dispositivo, elige **Añadir un agente** y sigue los pasos de configuración. En el panel de control, busca la solicitud por nombre y hora en **Agentes de impresión que solicitan emparejarse**. Pulsa **Emparejar** en su tarjeta y luego pulsa el número que muestra la página de configuración del agente. Si los números no se cargan, elige **Reintentar**. Si cerraste el diálogo antes de emparejarlo, vuelve a abrirlo y espera a que aparezca otro número. Tras emparejarlo, busca y añade de nuevo sus impresoras A4.
 
 Para quitar un agente, elige **Eliminar** en su menú. Las impresoras accesibles solo a través de ese agente siguen en la lista y no pueden imprimir hasta que lo añadas de nuevo.
 

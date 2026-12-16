@@ -126,7 +126,7 @@ The preview shows the table printed on the kitchen ticket.
 Use the arrows at the bottom or the Left and Right keys to move through the printouts on that queue
 page. On a small screen, scroll sideways across a wide printout. Choose **Reprint** from the preview
 or the queue when it is offered. If a reprint request fails while the preview is open, look
-above the preview’s buttons for the reason.
+above the preview’s buttons for the reason. If the preview cannot load a printout, choose **Try again**.
 
 When a job is stuck or failed, choose **Print on another printer** on its row to see which
 printers can handle it. If several jobs are stuck on one printer, **Print all N on…** above the
@@ -173,7 +173,7 @@ In **Printers**, open **Print agents** to see where each agent runs and which pr
 
 To rename an agent, select its row or choose **Edit** from its menu. To open the editor in another tab, Ctrl-click the row or **Edit** (Cmd-click on a Mac).
 
-The main and spare boxes each have a built-in agent. If you connect a USB or Bluetooth printer to a different device, choose **Add an agent** and follow the setup steps. In the dashboard, find the request by name and time under **Print agents asking to pair**. Choose **Pair** on its card and tap the number shown on the agent’s setup page. If you closed the dialog before pairing, open it again and wait for a new number. After pairing, find and add its A4 printers again.
+The main and spare boxes each have a built-in agent. If you connect a USB or Bluetooth printer to a different device, choose **Add an agent** and follow the setup steps. In the dashboard, find the request by name and time under **Print agents asking to pair**. Choose **Pair** on its card and tap the number shown on the agent’s setup page. If the numbers do not load, choose **Try again**. If you closed the dialog before pairing, open it again and wait for a new number. After pairing, find and add its A4 printers again.
 
 To remove an agent, choose **Delete** in its menu. Printers reached only through that agent stay listed and cannot print until you add the agent again.
 
