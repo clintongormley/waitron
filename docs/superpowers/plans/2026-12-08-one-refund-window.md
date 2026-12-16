@@ -185,9 +185,10 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
 - **4b-i:** the refund window opened from a reopened bill's Overpaid is frame 4 from Overpaid. No
   size change.
 - **3-ii, 4b-ii, 4b-iii, 4c-i, 4c-ii: no change.**
-- **5:** refunding an advance on a reopened bill stays refused, with `advance.taken_off_final_invoice`
-  (its correction takes the advance off the bill's receipt, which the reopening holds); it is
-  refunded once the bill closes.
+- **5:** an advance can be refunded while its bill is reopened, as any payment can (O19; corrected
+  16 Dec, watcher 10:04 and 10:57). Lane F's overpaid PR 3 rewrite builds that refund, and the
+  **Paid in advance** row in its first PR; until it lands the box still refuses it with
+  `advance.taken_off_final_invoice`. The bill still closes only once its money is right (§7).
 
 ### Task 2c.1: the money on a reopened bill
 
@@ -543,7 +544,7 @@ payments set's).
 | 4b-iii | 4b.6 | The last-dish question, box and till | 4b-ii (frame 5, from which the emptied bill's money is refunded or moved) | no | ~250 | ~250 | 0 | lane L |
 | 4c-i | 4c.1 | Test helpers that file correctives without give-back | 4b-iii | no | 0 | ~1,000 | 0 | lane L |
 | 4c-ii | 4c.2 | Delete give-back and the refund handoffs | 4c-i | only if the trigger goes | ~6,700 (~6,600 deleted) | ~17,600 (all deleted) | ~20 | owner (deletes a filing path) |
-| 5 | 5.1 | Advances in the window (frames 4, 5 advance rows) | 4c-ii; lane F's PR 3 | no | ~250 | ~300 | 0 | owner (files) |
+| 5 | 5.1 | Advances in the refund window and the payments sheet, reusing lane F's **Paid in advance** row | 4c-ii; lane F's PR 3 | no | ~250 | ~300 | 0 | owner (files) |
 
 No pull request is now estimated past 1,500 changed lines that are not deletions.
 
@@ -2108,7 +2109,8 @@ question), after 4b-ii. Pieces: §3's table. Words: spec §5.
 `wt-answer-row`s with `chevron`: **Refund** (opens frame 4 for this payment) and **Move to another
 bill** (frame 6), the latter only when `move.allowed`; an advance's step has **Refund** only.
 
-**An advance before PR 5.** Until PR 5 draws frame 5's advance row, a payment that paid an advance
+**An advance before PR 5** (if lane F's **Paid in advance** row and refund have landed first, use them
+here instead). Until PR 5 draws frame 5's advance row, a payment that paid an advance
 (`hasTicket`) shows in the sheet with no ⋮: refunding it is refused until PR 5 (`refuseAdvanceRefund`,
 Task 4a.2) and moving it always is (`bill.advance_not_moved`), so a ⋮ would offer only refusals. Its
 row is otherwise drawn like the others, with the ticket line `paymentRow` draws under it today
@@ -2281,23 +2283,23 @@ traced; full review wave.
 
 Fiscal: the owner lands it. Branch `feat/one-refund-5`, after 4c-ii and lane F's PR 3 (its
 automatic advance correction: taking the advance off the bill's receipt, then correcting the advance's
-own receipt by what goes back; spec §2.5). This PR only puts the advance in the list and the window.
+own receipt by what goes back; spec §2.5). Lane F's first PR there also builds the **Paid in advance**
+row (watcher, 16 Dec 10:57); this PR reuses it in the payments sheet and the refund window.
 
 ### Task 5.1: the advance in the payments sheet and the refund window
 
 **Files:**
 - Modify: `apps/server/src/bill-refunds.ts` (`refuseAdvanceRefund` gives way to lane F's correction
   for a refund through this route); `apps/till/src/widgets/bill-payments-sheet.ts` and
-  `bill-refund-dialog.ts` (an advance row: the receipt icon (§3, new icon), **Paid in advance**, muted
-  "€20.00 · receipt T-0398 · 19 Nov 2026"; its ⋮ step has Refund only; Waitron's default pick stays
+  `bill-refund-dialog.ts` (the advance's row is lane F's **Paid in advance** row, reused as it is, not
+  built here; its ⋮ step has Refund only; Waitron's default pick stays
   cash first, then the newest card, then an advance); delete `bill_refund.excess_on_advance`
-- Stays: refunding an advance on a reopened bill is refused `advance.taken_off_final_invoice` (O19, §0): its
-  correction takes the advance off the bill's receipt, which the reopening holds.
+- Refunding an advance on a reopened bill is allowed (O19, §0) and is lane F's to build, not this PR's.
 - Test: `apps/server/src/advance-corrections.test.ts` (or lane F's PR 3 file), `bill-refunds.card.test.ts`,
   `bill-payments-sheet.test.ts`, `bill-refund-dialog.test.ts`
 
 - [ ] **Step 1: failing tests** (spec §8.3): an advance refunded through frame 4 corrects the bill's
-  receipt once and the advance's receipt once; the row's words and date format; the ⋮ step has no Move.
+  receipt once and the advance's receipt once; the ⋮ step has no Move.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 - [ ] Pictures of frames 4 and 5 with the advance row; lane P's review; guides.
 
