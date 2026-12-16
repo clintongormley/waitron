@@ -30,6 +30,20 @@ export interface PaidMailRetryDeps {
 
 const unavailable = () => new AppError("email.retry_unavailable", {});
 
+/** Asks Cloud through `resume` to carry on sending the paid email it paused, only on the primary and
+ * while this box may send paid email. */
+export const paidMailResume =
+  (
+    db: Database,
+    deps: Pick<PaidMailRetryDeps, "assertPrimary" | "allowed">,
+    resume: CloudConnection["resumePaidMail"],
+  ): CloudConnection["resumePaidMail"] =>
+  async (pauseId) => {
+    await deps.assertPrimary();
+    if (!(await deps.allowed(db))) throw new AppError("cloud.unavailable", {});
+    return resume(pauseId);
+  };
+
 export async function retryPaidMail(
   db: Database,
   deps: PaidMailRetryDeps,

@@ -3,7 +3,7 @@ import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { expect, it, vi } from "vitest";
 import type { CloudEmail } from "./cloud-email.js";
-import { retryPaidMail, type PaidMailRetryDeps } from "./paid-mail-retry.js";
+import { paidMailResume, retryPaidMail, type PaidMailRetryDeps } from "./paid-mail-retry.js";
 
 const venue = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const failedAt = "2026-12-01T10:00:00.000Z";
@@ -83,3 +83,27 @@ it.each([
   const rows = await venue.db.select({ dedupeKey: outgoingMail.dedupeKey }).from(outgoingMail);
   expect(rows).toEqual(change === "no source" ? [] : [{ dedupeKey: "invoice:original" }]);
 });
+
+it("asks Cloud to resume paid email while this box may send it", async () => {
+  const { deps } = await setup();
+  const resume = vi.fn().mockResolvedValue({ status: "resumed" });
+  await expect(paidMailResume(venue.db, deps, resume)("pause-1")).resolves.toEqual({
+    status: "resumed",
+  });
+  expect(resume.mock.calls).toEqual([["pause-1"]]);
+});
+
+it.each(["the relay is disabled", "this box is not the primary"])(
+  "asks Cloud nothing about paused paid email when %s",
+  async (reason) => {
+    const { deps } = await setup();
+    const resume = vi.fn();
+    const notPrimary = new Error("not the primary");
+    if (reason === "the relay is disabled") deps.allowed.mockResolvedValue(false);
+    else deps.assertPrimary = () => Promise.reject(notPrimary);
+    await expect(paidMailResume(venue.db, deps, resume)("pause-1")).rejects.toMatchObject(
+      reason === "the relay is disabled" ? { code: "cloud.unavailable" } : notPrimary,
+    );
+    expect(resume).not.toHaveBeenCalled();
+  },
+);
