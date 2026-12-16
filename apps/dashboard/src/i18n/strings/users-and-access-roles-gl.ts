@@ -28,13 +28,13 @@ export const galicianUsersAndAccessRoles = {
   "permission.report.view.help":
     "Consulta os informes de vendas e de axustes no panel. En «Pedidos», consulta todo o historial.",
   "permission.report.export.help":
-    "Descarga as exportacións para a asesoría, as facturas e os rexistros da xornada doutras persoas. En «Pedidos», envía facturas por correo e consulta os enderezos usados. Tamén abre a declaración do IVE e a presentación fiscal.",
+    "Descarga as exportacións para a asesoría, as facturas e os rexistros da xornada doutras persoas. En «Pedidos», envía facturas por correo e consulta os enderezos usados. Tamén abre a declaración do IVE e «Envío á AEAT».",
   "permission.fiscal.view.help":
     "Consulta os datos do certificado fiscal e os avisos fiscais. Para instalar ou substituír un certificado precisas «Xestiona o sistema».",
   "permission.invoice.inspect.help":
     "Busca, abre, descarga e imprime todas as facturas que emitiu o local para a Axencia Tributaria. Con este único permiso só se amosan «Facturas» e a configuración da propia conta.",
   "permission.fiscal.remedy.help":
-    "Autoriza as correccións que ofrece a presentación fiscal. Para abrir a páxina tamén precisas «Exporta informes». As correccións protexidas piden confirmar o inicio de sesión. Tamén permite aceptar rexistros fiscais devoltos durante un traspaso entre servidores.",
+    "Autoriza as correccións que ofrece «Envío á AEAT». Para abrir a páxina tamén precisas «Exporta informes». As correccións protexidas piden confirmar o inicio de sesión. Tamén permite aceptar rexistros fiscais devoltos durante un traspaso entre servidores.",
   "permission.personal_data.export.help":
     "Descarga unha copia dos datos persoais doutra persoa en «Usuarios» ou os datos dun cliente en «Pedidos». Confirma o inicio de sesión para descargar datos do persoal.",
   "permission.person.manage.help":
@@ -107,7 +107,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.report.export": "Exporta informes",
   "permission.fiscal.view": "Consulta rexistros fiscais",
   "permission.invoice.inspect": "Consulta facturas para a Axencia Tributaria",
-  "permission.fiscal.remedy": "Corrixe a presentación fiscal",
+  "permission.fiscal.remedy": "Corrixe os envíos á AEAT",
   "permission.personal_data.export": "Exporta datos persoais",
   "permission.person.manage": "Xestiona os datos do persoal",
   "permission.person.admin": "Xestiona os permisos do persoal",

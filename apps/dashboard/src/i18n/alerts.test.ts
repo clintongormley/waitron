@@ -18,10 +18,21 @@ it.each([
 it.each([
   ["en", "A manager confirmed the venue time zone: Central European Time."],
   ["es", "Un responsable ha confirmado la zona horaria del local: hora de Europa central."],
+  ["gl-ES", "Unha persoa responsable confirmou o fuso horario do local: hora de Europa central."],
 ])("names the confirmed time zone in words (%s)", (locale, expected) => {
   expect(alertMessage("venue.time_zone_repaired", { timeZone: "Europe/Madrid" }, locale)).toBe(
     expected,
   );
+});
+
+it("shows the Galician generic wording for an unknown alert", () => {
+  expect(alertMessage("test.unknown_alert", {}, "gl-ES")).toBe("Algo precisa atención");
+});
+
+it("formats the archive date in a Galician backup alert", () => {
+  const day = "2026-10-25";
+  const words = alertMessage("backup.archives_deleted", { count: 1, date: day }, "gl-ES");
+  expect(words).toContain(formatAbsoluteDate(day, "gl-ES"));
 });
 
 it("registers the dashboard's alert wording on import", () => {
@@ -69,6 +80,11 @@ it.each([
     "ca-ES-valencia",
     "1 treball d’impressió encallat a «Epson».",
     "Treballs d’impressió encallats a «Epson»: 2.",
+  ],
+  [
+    "gl-ES",
+    "1 traballo de impresión atrancado en «Epson».",
+    "2 traballos de impresión atrancados en «Epson».",
   ],
 ])("agrees with one and several waiting print jobs in %s", (locale, one, several) => {
   expect(alertMessage("printer.jobs_waiting", { count: 1, printer: "Epson" }, locale)).toBe(one);
@@ -287,6 +303,9 @@ it("identifies a numbered or named overpaid bill and mentions only receipts alre
   );
   expect(alertMessage("bill.refund_due_open", { ...open, table: "Mesa 8" }, "es-ES")).toBe(
     "Se pagaron 3,25\u00a0€ de más en la cuenta «Terrace» de Mesa 8.",
+  );
+  expect(alertMessage("bill.refund_due_open", { ...open, table: "Mesa 8" }, "gl-ES")).toBe(
+    "Cobráronse 3,25\u00a0€ de máis na conta «Terrace» de Mesa 8.",
   );
 });
 
@@ -542,6 +561,8 @@ it.each([
     "invoice_delivery.failed",
     "receiptCredit",
     {
+      "gl-ES":
+        "O abono dun tícket T1/4 non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       en: "Credit of a receipt T1/4 has not reached its customer: it has not been emailed or printed.",
       es: "El abono de un ticket T1/4 no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
       "ca-ES":
@@ -595,6 +616,7 @@ it.each([
     "invoice_delivery.uncertain",
     "receiptCredit",
     {
+      "gl-ES": "Pode que o abono dun tícket T1/4 non chegase ao cliente.",
       en: "Credit of a receipt T1/4 may not have reached its customer.",
       es: "Puede que el abono de un ticket T1/4 no haya llegado a su cliente.",
       "ca-ES": "Pot ser que l’abonament d’un tiquet T1/4 no hagi arribat al client.",
@@ -1316,6 +1338,7 @@ describe("the box's clock was stepped", () => {
       en: "moved",
       es: "cambiado",
       "ca-ES": "ajustat",
+      "gl-ES": "axustado",
     });
     expect(both({ ...base, direction: "sideways" }).english).toContain(
       ": moved 2 days and 3 hours (before:",

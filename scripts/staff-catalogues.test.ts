@@ -48,6 +48,7 @@ import {
   es as dashboardSpanish,
   regionalDashboardCatalogues,
 } from "../apps/dashboard/src/i18n/strings.js";
+import { galicianSales } from "../apps/dashboard/src/i18n/strings/sales-gl.js";
 import { t as dashboardText } from "../apps/dashboard/src/i18n/t.js";
 import {
   catalanSignInAndShell,
@@ -1446,6 +1447,25 @@ const topics: {
     base: dashboardBoxAndCloudCodeText("gl-ES"),
   },
   {
+    name: "Galician Dashboard Box status and refusals",
+    english: { ...boxStatusWords(dashboardEnglish), ...dashboardBoxStatusCodeText("en") },
+    base: { ...boxStatusWords(dashboardGalician), ...dashboardBoxStatusCodeText("gl-ES") },
+  },
+  {
+    name: "Galician Dashboard Alerts and Diagnostics",
+    english: { ...dashboardAlerts(dashboardEnglish), ...dashboardDiagnostics(dashboardEnglish) },
+    base: { ...dashboardAlerts(dashboardGalician), ...dashboardDiagnostics(dashboardGalician) },
+  },
+  {
+    name: "Galician Dashboard alert sentences and substitutions",
+    ...dashboardAlertTopic(/./, "gl-ES"),
+  },
+  {
+    name: "Galician Dashboard Invoices, VAT and Purchases",
+    english: { ...dashboardTaxWords(dashboardEnglish), ...dashboardTaxCodeText("en") },
+    base: { ...dashboardTaxWords(dashboardGalician), ...dashboardTaxCodeText("gl-ES") },
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
@@ -2167,6 +2187,31 @@ function dashboardCardReaders(strings: Strings): Strings {
   );
 }
 
+function boxStatusWords(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => key.startsWith("box_status.")),
+  );
+}
+
+function dashboardTaxWords(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(tax_office|returned_invoices|vat_return|purchase)\./.test(key),
+    ),
+  );
+}
+
+function dashboardTaxCodeText(locale: "en" | "gl-ES"): Strings {
+  return localizedCodeText(
+    Object.fromEntries(
+      Object.entries(dashboardCodes).filter(([key]) =>
+        /^(tax_office|invoice_customer|invoice_delivery|purchase|alert)\./.test(key),
+      ),
+    ),
+    locale,
+  );
+}
+
 function dashboardAlerts(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => /^(alerts|source)\./.test(key)),
@@ -2179,7 +2224,7 @@ function dashboardDiagnostics(strings: Strings): Strings {
   );
 }
 
-function dashboardAlertTopic(codes: RegExp) {
+function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" = "ca-ES") {
   const slots = /\{\w+(?::(\w+))?\}/g;
   const entries = Object.entries(ALERT_MESSAGES).flatMap(([code, entry]) => {
     if (!codes.test(code)) return [];
@@ -2207,7 +2252,7 @@ function dashboardAlertTopic(codes: RegExp) {
     }
     if (list !== "bucket_copy_stop") entries.push([`${list}.otherwise`, otherwise]);
   }
-  const localized = (locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings =>
+  const localized = (locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings =>
     Object.fromEntries(
       entries.flatMap(([key, words]) => {
         const text = words?.[locale];
@@ -2216,8 +2261,8 @@ function dashboardAlertTopic(codes: RegExp) {
     );
   return {
     english: localized("en"),
-    base: localized("ca-ES"),
-    overrides: localized("ca-ES-valencia"),
+    base: localized(baseLocale),
+    overrides: baseLocale === "ca-ES" ? localized("ca-ES-valencia") : undefined,
     slots,
   };
 }
@@ -2596,7 +2641,7 @@ function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): String
   );
 }
 
-function dashboardBoxStatusCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardBoxStatusCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(box_network\.|box_host\.(busy|unavailable)$|box\.shutdown_|clock\.(check_expired|set_refused|set_failed)$|fiscal\.(not_filing|awaiting_certificate)$|storage\.disk_full$)/.test(
@@ -2941,6 +2986,12 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   const inconsistent =
     /cambio de emerxencia|termina(?:l|is) de venda|pestana|abre Configuración|día de pago|anterior servidor principal|Impresión no servidor anterior|en Servizos na nube/i;
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
+});
+
+it("keeps the Galician source labels shared by Alerts and Sales", () => {
+  for (const key of ["source.operator_script", "source.business_day_close"] as const) {
+    expect(dashboardText(key, "gl-ES"), key).toBe(galicianSales[key]);
+  }
 });
 
 it("uses the same Galician Hours wording in Dashboard and Workforce for shared labels", () => {

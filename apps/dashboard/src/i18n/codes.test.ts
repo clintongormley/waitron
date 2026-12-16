@@ -1349,6 +1349,12 @@ it.each([
   expect(codeMessage(code, "es")).toBe(spanish);
 });
 
+it("uses the Galician backup location name in a shutdown refusal", () => {
+  expect(codeMessage("box.shutdown_bucket_unchecked", "gl-ES")).toBe(
+    "Waitron non puido confirmar que a última actualización chegase á localización das copias de seguridade.",
+  );
+});
+
 it.each([
   [
     "handover.stepping_down",

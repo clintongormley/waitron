@@ -1,28 +1,20 @@
-const formats = new Map<string, Intl.NumberFormat>();
+import { numberFormat } from "./number-format.js";
 
-function unitFormat(locale: string, unit: "kilobyte" | "megabyte" | "gigabyte"): Intl.NumberFormat {
-  const key = `${locale} ${unit}`;
-  let format = formats.get(key);
-  if (format === undefined) {
-    format = new Intl.NumberFormat(locale, {
-      style: "unit",
-      unit,
-      maximumFractionDigits: unit === "gigabyte" ? 1 : 0,
-    });
-    formats.set(key, format);
-  }
-  return format;
+function unitFormat(locale: string, unit: "kilobyte" | "megabyte" | "gigabyte") {
+  return numberFormat(locale, {
+    style: "unit",
+    unit,
+    maximumFractionDigits: unit === "gigabyte" ? 1 : 0,
+  });
 }
 
 function sizeLocale(l: string): string {
   const dash = l.indexOf("-");
   const language = dash === -1 ? l : l.slice(0, dash);
-  return language === "es" ? "es-ES" : language === "ca" ? "ca-ES" : "en-GB";
+  return language === "es" || language === "ca" || language === "gl" ? `${language}-ES` : "en-GB";
 }
 
-/** Gigabytes, megabytes, or whole kilobytes (at least one) for a size above zero that would round
- * to 0 MB, in the number style of `es-ES` when `l` is Spanish, of `ca-ES` when it is Catalan or
- * Valencian, and of `en-GB` otherwise; anything that is not a finite byte count is a dash. */
+/** Use at least one kilobyte for a positive size that would otherwise display as zero. */
 export function formatBytes(value: unknown, l: string): string {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
   const v = Math.max(0, value);

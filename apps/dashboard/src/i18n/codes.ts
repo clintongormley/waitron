@@ -8,6 +8,7 @@ import { formatBytes, type RegionalStaffText } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
+import { galicianBoxStatus } from "./strings/box-status-gl.js";
 import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
 import { galicianCloudServices } from "./strings/cloud-services-gl.js";
 import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
@@ -63,32 +64,38 @@ export const CODE_MESSAGES: Readonly<
     es: "El servidor ya no tiene guardada esta red.",
     "ca-ES": "El servidor ja no té aquesta xarxa desada.",
     "ca-ES-valencia": "El servidor ja no té esta xarxa guardada.",
+    "gl-ES": "O servidor xa non ten gardada esta rede.",
   },
   "box_network.no_wifi": {
     en: "No Wi-Fi adapter is available.",
     es: "No hay adaptador Wi-Fi disponible.",
     "ca-ES": "No hi ha cap adaptador Wi-Fi disponible.",
+    "gl-ES": "Non hai ningún adaptador wifi dispoñible.",
   },
   "box_network.password_invalid": {
     en: "The Wi-Fi password format is invalid.",
     es: "El formato de la contraseña Wi-Fi no es válido.",
     "ca-ES": "El format de la contrasenya de la Wi-Fi no és vàlid.",
+    "gl-ES": "O formato do contrasinal da wifi non é válido.",
   },
   "box_network.busy": {
     en: "A network change is already running.",
     es: "Ya hay un cambio de red en curso.",
     "ca-ES": "Ja hi ha un canvi de xarxa en curs.",
+    "gl-ES": "Xa hai un cambio de rede en curso.",
   },
   "box_host.busy": {
     en: "The box is busy.",
     es: "El servidor está ocupado.",
     "ca-ES": "El servidor està ocupat.",
+    "gl-ES": "O servidor está ocupado.",
   },
   "box_host.unavailable": {
     en: "The box cannot change its network here.",
     es: "El servidor no puede cambiar su red desde aquí.",
     "ca-ES": "El servidor no pot canviar la xarxa des d’aquí.",
     "ca-ES-valencia": "El servidor no pot canviar la xarxa des d’ací.",
+    "gl-ES": "O servidor non pode cambiar a súa rede desde aquí.",
   },
   "box_network.join_connection_insecure": {
     en: "Entering a Wi-Fi password requires an encrypted connection (HTTPS) at the box’s own address.",
@@ -97,6 +104,8 @@ export const CODE_MESSAGES: Readonly<
       "Per introduir una contrasenya de Wi-Fi cal una connexió xifrada (HTTPS) a l’adreça del mateix servidor.",
     "ca-ES-valencia":
       "Per a introduir una contrasenya de Wi-Fi cal una connexió xifrada (HTTPS) en l’adreça del mateix servidor.",
+    "gl-ES":
+      "Para introducir un contrasinal da wifi fai falta unha conexión cifrada (HTTPS) no enderezo do propio servidor.",
   },
   "module.providers_enabled": {
     en: "Payments can't be turned off while a card provider is on.",
@@ -151,6 +160,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Invoices for a month are already being prepared on the box.",
     es: "Ya se están preparando las facturas de un mes en el servidor.",
     "ca-ES": "El servidor ja està preparant les factures d’un mes.",
+    "gl-ES": "O servidor xa está a preparar as facturas dun mes.",
   },
   "tax_office.space_low": {
     en: "The box's disk is nearly full: it has {free} free, and preparing this file needs {needed}.",
@@ -159,6 +169,7 @@ export const CODE_MESSAGES: Readonly<
       "El disc del servidor és gairebé ple. Hi ha {free} lliures i el fitxer necessita {needed}.",
     "ca-ES-valencia":
       "El disc del servidor està quasi ple. Hi ha {free} lliures i el fitxer necessita {needed}.",
+    "gl-ES": "O disco do servidor está case cheo. Ten {free} libres e o ficheiro precisa {needed}.",
   },
   "tax_office.space_ran_out": {
     en: "The box ran short of disk space while preparing this file, so it stopped and deleted it. The file had already reached {written}.",
@@ -167,6 +178,8 @@ export const CODE_MESSAGES: Readonly<
       "El servidor s’ha quedat sense espai mentre preparava aquest fitxer i l’ha esborrat. El fitxer ja ocupava {written}.",
     "ca-ES-valencia":
       "El servidor s’ha quedat sense espai mentre preparava este fitxer i l’ha esborrat. El fitxer ja ocupava {written}.",
+    "gl-ES":
+      "O servidor quedou sen espazo mentres preparaba o ficheiro e eliminouno. O ficheiro xa ocupaba {written}.",
   },
   "tax_office.download_missing": {
     en: "This file is no longer on the box.",
@@ -180,6 +193,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Ninguna factura completa lleva ese NIF.",
     "ca-ES": "Cap factura completa no porta aquest NIF.",
     "ca-ES-valencia": "Cap factura completa porta este NIF.",
+    "gl-ES": "Non hai ningunha factura completa con ese NIF.",
   },
   "vat_rate.area_unsupported": {
     en: `Waitron has no VAT rates for this venue's country and fiscal territory, which were fixed when the box was set up, so trying again will not help. This is a fault in Waitron; choose ${en["problem_report.title"]} at the top of the page to report it.`,
@@ -538,6 +552,7 @@ export const CODE_MESSAGES: Readonly<
   "time_zone.unreadable": {
     en: "The venue's time zone or day cutover cannot be read.",
     es: "No se puede leer la zona horaria o el corte del día del local.",
+    "gl-ES": "Non se pode ler o fuso horario do local ou a hora de inicio da xornada comercial.",
   },
   "sale_classification.invalid": {
     en: "Current categories could not be read: a product's category setup is inconsistent.",
@@ -1629,29 +1644,34 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta factura ya está pendiente de entrega.",
     "ca-ES": "Aquesta factura ja està pendent de lliurament.",
     "ca-ES-valencia": "Esta factura ja està pendent de lliurament.",
+    "gl-ES": "Esta factura xa está pendente de entrega.",
   },
   "invoice_delivery.printer_invalid": {
     en: "That printer is unavailable.",
     es: "Esa impresora no está disponible.",
     "ca-ES": "Aquesta impressora no està disponible.",
     "ca-ES-valencia": "Esta impressora no està disponible.",
+    "gl-ES": "A impresora non está dispoñible.",
   },
   "invoice_delivery.email_unavailable": {
     en: "Invoice email is unavailable.",
     es: "No se puede enviar la factura por correo.",
     "ca-ES": "No es pot enviar la factura per correu electrònic.",
+    "gl-ES": "Non se pode enviar a factura por correo.",
   },
   "invoice_delivery.full_invoice_required": {
     en: "Only a full invoice can be sent this way.",
     es: "Solo una factura completa se puede enviar así.",
     "ca-ES": "Només es pot enviar una factura completa d’aquesta manera.",
     "ca-ES-valencia": "Només es pot enviar una factura completa d’esta manera.",
+    "gl-ES": "Só se pode enviar así unha factura completa.",
   },
   "invoice_delivery.not_found": {
     en: "That invoice was not found.",
     es: "No se encontró esa factura.",
     "ca-ES": "No s’ha trobat aquesta factura.",
     "ca-ES-valencia": "No s’ha trobat esta factura.",
+    "gl-ES": "Non se atopou esa factura.",
   },
   "deferred_close.ineligible": {
     en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
@@ -1972,14 +1992,17 @@ export const CODE_MESSAGES: Readonly<
   "purchase.not_found": {
     en: "That purchase invoice could not be found.",
     es: "No se ha encontrado esa factura recibida.",
+    "gl-ES": "Non se atopou esa factura recibida.",
   },
   "purchase.duplicate": {
     en: "That supplier invoice is already recorded",
     es: "Esa factura del proveedor ya está registrada",
+    "gl-ES": "Esa factura do provedor xa está rexistrada",
   },
   "purchase.invalid": {
     en: "The purchase amounts or VAT breakdown are invalid.",
     es: "Los importes o el desglose de IVA de la compra no son válidos.",
+    "gl-ES": "Os importes ou a desagregación do IVE da compra non son válidos.",
   },
   "shared.invalid_decimal": {
     en: "The value is invalid.",
@@ -1992,6 +2015,7 @@ export const CODE_MESSAGES: Readonly<
   "purchase.lines_required": {
     en: "Add at least one VAT line",
     es: "Añade al menos una línea de IVA",
+    "gl-ES": "A factura precisa polo menos unha liña de IVE",
   },
   "backup.not_primary": {
     en: "Only the venue’s main box can manage backups.",
@@ -2915,6 +2939,7 @@ export const CODE_MESSAGES: Readonly<
     es: "Este servidor está en pausa para apagarse.",
     "ca-ES": "Aquest servidor està en pausa per a l’apagada.",
     "ca-ES-valencia": "Este servidor està en pausa per a l’apagada.",
+    "gl-ES": "Este servidor está en pausa para apagarse.",
   },
   "box.shutdown_spare_unchecked": {
     en: "Waitron could not confirm that the spare box received the final update.",
@@ -2923,6 +2948,8 @@ export const CODE_MESSAGES: Readonly<
       "Waitron no ha pogut confirmar que el servidor de reserva hagi rebut l’última actualització.",
     "ca-ES-valencia":
       "Waitron no ha pogut confirmar que el servidor de reserva haja rebut l’última actualització.",
+    "gl-ES":
+      "Waitron non puido confirmar que o servidor de reserva recibise a última actualización.",
   },
   "box.shutdown_bucket_unchecked": {
     en: "Waitron could not confirm that your backup location received the final update.",
@@ -2931,6 +2958,8 @@ export const CODE_MESSAGES: Readonly<
       "Waitron no ha pogut confirmar que l’última actualització hagi arribat a la ubicació de la còpia de seguretat.",
     "ca-ES-valencia":
       "Waitron no ha pogut confirmar que l’última actualització haja arribat a la ubicació de la còpia de seguretat.",
+    "gl-ES":
+      "Waitron non puido confirmar que a última actualización chegase á localización das copias de seguridade.",
   },
   "box.shutdown_unavailable": {
     en: "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",
@@ -2939,6 +2968,8 @@ export const CODE_MESSAGES: Readonly<
       "L’apagada amb comprovació no està disponible. Cal el servidor principal amb Cloud desactivat. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tenir un servidor de reserva vinculat i accessible des d’aquest servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia contínua directa.",
     "ca-ES-valencia":
       "L’apagada amb comprovació no està disponible. Cal el servidor principal amb Cloud desactivat. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tindre un servidor de reserva vinculat i accessible des d’este servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia contínua directa.",
+    "gl-ES":
+      "O apagado con comprobación non está dispoñible. Require o servidor principal con Cloud desactivado. Fan falta copias gardadas activadas con polo menos un destino ou, se non hai axustes de copia gardados, unha chave de copia numerada. Se o local ten outros servidores, só pode haber un e debe ser un servidor de reserva incorporado ao que este servidor poida acceder. O apagado con comprobación non pode verificar á vez un servidor de reserva e unha copia continua directa.",
   },
   "handover.stepping_down": {
     en: "This box is handing over or has handed over the venue, so it refused this action.",
@@ -3278,52 +3309,61 @@ export const CODE_MESSAGES: Readonly<
   "alert.not_found": {
     en: "This alert no longer exists.",
     es: "Este aviso ya no existe.",
+    "gl-ES": "Este aviso xa non existe.",
   },
   "fiscal.not_filing": {
     en: "This box does not send records to the tax agency.",
     es: "Este servidor no envía registros a Hacienda.",
     "ca-ES": "Aquest servidor no envia registres a Hisenda.",
     "ca-ES-valencia": "Este servidor no envia registres a Hisenda.",
+    "gl-ES": "Este servidor non envía rexistros á Axencia Tributaria.",
   },
   "fiscal.awaiting_certificate": {
     en: en["box_status.retry_awaiting_certificate"],
     es: es["box_status.retry_awaiting_certificate"],
     "ca-ES": catalanBoxStatus["box_status.retry_awaiting_certificate"],
     "ca-ES-valencia": valencianBoxStatus["box_status.retry_awaiting_certificate"],
+    "gl-ES": galicianBoxStatus["box_status.retry_awaiting_certificate"],
   },
   "storage.disk_full": {
     en: "Not saved: the box is out of disk space.",
     es: "No se ha guardado: el servidor no tiene espacio en disco.",
     "ca-ES": "No s’ha desat: el disc del servidor és ple.",
     "ca-ES-valencia": "No s’ha guardat: el disc del servidor està ple.",
+    "gl-ES": "Non se gardou. O servidor non ten espazo no disco.",
   },
   "clock.unusable": {
     en: "Not recorded: the box's clock is wrong.",
     es: "No se ha registrado: la hora del servidor es incorrecta.",
+    "gl-ES": "Non se rexistrou porque a hora do servidor é incorrecta.",
   },
   "clock.unconfirmed": {
     en: "Not recorded: the box is waiting for its time to be confirmed.",
     es: "No se ha registrado: el servidor espera a que se confirme su hora.",
     "ca-ES": "No s’ha registrat: el servidor espera que es confirmi l’hora.",
     "ca-ES-valencia": "No s’ha registrat: el servidor espera que es confirme l’hora.",
+    "gl-ES": "Non se rexistrou porque o servidor agarda a que se confirme a súa hora.",
   },
   "clock.check_expired": {
     en: "The check took too long.",
     es: "La comprobación ha tardado demasiado.",
     "ca-ES": "La comprovació de l’hora ha trigat massa.",
     "ca-ES-valencia": "La comprovació de l’hora ha tardat massa.",
+    "gl-ES": "A comprobación da hora tardou demasiado.",
   },
   "clock.set_refused": {
     en: "The box's clock was not set.",
     es: "No se ha puesto en hora el servidor.",
     "ca-ES": "No s’ha posat en hora el rellotge del servidor.",
     "ca-ES-valencia": "No s’ha posat en hora el rellotge del servidor.",
+    "gl-ES": "Non se puxo en hora o reloxo do servidor.",
   },
   "clock.set_failed": {
     en: "The box could not set its clock.",
     es: "El servidor no ha podido poner su reloj en hora.",
     "ca-ES": catalanBoxStatus["box_status.clock.admin.set.failed.refused"],
     "ca-ES-valencia": catalanBoxStatus["box_status.clock.admin.set.failed.refused"],
+    "gl-ES": galicianBoxStatus["box_status.clock.admin.set.failed.refused"],
   },
   "theme.name_taken": {
     en: "A theme with this name already exists.",

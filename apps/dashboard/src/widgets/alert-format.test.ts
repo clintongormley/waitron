@@ -170,11 +170,14 @@ it("names a Spanish warning differently from the alert column it sits under", ()
   expect(severityLabel("warning")).not.toBe(t("alerts.col_alert"));
 });
 
-it("labels a notice in both languages, apart from the alert column it sits under", () => {
+it("labels a notice separately from the alert column it sits under", () => {
   setLocale("en-GB");
   expect(severityLabel("notice")).toBe("Notice");
   setLocale("es-ES");
   expect(severityLabel("notice")).toBe("Información");
+  expect(severityLabel("notice")).not.toBe(t("alerts.col_alert"));
+  expect(severityLabel("notice")).not.toBe(severityLabel("warning"));
+  setLocale("gl-ES");
   expect(severityLabel("notice")).not.toBe(t("alerts.col_alert"));
   expect(severityLabel("notice")).not.toBe(severityLabel("warning"));
 });
