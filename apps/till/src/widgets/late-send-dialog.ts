@@ -412,7 +412,7 @@ export class TillLateSendDialog extends LitElement {
         scopeKey="counter-pay"
         @allergy-cancel=${() => {
           if (savedGuests) return this.#emit("wt-late-send-cancelled");
-          this.#returnToCheck();
+          this.allergyStep = "returned";
         }}
         @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
           check.patch = event.detail.patch;
@@ -421,7 +421,7 @@ export class TillLateSendDialog extends LitElement {
               return this.#emit("wt-late-send-agreed");
             this.requestUpdate();
           }
-          this.#returnToCheck();
+          this.allergyStep = "returned";
         }}
         >${editing ? nothing : questions}</till-party-allergy-dialog
       >`;
@@ -436,13 +436,6 @@ export class TillLateSendDialog extends LitElement {
     >
       ${questions}
     </wt-step-sheet>`;
-  }
-
-  #returnToCheck() {
-    this.allergyStep = "returned";
-    void this.updateComplete.then(() =>
-      this.shadowRoot!.querySelector<HTMLElement>("[data-allergy-add]")?.focus(),
-    );
   }
 
   override render() {

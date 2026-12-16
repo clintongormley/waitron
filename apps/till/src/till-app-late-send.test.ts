@@ -2,7 +2,7 @@ import { waitForTableExit } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import {
@@ -1815,6 +1815,27 @@ describe("counter pay", () => {
       { line: { kind: "working", id: "second" }, guestIndex: 0 },
       { line: { kind: "submitted", groupIndex: 0, lineIndex: 2 }, guestIndex: 0 },
     ]);
+  });
+
+  it("keeps Pay in the order column and cancels the allergy check on Escape", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(1280, 800);
+    const parkOrder = vi.fn();
+    const el = await counterBasket({ parkOrder, askSaleDeadEnds: numberedCheck(null) });
+    const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await flush(el, 6);
+    const editor = windowOf(el)!.shadowRoot!.querySelector("till-party-allergy-dialog")!;
+    const sheet = editor.shadowRoot!.querySelector("wt-step-sheet")!;
+    await endSlideOf(sheet);
+    expect
+      .soft(sheet.style.getPropertyValue("--wt-row-actions-sheet-inline-inset"))
+      .toBe("860px 0px");
+    await userEvent.keyboard("{Escape}");
+    await flush(el, 6);
+    expect(windowOf(el)).toBeNull();
+    expect(parkOrder).not.toHaveBeenCalled();
   });
 
   it("saves the assigned guest on a numbered Counter order before opening Pay", async () => {
