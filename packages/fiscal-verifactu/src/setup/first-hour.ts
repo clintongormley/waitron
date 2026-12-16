@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { formatZoneName } from "@waitron/shared";
 import { countryNameFor } from "@waitron/country-packs";
 import { baseStyles, draftScopeFor, type DraftScope, type MasterKeyBoxCopy } from "@waitron/ui";
 import type {
@@ -785,7 +786,7 @@ export class FirstSetupHour extends LitElement {
         ${detailRow(t.environment, t[this.context.environment])}
         ${detailRow(t.country, countryNameFor(venue.country, this.locale))}
         ${detailRow(t.place, `${venue.name} · ${venue.city}`)} ${detailRow(t.taxId, venue.taxId)}
-        ${detailRow(t.zone, venue.timeZone)}
+        ${detailRow(t.zone, formatZoneName(Date.now(), locale, venue.timeZone, "longGeneric"))}
       </dl>
       ${
         clock

@@ -728,7 +728,7 @@ export class RecoveryHourEntry extends LitElement {
                         ${detailRow(words.country, countryNameFor(context.selection.country, locale))}
                         ${detailRow(words.taxId, context.selection.taxId)}`
                   }
-                  ${detailRow(words.zone, displayZone)}
+                  ${detailRow(words.zone, displayZone === "UTC" ? "UTC" : timeZoneLabel(locale, displayZone, Date.now()))}
                 </dl>`
         }
         ${

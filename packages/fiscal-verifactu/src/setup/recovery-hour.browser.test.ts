@@ -2584,7 +2584,7 @@ it("Check this venue lists the backup's details one to a row, and no clock rows"
     ["Environment", "Production"],
     ["Country", "Spain"],
     ["Taxpayer NIF", "B12345674"],
-    ["Time zone", "Europe/Madrid"],
+    ["Time zone", "Central European Time"],
   ]);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull());
   expect(el.shadowRoot!.querySelectorAll("[data-test=check-venue] dl.details")).toHaveLength(1);
@@ -2719,7 +2719,7 @@ it("a handover start offers Edit these details, which sends nothing", async () =
   await userEvent.click(button(el, "edit-details"));
   expect(asked).toHaveLength(1);
   expect(prepare).not.toHaveBeenCalled();
-  expect(detailRows(el, "venue-review")).toEqual([["Time zone", "America/New_York"]]);
+  expect(detailRows(el, "venue-review")).toEqual([["Time zone", "Eastern Time"]]);
 });
 it("after Proceed focus moves to the second screen's heading, and the screen is announced", async () => {
   const { el } = await pressed();

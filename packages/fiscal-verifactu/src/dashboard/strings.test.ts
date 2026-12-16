@@ -30,3 +30,11 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)("names Stop in %s recovery", (loca
   const words = recovery[locale];
   expect(words["conflict_recovery.stop"]).toBe(locale === "ca-ES" ? "Atura" : "Para");
 });
+
+it.each([
+  ["en", "The venue's time zone is not ready, so nothing was sent."],
+  ["es", "La zona horaria del local no está lista, así que no se ha enviado nada."],
+])("reports only the time zone failure in %s", (language, message) => {
+  setLocale(language);
+  expect(t("fiscal_filing.refused.time_zone")).toBe(message);
+});
