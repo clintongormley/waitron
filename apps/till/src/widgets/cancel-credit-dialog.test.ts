@@ -265,7 +265,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Caña\u00a0×\u00a02",
+      "2 × Caña",
     ]);
     expect(actions(el).error).toBe("");
     markServed(el)!.click();

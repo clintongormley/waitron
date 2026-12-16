@@ -83,7 +83,9 @@ export function dishQuantityText(
 }
 
 export function unservedDishText(dish: { dishName: string; quantity: string }): string {
-  return dishQuantityText(dish.dishName, dish.quantity);
+  return compareDecimal(decimal(dish.quantity), decimal("1")) === 0
+    ? dish.dishName
+    : formatQuantityName(quantityText(dish.quantity), dish.dishName);
 }
 
 export function reopenUnservedText(
@@ -175,12 +177,15 @@ export function extraLine(extra: {
 export function storedExtraLabel(
   extra: { name: string; quantity: string; unitName?: Record<string, string> | undefined },
   dishQuantity: string,
+  label = formatQuantityName,
 ): string {
+  const unitName = extra.unitName ?? undefined;
   const amount =
-    extra.unitName === undefined
+    unitName === undefined
       ? String(perDishOptionQuantity(extra.quantity, dishQuantity))
       : divideDecimal(decimal(extra.quantity), decimal(dishQuantity), QUANTITY_SCALE);
-  return dishQuantityText(extra.name, amount, extra.unitName);
+  if (unitName === undefined && amount === "1") return extra.name;
+  return label(quantityText(amount), extra.name, unitText(unitName));
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

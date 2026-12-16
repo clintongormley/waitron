@@ -518,7 +518,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(text(wellDone.querySelector('[slot="details"]'))).toBe("Well done · Cheese");
     expect(medium.amount).toBe(money("39.00"));
     expect(wellDone.amount).toBe(money("13.00"));
-    expect(text(doubleCheese.querySelector('[slot="details"]'))).toBe("Medium · Cheese × 2");
+    expect(text(doubleCheese.querySelector('[slot="details"]'))).toBe("Medium · 2 × Cheese");
     expect(doubleCheese.amount).toBe(money("14.00"));
 
     const stepper = payDishStepper(payment, 1);
@@ -545,7 +545,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await pressPayDish(el, 1);
     await pressPayDish(el, 9);
     await reviewItems(el);
-    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese × 2");
+    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · 2 × Cheese");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("14.00"));
   });
 

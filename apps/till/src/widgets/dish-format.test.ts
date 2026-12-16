@@ -36,7 +36,7 @@ it("trims a negative quantity, drops a bare point, and leaves a whole zero alone
 
 it("names two unserved dishes in the plural even when they share one row", () => {
   expect(reopenUnservedText([{ dishName: "Beer", quantity: "2.000" }])).toBe(
-    "This bill cannot be reopened because these dishes are not marked served: Beer\u00a0×\u00a02.",
+    "This bill cannot be reopened because these dishes are not marked served: 2 × Beer.",
   );
 });
 
@@ -112,7 +112,7 @@ it.each([
 
 it.each([
   { count: "2.000", want: "Olives" },
-  { count: "4.000", want: "Olives\u00a0×\u00a02" },
+  { count: "4.000", want: "2 × Olives" },
 ])("shows the count per dish for $count saved extras", ({ count, want }) => {
   expect(storedExtraLabel({ name: "Olives", quantity: count }, "2.000")).toBe(want);
 });
@@ -121,7 +121,7 @@ it("uses the locale's decimal mark for the saved measure per dish", () => {
   setLocale("es-ES");
   expect(
     storedExtraLabel({ name: "Water", quantity: "0.500", unitName: { es: "kg" } }, "2.000"),
-  ).toBe("Water\u00a00,25\u00a0kg");
+  ).toBe("0,25 kg Water");
 });
 
 const servedOf = (served: string, quantity: string) =>

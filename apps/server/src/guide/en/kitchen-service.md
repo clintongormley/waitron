@@ -20,8 +20,8 @@ screens. Choose **No** to send dishes to the kitchen as usual. Set this for each
 even when they share a profile.
 
 On kitchen screens, read the extras listed under a dish per portion. This includes **Make now**
-and the Counter preview.
-If **2 × Lime** and **0.25 kg Cheese** appear under **2 × Croquette**, you need four limes and
+and the Counter preview. In the preview, the amount follows the name, as in **Lime × 2**.
+On a kitchen card, if **2 × Lime** and **0.25 kg Cheese** appear under **2 × Croquette**, you need four limes and
 half a kilogram of cheese in all.
 
 ## Retry a counter send after a lost reply {#counter-send-retry}

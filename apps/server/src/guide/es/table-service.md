@@ -1757,7 +1757,7 @@ y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
 los platos correctos. La cantidad de cada extra corresponde a un plato. Puedes ver
-`Aceitunas × 2` o `Queso 0,25 kg` aunque la fila incluya varias raciones. Pulsa una fila para
+`2 × Aceitunas` o `0,25 kg Queso` aunque la fila incluya varias raciones. Pulsa una fila para
 elegir todas sus raciones. Usa **−** y **+** debajo para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. El menú muestra su precio en una
 fila propia. Los suplementos y los extras de pago aparecen junto a sus platos. Elige todos los
