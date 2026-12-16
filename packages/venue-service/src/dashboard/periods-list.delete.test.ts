@@ -415,6 +415,75 @@ it("a failed then recovered list read leaves the delete dialog's refusal in plac
   );
 });
 
+/** Every failed-load panel drawn: on the page, in its table and in the delete window. */
+function drawnPanels(el: PeriodsList) {
+  const dialog = deleteDialog(el);
+  const inWindow = dialog
+    ? [...sharedRoot(dialog).querySelectorAll("[data-first-read-failed]")].filter((panel) =>
+        panel.checkVisibility(),
+      )
+    : [];
+  const words = (panel: Element) => panel.querySelector("[role=alert]")!.textContent!.trim();
+  return [
+    ...failedPanels(el).map((panel) => `page: ${words(panel)}`),
+    ...inWindow.map((panel) => `window: ${words(panel)}`),
+  ];
+}
+/** A screen whose box goes out of reach, and comes back for the delete window's read alone. */
+async function unreachableBox() {
+  const reach = { list: true, impact: true };
+  const gone = { code: "connection.failed" };
+  const el = await mount(
+    fake({
+      data: () => {
+        if (!reach.list) throw gone;
+        return model();
+      },
+      impact: () => {
+        if (!reach.impact) throw gone;
+        return impactOf();
+      },
+    }),
+  );
+  reach.list = false;
+  el.api.rereadWatches();
+  await expect.poll(() => drawnPanels(el)).toEqual(["page: Can't reach the box."]);
+  return { el, reach };
+}
+
+it("shows the delete window's failed read alone, and the page's panel again once the window closes", async () => {
+  const { el, reach } = await unreachableBox();
+  reach.impact = false;
+  const dialog = await removePeriod(el);
+  await expect.poll(() => drawnPanels(el)).toEqual(["window: Can't reach the box."]);
+  cancel(dialog).click();
+  await expect.poll(() => deleteDialog(el)).toBeNull();
+  expect(drawnPanels(el)).toEqual(["page: Can't reach the box."]);
+});
+
+it("shows the page's panel behind the delete window while the window's own read has not failed", async () => {
+  const { el, reach } = await unreachableBox();
+  reach.impact = false;
+  const dialog = await removePeriod(el);
+  await expect.poll(() => drawnPanels(el)).toEqual(["window: Can't reach the box."]);
+  reach.impact = true;
+  retry(dialog)!.click();
+  await impactShown(dialog);
+  await expect.poll(() => drawnPanels(el)).toEqual(["page: Can't reach the box."]);
+  expect(deleteDialog(el)).toBe(dialog);
+});
+
+it("shows the page's panel when a failed deletion is left without its window", async () => {
+  const { el, reach } = await unreachableBox();
+  reach.impact = false;
+  await removePeriod(el);
+  await expect.poll(() => drawnPanels(el)).toEqual(["window: Can't reach the box."]);
+  el.readOnly = true;
+  await el.updateComplete;
+  expect(deleteDialog(el)).toBeNull();
+  expect(drawnPanels(el)).toEqual(["page: Can't reach the box."]);
+});
+
 it("a failed re-read after a refused delete keeps the refusal at the bottom, the impact and Delete, and offers Try again", async () => {
   let failImpact = false;
   const el = await mount(

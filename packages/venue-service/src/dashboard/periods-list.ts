@@ -464,9 +464,8 @@ export class PeriodsList extends LitElement {
     const model = this.model;
     const failure = this.#failure();
     // The table draws the panel only in place of periods never read; elsewhere the panel stands in
-    // the page, clear of the rows.
+    // the page, clear of the rows, unless the delete window shows its own.
     const inTable = !model && this.readError !== undefined;
-    const pagePanel = inTable ? nothing : this.#renderFailure(failure);
     const season = this.currentSeason();
     const groups = (model?.departments ?? [])
       .filter((department) => department.active)
@@ -483,6 +482,9 @@ export class PeriodsList extends LitElement {
           })),
         };
       });
+    const deletion = model && !this.readOnly ? this.renderDeletion(groups, season?.name) : nothing;
+    const panelInWindow = deletion !== nothing && !!this.deleting?.readError;
+    const pagePanel = inTable || panelInWindow ? nothing : this.#renderFailure(failure);
     const rows: PeriodRow[] = groups.flatMap(({ department, periods }) => [
       { ...department, kind: "department" as const },
       ...periods,
@@ -663,8 +665,7 @@ export class PeriodsList extends LitElement {
               >`
         }
       </div>
-      ${model && !this.readOnly ? this.periods.render() : nothing}
-      ${model && !this.readOnly ? this.renderDeletion(groups, season?.name) : nothing}`;
+      ${model && !this.readOnly ? this.periods.render() : nothing} ${deletion}`;
   }
 
   /** Closes the delete dialog once its period is gone, else reads what deleting it changes again
