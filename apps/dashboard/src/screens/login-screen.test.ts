@@ -1222,6 +1222,25 @@ describe("login-screen", () => {
     );
   });
 
+  it("keeps the resend row below Log in at the bottom of a landscape phone", async () => {
+    const viewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(844, 390);
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+    el.style.marginTop = "100px";
+    await openPassword(el, "bea@x.com");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=reset-by-email]")!.click();
+    await flush(el);
+    const login = el.shadowRoot!.querySelector("[data-test=submit]")!;
+    login.scrollIntoView({ block: "end" });
+    const bottom = login.getBoundingClientRect().bottom;
+    expect(Math.abs(bottom - window.innerHeight)).toBeLessThan(1);
+    const row = el
+      .shadowRoot!.querySelector("[data-test=resend-reset]")!
+      .closest("wt-form-actions")!;
+    expect(row.getBoundingClientRect().top).toBeGreaterThan(bottom);
+  });
+
   it("shows a separate email confirmation and allows resending only after a minute", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     const api = stubApi();
@@ -1240,6 +1259,10 @@ describe("login-screen", () => {
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
         "[data-test=resend-reset]",
       )!;
+    const login = el.shadowRoot!.querySelector("[data-test=submit]")!;
+    expect(resend().closest("wt-form-actions")!.getBoundingClientRect().top).toBeGreaterThan(
+      login.getBoundingClientRect().bottom,
+    );
     expect(resend().disabled).toBe(true);
     expect(resend().textContent).toContain("60");
     resend().click();

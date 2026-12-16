@@ -35,10 +35,12 @@ describe("seedStaff", () => {
 
       const { rows } = await tx.execute<{
         display_name: string;
+        first_names: string;
+        last_names: string;
         role: BuiltInRoleKey;
         pin_hash: string;
       }>(
-        sql`select display_name, (select built_in_key from person_roles join roles on roles.id = person_roles.role_id where person_roles.person_id = persons.id and built_in_key is not null) as role, pin_hash from persons order by created_at`,
+        sql`select display_name, first_names, last_names, (select built_in_key from person_roles join roles on roles.id = person_roles.role_id where person_roles.person_id = persons.id and built_in_key is not null) as role, pin_hash from persons order by created_at`,
       );
       return rows;
     });
@@ -62,6 +64,11 @@ describe("seedStaff", () => {
     expect(roles).toEqual(new Set(["staff", "supervisor", "manager", "admin"]));
 
     for (const person of persons.filter((p) => p.role !== "admin")) {
+      const seeded = DEMO_STAFF.find((staff) => staff.displayName === person.display_name)!;
+      expect([person.first_names, person.last_names]).toEqual([
+        seeded.firstNames,
+        seeded.lastNames,
+      ]);
       expect(await verifyPin(DEMO_PIN, person.pin_hash)).toBe(true);
     }
 

@@ -238,6 +238,8 @@ async function provisionVenue(
         correctiveSeriesCode: "R",
         admin: {
           displayName: "Administrator",
+          firstNames: "Alex",
+          lastNames: "Morgan",
           pinHash: hashPin(ADMIN_PIN),
           passwordHash: hashPassword(ADMIN_PASSWORD),
           email: DEMO_ADMIN_EMAIL,

@@ -853,15 +853,18 @@ for (const locale of ["en", "es"] as const) {
       "before" | "provisioned" | "seeded",
       CanonicalMadridSemantics
     >;
-    for (const [email, displayNameFolded] of [
-      ["diego@demo.waitron.local", "diego molina"],
-      ["javier@demo.waitron.local", "javier torres"],
-      ["lucia@demo.waitron.local", "luc\u00eda fern\u00e1ndez"],
-      ["manager@demo.waitron.local", "marta ruiz"],
-      ["sofia@demo.waitron.local", "sof\u00eda navarro"],
+    for (const [email, displayNameFolded, firstNames, lastNames] of [
+      ["diego@demo.waitron.local", "diego molina", "Diego", "Molina"],
+      ["javier@demo.waitron.local", "javier torres", "Javier", "Torres"],
+      ["lucia@demo.waitron.local", "luc\u00eda fern\u00e1ndez", "Luc\u00eda", "Fern\u00e1ndez"],
+      ["manager@demo.waitron.local", "marta ruiz", "Marta", "Ruiz"],
+      ["sofia@demo.waitron.local", "sof\u00eda navarro", "Sof\u00eda", "Navarro"],
     ] as const) {
       const row = expected.seeded.tables.persons!.rows[`@persons:${stable([email])}`]!;
       expect([row.display_name_folded, row.email_folded]).toEqual([null, null]);
+      expect([row.first_names, row.last_names]).toEqual([null, null]);
+      row.first_names = firstNames;
+      row.last_names = lastNames;
       row.display_name_folded = displayNameFolded;
       row.email_folded = email;
     }
