@@ -2503,6 +2503,10 @@ const valencian = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const gl = {
+  "nav.prep_stations": "Estacións de preparación",
+  "opening.show": "Amosa",
+  "hours.today": "Hoxe",
+  "period.title": "Períodos",
   "nav.departments_zones": "Departamentos e zonas",
   "nav.floor_plans": "Planos de sala",
   "venue.delete_zone_heading": "Queres eliminar {name}?",

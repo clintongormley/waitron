@@ -2068,7 +2068,7 @@ const topics: {
 function dashboardCalendarAndFloor(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(calendar|year|month|week|day|season|special|holidays|venue|floor_plans)\.|^nav\.(calendar|departments_zones|floor_plans)$/.test(
+      /^(calendar|year|month|week|day|season|special|holidays|venue|floor_plans)\.|^(nav\.(calendar|departments_zones|floor_plans|prep_stations)|period\.title|opening\.show|hours\.today)$/.test(
         key,
       ),
     ),
