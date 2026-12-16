@@ -345,8 +345,9 @@ export function createInteractiveRecoveryPreparation(options: {
       const refuse = (): never => {
         throw new AppError("module.operation_invalid", { module: input.binding.module });
       };
-      if (input.context.selectedSourceId !== sourceId || input.binding.sourceId !== copy.sourceId)
-        return refuse();
+      if (input.context.selectedSourceId !== sourceId)
+        throw new AppError("restore.copy_changed", {});
+      if (input.binding.sourceId !== copy.sourceId) return refuse();
       const run = async (currentHold: FirstSetupHold) => {
         const preview = staged?.preview ?? (await readRecoveryCopyPreview(copy, sourceId, options));
         const selected = { ...preview, activationSourceId: copy.sourceId };
