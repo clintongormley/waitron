@@ -3059,9 +3059,12 @@ keeps its navigation; one marked `aria-disabled="true"` opens nothing on a click
 and leaves the menu open. Use `rowActionTail` to put Delete, Remove and Disable after ordinary rows
 and to add the separator when both groups have rows.
 
-A trailing ⋮ needs no alignment setting. By default, the pop-up lines up with the end of the
-trigger so it opens into the row. Use `align="start"` for a leading trigger. In a wide till panel,
-`end` uses the right edge and `start` uses the left, regardless of text direction.
+For an ordinary pop-up, a trailing ⋮ needs no alignment setting. The pop-up lines up with the end
+of the trigger by default and follows the text direction. Use `align="start"` for a leading trigger.
+
+When a `bottom-sheet` menu opens as a panel in a window wider than
+`--wt-menu-sheet-panel-breakpoint`, `end` uses the right edge and `start` uses the left.
+For a trailing trigger in right-to-left text on that panel, use `align="start"`.
 
 `scripts/action-menu-styles.test.ts` guards literal menu fragments, subclass callers and its named
 helper list. It rejects reserved alignment-property overrides, menu-rooted item CSS, and explicit
