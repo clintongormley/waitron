@@ -393,10 +393,9 @@ export const floorOverviewStyles = css`
     }
   }
   .overview-room wt-floor-map::part(unsent) {
-    width: 14px;
-    height: 14px;
+    --wt-floor-pencil-size: calc(var(--wt-space-1) * 3.5);
+    --wt-floor-pencil-icon: var(--wt-space-2);
     border-width: 1px;
-    --wt-font-size-md: 8px;
   }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {

@@ -114,7 +114,9 @@ export class FloorMapCorner implements ReactiveController {
     const size = this.size();
     if (size === null) return fit;
     // Reserve the pencil overhang even before an order starts, so tables stay under a resting finger.
-    const corner = { width: size.width + 18, height: size.height + 18 };
+    const room =
+      parseFloat(getComputedStyle(this.#host.corner!).getPropertyValue("--wt-space-1")) * 4.5;
+    const corner = { width: size.width + room, height: size.height + room };
     return fitClearOfCorner(fit, corner, map, crop, inset, placements);
   }
 }

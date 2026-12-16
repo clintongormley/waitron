@@ -543,9 +543,9 @@ alone; Find a bill's title; Spanish floor jobs are infinitives.
 ---
 
 ## PR 4 · An order somebody is taking is not "not sent" (~40 product lines)
+
 **16 December 2026, watcher at 16:07.** Include the pencil on a turned table and an uneven
 join here. Anchor it to a real table corner, keeping it on the top point of a diamond.
-
 
 **Scope.** While somebody else is taking an order, its table shows no pencil, no blue and no Not sent row or icon:
 it shows its next state, "Seated, nothing needed" at least, never Free. With several bills the table counts as not

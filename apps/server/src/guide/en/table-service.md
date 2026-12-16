@@ -1370,7 +1370,7 @@ at least five minutes and no dish is late.
 
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
 In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
-dot in either place means an order is late. The **Jobs** heading appears only below another section. Look in the jobs list (on a narrow screen showing the
+dot in either place means an order is late. Look in the jobs list (on a narrow screen showing the
 room maps, choose **List** first) for the order number and how long it has been preparing, **Late** in amber or **Forgotten** in red. Tap the job or the card to
 open that counter’s list, where a late order under **Preparing** says **Late** in amber or **Forgotten** in red, with its minutes.
 
@@ -1385,7 +1385,7 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
-If the table is still taken when the booking is due, **Jobs** shows the table and **Booking due at**
+If the table is still taken when the booking is due, the jobs list shows the table and **Booking due at**
 with the booking time for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
 a table with a booking still waiting or due later that day. The row can also show the guest’s name
 and party size. Choose a table and confirm. A table booked at the same time cannot take this booking.
@@ -1403,17 +1403,17 @@ have been ready. The rows are grouped by prep station, with the longest wait fir
 served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-In **Jobs**, each table has one row: its name and its most urgent job. A late or forgotten row
+In the jobs list, each table has one row: its name and its most urgent job. A late or forgotten row
 names the course, such as **Mains · Late 12 min**. Small grey icons at the end of the row are the
 table's other jobs, and the **Key** on the map names the **Held** and **Not sent** icons. A due booking on
-a table with another job keeps its own row, at the bottom of **Jobs**. A table with dishes under
+a table with another job keeps its own row, at the bottom of the jobs list. A table with dishes under
 **To collect** shows its next job here, if it has one. Check the course on a **Fire** row, then tap **Fire** to send those
 dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
 
 Tap an **Accept transfer** row to review the request. The time beside its title shows how
-long the request has been waiting. Find the row under **Jobs** or above the map if you are
+long the request has been waiting. Find the row in the jobs list or above the map if you are
 using **Map** on a narrow screen.
 
 If you cover several rooms, choose **All zones** in the zone menu. The maps show each room with
