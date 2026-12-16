@@ -1516,6 +1516,26 @@ const topics: {
     base: dashboardMenuStructure(dashboardGalician),
   },
   {
+    name: "Galician Dashboard customer menu refusals",
+    english: customerMenuCodeText("en"),
+    base: customerMenuCodeText("gl-ES"),
+  },
+  {
+    name: "Galician Dashboard menu and section refusals",
+    english: menuCodeText("en"),
+    base: menuCodeText("gl-ES"),
+  },
+  {
+    name: "Galician Dashboard Set menus refusals",
+    english: setMenuCodeText("en"),
+    base: setMenuCodeText("gl-ES"),
+  },
+  {
+    name: "Galician Dashboard Set menus field messages",
+    english: localizedCodeText(SET_MENU_FIELDS, "en"),
+    base: localizedCodeText(SET_MENU_FIELDS, "gl-ES"),
+  },
+  {
     name: "Galician Dashboard menu editor",
     english: dashboardMenuEditor(dashboardEnglish),
     base: dashboardMenuEditor(dashboardGalician),
@@ -2004,7 +2024,7 @@ function dashboardMenuEditor(strings: Strings): Strings {
   );
 }
 
-function customerMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function customerMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) => code.startsWith("customer_menu.")),
   );
@@ -2021,7 +2041,7 @@ function dashboardMenuPublishing(strings: Strings): Strings {
   );
 }
 
-function menuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function menuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
       /^(menu|menu_item|menu_section|menu_publication|menu_patch)\.|^menu_period\.delete_replacement$/.test(
@@ -2038,7 +2058,7 @@ function dashboardSetMenus(strings: Strings): Strings {
   );
 }
 
-function setMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function setMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) => code.startsWith("set_menu.")),
   );

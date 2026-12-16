@@ -19,6 +19,8 @@ export const CODE_MESSAGES: Readonly<
   Record<string, { en: string; es: string } & RegionalStaffText>
 > = {
   "customer_menu.address_invalid": {
+    "gl-ES":
+      "O enderezo debe ter entre 1 e 63 letras minúsculas, díxitos ou guións e comezar e rematar cunha letra ou un díxito.",
     en: "Use 1 to 63 lowercase letters, digits or hyphens. Start and end with a letter or digit.",
     es: "Usa de 1 a 63 letras minúsculas, dígitos o guiones. Empieza y termina con una letra o un dígito.",
     "ca-ES":
@@ -27,30 +29,35 @@ export const CODE_MESSAGES: Readonly<
       "Esta adreça no és vàlida. Admet entre 1 i 63 lletres minúscules, xifres o guionets, amb una lletra o xifra en cada extrem.",
   },
   "customer_menu.address_taken": {
+    "gl-ES": "Outra carta xa usa este enderezo.",
     en: "Another menu already uses this address.",
     es: "Otra carta ya usa esta dirección.",
     "ca-ES": "Una altra carta ja fa servir aquesta adreça.",
     "ca-ES-valencia": "Una altra carta ja usa esta adreça.",
   },
   "customer_menu.style_is_default": {
+    "gl-ES": "Este é o estilo predeterminado do local e non se pode eliminar.",
     en: "Make another style the venue default before deleting this one.",
     es: "Elige otro estilo predeterminado para el local antes de eliminar este.",
     "ca-ES": "Aquest estil és el del local per defecte.",
     "ca-ES-valencia": "Este estil és el del local per defecte.",
   },
   "customer_menu.style_in_use": {
+    "gl-ES": "Hai cartas que usan este estilo e non se pode eliminar.",
     en: "Save another style for the menus using this one before deleting it.",
     es: "Guarda otro estilo para las cartas que usan este antes de eliminarlo.",
     "ca-ES": "Encara hi ha cartes que fan servir aquest estil.",
     "ca-ES-valencia": "Encara hi ha cartes que usen este estil.",
   },
   "customer_menu.style_name_taken": {
+    "gl-ES": "Outro estilo xa usa este nome.",
     en: "Another style already uses this name.",
     es: "Otro estilo ya usa este nombre.",
     "ca-ES": "Un altre estil ja té aquest nom.",
     "ca-ES-valencia": "Un altre estil ja té este nom.",
   },
   "customer_menu.not_published": {
+    "gl-ES": "Non se pode activar a carta porque aínda non se publicou.",
     en: "Publish the menu from Preview before switching it on.",
     es: "Publica la carta desde Vista previa antes de activarla.",
     "ca-ES": "La carta encara no s’ha publicat.",
@@ -430,52 +437,62 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O contido das categorías cambiou e non se eliminou nada.",
   },
   "menu_section.not_found": {
+    "gl-ES": "Esta sección ou o elemento que contén xa non existe.",
     en: "This section, or the item in it, no longer exists.",
     es: "Esta sección, o el elemento que contiene, ya no existe.",
     "ca-ES": "Aquesta secció o l’element que conté ja no existeix.",
     "ca-ES-valencia": "Esta secció o l’element que conté ja no existix.",
   },
   "menu_section.invalid": {
+    "gl-ES": "Non se puideron gardar os datos da sección ou a súa posición.",
     en: "The section details or its position could not be saved.",
     es: "No se pudieron guardar los datos de la sección o su posición.",
     "ca-ES": "No s’han pogut desar les dades de la secció o la seva posició.",
     "ca-ES-valencia": "No s’han pogut guardar les dades de la secció o la seua posició.",
   },
   "menu_section.translation_required": {
+    "gl-ES": "Falta o nome da sección para a clientela no idioma principal.",
     en: "Add the section's customer-facing name in the main language, or remove the customer-facing names.",
     es: "Añade el nombre de la sección para el cliente en el idioma principal, o quita los nombres para el cliente.",
     "ca-ES": "Falta el nom de la secció per als clients en l’idioma principal.",
   },
   "menu_section.member_cycle": {
+    "gl-ES":
+      "Unha sección non pode conterse a si mesma, nin directamente nin a través doutra sección.",
     en: "A section cannot contain itself, directly or through another section.",
     es: "Una sección no puede contenerse a sí misma, ni directamente ni a través de otra sección.",
     "ca-ES":
       "Una secció no es pot contenir a si mateixa, ni directament ni a través d’una altra secció.",
   },
   "menu_section.member_duplicate": {
+    "gl-ES": "Esta lista xa contén ese elemento.",
     en: "This list already contains that item.",
     es: "Esta lista ya contiene ese elemento.",
     "ca-ES": "Aquesta llista ja conté l’element.",
     "ca-ES-valencia": "Esta llista ja conté l’element.",
   },
   "menu_section.wrong_role": {
+    "gl-ES": "A lista propia dunha carta non se pode usar así.",
     en: "A menu's own list cannot be used this way.",
     es: "La lista propia de una carta no se puede usar de esta forma.",
     "ca-ES": "La llista pròpia d’una carta no es pot fer servir així.",
     "ca-ES-valencia": "La llista pròpia d’una carta no es pot usar així.",
   },
   "menu_section.membership_invalid": {
+    "gl-ES": "Non se poden usar algúns dos elementos escollidos.",
     en: "Some of the chosen items cannot be used.",
     es: "Algunos de los elementos elegidos no se pueden usar.",
     "ca-ES": "Alguns dels elements triats no es poden incloure.",
   },
   "menu.reset_required": {
+    "gl-ES": "Este local ten unha carta cun formato non compatible.",
     en: "This venue has a menu in an unsupported format.",
     es: "Este local tiene una carta en un formato no compatible.",
     "ca-ES": "Aquest local té una carta en un format incompatible.",
     "ca-ES-valencia": "Este local té una carta en un format incompatible.",
   },
   "menu.shortcut_unreachable": {
+    "gl-ES": "A pantalla de inicio só admite accesos directos a produtos e seccións desta carta.",
     en: "Only products and sections that are on this menu can be shortcuts on its Device Home Page.",
     es: "Solo los productos y secciones que están en esta carta pueden ser accesos directos en su pantalla inicial.",
     "ca-ES": "La pantalla inicial només admet dreceres a productes i seccions d’aquesta carta.",
@@ -483,74 +500,88 @@ export const CODE_MESSAGES: Readonly<
       "La pantalla inicial només admet dreceres a productes i seccions d’esta carta.",
   },
   "menu.clashes_unresolved": {
+    "gl-ES": "Non se pode publicar a carta con prezos en conflito.",
     en: "The menu cannot be published with conflicting prices.",
     es: "La carta no se puede publicar con precios en conflicto.",
     "ca-ES": "La carta no es pot publicar mentre hi hagi preus en conflicte.",
     "ca-ES-valencia": "La carta no es pot publicar mentres hi haja preus en conflicte.",
   },
   "menu.changed_since_preview": {
+    "gl-ES": "A carta cambiou despois da vista previa e non se publicou.",
     en: "This menu changed after the preview was shown, so it was not published.",
     es: "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado.",
     "ca-ES": "La carta ha canviat després de la previsualització i no s’ha publicat.",
   },
   "menu_patch.base_changed": {
+    "gl-ES": "Publicouse outra versión mentres facías a corrección.",
     en: "Another version went live while you were patching. Changes that still fit can be kept.",
     es: "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
     "ca-ES": "S’ha publicat una altra versió mentre corregies la carta.",
   },
   "menu_patch.declarations_changed": {
+    "gl-ES":
+      "Os alérxenos, as dietas ou as versións programadas cambiaron durante a revisión. Non se publicou ningún cambio.",
     en: "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
     es: "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
     "ca-ES":
       "Els al·lèrgens, les dietes o les versions programades han canviat durant la revisió. No s’ha publicat cap canvi.",
   },
   "menu_patch.unchanged": {
+    "gl-ES": "Estes valores xa están publicados. Non se gardou nada.",
     en: "These values are already live. Nothing was saved.",
     es: "Estos valores ya están publicados. No se ha guardado nada.",
     "ca-ES": "Aquests valors ja són a la carta publicada. No s’ha desat res.",
     "ca-ES-valencia": "Estos valors ja estan en la carta publicada. No s’ha guardat res.",
   },
   "menu_patch.not_published": {
+    "gl-ES": "Esta carta nunca se publicou e non hai ningunha versión publicada que corrixir.",
     en: "This menu has never been published, so there is nothing live to patch.",
     es: "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir.",
     "ca-ES": "Aquesta carta encara no s’ha publicat.",
     "ca-ES-valencia": "Esta carta encara no s’ha publicat.",
   },
   "menu_patch.invalid": {
+    "gl-ES": "Este valor non é válido.",
     en: "Check this value.",
     es: "Revisa este valor.",
     "ca-ES": "Aquest valor no és vàlid.",
     "ca-ES-valencia": "Este valor no és vàlid.",
   },
   "menu_publication.overtakes_queued": {
+    "gl-ES": "Unha versión xa programada publicaríase fóra de orde.",
     en: "A version that is already scheduled would go live in the wrong order.",
     es: "Una versión ya programada se publicaría en el orden equivocado.",
     "ca-ES": "Una versió programada es publicaria fora d’ordre.",
   },
   "menu_publication.not_found": {
+    "gl-ES": "Esa versión programada xa non existe.",
     en: "That scheduled version no longer exists.",
     es: "Esa versión programada ya no existe.",
     "ca-ES": "Aquesta versió programada ja no existeix.",
     "ca-ES-valencia": "Esta versió programada ja no existix.",
   },
   "menu_publication.not_queued": {
+    "gl-ES": "Esa versión xa non está programada porque se publicou ou se cancelou.",
     en: "That version is no longer scheduled: it has already gone live or been cancelled.",
     es: "Esa versión ya no está programada: ya se ha publicado o se ha cancelado.",
     "ca-ES": "Aquesta versió ja s’ha publicat o s’ha cancel·lat.",
     "ca-ES-valencia": "Esta versió ja s’ha publicat o s’ha cancel·lat.",
   },
   "menu_publication.time_past": {
+    "gl-ES": "A hora de publicación debe ser posterior á actual.",
     en: "Choose a time later than now.",
     es: "Elige una hora posterior a la actual.",
     "ca-ES": "L’hora indicada ja ha passat.",
   },
   "menu_publication.unchanged": {
+    "gl-ES": "Non se programou a publicación porque a carta é idéntica á versión que a precedería.",
     en: "Nothing to schedule: this menu is the same as the version it would follow.",
     es: "No hay nada que programar: esta carta es igual que la versión a la que seguiría.",
     "ca-ES":
       "No s’ha programat cap publicació. La carta té el mateix contingut que la versió que la precediria.",
   },
   "menu_publication.time_skipped": {
+    "gl-ES": "O reloxo do local non marca esa hora porque se adianta co cambio de hora.",
     en: "The venue's clock never shows that time, because the clocks go forward past it.",
     es: "El reloj del local nunca marca esa hora, porque se adelanta al cambiar la hora.",
     "ca-ES": "El rellotge del local no marca aquesta hora perquè s’avança amb el canvi d’hora.",
@@ -558,6 +589,7 @@ export const CODE_MESSAGES: Readonly<
       "El rellotge del local no marca esta hora perquè s’avança amb el canvi d’hora.",
   },
   "menu_publication.time_repeated": {
+    "gl-ES": "O reloxo do local marca esa hora dúas veces porque se atrasa co cambio de hora.",
     en: "The venue's clock shows that time twice, because the clocks go back.",
     es: "El reloj del local marca esa hora dos veces, porque se atrasa al cambiar la hora.",
     "ca-ES": "El rellotge del local marca aquesta hora dues vegades perquè s’endarrereix.",
@@ -958,12 +990,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esa persoa.",
   },
   "menu.deleted": {
+    "gl-ES": "Eliminouse esta carta.",
     en: "This menu was deleted.",
     es: "Se ha eliminado esta carta o este menú.",
     "ca-ES": "S’ha eliminat aquesta carta o aquest menú tancat.",
     "ca-ES-valencia": "S’ha eliminat esta carta o este menú tancat.",
   },
   "menu.delete_default": {
+    "gl-ES": "A carta predeterminada do local cambiou ou a súa substituta xa non está dispoñible.",
     en: "The venue default menu changed or its replacement is no longer available.",
     es: "La carta predeterminada del local cambió o su sustituta ya no está disponible.",
     "ca-ES":
@@ -972,48 +1006,57 @@ export const CODE_MESSAGES: Readonly<
       "La carta per defecte del local ha canviat o la seua substituta ja no està disponible.",
   },
   "menu_period.delete_replacement": {
+    "gl-ES": "Cambiou o período ou cambiaron as cartas dispoñibles.",
     en: "The period or the available menus changed.",
     es: "El periodo o las cartas disponibles han cambiado.",
     "ca-ES": "El període o les cartes disponibles han canviat.",
   },
   "menu.not_found": {
+    "gl-ES": "Non se atopou esa carta.",
     en: "That menu could not be found",
     es: "No se ha encontrado esa carta",
     "ca-ES": "No s’ha trobat aquesta carta",
     "ca-ES-valencia": "No s’ha trobat esta carta",
   },
   "menu_item.not_found": {
+    "gl-ES": "Este elemento xa non está na carta.",
     en: "This item is no longer on the menu.",
     es: "Este artículo ya no está en la carta.",
     "ca-ES": "Aquest element ja no és a la carta.",
     "ca-ES-valencia": "Este element ja no està en la carta.",
   },
   "menu_item.has_variants": {
+    "gl-ES": "Nun produto con variantes, cada variante ten o seu prezo.",
     en: "A product with variants is priced on its variants.",
     es: "Un producto con variantes se cobra por sus variantes.",
     "ca-ES": "Un producte amb variants es cobra al preu de la variant.",
   },
   "set_menu.not_found": {
+    "gl-ES": "Non se atopou ese menú pechado.",
     en: "That set menu could not be found.",
     es: "No se ha encontrado ese menú.",
     "ca-ES": "No s’ha trobat el menú tancat.",
   },
   "set_menu.invalid": {
+    "gl-ES": "Non se aceptaron os datos do menú pechado.",
     en: "The set-menu details were not accepted.",
     es: "No se han aceptado los datos del menú.",
     "ca-ES": "No s’han acceptat les dades del menú tancat.",
   },
   "set_menu.dishes_only": {
+    "gl-ES": "Un menú pechado só admite pratos.",
     en: "A set menu lists dishes only.",
     es: "Un menú solo admite platos.",
     "ca-ES": "Un menú tancat només admet plats.",
   },
   "set_menu.not_publishable": {
+    "gl-ES": "Non se puido publicar a carta porque hai problemas nun menú pechado.",
     en: "The menu could not be published because a set menu has problems.",
     es: "No se pudo publicar la carta porque hay problemas en un menú.",
     "ca-ES": "No s’ha pogut publicar la carta perquè hi ha problemes en un menú tancat.",
   },
   "set_menu.wrong_place": {
+    "gl-ES": "Un menú pechado só se pode vender como parte dunha carta.",
     en: "A set menu can only be sold as part of a menu.",
     es: "Un menú solo se puede vender como parte de una carta.",
     "ca-ES": "Un menú tancat només es pot vendre com a part d’una carta.",
@@ -3464,37 +3507,45 @@ export const UNIT_NAME_TAKEN = {
 
 export const SET_MENU_FIELDS: Readonly<NameTable> = {
   setPrice: {
+    "gl-ES": "O prezo do menú pechado debe estar entre 0,00 e 10.000,00.",
     en: "Enter a set-menu price from 0.00 to 10,000.00.",
     es: "Indica un precio entre 0,00 y 10.000,00 para el menú.",
     "ca-ES": "El preu del menú tancat ha d’estar entre 0,00 i 10.000,00.",
   },
   surcharge: {
+    "gl-ES": "O suplemento debe estar entre 0,00 e 10.000,00.",
     en: "Enter a surcharge from 0.00 to 10,000.00.",
     es: "Indica un suplemento de 0,00 a 10.000,00.",
     "ca-ES": "El suplement ha d’estar entre 0,00 i 10.000,00.",
   },
   lines: {
+    "gl-ES": "Un menú pechado admite ata 20 liñas.",
     en: "A set menu can have up to 20 inclusion lines. Combine courses in one line or remove a line.",
     es: "Un menú puede tener hasta 20 líneas. Combina varios órdenes de plato en una línea o elimina una.",
     "ca-ES": "Un menú tancat admet com a màxim 20 línies.",
   },
   count: {
+    "gl-ES": "A cantidade de pratos debe ser un número enteiro entre 1 e 99.",
     en: "Enter a whole number from 1 to 99.",
     es: "Indica un número entero del 1 al 99.",
     "ca-ES": "La quantitat de plats ha de ser un nombre enter entre 1 i 99.",
   },
   courseId: {
+    "gl-ES": "Esta quenda de pratos xa non está dispoñible.",
     en: "Choose a course that is still available.",
     es: "Elige un orden de plato que siga disponible.",
     "ca-ES": "Aquest ordre de plat ja no està disponible.",
     "ca-ES-valencia": "Este ordre de plat ja no està disponible.",
   },
   courseIds: {
+    "gl-ES":
+      "Cada liña debe ter polo menos unha quenda de pratos dispoñible e non pode repetir ningunha.",
     en: "Choose at least one available course and select each course only once per line.",
     es: "Elige al menos un orden de plato disponible. Selecciona cada uno solo una vez por línea.",
     "ca-ES": "Cada línia ha de tenir com a mínim un ordre de plat disponible i sense repetir.",
   },
   variants: {
+    "gl-ES": "As opcións xa non coinciden coas variantes actuais do prato.",
     en: "The choices no longer match the dish's current variants.",
     es: "Las opciones ya no corresponden a las variantes actuales del plato.",
     "ca-ES": "Les opcions enviades no coincideixen amb les variants actuals del plat.",
