@@ -8,6 +8,44 @@
 The open entries are listed in [the backlog](../backlog.md), under "Fiscal records, invoices and the asesor". This file holds
 their full text.
 
+## A1950: cancelling a discounted dish on a bill reopened in place files its money at the wrong VAT rates
+
+The owner lands this fiscal change. The total filed is right. Burger 16.50 at 10% and wine 22.00
+at 21%, 0.50 off the burger, then the burger cancelled after a reopening: -6.57 is filed at 10% and
+-9.43 at 21%, where -16.00 at 10% is right. `deleteDishes`
+(`apps/server/src/working-order-removal.ts`) keeps the dish at price 0 with its menu price, so
+`shareFreeItems` (`packages/menu/src/pricing.ts`) shares the bill's money over it as if it were
+given free. To fix before the till offers Reopen (part 3-i-a of the
+[one refund window plan](../superpowers/plans/2026-12-08-one-refund-window.md)).
+
+## A2011: every receipt or invoice Waitron issues is printed or emailed
+
+The owner lands this fiscal change. Not yet true on every path. One gap: a receipt's correction, cancellation receipt or credit filed for a till that may not
+print receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
+(`apps/server/src/invoice-correction-api.test.ts`, "prints nothing on a till that cannot print
+receipts"). The end-of-day close, and an unpaid departure or a Close without paying recorded on a
+device that cannot print, list their bill as not delivered instead of printing it on the department's
+receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`). Part 3g
+adds it, and a receipt's replacement must then try it before the issuing till's current printer
+(`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
+Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
+(`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
+(`apps/server/src/bill-advances.ts`). Nor is the receipt of a booking payment recorded on the
+dashboard, unless staff email it from the booking (`apps/server/src/booking-advance.ts`). Nor is a paid or
+0.00 bill's receipt listed when its print gave up and it is more than a day old, or when its
+printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction
+or cancellation receipt listed or printed again when its print gave up, while a
+receipt's credit is printed again for a day but never listed. The dashboard's corrective remedy (`corrective-invoice`) is
+switched off and delivers nothing; switching it on must also deliver what it files.
+Once a correction that replaces a receipt is filed, on a reopened bill or after money given back,
+the job that prints owed receipts still prints the replaced receipt for a day if it was never queued
+(`owedSales`, `apps/server/src/owed-receipts.ts`).
+Before the till can reopen a closed bill in place (A1950): once a correction that replaces a listed
+receipt is filed, copies print the correction, so the receipt's alert never clears. A reopened bill
+that closes by itself prints its correction even on a till whose profile may not print receipts
+(`apps/server/src/bill-reopen-close.ts`).
+Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3f and 3l.
+
 ## Structured B2B invoices before the applicable 2027 or 2028 date
 
 The [27 October source check](../compliance/research/2026-10-27-a948-operation-date-and-b2b.md#b2b-delivery-the-rules-exist-their-mandatory-application-is-later)

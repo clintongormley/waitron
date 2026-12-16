@@ -3,6 +3,74 @@
 The open entries are listed in [the backlog](../backlog.md), under "The till, devices and table service". This file holds
 their full text.
 
+## Later: optional seat/guest item assignment (owner, 2026-09-20)
+
+Include shared items when this
+is designed. For now, orders remain at table/tab level and staff select items manually when
+splitting bills; seat assignment is not a prerequisite for the service workflow.
+Looked at again 2026-12-16 from Square, which lets a dish be the table's or Guest 1, 2… only in
+the dish's own sheet. The owner wants it for delivering to the right person, allergies by guest
+number with an optional name ("holding "comensal 2" opens it and allows you to edit the name and
+allergies"), and paying by guest; a strip of guests on the order screen was drawn
+(`~/waitron-campaign-shared/mockups/2026-12-16-guests/`) and set aside as "too invasive": it
+competes with the bill selector, and the menu cannot know the guests before the order has a place.
+Square's way, in the dish's sheet only, is the starting point. Owner: "i wonder if we shouldn't get
+the rest right before we embark on this change", so it waits for A2084 and the table-screen work.
+
+## Overpaid open bills (OVERPAID-BILLS, lane F)
+
+A cash refund of a card payment needs Give cash refunds. The till asks a
+holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
+refund windows, including an open correction.
+Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
+overpaid. Ask Refund or Keep as tip when cancelling, at Handed over, or the next day from Find a
+bill after the day close closes the bill. Finish still needs automatic corrections for payments
+with their own receipts. Find a bill
+keeps one results list with an Overpaid filter (owner, 7 December 2026).
+Remove the last-dish and below-advance refusals. PR 4c
+(#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
+on a printed bill a correction has changed since: the till's bill heading and switcher then show
+the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
+out (A1938 review). The party's total on the floor (table card, table menu, the "bills changed"
+notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
+credited after printing counts at its old amount there
+(`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).
+It also leaves out what a refund left owing on a settled or reopened bill, which the party bills
+read does count.
+[Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
+[earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
+
+## A2037. One look for each kind of error (owner, 2026-12-13)
+
+Where there is a row of buttons
+(every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
+red line above the buttons, restyled bold with the warning sign. The floating red box is only for places
+with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
+screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
+Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done; parts 3 to 5
+remain. Spec and full inventory:
+`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
+
+## A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16)
+
+From Square's
+bill, which reads "VICHY CATALAN × 2". (1) Every till screen writes a dish's amount after its name
+on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
+A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
+the same line as the dish, not on the next line"); the reason is that "quantities like "0.355 kg"
+can cause a wide left column otherwise". Receipts and the printed bill do the same ("on receipts we
+keep the quantity inline after the name"); invoices keep their quantity column ("for invoices we
+can keep the quantity column"), A4 pages and the full invoice's table on paper and on screen; the
+kitchen cards keep the amount first in its own column ("yes": cooks read the count first). Kitchen
+paper keeps the amount first like the kitchen cards, and Dashboard screens follow the till (owner,
+asked afterwards: "y and y"). Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
+lane P rewrites it from the PR's `Design rule change:` line. (2) A sent dish's sheet names who sent
+it in its grey line, "€19.50 · Sent 21:16 · David" (owner: "would also be useful"; the order list
+stays as it is: "agreed"). The words exist: `sentByText` in `apps/till/src/widgets/sent-dish-sheet.ts`
+writes "Sent {time} by {name}" in the older sent-dish sheets' caption. Drawn as frame 5 of
+`~/waitron-campaign-shared/mockups/2026-12-16-guests/` (only that line; the guest chips there are
+not part of this).
+
 ## A1569. Dish information and sold-out wording on the till
 
 On hold until the device screens are reviewed (owner, 2026-11-24). The owner had seen the dish
@@ -2359,6 +2427,41 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [whole table payments plan](../superpowers/plans/2026-12-16-f-split-till-64.md),
 [box connection plan](../superpowers/plans/2026-12-16-f-split-till-65.md), and
 [Pay checks plan](../superpowers/plans/2026-12-16-f-split-till-66.md).
+
+The Floor map, today’s layout edits and the Table Order draft templates have their
+own files. Split a table and Move dishes each keep their selection, live re-reads and
+confirmation code beside their panel templates. The Sent dish actions and Change dish window share a file. The dish
+options picker’s selection calculations and Tender Pay’s weighing, card and Hold flows have their
+own files. Defer payment, Counter Place and Hold, invoice details and receipt language each have
+their own file. Tables reads and the open table’s draft now have separate files. The Table Order’s
+Not served and Fire confirmations share a file, and Take over draft has its own.
+New order’s draft dishes, routing warnings, Send and Undo share a file. A separate file
+handles draft changes, selection, dragging and Move to.
+Table Order’s action window holds the draft and draws the table and bill action steps.
+Table Order’s payment amounts and Pay entry share a file. Its naming and guest-count windows
+have their own file. The Sent list has its own file. Bill documents include the bill menu
+and Finish refusal. The top bar handles the table menu, bill switcher, selection count and
+next round. Bill switching and handheld table shortcuts share a file.
+The Reprint action sits with the kitchen notice. The set-menu display and first-read timer
+have moved out of the screen.
+The Menu pane has its own file. The kitchen note and round controls sit with the draft panels.
+Counter and Table Order share the dish browser binding. Table Order keeps pane changes with
+menu scrolling and measures the bottom bar in the file that draws it.
+Table Order keeps dish lookups and labels together in one file.
+The Floor now fits within 1,000 lines. Its table dialogs, refusal sentences and zone calculation
+each have their own file.
+Device Settings now handles live zone changes, zone choices waiting on an open order, and the zone Retry buttons.
+Department transfers now keep the queue, local copies and list refreshes together.
+Held and Waiting orders share one loader. Table and Counter dining changes share a separate file.
+One reader refreshes the open table’s lines, groups and bills. Allergy refresh and draft Send
+recovery still fetch groups and current orders directly. The app still chooses the bill to show.
+Find a bill keeps receipt opening, Give back and the return to search together.
+Bill payment results now have their own file. The app still reads the settled receipt and shows Paid.
+Bill refund approval, retries and acknowledgment now sit beside the refund window.
+Whole table payments and opening Pay from Find a bill share a file. The app still draws Pay.
+The [box connection](../superpowers/plans/2026-12-16-f-split-till-65.md) handles live updates, switching boxes and Reload.
+Pay’s amount checks, previews and refusals share a file. The app still sends and retries payments.
+
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
 The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines. The

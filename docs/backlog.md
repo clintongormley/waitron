@@ -143,40 +143,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
-- **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal; the owner lands
-  it). Not yet true on every path. One gap: a receipt's correction, cancellation receipt or credit filed for a till that may not
-  print receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
-  (`apps/server/src/invoice-correction-api.test.ts`, "prints nothing on a till that cannot print
-  receipts"). The end-of-day close, and an unpaid departure or a Close without paying recorded on a
-  device that cannot print, list their bill as not delivered instead of printing it on the department's
-  receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`). Part 3g
-  adds it, and a receipt's replacement must then try it before the issuing till's current printer
-  (`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
-  Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
-  (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
-  (`apps/server/src/bill-advances.ts`). Nor is the receipt of a booking payment recorded on the
-  dashboard, unless staff email it from the booking (`apps/server/src/booking-advance.ts`). Nor is a paid or
-  0.00 bill's receipt listed when its print gave up and it is more than a day old, or when its
-  printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction
-  or cancellation receipt listed or printed again when its print gave up, while a
-  receipt's credit is printed again for a day but never listed. The dashboard's corrective remedy (`corrective-invoice`) is
-  switched off and delivers nothing; switching it on must also deliver what it files.
-  Once a correction that replaces a receipt is filed, on a reopened bill or after money given back,
-  the job that prints owed receipts still prints the replaced receipt for a day if it was never queued
-  (`owedSales`, `apps/server/src/owed-receipts.ts`).
-  Before the till can reopen a closed bill in place (A1950): once a correction that replaces a listed
-  receipt is filed, copies print the correction, so the receipt's alert never clears. A reopened bill
-  that closes by itself prints its correction even on a till whose profile may not print receipts
-  (`apps/server/src/bill-reopen-close.ts`).
-  Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3f and 3l.
+- **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
+  it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
+  parts 1, 2, 3a, 3f and 3l.
+  [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
 - **A1950: cancelling a discounted dish on a bill reopened in place files its money at the wrong VAT
-  rates** (fiscal; the owner lands it). The total filed is right. Burger 16.50 at 10% and wine 22.00
-  at 21%, 0.50 off the burger, then the burger cancelled after a reopening: -6.57 is filed at 10% and
-  -9.43 at 21%, where -16.00 at 10% is right. `deleteDishes`
-  (`apps/server/src/working-order-removal.ts`) keeps the dish at price 0 with its menu price, so
-  `shareFreeItems` (`packages/menu/src/pricing.ts`) shares the bill's money over it as if it were
-  given free. To fix before the till offers Reopen (part 3-i-a of the
-  [one refund window plan](superpowers/plans/2026-12-08-one-refund-window.md)).
+  rates** (fiscal, the owner lands it). The total filed is right. Fix before the till offers Reopen.
+  [Detail](backlog/fiscal.md#a1950-cancelling-a-discounted-dish-on-a-bill-reopened-in-place-files-its-money-at-the-wrong-vat-rates)
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
   box pays out the cash, the till never hears, and staff close the window before Check again. If the
@@ -524,36 +497,18 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 
-- **A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16).** From Square's
-  bill, which reads "VICHY CATALAN × 2". (1) Every till screen writes a dish's amount after its name
-  on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
-  A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
-  the same line as the dish, not on the next line"); the reason is that "quantities like "0.355 kg"
-  can cause a wide left column otherwise". Receipts and the printed bill do the same ("on receipts we
-  keep the quantity inline after the name"); invoices keep their quantity column ("for invoices we
-  can keep the quantity column"), A4 pages and the full invoice's table on paper and on screen; the
-  kitchen cards keep the amount first in its own column ("yes": cooks read the count first). Kitchen
-  paper keeps the amount first like the kitchen cards, and Dashboard screens follow the till (owner,
-  asked afterwards: "y and y"). Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
-  lane P rewrites it from the PR's `Design rule change:` line. (2) A sent dish's sheet names who sent
-  it in its grey line, "€19.50 · Sent 21:16 · David" (owner: "would also be useful"; the order list
-  stays as it is: "agreed"). The words exist: `sentByText` in `apps/till/src/widgets/sent-dish-sheet.ts`
-  writes "Sent {time} by {name}" in the older sent-dish sheets' caption. Drawn as frame 5 of
-  `~/waitron-campaign-shared/mockups/2026-12-16-guests/` (only that line; the guest chips there are
-  not part of this).
+- **A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16).** Keep the amount
+  with the last word on the till, Dashboard, receipts and printed bills. Keep invoice and A4 quantity
+  columns and kitchen amounts first. Add the sender to the sent dish’s sheet. Leave the order list unchanged.
+  [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16)
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
   and no table-shortcut band. Drawn and approved; the plan is in the detail.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A2037. One look for each kind of error (owner, 2026-12-13).** Where there is a row of buttons
-  (every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
-  red line above the buttons, restyled bold with the warning sign. The floating red box is only for places
-  with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
-  screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
-  Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done; parts 3 to 5
-  remain. Spec and full inventory:
-  `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
+- **A2037. One look for each kind of error (owner, 2026-12-13).** Parts 3 to 5 remain. Show refusals
+  above the buttons and reserve the floating red box for places with no buttons.
+  [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 
 - **A1976. Refusals the person notices (owner, 2026-12-09).** Redirected by A2037 (13 Dec): the
   order screen and windows go back to the restyled red line; the floating box stays for the floor
@@ -590,63 +545,13 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the till's "ask a manager to finalise the payment in the dashboard" then links to that step.
   Drawings go to the owner first.
 
-- **Overpaid open bills (OVERPAID-BILLS, lane F).** A cash refund of a card payment needs Give cash refunds. The till asks a
-  holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
-  refund windows, including an open correction.
-  Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
-  overpaid. Ask Refund or Keep as tip when cancelling, at Handed over, or the next day from Find a
-  bill after the day close closes the bill. Finish still needs automatic corrections for payments
-  with their own receipts. Find a bill
-  keeps one results list with an Overpaid filter (owner, 7 December 2026).
-  Remove the last-dish and below-advance refusals. PR 4c
-  (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
-  on a printed bill a correction has changed since: the till's bill heading and switcher then show
-  the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
-  out (A1938 review). The party's total on the floor (table card, table menu, the "bills changed"
-  notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
-  credited after printing counts at its old amount there
-  (`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).
-  It also leaves out what a refund left owing on a settled or reopened bill, which the party bills
-  read does count.
-  [Design](superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
-  [earlier design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
+- **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
+  December 2026). Finish still needs automatic corrections for payments with their own receipts.
+  Remove the last-dish and below-advance refusals.
+  [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
-- **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24
-  November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
-  redesign we should reach a happy state with small files, so anything left that is big should be
-  refactored". The Floor map, today’s layout edits and the Table Order draft templates have their
-  own files. Split a table and Move dishes each keep their selection, live re-reads and
-  confirmation code beside their panel templates. The Sent dish actions and Change dish window share a file. The dish
-  options picker’s selection calculations and Tender Pay’s weighing, card and Hold flows have their
-  own files. Defer payment, Counter Place and Hold, invoice details and receipt language each have
-  their own file. Tables reads and the open table’s draft now have separate files. The Table Order’s
-  Not served and Fire confirmations share a file, and Take over draft has its own.
-  New order’s draft dishes, routing warnings, Send and Undo share a file. A separate file
-  handles draft changes, selection, dragging and Move to.
-  Table Order’s action window holds the draft and draws the table and bill action steps.
-  Table Order’s payment amounts and Pay entry share a file. Its naming and guest-count windows
-  have their own file. The Sent list has its own file. Bill documents include the bill menu
-  and Finish refusal. The top bar handles the table menu, bill switcher, selection count and
-  next round. Bill switching and handheld table shortcuts share a file.
-  The Reprint action sits with the kitchen notice. The set-menu display and first-read timer
-  have moved out of the screen.
-  The Menu pane has its own file. The kitchen note and round controls sit with the draft panels.
-  Counter and Table Order share the dish browser binding. Table Order keeps pane changes with
-  menu scrolling and measures the bottom bar in the file that draws it.
-  Table Order keeps dish lookups and labels together in one file.
-  The Floor now fits within 1,000 lines. Its table dialogs, refusal sentences and zone calculation
-  each have their own file.
-  Device Settings now handles live zone changes, zone choices waiting on an open order, and the zone Retry buttons.
-  Department transfers now keep the queue, local copies and list refreshes together.
-  Held and Waiting orders share one loader. Table and Counter dining changes share a separate file.
-  One reader refreshes the open table’s lines, groups and bills. Allergy refresh and draft Send
-  recovery still fetch groups and current orders directly. The app still chooses the bill to show.
-  Find a bill keeps receipt opening, Give back and the return to search together.
-  Bill payment results now have their own file. The app still reads the settled receipt and shows Paid.
-  Bill refund approval, retries and acknowledgment now sit beside the refund window.
-  Whole table payments and opening Pay from Find a bill share a file. The app still draws Pay.
-  The [box connection](superpowers/plans/2026-12-16-f-split-till-65.md) handles live updates, switching boxes and Reload.
-  Pay’s amount checks, previews and refusals share a file. The app still sends and retries payments.
+- **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).**
+  The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
@@ -749,16 +654,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this
-  is designed. For now, orders remain at table/tab level and staff select items manually when
-  splitting bills; seat assignment is not a prerequisite for the service workflow.
-  Looked at again 2026-12-16 from Square, which lets a dish be the table's or Guest 1, 2… only in
-  the dish's own sheet. The owner wants it for delivering to the right person, allergies by guest
-  number with an optional name ("holding "comensal 2" opens it and allows you to edit the name and
-  allergies"), and paying by guest; a strip of guests on the order screen was drawn
-  (`~/waitron-campaign-shared/mockups/2026-12-16-guests/`) and set aside as "too invasive": it
-  competes with the bill selector, and the menu cannot know the guests before the order has a place.
-  Square's way, in the dish's sheet only, is the starting point. Owner: "i wonder if we shouldn't get
-  the rest right before we embark on this change", so it waits for A2084 and the table-screen work.
+  is designed. Start with the dish’s sheet only. This waits for A2084 and the table-screen work.
+  [Detail](backlog/till.md#later-optional-seatguest-item-assignment-owner-2026-09-20)
 
 - **Later: staff-to-table assignments (owner, 2026-09-20).** Design assigning responsibility for
   tables to staff, including handover and how assignments appear on the floor dashboard. The current
@@ -883,46 +780,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   [design](superpowers/specs/2026-11-09-a1437-dashboard-sign-in-rules-design.md). [Detail](backlog/dashboard.md#a1437-dashboard-sign-in-and-sms-through-cloud--emailbrowser-checks-enrolment-and-sms)
 
 - **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
-  Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
-  that item's window open. Each table row becomes one link; item windows without an address get
-  one, and Back closes them. In Modules, card provider rows and Configure open from a link.
-  In Translations, the language row links to All names and its missing count links to Missing names.
-  In Appearance, saved themes open in the Look card from their row or Edit link.
-  Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
-  Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
-  Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles and card readers.
-  A unit’s Edit and Products windows each have an address. Card readers links directly to Card
-  providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
-  Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
-  links open the editor over the same menu. Saved variant rows and Edit link to the small form from
-  Products and Menu Structure. Open links to the full variant editor. You can open attached Extra
-  and Option lists in their own library editor in a new tab. Saved option rows and Edit open the
-  saved option over its list. Courses rows link to Rename, and Customer-facing names has its own
-  address. Saved cancel and discount reasons, Staff roles, Users and Access roles open from their
-  rows or Edit links. In the Adjustment report, person and Guests links open their entries with
-  the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
-  Receipt and A4 printer editors open from Edit in the row menu or printer details. Calibrate
-  printer links to step one. Extras and Options link to their editors from the row menu and Used by.
-  In Purchases, the phone row and both Edit links open the received invoice over its list.
-  In Bookings, the phone row and both Edit links open the reservation over its selected day.
-  Payment numbers open the document over Invoices on its issue date for staff with Invoices access.
-  Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users,
-  Access roles, Prep stations and Print agents support dragging their row links to another browser tab. Other tables and
-  item mentions are still open. A saved invoice address opens its preview over the dated Invoices
-  list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
-  numbers in Order details and invoice rows in customer search open the preview for their issue
-  day. Filing case rows, the shared › chevron and invoice links in the conflict notice open the
-  case over Fiscal filing. Other rows that only open a record, including Invoices, show the same
-  chevron. The single-case summary and individual incidents for listed open cases in Alerts
-  and its bell open the case over Fiscal filing. Box status also links its one-case summary and
-  refusal reasons that point to one listed open case. The alert pop-up links an eligible refusal
-  or a single-case summary to its open case.
-  Finished days rows and the worker and date picker link to the worker’s day over To approve.
-  The Hours picker and worked-days list link to the inline day on Hours.
-  Details on Hours and Edit on To approve open correction requests from their cards.
-  Edit inside the inline Hours day opens its editor in another tab.
-  Printer names in the wide Print queue link to printer details over the queue.
-  [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
+  Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with that
+  item's window open. Each table row becomes one link and item windows without an address get one. Back closes them.
+  [Detail](backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link)
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**
   The owner, 2026-11-09: require a Cloud login for now; supporting a venue without one "shouldn't be
@@ -930,16 +790,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
-- **A1912. Shared refusal lines.** Move the remaining local lines in Dashboard, Till, Setup and
-  other staff surfaces onto shared feedback. In Dashboard, the remaining work includes
-  feature-package forms, painters, and list and page actions. Decide placement for the Devices and
-  Device profiles page errors. The menu-preview Publish refusal belongs with the Menus page header
-  actions. Review the Backups page alert and reload notice, the receipt preview error, Menu patch's failed read,
-  and Add to menus' failed read and structured placement result at their own surfaces. Check Split
-  joined’s field styles after
-  [A1976 PR 2b](superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),
-  which covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
-  A2037's first part restyled the shared line these move onto.
+- **A1912. Shared refusal lines.** Move the remaining local lines in Dashboard, Till, Setup and other
+  staff surfaces onto shared feedback. A2037's first part restyled the shared line these move onto.
+  [Detail](backlog/dashboard.md#a1912-shared-refusal-lines)
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
@@ -1122,7 +975,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **a local maintenance account on each box** — belongs with B3; a discussion record, not an approved spec. Its remote-support half is tracked in Cloud and not approved. [Detail](backlog/box.md#a-local-maintenance-account-on-each-box)
 
-- **A799. Real historical upgrade testing: folded into [A950's new plan](superpowers/plans/2026-11-09-a950-shorter-upgrades.md) (owner, 2026-11-09).** Its trial of the new release's database changes on a copy of the live data is A950's step 4, now; testing against real older releases is kept from go-live onwards. No separate A799 delivery. [Earlier detail](backlog/box.md#2026-10-23-a799-build-authority-and-history-selection).
 - **A1016. Keep every box current and backed up, with no effort from the owner (owner,
   2026-10-22).** "Another super important part of the story especially for on prem is automated
   backups. We need to make it incredibly easy for users to upgrade, hopefully even automatically,
@@ -1138,7 +990,9 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **Automatic upgrades with rollback until a clean, running restart (A950).** A signed numbered release-to-release
   upgrade on a physical box, the first signed publication and live offer, automatic timer activation
-  and paired upgrades are still open.
+  and paired upgrades are still open. A799’s historical upgrade testing is part of
+  [A950](superpowers/plans/2026-11-09-a950-shorter-upgrades.md) (owner, 2026-11-09).
+  [Earlier detail](backlog/box.md#2026-10-23-a799-build-authority-and-history-selection).
   [Detail](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)
 
 - **Finish the clock work: a check at every start and every change** (1 entry, size L, waits for another entry). Holds A798. [Detail](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
@@ -1419,57 +1273,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02). Grey
   shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
-  Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
-  popup offer Try again after a failed list read.
-  Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options
-  put the only Add action for an empty list in its heading. Shared loading shapes also appear in
-  the shell, Modules, Cloud services, Backups, Box status, upgrade settings, Diagnostics, Devices
-  and equipment profile selection. Printers keeps its single Add printer in the heading.
-  Sales and its drawer close history, card-reader discovery, other card machines, Purchases,
-  My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
-  show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
-  Venue settings, department receipt settings, Appearance, Departments and zones, the
-  special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
-  sentence after the selected day has loaded. The Image library, Adjustment report, Rota, Staffing
-  month and painters, Hours approvals and Fiscal filing use the shared loading shapes. The Image
-  library picker and filtered results, the Rota without active areas, Hours approvals and filing
-  case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
-  Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
-  the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
-  invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual and Email. Convert the remaining first reads and empty lists by area.
-  Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
-  that lose the box connection together. Check card payments does not while
-  its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one
-  "Can't reach the box." panel. Until then Email can also show others, from its settings
-  card and an opened message. Printers can show a second panel from the window of numbers when
-  adding a print agent, or from the print preview. Shared delete previews, My hours and its day, and Till
-  Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
-  menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the
-  Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
-  services' status, and the Backups page's status, backup location settings, recovery pack and What
-  the box recorded window; their empty lists use the shared sentence. The Devices list and its
-  pairing window's numbers, the Device profiles list, and Handover intervals with its returned
-  invoices and copied bills use the same panel; a device profile's printer list uses the shared
-  loading shapes and empty sentence. The print job preview and the Demo printer use the panel, shapes
-  and empty sentence; the window of numbers when adding a print agent uses the panel and shapes; the
-  printer window and the list of print agents asking to pair use the shapes and empty sentence. The
-  Printers page's lists, its windows and its A4 test page's progress use the panel.
-  Devices' other reads and a device profile's printers still show a failed read as a red line and
-  need the shared failed-load panel, and the sign-in's session check keeps its own Read again.
-  After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
-  again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
-  wherever Try again's handler returns the read. Retries that only send an event still drop focus to
-  the page body: shared delete previews, Hours, attendance questions, attendance corrections, Hours
-  approvals, the menu preview, the till's Hours, Clock in, device zones and the lock screen's kitchen
-  read, and the reasons list when refunding a bill. So do Menus' publish-status table and the till
-  account's clock, whose Try again does not hand back the read.
-  Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
-  Counter and menu search use the common empty state. The alerts bell, Device home search, held
-  orders and their Move to table picker, station queues and the station chooser, table and bill
-  targets, spare and taken-off tables, readers, portions and joining also use that sentence.
-  Pass keeps its own empty line after its out-of-date notice. The empty line has no live status role.
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
-  [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
+  [Detail](backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here)
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.
@@ -1780,24 +1584,24 @@ that copies one of those configs must hold `98/98/98/95` (CLAUDE.md §2) — any
 deleted once nothing points at it; one stays while a developer doc or code comment points at it, or
 while it holds decisions still open.
 
-| Spec                                                                                                                                                                                              | State                                                                                                                                                                      | Open work lives in                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [POS architecture](superpowers/specs/2026-07-18-pos-architecture-design.md)                                                                                                                       | the strategy; §2's sub-projects                                                                                                                                            | _What's built_                                                            |
-| [Workforce and time record](superpowers/specs/2026-07-22-workforce-and-time-record-design.md)                                                                                                     | clocking, corrections, Hours and working-time exports built; inspector access, advisor checks and payroll remain                                                                                                                                               | _Working time and staff_: inspector access, advisor checks, payroll and wages                 |
-| [Deli hardware](superpowers/specs/2026-07-30-deli-hardware-design.md)                                                                                                                             | partly built; the outage path changed 2026-09-11                                                                                                                           | _Payments and card readers_                                               |
-| [Star CloudPRNT](superpowers/specs/2026-08-17-printing-cloud-poll-transport-design.md) and [Epson Server Direct Print](superpowers/specs/2026-08-17-printing-epson-server-direct-print-design.md) | not started beyond the `cloud_poll` columns; low priority                                                                                                                  | _Printers, the print agent and receipts_                                  |
-| [Failover printing](superpowers/specs/2026-08-26-failover-printing-design.md)                                                                                                                     | partly built (the job lease, network printers any agent may claim, unprinted kitchen tickets shown on the till, #750)                                                      | _Printers, the print agent and receipts_, _Replication, failover and the cloud_ |
-| [Every device enrolled, fail closed](superpowers/specs/2026-08-30-device-auth-enrolment-fail-closed-design.md)                                                                                    | partly built; deferred                                                                                                                                                     | The till, devices and table service                                       |
-| [Native app capabilities](superpowers/specs/2026-08-30-native-app-capabilities.md)                                                                                                                | reference; nothing committed                                                                                                                                               | the go-native decision                                                    |
-| [Logging and diagnostics](superpowers/specs/2026-08-31-logging-diagnostics-foundation-design.md)                                                                                                  | Slice 1 built (#192)                                                                                                                                                       | _Alerts, logging and diagnostics_                                         |
-| [Fiscal certificate distribution](superpowers/specs/2026-09-07-fiscal-cert-distribution-design.md) and its plan                                                                                   | reverted (#281); describes a removed mechanism                                                                                                                             | _Replication, failover and the cloud_                                     |
-| [Handheld app store and kiosk](superpowers/specs/2026-09-08-handheld-app-store-and-kiosk-findings.md)                                                                                             | reference; its own-phones decision reversed 2026-09-18                                                                                                                     | —                                                                         |
-| [Box maintenance and remote support](superpowers/specs/2026-09-11-box-maintenance-and-remote-support.md)                                                                                          | discussion record; not started                                                                                                                                             | _The box: backups, upgrades and recovery_                                 |
-| [SQLite + Litestream topologies](superpowers/specs/2026-09-16-sqlite-litestream-topology-design.md)                                                                                               | slices 1–2 and A947 local joining/takeover built and run on two real boxes; Cloud work remains                                                                                                                                   | _Replication, failover and the cloud_                                     |
-| [Handheld and till hardware decisions](superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)                                                                                      | decisions; the reader dropdown exists                                                                                                                                      | _Payments and card readers_ (Slice 2)                                     |
-| [Menus, sections and home layouts](superpowers/specs/2026-09-20-menus-categories-and-home-layouts-design.md)                                                                                      | built (#729 last); owner decisions still open; its home layouts superseded by W93's [Device Home Page design](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/specs/2026-10-05-w93-device-home-page-design.md) | _Menus and the menu_ (_Sales classification and the menus plan — what they left open_) |
-| [Service, ordering and billing](superpowers/specs/2026-09-20-service-ordering-and-billing-design.md) and its plan                                                                                 | all 18 tasks landed (Task 17 last, #991); what they left open is under The till, devices and table service                                                                 | The till, devices and table service                                       |
-| [Bill payments](superpowers/specs/2026-09-26-bill-payments-design.md)                                                                                                                             | server built (#721); the till side built by lane B item B15 (#956)                                                                                                         | The till, devices and table service                                       |
+| Spec | State | Open work lives in |
+| --- | --- | --- |
+| [POS architecture](superpowers/specs/2026-07-18-pos-architecture-design.md) | the strategy; §2's sub-projects | _What's built_ |
+| [Workforce and time record](superpowers/specs/2026-07-22-workforce-and-time-record-design.md) | clocking, corrections, Hours and working-time exports built; inspector access, advisor checks and payroll remain | _Working time and staff_: inspector access, advisor checks, payroll and wages |
+| [Deli hardware](superpowers/specs/2026-07-30-deli-hardware-design.md) | partly built; the outage path changed 2026-09-11 | _Payments and card readers_ |
+| [Star CloudPRNT](superpowers/specs/2026-08-17-printing-cloud-poll-transport-design.md) and [Epson Server Direct Print](superpowers/specs/2026-08-17-printing-epson-server-direct-print-design.md) | not started beyond the `cloud_poll` columns; low priority | _Printers, the print agent and receipts_ |
+| [Failover printing](superpowers/specs/2026-08-26-failover-printing-design.md) | partly built (the job lease, network printers any agent may claim, unprinted kitchen tickets shown on the till, #750) | _Printers, the print agent and receipts_, _Replication, failover and the cloud_ |
+| [Every device enrolled, fail closed](superpowers/specs/2026-08-30-device-auth-enrolment-fail-closed-design.md) | partly built; deferred | The till, devices and table service |
+| [Native app capabilities](superpowers/specs/2026-08-30-native-app-capabilities.md) | reference; nothing committed | the go-native decision |
+| [Logging and diagnostics](superpowers/specs/2026-08-31-logging-diagnostics-foundation-design.md) | Slice 1 built (#192) | _Alerts, logging and diagnostics_ |
+| [Fiscal certificate distribution](superpowers/specs/2026-09-07-fiscal-cert-distribution-design.md) and its plan | reverted (#281); describes a removed mechanism | _Replication, failover and the cloud_ |
+| [Handheld app store and kiosk](superpowers/specs/2026-09-08-handheld-app-store-and-kiosk-findings.md) | reference; its own-phones decision reversed 2026-09-18 | — |
+| [Box maintenance and remote support](superpowers/specs/2026-09-11-box-maintenance-and-remote-support.md) | discussion record; not started | _The box: backups, upgrades and recovery_ |
+| [SQLite + Litestream topologies](superpowers/specs/2026-09-16-sqlite-litestream-topology-design.md) | slices 1–2 and A947 local joining/takeover built and run on two real boxes; Cloud work remains | _Replication, failover and the cloud_ |
+| [Handheld and till hardware decisions](superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md) | decisions; the reader dropdown exists | _Payments and card readers_ (Slice 2) |
+| [Menus, sections and home layouts](superpowers/specs/2026-09-20-menus-categories-and-home-layouts-design.md) | built (#729 last); owner decisions still open; its home layouts superseded by W93's [Device Home Page design](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/specs/2026-10-05-w93-device-home-page-design.md) | _Menus and the menu_ (_Sales classification and the menus plan — what they left open_) |
+| [Service, ordering and billing](superpowers/specs/2026-09-20-service-ordering-and-billing-design.md) and its plan | all 18 tasks landed (Task 17 last, #991); what they left open is under The till, devices and table service | The till, devices and table service |
+| [Bill payments](superpowers/specs/2026-09-26-bill-payments-design.md) | server built (#721); the till side built by lane B item B15 (#956) | The till, devices and table service |
 
 **Dev stack from a worktree.** `wa-wt demo|onboarding <worktree-name>` starts the owner's one stack on
 the usual ports, or one of Claude's seven beside it. `wa-wt ls` shows their ports;

@@ -3,6 +3,62 @@
 The open entries are listed in [the backlog](../backlog.md), under "Users, sign-in and the dashboard shell". This file holds
 their full text.
 
+## A1912. Shared refusal lines
+
+Move the remaining local lines in Dashboard, Till, Setup and
+other staff surfaces onto shared feedback. In Dashboard, the remaining work includes
+feature-package forms, painters, and list and page actions. Decide placement for the Devices and
+Device profiles page errors. The menu-preview Publish refusal belongs with the Menus page header
+actions. Review the Backups page alert and reload notice, the receipt preview error, Menu patch's failed read,
+and Add to menus' failed read and structured placement result at their own surfaces. Check Split
+joined’s field styles after
+[A1976 PR 2b](../superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),
+which covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
+A2037's first part restyled the shared line these move onto.
+
+## A1844. Every item the dashboard opens is a real link
+
+Owner, 2026-12-04, "i agree". Ctrl-, Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
+that item's window open. Each table row becomes one link; item windows without an address get
+one, and Back closes them. In Modules, card provider rows and Configure open from a link.
+In Translations, the language row links to All names and its missing count links to Missing names.
+In Appearance, saved themes open in the Look card from their row or Edit link.
+Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
+Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
+Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles and card readers.
+A unit’s Edit and Products windows each have an address. Card readers links directly to Card
+providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
+Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
+links open the editor over the same menu. Saved variant rows and Edit link to the small form from
+Products and Menu Structure. Open links to the full variant editor. You can open attached Extra
+and Option lists in their own library editor in a new tab. Saved option rows and Edit open the
+saved option over its list. Courses rows link to Rename, and Customer-facing names has its own
+address. Saved cancel and discount reasons, Staff roles, Users and Access roles open from their
+rows or Edit links. In the Adjustment report, person and Guests links open their entries with
+the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
+Receipt and A4 printer editors open from Edit in the row menu or printer details. Calibrate
+printer links to step one. Extras and Options link to their editors from the row menu and Used by.
+In Purchases, the phone row and both Edit links open the received invoice over its list.
+In Bookings, the phone row and both Edit links open the reservation over its selected day.
+Payment numbers open the document over Invoices on its issue date for staff with Invoices access.
+Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users,
+Access roles, Prep stations and Print agents support dragging their row links to another browser tab. Other tables and
+item mentions are still open. A saved invoice address opens its preview over the dated Invoices
+list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
+numbers in Order details and invoice rows in customer search open the preview for their issue
+day. Filing case rows, the shared › chevron and invoice links in the conflict notice open the
+case over Fiscal filing. Other rows that only open a record, including Invoices, show the same
+chevron. The single-case summary and individual incidents for listed open cases in Alerts
+and its bell open the case over Fiscal filing. Box status also links its one-case summary and
+refusal reasons that point to one listed open case. The alert pop-up links an eligible refusal
+or a single-case summary to its open case.
+Finished days rows and the worker and date picker link to the worker’s day over To approve.
+The Hours picker and worked-days list link to the inline day on Hours.
+Details on Hours and Edit on To approve open correction requests from their cards.
+Edit inside the inline Hours day opens its editor in another tab.
+Printer names in the wide Print queue link to printer details over the queue.
+[spec](../superpowers/specs/2026-12-04-items-open-as-links-design.md).
+
 ## Every login failure is one answer (C95, #930, owner decision 2026-09-30)
 
 - **Every login failure is one answer (C95, #930, owner decision 2026-09-30)** — the rule is in

@@ -3,6 +3,62 @@
 The open entries are listed in [the backlog](../backlog.md), under "Modules, data and code health". This file holds
 their full text.
 
+## A1799. One of each, round 2: loading, couldn't load, nothing here
+
+Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
+with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
+Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
+popup offer Try again after a failed list read.
+Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options
+put the only Add action for an empty list in its heading. Shared loading shapes also appear in
+the shell, Modules, Cloud services, Backups, Box status, upgrade settings, Diagnostics, Devices
+and equipment profile selection. Printers keeps its single Add printer in the heading.
+Sales and its drawer close history, card-reader discovery, other card machines, Purchases,
+My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
+show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
+Venue settings, department receipt settings, Appearance, Departments and zones, the
+special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
+sentence after the selected day has loaded. The Image library, Adjustment report, Rota, Staffing
+month and painters, Hours approvals and Fiscal filing use the shared loading shapes. The Image
+library picker and filtered results, the Rota without active areas, Hours approvals and filing
+case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
+Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
+the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
+invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual and Email. Convert the remaining first reads and empty lists by area.
+Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
+that lose the box connection together. Check card payments does not while
+its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one
+"Can't reach the box." panel. Until then Email can also show others, from its settings
+card and an opened message. Printers can show a second panel from the window of numbers when
+adding a print agent, or from the print preview. Shared delete previews, My hours and its day, and Till
+Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
+menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the
+Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
+services' status, and the Backups page's status, backup location settings, recovery pack and What
+the box recorded window; their empty lists use the shared sentence. The Devices list and its
+pairing window's numbers, the Device profiles list, and Handover intervals with its returned
+invoices and copied bills use the same panel; a device profile's printer list uses the shared
+loading shapes and empty sentence. The print job preview and the Demo printer use the panel, shapes
+and empty sentence; the window of numbers when adding a print agent uses the panel and shapes; the
+printer window and the list of print agents asking to pair use the shapes and empty sentence. The
+Printers page's lists, its windows and its A4 test page's progress use the panel.
+Devices' other reads and a device profile's printers still show a failed read as a red line and
+need the shared failed-load panel, and the sign-in's session check keeps its own Read again.
+After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
+again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
+wherever Try again's handler returns the read. Retries that only send an event still drop focus to
+the page body: shared delete previews, Hours, attendance questions, attendance corrections, Hours
+approvals, the menu preview, the till's Hours, Clock in, device zones and the lock screen's kitchen
+read, and the reasons list when refunding a bill. So do Menus' publish-status table and the till
+account's clock, whose Try again does not hand back the read.
+Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
+Counter and menu search use the common empty state. The alerts bell, Device home search, held
+orders and their Move to table picker, station queues and the station chooser, table and bill
+targets, spare and taken-off tables, readers, portions and joining also use that sentence.
+Pass keeps its own empty line after its out-of-date notice. The empty line has no live status role.
+[spec](../superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
+[plan](../superpowers/plans/2026-12-02-a1799-load-empty-error.md).
+
 ## Remaining table restrictions after the grants-record audit
 
 Each unresolved table has its own entry in [the backlog](../backlog.md). The
