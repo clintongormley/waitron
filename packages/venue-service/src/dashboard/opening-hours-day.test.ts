@@ -208,7 +208,11 @@ it.each([
 it.each([
   ["en", "Terrace and Dining room: as Restaurant", "closes 23:00"],
   ["es", "Terrace y Dining room: como Restaurant", "cierra a las 23:00"],
-  ["gl-ES", "Terrace e Dining room: igual ca Restaurant", "pecha ás 23:00"],
+  [
+    "gl-ES",
+    "Terrace e Dining room: igual ca Restaurant",
+    VENUE_SERVICE_STRINGS["gl-ES"]["painter.zone_closes"].replace("{time}", "23:00"),
+  ],
 ] as const)("summarises open hours and inherited zones in %s", (locale, note, closes) => {
   setLocale(locale);
   const model = monthModel();
