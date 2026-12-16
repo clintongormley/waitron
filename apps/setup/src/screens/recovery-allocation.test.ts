@@ -6,7 +6,10 @@ import {
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   REVIEWED_BUCKET,
+  RESTORABLE_PREVIEW,
+  fakeFileRestoreApi,
   cleanupWidgets,
+  confirmCheckPage,
   enterBucket,
   enterRecoveryDetails,
   mountWidget,
@@ -33,13 +36,23 @@ afterEach(() => {
   setLocale("en-GB");
 });
 
-/** Reviews a copy on the backup location screen. */
+const approved = {
+  state: "approved" as const,
+  requestId: "request",
+  code: "12345678",
+  expiresAt: "2026-10-14T23:00:00Z",
+  openCloudUrl: "https://cloud.example.test/recover",
+  point: { id: "point", venueId: "venue", capturedAt: preview.createdAt, modules: {} },
+};
+
+/** Reviews a copy on the Cloud screen, the one that still draws this form. */
 async function selected(extra: Record<string, unknown> = {}) {
   const api = new SetupApi("", async () => new Response(JSON.stringify({ ...preview, ...extra })));
-  const { el, host } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+  const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
     api,
+    view: approved,
   });
-  enterBucket(el);
+  await typeMasterKey(el, nodeKey);
   await el.updateComplete;
   const copy = el.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
   await copy.updateComplete;
@@ -61,13 +74,11 @@ async function selectedWithSeparateKey() {
   return selectedCopy;
 }
 
-/** Ticks the backup location page's own confirmations, the tick and the venue's. */
-function confirmBucketPage(el: LitElement): void {
-  for (const field of ["acknowledge", "venue-confirmed"]) {
-    const input = el.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${field}]`)!;
-    input.checked = true;
-    input.dispatchEvent(new Event("change"));
-  }
+/** Ticks the Cloud page's own confirmation. */
+function acknowledge(el: LitElement): void {
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
+  input.checked = true;
+  input.dispatchEvent(new Event("change"));
 }
 function change(el: LitElement, field: string, value: string) {
   const input = el.shadowRoot!.querySelector(`[data-test=${field}]`)!;
@@ -171,26 +182,26 @@ it("clears the key and public record when leaving or changing the selected copy"
   host.remove();
 });
 
-it("refuses an old allocation even when Restore follows a new bucket before rendering", async () => {
+it("refuses an old allocation even when Restore follows a new recovery point before rendering", async () => {
   const { el, entry } = await selected();
   await fill(entry);
-  confirmBucketPage(el);
+  acknowledge(el);
   const listener = vi.fn();
-  el.addEventListener("bucket-restore-requested", listener);
-  enterBucket(el, { ...REVIEWED_BUCKET.bucket, bucket: "other-backups" });
+  el.addEventListener("cloud-restore-action", listener);
+  el.view = { ...approved, point: { ...approved.point, id: "other-point" } };
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
   expect(listener).not.toHaveBeenCalled();
 });
 
 it("holds Restore after an invalid record and releases it after the fields are fixed", async () => {
   const { el, entry } = await selected();
-  confirmBucketPage(el);
+  acknowledge(el);
   change(entry, "record", "broken");
   const button = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
     "[data-test=restore]",
   )!;
   const listener = vi.fn();
-  el.addEventListener("bucket-restore-requested", listener);
+  el.addEventListener("cloud-restore-action", listener);
   button.click();
   await el.updateComplete;
   expect(listener).not.toHaveBeenCalled();
@@ -216,69 +227,53 @@ it("shows a request's master-key refusal beside that field and clears it when ed
   expect(field.error).toBe("");
 });
 
-it.each(["bucket", "cloud"])("forwards the selected %s copy's credentials", async (kind) => {
-  const api = new SetupApi(
-    "",
-    async () =>
-      new Response(
-        JSON.stringify({
-          ...preview,
-          sourceId: "stream:generation",
-          activationSourceId: preview.sourceId,
-        }),
-      ),
-  );
-  const { el } =
-    kind === "bucket"
-      ? await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", { api })
-      : await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
-          api,
-          view: {
-            state: "approved",
-            requestId: "request",
-            code: "12345678",
-            expiresAt: "2026-10-14T23:00:00Z",
-            openCloudUrl: "https://cloud.example.test/recover",
-            point: { id: "point", venueId: "venue", capturedAt: preview.createdAt, modules: {} },
-          },
-        });
-  if (kind === "bucket") enterBucket(el);
-  else await typeMasterKey(el, nodeKey);
-  await el.updateComplete;
-  const copy = el.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
-  await copy.updateComplete;
-  copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await vi.waitFor(() => expect(copy.shadowRoot!.textContent).toContain("Amber Hill"));
-  const entry = copy.shadowRoot!.querySelector<Entry>("setup-recovery-allocation")!;
-  await entry.updateComplete;
+it("forwards the selected cloud copy's credentials", async () => {
+  const { el, entry } = await selected({
+    sourceId: "stream:generation",
+    activationSourceId: preview.sourceId,
+  });
   await fill(entry);
-  const acknowledged = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-  acknowledged.checked = true;
-  acknowledged.dispatchEvent(new Event("change"));
-  if (kind === "bucket") {
-    const confirmed = el.shadowRoot!.querySelector<HTMLInputElement>(
-      "[data-test=venue-confirmed]",
-    )!;
-    confirmed.checked = true;
-    confirmed.dispatchEvent(new Event("change"));
-  }
+  acknowledge(el);
   const listener = vi.fn();
-  el.addEventListener(
-    kind === "bucket" ? "bucket-restore-requested" : "cloud-restore-action",
-    listener,
-  );
+  el.addEventListener("cloud-restore-action", listener);
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-  const detail = listener.mock.calls[0]?.[0].detail;
-  expect(kind === "bucket" ? detail?.request : detail).toMatchObject({
+  expect(listener.mock.calls[0]?.[0].detail).toMatchObject({
     recoveryOperation: operation,
     nodeRecoverySecret: nodeKey,
   });
-  if (kind === "bucket")
-    expect(detail.request).toMatchObject({
-      bucket: REVIEWED_BUCKET.bucket,
-      masterKey: REVIEWED_BUCKET.masterKey,
-      selectedSourceId: "stream:generation",
-    });
+});
+
+it("forwards the selected bucket copy's credentials", async () => {
+  const { api } = fakeFileRestoreApi({
+    preview: {
+      ...RESTORABLE_PREVIEW,
+      sourceId: "stream:generation",
+      activationSourceId: preview.sourceId,
+    },
+  });
+  const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+    api,
+  });
+  enterBucket(el);
+  await el.updateComplete;
+  const listener = vi.fn();
+  el.addEventListener("bucket-restore-requested", listener);
+  await confirmCheckPage(el);
+  await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
+  expect(listener.mock.calls[0]![0].detail.request).toMatchObject({
+    recoveryOperation: {
+      binding: {
+        module: "fiscal-verifactu",
+        action: "restore",
+        sourceId: preview.sourceId,
+        targetNodeId: preview.nodeId,
+      },
+    },
+    nodeRecoverySecret: nodeKey,
+    bucket: REVIEWED_BUCKET.bucket,
+    masterKey: REVIEWED_BUCKET.masterKey,
+    selectedSourceId: "stream:generation",
+  });
 });
 
 it("allocation draws the master-key field labelled Master key with no hint, and sends its printed key", async () => {
