@@ -1133,7 +1133,7 @@ independent pair updates; `table-details-sheet.test.ts` checks the expanded list
 Task 8's ownerless-floor follow-up, not its other draft or navigation findings.
 
 Your unsent local edits stay separate from the saved order, kept for your person and bill.
-`till-app-drafts.test.ts` checks the app's idle sign-out callback, a `session.required` save refusal
+`till-app-drafts-bills.test.ts` checks the app's idle sign-out callback, a `session.required` save refusal
 followed by that callback, and a second edit while a save awaits its answer. You can review the
 complete local copy after signing back in; another person cannot see it. A late save answer leaves
 that copy intact, and returning starts no save or Send. These app cases use a controlled API,
@@ -1269,7 +1269,7 @@ are saved to their existing bill rows. The 2026-10-19 documentation check ran th
 419 cases passed, including the €28.50-to-€32.50 added-extra example, invalid-choice refusals and
 submission replay. This is a check of those paths, not completion of the whole-branch prose audit.
 
-The native mixed-dish cases in `apps/till/src/till-app-drafts.test.ts` open the table through the
+The native mixed-dish cases in `apps/till/src/till-app-drafts-bills.test.ts` open the table through the
 floor's button, then switch to Menu and back to Order. They retain the four saved dish families,
 their extras, recorded source details, placement and selection through a same-revision focus
 refresh. The checks cover English and Spanish in both themes at 360 and 390 px and scan both views
@@ -1313,7 +1313,7 @@ summary, including its decimal spelling. The native held-group and reminder test
 confirmation's group id; separate cases cover incomplete and stale row reads.
 
 New order keeps its dishes and disables Send, or the selection foot's Send these, Move and bin,
-while submission waits for an answer. `apps/till/src/till-app-drafts.test.ts`, "locked through native repeated presses",
+while submission waits for an answer. `apps/till/src/till-app-drafts-bills.test.ts`, "locked through native repeated presses",
 checks native double clicks against a held reply: one submission, unchanged saved and local lines,
 then the accepted result. After Send these, a press of Send can send the remaining dish. These
 checks exercise the app with a controlled API reply, not the server's transaction or retry logic.
