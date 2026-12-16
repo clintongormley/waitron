@@ -1,4 +1,4 @@
-import type { PackLocale } from "./pack-words.js";
+import { packCoverLocaleFor, type PackLocale } from "./pack-words.js";
 
 /** Every master-key field's words; structurally `@waitron/ui`'s `MasterKeyInputCopy`. */
 type MasterKeyFieldWords = {
@@ -107,10 +107,10 @@ export const MASTER_KEY_FIELD_WORDS: Record<
   },
   "gl-ES": {
     label: "Chave mestra",
-    button: "Escoller o PDF do paquete de recuperación",
+    button: "Escolle o PDF do paquete de recuperación",
     visibility: {
-      show: "Amosar a chave",
-      hide: "Agochar a chave",
+      show: "Amosa a chave",
+      hide: "Oculta a chave",
       shown: "Chave visible",
       hidden: "Chave oculta",
     },
@@ -124,12 +124,12 @@ export const MASTER_KEY_FIELD_WORDS: Record<
       heldBy === null
         ? "Este paquete de recuperación non contén a chave mestra."
         : `Este paquete de recuperación non contén a chave mestra. Está no paquete de recuperación ${heldBy}.`,
-    scan: "Escanear o paquete de recuperación",
+    scan: "Escanea o paquete de recuperación",
     scanning: "Pon o código QR da chave mestra diante da cámara.",
     notKeyCode: "Ese non é o código QR da chave mestra.",
     cameraFailed: "A cámara non está dispoñible.",
     camera: "Cámara",
-    stopScan: "Deixar de escanear",
+    stopScan: "Deixa de escanear",
   },
   "ca-ES": catalan,
   "ca-ES-valencia": {
@@ -144,3 +144,7 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     notKeyCode: "Este no és el codi QR de la clau mestra.",
   },
 };
+
+export function masterKeyFieldWords(locale: string): MasterKeyFieldWords {
+  return MASTER_KEY_FIELD_WORDS[locale === "gl-ES" ? locale : packCoverLocaleFor(locale)];
+}

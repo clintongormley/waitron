@@ -214,7 +214,7 @@ describe("the form", () => {
     },
   );
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "shows the shared master-key controls in %s",
     async (locale) => {
       setLocale(locale);

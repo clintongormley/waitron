@@ -1236,7 +1236,7 @@ it.each(["en", "es"] as const)(
 it("previews the Galician recovery key and clock comparison", async () => {
   const { screen } = await mount(deviceOnly(), "gl-ES");
   expect(screen.shadowRoot!.querySelector("h1")!.textContent).toBe(
-    "Recuperar a identidade de facturación en conflito",
+    "Recupera a identidade de facturación en conflito",
   );
   expect(keyInput(screen)).toMatchObject({ label: "Chave mestra" });
   await inspect(screen);
@@ -1249,6 +1249,6 @@ it("previews the Galician recovery key and clock comparison", async () => {
     ).toEqual(["Hora do servidor", "Este dispositivo"]),
   );
   expect(screen.shadowRoot!.querySelector("[data-action=confirm-time]")?.textContent?.trim()).toBe(
-    "Confirmar a hora",
+    "Confirma a hora",
   );
 });

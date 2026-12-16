@@ -1,20 +1,20 @@
 import type { AeatCertificateKey } from "./strings.js";
 
 export const gl: Record<AeatCertificateKey, string> = {
-  "aeat_certificate.diagnosis.title": "Diagnosticar a conexión",
+  "aeat_certificate.diagnosis.title": "Diagnostica a conexión",
   "aeat_certificate.diagnosis.source": "Certificado que se vai comprobar",
   "aeat_certificate.diagnosis.installed": "Certificado instalado",
   "aeat_certificate.diagnosis.candidate": "Substituto seleccionado, sen instalar",
-  "aeat_certificate.diagnosis.confirm": "Usar este certificado",
-  "aeat_certificate.diagnosis.inspect": "Ler de novo",
-  "aeat_certificate.diagnosis.check": "Executar a comprobación",
-  "aeat_certificate.diagnosis.again": "Comprobar de novo",
-  "aeat_certificate.diagnosis.stop": "Deter",
+  "aeat_certificate.diagnosis.confirm": "Usa este certificado",
+  "aeat_certificate.diagnosis.inspect": "Volve ler",
+  "aeat_certificate.diagnosis.check": "Executa a comprobación",
+  "aeat_certificate.diagnosis.again": "Comproba de novo",
+  "aeat_certificate.diagnosis.stop": "Detén",
   "aeat_certificate.diagnosis.revision_changed":
     "O certificado instalado cambiou. Esta comprobación non modificou nada.",
-  "aeat_certificate.diagnosis.reload_card": "Deter e volver cargar a ficha gardada",
-  "aeat_certificate.diagnosis.edit": "Editar o ficheiro seleccionado",
-  "aeat_certificate.diagnosis.sign_in": "Iniciar sesión con permiso para xestionar o sistema",
+  "aeat_certificate.diagnosis.reload_card": "Detén e volve cargar a ficha gardada",
+  "aeat_certificate.diagnosis.edit": "Edita o ficheiro seleccionado",
+  "aeat_certificate.diagnosis.sign_in": "Inicia sesión con permiso para xestionar o sistema",
   "aeat_certificate.diagnosis.authority":
     "Inicia sesión para comprobar este certificado. Pode cambiar a conta do panel. Terás que volver escoller o ficheiro e introducir o seu contrasinal.",
   "aeat_certificate.diagnosis.missing_authority":
@@ -39,10 +39,10 @@ export const gl: Record<AeatCertificateKey, string> = {
     "A consulta co ficheiro do certificado escollido rematou ({time}). Non se instalou nada. Este resultado non garante que se acepte un envío futuro.",
   "aeat_certificate.diagnosis.repair": "Este panel non permite facer reparacións.",
   "aeat_certificate.diagnosis.intro":
-    "Ao abrir este panel non se envía nada á AEAT. «Ler de novo» comproba o ficheiro escollido sen contactar coa AEAT. «Executar a comprobación» fai unha única consulta de lectura á AEAT. Non envía rexistros nin instala nada.",
+    "Ao abrir este panel non se envía nada á AEAT. «Volve ler» comproba o ficheiro escollido sen contactar coa AEAT. «Executa a comprobación» fai unha única consulta de só lectura á AEAT. Non envía rexistros nin instala nada.",
   "aeat_certificate.diagnosis.busy": "Comprobando o ficheiro do certificado…",
   "aeat_certificate.diagnosis.unavailable": "Non se puido completar a solicitude. Téntao de novo.",
-  "aeat_certificate.diagnosis.copy": "Copiar os datos da comprobación",
+  "aeat_certificate.diagnosis.copy": "Copia os datos da comprobación",
   "aeat_certificate.diagnosis.copied": "Copiáronse os datos da comprobación.",
   "aeat_certificate.diagnosis.copy_failed":
     "O navegador non puido copiar os datos da comprobación.",
@@ -70,7 +70,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.help_label": "Axuda sobre o certificado da AEAT",
   "aeat_certificate.help_guide": "Guía do certificado da AEAT",
   "aeat_certificate.help":
-    "«Diagnosticar a conexión» permite comprobar o ficheiro do certificado ou facer unha consulta de só lectura á AEAT.",
+    "«Diagnostica a conexión» permite comprobar o ficheiro do certificado ou facer unha consulta de só lectura á AEAT.",
   "aeat_certificate.issued_to": "Emitido a nome de",
   "aeat_certificate.tax_id": "NIF",
   "aeat_certificate.type": "Tipo",
@@ -87,11 +87,11 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.expires_tomorrow": "Caduca mañá ás {time}",
   "aeat_certificate.expires_today": "Caduca hoxe ás {time}",
   "aeat_certificate.expired_on": "Caducou o {date}",
-  "aeat_certificate.during_setup": "durante a configuración",
+  "aeat_certificate.during_setup": "durante a configuración inicial",
   "aeat_certificate.not_recorded": "sen rexistrar",
   "aeat_certificate.none_since_installed": "Ningún desde a instalación",
-  "aeat_certificate.replace": "Substituír certificado",
-  "aeat_certificate.install": "Instalar certificado",
+  "aeat_certificate.replace": "Substitúe o certificado",
+  "aeat_certificate.install": "Instala o certificado",
   "aeat_certificate.none_installed":
     "Non hai ningún certificado instalado. Os rexistros fiscais quedan á espera de que se instale un.",
   "aeat_certificate.not_filing":
@@ -110,24 +110,24 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Este certificado caducou o {date}. As vendas continúan, pero os rexistros fiscais quedan á espera de que instales un novo.",
   "aeat_certificate.installed_line":
     "Certificado instalado. A AEAT respondeu ás {time} a unha comprobación con este certificado. Usarase no próximo envío.",
-  "aeat_certificate.kind.sello": "Selo de empresa (sello)",
+  "aeat_certificate.kind.sello": "Selo electrónico",
   "aeat_certificate.kind.representante": "Representante",
-  "aeat_certificate.dialog.title": "Substituír o certificado da AEAT",
+  "aeat_certificate.dialog.title": "Substitúe o certificado da AEAT",
   "aeat_certificate.dialog.intro":
     "Waitron comproba o novo certificado coa AEAT antes de substituír o actual. As vendas non se ven afectadas.",
   "aeat_certificate.dialog.file_label": "Ficheiro do certificado (.pfx ou .p12)",
   "aeat_certificate.dialog.file_drop": "Solta aquí o ficheiro do certificado",
-  "aeat_certificate.dialog.file_choose": "Escoller ficheiro",
-  "aeat_certificate.dialog.file_replace": "Escoller outro ficheiro",
+  "aeat_certificate.dialog.file_choose": "Escolle un ficheiro",
+  "aeat_certificate.dialog.file_replace": "Escolle outro ficheiro",
   "aeat_certificate.dialog.file_preview": "Ficheiro do certificado",
   "aeat_certificate.dialog.passphrase_label": "Contrasinal do certificado",
   "aeat_certificate.dialog.passphrase_required": "Introduce o contrasinal do certificado.",
-  "aeat_certificate.dialog.show_passphrase": "Amosar o contrasinal do certificado",
-  "aeat_certificate.dialog.hide_passphrase": "Agochar o contrasinal do certificado",
+  "aeat_certificate.dialog.show_passphrase": "Amosa o contrasinal do certificado",
+  "aeat_certificate.dialog.hide_passphrase": "Oculta o contrasinal do certificado",
   "aeat_certificate.dialog.passphrase_shown": "Contrasinal visible",
   "aeat_certificate.dialog.passphrase_hidden": "Contrasinal oculto",
-  "aeat_certificate.dialog.cancel": "Cancelar",
-  "aeat_certificate.dialog.save": "Gardar",
+  "aeat_certificate.dialog.cancel": "Cancela",
+  "aeat_certificate.dialog.save": "Garda",
   "aeat_certificate.dialog.busy": "Comprobando coa AEAT…",
   "aeat_certificate.refused.too_large": "Este ficheiro é demasiado grande para ser un certificado.",
   "aeat_certificate.refused.unavailable": "O servidor non puido comprobar este certificado.",
@@ -158,14 +158,14 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.intro":
     "Como se envían os rexistros de facturación deste servidor á AEAT e cales precisan unha decisión.",
   "fiscal_filing.read_at": "Última lectura · {time}",
-  "fiscal_filing.refresh": "Actualizar",
-  "fiscal_filing.export": "Exportar estes casos para a asesoría fiscal",
+  "fiscal_filing.refresh": "Actualiza",
+  "fiscal_filing.export": "Exporta estes casos para a asesoría fiscal",
   "fiscal_filing.not_filing": "Este servidor non envía rexistros de facturación á AEAT.",
   "fiscal_filing.awaiting_certificate":
     "Non se pode enviar nada ata que se instale o certificado da AEAT.",
   "fiscal_filing.conflict.stopped":
     "Este servidor deixou de emitir facturas por un conflito de identidade.",
-  "fiscal_filing.conflict.open": "Abrir a recuperación da identidade",
+  "fiscal_filing.conflict.open": "Abre a recuperación da identidade",
   "fiscal_filing.conflict.reply.fiscal.huella_divergente":
     "A AEAT xa ten outro rexistro para a factura {number} e rexeitou o deste servidor.",
   "fiscal_filing.conflict.reply.fiscal.duplicado_anulado":
@@ -186,22 +186,22 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Non se conservou a resposta da AEAT para a factura {number}.",
   "fiscal_filing.conflict.seen": "Detectado · {time}",
   "fiscal_filing.progress": "Progreso dos envíos",
-  "fiscal_filing.state.pendiente": "En espera",
+  "fiscal_filing.state.pendiente": "Pendentes",
   "fiscal_filing.state.enviando": "En envío",
   "fiscal_filing.state.aceptado": "Aceptados",
   "fiscal_filing.state.aceptado_con_errores": "Aceptados con erros",
   "fiscal_filing.state.rechazado": "Rexeitados",
   "fiscal_filing.state.detenido": "Retidos",
   "fiscal_filing.state.retenido": "Apartados",
-  "fiscal_filing.oldest_waiting": "O máis antigo en espera",
+  "fiscal_filing.oldest_waiting": "O pendente máis antigo",
   "fiscal_filing.last_accepted": "Último aceptado",
   "fiscal_filing.none": "Ningún",
   "fiscal_filing.cases": "Casos de envío",
   "fiscal_filing.held_without_case": "Retidos sen caso aberto ({count})",
-  "fiscal_filing.warnings": "Avisos",
-  "fiscal_filing.warnings.none": "Non hai avisos abertos.",
+  "fiscal_filing.warnings": "Advertencias",
+  "fiscal_filing.warnings.none": "Non hai advertencias abertas.",
   "fiscal_filing.warnings.bounded":
-    "Amósanse os {shown} máis recentes dun total de {total}. Expórtaos para velos todos.",
+    "Amósanse as {shown} máis recentes dun total de {total}. Expórtaas para velas todas.",
   "fiscal_filing.warnings.reply": "Respostas da AEAT que non coinciden co envío",
   "fiscal_filing.warnings.reply.line":
     "A resposta da AEAT aos {sent} rexistros enviados xuntos tiña un número distinto de liñas ({lines}). Waitron non aplicou ningunha.",
@@ -212,8 +212,8 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.warnings.reply.sent": "Rexistros enviados",
   "fiscal_filing.warnings.reply.lines": "Liñas da AEAT",
   "fiscal_filing.warnings.reply.first":
-    "Estas son as liñas da primeira resposta da AEAT con este aviso aberto. Unha resposta posterior pode ser distinta.",
-  "fiscal_filing.warnings.record": "Facturas cun aviso da comprobación de Waitron",
+    "Estas son as liñas da primeira resposta da AEAT con esta advertencia aberta. Unha resposta posterior pode ser distinta.",
+  "fiscal_filing.warnings.record": "Facturas cunha advertencia da comprobación de Waitron",
   "fiscal_filing.warnings.record.totals":
     "Os totais da factura {number} ({date}) non coinciden coas súas liñas de impostos.",
   "fiscal_filing.warnings.record.flagged":
@@ -252,9 +252,9 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.column.reason": "Motivo",
   "fiscal_filing.column.code": "Código da AEAT",
   "fiscal_filing.column.held": "Retidos detrás",
-  "fiscal_filing.view": "Ver caso",
-  "fiscal_filing.close": "Pechar",
-  "fiscal_filing.put_right.heading": "Corrixir a descrición",
+  "fiscal_filing.view": "Abre o caso",
+  "fiscal_filing.close": "Pecha",
+  "fiscal_filing.put_right.heading": "Corrixe a descrición",
   "fiscal_filing.put_right.intro":
     "A AEAT rexeitou a descrición da operación deste rexistro. Redáctaa de novo e envía un rexistro de corrección. A factura conserva o número e os importes.",
   "fiscal_filing.put_right.aeat": "Resposta da AEAT",
@@ -263,11 +263,11 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.description_too_long": "A descrición admite ata 500 caracteres.",
   "fiscal_filing.put_right.description_control":
     "A descrición contén un carácter invisible que a AEAT non admite. Pode proceder dun texto pegado.",
-  "fiscal_filing.put_right.send": "Enviar a corrección",
+  "fiscal_filing.put_right.send": "Envía a corrección",
   "fiscal_filing.put_right.sending": "Enviando…",
-  "fiscal_filing.put_right.stop": "Deter",
-  "fiscal_filing.put_right.sign_in": "Iniciar sesión como administrador para corrixilo",
-  "fiscal_filing.put_right.replace.heading": "Corrixir",
+  "fiscal_filing.put_right.stop": "Detén",
+  "fiscal_filing.put_right.sign_in": "Inicia sesión como administrador para corrixilo",
+  "fiscal_filing.put_right.replace.heading": "Corrixe",
   "fiscal_filing.put_right.replace.intro":
     "A AEAT rexeitou esta factura simplificada porque tiña unha data futura. Indica o día real da venda e Waitron emitirá un tícket rectificativo por substitución.",
   "fiscal_filing.put_right.replace.intro_full":
@@ -288,16 +288,16 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Enviarase á AEAT despois das facturas anteriores que Waitron teña retidas. A factura rexeitada non cambia.",
   "fiscal_filing.put_right.replace.day_differs":
     "A data do servidor, {server}, non coincide coa data do local segundo o reloxo deste dispositivo, {device}.",
-  "fiscal_filing.put_right.replace.send": "Enviar a substitución",
-  "fiscal_filing.put_right.replace.send_full": "Enviar a substitución",
+  "fiscal_filing.put_right.replace.send": "Envía a substitución",
+  "fiscal_filing.put_right.replace.send_full": "Envía a substitución",
   "fiscal_filing.put_right.replace.issued":
-    "Emitiuse a substitución. Para imprimir o orixinal, ábrea en «Busca unha conta» nunha caixa. As impresións posteriores son copias.",
+    "Emitiuse a substitución. Para imprimir o orixinal, ábrea en «Busca unha conta» nun punto de venda. As impresións posteriores son copias.",
   "fiscal_filing.put_right.replace.issued_emailed":
     "Emitiuse a substitución. Estase a enviar ao cliente por correo electrónico.",
   "fiscal_filing.put_right.replace.issued_emailed_full":
     "Emitiuse a substitución. Estase a enviar ao cliente por correo electrónico.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
-    "Emitiuse a substitución, pero non se enviou por correo electrónico. Podes imprimila ou enviala desde «Busca unha conta» nunha caixa.",
+    "Emitiuse a substitución, pero non se enviou por correo electrónico. Podes imprimila ou enviala desde «Busca unha conta» nun punto de venda.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron aínda non pode corrixir este caso. O caso segue aberto.",
   "fiscal_filing.put_right.none.full-invoice":
@@ -351,7 +351,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.correction_breakdown":
     "A suma das bases e do IVE de cada tipo non coincide co total do tícket rectificativo. Non se enviou nada.",
   "fiscal_filing.refused.taxpayer_domicile":
-    "Falta o domicilio social da empresa, obrigatorio nunha factura completa. Non se enviou nada. A factura emitiuse cun domicilio, polo que é un fallo de Waitron. O caso segue aberto.",
+    "Falta o domicilio fiscal da empresa, obrigatorio nunha factura completa. Non se enviou nada. A factura emitiuse cun domicilio, polo que é un fallo de Waitron. O caso segue aberto.",
   "fiscal_filing.cause.fiscal.registro_rechazado": "Rexeitado",
   "fiscal_filing.cause.fiscal.aceptado_con_errores": "Aceptado con erros",
   "fiscal_filing.cause.fiscal.anulacion_retenida": "Anulación apartada",
@@ -375,8 +375,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.issuer": "NIF do emisor",
   "fiscal_filing.detail.kind": "Que é",
   "fiscal_filing.kind.F1": "Unha factura completa cos datos do cliente.",
-  "fiscal_filing.kind.F2":
-    "Unha factura simplificada, é dicir, un tícket de caixa sen datos do cliente.",
+  "fiscal_filing.kind.F2": "Unha factura simplificada, é dicir, un tícket sen datos do cliente.",
   "fiscal_filing.kind.F3": "Unha factura completa que substitúe facturas simplificadas anteriores.",
   "fiscal_filing.kind.R5": "Un tícket rectificativo que corrixe un tícket anterior.",
   "fiscal_filing.kind.corrective":
@@ -384,7 +383,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.kind.anulacion": "Unha anulación dunha factura anterior.",
   "fiscal_filing.kind.other": "Un rexistro de facturación.",
   "fiscal_filing.detail.state": "Estado actual",
-  "fiscal_filing.record_state.pendiente": "Á espera de envío á AEAT.",
+  "fiscal_filing.record_state.pendiente": "Pendente de enviar á AEAT.",
   "fiscal_filing.record_state.enviando": "Estase a enviar á AEAT.",
   "fiscal_filing.record_state.aceptado": "A AEAT aceptouno.",
   "fiscal_filing.record_state.aceptado_con_errores": "A AEAT aceptouno e sinalou un erro.",
