@@ -1,6 +1,6 @@
 # A1974 · One alert per table: build plan
 
-**What staff get** ([backlog A1974](../../backlog/till.md#a1974-one-alert-per-table-in-its-own-zone-naming-its-bill);
+**What staff get** ([backlog A1974](../../backlog/till.md), its entry removed once finished;
 owner, 9 Dec: "don't show multiple alerts for the same table", "less is more"): each table appears once in
 the floor list with its most urgent job; lateness reads one word in one colour everywhere ("Late 12 min" in
 amber, "Forgotten 23 min" in red); a room's page shows only that room's jobs; "Check the table" offers

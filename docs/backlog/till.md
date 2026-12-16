@@ -637,16 +637,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 - **A470. Check screen-reader activation on the floor.**
   [Detail](till.md#a470--the-tills-floor-map-follow-ups)
 
-## A1974. One alert per table, in its own zone, naming its bill
-
-The owner, trying the till on an Android phone on 9 December 2026: "don't show multiple alerts for the
-same table" and "less is more". The floor list now gives each table one row (a due booking on a busy table keeps its own), with its other jobs as
-small grey icons; the Key names the Held and Not sent ones ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
-PR 3). What is left:
-
-- **A free table that needs moving is counted in "N tables free"**, though nobody can be seated at it
-  until it is settled. **Leave it here** has to stay within reach once the count leaves it out.
-
 ## A1975. Calmer phone till screens
 
 The owner, 9 December 2026, on an Android phone: "too much text, too many things going on. we need
