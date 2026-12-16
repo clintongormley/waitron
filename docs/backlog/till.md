@@ -758,6 +758,10 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 
 ## Decisions and deliberate limits
 
+- **Floor jobs (A1975, owner, 9 December 2026 at 21:50).** “No, keep how long ago.”
+  An age over an hour still reads “21 h 7 min ago”. Late, Forgotten and Check the table
+  read “21 h 7 min” (A1974).
+
 - **Moving a served portion (watcher, 15 December 2026).** If you serve portions of a dish at
   different times on one line, moving one from the partly served line uses the latest serving
   time for both. Waitron does not keep a separate time for each portion.
@@ -2285,7 +2289,7 @@ delivery. From there you can open delivery controls, pay the named next bill or 
 table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
 balance. **Pay the rest** opens **Whole bill** for that bill.
 Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
-Tables and Counter. On a handheld, the table shortcuts sit beside More in Find a bill.
+Tables and Counter.
 The Tables zone chooser opens selected Counter zones on tills and handhelds, and opens the
 device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
 **New order**. On a till that starts on Tables, **New sale** on Paid returns to that Counter's
@@ -2433,7 +2437,7 @@ Table Order’s action window holds the draft and draws the table and bill actio
 Table Order’s payment amounts and Pay entry share a file. Its naming and guest-count windows
 have their own file. The Sent list has its own file. Bill documents include the bill menu
 and Finish refusal. The top bar handles the table menu, bill switcher, selection count and
-next round. Bill switching and handheld table shortcuts share a file.
+next round. Bill switching and returning to a held bill share a file.
 The Reprint action sits with the kitchen notice. The set-menu display and first-read timer
 have moved out of the screen.
 The Menu pane has its own file. The kitchen note and round controls sit with the draft panels.

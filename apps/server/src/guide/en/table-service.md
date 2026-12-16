@@ -1370,7 +1370,7 @@ at least five minutes and no dish is late.
 
 If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
 In **All zones**, each counter card shows the orders that are ready, preparing or parked. A coloured
-dot in either place means an order is late. Look under **Jobs** (on a narrow screen showing the
+dot in either place means an order is late. The **Jobs** heading appears only below another section. Look in the jobs list (on a narrow screen showing the
 room maps, choose **List** first) for the order number and how long it has been preparing, **Late** in amber or **Forgotten** in red. Tap the job or the card to
 open that counter’s list, where a late order under **Preparing** says **Late** in amber or **Forgotten** in red, with its minutes.
 

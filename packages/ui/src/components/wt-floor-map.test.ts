@@ -63,12 +63,33 @@ it("marks a joined table once for unsent dishes alongside its allergy and servic
   );
   expect(el.shadowRoot!.querySelectorAll('[part="unsent"]')).toHaveLength(1);
   const mark = within(el, "unsent", "a")!;
+  expect(Number(getComputedStyle(mark).zIndex)).toBeLessThan(
+    Number(getComputedStyle(within(el, "allergy", "a")!).zIndex),
+  );
   expect(mark.querySelector("wt-icon")?.getAttribute("name")).toBe("floor-unsent");
   expect(mark.getBoundingClientRect().right).toBeGreaterThan(
     button(el, "a").getBoundingClientRect().right,
   );
   expect(button(el, "a").ariaLabel).toBe("A+B pending, Forgotten, Allergy");
   expect(button(el, "c").ariaLabel).toBe("C, Free");
+});
+
+it("keeps the pencil clear of a small round table's name", async () => {
+  const el = await map([
+    t("a", "D5", { shape: "round" }, { unsent: true }),
+    t("b", "B", { y: 56 }),
+  ]);
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  const box = button(el, "a").getBoundingClientRect();
+  expect(mark.left + mark.width / 2 - box.left - box.width / 2).toBeGreaterThanOrEqual(18.99);
+  const name = document.createRange();
+  name.selectNodeContents(within(el, "name", "a")!);
+  const text = name.getBoundingClientRect();
+  expect(text.width).toBeGreaterThan(0);
+  const radius = mark.width / 2;
+  expect(Math.hypot(mark.left + radius - text.right, text.top - mark.top - radius)).toBeGreaterThan(
+    radius,
+  );
 });
 
 it("centres the pencil on the top point of a diamond", async () => {

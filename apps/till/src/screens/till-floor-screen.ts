@@ -18,9 +18,10 @@ import {
 import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { floorListCard } from "./floor-list-cards.js";
 import type { FloorSeating } from "./floor-seating.js";
-import { floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
+import { floorMapPanel, floorTrayItem, overMapCorner } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import {
@@ -773,12 +774,13 @@ export class TillFloorScreen extends LitElement {
                 () => this.#requestFloorRefresh({ zones: true }),
                 shapes?.length
                   ? html`<wt-floor-map
-                      inert
-                      aria-hidden="true"
-                      .placeholders=${shapes}
-                      .fitKey=${knownZone!.id}
-                      .compact=${this.#compactFloor}
-                    ></wt-floor-map>`
+                        inert
+                        aria-hidden="true"
+                        .placeholders=${shapes}
+                        .fitKey=${knownZone!.id}
+                        .compact=${this.#compactFloor}
+                      ></wt-floor-map
+                      ><till-floor-key covered ${ref(overMapCorner)}></till-floor-key>`
                   : undefined,
               )
             : empty !== nothing

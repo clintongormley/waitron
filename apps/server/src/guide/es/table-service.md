@@ -1448,8 +1448,8 @@ indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva 
 
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
 selector de zonas. En **Todas las zonas**, cada tarjeta de mostrador indica los pedidos listos, en
-preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. En
-**Tareas** (en una pantalla estrecha que muestre los mapas de las salas, elige antes **Lista**) verás el número del pedido y cuánto tiempo lleva en preparación, **Retraso** en ámbar
+preparación y aparcados. Un punto de color en el selector o en la tarjeta indica un retraso. El título **Tareas** solo aparece debajo de otra sección. En la lista de tareas
+(en una pantalla estrecha que muestre los mapas de las salas, elige antes **Lista**) verás el número del pedido y cuánto tiempo lleva en preparación, **Retraso** en ámbar
 u **Olvidado** en rojo. Toca la tarea o la tarjeta para abrir la lista de ese mostrador.
 En **En preparación**, un pedido con retraso indica **Retraso** en ámbar u **Olvidado** en rojo, con sus minutos.
 

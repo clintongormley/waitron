@@ -106,7 +106,7 @@ it("keeps a fitted room's corner table clear of what the page draws there", asyn
   expect(inCorner(plain.el)).toEqual(["t3"]);
   const { el } = await map(full);
   expect(inCorner(el)).toEqual([]);
-  expect(boxOf(el, "t3").top).toBeCloseTo(44, 1);
+  expect(boxOf(el, "t3").top).toBeCloseTo(62, 1);
   expect(boxOf(el, "t15").bottom).toBeLessThan(400);
   expect(boxOf(el, "t0").left).toBeGreaterThan(0);
 });
@@ -255,8 +255,10 @@ it("draws the next room in a swipe where it will be once paged to", async () => 
 
 it("keeps the unsent pencil below the Key when the top right table gains an order", async () => {
   const { el } = await map(full);
+  const before = boxes(el);
   el.tables = full.map((table) => ({ ...table, unsent: table.id === "t3" }));
   await settled(el);
+  expect(boxes(el)).toEqual(before);
   const mark = button(el, "t3").querySelector('[part="unsent"]')!;
   expect(mark.getBoundingClientRect().top - el.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     43.99,

@@ -20,7 +20,7 @@ export const floorMapStyles = css`
     min-inline-size: 0;
   }
 
-  .map-card > till-floor-key {
+  :is(.map-card, .first-floor-read) > till-floor-key {
     position: absolute;
     z-index: 1;
     inset-block-start: 0;

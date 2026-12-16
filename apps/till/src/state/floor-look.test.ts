@@ -131,17 +131,31 @@ it("marks another person's unsent order once, even under a ready job", () => {
     placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
   });
   const draft = table({ today: placed, party: party({ unsentDrafts: [unsent] }) });
-  const [plain, ready, sent] = mapTables(
+  const [plain, ready, sent, clearing, waiting] = mapTables(
     [
       draft,
       { ...draft, id: "r", party: party({ id: "r", unsentDrafts: [unsent] }), readyToServe: 2 },
       table({ id: "s", today: placed, party: party({ id: "s" }) }),
+      {
+        ...draft,
+        id: "c",
+        party: party({ id: "c", unsentDrafts: [unsent] }),
+        condition: "needs_clearing",
+      },
+      {
+        ...draft,
+        id: "w",
+        party: party({ id: "w", unsentDrafts: [unsent] }),
+        signals: [wait("warm")],
+      },
     ],
     now,
   );
   expect(plain).toMatchObject({ unsent: true, cue: null, job: null, description: "Seated" });
   expect(ready).toMatchObject({ unsent: true, fill: "ready", cue: { icon: "floor-ready" } });
   expect(sent?.unsent).toBeFalsy();
+  expect(clearing).toMatchObject({ unsent: true, fill: "calm", cue: { text: "Clear" } });
+  expect(waiting).toMatchObject({ unsent: true, fill: "calm", cue: { text: "Food on its way" } });
   expect(floorMapCopy().unsent?.("A$&")).toBe("A$& unsent");
 });
 

@@ -103,7 +103,13 @@ export class FloorTableDialogs {
   ): void {
     const { host } = this.options;
     if (host.offlineAt !== undefined || !host.tables.some(({ id }) => id === table.id)) return;
-    if (job?.draft && !("floorAction" in job) && table.party && host.hasFloorDraft?.(table.party)) {
+    if (
+      host.handheld &&
+      job?.draft &&
+      !("floorAction" in job) &&
+      table.party &&
+      host.hasFloorDraft?.(table.party)
+    ) {
       this.options.emit("open-table", { tableId: table.id, seated: true, draft: true });
       return;
     }

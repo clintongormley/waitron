@@ -904,14 +904,17 @@ export class WtFloorMap extends LitElement {
     );
   }
 
+  #placements(): PlanPlacement[] {
+    return this.placeholders.length === 0
+      ? this.tables.map((table) => table.placement)
+      : this.placeholders.map((rect) => ({ ...rect, shape: "rect" as const, rotation: 0 }));
+  }
+
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("fitKey") && this.#enterFrom !== 0 && !this.#still())
       this.#swipePreview = -Math.sign(this.#enterFrom);
     if (changed.has("tables") || changed.has("compact") || changed.has("placeholders")) {
-      const placements =
-        this.placeholders.length === 0
-          ? this.tables.map((table) => table.placement)
-          : this.placeholders.map((rect) => ({ ...rect, shape: "rect" as const, rotation: 0 }));
+      const placements = this.#placements();
       const crop = cropToTables(placements, this.compact ? 0 : undefined);
       // With a corner, a table moved inside the same crop can change the fit.
       if (!this.#touched && (this.corner || !sameRect(crop, this.#tablesCrop)))
@@ -955,11 +958,7 @@ export class WtFloorMap extends LitElement {
     const room = { width: size.width - 2 * inset, height: size.height - 2 * inset };
     const scale = Math.max(0, Math.min(MAX_FIT_SCALE, fitScale(crop, room)));
     const centred = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
-    const placements = this.tables.map((table) => table.placement);
-    const radius = this.tables.some((table) => table.unsent)
-      ? parseFloat(styles.getPropertyValue("--wt-space-1")) * 3.25
-      : 0;
-    return this.#corner.clear(centred, size, crop, inset, placements, radius);
+    return this.#corner.clear(centred, size, crop, inset, this.#placements());
   }
 
   #fitView(): void {

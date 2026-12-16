@@ -1,7 +1,7 @@
 import type { FloorMapCopy, FloorMapTable } from "@waitron/ui";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { describeTable, mapLook } from "./floor-look.js";
+import { mapLook } from "./floor-look.js";
 import { canTakeOff, FLOOR_JOIN_SEPARATOR, onTodaysPlan } from "./floor-today.js";
 
 let mapCopy: { locale: string; copy: FloorMapCopy } = {
@@ -39,21 +39,15 @@ type Look = Pick<
 >;
 
 function lookOf(members: readonly TableState[], now: number): Look {
-  const { fill, outline, pulse, cue, job, description, kinds, top } = mapLook(members, now);
+  const { fill, outline, pulse, cue, job, description, kinds } = mapLook(members, now, "corner");
   const unsent = kinds.includes("not-sent");
   return {
     fill,
     outline,
     pulse,
-    cue: top === "not-sent" ? null : cue,
-    job: top === "not-sent" ? null : job,
-    description: unsent
-      ? describeTable(
-          kinds.filter((kind) => kind !== "not-sent"),
-          members,
-          now,
-        )
-      : description,
+    cue,
+    job,
+    description,
     ...(unsent ? { unsent: true } : {}),
     ...(members.some((member) => member.hasAllergy) ? { allergy: true } : {}),
     ...(canTakeOff(members) ? { canUseDragBin: true } : {}),

@@ -469,11 +469,7 @@ function outlineOf(kinds: readonly MapKind[]): FloorMapOutline | null {
 }
 
 /** "Seated" when a member has a party, then every kind's words; Free's only when it is alone. */
-export function describeTable(
-  kinds: readonly MapKind[],
-  members: readonly TableState[],
-  now: number,
-): string {
+function describe(kinds: readonly MapKind[], members: readonly TableState[], now: number): string {
   const said = kinds.length === 1 ? kinds : kinds.filter((kind) => kind !== "free");
   const words = said.map((kind) =>
     kind === "fire"
@@ -485,8 +481,13 @@ export function describeTable(
 }
 
 /** The map look of a table, or of a merge or linked party when its members are passed together. */
-export function mapLook(members: readonly TableState[], now: number): MapLook {
-  const kinds = settled(new Set(members.flatMap((member) => mapKinds(member, now))));
+export function mapLook(
+  members: readonly TableState[],
+  now: number,
+  unsentMark: "inline" | "corner" = "inline",
+): MapLook {
+  const states = settled(new Set(members.flatMap((member) => mapKinds(member, now))));
+  const kinds = unsentMark === "corner" ? states.filter((kind) => kind !== "not-sent") : states;
   const top = kinds[0];
   return {
     fill: fillOf(kinds, members),
@@ -495,8 +496,8 @@ export function mapLook(members: readonly TableState[], now: number): MapLook {
     cue: top === undefined ? null : kindCue(top, members, now),
     job: floorJob(top, members, now),
     top,
-    kinds,
-    description: describeTable(kinds, members, now),
+    kinds: states,
+    description: describe(kinds, members, now),
   };
 }
 

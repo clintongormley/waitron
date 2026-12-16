@@ -392,6 +392,12 @@ export const floorOverviewStyles = css`
       flex: 1 1 max(4 * var(--wt-tap-min), (100% - 2 * var(--wt-space-4)) / 3);
     }
   }
+  .overview-room wt-floor-map::part(unsent) {
+    width: 14px;
+    height: 14px;
+    border-width: 1px;
+    --wt-font-size-md: 8px;
+  }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {
     font-size: var(--wt-font-size-sm);

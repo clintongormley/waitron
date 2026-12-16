@@ -33,7 +33,7 @@ interface FloorMapPanel {
 }
 
 /** Makes the Key the `corner` of the map drawn just before it. */
-const overMapCorner = (key: Element | undefined): void => {
+export const overMapCorner = (key: Element | undefined): void => {
   const map = key?.previousElementSibling as WtFloorMap | undefined;
   if (map) map.corner = key as HTMLElement;
 };

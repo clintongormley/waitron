@@ -889,6 +889,14 @@ describe("All zones on a phone: a block's colours", () => {
     lineCount: 2,
     savedAt: ago(4),
   };
+  it("uses a small pencil on an All zones map", async () => {
+    const el = await mount({
+      tables: [seated({ today: roomy.today }, { unsentDrafts: [draft] }), ...cramped],
+    });
+    const mark = smallMap(el, "z1")!.shadowRoot!.querySelector('[part="unsent"]')!;
+    expect(mark.getBoundingClientRect().width).toBe(14);
+    expect(mark.querySelector("wt-icon")!.getBoundingClientRect().width).toBe(8);
+  });
   const moving = { today: { ...cramped[0]!.today!, needsMoving: true } };
   const filled: [area: string, state: Partial<TableState>, fill: string, text: string][] = [
     ["ready", ready(1), "success", "on-success"],

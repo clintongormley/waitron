@@ -209,8 +209,11 @@ export const floorMapStyles = css`
     pointer-events: none;
   }
   [part="unsent"] {
+    z-index: 1;
     left: auto;
-    right: 0;
+    --pencil-inset: min(0px, 50% - 19px);
+    top: var(--pencil-inset);
+    right: var(--pencil-inset);
     transform: translate(50%, -50%);
     width: calc(var(--wt-space-1) * 6.5);
     height: calc(var(--wt-space-1) * 6.5);
@@ -220,11 +223,11 @@ export const floorMapStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   [part="unsent"][data-turned] {
+    top: min(0px, 50% - 20px);
     right: 50%;
   }
   [part="unsent"][data-round] {
-    top: 14.645%;
-    right: 14.645%;
+    --pencil-inset: min(14.645%, 50% - 19px);
   }
   [data-swipe-preview] {
     position: absolute;
