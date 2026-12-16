@@ -24,6 +24,7 @@ type Panel = LitElement & {
   scope: string;
   billId: string;
   snapshot: { scope: string; billId: string; current: CurrentOrders } | null;
+  toggleSent?: (ids: string[]) => void;
   busy: boolean;
   hasDraft: boolean;
   now: number;
@@ -1869,13 +1870,20 @@ it("A803 portion grouping: a grouped row's information names every member by lin
   ]);
 });
 
-it("A803 portion grouping: a hold on a grouped row opens it, and its sheet names every member", async () => {
+it("A803 portion grouping: holding a group ticks every member once and tapping opens its sheet", async () => {
   const el = await mount(current([burger("burger-2", 2), burger("burger-1", 1)]), {
     lines: burgers,
   });
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
+  const ticks: string[][] = [];
+  el.toggleSent = (ids) => ticks.push(ids);
+  await el.updateComplete;
   await userEvent.click(find(el, "[data-sent-row=burger-1]"), { delay: 600 });
+  await new Promise(requestAnimationFrame);
+  expect(ticks).toEqual([["burger-1", "burger-2"]]);
+  expect(details).toEqual([]);
+  await click(el, "[data-sent-row=burger-1]");
   await el.updateComplete;
   expect(find(el, "[data-sent-row=burger-1]").getAttribute("aria-expanded")).toBe("true");
   expect(details).toEqual([
@@ -1884,7 +1892,7 @@ it("A803 portion grouping: a hold on a grouped row opens it, and its sheet names
   expect(serves).toEqual([]);
 });
 
-it("A803 portion grouping: a hold on a part-served row opens it, and its sheet names what is left and what was served", async () => {
+it("A803 portion grouping: holding a part-served row ticks what is left and tapping shows both parts", async () => {
   const el = await mount(
     current([
       burger("burger-3", 3),
@@ -1895,7 +1903,14 @@ it("A803 portion grouping: a hold on a part-served row opens it, and its sheet n
   );
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
+  const ticks: string[][] = [];
+  el.toggleSent = (ids) => ticks.push(ids);
+  await el.updateComplete;
   await userEvent.click(find(el, "[data-sent-row=burger-2]"), { delay: 600 });
+  await new Promise(requestAnimationFrame);
+  expect(ticks).toEqual([["burger-2", "burger-3"]]);
+  expect(details).toEqual([]);
+  await click(el, "[data-sent-row=burger-2]");
   await el.updateComplete;
   expect(find(el, "[data-sent-row=burger-2]").getAttribute("aria-expanded")).toBe("true");
   expect(details).toEqual([

@@ -24,6 +24,7 @@ import {
   sentPortionId,
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
+import type { Picks } from "../state/portion-selection.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { setMenuTag } from "./set-menu-presentation.js";
 import { delayUntil, nextFireWarningChange, reminderDueAt } from "../state/release-reminder.js";
@@ -108,9 +109,9 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) billLabels: ReadonlyMap<string, string> = new Map();
   /** The bill's pending discounts; one on a dish is drawn under its row. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
+  @property({ attribute: false }) sentPicks?: Picks;
+  @property({ attribute: false }) toggleSent?: (ids: string[]) => void;
   @property({ type: Boolean }) busy = false;
-  /** As `wt-step-sheet`'s. */
-  /** The dish whose Change… step is open, whose open row's More sheet stays open while busy. */
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ type: Boolean }) hasDraft = false;
   @property({ attribute: false }) now?: number;
@@ -207,7 +208,14 @@ export class TillSentOrders extends LitElement {
     this.renderRoot.addEventListener("focusout", this.#focusLeft);
     this.#gestures = new Gestures(this, {
       holdStart: ({ target }) => {
-        if (target === this.#pressed?.target) this.#suppressClick = true;
+        const press = this.#pressed;
+        if (!press || target !== press.target) return;
+        this.#suppressClick = true;
+        if (!this.busy && this.toggleSent && press.row.state !== "cancelled_charged") {
+          this.#pressed = undefined;
+          this.#releasePointer();
+          this.toggleSent(press.row.slices.map((slice) => slice.row.lineId));
+        }
       },
       holdDrag: ({ target, x, y }) => {
         const press = this.#headingPress;
@@ -687,6 +695,10 @@ export class TillSentOrders extends LitElement {
     if (event.detail !== 0 && this.#suppressClick) {
       event.preventDefault();
       this.#releasePointer();
+    } else if (this.sentPicks?.size) {
+      this.#releasePointer();
+      if (!this.busy && row.state !== "cancelled_charged")
+        this.toggleSent?.(row.slices.map((slice) => slice.row.lineId));
     } else this.#tapRow(row, portion);
   }
   #tapRow(row: SentRow, portion: boolean, held = false): void {
