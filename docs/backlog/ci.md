@@ -180,7 +180,10 @@ kept; the next sighting should save it. Not yet diagnosed. CI sighting, 14 Dec, 
 block: "shows the Floor transfer action for saved bill" timed out after 14.6 s clicking "Bills and cash"
 because the Zones `wt-row-actions` bottom sheet intercepted the press, after which the button was "not
 visible". The branch changes no zone or floor file, and the file passed 192 of 192 three times locally
-at that head.
+at that head. On 16 Dec the same picker intercepted “Cuentas y efectivo” in the narrow Spanish
+cash-out case with no drawer opening, `apps/till/src/screens/till-drawer-cash.test.ts:93`
+([#6170, till job 3](https://github.com/clintongormley/waitron/actions/runs/49760341302/job/153299147120),
+`70a0471981`). The button then stayed hidden until the click timed out after 14.6 seconds.
 
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
