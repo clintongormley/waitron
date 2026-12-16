@@ -190,6 +190,7 @@ export class TillDepartmentTransfers extends LitElement {
   @state() private allergy?: {
     view: Awaited<ReturnType<TillApi["previewTransferAllergy"]>>;
     key: string;
+    busy: boolean;
     answer: (patch: AllergyPatch | null) => void;
   };
 
@@ -402,7 +403,7 @@ export class TillDepartmentTransfers extends LitElement {
               view.snapshot?.answer === "none"
                 ? { ticks: [] }
                 : await new Promise<AllergyPatch | null>((answer) => {
-                    this.allergy = { view, key, answer };
+                    this.allergy = { view, key, answer, busy: false };
                   });
             if (!current() || !allergy) return;
             move = {
@@ -833,14 +834,20 @@ export class TillDepartmentTransfers extends LitElement {
       ${
         dialog
           ? html`<till-party-allergy-dialog
+              .busy=${dialog.busy}
               .view=${dialog.view}
               .scopeKey=${dialog.key}
               .draftParent=${this}
               @allergy-confirm=${(e: CustomEvent<AllergyConfirmDetail>) => {
                 e.stopPropagation();
-                if (e.detail.scopeKey === dialog.key) dialog.answer(e.detail.patch);
+                if (this.allergy !== dialog || dialog.busy || e.detail.scopeKey !== dialog.key)
+                  return;
+                this.allergy = { ...dialog, busy: true };
+                dialog.answer(e.detail.patch);
               }}
-              @allergy-cancel=${() => dialog.answer(null)}
+              @allergy-cancel=${() => {
+                if (!dialog.busy) dialog.answer(null);
+              }}
             ></till-party-allergy-dialog>`
           : nothing
       }

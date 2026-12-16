@@ -807,6 +807,12 @@ describe("department transfer till writes", () => {
       tableId,
     });
     expect(result.body).toMatchObject({ status: "accepted" });
+    const partyId = await inTx(v, (tx) => holderOf(tx, tableId));
+    expect(partyId).not.toBeNull();
+    expect((await state(f.tab)).tab!.partyId).toBe(partyId);
+    expect(await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, partyId!))).toMatchObject({
+      answer: "none",
+    });
     expect(
       await inTx(v, (tx) =>
         ticketItemsWithBill(tx).where(eq(workingOrderLines.workingOrderId, f.tab)),

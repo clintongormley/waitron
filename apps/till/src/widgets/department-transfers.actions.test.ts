@@ -460,12 +460,26 @@ it("acceptance sends a selected table in its chosen zone", async () => {
   ]);
   await change(el, "tableId", "table-one");
   click(el, "[data-save-transfer]");
-  const dialog = await vi.waitFor(() => {
-    const node = el.shadowRoot!.querySelector("till-party-allergy-dialog");
-    expect(node).not.toBeNull();
-    return node!;
-  });
+  const question = () =>
+    vi.waitFor(() => {
+      const node = el.shadowRoot!.querySelector("till-party-allergy-dialog");
+      expect(node).not.toBeNull();
+      return node!;
+    });
+  const first = await question();
+  await userEvent.click(first.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
+  await vi.waitFor(() => expect(first.isConnected).toBe(false));
   expect(writes).toEqual([]);
+  const send = el.api.acceptDepartmentTransfer.bind(el.api);
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  vi.spyOn(el.api, "acceptDepartmentTransfer").mockImplementation(async (...args) => {
+    const result = await send(...args);
+    await wait;
+    return result;
+  });
+  click(el, "[data-save-transfer]");
+  const dialog = await question();
   await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
   await vi.waitFor(() =>
     expect(writes).toEqual([
@@ -481,6 +495,12 @@ it("acceptance sends a selected table in its chosen zone", async () => {
       },
     ]),
   );
+  try {
+    expect(dialog.shadowRoot!.querySelector("[data-cancel]")!.hasAttribute("disabled")).toBe(true);
+  } finally {
+    release();
+  }
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
 });
 
 it("offers the zone's tables in number order after no table", async () => {

@@ -1296,8 +1296,7 @@ also open **Department transfers** and choose **View current tab** beside the in
 **Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
 choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
 If you choose a table, confirm any allergies when asked. The order becomes a bill there
-and keeps any payments. If the table
-already has a bill, the new bill stays separate.
+and keeps any payments. If the table already has a bill, the new bill stays separate.
 
 To refuse the transfer, choose **Decline transfer**, enter the **Reason for declining** and tap **Save**.
 
@@ -1662,8 +1661,7 @@ more than one. On a till that only takes payments, the saved details are read-on
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
 a contribution. For an equal share on a table, set the number of guests with − and +, then press
 **Start** for the next guest's share. At a venue that takes tips, on a device that can take a card,
-turn the screen to each guest first: they see their own share and can leave a tip on it. If the table
-already chose a tip on the whole bill, that guest's part is highlighted. They can tap the agreed
+turn the screen to each guest first: they see their own share and can leave a tip on it. If the table already chose a tip on the whole bill, that guest's part is highlighted. They can tap the agreed
 rate or choose a different rate. If the agreed tip was typed, **Other amount** opens with their
 total filled in. **No tip** goes on to Pay without a tip.
 Their Pay screen lists every guest and shows who has paid.
