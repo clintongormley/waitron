@@ -903,6 +903,7 @@ it.each([
         docked(sheet);
       });
       await expectNoA11yViolations(host);
+      menu.style.setProperty("--wt-duration-move", "9s");
       await userEvent.click(footer.querySelector<HTMLElement>("[data-view-toggle], .operator")!);
       expect(trigger.getAttribute("aria-expanded")).toBe("false");
       expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);

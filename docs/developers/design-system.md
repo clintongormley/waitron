@@ -1150,7 +1150,8 @@ a keypad, takes it first.
 A dialog (a `modal` step sheet, or a `rising` panel in a `wt-dialog`) closed by Escape slides or
 fades away too. Its `wt-dialog` stops being modal at once and stays drawn, inert, while its sheet goes. A page
 that takes such a window out of the page itself calls `slideAway()` on it first, as `leavingSheet`
-does.
+does. That page places focus itself: the slide leaves focus on the page body, or in a newer modal
+window open over this one.
 
 A sheet goes at once when:
 

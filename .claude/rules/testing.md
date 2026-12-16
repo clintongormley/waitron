@@ -126,6 +126,10 @@ are relative to this file.
   [Receipt](../../docs/developers/testing-guide.md#poll-real-io-without-advancing-a-frozen-date).
 - **For a dialog's `wt-close` effects, wait for that event or the screen's resulting close event.**
   Neither `vi.waitFor`'s second nor `open=false` proves it. Nothing guards it.
+- **A test that reads a menu, sheet or window while it slides away first sets
+  `--wt-duration-move` to `9s` on it; a test of what is left afterwards waits until it has gone.** At
+  the normal 150 ms a slow machine reads it already gone. Cost: after #5935, four menu tests and
+  one device sheet test raced the slide. Nothing guards it.
 - **Observe navigation with spies on `history.pushState`/`replaceState`, never `history.length`.**
   Guard: `scripts/no-history-length.test.ts`, weaker than its name: reads test files as text.
 - **A test waits for a browser grant, such as a Web Lock, by tracking the request until it is

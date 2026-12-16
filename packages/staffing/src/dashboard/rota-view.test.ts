@@ -1543,6 +1543,11 @@ describe("the Rota on a phone", () => {
     expect(Math.abs(box(foot).bottom - box(el).bottom)).toBeLessThanOrEqual(1);
   });
   it("a strip button shows its day; the week arrows step a week and keep the weekday", async () => {
+    // In none of the weeks shown: the Rota opens a week holding today on today.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-05T10:00:00Z") });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const el = await phone(undefined, { area: "station:kitchen" });
     await userEvent.click(strip(el)[3]!);
     await el.updateComplete;

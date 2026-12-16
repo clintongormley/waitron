@@ -642,6 +642,7 @@ it("a step, Options or Note pressed after an order goes in flight, before the ro
   await tapRow(el, 0);
   const plus = step(el, 0, 1);
   const buttons = [options(el, 0), note(el, 0)];
+  sheet(el, 0).style.setProperty("--wt-duration-move", "9s");
   el.groupCommandBusy = true;
   plus.click();
   for (const button of buttons) button.click();

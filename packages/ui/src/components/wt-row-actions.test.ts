@@ -994,7 +994,7 @@ test("a wide sheet docked to the bar scrolls growing rows without leaving the ba
 });
 
 test("the visible bar stays active and its sheet trigger closes on the second tap", async () => {
-  const { trigger, popup } = await menuSheet(
+  const { el, trigger, popup } = await menuSheet(
     "<button>Find a bill</button>",
     'style="position: fixed; bottom: 0; right: 0; --wt-menu-sheet-bottom-offset: 80px"',
   );
@@ -1010,6 +1010,7 @@ test("the visible bar stays active and its sheet trigger closes on the second ta
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   await userEvent.click(trigger);
   expect(popup.matches(":popover-open")).toBe(true);
+  el.style.setProperty("--wt-duration-move", "9s");
   await userEvent.click(map);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect([popup.inert, popup.hasAttribute("data-leaving")]).toEqual([true, true]);
