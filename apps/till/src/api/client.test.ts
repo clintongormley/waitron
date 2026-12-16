@@ -8087,16 +8087,22 @@ describe("TillApi: closing the cash drawer and stopping a reader payment", () =>
     const balance = { workingOrderId: "split", payments: [{ submissionId: "other" }, payment] };
     const fetchStub = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse({ outcome: "received", billId: "split" }))
-      .mockResolvedValueOnce(jsonResponse(balance));
+      .mockResolvedValueOnce(
+        jsonResponse({ outcome: "received", billId: "split", sourceId: "reopened" }),
+      )
+      .mockResolvedValueOnce(jsonResponse(balance))
+      .mockResolvedValueOnce(jsonResponse({ workingOrderId: "reopened" }));
     expect(await new TillApi("", fetchStub).checkBillReaderPayment("wo1", "sub/1")).toEqual({
       outcome: "received",
       payment,
       balance,
+      paidOn: "split",
+      sourceBalance: { workingOrderId: "reopened" },
     });
     expect(sent(fetchStub)).toEqual([
       ["/api/working-orders/wo1/payments/sub%2F1/check", "POST", undefined],
       ["/api/working-orders/split/payments", "GET", undefined],
+      ["/api/working-orders/reopened/payments", "GET", undefined],
     ]);
   });
 

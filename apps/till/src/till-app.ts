@@ -8188,13 +8188,14 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     const api = this.api;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    // The hold ends when the send settles, not after the reads that follow its answer, which have no
-    // time limit. The `finally` calls this too, in case `settle` throws; only the first call
-    // releases.
+    // Refreshes can wait indefinitely, so release the hold before starting them.
     const release = () => {
       if (!isLatestSend(this.#paymentSends, key, turn) || !this.#paymentsOut.delete(key)) return;
       void this.#payResults.afterPaymentOut(open.id, key);
     };
+    const readerItems =
+      submission.request.items !== undefined && submission.request.entry === "reader";
+    let checking = readerItems && submission.unconfirmed === true;
     let noAnswer = false;
     const settle = (error?: unknown, pending = false) => {
       if (!isLatestSend(this.#paymentSends, key, turn)) return;
@@ -8203,6 +8204,7 @@ export class TillApp extends LitElement {
         pending && submission.pendingRefusal !== undefined
           ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
           : unansweredAfter(submission, error, noAnswer);
+      if (error !== undefined && checking) unanswered = { ...submission, unconfirmed: true };
       if (error !== undefined && submission.pendingRefusal?.code === "sale.charged_not_recorded")
         unanswered = { ...submission, unconfirmed: true };
       const code = (error as { code?: unknown } | undefined)?.code;
@@ -8235,22 +8237,29 @@ export class TillApp extends LitElement {
     };
     const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
-      asked.card?.entry === "reader" && this.#canStopReaderPayment()
+      !checking && asked.card?.entry === "reader" && this.#canStopReaderPayment()
         ? { submissionId: submission.request.submissionId, signal: limit.signal, status: "ready" }
         : undefined;
-    this.#paymentsOut.set(key, { dialogId: open.id, shown: submission.shown, readerStop });
+    const out = { dialogId: open.id, shown: submission.shown, readerStop };
+    this.#paymentsOut.set(key, out);
     await this.#box.holdingReload(async () => {
       try {
         const result = await this.#withReaderPayment(asked.card?.entry === "reader", () =>
           this.#box.resend(
             (signal) =>
-              takePayment(api, open.billId, submission.shown.asked.choice, submission.request, {
+              takePayment(api, key, submission.shown.asked.choice, submission.request, {
                 signal,
+                checking,
               }),
             limit.signal,
             () => session === this.#operatorSession,
             () => {
               noAnswer = true;
+              if (readerItems && !checking) {
+                checking = true;
+                out.readerStop = undefined;
+                this.requestUpdate();
+              }
             },
           ),
         );

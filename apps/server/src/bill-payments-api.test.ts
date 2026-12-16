@@ -111,7 +111,7 @@ import { resolveOtherCardMachine } from "./outside-card.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { BASIC_ACTIONS, revokedDeviceSessionCookie } from "./testing/session-device.js";
 import "./errors.js";
-import { openPartyTab, serveLine } from "./testing/serve-line.js";
+import { fireAll, openPartyTab, serveLine } from "./testing/serve-line.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
 import { todayLine } from "./testing/adjustment-venue.js";
 import {
@@ -6887,6 +6887,47 @@ describe("A1515 pay for items over HTTP", () => {
     expect(await lineTotals(billId)).toEqual(["24.00", "35.00"]);
     expect(await lineTotals(newBill)).toEqual(["12.00"]);
     expect(await paymentRows(billId)).toEqual([]);
+  });
+
+  it("checks a reader payment from the original bill without moving the dishes again", async () => {
+    const { billId, partyId } = await threeSaladsAndPaella();
+    await inTx(async (tx) => {
+      await fireAll(tx, venue.cfg, billId);
+      await serveLine(tx, venue.cfg, billId, 1);
+      await serveLine(tx, venue.cfg, billId, 2);
+    });
+    await printOrderForTest(
+      { db: suite.db, backend, clock, admission: testTradingAdmission() },
+      { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
+      billId,
+      venue.staffId,
+    );
+    const [salad] = await lineIdsOf(billId, [1]);
+    const submissionId = randomUUID();
+    const paid = await request("POST", `/api/working-orders/${billId}/item-payments`, {
+      submissionId,
+      picks: [{ lineId: salad, quantity: "1" }],
+      partyId,
+      expectedPartyRevision: await partyRevisionOf(billId),
+      expectedEdits: [await inTx((tx) => readBillEditState(tx, billId))],
+      method: "card",
+      entry: "reader",
+      applied: "12.00",
+      tip: "0.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const sourceId = (paid.json.sourceBalance as { workingOrderId: string }).workingOrderId;
+    expect(sourceId).not.toBe(billId);
+    const checked = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${submissionId}/check`,
+    );
+    expect(checked.json).toEqual({
+      outcome: "received",
+      billId: paid.json.billId,
+      sourceId,
+    });
+    expect(await lineTotals(sourceId)).toEqual(["24.00", "35.00"]);
   });
 
   it("refuses a tip on a cash payment for items, moving no dish, though card takes it", async () => {

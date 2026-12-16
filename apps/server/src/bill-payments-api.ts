@@ -692,16 +692,20 @@ export function mountBillPaymentsApi(
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const submissionId = submissionIdOf({ submissionId: c.req.param("submissionId") });
-      const { payment } = await withTransaction(deps.db, async (tx) => {
+      const { payment, sourceId } = await withTransaction(deps.db, async (tx) => {
         const direct = await findSubmission(tx, id, submissionId);
-        if (direct.payment !== undefined) return direct;
+        if (direct.payment !== undefined) return { payment: direct.payment, sourceId: undefined };
         const earlier = await earlierItemsBill(tx, id, submissionId);
-        return earlier ? findSubmission(tx, earlier.billId, submissionId) : direct;
+        return {
+          payment: earlier && (await findSubmission(tx, earlier.billId, submissionId)).payment,
+          sourceId: earlier?.sourceId,
+        };
       });
       if (!payment || payment.method !== "card") return c.json({ outcome: "unknown" });
       const billId = payment.workingOrderId;
       if (billId !== id) await gateZones(deps, session, [{ orderId: billId }]);
-      if (payment.state !== "pending") return c.json({ outcome: payment.state, billId });
+      if (sourceId && sourceId !== id) await gateZones(deps, session, [{ orderId: sourceId }]);
+      if (payment.state !== "pending") return c.json({ outcome: payment.state, billId, sourceId });
       const row = await withTransaction(deps.db, (tx) => findPaymentByBillPayment(tx, payment.id));
       if (!row) return c.json({ outcome: "unknown" });
       deps.admission.require();
@@ -730,7 +734,11 @@ export function mountBillPaymentsApi(
           ),
         log,
       );
-      return c.json({ outcome: result.settled === "left" ? "unknown" : result.settled, billId });
+      return c.json({
+        outcome: result.settled === "left" ? "unknown" : result.settled,
+        billId,
+        sourceId,
+      });
     }),
   );
 

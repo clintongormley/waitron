@@ -2105,9 +2105,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(windowCredited(el)).toBe(creditedNotice("Bill 2"));
   });
 
-  it.each(["cash", "card"] as const)("Check again replays %s Items", async (method) => {
+  it.each(["cash", "card"] as const)("Check again recovers %s Items", async (method) => {
     let party = 3;
     const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const checkBillReaderPayment = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountApp({
       ...(method === "card" ? withReader("sumup_cloud") : {}),
       getTablesState: vi.fn(async () => [heldTable({ revision: party })]),
@@ -2115,6 +2116,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         .fn()
         .mockResolvedValue(itemsPreview(method === "card" ? { change: null } : {})),
       payForItems,
+      checkBillReaderPayment,
+      getFiledTicket: vi.fn(),
     });
     await chooseItems(el, [4, 5]);
     party = 4;
@@ -2132,22 +2135,34 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       (el as unknown as { orderParty: { revision: number } | null }).orderParty?.revision,
     ).toBe(4);
     const first = payForItems.mock.calls.length;
-    payForItems.mockResolvedValueOnce(
-      paidOnWo9(
-        method === "cash"
-          ? {}
-          : {
-              method: "card",
-              entry: "reader",
-              tendered: null,
-              change: null,
-            },
-      ),
-    );
+    if (method === "cash") payForItems.mockResolvedValueOnce(paidOnWo9());
+    else {
+      expect(first).toBe(1);
+      const paid = paidOnWo9({ method: "card", entry: "reader", tendered: null, change: null });
+      const { invoice, ...payment } = paid.payment;
+      checkBillReaderPayment.mockResolvedValueOnce({
+        ...payment,
+        paidOn: paid.billId,
+        sourceBalance: paid.sourceBalance,
+      });
+      vi.mocked(api.getFiledTicket).mockResolvedValueOnce(invoice!);
+    }
     expect(text(inDialog(el, "[data-pay-confirm]"))).toContain("Check again");
     await press(el, "[data-pay-confirm]");
 
-    await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
+    if (method === "cash") {
+      await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
+      expect(checkBillReaderPayment).not.toHaveBeenCalled();
+    } else {
+      await expect.poll(() => vi.mocked(api.getFiledTicket).mock.calls.length).toBe(1);
+      expect(api.getFiledTicket).toHaveBeenCalledWith("wo-9");
+      expect(payForItems).toHaveBeenCalledOnce();
+      expect(checkBillReaderPayment).toHaveBeenCalledWith(
+        "wo-4",
+        itemsSent()[0]!.submissionId,
+        expect.anything(),
+      );
+    }
     const bodies = itemsSent();
     expect(bodies[0]).toMatchObject({ expectedPartyRevision: 3, partyId: "v1" });
     for (const body of bodies) expect(body).toEqual(bodies[0]);
