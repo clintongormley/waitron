@@ -1183,8 +1183,11 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
   await expect
     .poll(() => {
       const question = successorTick(el).closest(".old-box-question")!.getBoundingClientRect();
-      const row = q(el, "wt-form-actions")!.getBoundingClientRect();
-      return question.top >= 0 && question.bottom <= row.top;
+      const row = q(el, "wt-form-actions")!;
+      // The line and space the held row draws above its refusal, over what scrolls under it.
+      const band = getComputedStyle(row.shadowRoot!.querySelector(".bar")!, "::before").height;
+      const covered = row.getBoundingClientRect().top - parseFloat(band);
+      return question.top >= 0 && question.bottom <= covered;
     })
     .toBe(true);
 });

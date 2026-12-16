@@ -122,10 +122,8 @@ export class SetupRestoreCheck extends LitElement {
       }
       .cannot-foot {
         --wt-form-actions-in-place: true;
+        --wt-form-message-margin: 0 0 var(--wt-space-3);
         margin-block-start: var(--wt-space-5);
-      }
-      .cannot-foot .red-line {
-        margin-block: 0 var(--wt-space-3);
       }
     `,
   ];

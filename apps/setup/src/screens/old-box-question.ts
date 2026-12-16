@@ -1,9 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
-import { tickGroup } from "@waitron/ui";
+import { formMessageStyles, tickGroup } from "@waitron/ui";
 import { format, localTime, t } from "../i18n/t.js";
-import { redLine, redLineStyles } from "./red-line.js";
+import { redLine } from "./red-line.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
 export function oldBoxProblem(): string {
@@ -16,7 +16,7 @@ export function oldBoxProblem(): string {
  * a control, so it shows no ring however focus reached it.
  */
 export const oldBoxStyles = css`
-  ${redLineStyles}
+  ${formMessageStyles}
   .confirm-heading {
     margin: var(--wt-space-5) 0 var(--wt-space-2);
     font-size: var(--wt-font-size-lg);
@@ -28,12 +28,10 @@ export const oldBoxStyles = css`
     margin-block-start: var(--wt-space-6);
   }
   .old-box-question {
+    --wt-form-message-margin: 0 0 var(--wt-space-2);
     margin-block-end: var(--wt-space-5);
     scroll-margin-block-start: var(--wt-space-2);
     scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
-  }
-  .old-box-question p {
-    margin: 0 0 var(--wt-space-2);
   }
 `;
 
@@ -114,10 +112,13 @@ export function oldBoxQuestion(opts: {
   </div>`;
 }
 
-/** Keeps what scrolls into view in `block` clear of the screen's button row, held at its foot. */
+/**
+ * Keeps what scrolls into view in `block` clear of the screen's button row, held at its foot, and
+ * of the 9 px a held row draws above itself when it shows a refusal.
+ */
 function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
   const row = root.querySelector("wt-form-actions")?.getBoundingClientRect().height ?? 0;
-  block.style.setProperty("--tick-list-footer-height", `${row}px`);
+  block.style.setProperty("--tick-list-footer-height", `calc(${row}px + var(--wt-space-2))`);
 }
 
 /**
