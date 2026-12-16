@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TillWaiterFloat } from "./till-waiter-float.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../till-app.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
@@ -375,7 +375,7 @@ it("locks the amount while a withdrawal is sent and resends the same submission 
   expect(el.shadowRoot!.querySelector("till-numeric-pad")!.disabled).toBe(true);
   refuse(new Error("offline"));
   await expect
-    .element(page.getByText("Could not read or save your float.", { exact: true }))
+    .element(page.getByText("Request unsuccessful, please try again.", { exact: true }))
     .toBeVisible();
   expect(tiles().some((tile) => tile.disabled)).toBe(false);
 
@@ -390,6 +390,22 @@ it("locks the amount while a withdrawal is sent and resends the same submission 
     sent[0],
   ]);
 });
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "says only that the request failed when the cause is unknown, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mountFloat(
+      floatApi({ withdrawWaiterFloat: vi.fn().mockRejectedValue(new Error("offline")) }),
+      "withdraw",
+    );
+    await userEvent.click(el.shadowRoot!.querySelector("wt-choice-tile")!);
+    await userEvent.click(el.shadowRoot!.querySelector("[data-float-save]")!);
+    await expect
+      .element(page.getByText(t("first_read.failed", locale), { exact: true }))
+      .toBeVisible();
+  },
+);
 
 it("says the drawer is opening while the count starts, and offers Retry when it fails", async () => {
   setLocale("en-GB");

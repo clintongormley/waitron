@@ -252,7 +252,7 @@ describe("till-lock-screen", () => {
       }
       if (outcome !== "immediately") {
         await vi.waitFor(() =>
-          expect(query(el, ".pin-refusal")?.textContent).toContain(t("login.error")),
+          expect(query(el, ".form-message")?.textContent).toContain(t("login.error")),
         );
         expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("manager_pin.saved"));
         if (outcome === "after Forgot PIN") {
@@ -306,12 +306,54 @@ describe("till-lock-screen", () => {
       await userEvent.keyboard("1357");
       await page.getByRole("button", { name: t(action), exact: true }).click();
     }
-    expect(query(el, ".form-message [aria-hidden=true]")?.textContent).toBe("30 s");
+    expect(query(el, ".form-message span[aria-hidden=true]")?.textContent).toBe("30 s");
     expect(query(el, ".pad-wrap[inert]")).not.toBeNull();
     expect(query(el, ".form-message")?.textContent).toContain(
       codeMessage("account_action.rate_limited"),
     );
   });
+
+  it.each([
+    ["the code step", "check", ".recovery-link"],
+    ["the new PIN's second step", "complete", ".actions"],
+  ] as const)(
+    "keeps PIN recovery's refusal on %s 16 px under the keys and 12 px over what follows",
+    async (_, failing, next) => {
+      const api = Object.assign(stubApi(), {
+        recoverPin: vi.fn((step: string) =>
+          step === failing
+            ? Promise.reject({ code: "server.internal" })
+            : Promise.resolve(undefined),
+        ),
+      });
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+        api,
+        deviceId: "till",
+      });
+      await flush(el);
+      click(el, '[data-person="p1"]');
+      await el.updateComplete;
+      click(el, ".recovery-link");
+      await flush(el);
+      await userEvent.keyboard("024680");
+      if (failing === "complete")
+        for (const action of ["visit.next", "visit.save"] as const) {
+          await userEvent.keyboard("1357");
+          await page.getByRole("button", { name: t(action), exact: true }).click();
+        }
+      await flush(el);
+      const line = query(el, '.form-message[role="alert"]')!;
+      expect(line.textContent).toContain(codeMessage("server.internal"));
+      const box = line.getBoundingClientRect();
+      expect(line.previousElementSibling!.className).toBe("pad-wrap");
+      expect(box.top - line.previousElementSibling!.getBoundingClientRect().bottom).toBeCloseTo(
+        16,
+        0,
+      );
+      expect(line.nextElementSibling!.matches(next)).toBe(true);
+      expect(line.nextElementSibling!.getBoundingClientRect().top - box.bottom).toBeCloseTo(12, 0);
+    },
+  );
 
   it.each([false, true])("recovers a PIN from the selected person (visit: %s)", async (visit) => {
     const locale = currentLocale();

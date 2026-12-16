@@ -78,9 +78,9 @@ export class TillProfileDialog extends LitElement {
     const notice = this.notice;
     if (notice === null) return "";
     if (typeof notice === "string") return t(ORDER_NOTICES[notice]);
-    if (ABOUT_CHOICE.has(notice.code)) return "";
-    return notice.code === "device.payment_in_progress"
-      ? t("profile.payment_recovery")
+    if (notice.code === "device.payment_in_progress") return t("profile.payment_recovery");
+    return ABOUT_CHOICE.has(notice.code) || !this.#feedback.shows("choice")
+      ? ""
       : codeMessage(notice.code);
   }
 
@@ -103,7 +103,6 @@ export class TillProfileDialog extends LitElement {
       .heading=${t("profile.title")}
       form-width
       .dismissible=${!this.busy}
-      footer-message-as-line
       @wt-close=${() => this.#emit("close")}
     >
       <div class="fields">

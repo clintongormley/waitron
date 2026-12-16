@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatPercent, type PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
@@ -521,7 +522,7 @@ describe("answering the sheet", () => {
     expect(refusals[0]!.closest("[data-discount-check]")!.getAttribute("data-discount-check")).toBe(
       "d-50",
     );
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     expect(sentences(el)[1]).toBe("The €10.00 off the bill is more than its dishes cost (€6.00).");
   });
 

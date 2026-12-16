@@ -8,6 +8,7 @@ import type { OtherDraft, TakeOverDraftDetail } from "../screens/till-table-orde
 import type { ReadBills } from "../till-app-helpers.js";
 import { localBill, type LocalBill, type ReleasedBill } from "./bar-tables.js";
 import { NO_LONGER_APPLIES } from "./bill-discounts-controller.js";
+import { billEditChanged } from "./bill-edit-changed.js";
 import type { CounterError } from "./counter-error.js";
 import { fromDraftLine } from "./draft-lines.js";
 import {
@@ -640,14 +641,7 @@ export class TillTableDraft {
         return;
       }
       const current = sync.expectedEdit;
-      if (
-        expected === null ||
-        current === null ||
-        expected.billId !== current.billId ||
-        expected.editorVersion !== current.editorVersion ||
-        expected.draftId !== current.draftId ||
-        expected.draftRevision !== current.draftRevision
-      ) {
+      if (expected === null || current === null || billEditChanged(expected, current)) {
         this.#onDraftRefused(sync, { refused: "draft.out_of_date" });
         return;
       }

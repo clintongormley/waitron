@@ -37,3 +37,5 @@ Run the new cases first and expect the stale notice to fail them. After the fix 
 ## Lane P review, 14 December 2026
 
 At 12:39 the watcher asked for both corrections from Lane P. The dialog checks the balance itself and suppresses the status line. It uses [Refusal line](../../../DESIGN.md#refusal-line) (13 December, A2037, frame `t-r4-pay-window-refused-line-1024`) through `bill-pay-form.ts`’s `wt-form-actions` and `wt-dialog`’s `footer-message-as-line`. The next edit dismisses it. In `bill-payments-list.ts` a decline or failure shows `bill_pay.amount` and the attempted total including the tip. Test the alert and dismissal through the live update and both totals with a tipped card in the dialog.
+
+_14 December 2026 (A2037 part 1): `footer-message-as-line` is gone; `wt-dialog`'s footer always draws its message as the red line._

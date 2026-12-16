@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { html } from "lit";
 import { formatMoney } from "@waitron/shared";
 import type { WtTopBar } from "@waitron/ui";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -284,6 +285,25 @@ describe("the receipt screen's paper", () => {
     const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
     expect([line.left, line.right]).toEqual([paper.left, paper.right]);
     expect(line.bottom).toBeLessThan(paper.top);
+  });
+
+  it("draws a failed end line 16 px below what the full invoice became and 12 px above Print", async () => {
+    const { el } = await mountFound({
+      result: { ...result, invoiceType: "F1" },
+      fullInvoiceLine: "Full invoice F/1 for Example Guest has been issued.",
+      fullInvoiceLineParts: {
+        numbers: [],
+        failure: "Full invoice F/1 could not be sent.",
+        controls: html`<div class="end-line-controls">
+          <wt-button variant="secondary" data-end-line-print>Print F/1</wt-button>
+        </div>`,
+      },
+    });
+    const box = (selector: string) =>
+      el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    const line = box(".full-invoice-failed > .form-message");
+    expect(line.top - box("[data-full-invoice-facts]").bottom).toBe(16);
+    expect(box("[data-end-line-print]").top - line.bottom).toBe(12);
   });
 });
 

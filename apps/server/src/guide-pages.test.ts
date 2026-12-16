@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   BOX_FORM_STYLE,
   boxPageAnswer,
+  formLine,
   GUIDE_PAGE_TOKENS,
   GUIDE_THEME_KEY,
   mountGuidePages,
@@ -15,6 +16,8 @@ import {
   renderLogoBoxPage,
 } from "./guide-pages.js";
 import { fixedFontValue } from "./html-page-tokens.js";
+import { dangerIconMarkup } from "@waitron/ui-core/danger-icon-paths";
+import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import { downloadForm, renderRestrictedPage } from "./restricted-page.js";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
 import { renderWaitingPage } from "./waiting-page.js";
@@ -423,6 +426,13 @@ it("standalone guide pages keep fixed type with a larger browser default", async
 });
 
 describe("the box pages' form style", () => {
+  it("draws a form's red line with the apps' class, sign and rules", () => {
+    expect(formLine("Words & more.", "m")).toBe(
+      `<p id="m" class="form-message" role="alert">${dangerIconMarkup("warning")}<span>Words &amp; more.</span></p>`,
+    );
+    expect(BOX_FORM_STYLE).toContain(FORM_MESSAGE_STYLE);
+  });
+
   const SYSTEM_COLOURS =
     /\b(?:Canvas|CanvasText|Highlight|HighlightText|GrayText|ButtonText|ButtonFace|LinkText)\b/;
   const outsideForcedColours = BOX_FORM_STYLE.replace(
@@ -696,6 +706,60 @@ describe("the box pages' form style", () => {
     }
   });
 
+  it("a box form's red line ends at the person's next change, and its field's error stays", async () => {
+    const form = `<form class="box-form" method="post" action="/x">
+<p><input type="password" id="f-password" name="password" aria-describedby="f-password-error"></p>
+<p id="f-password-error">Enter your password.</p>
+<p><label><input type="radio" id="f-keep" name="choice" value="keep"> Keep</label></p>
+${formLine("Request unsuccessful, please try again.")}
+<p><button type="submit">Go</button></p>
+</form>`;
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      for (const html of [
+        renderBoxPage("en", "Form", form, BOX_FORM_STYLE),
+        renderWaitingPage("the other box", "en-GB", form),
+      ])
+        for (const change of [
+          () => page.locator("#f-password").pressSequentially("a"),
+          () => page.locator("#f-keep").check(),
+        ]) {
+          await page.setContent(html);
+          expect(await page.locator("[role=alert]").count()).toBe(1);
+          await change();
+          expect(await page.locator("[role=alert]").count()).toBe(0);
+          expect(await page.locator("#f-password-error").count()).toBe(1);
+        }
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it("a box form's red line sits 12 px above its button, its row of buttons, or the form that follows it", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      for (const buttons of [
+        `<p><button type="submit">Go</button></p>`,
+        `<p class="recovery-actions"><button class="secondary">Stop</button>
+<button class="danger">Move</button></p>`,
+        `<form class="box-form"><button type="submit">Try again</button></form>`,
+      ]) {
+        const line = formLine("Request unsuccessful, please try again.", "line");
+        const form = buttons.startsWith("<form")
+          ? `${line}\n${buttons}`
+          : `<form class="box-form">${line}\n${buttons}</form>`;
+        await page.setContent(renderBoxPage("en", "Form", form, BOX_FORM_STYLE));
+        const drawn = (await page.locator("#line").boundingBox())!;
+        for (const button of await page.locator(".box-form button").all())
+          expect((await button.boundingBox())!.y - (drawn.y + drawn.height), buttons).toBe(12);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("paints a form's fields, errors and action from the tokens, light and dark", async () => {
     const form = `<form class="box-form" method="post" action="/x">
 <p><label for="f-email">Email <span class="required">*</span></label></p>
@@ -704,7 +768,7 @@ describe("the box pages' form style", () => {
 <p><label for="f-password">Password <span class="required">*</span></label></p>
 <p><input type="password" id="f-password" name="password"></p>
 <p><label><input type="checkbox" id="f-tick" name="tick"> I agree <span class="required">*</span></label></p>
-<p id="f-message" role="alert">Correct the highlighted fields to continue.</p>
+${formLine("Correct the highlighted fields to continue.", "f-message")}
 <p><button type="submit">Go</button><button type="button" disabled>Off</button></p>
 <p><button class="secondary" type="button">Stop</button></p>
 </form>`;
@@ -763,6 +827,30 @@ describe("the box pages' form style", () => {
         expect(await style("#f-email", "box-shadow"), scheme).toContain(colours.danger);
         expect(await style("#f-email-error", "color"), scheme).toBe(colours.danger);
         expect(await style("#f-message", "color"), scheme).toBe(colours.danger);
+        expect(await style("#f-message", "font-size"), scheme).toBe("16px");
+        expect(await style("#f-message", "font-weight"), scheme).toBe(
+          GUIDE_PAGE_TOKENS["--wt-font-weight-bold"],
+        );
+        expect(await style("#f-message", "line-height"), scheme).toBe("22px");
+        expect(await style("#f-message", "column-gap"), scheme).toBe("8px");
+        expect(await style("#f-message > svg", "width"), scheme).toBe("20px");
+        expect(await style("#f-message > svg", "color"), scheme).toBe(colours.danger);
+        expect(await page.locator("#f-message > svg").getAttribute("aria-hidden")).toBe("true");
+        expect(await page.locator("#f-message > span").textContent()).toBe(
+          "Correct the highlighted fields to continue.",
+        );
+        const box = async (selector: string) => {
+          const found = await page.locator(selector).boundingBox();
+          if (found === null) throw new Error(`${selector} is not drawn`);
+          return found;
+        };
+        const line = await box("#f-message");
+        const tick = await box("p:has(> label > #f-tick)");
+        const go = await box('button[type="submit"]');
+        expect(line.y - (tick.y + tick.height), scheme).toBe(16);
+        expect(go.y - (line.y + line.height), scheme).toBe(12);
+        expect(await style("#f-email-error", "font-size"), scheme).toBe("12px");
+        expect(await style("#f-email-error", "font-weight"), scheme).toBe("400");
         expect(await style('label[for="f-email"] .required', "color"), scheme).toBe(colours.danger);
         expect(await style("#f-tick", "accent-color"), scheme).toBe(colours.primary);
         expect(await style('button[type="submit"]', "background-color"), scheme).toBe(

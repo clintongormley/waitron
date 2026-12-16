@@ -39,6 +39,10 @@ export const finishOverpaidStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  [data-finish-retry] {
+    scroll-margin-block: var(--wt-space-2);
+  }
+
   .finish-overpaid-block .bill-money-actions {
     display: flex;
     gap: var(--wt-space-2);
@@ -172,7 +176,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     @wt-step-sheet-dismiss=${view.close}
   >
     <h2 class="sheet-title" slot="heading">${title}</h2>
-    <div class="finish-overpaid-bills" data-refusal-steps>
+    <div class="finish-overpaid-bills">
       ${view.paid.map(
         ({ label, total }) =>
           html`<wt-menu-row
@@ -185,7 +189,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
         (block) =>
           html`<wt-card
             >${overpaidSettlementBlock(
-              // The box over the foot says it, or did until the person closed it.
+              // The red line above the foot's buttons already says it.
               block.status === view.error ? { ...block, status: "" } : block,
               block === waiting ? retry : nothing,
             )}</wt-card

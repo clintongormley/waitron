@@ -118,13 +118,11 @@ export class WtBoxTimeDialog extends LitElement {
       ? nothing
       : this.#button("close", "box_time.close", "close", { cancel: true });
     if (view.kind === "refused") {
-      // The refusal floats above the footer. The empty body leaves it room.
-      return html`<div data-refusal-steps></div>
-        <wt-form-actions ?stacked=${this.#phone.matches} .error=${view.text}>
-          ${close}
-          ${view.checkAgain ? this.#button("check-again", "box_time.check_again", "check-again") : nothing}
-          ${view.admin ? this.#button("admin", "box_time.admin", "admin") : nothing}
-        </wt-form-actions>`;
+      return html`<wt-form-actions ?stacked=${this.#phone.matches} .error=${view.text}>
+        ${close}
+        ${view.checkAgain ? this.#button("check-again", "box_time.check_again", "check-again") : nothing}
+        ${view.admin ? this.#button("admin", "box_time.admin", "admin") : nothing}
+      </wt-form-actions>`;
     }
     if (view.kind !== "ask") {
       return html`<div class="words" data-box-time-words>

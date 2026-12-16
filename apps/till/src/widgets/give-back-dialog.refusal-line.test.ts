@@ -16,8 +16,8 @@ import {
   refundsOn,
 } from "./give-back-dialog.test-helpers.js";
 import { composedContains } from "@waitron/ui/src/tabbable.js";
-import { shownFootRefusal } from "./refusal-box.test-helpers.js";
-import "./foot-refusal.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
 
@@ -82,15 +82,6 @@ const redLine = (el: TillGiveBackDialog) =>
     .querySelector("wt-form-actions")
     ?.shadowRoot?.querySelector<HTMLElement>(".form-message[role=alert]") ?? null;
 
-/** Every floating red box the window draws, through every shadow root. */
-function* boxes(root: ParentNode): Generator<Element> {
-  for (const each of root.querySelectorAll("*")) {
-    if (each.localName === "till-foot-refusal") yield each;
-    if (each.shadowRoot) yield* boxes(each.shadowRoot);
-  }
-}
-const boxesIn = (el: TillGiveBackDialog) => [...boxes(el.shadowRoot!)];
-
 /** Presses the step at `selector`, and waits for the red line to settle. */
 async function refused(el: TillGiveBackDialog, selector: string) {
   button(el, selector).click();
@@ -127,7 +118,6 @@ describe("a refusal in an unfinished refund", () => {
       const lineAt = top(footLine(el));
 
       await refused(el, "[data-choice=finish]");
-      expect(boxesIn(el)).toEqual([]);
       const line = redLine(el)!;
       expect(line.textContent!.trim()).toBe(t("give_back.uw_unknown_end"));
       expect(line.checkVisibility()).toBe(true);
@@ -151,7 +141,6 @@ describe("a refusal in an unfinished refund", () => {
     const closeAt = top(closeButton(el));
 
     await refused(el, "[data-choice=finish]");
-    expect(boxesIn(el)).toEqual([]);
     const link = foot(el).querySelector("[data-recovery]")!;
     expect(link.checkVisibility()).toBe(true);
     expect(top(link)).toBeGreaterThan(top(footLine(el)));
@@ -197,7 +186,6 @@ it("says on the red line, above Back to the receipt, that no receipt printer is 
     .poll(() => redLine(el)?.textContent?.trim())
     .toBe("No receipt printer is assigned to this device.");
   await frames(10);
-  expect(boxesIn(el)).toEqual([]);
   const back = foot(el).querySelector("[data-close]")!;
   expect(back.textContent!.trim()).toBe(t("give_back.back_receipt"));
   expect(redLine(el)!.checkVisibility()).toBe(true);
@@ -241,7 +229,6 @@ it("draws the refund method step's refusal as the red line above its button", as
   submit().click();
   await expect.poll(() => redLine(el)?.textContent?.trim()).toBeTruthy();
   await frames(10);
-  expect(boxesIn(el)).toEqual([]);
   expect(redLine(el)!.checkVisibility()).toBe(true);
   expect(bottom(redLine(el)!)).toBeLessThanOrEqual(top(submit()));
   expect(top(submit())).toBeCloseTo(submitAt, 0);
@@ -251,7 +238,7 @@ it.each([
   [390, 844],
   [740, 360],
 ] as const)(
-  "at %i×%i keeps the refusal on the choice of refund, which has no buttons, as the box clear of the choice",
+  "at %i×%i draws a refused refund as the line 16 px under the last choice of refund",
   async (width, height) => {
     await viewport(width, height);
     const api = fakeGiveBackApi();
@@ -280,8 +267,13 @@ it.each([
     root.querySelector<HTMLElement>("[data-send-again]")!.click();
     const choice = () => root.querySelector("[data-choice=extra]");
     await expect.poll(choice).not.toBeNull();
-    const box = await shownFootRefusal(root.querySelector("wt-dialog")!);
-    expect(top(box) - bottom(choice()!)).toBeGreaterThanOrEqual(15.5);
+    const actions = root.querySelector<WtFormActions>("wt-form-actions")!;
+    await expect.poll(() => formMessageOf(actions)).not.toBeNull();
+    const line = (await formMessageOf(actions))!;
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent!.trim()).toBe(actions.error);
+    const last = [...root.querySelectorAll("[data-choice]")].at(-1)!;
+    await expect.poll(() => top(line) - bottom(last)).toBeCloseTo(16, 0);
   },
 );
 
@@ -311,7 +303,6 @@ it("says a lost answer once, as the red line above Send again", async () => {
   await expect.poll(sendAgain).not.toBeNull();
   await expect.poll(() => redLine(el)?.textContent?.trim()).toBe(t("give_back.lost"));
   await frames(10);
-  expect(boxesIn(el)).toEqual([]);
   expect(el.shadowRoot!.querySelector("wt-dialog")!.textContent).not.toContain(t("give_back.lost"));
   expect(bottom(redLine(el)!)).toBeLessThanOrEqual(top(sendAgain()!));
 });

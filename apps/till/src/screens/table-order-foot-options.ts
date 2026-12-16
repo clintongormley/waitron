@@ -101,10 +101,12 @@ export function tableOrderFoot(
       onSend: controls.onSend,
       onFinish: controls.onFinish,
       busy: screen.busy || screen.newBillBusy,
+      message: screen.footRefusals,
     });
   const payAndSend = screen.tablePayFirst && store !== null && store.lineCount > 0;
   const selecting = payAndSend && store.lines.some(controls.selected);
   return renderOrderFoot({
+    message: screen.footRefusals,
     help: controls.help,
     menu: store !== null && !screen.wide && !selecting,
     extraAction: selecting ? controls.remove(store) : undefined,

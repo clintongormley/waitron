@@ -16,7 +16,7 @@ import "./errors.js";
 import type { Logger } from "./logger.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { escapeHtml } from "./html-page.js";
-import { boxMessageLocale, renderBoxFormAnswer } from "./guide-pages.js";
+import { boxMessageLocale, formLine, renderBoxFormAnswer } from "./guide-pages.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { lowestFreeBytes } from "./start-space.js";
@@ -107,9 +107,13 @@ export function renderStartAgainSection(input: {
   const list = foundList(survey, text);
   const bottomMessage = message === undefined ? "" : bottomText(message, locale);
   const bottom =
-    bottomMessage === "" ? "" : `<p id="start-again-message">${escapeHtml(bottomMessage)}</p>\n`;
+    bottomMessage === ""
+      ? ""
+      : message?.kind === "moved"
+        ? `<p id="start-again-message">${escapeHtml(bottomMessage)}</p>\n`
+        : `${formLine(bottomMessage, "start-again-message")}\n`;
   if (message?.kind === "moved") return `${bottom}${list}`;
-  if (!secure) return `${list}<p>${escapeHtml(text.insecureForm)}</p>\n${bottom}`;
+  if (!secure) return `${list}${bottom || `<p>${escapeHtml(text.insecureForm)}</p>\n`}`;
 
   const passwordError =
     message?.kind === "passwordMissing"

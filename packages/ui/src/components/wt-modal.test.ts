@@ -1151,7 +1151,10 @@ test.each([
       for (const button of modal.querySelectorAll("wt-button")) {
         const top = button.getBoundingClientRect().top;
         expect(box.bottom, button.textContent!).toBeLessThanOrEqual(top);
-        expect(top - box.bottom, button.textContent!).toBeLessThanOrEqual(gap + 0.5);
+        // The footer's gap and the line's own space below it: 12 px.
+        expect(top - box.bottom, button.textContent!).toBeLessThanOrEqual(
+          gap + px("var(--wt-space-1)") + 0.5,
+        );
       }
       expect(box.top).toBeGreaterThanOrEqual(footer.getBoundingClientRect().top);
       expect(box.bottom).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom);

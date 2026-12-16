@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController, type WtDialog, type WtTextarea } from "@waitron/ui";
+import { LeaveController, type WtDialog, type WtFormActions, type WtTextarea } from "@waitron/ui";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
@@ -377,9 +378,11 @@ it("disables Change dish in the same update the screen turns busy", async () => 
 });
 
 /** The dialog's footer sentence, which wt-dialog draws above the footer's row of buttons. */
-function footerSentence(el: TillTableOrderScreen): HTMLElement | null {
+function footerSentence(el: TillTableOrderScreen): Promise<Element | null> {
   const dialog = q<WtDialog>(el, "[data-sent-line-dialog]")!;
-  return dialog.shadowRoot!.querySelector<HTMLElement>('[data-foot-message] > [role="alert"]');
+  return formMessageOf(
+    dialog.querySelector<WtFormActions>(":scope > wt-form-actions[slot=footer]")!,
+  );
 }
 
 it("marks a refused quantity at its field alone after Change dish, with no sentence above the buttons", async () => {
@@ -389,14 +392,14 @@ it("marks a refused quantity at its field alone after Change dish, with no sente
   await enterCount(count, "1.5");
   await picker.updateComplete;
   await el.updateComplete;
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   const button = q(el, "[data-sent-change]")!;
   expect(button.hasAttribute("disabled")).toBe(false);
   await userEvent.click(button);
   await picker.updateComplete;
   await el.updateComplete;
   await expect.poll(() => count.error).toBe(t("line.quantity_invalid"));
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(button.hasAttribute("disabled")).toBe(true);
 });
 
@@ -769,11 +772,11 @@ it("refuses a lower total at its field, with Cancel… beside it, which opens Ca
   expect(dialog.open).toBe(true);
   expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
   expect(q(el, "[data-sent-change-void]")!.textContent!.trim()).toBe("Cancelar…");
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
   await setQuantity(el, "2");
   expect(quantityField(el)).toEqual({ error: "", voidShown: false });
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
   await setQuantity(el, "1");
   expect(quantityField(el).voidShown).toBe(true);
@@ -1118,14 +1121,14 @@ it("reopens the window as it was left when the kitchen had started the dish, the
   expect(await noteShown(el)).toBe("warm, no cream");
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   expect(countShown(picker.shadowRoot!.querySelector("wt-count-row")!)).toBe("3");
-  await expect.poll(() => footerSentence(el)?.textContent?.trim()).toBe(startedFlan);
+  await expect.poll(async () => (await footerSentence(el))?.textContent?.trim()).toBe(startedFlan);
   const change = q(el, "[data-sent-change]")!;
   await expect.poll(() => change.hasAttribute("disabled")).toBe(false);
   const voidButton = q(el, "[data-sent-change-refused-void]")!;
   const compButton = q(el, "[data-sent-change-refused-comp]")!;
   expect(voidButton.textContent!.trim()).toBe(t("table.void_line"));
   expect(compButton.textContent!.trim()).toBe(t("comp.title"));
-  const sentence = footerSentence(el)!.getBoundingClientRect();
+  const sentence = (await footerSentence(el))!.getBoundingClientRect();
   for (const action of [change, voidButton, compButton])
     expect(sentence.bottom).toBeLessThanOrEqual(action.getBoundingClientRect().top);
   await pressChange(el);
@@ -1161,7 +1164,7 @@ it("ignores a refusal no Change dish asked for, and a refusal for another dish",
   const el = await openRow({ lines: [line()] });
   el.changeRefusal = { lineNo: 1, message: startedFlan };
   await el.updateComplete;
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(q(el, "[data-sent-change-refused-void]")).toBeNull();
   el.changeRefusal = null;
   await el.updateComplete;
@@ -1183,7 +1186,7 @@ it("drops the refusal and the attempted change once the reopened window closes",
   await el.updateComplete;
   await expect.poll(() => dialog.open).toBe(true);
   expect(await noteShown(el)).toBe("warm");
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(q(el, "[data-sent-change-refused-void]")).toBeNull();
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
 });
@@ -1243,7 +1246,7 @@ it.each<[string, Partial<TillTableOrderScreen>]>([
     await el.updateComplete;
     expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(true);
     expect(offered(el)).toBe(false);
-    expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+    expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
     Object.assign(el, {
       lines: [line()],
       bills: [bill("open")],
@@ -1315,12 +1318,12 @@ it.each<[string, TabLine[], TabLine[], Partial<TillTableOrderScreen>, number?]>(
     await changedElsewhere(el, newer);
     expect(seen).toEqual([]);
     await expect
-      .poll(() => footerSentence(el)?.textContent?.trim())
+      .poll(async () => (await footerSentence(el))?.textContent?.trim())
       .toBe(t("held.changed_elsewhere"));
     expect(await noteShown(el)).toBe(newer[0]!.note);
     expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
     await editNote(el, `${newer[0]!.note}, no cream`);
-    expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+    expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
     await pressChange(el);
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ revision: 10, patch: { note: `${newer[0]!.note}, no cream` } });
@@ -1335,7 +1338,7 @@ it("brings another device's change into a window with nothing staged, saying not
   const el = await openRow({ lines: [line()], revision: 9, billEdit });
   const seen = changes(el);
   await changedElsewhere(el, [line({ note: "Peanut allergy" })]);
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(await noteShown(el)).toBe("Peanut allergy");
   await setQuantity(el, "3");
   await pressChange(el);
@@ -1349,7 +1352,7 @@ it("keeps a staged change through an update that leaves its dish as it was", asy
   const seen = changes(el);
   await setQuantity(el, "3");
   await changedElsewhere(el, [line(), coffee({ lineNo: 5 })]);
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   await pressChange(el);
   expect(seen).toMatchObject([{ revision: 10, patch: { note: "warm", quantity: "3" } }]);
 });
@@ -1373,7 +1376,7 @@ it("keeps a staged change, saying nothing, when an update lists the dish's answe
   const seen = changes(el);
   await editNote(el, "warm, no cream");
   await changedElsewhere(el, [burgerLine({ optionSnapshots: [pepper, rare] })]);
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(await noteShown(el)).toBe("warm, no cream");
   await pressChange(el);
   expect(seen).toMatchObject([{ revision: 10, patch: { note: "warm, no cream" } }]);
@@ -1393,7 +1396,7 @@ it("keeps a staged change, saying nothing, when the menu stops offering the dish
   await el.updateComplete;
   await q<TillModifierPicker>(el, "till-modifier-picker")!.updateComplete;
   await el.updateComplete;
-  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
+  expect((await footerSentence(el))?.textContent?.trim() ?? "").toBe("");
   expect(await noteShown(el)).toBe("warm, no cream");
   await pressChange(el);
   expect(seen).toMatchObject([{ patch: { note: "warm, no cream" } }]);

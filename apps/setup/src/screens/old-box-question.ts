@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { tickGroup } from "@waitron/ui";
-import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
+import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import { format, localTime, t } from "../i18n/t.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
@@ -105,7 +105,7 @@ export function oldBoxQuestion(opts: {
       ${heading}
     </h2>
     <p id=${prefix + "-reason"} class="old-box-reason" data-test=${prefix + "-reason"}>
-      <span class="old-box-reason-icon">${dangerPanelIcon("warning")}</span
+      <span class="old-box-reason-icon">${dangerIcon("warning")}</span
       ><span>${successor ? t("successor.reason") : oldBoxSentence(opts)}</span>
     </p>
     ${tickGroup({

@@ -1,4 +1,5 @@
 import { liveReadFixture } from "../test/live-connection.js";
+import { appRefusal, appRefusals, pressOrder } from "../test/order-refusal.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { openTestTable } from "../test/open-test-table.js";
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
@@ -282,7 +283,7 @@ const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen");
 const ticket = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTicketView>("till-ticket-view, till-settlement-document-dialog");
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const privateState = <T>(el: TillApp, field: string): T =>
   (el as unknown as Record<string, T>)[field]!;
 
@@ -1902,7 +1903,7 @@ describe("till-app session activity", () => {
     { logo: true, scale: 100 },
     { logo: true, scale: 130 },
   ])(
-    "keeps the phone PIN pad in place as notices and sign-in state change (logo $logo, text $scale%)",
+    "keeps the phone PIN keys still through notices, a wrong PIN and the wait, and takes a refusal's room from above Log in, which on a sign-in already past its area moves at most the line down and never up (logo $logo, text $scale%)",
     async ({ logo, scale }) => {
       let refuse!: (reason: unknown) => void;
       const response = new Promise<never>((_resolve, reject) => {
@@ -1953,6 +1954,14 @@ describe("till-app session activity", () => {
         const status = root.querySelector(".pin-line")!;
         const top = () => key.getBoundingClientRect().top;
         const restingTop = top();
+        const restingLogIn = submit.getBoundingClientRect().bottom;
+        const pinScreen = root.querySelector(".pin-screen")!;
+        // Spec: the buttons stay still where they are fixed to the bottom; on a sign-in already
+        // running past its area, a full-page form, they move down by at most the line's height.
+        const overflowsAtRest =
+          pinScreen.lastElementChild!.getBoundingClientRect().bottom >
+          pinScreen.getBoundingClientRect().bottom;
+        expect(overflowsAtRest).toBe(logo);
         const fitsStatus = (element = status) => {
           const line = element.getBoundingClientRect();
           for (const rect of textRects(element)) {
@@ -1992,7 +2001,21 @@ describe("till-app session activity", () => {
         await flush(el);
         const refusal = root.querySelector(".form-message")!;
         expect(refusal.textContent).toContain(codeMessage("storage.disk_full"));
-        expect(top()).toBe(restingTop);
+        if (logo) {
+          expect(submit.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(restingLogIn - 0.5);
+          expect(submit.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            restingLogIn + refusal.getBoundingClientRect().height,
+          );
+          for (const each of pad.shadowRoot!.querySelectorAll("[data-key]"))
+            expect(each.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+          submit.scrollIntoView({ block: "end" });
+          // The page scrolls in whole pixels, so a fraction of one can stay below the edge.
+          expect(submit.getBoundingClientRect().bottom).toBeLessThan(innerHeight + 1);
+          scrollTo(0, 0);
+        } else {
+          expect(submit.getBoundingClientRect().bottom).toBe(restingLogIn);
+          expect(top()).toBeLessThan(restingTop);
+        }
         fitsStatus(refusal);
         await userEvent.keyboard("1234");
         await screen.updateComplete;
@@ -2779,26 +2802,85 @@ describe("till-app simplified-invoice limit", () => {
     const c = await toCounter(el);
     for (let i = 0; i < 25; i++)
       c.store.addProduct({ ...c.products[0]!, id: `dish-${i}`, name: `Dish ${i}` }, "1");
-    emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
-    expect(said(el)).toBe("El pedido pasaría de 3010,00 €, el límite de una factura simplificada.");
-    expect(el.shadowRoot!.querySelectorAll(".error")).toHaveLength(1);
-    expect(banner(el)!.closest("[data-refusal-stack]")).not.toBeNull();
-    expect(c.store.lines).toHaveLength(25);
     const pane = c.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
     const basket = pane.querySelector("till-basket")!;
     const last = basket.shadowRoot!.querySelectorAll("[data-draft-row]").item(24);
+    const foot = c
+      .shadowRoot!.querySelector("till-tender-pay")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-order-foot-bar]")!;
+    const buttons = [...foot.querySelectorAll<HTMLElement>(":scope > wt-button")];
+    expect(buttons.length).toBeGreaterThan(0);
+    const buttonsAt = () => JSON.stringify(buttons.map((button) => button.getBoundingClientRect()));
+    const before = { buttons: buttonsAt(), pane: pane.getBoundingClientRect().height };
+    pane.scrollTop = pane.scrollHeight;
     await expect
-      .poll(() => {
-        pane.scrollTop = pane.scrollHeight;
-        return last.getBoundingClientRect().bottom - banner(el)!.getBoundingClientRect().top;
-      })
-      .toBeLessThanOrEqual(0);
-    const before = last.getBoundingClientRect().top;
-    await userEvent.click(banner(el)!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+      .poll(() => last.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+
+    emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
-    expect(banner(el)).toBeNull();
-    expect(last.getBoundingClientRect().top).toBe(before);
+    expect(appRefusals(el).map((line) => line.textContent!.replace(/\s/g, " ").trim())).toEqual([
+      "El pedido pasaría de 3010,00 €, el límite de una factura simplificada.",
+    ]);
+    const line = appRefusal(el)!;
+    expect(line.parentElement).toBe(foot);
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.querySelector("svg[data-danger-icon]")?.checkVisibility()).toBe(true);
+    expect(el.shadowRoot!.querySelector("[data-refusal-stack]")).toBeNull();
+    expect(c.store.lines).toHaveLength(25);
+    for (const button of buttons)
+      expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        button.getBoundingClientRect().top,
+      );
+    expect(buttonsAt()).toBe(before.buttons);
+    const height = line.getBoundingClientRect().height;
+    expect(before.pane - pane.getBoundingClientRect().height).toBeGreaterThanOrEqual(height);
+    await expect
+      .poll(() => last.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+
+    await pressOrder(el);
+    await flush(el);
+    expect(appRefusal(el)).toBeNull();
+    expect(buttonsAt()).toBe(before.buttons);
+    expect(pane.getBoundingClientRect().height).toBe(before.pane);
+  });
+
+  it("leaves the order where the person scrolled it when the refusal shows", async () => {
+    const { el } = await mountApp({
+      recordSale: vi.fn().mockRejectedValue({
+        code: "sale.total_exceeds_simplified_limit",
+        total: "3010.01",
+        limit: "3010.00",
+        status: 409,
+      }),
+    });
+    const c = await toCounter(el);
+    for (let i = 0; i < 25; i++)
+      c.store.addProduct({ ...c.products[0]!, id: `dish-${i}`, name: `Dish ${i}` }, "1");
+    await flush(el);
+    const pane = c.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+    const first = pane
+      .querySelector("till-basket")!
+      .shadowRoot!.querySelectorAll("[data-draft-row]")
+      .item(0);
+    const frames = async (count: number) => {
+      for (let at = 0; at < count; at++)
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+    await frames(10);
+    pane.scrollTop = 0;
+    await frames(10);
+    expect(pane.scrollTop).toBe(0);
+    const top = first.getBoundingClientRect().top;
+
+    emit(c, "confirm-payment", { method: "cash", amount: "5" });
+    await flush(el);
+    expect(appRefusal(el)).not.toBeNull();
+    await frames(10);
+    expect(pane.scrollTop).toBe(0);
+    expect(first.getBoundingClientRect().top).toBe(top);
   });
 
   it("words the refusal without the amount when the server names no limit", async () => {
@@ -4675,7 +4757,10 @@ describe("till-app logout while a request is waiting for the server", () => {
       c.store.addProduct(c.products[0]!, "1");
       c.store.markPersisted();
       c.store.setLineQuantity(0, "100");
-      const shown = () => el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim();
+      const shown = () => {
+        expect(banner(el)!.getAttribute("role")).toBe("alert");
+        return banner(el)!.textContent!.trim();
+      };
 
       emit(c, "park-order", { label: "Later" });
       await flush(el);
@@ -4719,9 +4804,8 @@ describe("till-app logout while a request is waiting for the server", () => {
       await flush(el);
 
       expect(refused).toHaveBeenCalledOnce();
-      expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
-        codeMessage("tab.portions_too_many", locale),
-      );
+      expect(banner(el)!.getAttribute("role")).toBe("alert");
+      expect(banner(el)!.textContent!.trim()).toBe(codeMessage("tab.portions_too_many", locale));
       expect(c.store.lines.map((line) => line.quantity)).toEqual(["100"]);
     },
   );

@@ -1,3 +1,4 @@
+import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -336,9 +337,8 @@ describe("live device zones", () => {
     ).toEqual([["coffee", "1", "2.00"]]);
     expect(api.setServiceZone).toHaveBeenCalledExactlyOnceWith("bar");
     expect(api.setDeviceZones).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "").not.toContain(
-      "Nothing can be ordered now",
-    );
+    await el.updateComplete;
+    expect(appRefusal(el)?.textContent ?? "").not.toContain("Nothing can be ordered now");
     store.clear();
     await el.updateComplete;
     expect(counter(el)).toBeNull();
@@ -1275,7 +1275,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
   const emit = (source: Element, type: string, detail?: unknown) =>
     source.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   const alert = (el: TillApp) =>
-    el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim() ?? null;
+    appRefusals(el)
+      .find((refusal) => refusal.matches('[role="alert"]'))
+      ?.textContent?.trim() ?? null;
   async function requestZone(el: TillApp, zoneId: string) {
     await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
     emit(shell(el), "counter-zone-selected", { zoneId, counterFloor: true });
@@ -2772,7 +2774,8 @@ describe("a handheld's zones", () => {
       const store = screen.draftStore!;
       store.addProduct(screen.products[0]!, "1");
       expect(store.lines).toHaveLength(allowed ? 1 : 0);
-      expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+      await el.updateComplete;
+      expect(appRefusal(el)).toBeNull();
     },
   );
 

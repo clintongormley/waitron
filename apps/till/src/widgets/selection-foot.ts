@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { countText, fill, t } from "../i18n/t.js";
 
@@ -13,6 +13,8 @@ export interface SelectionFoot {
   readonly onRemove: () => void;
   readonly onMove: () => void;
   readonly onSend: () => void;
+  /** Lines for the foot bar's message slot, above the buttons. */
+  readonly message?: TemplateResult | typeof nothing;
 }
 
 /** The foot while dishes are ticked: the bin, Move, and Send these taking the rest of the row.
@@ -22,6 +24,7 @@ export function renderSelectionFoot(foot: SelectionFoot): TemplateResult {
     if (!off) action();
   };
   return html`<wt-foot-button-bar class="foot-bar" data-selection-foot layout="row">
+    ${foot.message ?? nothing}
     <wt-button
       data-draft-remove
       data-selected-bin

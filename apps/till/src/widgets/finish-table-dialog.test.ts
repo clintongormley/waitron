@@ -6,7 +6,8 @@ import type { UnservedDish } from "../api/finish-table-types.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { shownFootRefusal } from "./refusal-box.test-helpers.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import "./finish-table-dialog.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
@@ -776,13 +777,29 @@ it.each([
   [390, 844],
   [740, 360],
 ] as const)(
-  "at %i×%i keeps Retry clear of the box saying the reasons could not be loaded",
+  "at %i×%i draws the line saying the reasons could not be loaded above the foot's buttons, which it does not move, with Retry in sight above it",
   async (width, height) => {
     await page.viewport(width, height);
     onTestFinished(() => page.viewport(414, 896));
     const el = await mount({ reasons: null, refusal: t("adjust.reasons_error") });
-    const box = await shownFootRefusal(root(el).querySelector("wt-dialog")!);
-    const retry = root(el).querySelector("[data-retry]")!.getBoundingClientRect();
-    expect(box.getBoundingClientRect().top - retry.bottom).toBeGreaterThanOrEqual(15.5);
+    const actions = root(el).querySelector<WtFormActions>(".finish-footer wt-form-actions")!;
+    await expect.poll(() => formMessageOf(actions)).not.toBeNull();
+    const line = (await formMessageOf(actions))!;
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent!.trim()).toBe(t("adjust.reasons_error"));
+    const retry = root(el).querySelector("[data-retry]")!;
+    retry.scrollIntoView({ block: "nearest" });
+    await expect
+      .poll(() => retry.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(line.getBoundingClientRect().top + 0.5);
+    const buttons = [...root(el).querySelectorAll(".finish-footer wt-button")];
+    const tops = buttons.map((button) => button.getBoundingClientRect().top);
+    for (const top of tops) expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+
+    el.refusal = "";
+    await expect.poll(() => formMessageOf(actions)).toBeNull();
+    buttons.forEach((button, at) =>
+      expect(button.getBoundingClientRect().top).toBeCloseTo(tops[at]!, 0),
+    );
   },
 );

@@ -288,3 +288,34 @@ it("returns to sign-in if the session ends before the Cloud status arrives", asy
   });
   expect(el.shadowRoot!.textContent).not.toContain("Nora");
 });
+
+/** A token's colour as the browser resolves it where the screen stands. */
+function colourOf(el: LitElement, token: string): string {
+  const probe = document.createElement("div");
+  probe.style.backgroundColor = `var(${token})`;
+  el.parentElement!.append(probe);
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+}
+
+it.each(
+  (["light", "dark"] as const).flatMap((theme) =>
+    [false, true].map((signed) => ({ theme, signed })),
+  ),
+)(
+  "paints the button row in the page's colour, in $theme, signed in: $signed",
+  async ({ theme, signed }) => {
+    const { el } = await mount(undefined, signed);
+    el.parentElement!.setAttribute("data-theme", theme);
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector(`[data-action=${signed ? "sign-out" : "sign-in"}]`),
+      ).not.toBeNull(),
+    );
+    const page = colourOf(el, "--wt-color-bg");
+    expect(page).not.toBe(colourOf(el, "--wt-color-surface"));
+    const row = el.shadowRoot!.querySelector("wt-form-actions")!;
+    expect(getComputedStyle(row).backgroundColor).toBe(page);
+  },
+);

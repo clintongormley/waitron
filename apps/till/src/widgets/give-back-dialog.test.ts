@@ -2236,7 +2236,6 @@ describe("sending", () => {
       );
       expect(outcomeText(el)).not.toMatch(/printer/i);
       if (row === null) return "";
-      expect(row.messageAsLine).toBe(true);
       return String(row.error);
     };
     const NOT_ASSIGNED = "No receipt printer is assigned to this device.";

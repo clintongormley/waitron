@@ -13,6 +13,7 @@ import {
   expectSlidesAway,
   pageAt,
   resetPage,
+  usePhoneFont,
 } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -48,7 +49,6 @@ import {
   closingEdits,
   held,
 } from "../test/party-app-fixture.js";
-import { shownFootRefusal } from "./widgets/refusal-box.test-helpers.js";
 
 describe("till-app: reopening a printed bill", () => {
   const invoiced: PartyBill = {
@@ -2252,14 +2252,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each([
-    ["bill.refund_in_progress", {}, 390, 844],
-    ["order.payment_in_flight", { reserved: "1.00" }, 390, 844],
-    ["bill.refund_in_progress", {}, 844, 390],
+    ["bill.refund_in_progress", {}, 390, 844, 100],
+    ["order.payment_in_flight", { reserved: "1.00" }, 390, 844, 100],
+    ["bill.refund_in_progress", {}, 844, 390, 100],
+    ["bill.refund_in_progress", {}, 620, 340, 130],
   ] as const)(
-    "says %s once in Finish, in a box clear of Try again, when Keep as tip finds it (%o, %i×%i)",
-    async (code, held, width, height) => {
-      await page.viewport(width, height);
-      onTestFinished(() => page.viewport(414, 896));
+    "says %s once in Finish, as the red line under Try again, when Keep as tip finds it (%o, %i×%i, text at %i per cent)",
+    async (code, held, width, height, scale) => {
+      await pageAt(width, height, scale);
+      onTestFinished(resetPage);
+      // Whether the line wraps, and so whether the window's foot reaches Try again, follows the font.
+      await usePhoneFont();
       const card = cardPaymentOf({ id: "card", applied: "19.00" });
       const free = balanceOf({
         total: "14.00",
@@ -2311,10 +2314,29 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await expect.poll(retry).not.toBeNull();
       expect(sheet()!.textContent).not.toContain(codeMessage(code));
 
-      const box = await shownFootRefusal(sheet()!);
-      expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        retry()!.getBoundingClientRect().bottom + 15.5,
-      );
+      // The step sheet hands its footer to its own window, which draws the footer's line.
+      const shownLine = () =>
+        sheet()!
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector<HTMLElement>(".footer > [data-error]");
+      await expect.poll(shownLine).not.toBeNull();
+      const line = shownLine()!;
+      expect(line.getAttribute("role")).toBe("alert");
+      expect(line.textContent!.trim()).toBe(codeMessage(code));
+      await expect
+        .poll(() => line.getBoundingClientRect().top - retry()!.getBoundingClientRect().bottom)
+        .toBeGreaterThanOrEqual(0);
+      // On a phone the window is still sliding up from below the screen.
+      await expect
+        .poll(() => {
+          const box = retry()!.getBoundingClientRect();
+          const pressed = (retry()!.getRootNode() as ShadowRoot).elementFromPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+          return retry()!.contains(pressed);
+        })
+        .toBe(true);
 
       retry()!.click();
       await expect

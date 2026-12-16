@@ -27,6 +27,7 @@ import { focusSheetOverCovered, returnCoveredFocusToSheet } from "./table-menu-s
 import { noteWideMenu, TableViewScroll } from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { type RetainedDraftCandidate } from "../state/draft-sync.js";
+import { billEditChanged, billEditsChanged } from "../state/bill-edit-changed.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { MenuState, TillApi } from "../api/client.js";
@@ -75,7 +76,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import { MenuCover } from "../widgets/menu-cover.js";
-import { RefusalFoot } from "../widgets/refusal-box.js";
+import { orderRefusals } from "../widgets/refusal-box.js";
 import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
@@ -640,10 +641,12 @@ export class TillTableOrderScreen extends LitElement {
 
   /** The revision {@link lines} was read at. */
   @property({ attribute: false }) revision = 0;
-  @property({ attribute: false }) billEdit: BillEditExpected | null = null;
+  @property({ attribute: false, hasChanged: billEditChanged }) billEdit: BillEditExpected | null =
+    null;
   @property({ attribute: false }) discountRemoving: string | null = null;
   @property({ attribute: false }) routingRevision: number | null = null;
-  @property({ attribute: false }) billEdits: readonly BillEditExpected[] = [];
+  @property({ attribute: false, hasChanged: billEditsChanged })
+  billEdits: readonly BillEditExpected[] = [];
 
   /** The held group whose Fire waits for confirmation. */
   @state() private fireGroupPending: OrderGroup | null = null;
@@ -917,11 +920,10 @@ export class TillTableOrderScreen extends LitElement {
 
   /** Why the app refused a take-over the panel asked for, read when {@link takeOversAnswered} moves. */
   @property({ attribute: false }) splitTakeOverRefusal: string | TemplateResult | null = null;
-  readonly #refusals = new RefusalFoot(
-    this,
-    ".order-dock, .menu-sheet-footer",
-    "[data-bill-actions]",
-  );
+  readonly #refusals = orderRefusals(this, "[data-bill-actions]");
+  get footRefusals() {
+    return this.#refusals.lines;
+  }
 
   @property({ attribute: false }) setMenuCopies: readonly OrderingCopy[] = [];
   @property({ attribute: false }) nextRoundMenu?: TillMenuOffers["nextRoundMenu"];

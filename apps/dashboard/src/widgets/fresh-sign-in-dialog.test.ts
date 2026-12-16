@@ -1,7 +1,7 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
-import { userEvent } from "vitest/browser";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { page, userEvent } from "vitest/browser";
+import { formMessageOf, loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import { regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
@@ -237,7 +237,17 @@ it("keeps Continue disabled when the profile cannot be read after a passkey refu
 
 it("keeps the Set password refusal close to the title in a window wide enough for the sentence", async () => {
   setLocale("en-GB");
+  // Wide enough for the dialog's compact width, which holds the sentence on one line in the phone
+  // font.
+  const viewport = [innerWidth, innerHeight] as const;
+  const font = await loadPhoneFont();
+  onTestFinished(async () => {
+    document.fonts.delete(font);
+    await page.viewport(...viewport);
+  });
+  await page.viewport(1024, 768);
   const { el, api, stop, result } = await open({ ...profileWithPasskey, hasTotp: true });
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
   el.onSetPassword = vi.fn();
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   const native = dialog.shadowRoot!.querySelector("dialog")!;
@@ -254,7 +264,7 @@ it("keeps the Set password refusal close to the title in a window wide enough fo
   const title = dialog.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
   const sentence = refusal!.getBoundingClientRect();
   const words = document.createRange();
-  words.selectNodeContents(refusal!);
+  words.selectNodeContents(refusal!.querySelector(":scope > span")!);
   expect.soft(sentence.top - title.bottom).toBeCloseTo(16, 0);
   expect.soft(native.getBoundingClientRect().width).toBeGreaterThanOrEqual(signInWidth);
   expect.soft(words.getClientRects()).toHaveLength(1);

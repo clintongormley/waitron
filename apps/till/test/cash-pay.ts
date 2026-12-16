@@ -219,3 +219,44 @@ export async function recordOtherCard(pay: TillPresentedPayDialog, reference: st
 /** What Pay says above its buttons. */
 export const payMessage = (pay: LitElement) =>
   root(pay).querySelector("wt-form-actions")?.error ?? "";
+
+/** The tops of the buttons in the foot of `host`'s Cash screen. */
+export const cashFootButtonTops = (host: LitElement): number[] =>
+  [...root(host).querySelectorAll("[data-cash-pay] [slot=footer] wt-button")].map(
+    (button) => button.getBoundingClientRect().top,
+  );
+
+/** Scrolls `node` into view on `host`'s Cash screen, then checks it shows whole between the top bar
+ * and the foot, with nothing drawn over its middle. */
+export async function expectInReachAboveCashFoot(host: LitElement, node: Element): Promise<void> {
+  const foot = () =>
+    root(host).querySelector("[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+  node.scrollIntoView({ block: "nearest" });
+  // A scroll position is a whole pixel, so a node can end a fraction of one past the foot's top.
+  await expect.poll(() => node.getBoundingClientRect().bottom).toBeLessThanOrEqual(foot() + 0.5);
+  const box = node.getBoundingClientRect();
+  const bar = root(host).querySelector("[data-cash-pay] wt-top-bar")!.getBoundingClientRect();
+  expect(box.top).toBeGreaterThanOrEqual(bar.bottom - 0.5);
+  const hit = (node.getRootNode() as ShadowRoot).elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+  expect(hit !== null && (hit === node || node.contains(hit)), "nothing covers it").toBe(true);
+}
+
+/** While a refusal's line shows in the foot of `host`'s Cash screen: the foot's buttons stand where
+ * they stood before (`buttonsAt`), and every key, at least 44 px tall, and the change can each be
+ * scrolled into view above the foot. */
+export async function expectCashRoomGivenUp(host: LitElement, buttonsAt: number[]): Promise<void> {
+  expect(buttonsAt.length).toBeGreaterThan(0);
+  cashFootButtonTops(host).forEach((top, at) => expect(top).toBeCloseTo(buttonsAt[at]!, 0));
+  const keys = [
+    ...root(host).querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"),
+  ];
+  expect(keys).toHaveLength(12);
+  for (const key of keys) {
+    expect(key.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expectInReachAboveCashFoot(host, key);
+  }
+  await expectInReachAboveCashFoot(host, root(host).querySelector("[data-cash-change]")!);
+}

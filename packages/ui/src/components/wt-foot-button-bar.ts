@@ -25,6 +25,10 @@ export class WtFootButtonBar extends LitElement {
         padding-block-end: var(--wt-foot-padding-bottom, var(--wt-space-5));
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
         background: var(--wt-color-surface);
+        /* The shared form line in the message slot: with the gap, 12 px to the actions. A
+           wt-form-actions there draws only its line, laid out where it is. */
+        --wt-form-message-margin: 0 0 var(--wt-space-1);
+        --wt-form-actions-in-place: true;
       }
 
       .actions {

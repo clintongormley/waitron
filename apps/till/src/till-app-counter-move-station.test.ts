@@ -1,3 +1,4 @@
+import { appRefusals } from "../test/order-refusal.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -188,7 +189,8 @@ const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillStationChoiceDialog>("till-station-choice-dialog");
 const dialogRefusal = (el: TillApp) =>
   dialog(el)!.shadowRoot!.querySelector(".refusal")?.textContent?.trim() ?? null;
-const alert = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+const alert = (el: TillApp) =>
+  appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ?? null;
 /** Installs the waiting list as a refresh would, without one. */
 const listNow = (el: TillApp, rows: CounterWaitingOrder[]) =>
   ((el as unknown as { counterWaiting: CounterWaitingOrder[] }).counterWaiting = rows);

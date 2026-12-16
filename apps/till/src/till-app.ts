@@ -1280,6 +1280,7 @@ export class TillApp extends LitElement {
       else if (this.#deviceSettings.deviceZoneAllows(this.counterServiceZoneId))
         this.errorKey = "menu.last_orders_ended";
     });
+    endingRefusals(this.#store, this.#dishEdited);
   }
 
   @state() private screen: Screen = "lock";

@@ -1,3 +1,4 @@
+import { expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -64,11 +65,8 @@ import {
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
-import {
-  closeRefusalBox,
-  footRefusalShown,
-  shownFootRefusal,
-} from "./widgets/refusal-box.test-helpers.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -1309,7 +1307,7 @@ it("Cash on a phone for a Counter bill another till has settled since Pay opened
 
   emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
 
-  await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+  await expectRefusal(el, t("tender.owed_changed"));
   expect([pay(el), windowOf(el)]).toEqual([null, null]);
   expect(posts).toEqual([]);
 });
@@ -2637,11 +2635,19 @@ async function unansweredAfterPart(
   return { el, root };
 }
 
-it("at 390×844 a second reader payment left unanswered after a part payment keeps the bill's lines and its payment slip clear of the refusal's box", async () => {
+/** The red line in the foot of Find a bill's window, once drawn. */
+async function windowRedLine(el: TillApp): Promise<Element> {
+  const actions = () => windowOf(el)!.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!;
+  await expect.poll(() => formMessageOf(actions())).not.toBeNull();
+  return (await formMessageOf(actions()))!;
+}
+
+it("at 390×844 a second reader payment left unanswered after a part payment draws its refusal as the red line below the bill's lines and its payment slip", async () => {
   const { el, root } = await unansweredAfterPart();
 
-  const box = await shownFootRefusal(windowOf(el)!);
-  const top = box.getBoundingClientRect().top;
+  const line = await windowRedLine(el);
+  expect(line.textContent!.trim()).toBe(t("find_bill.reader_unanswered"));
+  const top = line.getBoundingClientRect().top;
   for (const shown of [".summary", "[data-print-payment-slip]"])
     expect(
       top - root().querySelector(shown)!.getBoundingClientRect().bottom,
@@ -2649,19 +2655,18 @@ it("at 390×844 a second reader payment left unanswered after a part payment kee
     ).toBeGreaterThanOrEqual(15.5);
 });
 
-it("printing the payment slip does not bring back a reader refusal closed with ✕, the window having no action rows", async () => {
+it("printing the payment slip keeps the line saying the reader never answered, while that card's outcome is unknown", async () => {
   const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
   const { el, root } = await unansweredAfterPart(printPaymentSlip);
   expect(root().querySelector(".actions")).toBeNull();
-  await shownFootRefusal(windowOf(el)!);
-  await closeRefusalBox();
+  await windowRedLine(el);
 
   await userEvent.click(root().querySelector<HTMLElement>("[data-print-payment-slip]")!);
   await vi.waitFor(() => expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-52", "part"));
   for (let at = 0; at < 10; at += 1) await new Promise(requestAnimationFrame);
 
   expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
-  expect(footRefusalShown(windowOf(el)!)).toBe(false);
+  expect((await windowRedLine(el)).textContent!.trim()).toBe(t("find_bill.reader_unanswered"));
 });
 
 it("Cash refused for unsent dishes on a bill named Lucy says so on Pay by that name", async () => {

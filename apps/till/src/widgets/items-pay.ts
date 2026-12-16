@@ -149,8 +149,11 @@ export function itemsContinue(
   amount: string | null,
   disabled: boolean,
   next: () => void,
+  /** A `wt-form-actions` with `slot="message"`, drawn in the foot above the button. */
+  message: TemplateResult | typeof nothing = nothing,
 ): TemplateResult {
   return html`<wt-foot-button-bar>
+    ${message}
     <wt-button data-items-continue variant="primary" .disabled=${disabled} @click=${next}>
       ${count === 0 ? t("bill_pay.items_select") : itemsTitle(count)}${amount === null ? "" : ` · ${money(amount)}`}
     </wt-button>

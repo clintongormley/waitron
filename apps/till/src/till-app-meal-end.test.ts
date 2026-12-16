@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
@@ -119,7 +120,7 @@ async function closePrintChoice(el: TillApp, via: "back" | "escape" = "back"): P
   await flush(el, 6);
 }
 
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const sentBodies = (endMeal: ReturnType<typeof vi.fn>) =>
   endMeal.mock.calls.map((call) => call[1] as Record<string, unknown>);
 
@@ -2133,12 +2134,15 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
     expect(banner(el)!.textContent).toContain(codeMessage("meal_end.no_printer"));
   });
 
-  it("keeps an earlier refusal beside the reason a newer press is held back by a part payment", async () => {
+  it("ends an earlier refusal at the next press, and says the reason a newer press is held back by a part payment", async () => {
     const { el, endMeal } = await openBill({
       endMeal: vi.fn().mockRejectedValue({ code: "meal_end.no_printer", status: 409 }),
       takeBillPayment: vi.fn(() => new Promise(() => {})),
     });
     await printBill(el);
+    expect(appRefusals(el).map((line) => line.textContent)).toEqual([
+      codeMessage("meal_end.no_printer"),
+    ]);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
     await takeCash(el, { tendered: "50" });
@@ -2147,8 +2151,8 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
     await printBill(el);
 
     expect(endMeal).toHaveBeenCalledOnce();
-    const said = [...el.shadowRoot!.querySelectorAll(".error")].map((line) => line.textContent);
-    expect(said).toEqual([codeMessage("meal_end.no_printer"), t("bill_pay.sending")]);
+    const said = appRefusals(el).map((line) => line.textContent);
+    expect(said).toEqual([t("bill_pay.sending")]);
   });
 
   it("reloads a table that changed elsewhere without saying so under the second bill", async () => {

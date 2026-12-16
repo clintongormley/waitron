@@ -29,6 +29,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
 import { pinCircles, pinCirclesStyles, PinShake } from "../widgets/pin-dots.js";
+import { PinRefusalLine } from "./pin-refusal-line.js";
 import { chooserStyles } from "../widgets/chooser-styles.js";
 import { emailCodeDotsStyles } from "../widgets/till-email-code-dots.js";
 import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
@@ -88,6 +89,7 @@ export class TillLockScreen extends LitElement {
     super();
     new LocaleChangeController(this);
     new ThemeChoiceController(this);
+    new PinRefusalLine(this);
   }
 
   static override styles = [
@@ -804,9 +806,7 @@ export class TillLockScreen extends LitElement {
               >${t("pin_recovery.forgot")}</wt-button
             >`
       }
-      <div class="pin-refusal" data-longest=${codeMessage("storage.disk_full")}>
-        ${formMessage(refusal)}
-      </div>
+      ${formMessage(refusal)}
       <div class="actions">
         <wt-button
           class="cancel"

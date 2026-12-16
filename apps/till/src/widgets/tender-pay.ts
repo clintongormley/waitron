@@ -3,7 +3,13 @@ import type { LateSend } from "../api/drafts-api.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
 import { focusIn } from "./focus-in.js";
-import { orderFootStyles, renderOrderFoot } from "./order-foot.js";
+import {
+  drawsCounterFoot,
+  orderFootStyles,
+  refusalLineStyles,
+  renderOrderFoot,
+  type CounterFoot,
+} from "./order-foot.js";
 import { cardWaitingStyles, type ReaderStopControl } from "./card-waiting.js";
 import { outsideCardValues, outsideCardStyles } from "./outside-card.js";
 import { renderTenderConfirmation } from "./tender-confirmation.js";
@@ -14,7 +20,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   submitOnEnter,
   formMessage,
-  formMessageStyles,
   baseStyles,
   leaveCoordinatorFor,
   type DraftScope,
@@ -31,7 +36,7 @@ import {
 } from "../state/counter-owed.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { receiptLanguageLabel } from "./receipt-language.js";
+import { receiptLanguageButton } from "./receipt-language.js";
 import { TenderPayCard, typedAmountEntryStyles } from "./tender-pay-card.js";
 import { tipEntryStyles } from "./tender-pay-tip.js";
 import { TenderPayHold } from "./tender-pay-hold.js";
@@ -133,7 +138,7 @@ export class TillTenderPay extends LitElement {
     orderFootStyles,
     baseStyles,
     outsideCardStyles,
-    formMessageStyles,
+    refusalLineStyles,
     helpAnchorStyles,
     tenderPayStyles,
     tenderCashStyles,
@@ -157,13 +162,7 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) weighOnly = false;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
   @property({ type: Boolean }) paymentWindow = false;
-  @property({ attribute: false }) counterFoot?: {
-    amount: string | null;
-    sendCount: number | null;
-    round?: boolean;
-    busy: boolean;
-    openMenu?: () => void;
-  };
+  @property({ attribute: false }) counterFoot?: CounterFoot;
   /** Ignored when {@link mode} is `"prepay"`, which has no separate collect stage. */
   @property() stage: "order" | "collect" = "order";
   @property() cardProvider: CardProvider = "none";
@@ -196,7 +195,7 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) confirmation?: RetainedTender;
   /** False draws {@link confirmation} without Confirm payment, which sends it again. */
   @property({ type: Boolean }) resends = true;
-  /** The app's refusal box says {@link confirmation}'s warning, so it is not drawn again here. */
+  /** The app's refusal says {@link confirmation}'s warning, so it is not drawn again here. */
   @property({ type: Boolean }) unconfirmedSaid = false;
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
@@ -478,7 +477,6 @@ export class TillTenderPay extends LitElement {
       tenderEventName: () => this.#tenderEventName(),
       cardVariant: () => this.#tenderVariant("card"),
       quietTap: () => this.#quietTap(),
-      renderFormMessage: () => this.#renderFormMessage(),
     });
     this.#hold = new TenderPayHold({
       host: this,
@@ -658,7 +656,7 @@ export class TillTenderPay extends LitElement {
 
   /** At the order stage the tender pays an open order; only a placed one is collected. */
   #tenderEventName(): "confirm-payment" | "collect-order" {
-    return this.mode !== "prepay" && this.stage === "collect" ? "collect-order" : "confirm-payment";
+    return this.#collects ? "collect-order" : "confirm-payment";
   }
 
   /** Guarded so a short tender can never be emitted, even if Confirm is force-clicked past its
@@ -710,27 +708,45 @@ export class TillTenderPay extends LitElement {
   }
 
   override render() {
-    return html`${this.#renderView()}${this.#hold.renderHolding()}${this.#card.renderReaderPicker()}${this.#card.renderDemoReader()}${renderWeighedDishOptions(this.#weighing)}`;
+    const message = this.counterFoot?.message ?? nothing;
+    const at = this.#messagePlace;
+    return html`${at === "top" ? message : nothing}${this.#renderView(at === "actions" ? message : nothing)}${this.#hold.renderHolding()}${this.#card.renderReaderPicker()}${this.#card.renderDemoReader()}${renderWeighedDishOptions(this.#weighing)}`;
   }
 
-  #renderView() {
+  /** Where {@link counterFoot}'s message goes: in the foot bar, above the idle screen's or the card
+   * form's actions when there is no foot bar, or above whatever else is drawn. */
+  get #messagePlace(): "foot" | "actions" | "top" {
+    if (this.confirmation !== undefined || this.weighOnly) return "top";
+    const footBar = drawsCounterFoot(this.counterFoot, this.payOffered);
+    if (this.view === "card") return footBar ? "top" : "actions";
+    if (this.view !== "idle" || this.readerStop !== undefined) return "top";
+    if (footBar) return "foot";
+    return this.#collects || this.store.lineCount > 0 ? "actions" : "top";
+  }
+
+  /** A placed order is collected rather than paid or placed. */
+  get #collects(): boolean {
+    return this.mode !== "prepay" && this.stage === "collect";
+  }
+
+  #renderView(message: TemplateResult | typeof nothing) {
+    const aboveActions = html`${this.#renderOwedRefusal()}${message}`;
     if (this.confirmation !== undefined) return this.#renderConfirmation(this.confirmation);
     if (this.view === "weighing") return renderWeighing(this.#weighing);
     if (this.weighOnly) return nothing;
     if (this.view === "paying") return this.#renderPaying();
     if (this.view === "holding") return nothing;
-    if (this.view === "card") return this.#card.renderCard();
+    if (this.view === "card") return this.#card.renderCard(aboveActions);
     if (this.view === "collecting" || this.readerStop !== undefined)
       return this.#card.renderCollecting();
     if (this.view === "card_outcome") return this.#card.renderCardOutcome();
-    return this.#renderIdle();
+    return this.#renderIdle(aboveActions);
   }
 
-  #renderIdle() {
+  #renderIdle(aboveActions: TemplateResult) {
     const disabled = this.store.lineCount === 0 || this.busy;
-    if (this.mode !== "prepay" && this.stage === "collect")
-      return this.#renderIdleCollect(disabled);
-    return this.#renderIdlePay(disabled, this.mode !== "prepay");
+    if (this.#collects) return this.#renderIdleCollect(disabled, aboveActions);
+    return this.#renderIdlePay(disabled, this.mode !== "prepay", aboveActions);
   }
 
   #tenderVariant(action: "cash" | "card" | "pay"): "primary" | "secondary" {
@@ -770,12 +786,12 @@ export class TillTenderPay extends LitElement {
 
   #renderCounterFoot(extraAction?: TemplateResult | typeof nothing) {
     const foot = this.counterFoot;
-    if (foot === undefined) return nothing;
+    if (foot === undefined || !drawsCounterFoot(foot, this.payOffered)) return nothing;
     const empty = this.store.lineCount === 0;
     const pay = this.payOffered ? foot.amount : null;
-    if (pay === null && !foot.openMenu && foot.sendCount === null) return nothing;
     return renderOrderFoot({
       counter: true,
+      message: foot.message,
       extraAction,
       menu: foot.openMenu !== undefined,
       payAmount: pay,
@@ -833,32 +849,19 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderReceiptLanguageButton(disabled: boolean) {
-    if (this.receiptLanguages.length < 2) return nothing;
-    return html`<wt-button
-      class="receipt-language"
-      data-receipt-language
-      variant="secondary"
-      ?disabled=${disabled}
-      @click=${(event: Event) => {
-        event.stopPropagation();
-        this.dispatchEvent(
-          new CustomEvent("choose-receipt-language", { bubbles: true, composed: true }),
-        );
-      }}
-      >${receiptLanguageLabel(this.receiptLanguage)}</wt-button
-    >`;
+    return receiptLanguageButton(this, this.receiptLanguages, this.receiptLanguage, disabled);
   }
 
-  #renderFormMessage() {
+  #renderOwedRefusal() {
     const owed = this.#owed?.owed;
     return formMessage(owed !== undefined && "refusal" in owed ? t(owed.refusal) : "");
   }
 
   /** No Hold: a placed order is not parked again. */
-  #renderIdleCollect(disabled: boolean) {
+  #renderIdleCollect(disabled: boolean, aboveActions: TemplateResult) {
     return html`
       ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
-      ${this.#renderFormMessage()}
+      ${aboveActions}
       <div class="actions">
         ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
       </div>
@@ -867,17 +870,12 @@ export class TillTenderPay extends LitElement {
   }
 
   /** `withPlace`: a zone that sends to the kitchen without payment can still send it unpaid. */
-  #renderIdlePay(disabled: boolean, withPlace: boolean) {
+  #renderIdlePay(disabled: boolean, withPlace: boolean, aboveActions: TemplateResult) {
     if (this.counterFoot && this.store.lineCount === 0) return this.#renderCounterFoot();
-    const foot = this.counterFoot;
-    const parkInFoot =
-      foot !== undefined &&
-      ((this.payOffered && foot.amount !== null) ||
-        foot.sendCount !== null ||
-        foot.openMenu !== undefined);
+    const parkInFoot = drawsCounterFoot(this.counterFoot, this.payOffered);
     return html`
       ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
-      ${this.#renderFormMessage()}
+      ${aboveActions}
       <div class="actions idle-actions">
         ${this.#renderTenderButtons(disabled)}
         ${

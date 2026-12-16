@@ -284,7 +284,7 @@ export class StationChoices {
       open.session === this.callbacks.operatorSession() &&
       this.store.lines[open.index] === open.line
     )
-      this.store.setLineMakeAt(open.index, stationId ?? undefined);
+      this.store.setLineMakeAt(open.index, stationId ?? undefined, true);
   }
 
   #stationBillCurrent(bill: NonNullable<DishMove["bill"]>): boolean {

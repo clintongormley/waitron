@@ -2056,8 +2056,8 @@ it.each(
     // Known limit (watcher, 2026-12-09 08:21): a failed print or a printer's name on two lines may
     // need a scroll in the docked pane. At 1000x481 after a card with nothing owed, Handed over's
     // bottom is 10 px below the foot's top with the printer's name on two lines, 16 px after a
-    // failed receipt, 24 px after a failed slip and 49 px after both. After cash with a dish owed,
-    // the first owed dish's bottom is below it at 1024x768: under 1 px after a failed slip and 25 px
+    // failed receipt, 25 px after a failed slip and 50 px after both. After cash with a dish owed,
+    // the first owed dish's bottom is below it at 1024x768: 1 px after a failed slip and 26 px
     // after both. Each ceiling is that measurement rounded down, plus a pixel.
     const handOverCeiling =
       height === 481 && payment === "card" && balance === "settled"
@@ -2065,8 +2065,8 @@ it.each(
             {
               "printer name wraps": 11,
               "receipt failed": 17,
-              "slip failed": 25,
-              "receipt and slip failed": 50,
+              "slip failed": 26,
+              "receipt and slip failed": 51,
             } as Partial<Record<typeof state, number>>
           )[state]
         : undefined;
@@ -2074,7 +2074,7 @@ it.each(
       payment === "cash with change" && balance === "owed"
         ? (
             {
-              768: { "slip failed": 1, "receipt and slip failed": 26 },
+              768: { "slip failed": 2, "receipt and slip failed": 27 },
             } as Partial<Record<number, Partial<Record<typeof state, number>>>>
           )[height]?.[state]
         : undefined;

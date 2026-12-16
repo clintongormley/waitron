@@ -65,10 +65,6 @@ export class TillFindBillDialog extends LitElement {
       wt-dialog[data-behind-pay]::part(dialog) {
         opacity: 0;
       }
-      /* Empty: it takes back the gap before it, so it moves nothing while no refusal shows. */
-      .room {
-        margin-block-start: calc(-1 * var(--wt-space-4));
-      }
       .summary {
         display: flex;
         flex-direction: column;
@@ -272,8 +268,6 @@ export class TillFindBillDialog extends LitElement {
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
     const reopen = bill.reopenElsewhere !== undefined && !this.unconfirmed;
     const actions = saleId !== undefined || deferred || reopen;
-    // A press inside a `data-refusal-steps` brings back a closed refusal, and printing a slip retries
-    // nothing, so with no action rows the room is made under an empty mark below the slip.
     return html`<div class="body">
       <div class="summary">
         <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
@@ -283,8 +277,8 @@ export class TillFindBillDialog extends LitElement {
       ${paymentSlipButton(this.paymentSlip)}
       ${
         !actions
-          ? html`<div class="room" data-refusal-steps></div>`
-          : html`<div class="actions" data-refusal-steps>
+          ? nothing
+          : html`<div class="actions">
               ${
                 saleId === undefined
                   ? nothing

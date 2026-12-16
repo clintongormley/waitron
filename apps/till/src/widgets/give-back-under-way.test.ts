@@ -3159,7 +3159,6 @@ describe("the end screen says when this device cannot print a receipt correction
   const redLine = (el: TillGiveBackUnderWay) => {
     const row = foot(el).querySelector("wt-form-actions");
     if (row === null) return "";
-    expect(row.messageAsLine).toBe(true);
     return String(row.error);
   };
 

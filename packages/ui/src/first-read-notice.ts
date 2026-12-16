@@ -3,7 +3,7 @@ import "./components/wt-button.js";
 import "./components/wt-placeholder.js";
 import "./components/wt-spinner.js";
 import { css, html, nothing } from "lit";
-import { dangerPanelIcon, dangerPanelStyles } from "./danger-panel.js";
+import { dangerIcon, dangerPanelStyles } from "./danger-panel.js";
 import type { FirstReadView } from "./first-read.js";
 import { WtDialog } from "./components/wt-dialog.js";
 import type { WtTopBar } from "./components/wt-top-bar.js";
@@ -158,7 +158,7 @@ export function firstReadNotice(
     ?data-first-read-failed=${failed}
   >
     ${waiting ? html`<wt-spinner decorative></wt-spinner>` : nothing}
-    ${failed ? dangerPanelIcon(unreachable ? "no-wifi" : "warning") : nothing}
+    ${failed ? dangerIcon(unreachable ? "no-wifi" : "warning") : nothing}
     <div role="status" ?data-first-read-status=${!failed}>${waiting ? copy.waiting : nothing}</div>
     <div
       role="alert"

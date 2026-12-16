@@ -18,7 +18,8 @@ import {
   openPartyMenu,
   openTableMenu,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { aboveDock, payUnsent } from "../widgets/refusal-box.test-helpers.js";
+import { pressOrder } from "../../test/order-refusal.js";
+import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
 beforeEach(async () => {
   setLocale("en");
@@ -690,12 +691,20 @@ describe("A803 pay scope", () => {
 
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 
-    /** Each control stays where it was while the box shows over it and after ✕ closes the box. */
+    /** Gives the screen the window's height, as the till's shell gives it the height of its body. */
+    async function asTillBody(el: TillTableOrderScreen): Promise<void> {
+      Object.assign(el.parentElement!.style, { position: "fixed", inset: "0" });
+      await resized(el);
+    }
+
+    /** With the screen laid out as the page, each control stays where it was while the line shows
+     * and after a press ends it. */
     async function expectQuiet(
       el: TillTableOrderScreen,
       controls: () => HTMLElement[],
       text = sentence,
     ): Promise<void> {
+      await asTillBody(el);
       const started = ["pay-tab", "bill-pay", "pay-presented", "confirm-payment"].map((name) =>
         capture(el, name),
       );
@@ -721,9 +730,8 @@ describe("A803 pay scope", () => {
         expect(box.top).toBeGreaterThanOrEqual(0);
         expect(Math.floor(box.bottom)).toBeLessThanOrEqual(innerHeight);
         expect(alert.textContent!.trim()).toBe(text);
-        expect(aboveDock(alert, el)).toBeCloseTo(8);
         expect(at()).toBe(before);
-        await userEvent.click(alert.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+        await pressOrder(el);
         await expect.poll(() => payUnsent()).toBeNull();
         expect(at()).toBe(before);
         const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
@@ -795,7 +803,7 @@ describe("A803 pay scope", () => {
       await expectQuiet(el, () => [rest()!]);
     });
 
-    it("A1976 floats the refusal above the dock and leaves Pay the rest where it was", async () => {
+    it("A2037 shows the line in the dock, leaving the dock's bottom and Pay the rest where they were", async () => {
       const { el } = await mountFooter({
         ...partPaid,
         lines: [],
@@ -805,26 +813,18 @@ describe("A803 pay scope", () => {
         ],
         draftStore: withUnsent(),
       });
-      await resized(el);
+      await asTillBody(el);
       const kept = () =>
-        JSON.stringify(
-          [q(el, "[data-pay-rest]")!, q(el, "[data-order-dock]")!].map((node) =>
-            node.getBoundingClientRect(),
-          ),
-        );
+        JSON.stringify([
+          q(el, "[data-pay-rest]")!.getBoundingClientRect(),
+          q(el, "[data-order-dock]")!.getBoundingClientRect().bottom,
+        ]);
       const before = kept();
       await userEvent.click(q(el, "[data-pay-rest]")!);
       const alert = (await payUnsent())!;
-      await expect
-        .poll(() =>
-          Math.round(
-            q(el, "[data-order-dock]")!.getBoundingClientRect().top -
-              alert.getBoundingClientRect().bottom,
-          ),
-        )
-        .toBe(8);
+      await expect.poll(() => alert.checkVisibility()).toBe(true);
       expect(kept()).toBe(before);
-      await userEvent.click(alert.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+      await pressOrder(el);
       await expect.poll(() => payUnsent()).toBeNull();
       expect(kept()).toBe(before);
     });

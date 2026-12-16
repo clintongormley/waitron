@@ -53,7 +53,7 @@ import { row } from "./testing/xlsx-rows.js";
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import { readBoxAddresses } from "./restricted-page.js";
-import { BOX_FORM_STYLE } from "./guide-pages.js";
+import { BOX_FORM_STYLE, formLine } from "./guide-pages.js";
 import { startWaiting, type WaitingStartDeps } from "./waiting-start.js";
 
 const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
@@ -1239,6 +1239,28 @@ describe("the waiting start", () => {
       }
     });
 
+    it("the sign-in of a box stopped by a person marks its missing field and draws no line above the buttons", async () => {
+      await h.waiting.server.close();
+      h = harness(() => new Promise(() => {}), {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: {
+          db: suite.db,
+          credentialKeyRing: TOTP_KEY_RING,
+          modules: [],
+          shutdown: async () => {},
+        },
+      });
+      const answer = await post({ email: ADMIN.email, password: "", decision: "carry" });
+      expect(answer.status).toBe(400);
+      const html = await answer.text();
+      expect(html).toMatch(
+        /id="carry-on-password"[^>]* aria-describedby="carry-on-password-error"/,
+      );
+      expect(html).toContain('<p id="carry-on-password-error">');
+      expect(html).not.toContain('role="alert"');
+    });
+
     const recordSuccessor = async (successorIsMain = false) => {
       await holdChart(successorIsMain);
       await withNodeTransaction(suite.node, (tx) =>
@@ -1732,7 +1754,7 @@ describe("the waiting start", () => {
             .slice(html.indexOf("<section"))
             .replace(/<script>[\s\S]*?<\/script>/g, "");
           expect(section).toContain(
-            `<p id="old-box-data-passkey-message" role="alert">${escapeHtml(words.passkeyRefused)}</p>\n<p><button type="button" class="secondary" id="old-box-data-passkey"`,
+            `${formLine(words.passkeyRefused, "old-box-data-passkey-message")}\n<p><button type="button" class="secondary" id="old-box-data-passkey"`,
           );
           expect(section).not.toContain("old-box-data-message");
           await stillWaiting();
@@ -1965,7 +1987,7 @@ describe("the waiting start", () => {
       expect(answer.status).toBe(500);
       const shown = await answer.text();
       expect(shown).toContain(
-        '<p id="carry-on-message" role="alert">Request unsuccessful, please try again.</p>',
+        formLine("Request unsuccessful, please try again.", "carry-on-message"),
       );
       expect(log).toHaveBeenCalledWith("warn", "waiting_start.carry_on_failed", {
         errorCode: "unknown",
@@ -2018,7 +2040,7 @@ describe("the waiting start", () => {
       expect(answer.status).toBe(500);
       const refused = await answer.text();
       expect(refused).toContain(
-        '<p id="carry-on-message" role="alert">Request unsuccessful, please try again.</p>',
+        formLine("Request unsuccessful, please try again.", "carry-on-message"),
       );
       expect(refused).not.toContain("owner@example.test");
       expect(log).toHaveBeenCalledWith("warn", "waiting_start.carry_on_failed", {

@@ -1842,7 +1842,9 @@ describe("recoveryApp's Start again choice", () => {
     expect(await page.getByText(spanish.wrongPassword, { exact: true }).isVisible()).toBe(true);
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
     expect(await page.getByText(WORDS.wrongPassword, { exact: true }).isVisible()).toBe(true);
+    expect(await page.getByText(WORDS.forgotten, { exact: true }).isVisible()).toBe(true);
     await page.getByLabel(WORDS.password).fill("pw");
+    expect(await page.getByText(WORDS.forgotten, { exact: true }).count()).toBe(0);
     await page.getByRole("radio", { name: WORDS.moveTitle }).check();
     await page.getByRole("button", { name: WORDS.continue }).click();
     const folder = "state/records/set-aside/s1";

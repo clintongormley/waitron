@@ -75,7 +75,7 @@ export function refundChoices(
 ): { body: TemplateResult; footer?: RefundFoot } {
   return {
     body: html`<p class="heading" data-what-for>${t("give_back.what_for")}</p>
-      <div data-refusal-steps>${rows}</div>
+      <div>${rows}</div>
       ${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
       ${
         checkAgain === null
@@ -205,7 +205,7 @@ export function refundMethodActions(
   disabled: boolean,
   submit: () => void,
 ) {
-  return html`<wt-form-actions message-as-line .error=${error}>${recovery}</wt-form-actions>
+  return html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>
     <wt-button
       data-submit
       .variant=${ready ? "primary" : "secondary"}

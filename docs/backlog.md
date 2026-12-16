@@ -494,7 +494,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (every form, window, sheet, sign-in step, box page and the till's order screen), a refusal is the
   red line above the buttons, restyled bold with the warning sign. The floating red box is only for places
   with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
-  screen and in windows. Spec and full inventory:
+  screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
+  Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done; parts 3 to 5
+  remain. Spec and full inventory:
   `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 
 - **A1976. Refusals the person notices (owner, 2026-12-09).** Redirected by A2037 (13 Dec): the
@@ -871,9 +873,8 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
   and Add to menus' failed read and structured placement result at their own surfaces. Check Split
   joined’s field styles after
   [A1976 PR 2b](superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),
-  which covers the Allergies footer, Split joined’s request refusal and Department transfers’
-  Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
-  A2037 restyles the shared line these move onto.
+  which covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
+  A2037's first part restyled the shared line these move onto.
 
 - **Form implementation leftovers:** eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 

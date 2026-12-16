@@ -1,4 +1,5 @@
 import { openTestTable } from "../test/open-test-table.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -504,7 +505,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
       await flush(el, 10);
       expect(api.submitDraft).toHaveBeenCalledTimes(1);
       expect(activeScreen(el)).toBe("order");
-      expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
+      expect(appRefusal(el)?.textContent?.trim()).toBe(
         "The order was updated, but the table could not be read again.",
       );
     } finally {
@@ -526,7 +527,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
       failRead(new Error("offline after send"));
       await flush(el, 10);
       expect(activeScreen(el)).toBe("floor");
-      expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim() ?? "").toBe("");
+      expect(appRefusal(el)?.textContent?.trim() ?? "").toBe("");
     } finally {
       await resetPage();
     }

@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
-import { dangerPanelIcon, dangerPanelStyles, type DangerPanelIcon } from "../danger-panel.js";
+import { dangerIcon, dangerPanelStyles, type DangerIcon } from "../danger-panel.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-button.js";
 import "./wt-icon-button.js";
@@ -70,7 +70,7 @@ export class WtBanner extends LitElement {
   /** What the floating refusal's message slot holds, which sets its spacing. */
   @property({ reflect: true }) holds: WtBannerHolds = "sentence";
   /** Drawn only by the panel variant. */
-  @property({ attribute: "danger-icon" }) dangerIcon: DangerPanelIcon | "" = "";
+  @property({ attribute: "danger-icon" }) dangerIcon: DangerIcon | "" = "";
   @property() message = "";
   @property({ attribute: "action-label" }) actionLabel = "";
   @property({ attribute: "close-label" }) closeLabel = "";
@@ -142,7 +142,7 @@ export class WtBanner extends LitElement {
         data-floating-refusal=${floating ? this.holds : nothing}
         part="bar"
       >
-        ${icon === "" ? nothing : dangerPanelIcon(icon)}
+        ${icon === "" ? nothing : dangerIcon(icon)}
         <p class="message" data-danger-title>${message}</p>
         ${floating ? this.#close() : this.#action()}
       </div>`;

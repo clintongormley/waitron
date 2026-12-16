@@ -39,7 +39,7 @@ import {
   RESTRICTED_RETURN_WORDS,
 } from "./i18n/restricted-page.js";
 import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
-import { BOX_FORM_STYLE } from "./guide-pages.js";
+import { BOX_FORM_STYLE, formLine } from "./guide-pages.js";
 
 const NODE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const OP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -1088,9 +1088,10 @@ describe("the restricted page's download section", () => {
     return html.slice(start, html.indexOf("</section>", start) + "</section>".length);
   }
 
-  /** The section's markup alone: its script's text names the ids and marks the script clears. */
+  /** The section's markup alone: its script's text names the ids and marks the script clears, and
+   * holds the line it draws. */
   function markup(drawn: string): string {
-    return drawn.replace(/<script>[\s\S]*?<\/script>/g, "");
+    return drawn.replace(/<script\b[\s\S]*?<\/script>/g, "");
   }
 
   it("words every line in English and in Spanish", () => {
@@ -1185,7 +1186,7 @@ describe("the restricted page's download section", () => {
       expect(drawn).toContain(
         `<button type="submit">${escapeHtml(DOWNLOAD[locale].action)}</button>`,
       );
-      expect(drawn).not.toContain('role="alert"');
+      expect(markup(drawn)).not.toContain('role="alert"');
       expect(drawn).toContain(
         '<form method="post" action="/old-box-data" class="box-form" novalidate>',
       );
@@ -1296,11 +1297,7 @@ describe("the restricted page's download section", () => {
       expect(drawn).toContain(`value="${escapeHtml(email)}"`);
       expect(drawn).not.toContain(email);
       expect(markup(drawn)).not.toContain("aria-invalid");
-      inOrder(drawn, [
-        'name="password"',
-        `<p id="old-box-data-message" role="alert">${escapeHtml(message)}</p>`,
-        "<button",
-      ]);
+      inOrder(drawn, ['name="password"', formLine(message, "old-box-data-message"), "<button"]);
     },
   );
 
@@ -1326,7 +1323,7 @@ describe("the restricted page's download section", () => {
         '<button type="submit">',
         'id="old-box-data-passkey-form"',
         '<input type="hidden" name="passkey">',
-        `<p id="old-box-data-passkey-message" role="alert">${escapeHtml(message)}</p>`,
+        formLine(message, "old-box-data-passkey-message"),
         'id="old-box-data-passkey"',
       ]);
     },
@@ -1346,6 +1343,7 @@ describe("the restricted page's download section", () => {
         `<p id="old-box-data-totp-error">${escapeHtml(DOWNLOAD[locale].totpRequired)}</p>`,
         "<button",
       ]);
+      expect(markup(drawn)).not.toContain('role="alert"');
       expect(drawn).toMatch(
         /<input type="text" id="old-box-data-totp" name="totp"[^>]* required autofocus aria-invalid="true" aria-describedby="old-box-data-totp-error">/,
       );
@@ -1381,7 +1379,7 @@ describe("the restricted page's download section", () => {
       inOrder(drawn, [
         'name="password"',
         `<label for="old-box-data-totp">${escapeHtml(DOWNLOAD[locale].totp)} <span class="required">*</span></label>`,
-        `<p id="old-box-data-message" role="alert">${escapeHtml(message)}</p>`,
+        formLine(message, "old-box-data-message"),
         "<button",
       ]);
       expect(drawn).toMatch(/<input type="text" id="old-box-data-totp" name="totp"[^>]* required>/);
@@ -1405,6 +1403,7 @@ describe("the restricted page's download section", () => {
       );
       expect(emailGone).not.toContain("old-box-data-password-error");
       expect(emailGone).not.toContain('id="old-box-data-message"');
+      expect(markup(emailGone)).not.toContain('role="alert"');
       const passwordGone = section(
         (
           await answer(header, {
@@ -1421,6 +1420,7 @@ describe("the restricted page's download section", () => {
       expect(passwordGone).not.toContain("old-box-data-email-error");
       expect(passwordGone).not.toContain('id="old-box-data-message"');
       expect(passwordGone).toContain('value="owner@example.test"');
+      expect(markup(passwordGone)).not.toContain('role="alert"');
     },
   );
 });

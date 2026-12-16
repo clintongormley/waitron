@@ -30,7 +30,7 @@ import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
-import { renderLogoBoxPage } from "./guide-pages.js";
+import { formLine, renderLogoBoxPage } from "./guide-pages.js";
 import { readSuccessor, successorText } from "./restricted-page.js";
 import { knownHandoverSuccessor, type StartPeerCheckOutcome } from "./start-peer-check.js";
 import {
@@ -163,9 +163,7 @@ function formSection(
 ${error("totp")}`
     : "";
   const bottom =
-    view.message === undefined
-      ? ""
-      : `<p id="carry-on-message" role="alert">${escapeHtml(view.message)}</p>\n`;
+    view.message === undefined ? "" : `${formLine(view.message, "carry-on-message")}\n`;
   const intro = shutdown
     ? ""
     : `<h2>${escapeHtml(words.heading)}</h2>

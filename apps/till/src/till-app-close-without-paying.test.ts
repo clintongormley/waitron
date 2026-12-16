@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
 import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { appText } from "../test/order-refusal.js";
 import type { CloseWithoutPayingView, TillApi } from "./api/client.js";
 import type { TillCloseWithoutPaying } from "./widgets/close-without-paying-screen.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
@@ -573,7 +574,7 @@ it("opens nothing while a payment is still out on the bill, and says so", async 
   emit(tableOrder(el), "close-without-paying", { workingOrderId: "wo-4" });
   await flush(el, 5);
 
-  expect(el.shadowRoot!.textContent).toContain(t("bill_pay.sending"));
+  expect(appText(el)).toContain(t("bill_pay.sending"));
   expect(screen(el)).toBeNull();
   expect(api.readCloseWithoutPaying).not.toHaveBeenCalled();
 });

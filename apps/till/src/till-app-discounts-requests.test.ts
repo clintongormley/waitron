@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { TillApp } from "./till-app.js";
@@ -35,7 +36,6 @@ const menuGoneSaid =
   "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.";
 const heading = (el: TillApp) => inSheet(el, "[data-check-heading]")[0]?.textContent?.trim();
 const back = (el: TillApp) => inSheet(el, "[data-check-back]")[0]?.textContent?.trim();
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 const removed = { revision: 1, party: { id: "v1", revision: 4 } };
 const billHolding = () =>
   vi
@@ -71,7 +71,7 @@ describe("moving a whole bill, refused because a discount no longer applies", ()
     expect(heading(el)).toBe("Move blocked by a discount");
     expect(back(el)).toBe("Back to the bill");
     expect(sentences(el)).toEqual([menuGoneSaid]);
-    expect(banner(el)?.textContent ?? "").not.toContain(
+    expect(appRefusal(el)?.textContent ?? "").not.toContain(
       codeMessage("adjustment.no_longer_applies"),
     );
   });
@@ -131,7 +131,7 @@ describe("keeping an overpayment as tip on a table's bill, refused because a dis
     expect(heading(el)).toBe("Tip not kept because of a discount");
     expect(back(el)).toBe("Back to the bill");
     expect(sentences(el)).toEqual([menuGoneSaid]);
-    expect(banner(el)?.textContent ?? "").not.toContain(
+    expect(appRefusal(el)?.textContent ?? "").not.toContain(
       codeMessage("adjustment.no_longer_applies"),
     );
   });
@@ -238,7 +238,7 @@ describe("moving a held Counter order to a table, refused because a discount no 
     expect(api.moveBill).toHaveBeenCalledOnce();
     expect(heading(el)).toBe("Move blocked by a discount");
     expect(sentences(el)).toEqual([menuGoneSaid]);
-    expect(banner(el)?.textContent ?? "").not.toContain(
+    expect(appRefusal(el)?.textContent ?? "").not.toContain(
       codeMessage("adjustment.no_longer_applies"),
     );
   });

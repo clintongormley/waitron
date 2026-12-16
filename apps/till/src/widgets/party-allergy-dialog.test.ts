@@ -10,7 +10,6 @@ import {
   resetPage,
   usePhoneFont,
 } from "./test-helpers.js";
-import { shownFootRefusal } from "./refusal-box.test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
@@ -108,6 +107,12 @@ async function click(el: TillPartyAllergyDialog, selector: string) {
   await userEvent.click(page.elementLocator(target!));
   await el.updateComplete;
 }
+/** The red line in the sheet's foot. The sheet's window draws its footer row's message. */
+const shownLine = (el: TillPartyAllergyDialog): HTMLElement | null =>
+  el
+    .shadowRoot!.querySelector("wt-step-sheet")!
+    .shadowRoot!.querySelector("wt-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>(".footer > [role=alert][data-error]");
 async function headingBack(el: TillPartyAllergyDialog) {
   const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
   await sheet.updateComplete;
@@ -340,20 +345,29 @@ describe("A669 refreshed editor recovery", () => {
   it.each([
     [390, 844],
     [740, 360],
-  ] as const)("at %i×%i keeps both answers clear of the refusal's box", async (width, height) => {
-    await page.viewport(width, height);
-    onTestFinished(() => page.viewport(414, 896));
-    const el = await mount();
-    el.refusal = "The answer has not arrived";
-    await el.updateComplete;
-    const box = await shownFootRefusal(el);
-    for (const answer of ["[data-none]", "[data-allergies]"])
-      expect(
-        box.getBoundingClientRect().top -
-          el.shadowRoot!.querySelector(answer)!.getBoundingClientRect().bottom,
-        answer,
-      ).toBeGreaterThanOrEqual(15.5);
-  });
+  ] as const)(
+    "at %i×%i draws a refusal as the red line under both answers and above Cancel",
+    async (width, height) => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount();
+      el.refusal = "The answer has not arrived";
+      await el.updateComplete;
+      await expect.poll(() => shownLine(el)).not.toBeNull();
+      const line = shownLine(el)!;
+      expect(line.getAttribute("role")).toBe("alert");
+      expect(line.textContent!.trim()).toBe("The answer has not arrived");
+      for (const answer of ["[data-none]", "[data-allergies]"])
+        expect(
+          line.getBoundingClientRect().top -
+            el.shadowRoot!.querySelector(answer)!.getBoundingClientRect().bottom,
+          answer,
+        ).toBeGreaterThanOrEqual(0);
+      expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        el.shadowRoot!.querySelector("[data-cancel]")!.getBoundingClientRect().top,
+      );
+    },
+  );
 
   it("keeps a long refusal under the heading on a small screen at the largest text", async () => {
     await pageAt(320, 568, 130);
@@ -364,8 +378,10 @@ describe("A669 refreshed editor recovery", () => {
     el.refusal = codeMessage("handover.stepping_down");
     await el.updateComplete;
     const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
-    const box = await shownFootRefusal(el);
-    expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    await expect.poll(() => shownLine(el)).not.toBeNull();
+    const line = shownLine(el)!;
+    expect(line.textContent!.trim()).toBe(codeMessage("handover.stepping_down"));
+    expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       sheet.shadowRoot!.querySelector('[part="heading"]')!.getBoundingClientRect().bottom,
     );
   });
@@ -770,7 +786,7 @@ describe("A669 allergy dialog", () => {
     el.busy = false;
     el.refusal = "Connection lost";
     await el.updateComplete;
-    expect((await shownFootRefusal(el)).textContent).toContain("Connection lost");
+    await expect.poll(() => shownLine(el)?.textContent?.trim()).toBe("Connection lost");
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       false,
     );

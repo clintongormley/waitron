@@ -4,7 +4,7 @@ import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { withNodeTransaction, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -14,6 +14,7 @@ import { seedManager } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recordHandoverRestrictionTx } from "@waitron/node-db";
 import { boxHostnameFor, BOX_HOSTNAME } from "./box-name.js";
+import { formLine } from "./guide-pages.js";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
 import type { Logger } from "./logger.js";
 import { oldBoxDataRoute } from "./old-box-data-page.js";
@@ -181,6 +182,27 @@ async function drawRefusal(): Promise<void> {
     .toBe(words.signInRefused);
 }
 
+it("draws the sign-in's refusal line 16 px under the password field and 12 px over Download", async () => {
+  await drawRefusal();
+  const gaps = await page.locator("#old-box-data-message").evaluate((line) => {
+    const box = line.getBoundingClientRect();
+    const field = line.previousElementSibling!.querySelector("#old-box-data-password")!;
+    const button = line.nextElementSibling!.querySelector("button[type=submit]")!;
+    return {
+      above: box.top - field.getBoundingClientRect().bottom,
+      below: button.getBoundingClientRect().top - box.bottom,
+    };
+  });
+  expect(gaps).toEqual({ above: 16, below: 12 });
+});
+
+it("ends the sign-in's refusal line once the person edits the password", async () => {
+  await drawRefusal();
+  await page.locator("#old-box-data-password").pressSequentially("c");
+  expect(await page.locator("[role=alert]").count()).toBe(0);
+  expect(await page.inputValue("#old-box-data-password")).toBe("c");
+});
+
 it("downloads the workbook from the passkey button, at this box's own name", async () => {
   await page.goto(ownPage());
   const button = page.getByRole("button", { name: words.passkeyAction });
@@ -215,6 +237,15 @@ it("shows its one failure line above the button, in place of the page's refusal 
   await page.getByRole("button", { name: words.passkeyAction }).click();
   const line = page.locator("#old-box-data-passkey-message");
   await expect.poll(() => line.textContent()).toBe(words.passkeyCancelled);
+  const drawn = formLine(words.passkeyCancelled, "old-box-data-passkey-message");
+  expect(
+    await line.evaluate((alert, markup) => {
+      const parsed = document.createElement("template");
+      parsed.innerHTML = markup;
+      return alert.isEqualNode(parsed.content.firstElementChild);
+    }, drawn),
+  ).toBe(true);
+  expect(await line.evaluate((alert) => getComputedStyle(alert).fontSize)).toBe("16px");
   expect(await page.locator("[role=alert]").count()).toBe(1);
   expect(await page.locator("#old-box-data-message, [id$=-error], [aria-invalid]").count()).toBe(0);
   expect(
@@ -223,6 +254,27 @@ it("shows its one failure line above the button, in place of the page's refusal 
     ),
   ).toBe(true);
   expect(await page.getByRole("button", { name: words.passkeyAction }).isEnabled()).toBe(true);
+});
+
+it("clears the page's field marks and the last attempt's line as soon as the button is pressed", async () => {
+  await drawCodeRefusal();
+  const refusals = page.locator("[role=alert], [id$=-error], [aria-invalid]");
+  const line = page.locator("#old-box-data-passkey-message");
+  const held: Route[] = [];
+  await page.route("**/old-box-data/passkey-options", (route) => void held.push(route));
+  const shownWhileWaiting: string[][] = [];
+  for (const attempt of [1, 2]) {
+    await page.getByRole("button", { name: words.passkeyAction }).click();
+    await expect.poll(() => held.length).toBe(attempt);
+    shownWhileWaiting.push(await refusals.evaluateAll((all) => all.map((shown) => shown.id)));
+    await held[attempt - 1]!.fulfill({ status: 500 });
+    await expect
+      .poll(() => page.getByRole("button", { name: words.passkeyAction }).isEnabled())
+      .toBe(true);
+    expect(await line.allTextContents()).toEqual([words.passkeyCancelled]);
+    expect(await refusals.count()).toBe(1);
+  }
+  expect(shownWhileWaiting).toEqual([[], []]);
 });
 
 it("fetches the page again when a wipe began after it was drawn, without posting a form again", async () => {

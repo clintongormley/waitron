@@ -170,25 +170,28 @@ export function splitPickStep({
     }
     <div class="split-counts" @keydown=${onCountKey}>${stayingField()} ${leavingField()}</div>
     ${asking && sources !== undefined ? question(sources) : nothing}`;
-  const messages = html`<div class="table-action-message">
+  const said =
+    message !== null || takeOverMessage !== null || relocationRefusal !== "" || readFailed;
+  const messages = html`<div class="table-action-message" slot="message">
     ${
       message === null
         ? nothing
-        : html`<p class="form-message" role="alert" data-split-refusal @refund-excess=${onRefund}>
-            ${message}
-          </p>`
+        : html`<div data-split-refusal @refund-excess=${onRefund}>${formMessage(message)}</div>`
     }
     ${
       takeOverMessage === null
         ? nothing
-        : html`<p class="form-message" role="alert" data-split-take-over-refusal>
-            ${takeOverMessage}
-          </p>`
+        : html`<div data-split-take-over-refusal>${formMessage(takeOverMessage)}</div>`
     }
     ${formMessage(relocationRefusal)}
-    <wt-form-actions .error=${readFailed ? t("table.split_read_failed") : ""}></wt-form-actions>
+    ${
+      readFailed
+        ? html`<div data-split-read-failed>${formMessage(t("table.split_read_failed"))}</div>`
+        : nothing
+    }
   </div>`;
   const actions = html`<wt-foot-button-bar>
+    ${said ? messages : nothing}
     ${
       asking
         ? html`<wt-button
@@ -212,7 +215,7 @@ export function splitPickStep({
           </wt-button>`
     }
   </wt-foot-button-bar>`;
-  return tableActionStep("split-pick", heading, body, busy, html`${messages}${actions}`);
+  return tableActionStep("split-pick", heading, body, busy, actions);
 }
 
 export type SplitSide = "staying" | "leaving";
@@ -563,7 +566,7 @@ export class TableOrderSplitPanel {
     // The refused line is at the foot, which the bill's row can leave below the window.
     if (this.options.splitTakeOverMessage !== null)
       this.options.host.renderRoot
-        .querySelector("[data-split-pick] wt-form-actions")
+        .querySelector("[data-split-pick] [data-split-take-over-refusal]")
         ?.scrollIntoView({ block: "nearest" });
   }
 

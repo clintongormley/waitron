@@ -107,9 +107,7 @@ export const orderColumnStyles = css`
     position: static;
     margin: 0;
     --order-status-notice-start: auto;
-    --order-status-notice-end: calc(
-      max(var(--order-dock-height, 0px), var(--till-refusal-top, 0px)) + var(--wt-space-2)
-    );
+    --order-status-notice-end: calc(var(--order-dock-height, 0px) + var(--wt-space-2));
     --order-status-notice-width: max-content;
     --order-status-notice-max: calc(var(--order-column-width) - 3 * var(--wt-tap-min));
     --order-status-notice-side: var(--wt-space-3);

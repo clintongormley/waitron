@@ -1,6 +1,6 @@
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { css, unsafeCSS } from "lit";
-import { visuallyHiddenStyles, floorChipStyles, formMessageStyles, baseStyles } from "@waitron/ui";
+import { visuallyHiddenStyles, floorChipStyles, baseStyles } from "@waitron/ui";
 import { flagChoiceStyles } from "../widgets/flag-choice.js";
 import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { tableOrderLoadingStyles } from "./table-order-loading.js";
@@ -16,15 +16,13 @@ import { draftSelectingStyles } from "./draft-selecting.js";
 import { draftMoveStyles } from "./draft-move.js";
 import { draftNewCourseStyles } from "./draft-lift.js";
 import { priceWasStyles } from "../widgets/price-was.js";
-import { refusalPartStyles } from "../widgets/refusal-box.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import { draftCourseHeadingStyles } from "./draft-course-heading.js";
 import { billControlStyles } from "./table-bill-controls.js";
-import { orderFootStyles } from "../widgets/order-foot.js";
+import { orderFootStyles, refusalLineStyles } from "../widgets/order-foot.js";
 import { tablePartyMenuStyles } from "./table-party-menu.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { orderColumnStyles } from "./order-column-styles.js";
-import { refusalRoomStyles } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const tableOrderDetailStyles = css`
@@ -47,7 +45,6 @@ export const tableOrderDetailStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  ${refusalPartStyles}
   .split-counts {
     display: flex;
     flex-direction: column;
@@ -487,7 +484,7 @@ export const tableOrderStyleSheets = [
   emptyReadMessageStyles,
   billMoneyNoticeStyles,
   ...tableOrderLoadingStyles,
-  formMessageStyles,
+  ...refusalLineStyles,
   flagChoiceStyles,
   dishDetailsWindowStyles,
   floorChipStyles,
@@ -504,5 +501,4 @@ export const tableOrderStyleSheets = [
   orderColumnStyles,
   draftTitleStyles,
   draftSelectingStyles,
-  refusalRoomStyles,
 ];

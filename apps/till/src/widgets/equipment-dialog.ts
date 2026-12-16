@@ -803,7 +803,6 @@ export class TillEquipmentDialog extends LitElement {
         .heading=${t("equipment.title")}
         .dismissible=${!this.saving}
         .beforeClose=${this.#beforeClose}
-        footer-message-as-line
         @wt-close=${() => this.#close()}
       >
         ${

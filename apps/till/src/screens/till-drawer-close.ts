@@ -18,6 +18,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../api/drawer-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
@@ -233,7 +234,7 @@ export class TillDrawerClose extends LitElement {
         block-size: calc(var(--wt-space-6) + var(--wt-space-1));
       }
 
-      [data-drawer-feedback] {
+      [data-drawer-feedback]:not([slot]) {
         max-inline-size: var(--wt-till-chooser-dialog-width);
         margin-inline: auto;
         padding-inline: var(--wt-space-4);
@@ -434,7 +435,8 @@ export class TillDrawerClose extends LitElement {
       }
     } catch (error) {
       if (this.#permissionRefused(error)) return;
-      const code = (error as { code?: string } | null)?.code;
+      const refusal = (error ?? {}) as { code?: string; reason?: unknown };
+      const { code } = refusal;
       if (
         snapshot.state === "counted" &&
         (code === "drawer.close_changed" ||
@@ -447,7 +449,10 @@ export class TillDrawerClose extends LitElement {
         this.snapshot = null;
         this.error = t("drawer_close.reopen");
       } else {
-        this.error = t("drawer_close.failed");
+        this.error =
+          code === undefined
+            ? t("drawer_close.failed")
+            : codeMessage(code, currentLocale(), refusal);
       }
     } finally {
       this.busy = false;
@@ -666,6 +671,14 @@ export class TillDrawerClose extends LitElement {
     const stale =
       saved !== null && !counting && compareDecimal(decimal(saved.available), decimal("0.00")) < 0;
     const editing = snapshot !== null && finished === null && !stale;
+    const feet = editing || finished !== null || this.switchOperator;
+    const refused = stale || error ? "" : this.error;
+    const feedback =
+      refused === ""
+        ? nothing
+        : html`<div slot=${feet ? "message" : nothing} data-drawer-feedback>
+            ${formMessage(refused)}
+          </div>`;
     const canSave = editing && amount !== null && !error && !busy;
     const title = t(finished ? "drawer_close.saved" : "drawer_close.heading");
     const name = this.printerName
@@ -723,10 +736,11 @@ export class TillDrawerClose extends LitElement {
             }
           </div>
           <div slot="footer">
-            <div data-drawer-feedback>${formMessage(stale || error ? "" : this.error)}</div>
+            ${feet ? nothing : feedback}
             ${
-              editing || finished || this.switchOperator
+              feet
                 ? html`<wt-foot-button-bar>
+                    ${feedback}
                     ${
                       this.switchOperator
                         ? html`<wt-button

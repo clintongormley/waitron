@@ -1,4 +1,5 @@
 import { leaveCoordinatorFor } from "@waitron/ui";
+import { appRefusal, appText } from "../test/order-refusal.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CloseWithoutPayingView } from "./api/client.js";
@@ -63,7 +64,7 @@ const product: TillProduct = {
 };
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+const banner = (el: TillApp) => appRefusal(el);
 
 beforeEach(() => {
   resetBillPayDrafts();
@@ -116,7 +117,7 @@ async function openCounter(el: TillApp) {
 
 function expectRefused(el: TillApp) {
   expect(banner(el)?.textContent?.trim()).toBe(codeMessage(refusal.code));
-  expect(el.shadowRoot!.textContent).not.toContain(refusal.code);
+  expect(appText(el)).not.toContain(refusal.code);
   expect(
     el.shadowRoot!.querySelector("till-ticket-view, till-settlement-document-dialog"),
   ).toBeNull();
@@ -362,6 +363,7 @@ it.each(["confirm-payment", "collect-order"])(
     await screen.updateComplete;
     await form.updateComplete;
     expect(banner(el)?.textContent).toContain(t("tender.tip_not_recorded"));
+    expect(banner(el)!.checkVisibility()).toBe(true);
     expect(leaveCoordinatorFor(form)!.isDirty([form])).toBe(true);
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(".tip-input")?.value,

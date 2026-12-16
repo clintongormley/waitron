@@ -20,6 +20,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { TillApi } from "../api/client.js";
 import type { DrawerEntryRequest } from "../api/drawer-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { amountEntry, typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -145,7 +146,8 @@ export class TillDrawerCash extends LitElement {
   }
 
   #showRefusal(error: unknown): void {
-    const { code, field } = (error ?? {}) as { code?: string; field?: unknown };
+    const refusal = (error ?? {}) as { code?: string; field?: unknown };
+    const { code, field } = refusal;
     if (code === "drawer.entry_invalid_field" && (field === "amount" || field === "reason")) {
       this.refusals = {
         [field]: t(field === "amount" ? "drawer_entry.amount_error" : "drawer_entry.reason_error"),
@@ -154,15 +156,15 @@ export class TillDrawerCash extends LitElement {
     } else {
       this.switchOperator = code === "authorization.not_permitted";
       this.refusals = {
-        request: t(
-          this.switchOperator
-            ? "drawer_entry.permission"
-            : code === "drawer.assignment_changed" || code === "drawer.no_printer"
-              ? "drawer_entry.reopen"
-              : code === "submission.id_reused"
-                ? "drawer_entry.reused"
-                : "drawer_entry.failed",
-        ),
+        request: this.switchOperator
+          ? t("drawer_entry.permission")
+          : code === "drawer.assignment_changed" || code === "drawer.no_printer"
+            ? t("drawer_entry.reopen")
+            : code === "submission.id_reused"
+              ? t("drawer_entry.reused")
+              : code === undefined
+                ? t("drawer_close.failed")
+                : codeMessage(code, currentLocale(), refusal),
       };
     }
     this.#feedback.newRefusal();

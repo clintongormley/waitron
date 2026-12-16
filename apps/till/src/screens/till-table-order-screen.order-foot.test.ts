@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { modalOpen } from "@waitron/ui/src/modal-layer.js";
 import { userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { decimal, formatMoney } from "@waitron/shared";
@@ -22,6 +23,7 @@ import {
   burger,
   draftRows,
   flan,
+  ham,
   menuOf,
   mount,
   orderScroller,
@@ -44,7 +46,8 @@ import {
   currentGroup,
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { aboveDock, payUnsent } from "../widgets/refusal-box.test-helpers.js";
+import { besideRefusals, payUnsent } from "../widgets/refusal-box.test-helpers.js";
+import { pressOrder } from "../../test/order-refusal.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -98,6 +101,15 @@ function areaBottom(host: HTMLElement): number {
 function dockOf(el: TillTableOrderScreen): HTMLElement {
   return el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
 }
+
+/** The shared red line in the message slot of the foot bar inside `holder`. */
+const lineIn = (holder: Element | null) =>
+  holder?.querySelector<HTMLElement>(
+    'wt-foot-button-bar > p.form-message[slot="message"][role="alert"]',
+  ) ?? null;
+const footLine = (el: TillTableOrderScreen) => lineIn(dockOf(el));
+const menuFootLine = (el: TillTableOrderScreen) =>
+  lineIn(el.shadowRoot!.querySelector(".menu-sheet-footer"));
 
 it("keeps room for the current bar as the basket reveals an added dish", async () => {
   const { el } = await inWindow(390, 844, [{ product: beer, quantity: "1" }]);
@@ -402,8 +414,9 @@ describe("the order foot's Pay", () => {
     const started = ["bill-pay", "pay-presented", "pay-tab"].map((name) => capture(el, name));
     await userEvent.click(foot(el, "pay")!);
     await el.updateComplete;
-    const alert = (await payUnsent())!;
-    expect(aboveDock(alert, el)).toBeCloseTo(8);
+    await payUnsent();
+    await el.updateComplete;
+    expect(words(footLine(el)!)).toBe(t("bill_pay.unsent"));
     expect(started.flat()).toEqual([]);
   });
 
@@ -689,5 +702,149 @@ describe("Order opens with its order clear of the dock", () => {
     } finally {
       document.fonts.delete(face);
     }
+  });
+});
+
+describe("the order screen's refusal is the red line in its foot", () => {
+  const withUnsent = () =>
+    inWindow(390, 844, [{ product: beer, quantity: "1" }], {
+      party: footerParty,
+      bills: [footerBill],
+    });
+
+  it("says why an unsent bill cannot be paid above the foot's buttons, which stay where they were, and the bill gives up the room", async () => {
+    const { el } = await withUnsent();
+    const pay = foot(el, "pay")!;
+    expect(pay.hasAttribute("unavailable")).toBe(true);
+    const before = pay.getBoundingClientRect();
+    const dockBefore = dockOf(el).getBoundingClientRect();
+    const sized = () =>
+      parseFloat(dockOf(el).parentElement!.style.getPropertyValue("--order-dock-size"));
+    const sizeBefore = sized();
+
+    await userEvent.click(pay);
+    await drawn(el);
+
+    const said = footLine(el)!;
+    expect(said).not.toBeNull();
+    expect(words(said)).toBe(t("bill_pay.unsent"));
+    expect(said.querySelector("[data-danger-icon]")).not.toBeNull();
+    expect(said.checkVisibility()).toBe(true);
+    expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], p.error")).toBeNull();
+    const after = pay.getBoundingClientRect();
+    expect(after.bottom).toBeCloseTo(before.bottom, 0);
+    expect(after.left).toBeCloseTo(before.left, 0);
+    expect(after.width).toBeCloseTo(before.width, 0);
+    expect(said.getBoundingClientRect().bottom).toBeLessThanOrEqual(after.top);
+    const grown = said.getBoundingClientRect().height;
+    expect(dockOf(el).getBoundingClientRect().top).toBeLessThanOrEqual(dockBefore.top - grown);
+    expect(sized()).toBeGreaterThanOrEqual(sizeBefore + grown);
+  });
+
+  it("ends on the next press, and a press on the greyed Pay says it again without taking it down between", async () => {
+    const { el } = await withUnsent();
+    const pay = foot(el, "pay")!;
+    await userEvent.click(pay);
+    await drawn(el);
+    expect(footLine(el)).not.toBeNull();
+
+    const said = footLine(el)!;
+    const taken: Node[] = [];
+    const watch = new MutationObserver((changes) =>
+      taken.push(...changes.flatMap((change) => [...change.removedNodes])),
+    );
+    watch.observe(dockOf(el), { childList: true, subtree: true });
+    // A finger's press: down, a frame or more, then the click.
+    pay.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+    await drawn(el);
+    expect(footLine(el)).toBe(said);
+    pay.click();
+    await drawn(el);
+    watch.disconnect();
+    expect(taken).not.toContain(said);
+    expect(footLine(el)).toBe(said);
+
+    await userEvent.click(footLine(el)!);
+    await drawn(el);
+    expect(footLine(el)).toBeNull();
+    expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], p.error")).toBeNull();
+  });
+
+  it("keeps the till's failure to load on a press, which has no way to end it", async () => {
+    const { el } = await withUnsent();
+    besideRefusals().say("held.stale");
+    await drawn(el);
+    expect(words(footLine(el)!)).toBe("held.stale");
+    await userEvent.click(footLine(el)!);
+    await drawn(el);
+    expect(footLine(el)).toBeNull();
+
+    besideRefusals().say("boot.error");
+    await drawn(el);
+    await userEvent.click(footLine(el)!);
+    await drawn(el);
+    expect(words(footLine(el)!)).toBe("boot.error");
+  });
+
+  it("stays through a press inside a window open over the order, and ends at a press on the order", async () => {
+    const { el } = await withUnsent();
+    besideRefusals().say("sale.unconfirmed");
+    await drawn(el);
+    expect(words(footLine(el)!)).toBe("sale.unconfirmed");
+    const naming = (open: boolean) =>
+      Object.assign(el, { billNaming: open ? { billId: "wo-4", value: "", refusal: "" } : null });
+
+    naming(true);
+    await drawn(el);
+    await expect.poll(modalOpen).toBe(true);
+    const field = el
+      .shadowRoot!.querySelector("till-bill-name-dialog")!
+      .shadowRoot!.querySelector("wt-input")!
+      .shadowRoot!.querySelector("input")!;
+    await userEvent.click(field);
+    await drawn(el);
+    expect(words(footLine(el)!)).toBe("sale.unconfirmed");
+
+    naming(false);
+    await drawn(el);
+    await expect.poll(modalOpen).toBe(false);
+    expect(words(footLine(el)!)).toBe("sale.unconfirmed");
+    await pressOrder(el);
+    await drawn(el);
+    expect(footLine(el)).toBeNull();
+  });
+
+  it("with the phone's menu raised, is the line in the menu's own foot", async () => {
+    const { el } = await inWindow(390, 844, [], {
+      products: [beer, ham],
+      menus: menuOf([beer, ham]),
+    });
+    await showView(el, "menu");
+    await drawn(el);
+    besideRefusals().say("held.stale");
+    await drawn(el);
+    const said = menuFootLine(el)!;
+    expect(words(said)).toBe("held.stale");
+    expect(said.checkVisibility()).toBe(true);
+    expect(said.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      el.shadowRoot!.querySelector("[data-menu-foot]")!.getBoundingClientRect().top,
+    );
+  });
+
+  it("while the weighing keypad hides the menu's foot, stays a band at the top of the page", async () => {
+    const { el } = await inWindow(390, 844, [], {
+      products: [beer, ham],
+      menus: menuOf([beer, ham]),
+    });
+    await showView(el, "menu");
+    await drawn(el);
+    await tap(el, ham.name);
+    await drawn(el);
+    expect(el.shadowRoot!.querySelector(".menu-sheet-footer")!.closest("[hidden]")).not.toBeNull();
+    besideRefusals().say("held.stale");
+    await drawn(el);
+    expect(menuFootLine(el)).toBeNull();
+    const band = besideRefusals().shadowRoot!.querySelector("p.error")!;
+    expect(words(band)).toBe("held.stale");
   });
 });

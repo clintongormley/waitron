@@ -1,7 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
+import { refusalPartStyles } from "./refusal-box.js";
 
 export interface OrderFoot {
   /** Draws Menu; the screen leaves it out while the menu is beside the order. */
@@ -25,6 +27,8 @@ export interface OrderFoot {
   readonly sendCount: number | null;
   readonly sendDisabled?: boolean;
   readonly sendLoading?: boolean;
+  /** Lines for the foot bar's message slot, above the buttons. */
+  readonly message?: TemplateResult | typeof nothing;
   /** A help badge drawn after the buttons, for the screen to hang where it wants. */
   readonly help?: TemplateResult;
   readonly busy?: boolean;
@@ -33,6 +37,36 @@ export interface OrderFoot {
   readonly onSend: () => void;
   readonly onFinish?: () => void;
 }
+
+/** What the Counter's order draws in its foot bar. */
+export interface CounterFoot {
+  readonly amount: string | null;
+  readonly sendCount: number | null;
+  readonly round?: boolean;
+  readonly busy: boolean;
+  readonly openMenu?: (() => void) | undefined;
+  /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
+  readonly message?: TemplateResult | typeof nothing;
+}
+
+/** Whether `foot` draws a foot bar. */
+export const drawsCounterFoot = (foot: CounterFoot | undefined, payOffered: boolean): boolean =>
+  foot !== undefined &&
+  ((payOffered && foot.amount !== null) || foot.openMenu !== undefined || foot.sendCount !== null);
+
+/** For a shadow root that draws the app's refusals as lines: the red line, and a refusal's own
+ * button under its sentence. */
+export const refusalLineStyles = [
+  formMessageStyles,
+  refusalPartStyles,
+  css`
+    /* As specific as the Counter foot's own padding rules, so a root lists these styles after
+       orderFootStyles. */
+    .error-action wt-button {
+      --wt-action-padding: initial;
+    }
+  `,
+];
 
 /** For the shadow root `renderOrderFoot` draws into. */
 export const orderFootStyles = css`
@@ -163,7 +197,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
-    ${foot.extraAction ?? nothing}
+    ${foot.message ?? nothing}${foot.extraAction ?? nothing}
     ${
       foot.menu
         ? html`<wt-button

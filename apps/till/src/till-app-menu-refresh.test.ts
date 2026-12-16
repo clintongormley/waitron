@@ -1,4 +1,5 @@
 import { idleLiveReadFor, showCounterMenu } from "./widgets/test-helpers.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -343,7 +344,7 @@ const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillBasketRefreshDialog>("till-basket-refresh-dialog");
 const dialogText = (el: TillApp) =>
   (dialog(el)!.shadowRoot!.textContent ?? "").replace(/\s+/g, " ");
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 
 async function toCounter(el: TillApp, permissions: string[] = []): Promise<TillCounterScreen> {
   await flush(el);

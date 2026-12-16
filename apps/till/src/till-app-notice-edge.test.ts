@@ -11,6 +11,7 @@ import {
   toFloor,
 } from "../test/party-app-fixture.js";
 import { asPage } from "../test/page-layout.js";
+import { appRefusal } from "../test/order-refusal.js";
 
 /** What a person's pointer would land on there, through every shadow root. */
 function deepestAt(x: number, y: number): Element | null {
@@ -77,11 +78,11 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
     Object.assign(el, { errorKey: "held.stale" });
     await flush(el);
     await resized(order);
-    expect(notice(el, "wt-banner.error").checkVisibility()).toBe(true);
+    expect(appRefusal(el)!.checkVisibility()).toBe(true);
     expect(bar.getBoundingClientRect().top).toBe(before);
   });
 
-  it("draws the yellow menu-change notice whole at the top while the refusal floats above the order's foot", async () => {
+  it("draws the yellow menu-change notice whole at the top while the refusal shows in the order's foot", async () => {
     const el = await tillApp();
     const order = await openPartyTable(el);
     Object.assign(el, { errorKey: "held.stale", basketStale: true });
@@ -92,10 +93,10 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
       "The menu has changed.",
     );
     expectWhole(el, refresh);
-    const error = notice(el, "wt-banner.error").getBoundingClientRect();
-    const dock = order.shadowRoot!.querySelector(".order-dock")!.getBoundingClientRect();
-    expect(dock.top - error.bottom).toBeCloseTo(8);
-    expect(error.top).toBeGreaterThan(refresh.getBoundingClientRect().bottom);
+    const error = appRefusal(el)!;
+    expect(error.getBoundingClientRect().top).toBeGreaterThan(
+      refresh.getBoundingClientRect().bottom,
+    );
   });
 
   it("keeps the notices' own 12px margin on the floor, with no table's order open", async () => {

@@ -18,6 +18,7 @@ import {
 } from "@waitron/provisioning/testing/start-again-attempt";
 import { AppError, type SupportedLocale } from "@waitron/shared";
 import { FULL_DISK_BYTES } from "./boot-failure.js";
+import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -136,15 +137,14 @@ describe("renderStartAgainSection", () => {
     expect(secure).not.toContain(escapeHtml(START_AGAIN_PAGE_WORDS["en-GB"].insecureForm));
   });
 
-  it("with secure: false, draws the bottom message under the insecure-form text, and still no password box", () => {
+  it("with secure: false, draws a refusal's red line in place of the insecure-form text, and still no password box", () => {
     for (const locale of LANGS) {
       const text = START_AGAIN_PAGE_WORDS[locale];
       const html = render({ locale, secure: false, message: { kind: "insecure" } });
-      const message = `<p id="start-again-message">${escapeHtml(text.insecure)}</p>`;
+      const message = formLine(text.insecure, "start-again-message");
       expect(html, locale).toContain(message);
-      expect(html.indexOf(message), locale).toBeGreaterThan(
-        html.indexOf(escapeHtml(text.insecureForm)),
-      );
+      expect(html, locale).not.toContain(escapeHtml(text.insecureForm));
+      expect(html.indexOf(message), locale).toBeGreaterThan(html.indexOf("</ul>"));
       expect(html, locale).not.toMatch(/<input\b/);
       expect(html, locale).not.toMatch(/<form\b/);
     }
@@ -273,7 +273,10 @@ describe("renderStartAgainSection", () => {
   it("shows each message in both languages in its place", () => {
     const fieldOf = (html: string, id: string) =>
       html.match(new RegExp(`<p id="${id}">([^<]*)</p>`))?.[1];
-    const bottomOf = (html: string) => html.match(/<p id="start-again-message">([^<]*)<\/p>/)?.[1];
+    const bottomOf = (html: string) =>
+      html.match(
+        /<p id="start-again-message" class="form-message" role="alert"><svg [^>]*><path [^>]*\/><\/svg><span>([^<]*)<\/span><\/p>/,
+      )?.[1];
     const continueAt = (html: string) => html.indexOf('<button type="submit">');
     for (const locale of LANGS) {
       const text = START_AGAIN_PAGE_WORDS[locale];

@@ -15,7 +15,7 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { PanelKeysFit } from "./compact-keys.js";
 import { helpBadge } from "./help-badge.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
-import { recoveryLink } from "./recovery-refusal.js";
+import { footLine, recoveryLink } from "./recovery-refusal.js";
 
 registerIcons({
   "pay-card": "M2 3h12v10H2V3zm1.5 1.5v2h9v-2h-9zm0 3.5v3.5h9V8h-9z",
@@ -158,11 +158,6 @@ export const quietPayStyles = css`
   .quiet-pay-footer [data-pay-card-ask] wt-button {
     --wt-tap-min: var(--question-height);
     --wt-action-font-size: var(--wt-font-size-lg);
-  }
-
-  .quiet-pay-footer > wt-form-actions {
-    padding-inline: var(--wt-space-4);
-    --wt-foot-message-inset: calc(var(--wt-space-3) - var(--wt-space-4));
   }
 
   :is([data-quiet-pay-card], [data-quiet-pay-manual]) wt-icon {
@@ -329,20 +324,17 @@ export function quietZeroPay(
     amount,
     breakdown: html`<span slot="breakdown">${t("bill_pay.zero_menu_amount")}</span>`,
     body: html`<p class="quiet-zero-pay-note">${t("bill_pay.zero_menu_confirm")}</p>`,
-    actions: html`<wt-form-actions
-        .error=${refusal === null ? "" : refusalText(refusal, { checkTime: checkTimeOffered, billPayment: true })}
+    actions: html`<wt-foot-button-bar>
+      ${footLine(
+        refusal === null
+          ? ""
+          : refusalText(refusal, { checkTime: checkTimeOffered, billPayment: true }),
+        recoveryLink(refusal),
+      )}
+      <wt-button variant="primary" .loading=${busy} .disabled=${busy} @click=${() => void confirm()}
+        >${t("action.confirm_payment")}</wt-button
       >
-        ${recoveryLink(refusal)}
-      </wt-form-actions>
-      <wt-foot-button-bar>
-        <wt-button
-          variant="primary"
-          .loading=${busy}
-          .disabled=${busy}
-          @click=${() => void confirm()}
-          >${t("action.confirm_payment")}</wt-button
-        >
-      </wt-foot-button-bar>`,
+    </wt-foot-button-bar>`,
   });
 }
 
@@ -362,11 +354,14 @@ export function quietTenderActions(
     card,
     cash,
     manual,
+    message,
   }: {
     /** `checkAgain`: the card already sent has no known outcome. */
     card?: QuietTenderAction & { retry: boolean; checkAgain?: boolean };
     cash?: QuietTenderAction;
     manual?: QuietTenderAction;
+    /** A `wt-form-actions` with `slot="message"`, drawn in the foot above the buttons. */
+    message?: TemplateResult;
   },
 ): TemplateResult {
   const cardIcon = busy ? nothing : html`<wt-icon name="pay-card"></wt-icon>`;
@@ -417,7 +412,7 @@ export function quietTenderActions(
           >${t("tender.cash")}</wt-button
         >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
-    >${mainLast(row, main, cashButton)}${
+    >${message ?? nothing}${mainLast(row, main, cashButton)}${
       manual?.primary ? nothing : manualButton
     }</wt-foot-button-bar
   >`;

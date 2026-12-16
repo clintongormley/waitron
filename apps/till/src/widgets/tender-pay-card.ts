@@ -44,7 +44,6 @@ interface TenderPayCardOptions {
   tenderEventName: () => "confirm-payment" | "collect-order";
   cardVariant: () => "primary" | "secondary";
   quietTap: () => boolean;
-  renderFormMessage: () => TemplateResult | typeof nothing;
 }
 
 const KEEP_CARD_REASONS = new Set(["lost_card", "stolen_card", "pickup_card"]);
@@ -488,7 +487,7 @@ export class TenderPayCard {
     `;
   }
 
-  renderCard() {
+  renderCard(aboveActions: TemplateResult) {
     const { host } = this.#options;
     const tip = host.tipsEnabled ? (typedAmount(this.#options.tipEntry) ?? undefined) : undefined;
     const label =
@@ -523,7 +522,7 @@ export class TenderPayCard {
         host.sumUpConnected,
         host.busy,
       )}
-      ${this.#options.renderFormMessage()}
+      ${aboveActions}
       <div class="actions">
         <wt-button
           class="confirm"

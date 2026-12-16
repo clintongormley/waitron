@@ -731,7 +731,7 @@ export class TillGiveBackUnderWay extends LitElement {
           })
         : "";
     const lines = [
-      // The box over the foot says it, or did until the person closed it.
+      // The red line above the foot's buttons already says it.
       waits === this.message ? "" : waits,
       finishes && closes ? t("give_back.uw_finish_unrecorded") : "",
     ].filter((line) => line !== "");

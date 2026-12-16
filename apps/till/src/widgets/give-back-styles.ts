@@ -107,6 +107,10 @@ export const giveBackDialogStyles = css`
     margin-block-end: var(--wt-space-2);
   }
 
+  wt-choice-tile[data-choice]:last-child {
+    margin-block-end: 0;
+  }
+
   wt-choice-tile::part(button) {
     padding-block: var(--wt-space-2);
   }

@@ -1,5 +1,6 @@
 import { liveReadFixture } from "../test/live-connection.js";
 import { openPayInvoice, payInvoiceLine } from "../test/invoice-choice-requests-app.js";
+import { appRefusal, appRefusals, pressOrder, appText } from "../test/order-refusal.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
 import {
@@ -137,6 +138,9 @@ import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpe
 
 let api: TillApi;
 
+/** The refusal the app reads out as an alert: the red line in an order's foot, or its box. */
+const alertShown = (el: Element) =>
+  appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ?? null;
 const billLanguageLine = (el: TillApp) =>
   payInvoiceLine(el)?.shadowRoot?.querySelector("[data-pay-receipt-language]") ?? null;
 
@@ -467,7 +471,7 @@ describe("A773 bill document choices retain their editing observation", () => {
       confirm(kind, form!);
       await flush(el);
       expect(write).not.toHaveBeenCalled();
-      const message = kind === "invoice" ? invoiceMessage(form!) : el.shadowRoot!.textContent;
+      const message = kind === "invoice" ? invoiceMessage(form!) : appText(el);
       expect(message).toContain(codeMessage("draft.out_of_date"));
     },
   );
@@ -564,7 +568,7 @@ describe("A773 bill document choices retain their editing observation", () => {
             (row) => row.workingOrderId === targetId,
           )!.revision;
           const readsBeforeAnswer = vi.mocked(el.api.getPartyBills).mock.calls.length;
-          const errorBeforeAnswer = text(el.shadowRoot!.querySelector('[role="alert"]'));
+          const errorBeforeAnswer = text(appRefusal(el));
           if (outcome === "success") resolve({ revision: 8 });
           else reject({ code: "working_order.out_of_date" });
           await flush(el);
@@ -572,7 +576,7 @@ describe("A773 bill document choices retain their editing observation", () => {
             shownRevision,
           );
           expect(vi.mocked(el.api.getPartyBills).mock.calls.length).toBe(readsBeforeAnswer);
-          expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(errorBeforeAnswer);
+          expect(text(appRefusal(el))).toBe(errorBeforeAnswer);
           if (kind === "invoice") {
             expect(form!.isConnected).toBe(true);
             expect((form as HTMLElement & { refusal: string }).refusal).toBe("");
@@ -618,7 +622,7 @@ describe("A773 bill document choices retain their editing observation", () => {
           "en-GB",
         );
       }
-      expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+      expect(appRefusal(el)).toBeNull();
     },
   );
 
@@ -643,7 +647,7 @@ describe("A773 bill document choices retain their editing observation", () => {
     const { el, form, write } = await opening("invoice");
     expect(form).toBeNull();
     expect(write).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.textContent).toContain(codeMessage("draft.out_of_date"));
+    expect(appText(el)).toContain(codeMessage("draft.out_of_date"));
   });
 
   it("refuses Change in Pay after the bill's editing observation disappears", async () => {
@@ -658,7 +662,7 @@ describe("A773 bill document choices retain their editing observation", () => {
 
     expect(el.shadowRoot!.querySelector("till-reprint-language-dialog")).toBeNull();
     expect(write).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.textContent).toContain(codeMessage("draft.out_of_date"));
+    expect(appText(el)).toContain(codeMessage("draft.out_of_date"));
   });
 });
 
@@ -769,9 +773,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(setOrderInvoiceChoice).toHaveBeenCalledTimes(1);
     expect(getPartyBills).toHaveBeenCalledTimes(2);
     expect(invoiceScreen(el)).toBeNull();
-    expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toContain(
-      t("table.reread_failed"),
-    );
+    expect(text(appRefusal(el))).toContain(t("table.reread_failed"));
   });
 
   it("keeps the bill's full invoice screen retryable after a save refusal", async () => {
@@ -2204,7 +2206,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(api.previewBillPayment).not.toHaveBeenCalled();
     expect(api.takeBillPayment).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.textContent).toContain(t("sale.unconfirmed"));
+    expect(appText(el)).toContain(t("sale.unconfirmed"));
   });
 
   it.each(["pay-tab", "Find a bill's Pay"])(
@@ -2696,10 +2698,10 @@ describe("till-app: a bill payment's refusals and retries", () => {
       const confirm = recovery.shadowRoot!.querySelector(".confirm");
       expect(confirm).not.toBeNull();
       expect(text(recovery.shadowRoot!.querySelector(".total"))).toBe(money("120.00"));
-      const box = el.shadowRoot!.querySelector("[data-refusal-stack] > wt-banner")!;
-      await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!);
+      expect(appRefusal(el)).not.toBeNull();
+      await pressOrder(el);
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-refusal-stack]")).toBeNull();
+      expect(appRefusal(el)).toBeNull();
       await userEvent.click(confirm!);
       await flush(el);
       expect(send.mock.calls).toEqual([
@@ -3226,7 +3228,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.collectOrder).not.toHaveBeenCalled();
       expect(takeBillPayment).toHaveBeenCalledOnce();
-      if (event === "pay-tab") expect(el.shadowRoot!.textContent).toContain(t("bill_pay.sending"));
+      if (event === "pay-tab") expect(appText(el)).toContain(t("bill_pay.sending"));
       else
         expect(found!.refusal).toEqual({ code: "bill_pay.sending", text: t("bill_pay.sending") });
     },
@@ -3253,8 +3255,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
 
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.collectOrder).not.toHaveBeenCalled();
-      if (event === "pay-tab")
-        expect(el.shadowRoot!.textContent).toContain(t("bill_pay.unconfirmed_elsewhere"));
+      if (event === "pay-tab") expect(appText(el)).toContain(t("bill_pay.unconfirmed_elsewhere"));
       else
         expect(found!.refusal).toEqual({
           code: "bill_pay.unconfirmed_elsewhere",
@@ -3322,7 +3323,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     await closeBillPay(el);
     emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
-    expect(el.shadowRoot!.textContent).not.toContain(t("bill_pay.sending"));
+    expect(appText(el)).not.toContain(t("bill_pay.sending"));
     expect(api.recordSale).toHaveBeenCalledOnce();
   });
 
@@ -3837,7 +3838,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     expect(text(await payUnsent(el))).toBe(t("bill_pay.unsent"));
   });
 
-  const banner = (el: TillApp) => el.shadowRoot!.querySelector(".error");
+  const banner = (el: TillApp) => appRefusal(el);
 
   it.each(["back", "floor"] as const)(
     "says no take-over and saves nothing after only viewing another person's draft and tapping the quiet Cash (leaving by %s)",
@@ -4618,11 +4619,9 @@ describe("till-app: a bill that already holds money", () => {
       if (state === "already paid") {
         expect(tableOrder(el).orderId).toBe("wo-4");
         expect(dialog(el)).toBeNull();
-        expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe("");
+        expect(text(appRefusal(el))).toBe("");
       } else if (state === "unreadable after Next" || state === "missing its balance after Next") {
-        expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-          t("table.reread_failed"),
-        );
+        expect(text(appRefusal(el))).toBe(t("table.reread_failed"));
         expect(tableOrder(el).orderId).toBe(state === "unreadable after Next" ? "wo-4" : "wo-9");
         expect(dialog(el)).toBeNull();
         expect(el.shadowRoot!.querySelector("till-presented-pay-dialog")).toBeNull();
@@ -4791,7 +4790,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
         takeBillPayment,
       });
 
-      expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
+      expect(appText(el)).not.toContain(t("held.stale"));
       expect(tableOrder(el)).toBeNull();
       expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(0);
       expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
@@ -4959,7 +4958,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
     outstanding: "12.00",
   });
   const heldMoney = balanceOf({ received: "50.00", outstanding: "70.00", payments: [paymentOf()] });
-  const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>('.error[role="alert"]');
+  const banner = (el: TillApp) => appRefusal(el);
   /** The bill switcher's rows: each bill, and what it owes. */
   const listed = (order: TillTableOrderScreen) =>
     [
@@ -5250,7 +5249,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
   });
 
   it.each(["Browser Back", "Pay's Back"] as const)(
-    "%s from Pay after a failed refund balance read returns to the refused bill",
+    "%s from Pay after a failed refund balance read returns to the refused bill, its refusal ended by the press on Refund",
     async (close) => {
       const getBillBalance = vi.fn().mockResolvedValue(heldMoney);
       const { el, order } = await openHolding({
@@ -5296,7 +5295,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
       await expect.poll(() => dialog(el)).toBeNull();
       expect(location.pathname).toBe(orderPath);
       expect(tableOrder(el).orderId).toBe("wo-4");
-      expect(text(banner(el))).toContain(refusal);
+      expect(banner(el)).toBeNull();
       expect(push).toHaveBeenCalledTimes(1);
     },
   );
@@ -5391,7 +5390,7 @@ describe.each(["light", "dark"] as const)(
       const order = await openTable(el);
       emit(order, "move-dishes", { lineIds: ["line-1", "line-2"], toBillId: null });
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-refund-excess]")).not.toBeNull();
+      expect(appRefusal(el)?.querySelector("[data-refund-excess]") ?? null).not.toBeNull();
 
       await expectNoA11yViolations(host);
     });
@@ -5419,9 +5418,7 @@ describe("till-app: a single payment refused because money is already on the bil
     await flush(el);
 
     expect(api.recordSale).toHaveBeenCalledOnce();
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
-      t("bill.pay_with_bill_payments"),
-    );
+    expect(text(appRefusal(el))).toContain(t("bill.pay_with_bill_payments"));
     const rest = tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!;
     rest.click();
     await flush(el);
@@ -6051,7 +6048,7 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
 
     expect(api.pay).toHaveBeenCalledOnce();
-    const alertText = text(el.shadowRoot!.querySelector('.error[role="alert"]'));
+    const alertText = text(appRefusal(el));
     expect(alertText).not.toContain(t("sale.unconfirmed"));
     expect(alertText).not.toContain(t("sale.error"));
     expect(
@@ -6088,9 +6085,7 @@ describe("till-app: a partly paid order at the counter", () => {
     emit(counter(el), "confirm-payment", { method: "cash", amount: "120.00" });
     await flush(el);
 
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
-      t("bill.pay_with_bill_payments"),
-    );
+    expect(text(alertShown(el))).toContain(t("bill.pay_with_bill_payments"));
     expect(payRest(el)).toBeNull();
   });
 
@@ -6157,7 +6152,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(t("sale.error"));
+      expect(text(alertShown(el))).toBe(t("sale.error"));
     });
 
     it("refused because this is no longer the main server says so, in that refusal's words", async () => {
@@ -6171,7 +6166,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      const shown = text(el.shadowRoot!.querySelector('.error[role="alert"]'));
+      const shown = text(alertShown(el));
       expect(shown).toBe(codeMessage("fiscal.chain_handed_over"));
       expect(shown).not.toBe(t("sale.error"));
     });
@@ -6187,9 +6182,7 @@ describe("till-app: a partly paid order at the counter", () => {
       await flush(el);
 
       expect(dialog(el)).toBeNull();
-      expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(
-        t("held.changed_elsewhere"),
-      );
+      expect(text(alertShown(el))).toBe(t("held.changed_elsewhere"));
     });
 
     it("answered after the operator logged out opens no dialog and says nothing", async () => {
@@ -6213,7 +6206,7 @@ describe("till-app: a partly paid order at the counter", () => {
         await flush(el);
 
         expect(dialog(el)).toBeNull();
-        expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
+        expect(appRefusal(el)).toBeNull();
         cleanupWidgets();
       }
     });
@@ -6233,9 +6226,7 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
 
     expect(api.recordSale).toHaveBeenCalledOnce();
-    expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toContain(
-      t("bill.pay_with_bill_payments"),
-    );
+    expect(text(alertShown(el))).toContain(t("bill.pay_with_bill_payments"));
     payRest(el)!.click();
     await flush(el);
     expect(dialog(el)).not.toBeNull();
@@ -6279,9 +6270,7 @@ describe("till-app: a partly paid order at the counter", () => {
 
     expect(api.getFiledTicket).toHaveBeenCalledWith("wo-1");
     expect(dialog(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
-      t("bill_pay.ticket_unread"),
-    );
+    expect(appRefusal(el)?.textContent).toContain(t("bill_pay.ticket_unread"));
     expect(counter(el).store.id).not.toBe("wo-1");
     expect(counter(el).store.lines).toEqual([]);
     expect(vi.mocked(api.listWorkingOrders).mock.calls.length).toBeGreaterThan(listReads);
@@ -7354,9 +7343,7 @@ describe("till-app: a bill payment on the card reader", () => {
         "till-settlement-document-dialog",
       ),
     ).toBeNull();
-    expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
-      t("bill_pay.ticket_unread"),
-    );
+    expect(appRefusal(el)?.textContent).toContain(t("bill_pay.ticket_unread"));
     expect(sent()).toHaveLength(1);
   });
 
@@ -7388,9 +7375,7 @@ describe("till-app: a bill payment on the card reader", () => {
           "till-settlement-document-dialog",
         ),
       ).toBeNull();
-      expect(el.shadowRoot!.querySelector(".error")?.textContent ?? "").not.toContain(
-        t("bill_pay.ticket_unread"),
-      );
+      expect(appRefusal(el)?.textContent ?? "").not.toContain(t("bill_pay.ticket_unread"));
       expect(sent()).toHaveLength(1);
     },
   );
@@ -8852,7 +8837,7 @@ describe("till-app: giving back a bill payment", () => {
       );
 
     button()!.click();
-    await expect.poll(() => text(el.shadowRoot!.querySelector(".error"))).toBe(wording);
+    await expect.poll(() => text(appRefusal(el))).toBe(wording);
     expect(dialog(el)).toBeNull();
     expect(refundDialog(el)).toBeNull();
   });
@@ -10464,9 +10449,7 @@ describe("till-app: a party bill's receipt language", () => {
 
     await choose(el, "ca-ES");
 
-    expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toContain(
-      "No se ha podido guardar el idioma del ticket.",
-    );
+    expect(text(appRefusal(el))).toContain("No se ha podido guardar el idioma del ticket.");
     expect(text(billLanguageLine(el))).toBe("Ticket en español · Cambiar");
 
     await choose(el, "ca-ES");
@@ -10512,7 +10495,7 @@ describe("till-app: a party bill's receipt language", () => {
 
     await choose(el, "ca-ES");
 
-    expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
+    expect(text(appRefusal(el))).toBe(
       "This order was changed on another device. It has been reloaded.",
     );
     expect(text(billLanguageLine(el))).toBe("Receipt in Galician · Change");
@@ -10601,7 +10584,7 @@ describe("till-app: a party bill's receipt language", () => {
     refuse({ code: "server.internal" });
     await flush(el);
 
-    expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toBe("");
+    expect(text(appRefusal(el))).toBe("");
   });
 });
 

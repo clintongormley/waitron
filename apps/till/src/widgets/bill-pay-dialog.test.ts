@@ -21,6 +21,8 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { rememberOtherCardMachine } from "../state/local-storage.js";
 import "./bill-pay-dialog.js";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions } from "@waitron/ui";
 import { pendingCard, ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
 import {
   guestsStillToPay,
@@ -150,6 +152,45 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
   await click(el, "[data-demo-reader-captured]");
   expect(payments).toEqual([{ quote: el.checkedQuote, simulationOutcome: "captured" }]);
 });
+
+it.each([
+  [390, 844],
+  [1024, 768],
+])(
+  "draws a refusal in full-screen Pay's foot, under its top line, 12 px above Charge, which stays where it was (%ipx)",
+  async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({
+      quiet: true,
+      way: "whole",
+      tableName: "Table 4",
+      cardReader: "simulator",
+      fixedReader: { name: t("card.instant_simulator") },
+    });
+    await showCardQuote(el, "120.00");
+    const bar = root(el).querySelector("wt-foot-button-bar")!;
+    const charge = root(el).querySelector("[data-quiet-pay-card]")!;
+    const chargeAt = charge.getBoundingClientRect().top;
+
+    el.refusal = { code: "bill.nothing_outstanding" };
+    await el.updateComplete;
+    const row = root(el).querySelector<WtFormActions>("wt-form-actions")!;
+    const line = (await formMessageOf(row))!;
+    expect(text(line)).toBe(codeMessage("bill.nothing_outstanding"));
+    const foot = bar.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
+    const box = line.getBoundingClientRect();
+    expect(box.top, "the line under the foot's top line").toBeGreaterThan(foot.top);
+    expect(box.top - foot.top).toBe(11);
+    expect(charge.getBoundingClientRect().top - box.bottom).toBe(12);
+    expect(charge.getBoundingClientRect().top).toBe(chargeAt);
+
+    el.refusal = null;
+    await el.updateComplete;
+    expect(await formMessageOf(row)).toBeNull();
+    expect(charge.getBoundingClientRect().top).toBe(chargeAt);
+  },
+);
 
 it("keeps the order inset from opening Pay through the payment result", async () => {
   const el = await mount({ quiet: true, way: "whole", panelInset: 120 });
@@ -3241,11 +3282,12 @@ describe("till-bill-pay-dialog: the locked confirmation (A796 default 7)", () =>
     expect(actions(el).error).toBe(
       `${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
     );
-    const drawn = root(el)
-      .querySelector("wt-dialog")!
-      .shadowRoot!.querySelector("till-foot-refusal")!;
-    await drawn.updateComplete;
-    expect(drawn.shadowRoot!.querySelector("wt-banner")!.getAttribute("holds")).toBe("sentence");
+    const drawn = (await formMessageOf(actions(el) as unknown as WtFormActions))!;
+    expect(drawn.getAttribute("role")).toBe("alert");
+    expect(text(drawn)).toBe(`${t("bill_pay.unconfirmed")} ${t("bill_pay.recheck_or_manager")}`);
+    expect(drawn.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      confirm(el).getBoundingClientRect().top,
+    );
   });
 
   for (const locale of ["es", "en"] as const) {

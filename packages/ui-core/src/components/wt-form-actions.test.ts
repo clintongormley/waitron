@@ -1,18 +1,24 @@
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { css, html, render } from "lit";
-import { cleanup, host, mount, nextFrame } from "../test-helpers.js";
+import { cleanup, host, mount, mountInShadowRoot, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
-import type { FootMessageDrawing, WtFormActions } from "./wt-form-actions.js";
-import {
-  footMessage,
-  formMessage,
-  formMessageStyles,
-  setFootMessageDrawing,
-} from "./wt-form-actions.js";
+import type { WtFormActions } from "./wt-form-actions.js";
+import { formMessage, formMessageStyles } from "./wt-form-actions.js";
 import "./wt-form-actions.js";
+import { applyTokens } from "../tokens/index.js";
 
-afterEach(cleanup);
+const errors: string[] = [];
+const recordError = (event: ErrorEvent) => errors.push(event.message);
+beforeEach(() => {
+  errors.length = 0;
+  window.addEventListener("error", recordError);
+});
+afterEach(() => {
+  window.removeEventListener("error", recordError);
+  cleanup();
+  expect(errors, "errors the page reported").toEqual([]);
+});
 
 test("places cancel at the left and the primary action at the right", async () => {
   const el = await mount(
@@ -142,6 +148,14 @@ function linesOf(element: Element): number {
   return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
 }
 
+/** The width the sign and its gap take at the start of a message's line. */
+function signRoom(message: Element): number {
+  return (
+    message.querySelector(":scope > span")!.getBoundingClientRect().left -
+    message.getBoundingClientRect().left
+  );
+}
+
 test("draws a link in its message in the link colour", async () => {
   const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
   el.error = html`Open <a href="https://box.example">https://box.example</a>.`;
@@ -159,11 +173,11 @@ test("moves a link that fits a line but not the rest of this one to the next lin
     <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
   await el.updateComplete;
   const link = el.shadowRoot!.querySelector<HTMLElement>("[data-error] a")!;
-  const width = link.getBoundingClientRect().width;
-  host.style.setProperty("--wt-field-max-width", `${Math.ceil(width) + 10}px`);
-
   const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
-  expect(message.getBoundingClientRect().width).toBe(Math.ceil(width) + 10);
+  const cap = Math.ceil(link.getBoundingClientRect().width) + 10 + signRoom(message);
+  host.style.setProperty("--wt-field-max-width", `${cap}px`);
+
+  expect(message.getBoundingClientRect().width).toBe(cap);
   expect(linesOf(message)).toBeGreaterThan(1);
   expect(linesOf(link)).toBe(1);
 });
@@ -183,7 +197,7 @@ test("keeps a link whole in a message a screen draws itself with only the messag
   render(formMessage(html`Open <a href=${address}>${address}</a>.`), root);
   const link = root.querySelector<HTMLElement>(".form-message a")!;
   const width = link.getBoundingClientRect().width;
-  host.style.width = `${Math.ceil(width) + 10}px`;
+  host.style.width = `${Math.ceil(width) + 10 + signRoom(root.querySelector(".form-message")!)}px`;
 
   expect(linesOf(link)).toBe(1);
   expect(getComputedStyle(link).color).toBe("rgb(1, 2, 3)");
@@ -203,6 +217,21 @@ test("wraps a link longer than its message's line within the message", async () 
     message.getBoundingClientRect().right,
   );
   expect(linesOf(link)).toBeGreaterThan(1);
+});
+
+test("breaks a word longer than its message's line within the message", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  host.style.width = "240px";
+  el.error = `The bill ${"W".repeat(30)} cannot be paid.`;
+  await el.updateComplete;
+
+  const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  const words = message.querySelector(":scope > span")!;
+  expect(message.getBoundingClientRect().width).toBe(240);
+  expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+  expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(
+    message.getBoundingClientRect().right,
+  );
 });
 
 test("announces the form's message on its own line above the actions, from the left edge", async () => {
@@ -253,6 +282,174 @@ test("keeps the primary action on the right while a message shows", async () => 
   const row = el.shadowRoot!.querySelector<HTMLElement>("[data-actions]")!;
   const primary = el.querySelector<HTMLElement>("wt-button")!;
   expect(primary.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
+});
+
+/** A row with Cancel and Save showing `message`, its line's text at (14 + 18) / 2 px. */
+async function mountLine(message: string | ReturnType<typeof html>, width = 800) {
+  const el = (await mount(
+    '<wt-form-actions><wt-button slot="cancel">Cancel</wt-button><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  )) as WtFormActions;
+  host.style.width = `${width}px`;
+  host.style.setProperty("--wt-font-size-md", "14px");
+  host.style.setProperty("--wt-font-size-lg", "18px");
+  host.style.setProperty("--wt-font-weight-bold", "700");
+  host.style.setProperty("--wt-color-danger", "rgb(31, 32, 33)");
+  el.error = message;
+  await el.updateComplete;
+  const line = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  return {
+    el,
+    line,
+    sign: line.querySelector<SVGElement>("svg[data-danger-icon]")!,
+    words: line.querySelector<HTMLElement>(":scope > span")!,
+  };
+}
+
+test("draws the line as the warning sign, hidden from screen readers, then the words in their own span", async () => {
+  const { line, sign, words } = await mountLine("This code is wrong or no longer valid.");
+
+  expect(line.tagName).toBe("P");
+  expect(line.getAttribute("role")).toBe("alert");
+  expect([...line.children]).toEqual([sign, words]);
+  expect(sign.getAttribute("aria-hidden")).toBe("true");
+  expect(sign.querySelector("path")!.getAttribute("d")).toBe("M12 3 2 21h20L12 3ZM12 9v5m0 3h.01");
+  expect(words.textContent).toBe("This code is wrong or no longer valid.");
+});
+
+test("sets the line's words in bold danger colour at halfway between the md and lg text sizes, line height 1.35 to a whole pixel, wrapped prettily", async () => {
+  const { line } = await mountLine("This code is wrong or no longer valid.");
+  const style = getComputedStyle(line);
+
+  expect(style.fontSize).toBe("16px");
+  expect(style.fontWeight).toBe("700");
+  // 1.35 × 16 px, rounded up to a whole pixel.
+  expect(style.lineHeight).toBe("22px");
+  expect(style.color).toBe("rgb(31, 32, 33)");
+  expect(style.textWrapStyle).toBe("pretty");
+  expect(style.display).toBe("flex");
+  expect(style.columnGap).toBe("8px");
+});
+
+test("sizes the sign at 1.25 times the line's text and centres it on the first line", async () => {
+  const { sign, words } = await mountLine("This code is wrong or no longer valid.");
+  let box = sign.getBoundingClientRect();
+  expect(box.width).toBe(20);
+  expect(box.height).toBe(20);
+  expect(getComputedStyle(sign).marginBlockStart).toBe("1px");
+  expect(getComputedStyle(sign).flexShrink).toBe("0");
+  expect(words.getBoundingClientRect().left - box.right).toBe(8);
+
+  host.style.setProperty("--wt-font-size-md", "20px");
+  host.style.setProperty("--wt-font-size-lg", "28px");
+  box = sign.getBoundingClientRect();
+  expect(box.width).toBe(30);
+  expect(box.height).toBe(30);
+  // (33 px line - 30 px sign) / 2.
+  expect(getComputedStyle(sign).marginBlockStart).toBe("1.5px");
+});
+
+test("keeps the sign at the top of a wrapped line rather than centred on the whole paragraph", async () => {
+  const { line, sign } = await mountLine(
+    "This code is wrong or no longer valid. Ask for a new one and type it in here.",
+    240,
+  );
+  expect(line.getBoundingClientRect().height).toBeGreaterThan(40);
+  expect(sign.getBoundingClientRect().top - line.getBoundingClientRect().top).toBe(1);
+});
+
+test("leaves 16 px above the line and 12 px between it and the buttons", async () => {
+  const { el, line } = await mountLine("This code is wrong or no longer valid.");
+  expect(getComputedStyle(line).marginBlockStart).toBe("16px");
+  const save = el.querySelector<HTMLElement>("wt-button:not([slot])")!.getBoundingClientRect();
+  expect(save.top - line.getBoundingClientRect().bottom).toBe(12);
+});
+
+test.each([
+  ["the row's own margin", '<div data-field style="height: 56px"></div>', "margin-top: 16px"],
+  ["the field's margin", '<div data-field style="height: 56px; margin-bottom: 16px"></div>', ""],
+  [
+    "both, as the Dashboard's sign-in does",
+    '<div data-field style="height: 56px; margin-bottom: 16px"></div>',
+    "margin-top: 16px",
+  ],
+  ["nothing", '<div data-field style="height: 56px"></div>', ""],
+])(
+  "below a field spaced from it by %s, draws the line 16 px below the field and 12 px above the buttons",
+  async (_, field, rowStyle) => {
+    const form = await mount(
+      `<div>${field}<wt-form-actions style="${rowStyle}" error="This code is wrong or no longer valid."><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+    );
+    const row = form.querySelector<WtFormActions>("wt-form-actions")!;
+    await row.updateComplete;
+    const fieldBox = form.querySelector("[data-field]")!.getBoundingClientRect();
+    const line = row.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+    const save = row.querySelector("wt-button")!.getBoundingClientRect();
+    expect(line.top - fieldBox.bottom).toBe(16);
+    expect(save.top - line.bottom).toBe(12);
+  },
+);
+
+test.each([
+  ["a column of 12 px gaps", "display: flex; flex-direction: column; gap: 12px", "", 16],
+  ["a grid of 16 px gaps", "display: grid; gap: 16px", "", 16],
+  ["a wrapping row of 12 px gaps", "display: flex; flex-wrap: wrap; gap: 12px", "", 16],
+  [
+    "a column of 12 px gaps, the row 16 px below its gap",
+    "display: flex; flex-direction: column; gap: 12px",
+    "margin-top: 16px",
+    28,
+  ],
+  ["a column of 24 px gaps", "display: flex; flex-direction: column; gap: 24px", "", 24],
+])(
+  "in %s, draws the line the larger of 16 px and the space the form leaves below the field",
+  async (_, formStyle, rowStyle, above) => {
+    const form = await mount(
+      `<div style="${formStyle}"><div data-field style="height: 56px; width: 100%"></div><wt-form-actions style="${rowStyle}" error="This code is wrong or no longer valid."><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+    );
+    const row = form.querySelector<WtFormActions>("wt-form-actions")!;
+    await row.updateComplete;
+    const fieldBox = form.querySelector("[data-field]")!.getBoundingClientRect();
+    const line = row.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+    const save = row.querySelector("wt-button")!.getBoundingClientRect();
+    expect(line.top - fieldBox.bottom).toBe(above);
+    expect(save.top - line.bottom).toBe(12);
+  },
+);
+
+test("directly in a shadow root whose host spaces its items with 12 px gaps, draws the line 16 px below the field", async () => {
+  const row = (await mountInShadowRoot(
+    '<wt-form-actions error="This code is wrong or no longer valid."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  )) as WtFormActions;
+  const root = row.getRootNode() as ShadowRoot;
+  applyTokens(root.host as HTMLElement);
+  (root.host as HTMLElement).style.display = "flex";
+  (root.host as HTMLElement).style.flexDirection = "column";
+  (root.host as HTMLElement).style.gap = "12px";
+  const field = document.createElement("div");
+  field.style.height = "56px";
+  root.prepend(field);
+  await vi.waitFor(() =>
+    expect(
+      row.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect().top -
+        field.getBoundingClientRect().bottom,
+    ).toBe(16),
+  );
+});
+
+test("keeps a two-line message holding a link as one paragraph beside the sign", async () => {
+  const address = "https://box-abcd.waitron.local";
+  const { line, sign, words } = await mountLine(
+    html`Passkeys for this box only work at <a href=${address}>${address}</a>, so sign in there.`,
+    360,
+  );
+
+  expect(line.children).toHaveLength(2);
+  expect(words.querySelector("a")).not.toBeNull();
+  expect(linesOf(words)).toBeGreaterThan(1);
+  const range = document.createRange();
+  range.selectNodeContents(words);
+  const left = Math.min(...[...range.getClientRects()].map((rect) => rect.left));
+  expect(left).toBe(sign.getBoundingClientRect().right + 8);
 });
 
 test("on a narrow (320 px) row too, puts the message on its own line above the actions, within the row's width", async () => {
@@ -404,7 +601,8 @@ test("stays at the bottom of whatever scrolls, message above its buttons, until 
 
   scroller.scrollTop = scroller.scrollHeight;
   const block = scroller.firstElementChild!.getBoundingClientRect();
-  expect(el.getBoundingClientRect().top).toBe(block.bottom);
+  // The message's 16 px above it lies outside the row, where it meets the fields' own margin.
+  expect(el.getBoundingClientRect().top).toBe(block.bottom + 16);
 });
 
 test("scrolled into view while held, brings its place at the form's end into view, with what is said just above it", async () => {
@@ -522,7 +720,7 @@ test("scrolls a field Tab reaches under the held row until it is clear of the ro
 test("scrolls a field focused below the view clear of the held row, not just into the view", async () => {
   const { scroller, row, last } = await mountFieldsAboveRow();
   // The browser brings a focused field to the middle of a view this short, under the row.
-  scroller.style.height = "120px";
+  scroller.style.height = "160px";
   last.focus();
   await expectClearOfRow(scroller, row, last);
 });
@@ -918,6 +1116,27 @@ test("scrolls a field that focus reaches under the painted padding below the hel
   await expectClearOfRow(scroller, row, second!);
 });
 
+test("scrolls a field that focus reaches under the line and space a held row with its message draws above itself", async () => {
+  const scroller = await mount(PADDED_SCROLLER);
+  const row = scroller.querySelector<WtFormActions>("wt-form-actions")!;
+  row.error = "Correct the highlighted fields to continue.";
+  await row.updateComplete;
+  await nextFrame();
+  const [first, second] = scroller.querySelectorAll("input");
+  const gap = scroller.querySelector<HTMLElement>("[data-gap]")!;
+  // The second field ending 4 px above the held row, under the 9 px it draws above itself.
+  gap.style.height = `${row.getBoundingClientRect().top - 4 - 16 - gap.getBoundingClientRect().top}px`;
+  expect(second!.getBoundingClientRect().bottom).toBe(row.getBoundingClientRect().top - 4);
+  first!.focus();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(second);
+  await vi.waitFor(() =>
+    expect(second!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      row.getBoundingClientRect().top - 9,
+    ),
+  );
+});
+
 test("paints nothing below a row held in an unpadded scroller inside a padded one", async () => {
   const outer =
     (await mount(`<div style="height: 300px; overflow-y: auto; padding-bottom: 24px; box-sizing: border-box">
@@ -1024,98 +1243,6 @@ test("formMessage puts its line in the slot it is given, and in none otherwise",
   expect(root.querySelector(".form-message")!.hasAttribute("slot")).toBe(false);
 });
 
-/** A stand-in for an app's drawing: a box with the message. */
-const standIn: FootMessageDrawing = (message) =>
-  html`<div data-box style="padding: 8px; background: white">${message}</div>`;
-
-function drawFootMessages(): void {
-  setFootMessageDrawing(standIn);
-  onTestFinished(() => setFootMessageDrawing(undefined));
-}
-
-const drawnBoxes = (el: Element) => [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-box]")];
-
-test("with no drawing set, a row's message is today's red line and footMessage is formMessage", async () => {
-  const el = (await mount(
-    '<wt-form-actions error="Check the name."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
-  )) as WtFormActions;
-  const line = el.shadowRoot!.querySelector(".bar > .form-message[role=alert]")!;
-  expect(line.textContent).toBe("Check the name.");
-  expect(el.shadowRoot!.querySelector(".foot-message")).toBeNull();
-  const root = document.createElement("div");
-  render(footMessage("Check the name."), root);
-  expect(root.querySelector(".form-message")!.textContent).toBe("Check the name.");
-});
-
-test("with a drawing set, a row shows its message once, drawn, 8 px above its line, moving nothing", async () => {
-  drawFootMessages();
-  const el = (await mount(
-    '<wt-form-actions><wt-button slot="cancel">Back</wt-button><wt-button variant="primary">Save</wt-button></wt-form-actions>',
-  )) as WtFormActions;
-  const places = () =>
-    [el, ...el.querySelectorAll("wt-button")].map((each) => each.getBoundingClientRect().toJSON());
-  const before = places();
-  el.error = "Check the name.";
-  await el.updateComplete;
-  const boxes = drawnBoxes(el);
-  expect(boxes).toHaveLength(1);
-  expect(boxes[0]!.textContent!.trim()).toBe("Check the name.");
-  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
-  const line = el.shadowRoot!.querySelector("[data-bar]")!.getBoundingClientRect().top;
-  expect(line - boxes[0]!.getBoundingClientRect().bottom).toBe(8);
-  expect(places()).toEqual(before);
-  el.error = "";
-  await el.updateComplete;
-  expect(drawnBoxes(el)).toHaveLength(0);
-  expect(places()).toEqual(before);
-});
-
-test("a row holding only a drawn message counts as empty, takes no room, and still shows it", async () => {
-  drawFootMessages();
-  const el = (await mount(
-    '<wt-form-actions error="Card declined."></wt-form-actions>',
-  )) as WtFormActions;
-  expect(el.hasAttribute("data-actions-empty")).toBe(true);
-  expect(el.getBoundingClientRect().height).toBe(0);
-  const box = drawnBoxes(el)[0]!;
-  expect(box.checkVisibility()).toBe(true);
-  expect(el.getBoundingClientRect().top - box.getBoundingClientRect().bottom).toBe(8);
-  el.error = "";
-  await el.updateComplete;
-  expect(el.hasAttribute("data-actions-empty")).toBe(true);
-  expect(getComputedStyle(el).display).toBe("none");
-});
-
-test("with a drawing set, a row marked message-as-line keeps its red line above its buttons", async () => {
-  drawFootMessages();
-  const el = (await mount(
-    '<wt-form-actions message-as-line error="Check the name."></wt-form-actions>',
-  )) as WtFormActions;
-  expect(drawnBoxes(el)).toHaveLength(0);
-  expect(el.hasAttribute("data-foot-message")).toBe(false);
-  expect(el.hasAttribute("data-actions-empty")).toBe(false);
-  const line = el.shadowRoot!.querySelector(".bar > .form-message[role=alert]")!;
-  expect(line.textContent).toBe("Check the name.");
-  expect(line.checkVisibility()).toBe(true);
-
-  el.messageAsLine = false;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
-  expect(drawnBoxes(el)).toHaveLength(1);
-  expect(el.hasAttribute("data-foot-message")).toBe(true);
-});
-
-test("a row whose container shows its message draws none itself", async () => {
-  drawFootMessages();
-  const el = (await mount(
-    '<wt-form-actions error="Check the name."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
-  )) as WtFormActions;
-  el.showError = false;
-  await el.updateComplete;
-  expect(drawnBoxes(el)).toHaveLength(0);
-  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
-});
-
 test("sizes its buttons, a link apart, only where an ancestor asks", async () => {
   const el = await mount(
     `<wt-form-actions>
@@ -1139,4 +1266,57 @@ test("sizes its buttons, a link apart, only where an ancestor asks", async () =>
   host.style.setProperty("--wt-form-actions-button-font-size", "17px");
   const asked = [60, "17px"];
   expect(looks()).toEqual([asked, asked, inherited, asked]);
+});
+
+test("resized with no message and the same scroller, schedules no frame, and with a message schedules one", async () => {
+  const form = await mount(
+    `<div style="width: 400px"><wt-form-actions><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+  );
+  const row = form.querySelector<WtFormActions>("wt-form-actions")!;
+  for (let at = 0; at < 3; at += 1) await nextFrame();
+  let reported = 0;
+  const watch = new ResizeObserver(() => (reported += 1));
+  watch.observe(row);
+  onTestFinished(() => watch.disconnect());
+  await vi.waitFor(() => expect(reported).toBe(1));
+  const frames = vi.spyOn(window, "requestAnimationFrame");
+  onTestFinished(() => frames.mockRestore());
+
+  form.style.width = "360px";
+  await vi.waitFor(() => expect(reported).toBe(2));
+  expect(frames).not.toHaveBeenCalled();
+
+  row.error = "Refused.";
+  await row.updateComplete;
+  await vi.waitFor(() => expect(frames).toHaveBeenCalled());
+});
+
+test("measures the space above its line again when its message changes, and not when only its layout does", async () => {
+  const form = await mount(
+    `<div style="display: flex; flex-direction: column; gap: 12px"><wt-form-actions error="Refused."><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+  );
+  const row = form.querySelector<WtFormActions>("wt-form-actions")!;
+  const above = () =>
+    row.shadowRoot!.querySelector<HTMLElement>(".bar")!.style.getPropertyValue("--space-above");
+  for (let at = 0; at < 3; at += 1) await nextFrame();
+  expect(above()).toBe("12px");
+  const styles = vi.spyOn(window, "getComputedStyle");
+  onTestFinished(() => styles.mockRestore());
+
+  row.stacked = true;
+  await row.updateComplete;
+  expect(styles).not.toHaveBeenCalled();
+
+  row.error = "";
+  await row.updateComplete;
+  expect(above()).toBe("");
+  row.error = "Refused again.";
+  await row.updateComplete;
+  expect(above()).toBe("12px");
+  row.showError = false;
+  await row.updateComplete;
+  expect(above()).toBe("");
+  row.showError = true;
+  await row.updateComplete;
+  expect(above()).toBe("12px");
 });

@@ -42,6 +42,7 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-field-line-width": "1px",
   "--wt-field-line-width-active": "2px",
   "--wt-form-max-width": "36rem",
+  "--wt-field-max-width": "none",
   "--wt-font-family": 'system-ui, -apple-system, "Segoe UI", sans-serif',
   "--wt-font-size-sm": "0.75rem",
   "--wt-font-size-md": "0.875rem",

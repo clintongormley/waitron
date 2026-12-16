@@ -1,3 +1,5 @@
+import { composedContains } from "@waitron/ui/src/tabbable.js";
+import { appRefusals } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -299,7 +301,8 @@ async function mount(box: { api: object }) {
 
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error[role=alert]");
+const banner = (el: TillApp) =>
+  appRefusals(el).find((refusal) => refusal.matches("[role=alert]")) ?? null;
 const tender = (el: TillApp) => counter(el).shadowRoot!.querySelector("till-tender-pay")!;
 const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
 
@@ -417,7 +420,7 @@ describe("an over-limit walk-up at the Counter", () => {
     expect(box.api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
 
-  it("the refusal stays while the basket is over the limit and goes once it is back within it", async () => {
+  it("the refusal goes at the next change to a dish, and Pay says it again only while the basket is over the limit", async () => {
     const el = await mount(fakeBox());
     await tap(el);
     await tap(el, small);
@@ -427,14 +430,41 @@ describe("an over-limit walk-up at the Counter", () => {
     counter(el).store.removeLine(1);
     await flush(el);
     expect(counter(el).store.total).toBe("30.00");
+    expect(banner(el)).toBeNull();
+    await pressPay(el);
     expect(banner(el)!.textContent).toContain(refusalText());
+    expect(payDialog(el)).toBeNull();
 
     await tap(el, small);
     counter(el).store.removeLine(0);
     await flush(el);
     expect(counter(el).store.total).toBe("5.00");
     expect(banner(el)).toBeNull();
+    await pressPay(el);
+    await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+    expect(banner(el)).toBeNull();
   });
+
+  it.each([
+    ["25.00", true],
+    ["20.00", false],
+  ])(
+    "a dish the menu re-prices to €%s, which is no change of the person's, leaves the refusal: %s",
+    async (unitPrice, stays) => {
+      const el = await mount(fakeBox());
+      await tap(el);
+      await pressPay(el);
+      expect(banner(el)!.textContent).toContain(refusalText());
+
+      const { store } = counter(el);
+      const line = store.lines[0]!;
+      store.adoptLines(new Map([[0, { ...line, product: { ...line.product, unitPrice } }]]));
+      await flush(el);
+
+      expect(store.total).toBe(unitPrice);
+      expect(banner(el) !== null).toBe(stays);
+    },
+  );
 
   it("on a phone, Pay's refusal under a long basket shows its Full invoice button where staff can tap it", async () => {
     await page.viewport(390, 844);
@@ -463,9 +493,92 @@ describe("an over-limit walk-up at the Counter", () => {
 
     const button = refusalFullInvoice(el)!;
     const { x, y, width, height } = button.getBoundingClientRect();
-    const hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
-    expect(hit !== null && button.contains(hit)).toBe(true);
+    let hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x + width / 2, y + height / 2);
+      if (inner === null || inner === hit) break;
+      hit = inner;
+    }
+    expect(hit !== null && composedContains(button, hit)).toBe(true);
+    const sentence = banner(el)!.querySelector(".error-part")!.getBoundingClientRect();
+    expect(y - sentence.bottom).toBe(8);
   });
+
+  it("on a phone with the menu up, the refusal is the same red line, its Full invoice 8 px under the sentence", async () => {
+    await page.viewport(390, 844);
+    const el = await mount(fakeBox());
+    const openMenu = async () => {
+      await userEvent.click(
+        tender(el).shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!,
+      );
+      await flush(el);
+    };
+    await openMenu();
+    await tap(el);
+    await userEvent.click(counter(el).shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!);
+    await flush(el);
+    await pressPay(el);
+    const style = (line: Element) => {
+      const { color, fontSize, fontWeight } = getComputedStyle(line);
+      return { color, fontSize, fontWeight, sign: line.firstElementChild!.clientWidth };
+    };
+    const below = style(banner(el)!);
+    expect(below.sign).toBe(20);
+
+    await openMenu();
+    expect(banner(el)).toBeNull();
+    emit(counter(el), "park-order", {});
+    await flush(el, 6);
+    const line = banner(el)!;
+    expect(line.closest(".menu-sheet-footer")).not.toBeNull();
+    expect(style(line)).toEqual(below);
+    await vi.waitFor(() =>
+      expect(
+        refusalFullInvoice(el)!.getBoundingClientRect().top -
+          line.querySelector(".error-part")!.getBoundingClientRect().bottom,
+      ).toBe(8),
+    );
+  });
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])(
+    "at %i px wide, Full invoice under the refusal in the foot has an ordinary button's side padding and text size",
+    async (width, height) => {
+      await page.viewport(width, height);
+      const el = await mount(fakeBox());
+      counter(el).store.addProduct(
+        {
+          ...product,
+          menuItemId: `offer-${product.id}`,
+          menuId,
+          pricingUnit: "each",
+          unitPrice: product.price,
+          category: null,
+          allergens: null,
+        },
+        "1",
+      );
+      await flush(el);
+      await pressPay(el);
+      const button = refusalFullInvoice(el)!;
+      expect(button.closest("[data-counter-order-foot]")).not.toBeNull();
+
+      const ordinary = document.createElement("wt-button");
+      ordinary.setAttribute("variant", "secondary");
+      ordinary.textContent = button.textContent;
+      el.shadowRoot!.append(ordinary);
+      await ordinary.updateComplete;
+      const look = (host: Element) => {
+        const { paddingInlineStart, paddingInlineEnd, fontSize } = getComputedStyle(
+          host.shadowRoot!.querySelector("button")!,
+        );
+        return { paddingInlineStart, paddingInlineEnd, fontSize };
+      };
+      expect(look(button)).toEqual(look(ordinary));
+    },
+  );
 
   it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {
     const box = fakeBox();
@@ -1222,7 +1335,7 @@ describe("a recalled order whose held discount keeps it within the limit", () =>
   );
 
   it.each(["Pay", "Hold", "Send"] as const)(
-    "%s: the box's refusal stays when, with the Lunch taken off, seven Teas become six, which the box still totals over the limit",
+    "%s: the box's refusal goes when, with the Lunch taken off, seven Teas become six, and is said again at the next press, as the box still totals them over the limit",
     async (action) => {
       const { el } = await recalled(action);
       counter(el).store.removeLine(0);
@@ -1232,9 +1345,11 @@ describe("a recalled order whose held discount keeps it within the limit", () =>
 
       counter(el).store.setLineQuantity(0, "6");
       await flush(el);
+      expect(banner(el)).toBeNull();
 
-      expect(banner(el)?.textContent ?? "").toContain(refusalText());
-      expect(refusalFullInvoice(el)).not.toBeNull();
+      await press(el, action);
+      await vi.waitFor(() => expect(refusalFullInvoice(el)).not.toBeNull());
+      expect(banner(el)!.textContent).toContain(refusalText());
     },
   );
 

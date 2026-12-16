@@ -118,7 +118,7 @@ export class TableOrderDock {
             : this.options.dragging()
               ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
               : draft !== null && this.options.selecting()
-                ? this.options.dishes().selectionFoot(draft)
+                ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
                 : this.#foot(draft, sendHelp, paid)
         }
       `,

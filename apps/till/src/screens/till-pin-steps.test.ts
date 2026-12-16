@@ -142,3 +142,60 @@ it("shows the repeated PIN length on Change PIN and clears it on retry", async (
   expect(root.querySelector("[data-wrong]")).toBeNull();
   expect(root.querySelectorAll("[data-pin-dot]")).toHaveLength(1);
 });
+
+/** The space above the shown refusal line, to the content before it, and below it, to what follows. */
+function spaceAround(root: ShadowRoot): { above: number; below: number } {
+  const line = root.querySelector('.form-message[role="alert"]')!;
+  const box = line.getBoundingClientRect();
+  return {
+    above: box.top - line.previousElementSibling!.getBoundingClientRect().bottom,
+    below: line.nextElementSibling!.getBoundingClientRect().top - box.bottom,
+  };
+}
+
+it("keeps a refused Set PIN's line 16 px under the keys and 12 px over Save", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillManagerPin>("till-manager-pin", {
+    manager: "Alex Reed",
+    api: { putManagerPin: vi.fn().mockRejectedValue({ code: "server.internal" }) },
+    person: { personId: "staff-1", displayName: "Lucy Lane", firstNames: "Lucy", hasPin: true },
+  });
+  await submit("1357", t("visit.next"));
+  await submit("1357", t("visit.save"));
+  await expect.poll(() => el.shadowRoot!.querySelector(".form-message")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector(".form-message")!.previousElementSibling!.localName).toBe(
+    "till-numeric-pad",
+  );
+  const space = spaceAround(el.shadowRoot!);
+  expect(space.above).toBeCloseTo(16, 0);
+  expect(space.below).toBeCloseTo(12, 0);
+});
+
+it("keeps a refused Change PIN's line 16 px under the keys and 12 px over Save", async () => {
+  await pageAt(390, 844);
+  const { root } = await changePin("server.internal", "light");
+  expect(root.querySelector(".form-message")!.previousElementSibling!.className).toBe("pad-wrap");
+  const space = spaceAround(root);
+  expect(space.above).toBeCloseTo(16, 0);
+  expect(space.below).toBeCloseTo(12, 0);
+});
+
+it("keeps a refused phone number's line 16 px under the field and 12 px over Save", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillOwnAccountEditor>("till-own-account-editor", {
+    view: "phone",
+    phoneSaved: vi.fn(),
+    api: {
+      putTelephone: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    } as unknown as TillApi,
+  });
+  await userEvent.type(page.getByRole("textbox"), "600123123");
+  await page.getByRole("button", { name: t("visit.save"), exact: true }).click();
+  await expect.poll(() => el.shadowRoot!.querySelector(".form-message")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector(".form-message")!.previousElementSibling!.localName).toBe(
+    "wt-input",
+  );
+  const space = spaceAround(el.shadowRoot!);
+  expect(space.above).toBeCloseTo(16, 0);
+  expect(space.below).toBeCloseTo(12, 0);
+});

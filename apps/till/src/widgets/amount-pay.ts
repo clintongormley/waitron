@@ -61,10 +61,6 @@ export const amountPayStyles = css`
     max-inline-size: none;
   }
 
-  .amount-pay-footer {
-    --wt-foot-message-inset: var(--wt-space-3);
-  }
-
   .amount-pay-footer wt-button {
     inline-size: 100%;
     max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));
@@ -195,9 +191,8 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
       ${entry.pad}
     </div>
     <div class="amount-pay-footer" slot="footer">
-      ${screen.feedback}
       <wt-foot-button-bar
-        ><wt-button
+        >${screen.feedback}<wt-button
           data-amount-continue
           variant="primary"
           .disabled=${!payable || disabled}

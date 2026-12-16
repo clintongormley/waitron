@@ -1,4 +1,5 @@
 import { waitForTableExit } from "../test/open-test-table.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { TillApp } from "./till-app.js";
@@ -50,7 +51,7 @@ afterEach(() => {
   setLocale(previous);
 });
 
-const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
+const banner = (el: TillApp) => appRefusal(el);
 const switchToEatIn = (el: TillApp) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-switch-eat-in]");
 

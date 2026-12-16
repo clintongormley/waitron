@@ -1,7 +1,7 @@
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { type WtInput, type WtCombobox } from "@waitron/ui";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupWidgets,
@@ -11,6 +11,7 @@ import {
 } from "./widgets/test-helpers.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
+import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import type { TillEquipmentDialog } from "./widgets/equipment-dialog.js";
 import type { TillProfileDialog } from "./widgets/profile-dialog.js";
@@ -1968,6 +1969,32 @@ describe("switching the device's profile from More", () => {
     emit(profileDialog(el)!, "profile-switch", { profileId: BAR.id });
     await vi.waitFor(() => expect(profileDialog(el)).toBeNull());
     expect(currentApi.switchDeviceProfile).toHaveBeenCalledTimes(2);
+  });
+  it("Profile recovery ends a failed switch's line when another profile is chosen, and says it again if that one fails too", async () => {
+    const kitchen = { id: "pr-kitchen", name: "Kitchen" };
+    const { el } = await openProfile({
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ ...identity, approvedProfiles: [COUNTER, BAR, kitchen] }),
+      switchDeviceProfile: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    const inDialog = <T extends HTMLElement>(selector: string) =>
+      profileDialog(el)!.shadowRoot!.querySelector<T>(selector)!;
+    const choose = (id: string) =>
+      chooseOption(inDialog<WtCombobox>('wt-combobox[name="profileId"]'), id);
+    const said = async () =>
+      (await formMessageOf(inDialog("wt-form-actions")))?.textContent?.trim() ?? "";
+    const failed = codeMessage("server.internal");
+
+    await choose(kitchen.id);
+    inDialog("[data-test=profile-switch]").click();
+    await expect.poll(said).toBe(failed);
+    await choose(BAR.id);
+    await flush(el);
+    expect(await said()).toBe("");
+    inDialog("[data-test=profile-switch]").click();
+    await expect.poll(said).toBe(failed);
+    expect(vi.mocked(currentApi.switchDeviceProfile).mock.calls).toEqual([[kitchen.id], [BAR.id]]);
   });
   it.each(["reply", "refusal"] as const)(
     "Profile recovery ignores a switch %s after logout",

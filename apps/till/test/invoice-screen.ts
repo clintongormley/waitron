@@ -1,5 +1,6 @@
 import type { TillApp } from "../src/till-app.js";
 import { panelBackButton } from "../src/widgets/test-helpers.js";
+import { appRefusals } from "./order-refusal.js";
 import "../src/widgets/invoice-details-screen.js";
 
 /** Finds and drives the full invoice's screen (`till-invoice-details-screen`) inside the till. */
@@ -13,7 +14,9 @@ export const invoiceScreen = (el: TillApp): InvoiceScreen | null =>
 /** The Full invoice button on the refusal Pay, Send and Hold show for a Counter basket over the
  * simplified-invoice limit, or null. */
 export const refusalFullInvoice = (el: TillApp): HTMLElement | null =>
-  el.shadowRoot!.querySelector<HTMLElement>('[role="alert"] [data-over-limit-full-invoice]');
+  appRefusals(el)
+    .map((refusal) => refusal.querySelector<HTMLElement>("[data-over-limit-full-invoice]"))
+    .find((button) => button !== null) ?? null;
 
 /** The one message above the screen's foot, "" when there is none. */
 export function invoiceMessage(screen: Element): string {

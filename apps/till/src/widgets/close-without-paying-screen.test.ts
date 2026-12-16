@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
-import { clockTime, setLocale } from "../i18n/t.js";
+import { clockTime, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
 import "./close-without-paying-screen.js";
@@ -294,6 +294,19 @@ describe("till-close-without-paying", () => {
     expect(main(el).disabled).toBe(false);
     expect(root(el).querySelector("[data-error]")).toBeNull();
     expect(footButtons(el).map(text)).toEqual(["Cancel and refund €20.00"]);
+  });
+
+  it("puts the corrected receipt's note above the red line, which stays 12 px above the buttons", async () => {
+    const el = await mount({ changed: true, view: servedView({ correctedReceiptPrints: true }) });
+    const line = root(el).querySelector("wt-foot-button-bar [data-error]")!;
+    const bottom = line.getBoundingClientRect().bottom;
+
+    expect(text(line)).toBe(t("close_without_paying.changed"));
+    for (const button of root(el).querySelectorAll("wt-foot-button-bar wt-button"))
+      expect(button.getBoundingClientRect().top - bottom).toBeCloseTo(12, 0);
+    expect(
+      root(el).querySelector("[data-corrected-receipt]")!.getBoundingClientRect().bottom,
+    ).toBeLessThan(line.getBoundingClientRect().top);
   });
 
   it("refunds the tips too, shown on their own line between Paid and Refund", async () => {

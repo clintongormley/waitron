@@ -400,7 +400,6 @@ export class TillCloseWithoutPaying extends LitElement {
     const said = this.#refusalText(code);
     const withBack = said !== "";
     return html`<wt-foot-button-bar slot="footer" layout=${withBack ? "row" : nothing}>
-      ${withBack ? formMessage(said, "message") : nothing}
       ${
         code === null && view?.correctedReceiptPrints
           ? html`<p slot="message" class="corrected-receipt" data-corrected-receipt>
@@ -408,6 +407,7 @@ export class TillCloseWithoutPaying extends LitElement {
             </p>`
           : nothing
       }
+      ${withBack ? formMessage(said, "message") : nothing}
       ${
         withBack
           ? html`<wt-button

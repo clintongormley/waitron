@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { appRefusals } from "../test/order-refusal.js";
 import { userEvent } from "vitest/browser";
 import type { WtInput } from "@waitron/ui";
 import type { AllergySendTarget, PartyAllergyRead } from "@waitron/module";
@@ -70,7 +71,13 @@ it("reports an editor opening failure without saving or replacing the last known
   await flush(el);
   api.readPartyAllergy!.mockRejectedValueOnce({ code: "server.unreachable" });
   emit(screen, "edit-party-allergy");
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("table.error")));
+  await vi.waitFor(() =>
+    expect(
+      appRefusals(el)
+        .map((said) => said.textContent)
+        .join(" "),
+    ).toContain(t("table.error")),
+  );
   expect(dialog(el)).toBeNull();
   expect(screen.allergyView?.snapshot.answer).toBe("none");
   expect(api.savePartyAllergy).not.toHaveBeenCalled();
@@ -223,7 +230,13 @@ it("rejects a preview that advances again while refreshing its metadata", async 
   await userEvent.click(
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
   );
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("table.error")));
+  await vi.waitFor(() =>
+    expect(
+      appRefusals(el)
+        .map((said) => said.textContent)
+        .join(" "),
+    ).toContain(t("table.error")),
+  );
   expect(preview).toHaveBeenCalledTimes(2);
   expect(api.submitDraft).not.toHaveBeenCalled();
   expect(dialog(el)).toBeNull();

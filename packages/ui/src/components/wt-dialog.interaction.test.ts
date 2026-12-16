@@ -1,9 +1,7 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { html } from "lit";
 import { cleanup, formMessageOf, host, mount } from "../test-helpers.js";
 import "./wt-dialog.js";
-import { setFootMessageDrawing } from "./wt-form-actions.js";
 
 afterEach(cleanup);
 
@@ -138,13 +136,11 @@ test("scrolls to a new refusal after the field has finished rechecking its edit"
 });
 
 test.each(["with a heading", "without a heading"])(
-  "keeps a drawn refusal within the window after scrolling and resizing, %s",
+  "keeps a long refusal between the body and its button after scrolling and resizing, %s",
   async (title) => {
     const before = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...before));
     await page.viewport(390, 600);
-    setFootMessageDrawing((message) => html`<div style="padding: 8px">${message}</div>`);
-    onTestFinished(() => setFootMessageDrawing(undefined));
     const label = title === "with a heading" ? 'heading="Pay"' : 'aria-label="Pay"';
     const { el, root, dialog } = await openDialog(`
       <wt-dialog ${label}>
@@ -154,23 +150,26 @@ test.each(["with a heading", "without a heading"])(
     `);
     const body = root.querySelector<HTMLElement>('[part="body"]')!;
     const row = el.querySelector("wt-form-actions")!;
-    const headingBottom = root.querySelector("h2")?.getBoundingClientRect().bottom;
-    const distance =
-      (headingBottom ?? dialog.getBoundingClientRect().top + dialog.clientTop) -
-      dialog.getBoundingClientRect().top;
+    const footer = root.querySelector<HTMLElement>(".footer")!;
+    const { borderTopWidth, paddingTop } = getComputedStyle(footer);
     body.scrollTop = 300;
     expect(body.scrollTop).toBe(300);
     row.error = "The card was declined and nothing was taken. ".repeat(90).trimEnd();
     const check = () => {
-      const message = root.querySelector<HTMLElement>(".foot-message")!;
+      const message = root.querySelector<HTMLElement>(".footer > .form-message")!;
       expect(message).toBeTruthy();
       const view = dialog.getBoundingClientRect();
       const box = message.getBoundingClientRect();
-      expect(box.top - view.top, "gap beneath the heading or window edge").toBeCloseTo(
-        distance + 8,
+      const bodyBottom = body.getBoundingClientRect().bottom;
+      expect(bodyBottom).toBeGreaterThan(view.top);
+      expect(box.top - bodyBottom, "gap beneath the body").toBeCloseTo(
+        parseFloat(borderTopWidth) + parseFloat(paddingTop),
         0,
       );
-      expect(box.bottom).toBeLessThan(row.getBoundingClientRect().top);
+      const button = row.querySelector("button")!.getBoundingClientRect();
+      expect(button.top - box.bottom, "gap above the button").toBeCloseTo(12, 0);
+      expect(button.bottom).toBeLessThanOrEqual(Math.min(view.bottom, innerHeight));
+      expect(body.scrollTop).toBe(300);
       expect(message.scrollHeight).toBeGreaterThan(message.clientHeight);
       expect(message.tabIndex).toBe(0);
     };

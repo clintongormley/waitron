@@ -8,7 +8,7 @@ import {
   openingMachine,
 } from "./other-card-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
-import { orManagerFinalises, recoveryLink } from "./recovery-refusal.js";
+import { footLine, orManagerFinalises, recoveryLink } from "./recovery-refusal.js";
 import {
   CashPayHost,
   cashCheck,
@@ -660,33 +660,34 @@ export class TillPresentedPayDialog extends LitElement {
           ${this.#deferred()}
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
-      actions: html`<wt-form-actions .error=${orManagerFinalises(this.#bottomMessage(), checkAgain)}
-          >${recoveryLink(this.shownRefusal)}</wt-form-actions
-        >
-        ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
-          card: this.takesReaderCard
-            ? {
-                retry,
-                checkAgain: this.readerOnly,
-                disabled: this.#held("card"),
-                run: () => this.#take("card"),
-              }
-            : undefined,
-          cash: this.takesCash
-            ? {
-                primary: !this.takesReaderCard && !this.takesManualCard,
-                run: () => this.#unlessBarred(() => this.#openCash()),
-                ...barred,
-              }
-            : undefined,
-          manual: this.takesManualCard
-            ? {
-                primary: !this.takesReaderCard,
-                run: () => this.#unlessBarred(() => this.#openManual()),
-                ...barred,
-              }
-            : undefined,
-        })}`,
+      actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
+        message: footLine(
+          orManagerFinalises(this.#bottomMessage(), checkAgain),
+          recoveryLink(this.shownRefusal),
+        ),
+        card: this.takesReaderCard
+          ? {
+              retry,
+              checkAgain: this.readerOnly,
+              disabled: this.#held("card"),
+              run: () => this.#take("card"),
+            }
+          : undefined,
+        cash: this.takesCash
+          ? {
+              primary: !this.takesReaderCard && !this.takesManualCard,
+              run: () => this.#unlessBarred(() => this.#openCash()),
+              ...barred,
+            }
+          : undefined,
+        manual: this.takesManualCard
+          ? {
+              primary: !this.takesReaderCard,
+              run: () => this.#unlessBarred(() => this.#openManual()),
+              ...barred,
+            }
+          : undefined,
+      }),
     });
   }
 

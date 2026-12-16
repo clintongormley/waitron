@@ -1,11 +1,13 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { DeviceZonesDialog } from "./device-zones-dialog.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
+import { composedContains } from "@waitron/ui/src/tabbable.js";
+import { drawn } from "../../test/drawn.js";
+import { hitAt } from "./menu-cover.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { closeRefusalBox } from "./refusal-box.test-helpers.js";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -199,7 +201,6 @@ it("a refusal naming a field the dialog does not show stays at the bottom throug
   expect(bottom(el)).toBe(invalid);
   expect(zonesError(el).hidden).toBe(true);
   expect(startError(el).hidden).toBe(true);
-  await closeRefusalBox();
   await userEvent.click(input(el, "starting-zone", "room")!);
   await userEvent.click(input(el, "shown-zone", "bar")!);
   expect(bottom(el)).toBe(invalid);
@@ -301,3 +302,29 @@ it("an unfinished payment refusal does not promise an absent recovery link", asy
   await el.updateComplete;
   expect(bottom(el)).toBe("A card payment on this device is still in progress.");
 });
+
+it.each([
+  [390, 844],
+  [1024, 768],
+] as const)(
+  "at %i×%i keeps the zones field's error visible and pressable, with no red line above the buttons",
+  async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const { el } = await mount();
+    el.refusal = { code: "device_zones.invalid", field: "selectedZoneIds" };
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-form-actions")!.updateComplete;
+    for (let at = 0; at < 4; at += 1) await new Promise(requestAnimationFrame);
+    expect(zonesError(el).textContent).toBe(invalid);
+    expect(zonesError(el).checkVisibility({ visibilityProperty: true })).toBe(true);
+    const hit = hitAt(zonesError(el));
+    expect(hit !== null && composedContains(zonesError(el), hit)).toBe(true);
+    expect(bottom(el)).toBe("");
+    expect(
+      drawn(el.shadowRoot!, ".form-message").filter((line) =>
+        line.checkVisibility({ visibilityProperty: true }),
+      ),
+    ).toEqual([]);
+  },
+);

@@ -654,16 +654,12 @@ the same box above those buttons; on the till's PIN keypads a wrong PIN or two d
 (A2037), and any other refusal stays the red line above its buttons. Still to move, in this order
 ([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
 
-- **Paid, the sheets and the windows that draw their own red line**, and the clocking-in screen outside the shell. **Show the list**
+- **The sheets and the windows that still draw their own red line**, and the clocking-in screen outside the shell. **Show the list**
   goes from the scanned-sticker refusal, and the bill's name from the front of Pay's unsent-dishes refusal. A
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
-  this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint. In an
-  unfinished refund, once ✕ closes "This receipt was cancelled, …", the window no longer says
-  that the refund cannot be recorded.
+  this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
 - **The kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
   stripe; and the new words for a missing permission, a wrong PIN and being logged out.
-
-The Counter order and table order share the refusal box above the controls. Both still need the order refusal line.
 
 ## A1984. A quieter order screen on the phone
 

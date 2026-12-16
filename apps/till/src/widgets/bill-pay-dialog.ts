@@ -55,7 +55,7 @@ import {
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
-import { recoveryLink } from "./recovery-refusal.js";
+import { footLine, recoveryLink } from "./recovery-refusal.js";
 import { PayMessages } from "./bill-pay-messages.js";
 import { showPayingGuest } from "./pay-paying-row.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
@@ -1165,7 +1165,6 @@ export class TillBillPayDialog extends LitElement {
             : this.#body();
     return html`<wt-dialog
       ${trackDialog()}
-      ?footer-message-as-line=${!!lateCardRefusal(this)}
       .panelInset=${this.panelInset}
       ?data-pay-docked=${this.panelInset > 0}
       .open=${this.#active}
@@ -1363,6 +1362,15 @@ export class TillBillPayDialog extends LitElement {
       way: !reviewingAmount,
       tip: this.quietTip && (!this.#itemsOnScreen || reviewItems),
     });
+    const line = this.#footLine(feedback);
+    const review = () => {
+      if (this.busy || this.#openingQuote() !== quote || !quoted) return;
+      this.itemsReview = true;
+      this.payHistory?.enterPayChild("items-review");
+      this.quietTip = false;
+      this.#askGuest();
+      void this.#focusButton("wt-top-bar");
+    };
     if (this.#itemsOnScreen && !reviewItems)
       return quietPay({
         title: t("bill_pay.way_items"),
@@ -1377,16 +1385,7 @@ export class TillBillPayDialog extends LitElement {
         close: () => this.#backFromChild("items"),
         body: html`<p class="items-question">${t("bill_pay.items_question")}</p>
           ${reading} ${this.#notices(this.#held())} ${this.#wayFields(errors, itemsUnpriced)}`,
-        actions: html`<wt-form-actions .error=${feedback}
-            >${recoveryLink(this.#shownRefusal)}</wt-form-actions
-          >${itemsContinue(pickedCount, base, this.busy || !quoted, () => {
-            if (this.busy || this.#openingQuote() !== quote || !quoted) return;
-            this.itemsReview = true;
-            this.payHistory?.enterPayChild("items-review");
-            this.quietTip = false;
-            this.#askGuest();
-            void this.#focusButton("wt-top-bar");
-          })}`,
+        actions: itemsContinue(pickedCount, base, this.busy || !quoted, review, line),
       });
     return quietPay({
       crowded: this.#payFit.crowded,
@@ -1485,39 +1484,37 @@ export class TillBillPayDialog extends LitElement {
       ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
       ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
-      actions: html`<wt-form-actions .error=${feedback}
-          >${recoveryLink(this.#shownRefusal)}</wt-form-actions
-        >
-        ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
-          card: !card
-            ? undefined
-            : {
-                retry: this.#shownRefusal?.code === "declined",
-                disabled: checked == null || this.#heldForEquipment(this.#cardOnReader("card")),
-                run: () => {
-                  this.method = "card";
-                  void this.#continue();
-                },
+      actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
+        message: line,
+        card: !card
+          ? undefined
+          : {
+              retry: this.#shownRefusal?.code === "declined",
+              disabled: checked == null || this.#heldForEquipment(this.#cardOnReader("card")),
+              run: () => {
+                this.method = "card";
+                void this.#continue();
               },
-          cash: !this.takesCash
-            ? undefined
-            : {
-                primary: !card && !this.takesManualCard,
-                disabled: cashChecked == null,
-                run: () => this.#quietMethod("cash"),
-              },
-          manual: !manual
-            ? undefined
-            : {
-                primary: !card && this.takesManualCard,
-                disabled:
-                  own.size > 0 ||
-                  !this.#canAsk() ||
-                  (reviewItems && !quoted) ||
-                  (this.ownReceiptOffered && this.chosenWay !== "whole" && receipt === null),
-                run: () => this.#quietMethod("manual"),
-              },
-        })}`,
+            },
+        cash: !this.takesCash
+          ? undefined
+          : {
+              primary: !card && !this.takesManualCard,
+              disabled: cashChecked == null,
+              run: () => this.#quietMethod("cash"),
+            },
+        manual: !manual
+          ? undefined
+          : {
+              primary: !card && this.takesManualCard,
+              disabled:
+                own.size > 0 ||
+                !this.#canAsk() ||
+                (reviewItems && !quoted) ||
+                (this.ownReceiptOffered && this.chosenWay !== "whole" && receipt === null),
+              run: () => this.#quietMethod("manual"),
+            },
+      }),
     });
   }
 
@@ -1549,14 +1546,16 @@ export class TillBillPayDialog extends LitElement {
     void this.#focusButton("wt-top-bar");
   }
 
+  #footLine(message: string): TemplateResult {
+    return footLine(message, recoveryLink(this.#shownRefusal));
+  }
+
   #amountPay(): TemplateResult {
     return amountPay(this, {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
       notices: this.#notices(this.#held()),
-      feedback: html`<wt-form-actions .error=${this.#messages.bottom() || this.#late}
-        >${recoveryLink(this.#shownRefusal)}</wt-form-actions
-      >`,
+      feedback: this.#footLine(this.#messages.bottom() || this.#late),
       back: () => this.#backFromChild("amount"),
       type: (value) => {
         this.typedAmountValue = value;

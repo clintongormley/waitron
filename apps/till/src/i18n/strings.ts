@@ -2305,7 +2305,6 @@ export const en = {
   "waiter_float.finished_short": "Float settled. Short by {amount}.",
   "waiter_float.finished_over": "Float settled. Over by {amount}.",
   "waiter_float.opening": "Opening the drawer…",
-  "waiter_float.unavailable": "Could not read or save your float.",
   "waiter_float.read_failed": "Your float could not be loaded.",
   "waiter_float.reopen": "The drawer changed.",
   "drawer_entry.direction": "Cash movement",
@@ -2320,7 +2319,6 @@ export const en = {
   "drawer_entry.add_amount": "Add {amount}",
   "drawer_entry.take_amount": "Take out {amount}",
   "drawer_entry.opens_drawer": " · opens the drawer",
-  "drawer_entry.failed": "Could not save the cash entry.",
   "drawer_entry.reopen": "The drawer changed.",
   "drawer_entry.reused": "This entry was already submitted with different details.",
   "drawer_entry.permission":
@@ -5377,7 +5375,6 @@ export const es: Record<StringKey, string> = {
   "waiter_float.finished_short": "Fondo liquidado. Faltan {amount}.",
   "waiter_float.finished_over": "Fondo liquidado. Sobran {amount}.",
   "waiter_float.opening": "Abriendo el cajón…",
-  "waiter_float.unavailable": "No se pudo cargar o guardar tu fondo.",
   "waiter_float.read_failed": "No se pudo cargar tu fondo.",
   "waiter_float.reopen": "El cajón ha cambiado.",
   "drawer_entry.direction": "Movimiento de efectivo",
@@ -5392,7 +5389,6 @@ export const es: Record<StringKey, string> = {
   "drawer_entry.add_amount": "Añadir {amount}",
   "drawer_entry.take_amount": "Retirar {amount}",
   "drawer_entry.opens_drawer": " · abre el cajón",
-  "drawer_entry.failed": "No se pudo guardar el movimiento.",
   "drawer_entry.reopen": "El cajón ha cambiado.",
   "drawer_entry.reused": "Este movimiento ya se envió con otros datos.",
   "drawer_entry.permission":

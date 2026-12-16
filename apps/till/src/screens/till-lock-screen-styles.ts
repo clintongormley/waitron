@@ -34,6 +34,36 @@ export const tillLockScreenStyles = css`
     contain: size;
   }
 
+  /* A refusal line's room: its height with margins, less the gap above the buttons it replaces.
+     What is above gives up exactly this much, so the buttons neither drop nor rise until that
+     content reaches its floor. */
+  .pin-screen {
+    --pin-refusal-room: max(
+      0px,
+      calc(
+        var(--pin-refusal-line, 0px) - max(
+            0px,
+            calc(var(--wt-space-3) - var(--pin-space-reduction, 0px))
+          )
+      )
+    );
+  }
+
+  .pin-screen:has(> .form-message) .pin-notices:not([role]) {
+    min-block-size: max(0px, calc(var(--wt-tap-min) - var(--pin-refusal-room)));
+  }
+
+  /* A notice gives up room only once the keys are at their floor, and keeps its first line. */
+  .pin-screen:has(> .form-message) .pin-notices[role] {
+    flex-basis: var(--wt-tap-min);
+    min-block-size: max(
+      calc(1lh + var(--wt-space-2)),
+      calc(
+        var(--wt-tap-min) - max(0px, calc(var(--pin-refusal-room) - var(--pin-keys-can-give, 0px)))
+      )
+    );
+  }
+
   ${floatingServerNotice("wt-banner[data-server-notice]")}
 
   /* Under Choose your name the panel overlaps only the card's top edge, whatever its words wrap
@@ -115,21 +145,9 @@ export const tillLockScreenStyles = css`
     min-block-size: var(--wt-font-size-md);
   }
 
-  /* Keep the keys still even when the disk-space message wraps. */
-  .pin-refusal {
-    display: grid;
-    font-size: var(--wt-font-size-sm);
-    line-height: 1.25;
-  }
-  .pin-refusal::before,
-  .pin-refusal .form-message {
-    grid-area: 1/1;
-    padding-block-end: var(--wt-field-line-width);
-    margin: 0;
-  }
-  .pin-refusal::before {
-    content: attr(data-longest);
-    visibility: hidden;
+  /* The line's own margin is the space above the buttons. */
+  .form-message + .actions {
+    margin-block-start: 0;
   }
 
   .clock {

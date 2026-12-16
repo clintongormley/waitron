@@ -40,6 +40,7 @@ export class EmergencyStartScreen extends LitElement {
         max-width: var(--wt-form-max-width);
         margin: auto;
         padding: var(--wt-space-6);
+        --wt-form-actions-surface: var(--wt-color-bg);
       }
       p {
         overflow-wrap: anywhere;

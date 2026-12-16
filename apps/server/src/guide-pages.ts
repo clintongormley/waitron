@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { trackPointerFocus } from "@waitron/ui-core/pointer-focus";
+import { dangerIconMarkup } from "@waitron/ui-core/danger-icon-paths";
+import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import { PAGE_THEME_SCRIPT as THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
 import type { Context, Hono } from "hono";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
@@ -46,8 +48,13 @@ const policy = ({ inline, connectSelf, formSelf }: BoxPageScripts): string =>
   `default-src 'none'; style-src 'unsafe-inline'; script-src ${[THEME_SCRIPT, ...inline].map(scriptSource).join(" ")}; ${connectSelf ? "connect-src 'self'; " : ""}base-uri 'none'; form-action ${formSelf === true ? "'self'" : "'none'"}; frame-ancestors 'self'`;
 
 const CSP = policy({ inline: [], connectSelf: false });
-const POINTER_FOCUS = `(${trackPointerFocus.toString()})();`;
-const POINTER_FOCUS_TAG = `<script>${POINTER_FOCUS}</script>`;
+/** Every form page's script: focus rings for the keyboard alone, and a refusal's line ends at the
+ * person's next change. */
+const FORM_SCRIPT = `(${trackPointerFocus.toString()})();
+document.addEventListener("input", () => {
+  for (const line of document.querySelectorAll(".form-message")) line.remove();
+});`;
+const FORM_SCRIPT_TAG = `<script>${FORM_SCRIPT}</script>`;
 
 function tokenDeclarations(): string {
   return Object.entries(GUIDE_PAGE_TOKENS)
@@ -189,7 +196,7 @@ color: var(--wt-color-text);
 @media (pointer: fine) {
 .box-form { --wt-text-control-font-size: var(--wt-field-text-font-size-fine); }
 }
-.box-form p { margin: 0; }
+.box-form p:where(:not(.form-message)) { margin: 0; }
 .box-form label[for] {
 display: block;
 margin: var(--wt-space-4) 0 var(--wt-space-1);
@@ -280,14 +287,12 @@ outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
 }
 .box-form .required { color: var(--wt-color-danger); }
-.box-form [id$="-error"],
-.box-form [role="alert"] {
+.box-form [id$="-error"] {
 color: var(--wt-color-danger);
 font-size: var(--wt-font-size-sm);
 overflow-wrap: anywhere;
 }
 .box-form [id$="-error"] { margin-top: var(--wt-space-1); }
-.box-form [role="alert"] { margin-top: var(--wt-space-4); }
 .box-form button { margin-top: var(--wt-space-4); }
 .box-form.recovery-actions, .box-form .recovery-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); margin-block-start: var(--wt-space-4); }
 .recovery-actions button { margin-top: 0; }
@@ -296,7 +301,18 @@ overflow-wrap: anywhere;
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus,
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
-}`;
+}
+${FORM_MESSAGE_STYLE}
+/* The line's own 12 px below replaces the space above a button or a row of them. */
+.form-message + p > button,
+.form-message + form > button,
+.form-message + .recovery-actions { margin-block-start: 0; }`;
+
+/** A form's one line about a failed request, drawn above its buttons: the sign, then `words`. */
+export function formLine(words: string, id?: string): string {
+  const named = id === undefined ? "" : ` id="${escapeHtml(id)}"`;
+  return `<p${named} class="form-message" role="alert">${dangerIconMarkup("warning")}<span>${escapeHtml(words)}</span></p>`;
+}
 
 /** The standalone box page; `head` (escaped HTML) goes in `<head>`. */
 export function renderBoxPage(
@@ -321,7 +337,7 @@ export function renderBoxPage(
 <meta name="color-scheme" content="light dark">
 ${head}<title>${escapeHtml(documentTitle)}</title>
 <style>${BOX_PAGE_STYLE}${extraStyle}</style>
-${savedTheme ? `<script>${THEME_SCRIPT}</script>\n` : ""}${extraStyle.includes(BOX_FORM_STYLE) ? POINTER_FOCUS_TAG : ""}</head>
+${savedTheme ? `<script>${THEME_SCRIPT}</script>\n` : ""}${extraStyle.includes(BOX_FORM_STYLE) ? FORM_SCRIPT_TAG : ""}</head>
 <body${bodyAttributes}>
 <main>
 <header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div>${header}</header>
@@ -429,11 +445,11 @@ export function boxPageAnswer(
   cache: "no-cache" | "no-store" = "no-cache",
   scripts?: BoxPageScripts,
 ): Response {
-  const pageScripts = html.includes(POINTER_FOCUS_TAG)
+  const pageScripts = html.includes(FORM_SCRIPT_TAG)
     ? {
         ...scripts,
         connectSelf: scripts?.connectSelf ?? false,
-        inline: [...(scripts?.inline ?? []), POINTER_FOCUS],
+        inline: [...(scripts?.inline ?? []), FORM_SCRIPT],
       }
     : scripts;
   return c.html(html, status, {

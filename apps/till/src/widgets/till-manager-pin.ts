@@ -176,9 +176,11 @@ export class TillManagerPin extends LitElement {
         margin: var(--wt-space-4) auto;
         gap: var(--wt-space-3);
         text-align: center;
+        /* With the 12 px gap, the line sits 16 px under what is above it and 12 px over what follows. */
+        --wt-form-message-margin: var(--wt-space-1) 0 0;
       }
       .entry h1,
-      .entry p {
+      .entry p:not(.form-message) {
         margin: 0;
         overflow-wrap: anywhere;
       }

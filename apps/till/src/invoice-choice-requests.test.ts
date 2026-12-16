@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -613,7 +614,7 @@ describe("the Counter's choice", () => {
           await payNothing(el, "cash");
           await vi.waitFor(() => expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(1 + tap));
           await vi.waitFor(() => expect(cashDisabled(el)).toBe(false));
-          expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(t("sale.error"));
+          expect(appRefusal(el)?.textContent).toContain(t("sale.error"));
         }
         expect(api.recordSale).not.toHaveBeenCalled();
         expect(basketNames(el)).toEqual(["Water"]);
@@ -634,9 +635,7 @@ describe("the Counter's choice", () => {
       await payNothing(el, "cash");
 
       await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
-          t("held.changed_elsewhere"),
-        ),
+        expect(appRefusal(el)?.textContent).toContain(t("held.changed_elsewhere")),
       );
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(basketNames(el)).toEqual(["Lunch"]);
@@ -646,9 +645,7 @@ describe("the Counter's choice", () => {
       const { el, api } = await savedThenSwitched("refused");
       await payNothing(el, "cash");
 
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(t("sale.error")),
-      );
+      await vi.waitFor(() => expect(appRefusal(el)?.textContent).toContain(t("sale.error")));
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(basketNames(el)).toEqual(["Water"]);
     });

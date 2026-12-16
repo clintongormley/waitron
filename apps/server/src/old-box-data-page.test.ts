@@ -21,7 +21,7 @@ import { appendToChain } from "@waitron/workforce";
 import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
 import { advanceHandover, beginHandover } from "./handover-store.js";
-import { escapeHtml } from "./html-page.js";
+import { formLine } from "./guide-pages.js";
 import type { Logger } from "./logger.js";
 import { oldBoxDataRoute, type OldBoxDataDeps } from "./old-box-data-page.js";
 import type { PasswordThrottle } from "./password-throttle.js";
@@ -247,7 +247,7 @@ describe("POST /old-box-data on the old box", () => {
     expect(response.status).toBe(400);
     const html = await response.text();
     expect(html).toContain(
-      '<p id="old-box-data-message" role="alert">Request unsuccessful, please try again.</p>',
+      formLine("Request unsuccessful, please try again.", "old-box-data-message"),
     );
     expect(html).not.toMatch(/<input[^>]* aria-invalid=/);
   });
@@ -557,12 +557,12 @@ describe("signing in with a passkey on the old box", () => {
 
   /** Checks the page's one alert is `line`, drawn above the passkey button, and no field is marked. */
   function expectPasskeyLine(page: string, line: string): void {
-    // The page's style names `[role="alert"]`, and its script the ids and marks it clears.
+    // Its script names the ids and marks it clears, and holds the line it draws.
     const section = page.slice(page.indexOf("<section"));
-    const html = section.replace(/<script>[\s\S]*?<\/script>/g, "");
+    const html = section.replace(/<script\b[\s\S]*?<\/script>/g, "");
     expect(html.match(/role="alert"/g)).toHaveLength(1);
     expect(html).toContain(
-      `<p id="old-box-data-passkey-message" role="alert">${escapeHtml(line)}</p>\n<p><button type="button" class="secondary" id="old-box-data-passkey"`,
+      `${formLine(line, "old-box-data-passkey-message")}\n<p><button type="button" class="secondary" id="old-box-data-passkey"`,
     );
     expect(html).not.toContain("old-box-data-message");
     expect(html).not.toMatch(/-error"|aria-invalid/);

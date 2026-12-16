@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { appRefusal } from "../test/order-refusal.js";
 import { userEvent } from "vitest/browser";
 import type { AllergySendTarget } from "@waitron/module";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
@@ -20,7 +21,6 @@ import {
   tableOrder,
 } from "../test/allergy-app-fixture.js";
 import { menuGone, refused, sentences, sheet } from "./till-app-discounts.test-helpers.js";
-import { closeRefusalBox } from "./widgets/refusal-box.test-helpers.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => {
@@ -134,7 +134,6 @@ it("reconsiders a changed group after a stale fire without carrying a removed di
     expectedPartyRevision: 3,
     allergy: { ticks: [{ line: { kind: "working", id: "old-dish" }, guestIndex: 0 }] },
   });
-  await closeRefusalBox();
   await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>('[data-tick="0:0"]')!);
   await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
   await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(2));
@@ -242,9 +241,7 @@ it("reloads a replaced draft instead of trapping its old allergy answer in a ret
   expect(api.listDrafts).toHaveBeenCalledTimes(reads + 1);
   expect(submit).toHaveBeenCalledOnce();
   expect(draft(el).lines).toHaveLength(1);
-  expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
-    t("table.draft_changed_elsewhere"),
-  );
+  expect(appRefusal(el)?.textContent).toContain(t("table.draft_changed_elsewhere"));
 });
 
 it("reconsiders dishes after a menu refusal instead of replaying their old ticks", async () => {
@@ -315,5 +312,5 @@ it("a Send answered through the allergy question and refused because a discount 
   expect(sentences(el)).toEqual([
     "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
   ]);
-  expect(el.shadowRoot!.querySelector(".error"), "the sheet alone says what went wrong").toBeNull();
+  expect(appRefusal(el), "the sheet alone says what went wrong").toBeNull();
 });

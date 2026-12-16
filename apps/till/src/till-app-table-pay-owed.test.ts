@@ -1,3 +1,4 @@
+import { expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import {
@@ -166,7 +167,7 @@ it.each(ways)(
 
     emit(shown, "presented-pay", detail);
 
-    await expect.element(page.getByText(t(words))).toBeVisible();
+    await expectRefusal(el, t(words));
     expect(posts).toEqual([]);
     expect(ticket(el)).toBeNull();
   },
@@ -179,7 +180,7 @@ it("says the payment was not recorded when reading the bills again moves the til
 
   emit(shown, "presented-pay", { method: "cash", tendered: "120.00" });
 
-  await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+  await expectRefusal(el, t("tender.owed_changed"));
   expect(sheet(el)).toBeNull();
   expect(posts).toEqual([]);
 });
@@ -222,7 +223,7 @@ it.each(ways.flatMap((way) => [["a phone", ...way] as const, ["a wide till", ...
       emit(sheet(el)!, "presented-pay-resend");
     } else emit(order, "pay-tab", order.paymentConfirmation!.tender);
 
-    await expect.element(page.getByText(t(words))).toBeVisible();
+    await expectRefusal(el, t(words));
     await vi.waitFor(() => expect(order.paymentConfirmation).toBeUndefined());
     expect(sheet(el)).toBeNull();
     expect(posts).toEqual([]);
@@ -259,7 +260,7 @@ it.each(ways)(
 
     emit(shown, "presented-pay", detail);
 
-    await expect.element(page.getByText(t(words))).toBeVisible();
+    await expectRefusal(el, t(words));
     expect(posts).toEqual([expect.objectContaining({ applied: "120.00" })]);
     expect(sheet(el)).toBeNull();
     expect(ticket(el)).toBeNull();
@@ -288,7 +289,7 @@ it.each(ways)(
 
     sheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-resend]")!.click();
 
-    await expect.element(page.getByText(t(words))).toBeVisible();
+    await expectRefusal(el, t(words));
     await vi.waitFor(() => expect(order.paymentConfirmation).toBeUndefined());
     expect(sheet(el)).toBeNull();
     expect(posts).toHaveLength(2);
@@ -322,7 +323,7 @@ it("closes Pay and says the payment was not recorded when the table's bills cann
 
   emit(shown, "presented-pay", { method: "cash", tendered: "120.00" });
 
-  await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
+  await expectRefusal(el, t("tender.owed_changed"));
   expect(sheet(el)).toBeNull();
   expect(posts).toEqual([]);
 });

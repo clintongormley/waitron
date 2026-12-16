@@ -684,6 +684,26 @@ it.each([
   },
 );
 
+it.each([{ code: "storage.disk_full" }, { code: "venue.time_zone_not_ready", reason: "missing" }])(
+  "says why a count was refused when the till has words for it: $code",
+  async (refusal) => {
+    const requests = api();
+    requests.saveDrawerCount.mockRejectedValue(refusal);
+    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+      api: requests,
+      printerId: "bar",
+    });
+    await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+    await fill(el, "counted", "42");
+    await press(el, "count");
+    await vi.waitFor(() =>
+      expect(footerError(el)).toBe(
+        codeMessage(refusal.code, currentLocale(), { reason: refusal.reason }),
+      ),
+    );
+  },
+);
+
 it("types the amount left on the till keypad, replacing the last close's amount, and refuses more than the cash available", async () => {
   setLocale("en-GB");
   const requests = api();
@@ -1084,4 +1104,21 @@ it("draws the closed tick as the shared success mark, at the drawer close's own 
   expect(icon).not.toBeNull();
   expect(mark.getBoundingClientRect()).toMatchObject({ width: 64, height: 64 });
   expect(icon.getBoundingClientRect()).toMatchObject({ width: 36, height: 36 });
+});
+
+it("draws a refused count's red line in the foot, 12 px above Save the count", async () => {
+  const requests = api();
+  requests.saveDrawerCount.mockRejectedValue({ code: "made.up" });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+  await fill(el, "counted", "42");
+  await press(el, "count");
+  await vi.waitFor(() => expect(footerError(el)).toBeTruthy());
+  const line = el.shadowRoot!.querySelector("[data-drawer-feedback] [data-error]")!;
+  const button = action(el, "count")!.getBoundingClientRect();
+  expect(button.top - line.getBoundingClientRect().bottom).toBeCloseTo(12, 1);
+  expect(line.getBoundingClientRect().left).toBeCloseTo(button.left, 1);
 });

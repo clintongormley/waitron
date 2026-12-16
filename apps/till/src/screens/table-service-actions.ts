@@ -3,6 +3,7 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected, GroupCommand } from "../api/order-types.js";
+import { currentLocale } from "../i18n/t.js";
 import type { BillComposition } from "../state/bill-windows.js";
 import type { CounterError } from "../state/counter-error.js";
 import { isPartyOutOfDate, tableWriteError } from "../state/refusal-errors.js";
@@ -378,14 +379,20 @@ export class TableServiceActions {
       : null;
   }
 
+  /** The last toast drawn for each place, kept while what it shows is unchanged, so a screen given
+   * it as a property draws again only when the toast does. */
+  readonly #toasts = new Map<boolean, { key: readonly unknown[]; drawn: TemplateResult }>();
+
   renderServedToast(served: ServedCommand | null, inPrintChoice = false): TemplateResult {
-    return servedToast(
-      served,
-      inPrintChoice,
-      this.host.groupCommandBusy,
-      (command) => void this.#undoServed(command),
-    );
+    const key = [served, this.host.groupCommandBusy, currentLocale()] as const;
+    const last = this.#toasts.get(inPrintChoice);
+    if (last?.key.every((part, at) => part === key[at])) return last.drawn;
+    const drawn = servedToast(served, inPrintChoice, key[1], this.#undo);
+    this.#toasts.set(inPrintChoice, { key, drawn });
+    return drawn;
   }
+
+  readonly #undo = (command: ServedCommand): void => void this.#undoServed(command);
 
   async #undoServed(served: ServedCommand): Promise<void> {
     if (this.host.groupCommandBusy || this.currentServedCommand() !== served) return;
