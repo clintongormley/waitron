@@ -1569,6 +1569,7 @@ describe("putting a case right", () => {
         throw { code, params: { reason } };
       });
       const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+      applyTokens(screen);
       const details = await openDetails(screen);
       await type(screen, details, "Corrected description");
       action(details).click();
