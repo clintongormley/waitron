@@ -54,7 +54,7 @@ export const catalanAlerts = {
 
 export const valencianAlerts = {
   "alerts.none": "No hi ha res que requerisca atenció.",
-  "alerts.single_filing_case": `Este {case} necessita una decisió. La resposta de l’AEAT, si n’hi ha, és a «${taxFiling}».`,
+  "alerts.single_filing_case": `Este {case} necessita una decisió. La resposta de l’AEAT, si n’hi ha, està en «${taxFiling}».`,
   "alerts.incident_filing_case": "Este registre té un {case}.",
   "alerts.search_open": "Busca avisos oberts",
   "alerts.search_handled": "Busca avisos resolts",

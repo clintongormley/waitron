@@ -56,8 +56,8 @@ it.each([
   ],
   [
     "ca-ES-valencia",
-    "1 registre fiscal necessita una decisió",
-    "2 registres fiscals necessiten una decisió",
+    "1 registre fiscal necessita una decisió. Està en «Enviament fiscal»",
+    "2 registres fiscals necessiten una decisió. Estan en «Enviament fiscal»",
   ],
 ])("agrees with one and several open filing cases in %s", (locale, one, several) => {
   expect(alertMessage("fiscal.filing_cases_open", { count: 1 }, locale)).toContain(one);
@@ -271,7 +271,6 @@ const UNMARKED_SLOTS: readonly string[] = [
   "dishes",
   "drawer",
   "externalRef",
-  "hostEnvironment",
   "hours",
   "invoice",
   "mensaje",
@@ -282,7 +281,6 @@ const UNMARKED_SLOTS: readonly string[] = [
   "person",
   "printer",
   "reader",
-  "recordEnvironment",
   "seconds",
   "station",
   "table",
@@ -1815,7 +1813,7 @@ describe("refusals that name a way out the product already has", () => {
           "Se envía a la AEAT como cualquier otro; la factura y los campos afectados están en Remisión a la AEAT.",
         "fiscal.record_totals_disagree": "La AEAT la acepta, pero revisa los precios de esa venta.",
         "fiscal.environment_mismatch":
-          "pero este servidor envía a preproduction. Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan.",
+          "pero este servidor envía a preproducción. Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan.",
         "fiscal.environment_unknown":
           "Ese registro y los posteriores de su cadena se guardan en este servidor y no se envían; las ventas continúan.",
         "fiscal.reconcile_no_trace":
@@ -1835,11 +1833,10 @@ describe("refusals that name a way out the product already has", () => {
             "fiscal.record_flagged": "S’envia a l’AEAT com qualsevol altre registre.",
             "fiscal.record_totals_disagree": "L’AEAT l’accepta, però revisa els preus de la venda.",
             "fiscal.environment_mismatch":
-              "production de l’AEAT, però el servidor envia els registres a preproduction.",
+              "producció de l’AEAT, però el servidor envia els registres al de preproducció.",
             "fiscal.environment_unknown":
               "El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen.",
-            "fiscal.reconcile_no_trace":
-              "S’ha enviat la factura T1/9, però l’Agència Tributària (AEAT) no en té constància. Waitron ja l’ha posada a la cua per a un únic reenviament. No la tornarà a enviar automàticament. Cada dia en consulta l’estat a l’AEAT.",
+            "fiscal.reconcile_no_trace": `S’ha enviat la factura T1/9, però l’Agència Tributària (AEAT) no en té constància. Waitron ja l’ha posada ${lang === "ca-ES" ? "a" : "en"} la cua per a un únic reenviament. No la tornarà a enviar automàticament. Cada dia en consulta l’estat a l’AEAT.`,
             "fiscal.reconcile_drift_anulada":
               "Waitron manté el registre sense canvis i cada dia en consulta l’estat a l’AEAT.",
             "chain.verification_failed":
@@ -2107,6 +2104,18 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it("names both filing services in Galician when the box sends to production", () => {
+  expect(
+    alertMessage(
+      "fiscal.environment_mismatch",
+      { recordEnvironment: "preproduction", hostEnvironment: "production" },
+      "gl-ES",
+    ),
+  ).toContain(
+    "servizo de preprodución da Axencia Tributaria, pero este servidor envía a produción",
+  );
+});
+
 describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s", (lang) => {
   const valencia = lang === "ca-ES-valencia";
   const here = valencia ? "este" : "aquest";
@@ -2129,14 +2138,18 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
     const records = count === 1 ? "1 registre fiscal" : `${count} registres fiscals`;
     const delayed = alertMessage("fiscal.submission_delayed", { count, hours: 7 }, lang);
     expect(delayed).toContain(records);
-    expect(delayed).toContain("7 h");
-    expect(alertMessage("fiscal.submission_stopped", { count }, lang)).toContain(records);
+    expect(delayed).toContain("7 hores");
+    expect(alertMessage("fiscal.submission_stopped", { count }, lang)).toContain(
+      `${valencia ? "parat" : "aturat"} l’enviament de ${records}`,
+    );
     const expiry = alertMessage(
       "fiscal.certificate_expiring",
       { days: count, date: "2026-12-31" },
       lang,
     );
-    expect(expiry).toContain(count === 1 ? "1 dia" : `${count} dies`);
+    expect(expiry).toContain(
+      `${valencia ? "d’ací" : "d’aquí"} a ${count === 1 ? "1 dia" : `${count} dies`}`,
+    );
     expect(expiry).toContain("31 de des. 2026");
     expect(expiry).toContain("«Ajustos del local»");
   });
