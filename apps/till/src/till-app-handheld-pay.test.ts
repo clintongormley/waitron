@@ -10295,14 +10295,13 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     await pressPaySheet(el, order);
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
-    await choosePayMethod(el, "cash");
-    await type(el, "tendered", "40");
-    await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
     await answerOwnReceipt(el, "no");
+    await choosePayMethod(el, "cash");
+    await type(el, "tendered", "40");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-confirm]")!.click();
+      dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-continue]")!.click();
       await vi.advanceTimersByTimeAsync(SUBMIT_RETRY_PAUSE_MS * 3);
     } finally {
       vi.useRealTimers();
