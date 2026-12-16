@@ -1511,6 +1511,11 @@ const topics: {
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
+    name: "Galician Dashboard menu structure and prices",
+    english: dashboardMenuStructure(dashboardEnglish),
+    base: dashboardMenuStructure(dashboardGalician),
+  },
+  {
     name: "Galician Dashboard menu editor",
     english: dashboardMenuEditor(dashboardEnglish),
     base: dashboardMenuEditor(dashboardGalician),
