@@ -173,11 +173,11 @@ export function extraLine(extra: {
 }
 
 export function storedExtraLabel(
-  extra: { name: string; quantity: string; unitName?: Record<string, string> | undefined },
+  extra: { name: string; quantity: string; unitName?: Record<string, string> | null | undefined },
   dishQuantity: string,
   label = formatQuantityName,
 ): string {
-  const { unitName } = extra;
+  const unitName = extra.unitName ?? undefined;
   const amount =
     unitName === undefined
       ? String(perDishOptionQuantity(extra.quantity, dishQuantity))
