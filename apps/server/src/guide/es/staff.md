@@ -132,20 +132,22 @@ En el terminal, abre **Más** y elige tu nombre. En **Tú** puedes consultar tus
 cambiar el PIN, elegir tu idioma o actualizar tu teléfono. Cuando cambias el PIN, el terminal
 vuelve a la pantalla de inicio de sesión. Usa allí tu nuevo PIN.
 
-En el panel, abre **Configuración de la cuenta** desde el menú de cuenta para cambiar tu correo,
-contraseña, PIN, llaves de acceso o verificación en dos pasos.
+En el panel, abre el menú de cuenta para elegir tu idioma o consultar **Mi horario**.
+En **Configuración de la cuenta**, abre **Tus datos** y pulsa **Editar** para cambiar tu nombre,
+apellidos, nombre visible, correo o teléfono. Para cambiar el PIN, pulsa **Cambiar** junto a **PIN**.
+Abre **Inicio de sesión** para gestionar tu contraseña, las passkeys, la aplicación de
+autenticación y Google si está disponible.
 
 Estos cambios usan la misma confirmación de 15 minutos que las otras acciones protegidas. Si usas
 un autenticador, introduce su código actual para cada cambio de acceso; un código de recuperación
 no lo sustituye. Puedes crear una contraseña con **Añadir** si normalmente accedes con una
 passkey.
 
-También puedes cambiar tu nombre, nombre visible, teléfono e idioma, y vincular Google en **Seguridad** si está disponible.
 Si el teléfono es extranjero, empieza con `+` y el prefijo del país.
 
 Para confirmar una nueva dirección, introduce el código que llegue a ella. Si el correo no está configurado, usa el enlace a Correo o **Iniciar sesión como administrador** que ofrece el resultado; después vuelve a tu cuenta, introduce de nuevo la dirección en **Tus datos** y guarda. Si el código no llega en unos minutos, vuelve a introducir la nueva dirección y guarda: solo funciona el código más reciente.
 
-En **Seguridad**, elige **Añadir passkey** junto a **Passkeys**.
+En **Inicio de sesión**, elige **Añadir passkey** junto a **Passkeys**.
 Sigue las instrucciones de tu gestor de contraseñas para añadirla. Para eliminar una passkey, elige **Eliminar** junto a ella.
 En la red del local, añade y usa las passkeys en `https://waitron.local`, no en la dirección IP del servidor.
 
@@ -371,8 +373,7 @@ mes actual. Abre un
 día para ver su cuadrante, los fichajes y quién los añadió. En el TPV, mientras haya una pregunta
 pendiente, **Mis horas** se abre en su día, donde puedes responderla.
 
-En el menú lateral del panel, busca **Mis horas**. Si no aparece directamente, despliega la
-sección de personal. Si tienes preguntas pendientes, pulsa **Comprueba tus horas** encima del período.
+En el panel, abre **Mis horas** desde el menú de cuenta. Si tienes preguntas pendientes, pulsa **Comprueba tus horas** encima del período.
 Usa las flechas junto al período para ver fechas anteriores o
 posteriores, y **Hoy** para volver a la semana o al mes actual. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
 el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.

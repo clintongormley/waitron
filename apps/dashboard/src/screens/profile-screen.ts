@@ -1006,6 +1006,7 @@ export class ProfileScreen extends LitElement {
     this.#fieldErrors = form.fields;
     return html`
       <wt-modal
+        ?data-details=${this.mode === "details"}
         size=${this.mode === "details" || this.mode === "totp" ? "standard" : "compact"}
         heading=${this.#modalHeading()}
         .open=${this.mode !== "view" && this.mode !== "remove"}

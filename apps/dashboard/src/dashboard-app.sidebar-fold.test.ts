@@ -91,7 +91,7 @@ async function mountApp(me: Record<string, unknown> = {}, theme?: Theme) {
   await expect
     .poll(() =>
       mounted.el.shadowRoot!.querySelector(
-        "aside.sidebar :is([data-test=nav-overview], [data-test=nav-my-schedule], [data-test^=strip-])",
+        "aside.sidebar :is([data-test=nav-overview], [data-test=nav-orders], [data-test^=strip-])",
       ),
     )
     .not.toBeNull();
@@ -1008,7 +1008,7 @@ describe("a section with several pages opens a panel beside its icon", () => {
     });
   });
 
-  it("for staff, the Overview icon opens a panel of their two pages", async () => {
+  it("for staff, the Overview icon opens their only sidebar page directly", async () => {
     await atSize(1280, 800, async () => {
       localStorage.setItem(FOLDED_KEY, "true");
       const { el } = await mountApp({
@@ -1018,13 +1018,8 @@ describe("a section with several pages opens a panel beside its icon", () => {
       });
       await userEvent.click(stripButton(el, "overview"));
       await el.updateComplete;
-      expect(panelPages(el).map((item) => item.dataset.test)).toEqual([
-        "strip-panel-my-schedule",
-        "strip-panel-orders",
-      ]);
-      expect(panel(el)!.querySelector(".strip-panel-label")!.textContent!.trim()).toBe(
-        t("nav.overview"),
-      );
+      await expect.poll(() => location.pathname).toBe("/orders");
+      expect(panel(el)).toBeNull();
     });
   });
 });

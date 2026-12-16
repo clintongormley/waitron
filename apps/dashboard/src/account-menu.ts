@@ -1,6 +1,7 @@
 import {
   choiceGroupStyles,
   chooseTheme,
+  leftToBrowser,
   personInitials,
   themeChoices,
   type ThemeChoice,
@@ -22,6 +23,16 @@ export const accountMenuStyles = css`
 
   [data-test="account-menu"]::part(popup) {
     inline-size: min(36ch, calc(100vw - 2 * var(--wt-space-2)));
+  }
+
+  [data-test="account-menu"] .theme-choices::part(selected) {
+    background: var(--wt-color-row-selected);
+    color: var(--wt-color-primary-text);
+  }
+
+  [data-test="account-menu"] .theme-choices::part(selected):not(:focus-visible) {
+    outline: var(--wt-selected-ring);
+    outline-offset: calc(-1 * var(--wt-field-line-width-active));
   }
 
   .account-initials {
@@ -85,12 +96,32 @@ export function accountMenu(options: {
   themeLabels: WtThemeLabels;
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   onOpen: (open: boolean) => void;
+  current: string;
+  canOpen: (screen: string) => boolean;
+  onPage: (screen: "my-hours" | "my-schedule") => void;
   onProfile: () => void;
   onAbout: () => void;
   onLogout: () => void;
 }): TemplateResult {
   const name = options.displayName?.trim();
   const badge = name ? personInitials(name, currentLocale()) : "";
+  const page = (screen: "my-hours" | "my-schedule", icon: string, label: string) =>
+    options.canOpen(screen)
+      ? html`<wt-menu-row data-test=${screen}>
+          <wt-button
+            icon=${icon}
+            href=${`/${screen}`}
+            aria-current=${options.current === screen ? "page" : nothing}
+            data-own-click
+            @click=${(event: MouseEvent) => {
+              if (leftToBrowser(event)) return;
+              event.preventDefault();
+              options.onPage(screen);
+            }}
+            >${label}</wt-button
+          >
+        </wt-menu-row>`
+      : nothing;
   return html`<wt-row-actions
     icon="account-person"
     align="end"
@@ -118,18 +149,18 @@ export function accountMenu(options: {
     ${
       name
         ? html`<div class="account-identity" data-test="account-identity">
-              <div class="account-name" data-test="account-name">${name}</div>
-              ${
-                options.email
-                  ? html`<div class="account-email" data-test="account-email">
-                      ${options.email}
-                    </div>`
-                  : nothing
-              }
-            </div>
-            <hr />`
+            <div class="account-name" data-test="account-name">${name}</div>
+            ${
+              options.email
+                ? html`<div class="account-email" data-test="account-email">${options.email}</div>`
+                : nothing
+            }
+          </div>`
         : nothing
     }
+    ${page("my-hours", "menu-hours", t("hours.mine"))}
+    ${page("my-schedule", "calendar", t("nav.my_schedule"))}
+    ${name || options.canOpen("my-schedule") ? html`<hr />` : nothing}
     <wt-menu-row
       data-test="profile-row"
       help=${t("help.account.settings")}

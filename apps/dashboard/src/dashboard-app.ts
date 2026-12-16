@@ -470,6 +470,9 @@ export class DashboardApp extends LitElement {
     sidebarHeadingStyles,
     dashboardAppStyles,
     css`
+      .account-settings::part(dialog) {
+        height: fit-content;
+      }
       .main {
         container-type: size;
         --wt-table-body-gutter: var(--wt-space-4);
@@ -2559,6 +2562,9 @@ export class DashboardApp extends LitElement {
                     onOpen: (open) => {
                       this.accountMenuOpen = open;
                     },
+                    current: this.screen,
+                    canOpen: this.#canOpenScreen,
+                    onPage: (screen) => this.#selectScreen(screen),
                     onProfile: () => this.#openProfile(),
                     onAbout: () => this.#openAbout(),
                     onLogout: () => void this.#onLogout(),
@@ -2907,13 +2913,7 @@ export class DashboardApp extends LitElement {
       return [
         {
           group: NAV_GROUPS.find((group) => group.id === "overview")!,
-          pages: [
-            { screen: "my-schedule", label: t("nav.my_schedule") },
-            ...(this.#enabledModules.includes("workforce")
-              ? [{ screen: "my-hours", label: t("hours.mine") }]
-              : []),
-            { screen: "orders", label: t("nav.orders") },
-          ],
+          pages: [{ screen: "orders", label: t("nav.orders") }],
         },
       ];
     const shown = (items: NavItem[]): (NavPage & { order: number })[] =>
@@ -2948,12 +2948,6 @@ export class DashboardApp extends LitElement {
           : [],
       );
       const pages: (NavPage & { order: number })[] = [...shown(group.items), ...modules, ...views];
-      if (
-        group.id === "team" &&
-        !this.#confinedToInvoices() &&
-        this.#enabledModules.includes("workforce")
-      )
-        pages.push({ screen: "my-hours", label: t("hours.mine"), order: 0 });
       return { group, pages: pages.sort((a, b) => a.order - b.order) };
     });
   }
@@ -3440,6 +3434,7 @@ export class DashboardApp extends LitElement {
     return html`
       <wt-modal
         size="standard"
+        class="account-settings"
         heading=${t("profile.title")}
         .open=${this.profileOpen}
         .beforeClose=${this.#beforeProfileClose}

@@ -123,7 +123,11 @@ function close(mounted: Mounted, route: "footer" | "escape") {
 }
 
 it("uses the account menu name for the window behind Edit", async () => {
-  const { outer } = await mount();
+  const { outer, inner } = await mount();
+  for (const modal of [outer, inner]) {
+    const dialog = modal.shadowRoot!.querySelector("dialog")!;
+    expect(dialog.computedStyleMap().get("height")?.toString()).toBe("fit-content");
+  }
   expect(outer.heading).toBe(t("action.account_settings"));
 });
 

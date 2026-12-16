@@ -1149,7 +1149,7 @@ describe("dashboard-app", () => {
   });
 
   it.each([
-    ["payment.take", ["payment.take"], ["my-schedule", "orders"]],
+    ["payment.take", ["payment.take"], ["orders"]],
     [
       "venue.view",
       ["venue.view"],
@@ -1171,7 +1171,7 @@ describe("dashboard-app", () => {
         "orders",
       ],
     ],
-    ["nothing", [], ["my-schedule", "orders"]],
+    ["nothing", [], ["orders"]],
     [
       "menu.manage",
       ["menu.manage"],
@@ -1229,7 +1229,7 @@ describe("dashboard-app", () => {
     expect(countH1(el)).toBe(1);
   });
 
-  it("a staff session sees Orders and My schedule, without manager pages", async () => {
+  it("staff see Orders in the sidebar and My schedule in their account", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({
         personId: "p9",
@@ -1247,7 +1247,9 @@ describe("dashboard-app", () => {
     expect(navProducts(el)).toBeNull();
     expect(navRoster(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=nav-orders]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=nav-my-schedule]")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("[data-test=account-menu] [href='/my-schedule']"),
+    ).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=nav-search]")).toBeNull();
     expect(logoutBtn(el)).toBeTruthy();
   });
@@ -6070,7 +6072,7 @@ describe("dashboard-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=nav-toggle]")).not.toBeNull();
   });
 
-  it("a staff session's navigation landmark holds only My schedule and Orders", async () => {
+  it("a staff session’s navigation landmark holds only Orders", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({
         personId: "p9",
@@ -6089,7 +6091,7 @@ describe("dashboard-app", () => {
       [...sidebarNav(el)!.querySelectorAll("[data-test^=nav-]")].map((item) =>
         item.getAttribute("data-test"),
       ),
-    ).toEqual(["nav-my-schedule", "nav-orders"]);
+    ).toEqual(["nav-orders"]);
   });
 
   const inspectorMe = {
@@ -6111,7 +6113,7 @@ describe("dashboard-app", () => {
       await flush(el);
       expect(el.shadowRoot!.querySelector("dashboard-alerts-screen")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=nav-orders]")).toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-test=nav-my-schedule]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=account-menu] [href^='/my-']")).toBeNull();
       expect(el.shadowRoot!.querySelector("dashboard-orders-screen")).toBeNull();
       expect(mySchedule(el)).toBeNull();
       expect(["/orders", "/my-schedule"]).not.toContain(location.pathname);

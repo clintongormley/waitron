@@ -4,6 +4,9 @@ export const profileScreenStyles = css`
   :host {
     display: block;
   }
+  wt-modal[data-details]::part(dialog) {
+    height: fit-content;
+  }
   section {
     margin-block: var(--wt-space-6);
   }
