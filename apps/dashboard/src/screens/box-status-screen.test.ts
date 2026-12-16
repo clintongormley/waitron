@@ -2748,14 +2748,22 @@ describe("couldn't-load panels across the page's reads", () => {
   const unreachableText = () => readStateCopy(currentLocale()).unreachable;
   const notice = (el: BoxStatusScreen) =>
     panel(el)?.querySelector<HTMLElement>(".first-read-notice") ?? null;
-  const opacity = (node: Element) => Number(getComputedStyle(node).opacity);
+  /** As drawn: multiplied through every ancestor up to the shadow root. */
+  const opacity = (node: Element): number =>
+    Number(getComputedStyle(node).opacity) * (node.parentElement ? opacity(node.parentElement) : 1);
   /** DESIGN.md "Couldn't load": over content already on screen the panel floats, with a shadow,
    * and the content kept under it is greyed. */
   const expectFloatsOverGreyedRows = (el: BoxStatusScreen) => {
     const floating = notice(el)!;
     expect(getComputedStyle(floating).position).toBe("absolute");
     expect(getComputedStyle(floating).boxShadow).not.toBe("none");
+    expect(opacity(floating)).toBe(1);
     const rows = q(el, "ul.rows")!;
+    // The shared `keptRead` draws both.
+    expect(floating.parentElement!.matches(".read-kept")).toBe(true);
+    expect(floating.parentElement!.querySelector(":scope > .read-kept-content > ul.rows")).toBe(
+      rows,
+    );
     const at = floating.getBoundingClientRect();
     // Over the first rows, leaving the time they were read uncovered.
     expect(at.top).toBeGreaterThanOrEqual(
@@ -2772,10 +2780,12 @@ describe("couldn't-load panels across the page's reads", () => {
     const api = stubApi({ getBoxHealth });
     const { el } = await mount(api);
     expect(opacity(q(el, "ul.rows")!)).toBe(1);
+    const firstRow = q(el, "ul.rows > li");
     getBoxHealth.mockRejectedValueOnce({ code: "server.internal" });
     api.liveData.refresh();
     await expect.poll(() => retryOf(panel(el))).toBeTruthy();
     expect(qa(el, "ul.rows > li")).toHaveLength(7);
+    expect(q(el, "ul.rows > li")).toBe(firstRow);
     expectFloatsOverGreyedRows(el);
     retryOf(panel(el))!.click();
     await expect.poll(() => panel(el)).toBeNull();
@@ -2839,7 +2849,7 @@ describe("couldn't-load panels across the page's reads", () => {
     await expect.poll(() => retryOf(panel(el))).toBeTruthy();
     expectFloatsOverGreyedRows(el);
     expect(retryOf(alertsPanel(el))).toBeTruthy();
-    expect(opacity(alertsPanel(el)!)).toBe(1);
+    expect(opacity(alertsPanel(el)!.querySelector(".first-read-notice")!)).toBe(1);
   });
 
   it("keeps a refused press's line beside the one panel when the box cannot be reached, and Try again recovers", async () => {

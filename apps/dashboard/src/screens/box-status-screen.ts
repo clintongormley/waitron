@@ -4,6 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { formatBytes, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { subscribeLocalDay } from "@waitron/shared";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -770,6 +771,7 @@ export class BoxStatusScreen extends LitElement {
     if (health === null) return nothing;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
+    const kept = this.#keptUnderPanel();
     return html`<div class="health">
       <p class="legend" data-test="legend">
         ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
@@ -781,10 +783,14 @@ export class BoxStatusScreen extends LitElement {
               ${fill("box_status.freed", { size: formatBytes(this.freedBytes, currentLocale()) })}
             </p>`
       }
-      ${this.#keptUnderPanel() ? this.#renderPanel(false) : nothing}
-      <ul class="rows">
-        ${rows.map((row) => this.#renderRow(row, health))}
-      </ul>
+      <div class="kept-rows" data-test=${kept ? "load-error" : nothing}>
+        ${keptRead(
+          kept ? this.#pageNotice(false) : nothing,
+          html`<ul class="rows">
+            ${rows.map((row) => this.#renderRow(row, health))}
+          </ul>`,
+        )}
+      </div>
       ${
         checksUnavailable
           ? html`<p class="note" data-test="checks-unavailable">
@@ -831,16 +837,22 @@ export class BoxStatusScreen extends LitElement {
             ${refused === "node.read_only" ? t("box_status.free_read_only") : codeMessage(refused)}
           </p>`
     }
-    ${this.#keptUnderPanel() ? nothing : this.#renderPanel(true)}`;
+    ${
+      this.#keptUnderPanel() ||
+      (this.#outage() === undefined && !this.failingReads.has("getBoxHealth"))
+        ? nothing
+        : html`<div class="load-error" data-test="load-error">${this.#pageNotice(true)}</div>`
+    }`;
   }
 
-  #renderPanel(inline: boolean): TemplateResult | typeof nothing {
-    const outage = this.#outage();
-    return outage === undefined && !this.failingReads.has("getBoxHealth")
-      ? nothing
-      : html`<div class="load-error" data-test="load-error">
-          ${dashboardReadNotice(outage ?? this.#healthError, () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]), t("box_status.read_error"), false, inline)}
-        </div>`;
+  #pageNotice(inline: boolean): TemplateResult {
+    return dashboardReadNotice(
+      this.#outage() ?? this.#healthError,
+      () => this.#retryReads(["getBoxHealth", "listAlerts", "getBoxNetwork"]),
+      t("box_status.read_error"),
+      false,
+      inline,
+    );
   }
 
   /** Whether the rows on screen are from before the box's read failed, so the page's panel floats
