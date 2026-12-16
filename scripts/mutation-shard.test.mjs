@@ -312,7 +312,7 @@ describe("HEAVY_FILES", () => {
         "src/components/wt-floor-map.ts": 2,
         "src/components/wt-floor-plan-canvas.ts": 2,
         "src/components/wt-icon.ts": 7,
-        "src/components/wt-row-actions.ts": 2,
+        "src/components/wt-row-actions.ts": 3,
         "src/components/wt-step-sheet.ts": 2,
         "src/floor-map-caption.ts": 2,
         "src/icon-button.ts": 2,
@@ -452,9 +452,16 @@ describe("shardFiles", () => {
         'registerIcons({\n  "column-grip":\n' +
         "line\n".repeat(8),
     );
+    writeFileSync(
+      join(dir, "packages", "ui", rowActions),
+      "line\n".repeat(29) +
+        "  private onToggle(\n" +
+        "line\n".repeat(19) +
+        "  override updated(\n" +
+        "line\n".repeat(69),
+    );
     for (const [path, marker] of [
       [floorMap, "  protected override willUpdate("],
-      [rowActions, "  override updated("],
       [stepSheet, "  #takeOver("],
       [floorMapCaption, "export type NameBeside ="],
       [iconButton, "function forget("],
@@ -501,7 +508,8 @@ describe("shardFiles", () => {
       ...["1-19", "20-39", "40-59", "60-79", "80-99", "100-109", "110-120"].map(
         (range) => `${icon}:${range}`,
       ),
-      `${rowActions}:1-49`,
+      `${rowActions}:1-29`,
+      `${rowActions}:30-49`,
       `${rowActions}:50-120`,
       `${stepSheet}:1-49`,
       `${stepSheet}:50-120`,
@@ -595,13 +603,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
+    expect(() => shardFilesOf("ui", 1, 51, dir)).toThrow(
+      /51 shards cannot hold the 51 heavy ranges plus the other files/,
+    );
     expect(() => shardFilesOf("ui", 1, 50, dir)).toThrow(
-      /50 shards cannot hold the 50 heavy ranges plus the other files/,
+      /50 shards cannot hold the 51 heavy ranges/,
     );
-    expect(() => shardFilesOf("ui", 1, 49, dir)).toThrow(
-      /49 shards cannot hold the 50 heavy ranges/,
-    );
-    expect(shardFilesOf("ui", 51, 51, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 52, 52, dir)).toEqual(["src/a.ts"]);
   });
 });
 
