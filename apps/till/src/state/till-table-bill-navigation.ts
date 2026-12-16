@@ -82,7 +82,7 @@ export class TableBillNavigation {
         };
       return { ...table, floorPerson, ownUnsent };
     });
-    // The map refits on a new array. Keep it stable between reads and local changes.
+    // The map refits on a new array. Reuse it for the same read and local marks.
     if (
       this.#source === tables &&
       shown.every((row, i) => {

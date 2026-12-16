@@ -1063,3 +1063,14 @@ it("places the pencil on the upper member of an uneven join", async () => {
   expect(mark.left + mark.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
   expect(mark.top + mark.height / 2).toBeCloseTo(box.top, 0);
 });
+
+it("keeps the pencil clear of a narrow vertical join", async () => {
+  const el = await map([
+    t("a", "A", { width: 2, height: 5 }, { joinId: "j", unsent: true }),
+    t("b", "B", { width: 2, height: 5, y: 5 }, { joinId: "j" }),
+    t("c", "C", { y: 52 }),
+  ]);
+  const box = button(el, "a").getBoundingClientRect();
+  const mark = within(el, "unsent", "a")!.getBoundingClientRect();
+  expect(mark.left + mark.width / 2 - box.left - box.width / 2).toBeGreaterThanOrEqual(18.99);
+});

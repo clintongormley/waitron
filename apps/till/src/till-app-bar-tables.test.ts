@@ -500,6 +500,25 @@ describe("till-app: reopening tables on a handheld", () => {
     }
   });
 
+  it("shows my new order immediately and another person's only after a minute", async () => {
+    const other = table4With("p2");
+    const mine = structuredClone(table9WithAnas);
+    const saved = Date.now();
+    for (const row of [other, mine])
+      row.party!.unsentDrafts[0]!.savedAt = new Date(saved).toISOString();
+    const { el } = await mountApp({ getTablesState: vi.fn().mockResolvedValue([other, mine]) });
+    await flush(el);
+    await signIn(el);
+    await toFloor(el);
+    const screen = floor(el)!;
+    screen.now = saved + 59_000;
+    await screen.updateComplete;
+    await expect.element(unsentRow("T9")).toBeVisible();
+    await expect.element(unsentRow("T4")).not.toBeInTheDocument();
+    screen.now = saved + 61_000;
+    await expect.element(unsentRow("T4")).toBeVisible();
+  });
+
   it("marks another person’s unsent order without treating it as mine", async () => {
     const { el } = await mountApp({
       getTablesState: vi.fn().mockResolvedValue([table4With("p2"), table9]),

@@ -30,6 +30,7 @@ export function pencilPosition(
   const point = points.reduce((a, b) => (a.x > b.x ? a : b));
   const top = (point.y - box.y) * scale;
   const right = (box.x + box.width - point.x) * scale;
+  if (Math.abs(top) < 1e-9 && Math.abs(right) < 1e-9) return {};
   return {
     top: top + "px",
     right:

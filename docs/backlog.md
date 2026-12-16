@@ -503,7 +503,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16) · [Plan](superpowers/plans/2026-12-16-a2086-dish-amount.md)
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
-  and simpler order screens. The sign-in screens and remaining type sizes are in the detail.
+  and simpler order screens. See the detail for the remaining screen changes and the plan.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
 - **A2037. One look for each kind of error (owner, 2026-12-13).** Parts 3 to 5 remain. Show refusals
