@@ -1,4 +1,4 @@
-import { toFloorTable, type FloorPulse, type FloorRing, type FloorTable } from "@waitron/ui";
+import { toFloorTable, type FloorPulse, type FloorTable } from "@waitron/ui";
 import { decimal, isZeroDecimal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -7,7 +7,7 @@ import type { MapKind } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { shownUnder } from "../state/floor-today.js";
 import { reminderDueAt } from "../state/release-reminder.js";
-import { byPrecedence, lateBand, type TableStateKind } from "../state/table-precedence.js";
+import { byPrecedence, lateBand } from "../state/table-precedence.js";
 import { chipState, heldChip, signalChips } from "../widgets/signal-chips.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import { partyTitle } from "../widgets/table-targets.js";
@@ -49,15 +49,8 @@ export const PULSE_OF: Partial<Record<MapKind, FloorPulse>> = {
   fire: "fire",
 };
 
-export const RING_OF: Partial<Record<TableStateKind, FloorRing>> = {
-  forgotten: "forgotten",
-  overdue: "overdue",
-  fire: "fire",
-  waiting: "waiting",
-};
-
 /** The table's own Forgotten badge already says a forgotten wait. */
-export function tableChips(table: TableState, now: number) {
+function tableChips(table: TableState, now: number) {
   const chips = signalChips(table.signals, {
     forgottenShown: lateBand(table) === "forgotten",
     now,

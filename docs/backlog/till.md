@@ -337,7 +337,7 @@ owner, relayed by the watcher, 2026-10-18); Waiter called (design §4 row 5) can
 A508. Show the owner, on the running till:
 
 - every row of [A757 §4](../superpowers/specs/2026-10-17-a757-table-states-design.md#4-one-order-of-precedence),
-  Forgotten through Free, on the floor map and on the list card, in light and dark, at 390 and
+  Forgotten through Free, on the floor map and in the floor list, in light and dark, at 390 and
   1280 px;
 - the two pulse speeds (fast for Forgotten, slow for Late and Time to fire) and what each looks
   like with reduced motion;
@@ -347,11 +347,7 @@ A508. Show the owner, on the running till:
 - the choices slice 4 made where the pictures are silent (its plan's Open points 4, 8 and 11,
   `docs/superpowers/plans/2026-10-20-a757-4-precedence-pulses.md`; Open point 4's ring no longer
   dims "to 30%" — since A757 slice 4b it dims to a colour, `--wt-color-danger-pulse-dim` or
-  `--wt-color-warning-pulse-dim`), and one point from its look
-  (2026-10-20): at 1280 px every list
-  card in a row stretches to its tallest neighbour, so one busy card makes the calm ones beside it
-  tall and mostly empty. The grid rule behind it dates from 2026-08-21 (`git blame`) and slice 4 did
-  not change it; I believe the stretching predates slice 4.
+  `--wt-color-warning-pulse-dim`);
 - the Open points of slice 4's follow-up, the owner's look changes
   (`docs/superpowers/plans/2026-10-20-a757-4b-owner-look-changes.md`).
 - the choices slice 6 made where the pictures are silent: its plan's Owner points
@@ -582,7 +578,10 @@ same table" and "less is more". The floor list now gives each table one row (a d
 small grey icons; the Key names the Held and Not sent ones ([plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md),
 PR 3). What is left:
 
-- **The look of a table that needs moving**, next in lane B's queue after PR 3.
+- **The look of a table that needs moving**: its list row's edge is grey, while the map and the Key draw
+  that state in dashed amber. With the owner.
+- **A free table that needs moving is counted in "N tables free"**, though nobody can be seated at it
+  until it is settled. **Leave it here** has to stay within reach once the count leaves it out.
 
 ## A1975. Calmer phone till screens
 
