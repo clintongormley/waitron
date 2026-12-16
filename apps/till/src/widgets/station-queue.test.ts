@@ -4472,6 +4472,7 @@ describe("the Overview column", () => {
         now: AGE_NOW,
         columns: layout(),
       });
+      if (width === 390) expect(el.shadowRoot!.querySelector(".kanban")).toBeNull();
       expect(overviewRows(el).map(drawnText)).toEqual(["Sirloin 2"]);
       const dots = overviewRows(el)[0]!.querySelectorAll<HTMLElement>(".station-dot");
       expect(

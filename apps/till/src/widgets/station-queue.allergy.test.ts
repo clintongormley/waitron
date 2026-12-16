@@ -57,6 +57,12 @@ describe("A669 boards station", () => {
     ).toBe("Bar");
     expect(ticked.closest(".ticket")!.querySelector("[data-allergy-marker]")).not.toBeNull();
     expect(unticked.closest(".ticket")!.querySelector("[data-allergy-marker]")).toBeNull();
+    const meta = ticked.closest(".ticket")!.querySelector(".ticket-meta")!;
+    const centres = [".station-tag", ".number", "[data-allergy-marker]"].map((selector) => {
+      const rect = meta.querySelector(selector)!.getBoundingClientRect();
+      return rect.y + rect.height / 2;
+    });
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(1);
     expect(ticked.closest("[data-card]")).not.toBe(unticked.closest("[data-card]"));
   });
 

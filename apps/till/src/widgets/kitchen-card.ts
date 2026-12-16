@@ -5,7 +5,7 @@ import { rowQuantitiesText } from "./row-quantities.js";
 import { fill, t } from "../i18n/t.js";
 import { kitchenAllergyMarker } from "./kitchen-allergy-block.js";
 import { ageAccentClasses, forgottenFlashStyles } from "./kitchen-board-parts.js";
-import { stationColourDotStyles } from "./kitchen-station-settings.js";
+import { stationColourDotStyles } from "./station-colour-dot.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
 import { takeAwayMark, takeAwayMarkStyles } from "./take-away-mark.js";
 
@@ -115,7 +115,7 @@ export function kitchenOrderNote(note: string | null, billTag: string): Part {
 }
 
 export const kitchenCardStyles = [
-  stationColourDotStyles,
+  ...stationColourDotStyles,
   orderNumberStyles,
   takeAwayMarkStyles,
   css`
