@@ -461,7 +461,7 @@ it("a busy transition invalidates an earlier Discard answer while retaining its 
 });
 it("departed action-menu controls cannot replace staged picks", async () => {
   const { app, screen } = await mount();
-  await click(screen, "[data-action-back]");
+  await backUntilClosed(screen);
   const oldName = screen.shadowRoot!.querySelector<HTMLElement>('[data-action="name"]')!;
   const oldMerge = screen.shadowRoot!.querySelector<HTMLElement>('[data-action="merge"]')!;
   const oldMove = screen.shadowRoot!.querySelector<HTMLElement>('[data-action="move-dishes"]')!;
