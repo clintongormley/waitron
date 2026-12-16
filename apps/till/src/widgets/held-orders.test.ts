@@ -238,7 +238,7 @@ describe("till-held-orders: moving a counter order to a table", () => {
 
     expect(opened).toEqual([null]);
     expect(picker(el)!.heading).toBe(
-      t("table.move_bill_heading").replace("{bill}", "#5 Terrace 4"),
+      t("table.move_bill_heading").replace("{bill}", "No. 5 · Terrace 4"),
     );
     expect(
       [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-target]")].map(

@@ -5,6 +5,7 @@ import {
   counterListPayButton,
   counterListRowStyles,
 } from "./counter-floor-row.js";
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { orderLabel } from "./order-label.js";
 import { orderPreviewStyles } from "./order-preview.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
@@ -123,14 +124,10 @@ export class TillHeldOrders extends LitElement {
     return orderLabel(order.sentAt == null ? { ...order, label: null } : order);
   }
 
-  #scope(order: HeldOrderSummary, label = this.#label(order)): string {
-    return `#${order.orderNumber}${label ? ` ${label}` : ""}`;
-  }
-
   #row(order: HeldOrderSummary): TemplateResult {
     const parked = order.sentAt == null;
     const label = this.#label(order);
-    const scope = this.#scope(order, label);
+    const scope = `#${order.orderNumber}${label ? ` ${label}` : ""}`;
     const open = (pay?: true) =>
       this.#emit("retrieve-order", {
         id: order.id,
@@ -188,11 +185,13 @@ export class TillHeldOrders extends LitElement {
   }
 
   #picker(order: HeldOrderSummary): TemplateResult {
+    const label = this.#label(order);
+    const bill = `${orderLabelFor(order.orderNumber)}${label ? ` · ${label}` : ""}`;
     return html`<wt-dialog
       ${trackDialog()}
       data-table-picker
       .open=${true}
-      .heading=${t("table.move_bill_heading").replace("{bill}", () => this.#scope(order))}
+      .heading=${t("table.move_bill_heading").replace("{bill}", () => bill)}
       @wt-close=${() => this.#closePicker()}
     >
       ${tablePicker(pickableTables(this.tables, this.zones), (picked) => this.#pick(picked), {

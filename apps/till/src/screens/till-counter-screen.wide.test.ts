@@ -367,10 +367,10 @@ describe("Counter's order column", () => {
     expect([rect(basketCell(el)).left, rect(basketCell(el)).right], "the order").toEqual([0, 390]);
   });
 
-  it("draws Pay and Send 56 tall side by side and 52 under the switch", async () => {
+  it("draws Pay and Send 52 tall above and below the switch", async () => {
     const { el } = await inCounterShell(1280, 800, "till", sending);
     expect([rect(footButton(el, "pay")).height, rect(footButton(el, "send")).height]).toEqual([
-      56, 56,
+      52, 52,
     ]);
     await page.viewport(760, 800);
     await settled(el);
