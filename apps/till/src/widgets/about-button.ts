@@ -19,7 +19,7 @@ export class TillAboutButton extends LitElement {
     baseStyles,
     css`
       :host([external-trigger]) {
-        display: contents;
+        position: absolute;
       }
       :host {
         display: inline-flex;
