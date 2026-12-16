@@ -200,7 +200,7 @@ it("marks the reason after an invalid Save and uses the same submission on a ret
   await userEvent.fill(input(el, "reason"), "Change");
   await userEvent.click(action(el, "save"));
   await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent?.trim())
+    .poll(() => el.shadowRoot!.querySelector(".form-message")?.textContent?.trim())
     .toBe("Request unsuccessful, please try again.");
   expect(action(el, "save").disabled).toBe(false);
   expect(reportedSaved).not.toHaveBeenCalled();
@@ -241,7 +241,7 @@ async function mountFilled(saveDrawerEntry: TillApi["saveDrawerEntry"]) {
 }
 
 const feedback = (el: HTMLElement) =>
-  el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent?.trim();
+  el.shadowRoot!.querySelector(".form-message")?.textContent?.trim() ?? "";
 const logout = (el: HTMLElement) =>
   [...el.shadowRoot!.querySelectorAll("wt-foot-button-bar wt-button")].find(
     (button) => button.textContent?.trim() === en["action.logout"],
@@ -389,6 +389,44 @@ it("at 667 × 375, a refused entry leaves the amount in view and the last key a 
     await resetPage();
   }
 });
+
+it.each([
+  [390, 844, "Save alone"],
+  [390, 844, "Log out and Save"],
+  [667, 375, "Save alone"],
+  [667, 375, "Log out and Save"],
+  [1024, 768, "Save alone"],
+  [1024, 768, "Log out and Save"],
+])(
+  "at %i × %i with %s, draws a refusal inside the foot, under its dividing line and 12 px above the first button",
+  async (width, height, shown) => {
+    const saveAlone = shown === "Save alone";
+    try {
+      await pageAt(width, height);
+      const el = await mountFilled(
+        vi
+          .fn<TillApi["saveDrawerEntry"]>()
+          .mockRejectedValue(
+            saveAlone ? new Error("offline") : { code: "authorization.not_permitted" },
+          ),
+      );
+      await userEvent.click(action(el, "save"));
+      await expect.poll(() => feedback(el)).not.toBe("");
+      const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+      const foot = bar.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
+      const line = el.shadowRoot!.querySelector(".form-message")!.getBoundingClientRect();
+      const buttons = [...bar.querySelectorAll("wt-button")].map((button) =>
+        button.getBoundingClientRect(),
+      );
+      expect(buttons).toHaveLength(saveAlone ? 1 : 2);
+      expect(line.top).toBeGreaterThan(foot.top);
+      expect(Math.min(...buttons.map((button) => button.top)) - line.bottom).toBeCloseTo(12);
+      for (const button of buttons) expect(line.left).toBeCloseTo(button.left);
+    } finally {
+      await resetPage();
+    }
+  },
+);
 
 it("saves on Enter in the reason and on the keyboard's Enter at the pad", async () => {
   const saveDrawerEntry = vi

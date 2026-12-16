@@ -31,7 +31,7 @@ it.each(["light", "dark"] as const)(
     const explanation = amount.shadowRoot!.querySelector("[data-error]")!;
     expect(explanation.textContent).toBe(t("drawer_entry.amount_error"));
     expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(explanation.id);
-    expect(root.querySelector("[data-cash-feedback]")?.textContent?.trim()).toBe("");
+    expect(root.querySelector(".form-message")).toBeNull();
     await expectNoA11yViolations(host);
   },
 );

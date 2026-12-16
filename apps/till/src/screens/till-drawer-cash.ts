@@ -119,16 +119,10 @@ export class TillDrawerCash extends LitElement {
         }
       }
 
-      [data-cash-feedback] {
-        max-inline-size: var(--wt-till-chooser-dialog-width);
-        margin-inline: auto;
-        padding-inline: var(--wt-space-4);
-      }
-
-      wt-foot-button-bar > wt-button {
-        inline-size: 100%;
-        max-inline-size: calc(var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4));
-        justify-self: center;
+      wt-foot-button-bar {
+        --wt-foot-content-max-width: calc(
+          var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4)
+        );
       }
     `,
   ];
@@ -374,28 +368,26 @@ export class TillDrawerCash extends LitElement {
               </div>
             </div>
           </form>
-          <div slot="footer">
-            <div data-cash-feedback>${formMessage(this.#feedback.message(errors, fields))}</div>
-            <wt-foot-button-bar>
-              ${
-                this.switchOperator
-                  ? html`<wt-button
-                      variant="secondary"
-                      @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}
-                      >${t("action.logout")}</wt-button
-                    >`
-                  : nothing
-              }
-              <wt-button
-                data-cash-action="save"
-                variant=${available || this.busy ? "primary" : "secondary"}
-                .disabled=${!available || this.busy}
-                .loading=${this.busy}
-                @click=${this.#save}
-                >${action}${this.opensDrawer && this.draft.kind ? t("drawer_entry.opens_drawer") : ""}</wt-button
-              >
-            </wt-foot-button-bar>
-          </div>
+          <wt-foot-button-bar slot="footer">
+            ${formMessage(this.#feedback.message(errors, fields))}
+            ${
+              this.switchOperator
+                ? html`<wt-button
+                    variant="secondary"
+                    @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}
+                    >${t("action.logout")}</wt-button
+                  >`
+                : nothing
+            }
+            <wt-button
+              data-cash-action="save"
+              variant=${available || this.busy ? "primary" : "secondary"}
+              .disabled=${!available || this.busy}
+              .loading=${this.busy}
+              @click=${this.#save}
+              >${action}${this.opensDrawer && this.draft.kind ? t("drawer_entry.opens_drawer") : ""}</wt-button
+            >
+          </wt-foot-button-bar>
         </wt-full-screen-panel>
       </wt-dialog>
     `;
