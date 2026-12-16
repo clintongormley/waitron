@@ -75,8 +75,6 @@ export function createAuthorityClockStatus(): {
   };
 }
 
-/** `stopped` answers whether payments wait for the start's time to be confirmed; while they do, the
- * drift alert's "you can continue selling" would be false, so it is left out whoever is looking. */
 export function authorityClockAlertSource(
   read: () => AuthorityClockStatus,
   stopped?: (tx: Transaction, now: Date) => Promise<boolean>,
