@@ -31,6 +31,18 @@ interface Refusal {
   close?: (() => void) | undefined;
 }
 
+/** A refusal's words, and a button on its own line under them. */
+export const refusalPartStyles = css`
+  .error-part {
+    display: block;
+  }
+
+  .error-action {
+    display: block;
+    margin-top: var(--wt-space-2);
+  }
+`;
+
 /** A stack of boxes, each static inside it, 8 px apart; only the boxes take presses, and each ✕'s
  * label opens upward, off the buttons below, and ends where ✕ ends. */
 export const refusalStackStyles = css`

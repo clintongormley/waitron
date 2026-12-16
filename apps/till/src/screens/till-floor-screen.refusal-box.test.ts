@@ -262,6 +262,28 @@ it("keeps Move the booking as a button inside the box, and moves nothing", async
   }
 });
 
+it.each([[320, 700] as const, PHONE, WIDE])(
+  "draws Move the booking outlined on its own line, 8 px under the words (%i×%i)",
+  async (...size) => {
+    const { floor } = await atFloor(size);
+    await refuse(floor, { booking: BOOKED, move: vi.fn() });
+    const box = boxOf(floor)!;
+    const button = box.querySelector("wt-button")!;
+    expect(button.variant).toBe("secondary");
+    const said = document.createRange();
+    said.selectNodeContents(box.querySelector(".error-part")!);
+    const lines = [...said.getClientRects()];
+    const at = button.getBoundingClientRect();
+    expect(Math.round(at.left - lines[0]!.left)).toBe(0);
+    const part = box.querySelector(".error-part")!.getBoundingClientRect();
+    expect(Math.round(at.top - part.bottom)).toBe(8);
+    const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+    const sign = box.shadowRoot!.querySelector("[data-danger-icon]")!.getBoundingClientRect();
+    for (const level of [closeOf(floor).getBoundingClientRect(), sign])
+      expect(Math.abs(middle(level) - middle(lines[0]!))).toBeLessThanOrEqual(1);
+  },
+);
+
 it("hides while a drag shows the bin, and comes back when the drag is given up", async () => {
   const { floor } = await atFloor(PHONE);
   floor.canChangeToday = true;
@@ -316,6 +338,33 @@ it.each([PHONE, WIDE])("an ordinary notice sits 8 px above the box (%i×%i)", as
   await expect.poll(() => notice().bottom).toBe(alone);
 });
 
+it.each([PHONE, WIDE])(
+  "an ordinary notice takes the box's sides while it shows (%i×%i)",
+  async (...size) => {
+    const { el, floor } = await atFloor(size);
+    const sides = (each: Element) => {
+      const { left, right } = each.getBoundingClientRect();
+      return [left, right].map(Math.round);
+    };
+    const notice = el.shadowRoot!.querySelector("[data-submitted-toast]")!;
+    Object.assign(el, { submittedNotice: "Bill 1 cancelled" });
+    await flush(el);
+    const alone = [12, innerWidth - 12];
+    await expect.poll(() => sides(notice)).toEqual(alone);
+    await refuse(floor, FIXED);
+    const box = sides(barOf(floor));
+    if (size[0] === WIDE[0]) expect(box).not.toEqual(alone);
+    await expect.poll(() => sides(notice)).toEqual(box);
+    await page.viewport(size[0] - 40, size[1]);
+    await expect.poll(() => sides(barOf(floor))).not.toEqual(box);
+    await expect.poll(() => sides(notice)).toEqual(sides(barOf(floor)));
+    await page.viewport(...size);
+    await expect.poll(() => sides(notice)).toEqual(box);
+    await userEvent.click(closeOf(floor));
+    await expect.poll(() => sides(notice)).toEqual(alone);
+  },
+);
+
 it("is gone, with the notices back in their place, on an order opened over the floor", async () => {
   const { el, floor } = await atFloor(PHONE);
   await refuse(floor, FIXED);
@@ -325,4 +374,6 @@ it("is gone, with the notices back in their place, on an order opened over the f
   await expect.poll(() => tableOrder(el)).toBeTruthy();
   expect(floor.isConnected).toBe(false);
   expect(top()).toBe(0);
+  for (const side of ["left", "width"])
+    expect(el.style.getPropertyValue(`--till-floor-refusal-${side}`)).toBe("");
 });

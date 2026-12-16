@@ -65,8 +65,10 @@ export const floorToastStyles = css`
   }
   .submitted-toast {
     position: fixed;
-    left: calc(var(--till-foot-left, 0px) + var(--wt-space-3));
-    width: calc(var(--till-foot-width, 100%) - 2 * var(--wt-space-3));
+    left: calc(var(--till-floor-refusal-left, var(--till-foot-left, 0px)) + var(--wt-space-3));
+    width: calc(
+      var(--till-floor-refusal-width, var(--till-foot-width, 100%)) - 2 * var(--wt-space-3)
+    );
     bottom: max(
       calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom)),
       calc(var(--wt-floor-controls-height) + var(--wt-page-padding, 0px) + var(--wt-space-2)),

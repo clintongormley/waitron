@@ -77,6 +77,7 @@ import {
 } from "./state/floor-plan-memory.js";
 import { startFirstRead, type FirstReadView } from "./state/first-read.js";
 import { firstFloorRead } from "./widgets/first-read-notice.js";
+import { placeNotices, type FloorRefusalPlace } from "./screens/floor-refusal-box.js";
 import { FloorRead } from "./state/floor-read.js";
 import { TableWarningAnswers } from "./state/table-warning-answers.js";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
@@ -11026,7 +11027,7 @@ export class TillApp extends LitElement {
                               `${event.detail}px`,
                             );
                           }}
-                          @floor-refusal-placed=${(event: CustomEvent<number>) => this.style.setProperty("--till-floor-refusal-top", `${event.detail}px`)}
+                          @floor-refusal-placed=${(event: CustomEvent<FloorRefusalPlace | null>) => placeNotices(this.style, event.detail)}
                           @order-dock-resized=${(event: CustomEvent<number>) => this.style.setProperty("--wt-order-dock-height", `${event.detail}px`)}
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}

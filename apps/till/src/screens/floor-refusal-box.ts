@@ -2,33 +2,43 @@ import { css, html, nothing, type ReactiveController, type ReactiveElement } fro
 import "@waitron/ui/src/components/wt-button.js";
 import { t } from "../i18n/t.js";
 import type { FloorRefusal } from "../widgets/floor-move-booking.js";
-import { refusalBox, refusalStackStyles } from "../widgets/refusal-box.js";
+import { refusalBox, refusalPartStyles, refusalStackStyles } from "../widgets/refusal-box.js";
 
 export const floorRefusalStyles = css`
   ${refusalStackStyles}
+  ${refusalPartStyles}
   [data-floor-refusal] {
     position: fixed;
     z-index: 6;
     overflow-wrap: anywhere;
   }
-  [data-floor-refusal] [slot="message"]:has(> wt-button) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: start;
-    justify-content: space-between;
-    gap: var(--wt-space-2) var(--wt-space-3);
-  }
 `;
 
+/** Where the refusal is drawn: its top, up from the window's foot, and the floor's left edge and
+ * width, which it is inset from. */
+export interface FloorRefusalPlace {
+  top: number;
+  left: number;
+  width: number;
+}
+
+/** Lines the app's notices up with the floor's refusal, or with nothing once it has gone. */
+export function placeNotices(style: CSSStyleDeclaration, place: FloorRefusalPlace | null): void {
+  style.setProperty("--till-floor-refusal-top", `${place?.top ?? 0}px`);
+  for (const side of ["left", "width"] as const)
+    if (place === null) style.removeProperty(`--till-floor-refusal-${side}`);
+    else style.setProperty(`--till-floor-refusal-${side}`, `${place[side]}px`);
+}
+
 /** Floats the floor's refusal 8 px above the foot of what the floor scrolls in, tells the app where
- * it ends, so its notices sit above it, and hides it while a drag shows the bin. */
+ * it is, so its notices sit above it, and hides it while a drag shows the bin. */
 export class FloorRefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #close: () => void;
   readonly #resize = new ResizeObserver(() => this.#place());
   #watched: Element[] = [];
   #shell: Element | null = null;
-  #top = 0;
+  #told: FloorRefusalPlace | null = null;
 
   constructor(host: ReactiveElement, close: () => void) {
     this.#host = host;
@@ -42,7 +52,7 @@ export class FloorRefusalBox implements ReactiveController {
 
   hostDisconnected(): void {
     this.#watch([]);
-    this.#tell(0);
+    this.#tell(null);
   }
 
   hostUpdated(): void {
@@ -74,21 +84,27 @@ export class FloorRefusalBox implements ReactiveController {
 
   #place(): void {
     const box = this.#in("[data-floor-refusal]");
-    if (box === null) return this.#tell(0);
+    if (box === null) return this.#tell(null);
     const screen = this.#in(".screen")!.getBoundingClientRect();
     const foot = innerHeight - this.#area().getBoundingClientRect().bottom;
     box.style.left = `calc(${screen.left}px + var(--wt-space-3))`;
     box.style.width = `calc(${screen.width}px - 2 * var(--wt-space-3))`;
     box.style.bottom = `calc(${foot}px + var(--wt-space-2))`;
     box.style.visibility = (this.#in("till-drag-bin")?.offsetHeight ?? 0) > 0 ? "hidden" : "";
-    this.#tell(innerHeight - box.getBoundingClientRect().top);
+    this.#tell({
+      top: innerHeight - box.getBoundingClientRect().top,
+      left: screen.left,
+      width: screen.width,
+    });
   }
 
-  #tell(top: number): void {
-    if (top === this.#top) return;
-    this.#top = top;
+  #tell(place: FloorRefusalPlace | null): void {
+    const told = this.#told;
+    if (place?.top === told?.top && place?.left === told?.left && place?.width === told?.width)
+      return;
+    this.#told = place;
     this.#shell?.dispatchEvent(
-      new CustomEvent("floor-refusal-placed", { detail: top, bubbles: true, composed: true }),
+      new CustomEvent("floor-refusal-placed", { detail: place, bubbles: true, composed: true }),
     );
   }
 
@@ -99,8 +115,12 @@ export class FloorRefusalBox implements ReactiveController {
     const said =
       move === undefined || offline
         ? booking
-        : html`<span>${booking}</span
-            ><wt-button variant="primary" @click=${move}>${t("floor.move_booking")}</wt-button>`;
+        : html`<span class="error-part">${booking}</span
+            ><span class="error-action"
+              ><wt-button variant="secondary" @click=${move}
+                >${t("floor.move_booking")}</wt-button
+              ></span
+            >`;
     return html`<div data-refusal-stack data-floor-refusal>
       ${refusalBox({ said, close: this.#close }, { resting: () => this.#in(".screen") ?? undefined })}
     </div>`;
