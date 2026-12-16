@@ -3,8 +3,8 @@ import type { StringKey } from "../strings.js";
 export const galicianProductDialogs = {
   "sections.customer_names": "Nomes para a clientela",
   "courses.help": "Ponlles nome ás quendas de pratos e ordénaas segundo se serven.",
-  "courses.help_guide": "Guía da orde dos pratos",
-  "courses.help_label": "Configura a orde dos pratos",
+  "courses.help_guide": "Guía das quendas de pratos",
+  "courses.help_label": "Configura as quendas de pratos",
   "courses.name_hint": "P. ex., Entrantes",
   "extras.active": "Activa",
   "extras.all_products_listed": "Xa están todos os produtos na lista.",

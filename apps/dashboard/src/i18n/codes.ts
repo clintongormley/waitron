@@ -394,40 +394,40 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Waitron está a tardar demasiado en responder.",
   },
   "category.not_found": {
-    "gl-ES": "Esta categoría xa non existe.",
     en: "This category no longer exists.",
     es: "Esta categoría ya no existe.",
     "ca-ES": "Aquesta categoria ja no existeix.",
     "ca-ES-valencia": "Esta categoria ja no existix.",
+    "gl-ES": "Esta categoría xa non existe.",
   },
   "category.invalid": {
-    "gl-ES": "Falta o nome da categoría.",
     en: "Enter a name for the category.",
     es: "Introduce un nombre para la categoría.",
     "ca-ES": "Cal un nom per a la categoria.",
+    "gl-ES": "Falta o nome da categoría.",
   },
   "category.parent_cycle": {
-    "gl-ES":
-      "A categoría superior non pode ser esta mesma categoría nin unha das súas subcategorías.",
     en: "The parent category cannot be this category or one of its subcategories.",
     es: "La categoría superior no puede ser esta categoría ni una de sus subcategorías.",
     "ca-ES":
       "La categoria superior no pot ser aquesta categoria ni una de les seves subcategories.",
     "ca-ES-valencia":
       "La categoria superior no pot ser esta categoria ni una de les seues subcategories.",
+    "gl-ES":
+      "A categoría superior non pode ser esta mesma categoría nin unha das súas subcategorías.",
   },
   "category.name_taken": {
-    "gl-ES": "Xa hai outra categoría con este nome no mesmo lugar.",
     en: "Another category in the same place already has this name.",
     es: "Otra categoría en el mismo lugar ya tiene este nombre.",
     "ca-ES": "Ja hi ha una altra categoria amb aquest nom al mateix lloc.",
     "ca-ES-valencia": "Ja hi ha una altra categoria amb este nom al mateix lloc.",
+    "gl-ES": "Xa hai outra categoría con este nome no mesmo lugar.",
   },
   "category.contents_changed": {
-    "gl-ES": "O contido das categorías cambiou e non se eliminou nada.",
     en: "What these categories hold has changed, so nothing was deleted.",
     es: "Lo que contienen estas categorías ha cambiado, así que no se ha eliminado nada.",
     "ca-ES": "El contingut de les categories ha canviat i no s’ha eliminat res.",
+    "gl-ES": "O contido das categorías cambiou e non se eliminou nada.",
   },
   "menu_section.not_found": {
     en: "This section, or the item in it, no longer exists.",
@@ -773,50 +773,50 @@ export const CODE_MESSAGES: Readonly<
       "Waitron mantén este idioma activado para os locais desta rexión, polo que non se pode retirar.",
   },
   "unit.invalid": {
-    "gl-ES": "Falta o nome ou a abreviatura da unidade para o persoal.",
     en: "Enter the unit's staff name and abbreviation.",
     es: "Introduce el nombre y la abreviatura de la unidad para el personal.",
     "ca-ES": "Hi falta el nom de la unitat o l’abreviatura per al personal.",
+    "gl-ES": "Falta o nome ou a abreviatura da unidade para o persoal.",
   },
   "unit.precision_invalid": {
-    "gl-ES": "A unidade admite de 0 a 3 decimais.",
     en: "Choose between 0 and 3 decimal places.",
     es: "Elige entre 0 y 3 decimales.",
     "ca-ES": "La unitat admet de 0 a 3 decimals.",
+    "gl-ES": "A unidade admite de 0 a 3 decimais.",
   },
   "unit.not_found": {
-    "gl-ES": "Non se atopou a unidade.",
     en: "That unit could not be found.",
     es: "No se ha encontrado esa unidad.",
     "ca-ES": "No s’ha trobat aquesta unitat.",
     "ca-ES-valencia": "No s’ha trobat esta unitat.",
+    "gl-ES": "Non se atopou a unidade.",
   },
   "unit.target_not_found": {
-    "gl-ES": "A unidade que escolliches xa non existe.",
     en: "The unit you chose no longer exists.",
     es: "La unidad que elegiste ya no existe.",
     "ca-ES": "La unitat que heu triat ja no existeix.",
     "ca-ES-valencia": "La unitat que heu triat ja no existix.",
+    "gl-ES": "A unidade que escolliches xa non existe.",
   },
   "unit.name_taken": {
-    "gl-ES": "Xa hai outra unidade con ese nome.",
     en: "Another unit already uses that name.",
     es: "Ya hay otra unidad con ese nombre.",
     "ca-ES": "Ja hi ha una altra unitat amb el mateix nom.",
+    "gl-ES": "Xa hai outra unidade con ese nome.",
   },
   "unit.in_use": {
-    "gl-ES": "Non se pode eliminar a unidade porque aínda hai produtos que a usan.",
     en: "That unit can't be deleted because products are still using it.",
     es: "Esa unidad no se puede eliminar porque todavía la usan algunos productos.",
     "ca-ES": "No es pot eliminar aquesta unitat perquè encara hi ha productes que la fan servir.",
     "ca-ES-valencia":
       "No es pot eliminar esta unitat perquè encara hi ha productes que la fan servir.",
+    "gl-ES": "Non se pode eliminar a unidade porque aínda hai produtos que a usan.",
   },
   "unit.translation_required": {
-    "gl-ES": "Falta o nome ou a abreviatura da unidade no idioma principal.",
     en: "Enter the unit's name and abbreviation in the main language.",
     es: "Introduce el nombre y la abreviatura de la unidad en el idioma principal.",
     "ca-ES": "Hi falta el nom de la unitat o l’abreviatura en l’idioma principal.",
+    "gl-ES": "Falta o nome ou a abreviatura da unidade no idioma principal.",
   },
   "management_session.required": {
     en: "Please log in to continue",
@@ -1483,18 +1483,18 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa estación xa non existe",
   },
   "course.name_taken": {
-    "gl-ES": "Xa hai unha quenda de pratos con ese nome.",
     en: "A course with that name already exists",
     es: "Ya existe un orden de plato con ese nombre",
     "ca-ES": "Ja hi ha un ordre de plat amb aquest nom",
     "ca-ES-valencia": "Ja hi ha un ordre de plat amb este nom",
+    "gl-ES": "Xa hai unha quenda de pratos con ese nome.",
   },
   "course.not_found": {
-    "gl-ES": "Esa quenda de pratos xa non existe.",
     en: "That course no longer exists",
     es: "Ese orden de plato ya no existe",
     "ca-ES": "Aquest ordre de plat ja no existeix",
     "ca-ES-valencia": "Este ordre de plat ja no existix",
+    "gl-ES": "Esa quenda de pratos xa non existe.",
   },
   "device.not_found": {
     en: "That device no longer exists.",
@@ -1823,152 +1823,152 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese axente de impresión xa non existe.",
   },
   "allergen.kinds_required": {
-    "gl-ES": "Falta indicar que cereais contén.",
     en: "Choose which cereals",
     es: "Elige los cereales",
     "ca-ES": "Cal indicar quins cereals conté.",
+    "gl-ES": "Falta indicar que cereais contén.",
   },
   "allergen.invalid_kind": {
-    "gl-ES": "O cereal ou o froito de casca non é válido.",
     en: "Choose a valid cereal or nut",
     es: "Elige un cereal o fruto de cáscara válido",
     "ca-ES": "El cereal o la fruita de closca no és vàlid.",
+    "gl-ES": "O cereal ou o froito de casca non é válido.",
   },
   "allergen.invalid_code": {
-    "gl-ES": "Este alérxeno non é válido.",
     en: "That allergen isn't valid",
     es: "Ese alérgeno no es válido",
     "ca-ES": "Aquest al·lergen no és vàlid.",
     "ca-ES-valencia": "Este al·lergen no és vàlid.",
+    "gl-ES": "Este alérxeno non é válido.",
   },
   // `options.label_required` and `extras.limit_exceeded` are deliberately absent: only the order
   // path's selection validators throw them, never a management route.
   "options.invalid": {
-    "gl-ES": "A lista de opcións contén datos que non son válidos.",
     en: "This options list has invalid details.",
     es: "La lista de opciones tiene datos no válidos.",
     "ca-ES": "La llista d’opcions conté dades no vàlides.",
+    "gl-ES": "A lista de opcións contén datos que non son válidos.",
   },
   "options.not_found": {
-    "gl-ES": "Esta lista de opcións xa non existe.",
     en: "This options list no longer exists.",
     es: "Esta lista de opciones ya no existe.",
     "ca-ES": "Aquesta llista d’opcions ja no existeix.",
     "ca-ES-valencia": "Esta llista d’opcions ja no existix.",
+    "gl-ES": "Esta lista de opcións xa non existe.",
   },
   "options.translation_required": {
-    "gl-ES": "Falta o nome para os clientes no idioma principal.",
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
     "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
+    "gl-ES": "Falta o nome para os clientes no idioma principal.",
   },
   "extras.invalid": {
-    "gl-ES": "A lista de extras contén datos que non son válidos.",
     en: "This extras list has invalid details.",
     es: "La lista de extras tiene datos no válidos.",
     "ca-ES": "La llista d’extres conté dades no vàlides.",
+    "gl-ES": "A lista de extras contén datos que non son válidos.",
   },
   "extras.not_found": {
-    "gl-ES": "Esta lista de extras xa non existe.",
     en: "This extras list no longer exists.",
     es: "Esta lista de extras ya no existe.",
     "ca-ES": "Aquesta llista d’extres ja no existeix.",
     "ca-ES-valencia": "Esta llista d’extres ja no existix.",
+    "gl-ES": "Esta lista de extras xa non existe.",
   },
   "extras.translation_required": {
-    "gl-ES": "Falta o nome para os clientes no idioma principal.",
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
     "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
+    "gl-ES": "Falta o nome para os clientes no idioma principal.",
   },
   "extras.product_has_variants": {
-    "gl-ES": "Este produto ten variantes activas e non se pode ofrecer como extra.",
     en: "This product has active variants, so it can't be offered as an extra.",
     es: "Este producto tiene variantes activas, así que no se puede ofrecer como extra.",
     "ca-ES": "Aquest producte té variants actives i no es pot oferir com a extra.",
     "ca-ES-valencia": "Este producte té variants actives i no es pot oferir com a extra.",
+    "gl-ES": "Este produto ten variantes activas e non se pode ofrecer como extra.",
   },
   "product.deleted": {
-    "gl-ES": "Eliminouse este produto e xa non se pode modificar.",
     en: "This product was deleted and can no longer be changed.",
     es: "Este producto se eliminó y ya no se puede modificar.",
     "ca-ES": "Aquest producte s’ha eliminat i ja no es pot canviar.",
     "ca-ES-valencia": "Este producte s’ha eliminat i ja no es pot canviar.",
+    "gl-ES": "Eliminouse este produto e xa non se pode modificar.",
   },
   "product.on_live_menu": {
-    "gl-ES": "Está nunha carta publicada ou programada.",
     en: "It is on a live or scheduled menu.",
     es: "Está en una carta publicada o programada.",
     "ca-ES": "És en una carta publicada o programada.",
     "ca-ES-valencia": "Està en una carta publicada o programada.",
+    "gl-ES": "Está nunha carta publicada ou programada.",
   },
   "product.name_taken": {
-    "gl-ES": "Xa hai un produto ou unha variante en activo con este nome.",
     en: "Another active product or variant already has this name.",
     es: "Ya hay otro producto o variante activo con este nombre.",
     "ca-ES": "Ja hi ha un altre producte o variant actius amb aquest nom.",
     "ca-ES-valencia": "Ja hi ha un altre producte o variant actius amb este nom.",
+    "gl-ES": "Xa hai un produto ou unha variante en activo con este nome.",
   },
   "product.not_found": {
-    "gl-ES": "Este produto xa non existe.",
     en: "This product no longer exists.",
     es: "Este producto ya no existe.",
     "ca-ES": "Aquest producte ja no existeix.",
     "ca-ES-valencia": "Este producte ja no existix.",
+    "gl-ES": "Este produto xa non existe.",
   },
   "product.variant_not_found": {
-    "gl-ES": "Esta variante xa non se pode usar aquí.",
     en: "This variant can no longer be used here.",
     es: "Esta variante ya no se puede usar aquí.",
     "ca-ES": "Aquesta variant ja no es pot fer servir aquí.",
     "ca-ES-valencia": "Esta variant ja no es pot usar ací.",
+    "gl-ES": "Esta variante xa non se pode usar aquí.",
   },
   // `codeMessage` names the rate when the refusal carries one.
   "product.takeaway_vat_changed": {
-    "gl-ES": "O IVE para levar cambiou mentres editabas o produto.",
     en: "Its takeaway VAT changed while you were editing.",
     es: "Su IVA para llevar cambió mientras lo editabas.",
     "ca-ES": "L’IVA per emportar ha canviat mentre editaves el producte.",
     "ca-ES-valencia": "L’IVA per a emportar ha canviat mentres editaves el producte.",
+    "gl-ES": "O IVE para levar cambiou mentres editabas o produto.",
   },
   // `codeMessage` words the `started` reason.
   "product.takeaway_vat_change_gone": {
-    "gl-ES": "O IVE para levar dese día cambiou mentres tanto.",
     en: "The takeaway VAT for that day changed meanwhile.",
     es: "El IVA para llevar de ese día ha cambiado mientras tanto.",
     "ca-ES": "L’IVA per emportar d’aquell dia ha canviat mentrestant.",
     "ca-ES-valencia": "L’IVA per a emportar d’aquell dia ha canviat mentrestant.",
+    "gl-ES": "O IVE para levar dese día cambiou mentres tanto.",
   },
   // `codeMessage` words each reason the refusal carries.
   "product.takeaway_vat_history": {
-    "gl-ES": "Esta variante conserva un tipo de IVE propio para levar.",
     en: "This variant keeps a takeaway VAT rate of its own.",
     es: "Esta variante conserva un IVA para llevar propio.",
     "ca-ES": "Aquesta variant conserva un IVA per emportar propi.",
     "ca-ES-valencia": "Esta variant conserva un IVA per a emportar propi.",
+    "gl-ES": "Esta variante conserva un tipo de IVE propio para levar.",
   },
   // The screen shows the names of the lists after this sentence.
   "product.offered_as_extra": {
-    "gl-ES":
-      "Un produto que se ofrece como extra non pode ter variantes activas. Aparece nestas listas de extras:",
     en: "A product offered as an extra can't have active variants. It appears on these extras lists:",
     es: "Un producto que se ofrece como extra no puede tener variantes activas. Aparece en estas listas de extras:",
     "ca-ES":
       "Un producte que s’ofereix com a extra no pot tenir variants actives. Llistes d’extres on apareix:",
     "ca-ES-valencia":
       "Un producte que s’oferix com a extra no pot tindre variants actives. Llistes d’extres on apareix:",
+    "gl-ES":
+      "Un produto que se ofrece como extra non pode ter variantes activas. Aparece nestas listas de extras:",
   },
   "media.read_failed": {
-    "gl-ES": "Non se puido ler a imaxe.",
     en: "The image couldn't be read",
     es: "No se pudo leer la imagen",
     "ca-ES": "No s’ha pogut llegir la imatge",
+    "gl-ES": "Non se puido ler a imaxe.",
   },
   "media.unsupported_type": {
-    "gl-ES": "Este tipo de imaxe non é compatible.",
     en: "That image type isn't supported",
     es: "Ese tipo de imagen no es compatible",
     "ca-ES": "El tipus d’imatge no és compatible",
+    "gl-ES": "Este tipo de imaxe non é compatible.",
   },
   "roster.draft_exists": {
     en: "A draft already exists for that week",
@@ -3455,10 +3455,10 @@ export const CODE_MESSAGES: Readonly<
 
 export const UNIT_NAME_TAKEN = {
   "unit.name_taken": {
-    "gl-ES": "Xa hai outra unidade co nome «{name}».",
     en: "Another unit is already called {name}.",
     es: "Ya hay otra unidad llamada {name}.",
     "ca-ES": "Ja hi ha una altra unitat amb el nom «{name}».",
+    "gl-ES": "Xa hai outra unidade co nome «{name}».",
   },
 } satisfies Readonly<NameTable>;
 

@@ -1512,11 +1512,20 @@ const topics: {
   },
   {
     name: "Galician Dashboard Products",
+    sameAsEnglish: [
+      "diet.halal",
+      "diet.kosher",
+      "editor.diet.halal",
+      "editor.diet.kosher",
+      "folders.confirm_move",
+      "product.price_per",
+    ],
     english: dashboardProducts(dashboardEnglish),
     base: dashboardProducts(dashboardGalician),
   },
   {
     name: "Galician Dashboard product dialogs and catalogue pages",
+    sameAsEnglish: ["extras.title", "units.move"],
     english: {
       ...dashboardProductDialogs(dashboardEnglish),
       ...dashboardCataloguePages(dashboardEnglish),
@@ -1528,6 +1537,7 @@ const topics: {
   },
   {
     name: "Galician product and catalogue refusals",
+    sameAsEnglish: [],
     english: {
       ...productCodeText("en"),
       ...productDialogCodeText("en"),
@@ -1541,16 +1551,19 @@ const topics: {
   },
   {
     name: "Galician duplicate unit with a name",
+    sameAsEnglish: [],
     english: localizedCodeText(UNIT_NAME_TAKEN, "en"),
     base: localizedCodeText(UNIT_NAME_TAKEN, "gl-ES"),
   },
   {
     name: "Galician image library",
+    sameAsEnglish: ["image.name_ascending", "image.name_descending", "image.zoom"],
     english: MEDIA_STRINGS.en,
     base: MEDIA_STRINGS["gl-ES"],
   },
   {
     name: "Galician image library refusals",
+    sameAsEnglish: [],
     english: localizedCodeText(MEDIA_CODE_MESSAGES, "en"),
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
@@ -3099,6 +3112,13 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   const inconsistent =
     /cambio de emerxencia|termina(?:l|is) de venda|pestana|abre Configuración|día de pago|anterior servidor principal|Impresión no servidor anterior|en Servizos na nube/i;
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
+});
+
+it("names Courses consistently in the Galician menu, page and help", () => {
+  const title = dashboardGalician["kitchen.courses_title"];
+  expect(dashboardGalician["nav.courses"]).toBe(title);
+  expect(dashboardGalician["courses.help_guide"]).toContain(title.toLowerCase());
+  expect(dashboardGalician["courses.help_label"]).toContain(title.toLowerCase());
 });
 
 it("keeps the Galician wording used across Venue settings, Receipts and Appearance", () => {

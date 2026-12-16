@@ -629,76 +629,76 @@ export const MEDIA_STRINGS = {
 registerCatalogue(MEDIA_STRINGS);
 export const MEDIA_CODE_MESSAGES = {
   "image.invalid_metadata": {
-    "gl-ES": "Os nomes da imaxe non son válidos.",
     en: "Check the image names.",
     es: "Revisa los nombres de la imagen.",
     "ca-ES": "Els noms de la imatge no són vàlids.",
+    "gl-ES": "Os nomes da imaxe non son válidos.",
   },
   "image.translation_required": {
-    "gl-ES": "Falta o nome no idioma principal.",
     en: "Enter a name in the main language.",
     es: "Introduce un nombre en el idioma principal.",
     "ca-ES": "Cal un nom en l’idioma principal.",
+    "gl-ES": "Falta o nome no idioma principal.",
   },
   "image.in_use": {
-    "gl-ES": galicianMedia["image.in_use"],
     en: en["image.in_use"],
     es: es["image.in_use"],
     "ca-ES": catalanMedia["image.in_use"],
     "ca-ES-valencia": valencianMedia["image.in_use"],
+    "gl-ES": galicianMedia["image.in_use"],
   },
   "image.too_large": {
-    "gl-ES": "O ficheiro da foto é demasiado grande.",
     en: "The photo file is too large.",
     es: "El archivo de la foto es demasiado grande.",
     "ca-ES": "El fitxer de la foto és massa gran.",
+    "gl-ES": "O ficheiro da foto é demasiado grande.",
   },
   "image.invalid_file": {
-    "gl-ES": "Non se puido ler a foto.",
     en: "The photo could not be read. It may be damaged, so try exporting it again.",
     es: "No se pudo leer la foto. Puede que esté dañada, así que prueba a exportarla de nuevo.",
     "ca-ES": "No s’ha pogut llegir la foto.",
+    "gl-ES": "Non se puido ler a foto.",
   },
   "image.invalid_framing": {
-    "gl-ES": "O encadramento da foto non é válido.",
     en: "Adjust the photo framing again.",
     es: "Vuelve a ajustar el encuadre de la foto.",
     "ca-ES": "L’enquadrament de la foto no és vàlid.",
+    "gl-ES": "O encadramento da foto non é válido.",
   },
   "image.busy": {
-    "gl-ES": "O servizo de fotos está ocupado.",
     en: "The photo service is busy. Try again shortly.",
     es: "El servicio de fotos está ocupado. Vuelve a intentarlo en breve.",
     "ca-ES": "El servei de fotos està ocupat.",
     "ca-ES-valencia": "El servici de fotos està ocupat.",
+    "gl-ES": "O servizo de fotos está ocupado.",
   },
   "image.changed": {
-    "gl-ES": "Esta foto cambiou.",
     en: "This photo has changed. Reload it before saving again.",
     es: "Esta foto ha cambiado. Vuelve a cargarla antes de guardar de nuevo.",
     "ca-ES": "Aquesta foto ha canviat.",
     "ca-ES-valencia": "Esta foto ha canviat.",
+    "gl-ES": "Esta foto cambiou.",
   },
   "image.reference_conflict": {
-    "gl-ES": "O ficheiro orixinal desta foto xa pertence a outra entrada da biblioteca.",
     en: "This photo's original file already belongs to another library entry. Edit that photo or choose another file.",
     es: "El archivo original de esta foto ya pertenece a otra entrada de la biblioteca. Edita esa foto o elige otro archivo.",
     "ca-ES": "El fitxer original d’aquesta foto ja és en una altra entrada de la biblioteca.",
     "ca-ES-valencia":
       "El fitxer original d’esta foto ja està en una altra entrada de la biblioteca.",
+    "gl-ES": "O ficheiro orixinal desta foto xa pertence a outra entrada da biblioteca.",
   },
   "image.hash_conflict": {
-    "gl-ES": "A foto gardada non coincide co seu ficheiro.",
     en: "The stored photo does not match its file. Choose another file.",
     es: "La foto almacenada no coincide con su archivo. Elige otro archivo.",
     "ca-ES": "La foto desada no coincideix amb el seu fitxer.",
     "ca-ES-valencia": "La foto guardada no coincidix amb el seu fitxer.",
+    "gl-ES": "A foto gardada non coincide co seu ficheiro.",
   },
   "image.too_many_pixels": {
-    "gl-ES": "A foto ten demasiados píxeles.",
     en: "The photo has too many pixels.",
     es: "La foto tiene demasiados píxeles.",
     "ca-ES": "La foto té massa píxels.",
+    "gl-ES": "A foto ten demasiados píxeles.",
   },
 };
 registerCodeMessages(MEDIA_CODE_MESSAGES);

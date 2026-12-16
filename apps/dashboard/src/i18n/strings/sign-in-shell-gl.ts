@@ -108,7 +108,7 @@ export const galicianSignInAndShell = {
   "nav.box_status": "Estado do servidor",
   "nav.check_card_payments": "Comproba os pagamentos con tarxeta",
   "nav.cloud": "Servizos na nube",
-  "nav.courses": "Orde dos pratos",
+  "nav.courses": "Quendas de pratos",
   "nav.destination": "{label} · en {page}",
   "nav.device_profiles": "Perfís de dispositivo",
   "nav.devices": "Dispositivos",
