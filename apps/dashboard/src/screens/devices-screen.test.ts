@@ -3521,6 +3521,7 @@ describe("the Edit dialog", () => {
     >('tr[data-row-key="t1"] dashboard-row-actions')!;
     await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>("button")!);
     await menu.updateComplete;
+    expect(menu.getAttribute("align")).toBe("end");
     const push = vi.spyOn(history, "pushState");
     await userEvent.click(menu.querySelector<HTMLElement>("[data-test=edit-device-t1]")!);
     expect(push).toHaveBeenCalledTimes(1);

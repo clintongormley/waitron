@@ -20,7 +20,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 it.each(["en-GB", "es-ES"])(
-  "Edit links to the reader once, shows the declared fields in %s and restores menu focus",
+  "Edit opens with one history entry, shows the declared fields in %s and restores menu focus",
   async (locale) => {
     expect(editor).toHaveProperty("readerSettingFields");
     const { app } = await mountReaderApp({ locale });
@@ -33,6 +33,7 @@ it.each(["en-GB", "es-ES"])(
     const trigger = menu.shadowRoot!.querySelector("button")!;
     await userEvent.click(trigger);
     await menu.updateComplete;
+    expect(menu.getAttribute("align")).toBe("end");
     const push = vi.spyOn(history, "pushState");
     await userEvent.click(edit);
     const modal = await readyReaderEditor(app);
