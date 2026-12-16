@@ -1436,6 +1436,16 @@ const topics: {
     base: localizedCodeText(sharedEquipmentRefusals, "gl-ES"),
   },
   {
+    name: "Galician dashboard Servers, Handover intervals, Backups, Cloud services and Email",
+    english: dashboardBoxAndCloudWords(dashboardEnglish),
+    base: dashboardBoxAndCloudWords(dashboardGalician),
+  },
+  {
+    name: "Galician dashboard Servers, Backups, Cloud services and Email refusals",
+    english: dashboardBoxAndCloudCodeText("en"),
+    base: dashboardBoxAndCloudCodeText("gl-ES"),
+  },
+  {
     name: "Galician Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["gl-ES"],
@@ -2553,6 +2563,25 @@ function dashboardDeviceCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl
   );
 }
 
+function dashboardBoxAndCloudWords(strings: Strings): Strings {
+  const sections =
+    /^(servers|handover_intervals|returned_invoices|copied_bills|backup|recovery_pack|stream|backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|recovery_pack_dialog|cloud|members|email)\./;
+  const sharedKeys =
+    /^(action\.(decrease|increase)|problem_report\.title|box_status\.bucket\.ok)$|^box_status\.spare\./;
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.test(key)),
+  );
+}
+
+function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
+  const sections =
+    /^(handover|membership|mirror|backup|cloud|email)\.|^recovery\.pack_|^(management\.(origin_refused|request_invalid)|node\.operation_page_required)$/;
+  return localizedCodeText(
+    Object.fromEntries(Object.entries(dashboardCodes).filter(([key]) => sections.test(key))),
+    locale,
+  );
+}
+
 function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const sections =
     /^(membership|mirror|backup)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
@@ -2887,6 +2916,32 @@ it.each(topics)(
     if (overrides) checkWords(english, overrides, slots);
   },
 );
+
+it("uses Galician wording across the Dashboard box, Cloud services and Email catalogues", () => {
+  const unchanged = (english: Strings, galician: Strings) =>
+    Object.keys(english)
+      .filter((key) => english[key] === galician[key])
+      .toSorted();
+  expect(
+    unchanged(
+      dashboardBoxAndCloudWords(dashboardEnglish),
+      dashboardBoxAndCloudWords(dashboardGalician),
+    ),
+  ).toEqual(["backup.destination.choice_cloud", "cloud.billing_plan"]);
+  expect(
+    unchanged(dashboardBoxAndCloudCodeText("en"), dashboardBoxAndCloudCodeText("gl-ES")),
+  ).toEqual([]);
+});
+
+it("uses consistent Galician terms in box and Cloud screens and refusals", () => {
+  const words = {
+    ...dashboardBoxAndCloudWords(dashboardGalician),
+    ...dashboardBoxAndCloudCodeText("gl-ES"),
+  };
+  const inconsistent =
+    /cambio de emerxencia|termina(?:l|is) de venda|pestana|abre Configuración|día de pago|anterior servidor principal|Impresión no servidor anterior|en Servizos na nube/i;
+  expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
+});
 
 it("uses the same Galician Hours wording in Dashboard and Workforce for shared labels", () => {
   const keys = Object.keys(hoursViewEnglish) as (keyof typeof hoursViewEnglish)[];

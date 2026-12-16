@@ -6,7 +6,7 @@ import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { EmailScreen } from "./email-screen.js";
 import { codeMessage } from "../i18n/codes.js";
-import { es } from "../i18n/strings.js";
+import { es, regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 
 afterEach(() => {
@@ -66,6 +66,13 @@ describe("email-screen", () => {
     expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Email");
     setLocale("es");
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Correo"));
+  });
+  it("shows the Galician Email heading and Cloud delivery explanation", async () => {
+    const words: Partial<Record<StringKey, string>> = regionalDashboardCatalogues["gl-ES"];
+    setLocale("gl-ES");
+    const { el } = await mount({ mode: "cloud", count: 0, messages: [] });
+    expect(q(el, "h1")?.textContent?.trim()).toBe(words["nav.email"]);
+    expect(q(el, "[data-test=cloud]")?.textContent?.trim()).toBe(words["email.cloud"]);
   });
   it("shows delivery-failure loading shapes only until the box says there is no feed", async () => {
     const client = api({ mode: "smtp", count: 0, messages: [] });

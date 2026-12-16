@@ -18,7 +18,7 @@ import type {
 import { BackupScreen } from "./backup-screen.js";
 import type { BackupSettingsEvidenceDialog } from "../widgets/backup-settings-evidence.js";
 import { apiAnswering, deferred, evidence } from "../testing/backup-settings-evidence-fixture.js";
-import { en, es } from "../i18n/strings.js";
+import { en, es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import type { StreamSettingsPanel } from "./stream-settings-panel.js";
 import type { WtInput } from "@waitron/ui";
 
@@ -39,6 +39,18 @@ const OFF: BackupStatusView = {
   recoveryKeySet: false,
   recoveryKeyTooShort: false,
 };
+
+it("shows the Galician Backups heading from navigation", async () => {
+  setLocale("gl-ES");
+  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+    api: stubApi({}, OFF),
+    canManage: true,
+  });
+  await flush(el);
+  expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe(
+    regionalDashboardCatalogues["gl-ES"]["nav.backup"],
+  );
+});
 
 it.each([
   ["ca-ES", "Còpia contínua a la teva ubicació de la còpia de seguretat"],
@@ -2722,6 +2734,25 @@ describe("configuration export at phone width", () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   afterEach(async () => {
     await page.viewport(viewport.width, viewport.height);
+  });
+
+  it("fits both Galician export passphrase labels at 390 px", async () => {
+    setLocale("gl-ES");
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi(),
+      onboardingIntent: "prepare",
+    });
+    await flush(el);
+    await document.fonts.ready;
+
+    for (const id of ["configuration-passphrase", "configuration-confirm"]) {
+      const field = q(el, `[data-test=${id}]`) as WtInput;
+      await field.updateComplete;
+      const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.clientWidth, id).toBeGreaterThan(0);
+      expect(label.scrollWidth, id).toBeLessThanOrEqual(label.clientWidth);
+    }
   });
 
   it.each(["en-GB", "es-ES"])(
