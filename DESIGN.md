@@ -1417,9 +1417,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     one is.
   - **A dish coming off:** its quantity and name are muted and its price is struck through, with no
     price in its place. A dish whose charge stays on the bill keeps its price unstruck.
-  - **Totals:** under a 2 px line, Served and Paid (with a minus) in muted text, then Unpaid, bold and
-    extra large; with nothing paid, Unpaid alone. On a cancel that gives money back: Paid, Tip when a card tip goes back, then Refund, bold and
-    extra large, which includes the tip.
+  - **Totals:** under a 2 px line, Served and Paid (with a minus) in muted text, then Unpaid, bold
+    and extra large; with nothing paid, Unpaid alone. On a cancel that gives money back: Paid, Tip
+    when a card tip goes back, then Refund, bold and extra large, which includes the tip.
   - **Foot:** one main button, teal for "Record €24.50 unpaid", red for "Cancel Bill 1" and "Cancel
     and refund €20.00". Back joins it at the left only when a message shows above them. "A corrected
     receipt prints." shows there, muted and centred, when one will.
