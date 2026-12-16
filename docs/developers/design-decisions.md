@@ -203,6 +203,10 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 - **Owner decision, 13 Dec 2026, 14:17:** “☰, as the rule says (Recommended)”. The device menu uses ☰ on Station, Pass and Pass display (`~/waitron-campaign-shared/desk/done/20261213-1222-e-a2008-kitchen-menu-icon.md`).
 
+## The kitchen column heading (Station, Pass and Pass display)
+
+- **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §§3.3, 3.8 and 3.12, frames `k1`, `k3`, `k6`, `k8` and `k9`, 11 Dec 2026; the folded strip, which no frame draws, 16 Dec 2026 09:46, "Yes, as built" (`~/waitron-campaign-shared/desk/done/20261216-0414-k-6134-folded.md`); built in #6134 and passed by lane P's read 3. Overview's 176 px on a board up to 1200 px wide, and its tighter bar, are the build's; not an owner decision.
+
 ## The kitchen card (Station, Pass and Pass display)
 
 - **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1, "Readability first" and "Yes, write it up"); the dish rows with the question's name, 12 Dec 2026 12:13, "and the Cooking would come from the extra or option name, agreed" (`~/waitron-campaign-shared/desk/done/20261212-0217-e-a2008-dish-rows.md`, #5809); the card and its late dashes, 12 Dec 2026 12:15, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0415-e-a2008-shared-card.md`, #5821); the amount's column, Held, Undo and the larger allergen marks, 12 Dec 2026 12:22, "Approve both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0556-e-a2008-tablet-rows.md`, #5834 and #5846); Overview's starting state, the same spec, §3.8.

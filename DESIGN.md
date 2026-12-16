@@ -470,7 +470,7 @@ be found is solid teal from the start.
 
 ### Status badges
 
-A status badge (`wt-lozenge`) is a short word or two in a fully rounded soft tint: small bold text, 4px above and below and 8px at the sides, no border (a thin edge in the text colour under a Windows contrast theme), no icon, on one line unless the screen lets its words wrap (Find a bill, for a document's kind), when its corners stay as round as a one-line badge's. Its colour comes from what it says: grey for a plain fact, blue for what is current or in use, green for going well, amber for needs a look, red for failed or money back. Counts use `wt-count-badge`, not a status badge. A kitchen card's age and ALLERGY labels are not status badges (Patterns, "The kitchen card").
+A status badge (`wt-lozenge`) is a short word or two in a fully rounded soft tint: small bold text, 4px above and below and 8px at the sides, no border (a thin edge in the text colour under a Windows contrast theme), no icon, on one line unless the screen lets its words wrap (Find a bill, for a document's kind), when its corners stay as round as a one-line badge's. Its colour comes from what it says: grey for a plain fact, blue for what is current or in use, green for going well, amber for needs a look, red for failed or money back. Counts use `wt-count-badge`, not a status badge, except a kitchen column's count (Patterns, "The kitchen column heading"). A kitchen card's age and ALLERGY labels are not status badges (Patterns, "The kitchen card").
 
 ### Table Token (signature)
 
@@ -1067,7 +1067,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Status badges and count badges
 
-- **Use:** `wt-lozenge` for a status word (soft tint, text in its meaning's colour, no border: grey, blue, green, amber, red by what it says); `wt-count-badge` for a number.
+- **Use:** `wt-lozenge` for a status word (soft tint, text in its meaning's colour, no border: grey, blue, green, amber, red by what it says); `wt-count-badge` for a number, except a kitchen column's count (Patterns, "The kitchen column heading").
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 4; count badges kept separate was a call the owner left unchanged.
 
 ### Selection bar
@@ -1223,6 +1223,17 @@ file alone is in `docs/superpowers/specs/`.
 - **Right:** on a single station, a quiet Close for today, or Open (on a phone it sits below the header); then Columns, a secondary button with its icon and word (the icon alone on a phone), which opens that board's own columns. A Pass display has no Columns: it shows a grey View only status badge (`wt-lozenge`) and always shows its three work columns. Last, a 48 × 48 px ☰, its icon the till floor's 22 px ☰ (`screenMenuIcon`), that opens a 300 px menu of 52 px rows: Language, Theme, Stations, a divider, Help, About Waitron, and Choose another device on demo and development boxes only. Stations appears only on a station screen whose profile allows more than one station; its value sums up the choices, "2 controlled · 1 watched", or "Kitchen · 1 watched" when one station is on Control, and wraps only between its parts, so each count stays whole ("2 a cargo ·" / "1 en seguimiento").
 - **The Stations sheet:** `kitchenStationSettings` (`apps/till/src/widgets/kitchen-station-settings.ts`) in the shared `wt-step-sheet`, opened from Stations in the ☰: a 470 px side panel on a wide screen, a full-width bottom sheet on a phone. Back, the sheet heading "Stations", and the caption "Watched stations show on cards, view only", lined up with the heading as the rows are. One row per station the profile allows: its colour dot and name, 17 px semibold, wrapping between words, then a `wt-segmented-control` of Control | Watch | Off whose labels never break inside a word in any language. Control is left out for a profile without "Marks dishes ready"; Off is left out on the last station still on Control or Watch. The device keeps the choices, as it keeps its theme.
 - **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §1, answers 5 and 8, frames `k2` and `k12`, 11 Dec 2026; ☰ in place of the drawn ⋮, 13 Dec 2026, 14:17 ("☰, as the rule says (Recommended)"), built in #5964; the Stations row, the Stations sheet and the all-Watch name, spec §1, answers 19–22, frames `k17`–`k19`, 11 Dec 2026, built in #6017 ([receipts](docs/developers/design-decisions.md#the-kitchen-device-header-station-pass-and-pass-display)).
+
+### The kitchen column heading (Station, Pass and Pass display)
+
+- **Use:** `columnHeading` with `kitchenBoardStyles` (`apps/till/src/widgets/kitchen-board-parts.ts`) for every column on the three boards. Station on a phone keeps its column tabs.
+- **The bar:** 52 px tall, on the card surface, with a 1 px border and 8 px corners. The name is 19 px bold in normal ink, never in capitals, and stays whole whatever the count. The count follows it in a grey pill with 17 px figures. A muted chevron sits at the far end, pointing down when open and right when folded, unlike `wt-disclosure`'s. The whole bar opens and folds the column.
+- **The count:** a grey `wt-lozenge`, not `wt-count-badge`, so an empty column still shows 0 and a long one shows its full number, `100`.
+- **Overview:** 250 px wide. On a board up to 1200 px wide (the board, not the window) it is 176 px, which leaves the order cards room for Undo; on a wider board it grows to 250 px as space allows. Under 208 px its bar tightens its gaps and the pill's side padding, and its name still stays whole (the narrowing is the build's, not an owner decision).
+- **Where columns sit side by side:** a folded column becomes a 44 px wide vertical strip with the chevron at the top, then the name and the pill turned on their side, with no dot between them. On Station, a 4 px red edge at the top means a card in it is late.
+- **Where columns stack (Pass and Pass display on a phone):** a folded column keeps the full-width bar.
+- **Held cards inside a column:** a plain line above them, "Held · 1", 16 px bold and muted, never in capitals (`heldPart`).
+- **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §§3.3, 3.8 and 3.12, frames `k1`, `k3`, `k6`, `k8` and `k9`, 11 Dec 2026; the folded strip, 16 Dec 2026 09:46, "Yes, as built"; built in #6134 ([receipts](docs/developers/design-decisions.md#the-kitchen-column-heading-station-pass-and-pass-display)).
 
 ### The kitchen card (Station, Pass and Pass display)
 
