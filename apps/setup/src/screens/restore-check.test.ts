@@ -1,5 +1,4 @@
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { afterEach, expect, it, vi } from "vitest";
 import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type { LeaveController } from "@waitron/ui";
@@ -9,8 +8,11 @@ import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import {
   checkPreview as preview,
   cleanupWidgets,
+  coveredFrom,
   fakeRecoveryBox,
+  expectRestoreReveals,
   mountWithLeave,
+  phoneScreen,
   plain,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
@@ -1163,9 +1165,7 @@ it("with no refusal about it, the replacement's question does not take the focus
 });
 
 it("a replacement the box found unconfirmed at the send takes the cursor to its heading, its tick unmarked, with Restore still usable", async () => {
-  const previous = [window.innerWidth, window.innerHeight] as const;
-  onTestFinished(() => page.viewport(...previous));
-  await page.viewport(390, 600);
+  await phoneScreen(600);
   const { el } = await mount({
     kept: true,
     successorRefused: true,
@@ -1183,11 +1183,7 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
   await expect
     .poll(() => {
       const question = successorTick(el).closest(".old-box-question")!.getBoundingClientRect();
-      const row = q(el, "wt-form-actions")!;
-      // The line and space the held row draws above its refusal, over what scrolls under it.
-      const band = getComputedStyle(row.shadowRoot!.querySelector(".bar")!, "::before").height;
-      const covered = row.getBoundingClientRect().top - parseFloat(band);
-      return question.top >= 0 && question.bottom <= covered;
+      return question.top >= 0 && question.bottom <= coveredFrom(el);
     })
     .toBe(true);
 });
@@ -1200,4 +1196,31 @@ it("a page that came back for another reason, with a replacement to confirm, ope
   });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(el.shadowRoot!.activeElement).toBe(q(el, "h1"));
+});
+
+it.each([
+  ["alone", 600],
+  ["off", 420],
+] as const)(
+  "pressing Restore with only the %s tick missing brings its row and error above the held buttons at 390x%i",
+  async (missing, height) => {
+    await phoneScreen(height);
+    const { el } = await mount();
+    for (const id of TICKS) if (id !== missing) tick(el, id).click();
+    await el.updateComplete;
+    window.scrollTo(0, 0);
+    await expectRestoreReveals(el, tick(el, missing));
+    expect(errorUnder(tick(el, missing))).toBe(t(`restore.review.${missing}_missing`));
+  },
+);
+
+it("pressing Restore leaves the page where it is when the missing tick's row is already in view", async () => {
+  await phoneScreen(420);
+  const { el } = await mount();
+  for (const id of ["off", "alone"] as const) tick(el, id).click();
+  await el.updateComplete;
+  window.scrollTo(0, 100);
+  expect(window.scrollY).toBe(100);
+  await expectRestoreReveals(el, tick(el, "newer"));
+  expect(window.scrollY).toBe(100);
 });

@@ -1,6 +1,7 @@
 import axe from "axe-core";
 import { LitElement, html } from "lit";
-import { expect, vi, type Mock, type MockInstance } from "vitest";
+import { expect, onTestFinished, vi, type Mock, type MockInstance } from "vitest";
+import { page } from "vitest/browser";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
@@ -501,4 +502,37 @@ export async function confirmCheckPage(screen: HTMLElement): Promise<void> {
     check()!.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
   await check()!.updateComplete;
   check()!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+}
+
+/** A phone-sized window, `height` px tall, until the test ends. */
+export async function phoneScreen(height: number): Promise<void> {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...previous));
+  await page.viewport(390, height);
+}
+
+/** Where `screen`'s button row, held at the foot of the window, starts to cover the page. */
+export function coveredFrom(screen: HTMLElement): number {
+  const row = screen.shadowRoot!.querySelector("wt-form-actions")!;
+  // The line and space the held row draws above its refusal.
+  const band = getComputedStyle(row.shadowRoot!.querySelector(".bar")!, "::before").height;
+  return row.getBoundingClientRect().top - parseFloat(band);
+}
+
+/** The button row moves a field it covers one frame after the field takes the focus. */
+async function focusSettled(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/** Presses Restore, and expects the cursor on `input` with its whole tick row in view. */
+export async function expectRestoreReveals(screen: HTMLElement, input: HTMLElement): Promise<void> {
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
+  await focusSettled();
+  const row = input.closest("li")!;
+  expect(row.querySelector(".error")).not.toBeNull();
+  const { top, bottom } = row.getBoundingClientRect();
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(bottom - coveredFrom(screen)).toBeLessThanOrEqual(0);
 }

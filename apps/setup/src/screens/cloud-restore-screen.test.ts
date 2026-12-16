@@ -5,7 +5,9 @@ import {
   CONFIRMATION_ORDER,
   cleanupWidgets,
   confirmationOrder,
+  expectRestoreReveals,
   mountWidget,
+  phoneScreen,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   reviewBackup,
@@ -1012,4 +1014,15 @@ describe("Cloud restore retry confirmations", () => {
       expect(fieldMessages(el)).toEqual([ACKNOWLEDGE_PROBLEM, oldBoxProblem()]);
     },
   );
+});
+
+it("pressing Restore with the confirmation missing brings its row and error above the held buttons", async () => {
+  await phoneScreen(600);
+  const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+    view: approvedView(),
+  });
+  await reviewBackup(el);
+  const box = q(el, "[data-test=acknowledge]")!;
+  box.scrollIntoView({ block: "end" });
+  await expectRestoreReveals(el, box);
 });

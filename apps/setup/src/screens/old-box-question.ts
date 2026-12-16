@@ -122,14 +122,14 @@ function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
 }
 
 /**
- * After a press that focused the unanswered tick, brings its whole row, the error under it
+ * After a press that focused an unanswered tick, brings its whole row, the error under it
  * included, into view above the button row: focus alone does not scroll a box already on screen.
  */
-export function revealOldBoxTick(root: ShadowRoot): void {
+export function revealUnansweredTick(root: ShadowRoot): void {
   const box = root.activeElement;
-  const block = box?.closest<HTMLElement>(".old-box-question");
-  if (!block || !box?.matches("input")) return;
-  clearButtonRow(root, block);
+  const list = box?.closest<HTMLElement>(".tick-list");
+  if (!list || !box?.matches("input")) return;
+  clearButtonRow(root, list);
   box.closest("li")!.scrollIntoView({ block: "nearest" });
 }
 

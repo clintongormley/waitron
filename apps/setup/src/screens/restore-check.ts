@@ -30,7 +30,7 @@ import {
   beforeRestoreHeading,
   oldBoxQuestion,
   oldBoxStyles,
-  revealOldBoxTick,
+  revealUnansweredTick,
 } from "./old-box-question.js";
 import {
   canRestore,
@@ -310,7 +310,7 @@ export class SetupRestoreCheck extends LitElement {
     if (this.checking) return;
     this.checkRefusal = undefined;
     if (this.#invalidCount() > 0) {
-      void this.feedback.focus(this.shadowRoot!).then(() => revealOldBoxTick(this.shadowRoot!));
+      void this.feedback.focus(this.shadowRoot!).then(() => revealUnansweredTick(this.shadowRoot!));
       return;
     }
     void this.#restore(preview);
