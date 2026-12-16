@@ -10,13 +10,11 @@ import { TablePrintStatus, noticesWithTablePrint } from "./state/table-print-sta
 import { listedMachineName } from "./widgets/outside-card.js";
 import type { TableWarningAnswer } from "./widgets/step-chip.js";
 import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
-import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
 import {
   TillDocumentDelivery,
   type BillRefundAcknowledgment,
   type HistoricalReceipt,
 } from "./screens/till-document-delivery.js";
-import { queuedLiveRefresh } from "./state/live-gate.js";
 import { PageSignInRestore, type SignInRead } from "./page-sign-in-restore.js";
 import {
   TableBillNavigation,
@@ -83,7 +81,7 @@ import { TableWarningAnswers } from "./state/table-warning-answers.js";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
-import { mainServerStripFor, renderShellServerNotice } from "./widgets/main-server-notice.js";
+import { renderShellServerNotice } from "./widgets/main-server-notice.js";
 import { serverConnectionNotice } from "./widgets/server-connection-notice.js";
 import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
@@ -132,13 +130,14 @@ import {
   type SentItemRefusal,
 } from "./i18n/sent-item-refusal.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
+import { TillBoxConnection } from "./till-box-connection.js";
 import { diag } from "./diagnostics.js";
 import { TillProblemReport } from "./problem-report.js";
 import { canRequestTransfer } from "./state/department-transfer-monitor.js";
 import { TillDepartmentTransferFlow } from "./screens/till-department-transfer-flow.js";
 import { LocaleChangeController } from "./state/locale-controller.js";
 import { rememberOfflineLocale } from "./offline-locale.js";
-import { MakeNowController, watchMakeNow } from "./state/make-now-controller.js";
+import { MakeNowController } from "./state/make-now-controller.js";
 import {
   BillDiscountsController,
   type DiscountRemoval,
@@ -174,7 +173,7 @@ import {
   unknownAfterRefusalBeforeRoute,
 } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import { MAIN_SILENT_MS, type ServerRouter } from "./api/server-router.js";
+import { type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
@@ -186,7 +185,6 @@ import {
   TABLE_REQUEST_LIMIT_MS,
   asRefusal,
   limited,
-  resendUnanswered,
   settledWithin,
   type RetainedDraftCandidate,
 } from "./state/draft-sync.js";
@@ -256,11 +254,10 @@ import { TillAdjustments } from "./screens/till-adjustments.js";
 import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { endingRefusals, pageRefusal, RefusalBox } from "./widgets/refusal-box.js";
-import { menuChangedNotice, updateBanner } from "./widgets/page-notices.js";
+import { menuChangedNotice } from "./widgets/page-notices.js";
 import { pageToasts, showNfcToast } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
-import type { HoldReloadDetail } from "./screens/till-station-screen.js";
 import "./screens/till-enrol-screen.js";
 import "./screens/till-device-chooser.js";
 import "./screens/till-pass-screen.js";
@@ -483,7 +480,7 @@ import type {
   ZoneDining,
 } from "./api/menu-api.js";
 import type { CustomItemApproval, GroupCommand, SaleLine } from "./api/order-types.js";
-import { kindOfFormFactor, LIVE_STREAM_KINDS, presentationOf, isSmallScreen } from "./layout.js";
+import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
 import {
   type KitchenScreenNotice,
   kitchenDisplayScreen,
@@ -658,37 +655,6 @@ export class TillApp extends LitElement {
   @property({ attribute: false }) reload: () => void = () => location.reload();
   @state() private updateAvailable = false;
 
-  /** A newer build was seen and the box's state read after it; what to do waits until the box
-   * serves this till again. */
-  #newBuild = false;
-
-  readonly #onBuildChanged = (): void => void this.#confirmNewBuild();
-
-  /** The response naming the new build may be a reset box's setup page, which the router has not
-   * read yet: its round, or a new one, reads the box's state before anything is decided. */
-  async #confirmNewBuild(): Promise<void> {
-    await this.router?.probeNow();
-    if (!this.isConnected) return;
-    this.#newBuild = true;
-    this.#decideReload();
-  }
-
-  #decideReload(): void {
-    if (!this.#newBuild || this.updateAvailable || !this.#boxServesTill()) return;
-    if (this.#busyForReload()) {
-      this.updateAvailable = true;
-      return;
-    }
-    this.#newBuild = false;
-    this.reload();
-  }
-
-  /** A box in setup mode, or one refusing this device, has its own screen, which a reload would
-   * leave and the bar would cover. */
-  #boxServesTill(): boolean {
-    return !(this.router?.waiting ?? false) && this.frontDoor === undefined;
-  }
-
   /** A reload can ask for the PIN again, and drops whatever is only in this page's memory. */
   #busyForReload(): boolean {
     return (
@@ -701,134 +667,21 @@ export class TillApp extends LitElement {
       this.#unansweredWholePayments.size > 0 ||
       this.#refunds.unanswered !== null ||
       this.#transfers.hasCopies ||
-      this.#requestsOut()
+      this.#box.requestsOut()
     );
-  }
-
-  /** Even a reload the operator asked for waits for these; their screens may already be gone. */
-  #requestsOut(): boolean {
-    return this.#counterOrderInFlight() || this.#cardAttemptsRunning > 0 || this.#reloadHolds > 0;
-  }
-
-  #reloadAsked = false;
-
-  #onReloadPressed(): void {
-    this.#reloadAsked = true;
-    this.#reloadWhenSettled();
-  }
-
-  /** A press waiting for requests is dropped once the box stops serving this till or the till is
-   * used again: either changes what the operator agreed to lose. The bar stays to be pressed again.
-   * Taking the till off the page drops it too (`disconnectedCallback`). */
-  #reloadWhenSettled(): void {
-    if (!this.#reloadAsked) return;
-    if (!this.#boxServesTill()) {
-      this.#reloadAsked = false;
-      return;
-    }
-    if (this.#requestsOut()) return;
-    this.#reloadAsked = false;
-    this.reload();
-  }
-
-  /** An in-flight write keeps its reload hold until its request settles. */
-  #reloadHolds = 0;
-
-  async #holdingReload<T>(work: () => Promise<T>): Promise<T> {
-    this.#reloadHolds++;
-    try {
-      return await work();
-    } finally {
-      this.#reloadHolds--;
-      this.#deviceSettings.reconcileSavedDeviceZones();
-      this.#reconcileProfileSetup();
-      this.#reloadWhenSettled();
-    }
-  }
-
-  readonly #onHoldReload = (event: Event): void => {
-    const { until } = (event as CustomEvent<HoldReloadDetail>).detail;
-    void this.#holdingReload(() => until.catch(() => undefined));
-  };
-
-  #resend<T>(
-    send: (signal: AbortSignal) => Promise<T>,
-    signal: AbortSignal,
-    live: () => boolean,
-    onUnanswered?: () => void,
-  ): Promise<T> {
-    return this.#holdingReload(() => resendUnanswered(send, signal, live, onUnanswered));
   }
 
   sessionActivity: SessionActivity = new SessionActivity();
 
-  #live?: TillLiveConnection;
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   readonly #uprightPhone = new MediaQueryController(this, UPRIGHT_PHONE);
   readonly #kitchenEntryCounts = new KitchenEntryCountRead(() => this.requestUpdate());
-  #liveApi?: TillApi;
-  #billDraftLive?: { stop(): void };
-  #tableOrderLive?: { stop(): void };
-  #deliveryLive?: { stop(): void };
-  #makeNowLive?: { stop(): void };
-  readonly #routerLive = () => this.router?.setLive(this.#live?.up ?? false);
-  readonly #pauseLive = () => {
-    this.#live?.stop();
-    this.#routerLive();
-  };
-  readonly #resumeLive = () => this.#live?.start();
-  readonly #onPageHide = () => {
-    this.#invalidateSpareSwitch();
-    this.#closeCloudEmergency();
-    this.#pauseLive();
-  };
 
   /** What a change this app sent answered about its rooms, which a handheld's floor may not be
    * mounted to be told. */
   @state() private floorCarried: ReadonlyMap<string, CarriedRevision> = new Map();
   smallScreen: boolean | undefined;
   #deviceKind: DeviceKind = "pos";
-
-  /** `router` can be set after `connectedCallback`, so both it and `willUpdate` subscribe; a doubled
-   * `server-changed` would boot twice. */
-  #subscribedRouter?: ServerRouter;
-
-  /**
-   * The login session belonged to the server just left, so the operator is dropped locally and boot
-   * re-runs against the new one. The working order stays in memory.
-   */
-  readonly #onServerChanged = (event: Event): void => {
-    const { from, to } = (event as CustomEvent<{ from: string; to: string }>).detail;
-    // Its own event kind, not `nav`: `#setScreen` below records the nav.
-    diag.record("info", "server-switch", { from, to });
-    this.#invalidateSpareSwitch();
-    this.cloudEmergency = undefined;
-    this.#closeCloudEmergency();
-    this.operatorPersonId = "";
-    this.#tabPerson = null;
-    this.operatorName = "";
-    this.#loginPending = false;
-    this.permissions = [];
-    this.floorReturnZoneId = undefined;
-    this.#endOperatorSession();
-    this.#tableDraftFlow.drop();
-    this.#tableDraftFlow.dropLeaving();
-    this.errorKey = "server.switched";
-    this.#setScreen("lock");
-    void this.#boot();
-  };
-
-  readonly #onServerState = (): void => {
-    if (this.router?.noBoxAnswering) this.#floorRead.lostConnection();
-    this.#watchMainSilence();
-    if (this.#mainServerStrip() === undefined) {
-      this.mainServerRefused = false;
-      if (this.spareSwitchBusy) this.#invalidateSpareSwitch();
-      this.#closeCloudEmergency();
-    }
-    this.requestUpdate();
-    this.#decideReload();
-  };
 
   readonly #onSalesWait = (): void => {
     if (this.screen !== "lock" || this.formFactor === "kds") return;
@@ -846,104 +699,69 @@ export class TillApp extends LitElement {
   @state() private cloudEmergencyBusy = false;
   @state() private cloudEmergencyRefused = false;
   @state() private cloudEmergencyOpen = false;
-  #mainSilentTimer: ReturnType<typeof setTimeout> | undefined;
-  /** A switch attempt belongs to this page, router and outage. */
-  #switchGeneration = 0;
-
-  #invalidateSpareSwitch(): void {
-    this.#switchGeneration++;
-    this.spareSwitchBusy = false;
-  }
-
-  #mainServerStrip() {
-    return mainServerStripFor(this.router, this.cloudEmergency !== undefined);
-  }
-
-  #watchMainSilence(): void {
-    clearTimeout(this.#mainSilentTimer);
-    this.#mainSilentTimer = undefined;
-    const since = this.router?.mainSilentSince ?? null;
-    if (since === null || (this.router?.spare === undefined && this.cloudEmergency === undefined))
-      return;
-    const left = MAIN_SILENT_MS - (Date.now() - since);
-    if (left > 0)
-      this.#mainSilentTimer = setTimeout(() => {
-        this.#mainSilentTimer = undefined;
-        this.requestUpdate();
-      }, left);
-  }
-
-  /** The spare's page takes over only while the main server stays silent to one more probe. */
-  async #onSwitchToSpare(): Promise<void> {
-    const router = this.router;
-    if (router === undefined || this.spareSwitchBusy) return;
-    const generation = this.#switchGeneration;
-    this.spareSwitchBusy = true;
-    const mainAnswered = await router.probeMain();
-    if (generation !== this.#switchGeneration) return;
-    this.spareSwitchBusy = false;
-    const spare = router.spare;
-    if (mainAnswered || spare?.answering !== true) {
-      this.mainServerRefused = mainAnswered;
-      return;
-    }
-    const url = new URL("/handover/emergency", spare.url);
-    url.searchParams.set("back", location.href);
-    this.navigate(url.href);
-  }
-
-  #closeCloudEmergency(): void {
-    this.cloudEmergencyOpen = false;
-    this.cloudEmergencyBusy = false;
-    this.cloudEmergencyRefused = false;
-  }
-
-  async #onStartInCloud(): Promise<void> {
-    const router = this.router;
-    const entrance = this.cloudEmergency;
-    if (!router || !entrance || this.cloudEmergencyBusy || this.#mainServerStrip() === undefined)
-      return;
-    const generation = this.#switchGeneration;
-    const current = () => generation === this.#switchGeneration && entrance === this.cloudEmergency;
-    this.cloudEmergencyBusy = true;
-    this.cloudEmergencyRefused = false;
-    try {
-      const answered = await router.probeEmergencyMain();
-      if (!current()) return;
-      if (answered) this.cloudEmergencyRefused = true;
-      else if (this.#mainServerStrip() !== undefined) this.cloudEmergencyOpen = true;
-    } finally {
-      if (current()) this.cloudEmergencyBusy = false;
-    }
-  }
-
-  #subscribeRouter(): void {
-    if (this.#subscribedRouter === this.router) return;
-    this.#detach();
-    this.router?.addEventListener("server-changed", this.#onServerChanged);
-    this.router?.addEventListener("state-changed", this.#onServerState);
-    this.router?.addEventListener("sales-wait-changed", this.#onSalesWait);
-    this.#subscribedRouter = this.router;
-    this.#watchMainSilence();
-  }
-
-  #detach(): void {
-    this.#invalidateSpareSwitch();
-    this.#closeCloudEmergency();
-    clearTimeout(this.#mainSilentTimer);
-    this.#mainSilentTimer = undefined;
-    this.#subscribedRouter?.removeEventListener("server-changed", this.#onServerChanged);
-    this.#subscribedRouter?.removeEventListener("state-changed", this.#onServerState);
-    this.#subscribedRouter?.removeEventListener("sales-wait-changed", this.#onSalesWait);
-    this.#subscribedRouter = undefined;
-  }
+  readonly #box = new TillBoxConnection(this, {
+    resetSession: () => {
+      this.operatorPersonId = "";
+      this.#tabPerson = null;
+      this.operatorName = "";
+      this.#loginPending = false;
+      this.permissions = [];
+      this.floorReturnZoneId = undefined;
+      this.#endOperatorSession();
+      this.#tableDraftFlow.drop();
+      this.#tableDraftFlow.dropLeaving();
+      this.errorKey = "server.switched";
+      this.#setScreen("lock");
+      void this.#boot();
+    },
+    reconcile: () => {
+      this.#deviceSettings.reconcileSavedDeviceZones();
+      this.#reconcileProfileSetup();
+    },
+    updateAvailable: () => this.updateAvailable,
+    setUpdateAvailable: (value) => {
+      this.updateAvailable = value;
+    },
+    spareSwitchBusy: () => this.spareSwitchBusy,
+    setSpareSwitchBusy: (value) => {
+      this.spareSwitchBusy = value;
+    },
+    cloudEmergencyBusy: () => this.cloudEmergencyBusy,
+    setCloudEmergencyBusy: (value) => {
+      this.cloudEmergencyBusy = value;
+    },
+    cloudEmergencyOpen: () => this.cloudEmergencyOpen,
+    setCloudEmergencyOpen: (value) => {
+      this.cloudEmergencyOpen = value;
+    },
+    setMainServerRefused: (value) => {
+      this.mainServerRefused = value;
+    },
+    setCloudEmergencyRefused: (value) => {
+      this.cloudEmergencyRefused = value;
+    },
+    onSalesWait: () => this.#onSalesWait(),
+    lostConnection: () => this.#floorRead.lostConnection(),
+    atFrontDoor: () => this.frontDoor !== undefined,
+    busyForReload: () => this.#busyForReload(),
+    paymentRunning: () => this.#counterOrderInFlight() || this.#cardAttemptsRunning > 0,
+    onDeviceUnauthorized: () => this.#onDeviceUnauthorized(),
+    refreshMakeNow: () => this.#refreshMakeNow(),
+    draftReadDone: () => this.#tableDraftFlow.readDone,
+    refreshDraft: () => this.#tableDraftFlow.refresh(),
+    rereadBills: () => this.#tableReads.rereadBillsOnTimer(),
+    rereadOrder: () => this.#tableReads.rereadOpenTableOrder(),
+    watchPrint: (live) => this.#tablePrint.watch(live),
+    stopPrint: () => this.#tablePrint.stop(),
+    refreshDelivery: (live) => this.#documentDelivery.refreshForLive(live),
+  });
 
   /** The device profile's idle logout in seconds; `null` disables it. */
   #inactivityTimeoutSeconds: number | null = null;
   #startingScreen: NavigationScreen | null = null;
 
   readonly #onInteraction = (): void => {
-    this.#reloadAsked = false;
+    this.#box.cancelReload();
     this.sessionActivity.noteInteraction();
   };
 
@@ -1008,7 +826,7 @@ export class TillApp extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#subscribeRouter();
+    this.#box.subscribeRouter();
     this.#syncBasketDraft();
     this.#syncPartylessDraft();
     // pointerdown is composed, so it reaches this host from inside the screens' shadow roots; a key
@@ -1017,10 +835,10 @@ export class TillApp extends LitElement {
     document.addEventListener("keydown", this.#onInteraction);
     document.addEventListener("visibilitychange", this.#onVisibility);
     window.addEventListener("focus", this.#onDraftFocus);
-    window.addEventListener(BUILD_CHANGED_EVENT, this.#onBuildChanged);
-    window.addEventListener("pagehide", this.#onPageHide);
-    window.addEventListener("pageshow", this.#resumeLive);
-    this.addEventListener("hold-reload", this.#onHoldReload);
+    window.addEventListener(BUILD_CHANGED_EVENT, this.#box.onBuildChanged);
+    window.addEventListener("pagehide", this.#box.onPageHide);
+    window.addEventListener("pageshow", this.#box.resumeLive);
+    this.addEventListener("hold-reload", this.#box.onHoldReload);
     void this.sessionActivity.start();
     this.#transfers.sync();
     this.#equipmentFlow.syncNfc();
@@ -1045,7 +863,7 @@ export class TillApp extends LitElement {
     this.#opening.cancelFindBillRead();
     this.#equipmentFlow.stopNfc();
     this.#equipmentFlow.clearPendingNfc();
-    this.#reloadAsked = false;
+    this.#box.cancelReload();
     this.#documentDelivery.stopDeliveryReread();
     this.#customerChange.close();
     this.#payResults.stopPendingReread();
@@ -1072,23 +890,17 @@ export class TillApp extends LitElement {
     this.#contentLanguageGeneration++;
     clearTimeout(this.#contentLanguageTimer);
     clearTimeout(this.#switchedTimer);
-    this.#detach();
+    this.#box.detach();
     this.removeEventListener("pointerdown", this.#onInteraction);
     document.removeEventListener("keydown", this.#onInteraction);
     document.removeEventListener("visibilitychange", this.#onVisibility);
     window.removeEventListener("focus", this.#onDraftFocus);
     this.#tableDraftFlow.disconnect();
-    window.removeEventListener(BUILD_CHANGED_EVENT, this.#onBuildChanged);
-    window.removeEventListener("pagehide", this.#onPageHide);
-    window.removeEventListener("pageshow", this.#resumeLive);
-    this.#pauseLive();
-    this.#live = undefined;
-    this.#billDraftLive?.stop();
-    this.#tableOrderLive?.stop();
-    this.#tablePrint.stop();
-    this.#deliveryLive?.stop();
-    this.#makeNowLive?.stop();
-    this.removeEventListener("hold-reload", this.#onHoldReload);
+    window.removeEventListener(BUILD_CHANGED_EVENT, this.#box.onBuildChanged);
+    window.removeEventListener("pagehide", this.#box.onPageHide);
+    window.removeEventListener("pageshow", this.#box.resumeLive);
+    this.#box.disconnectLive();
+    this.removeEventListener("hold-reload", this.#box.onHoldReload);
     void this.sessionActivity.stop();
     super.disconnectedCallback();
   }
@@ -1308,7 +1120,7 @@ export class TillApp extends LitElement {
   readonly #makeNow = new MakeNowController(this);
   readonly #billDiscounts = new BillDiscountsController(this, {
     removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
-    send: (write, signal, live) => this.#resend(write, signal, live),
+    send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#noteBillParty(party),
     removed: (words) => this.#sayDone(words),
     refused: (error) => (this.errorKey = error),
@@ -1490,7 +1302,7 @@ export class TillApp extends LitElement {
       endingRefusals: (tableOrder) => void endingRefusals(tableOrder, app.#dishEdited),
       clearUnlistedDraftStations: () => app.#clearUnlistedDraftStations(),
       draftPlacementContext: (lines) => app.#draftPlacementContext(lines),
-      live: () => app.#live?.up === true,
+      live: () => app.#box.live?.up === true,
       pollWithoutDraft: () =>
         app.#tableSplit.panel !== undefined ||
         (app.billPaying?.surface === "table" && app.billPaying.billId === app.activeTabId),
@@ -1527,7 +1339,7 @@ export class TillApp extends LitElement {
       leftBillRetained: (sync) => app.#leftBillDrafts.get(sync),
       latestTablesRead: () => app.#floorRead.latestStarted,
       refreshTables: () => app.#floorRead.refresh(),
-      holdingReload: (work) => app.#holdingReload(work),
+      holdingReload: (work) => app.#box.holdingReload(work),
     });
   }
 
@@ -1776,7 +1588,7 @@ export class TillApp extends LitElement {
     tableOpenUnclaimed: () => this.#tableOpener.tableOpenUnclaimed(),
     deviceZoneAllows: (zoneId) => this.#deviceSettings.deviceZoneAllows(zoneId),
     heldPlaceEditLocked: () => this.#counterPlacement.hasPlaceEditLock(),
-    requestsOut: () => this.#requestsOut(),
+    requestsOut: () => this.#box.requestsOut(),
     noteSetupRevision: (revision) => this.#noteSetupRevision(revision),
     refreshTableLines: () => this.#tableReads.refreshTableLines(),
     requestUpdate: () => this.requestUpdate(),
@@ -1807,7 +1619,7 @@ export class TillApp extends LitElement {
     setTableDining: (value) => (this.#tableDining = value),
   });
   readonly #menuPoll = new MenuStatePoll({
-    live: () => this.#live,
+    live: () => this.#box.live,
     onTick: (signal) => {
       if (this.#themeHash !== undefined) followVenueTheme(this.#themeHash);
       const tab = this.#activeTab();
@@ -1816,7 +1628,7 @@ export class TillApp extends LitElement {
         if (tab === "floor" || counter) void this.#floorRead.refreshZones();
         if (counter) void this.#floorRead.poll();
       }
-      if (this.#live === undefined && this.#handheld()) void this.#refreshMakeNow();
+      if (this.#box.live === undefined && this.#handheld()) void this.#refreshMakeNow();
       const zones = Promise.all([
         this.#deviceSettings.readLiveDeviceZones(signal),
         this.#readIdentity(signal),
@@ -1842,7 +1654,7 @@ export class TillApp extends LitElement {
   }
   /** A kitchen screen in device mode reads no zone; only its tick runs, to follow the setup. */
   readonly #kitchenSetupPoll = new MenuStatePoll({
-    live: () => this.#live,
+    live: () => this.#box.live,
     onTick: async (signal) => {
       if (this.#themeHash !== undefined) followVenueTheme(this.#themeHash);
       await this.#followSetup(signal).catch((error: unknown) => {
@@ -1981,7 +1793,7 @@ export class TillApp extends LitElement {
     operatorSession: () => this.#operatorSession,
     closeSettings: () => (this.deviceSettingsOpen = false),
     zoneSelection: () => this.deviceZoneSelection,
-    requestsOut: () => this.#requestsOut(),
+    requestsOut: () => this.#box.requestsOut(),
     showZoneNotice: (message) => (this.deviceZonesNotice = message),
     readIdentity: () => this.#readIdentity(),
     activeProfileId: () => this.activeProfileId,
@@ -2049,7 +1861,7 @@ export class TillApp extends LitElement {
   readonly #handOver = new CounterHandOver({
     api: () => this.api,
     session: () => this.#operatorSession,
-    resend: (write, signal, live) => this.#resend(write, signal, live),
+    resend: (write, signal, live) => this.#box.resend(write, signal, live),
     setError: (error) => (this.errorKey = error),
     refresh: (key) => this.#refreshAfterWrite("waiting", key),
   });
@@ -2210,7 +2022,7 @@ export class TillApp extends LitElement {
     loadStations: (strict, ...options) => this.#loadStations(strict, ...options),
     billChoiceEdit: (id) => this.#billChoiceEdit(id),
     billChoiceCurrent: (edit) => this.#billChoiceCurrent(edit),
-    resend: (write, signal, live) => this.#resend(write, signal, live),
+    resend: (write, signal, live) => this.#box.resend(write, signal, live),
     reloadCounterOrder: (id, session, owner) =>
       this.#loading.reloadCounterOrder(id, session, owner),
     loadTabLines: () => this.#tableReads.loadTabLines(),
@@ -2235,7 +2047,7 @@ export class TillApp extends LitElement {
     findBillBusy: () => this.findBillBusy,
     ticketDrillOpen: () => this.drill?.kind === "ticket",
     settlementOpen: () => this.settlementDocument !== null,
-    live: () => this.#live,
+    live: () => this.#box.live,
     deviceId: () => this.deviceId,
     canChoosePrinter: () => this.capabilities.includes("print-receipt"),
     mayPrintReceipt: () => this.#mayPrintReceipt,
@@ -2341,7 +2153,7 @@ export class TillApp extends LitElement {
   @state() private equipmentTaken: string | null = null;
   readonly #equipmentFlow = new TillDeviceEquipment({
     api: () => this.api,
-    live: () => this.#live,
+    live: () => this.#box.live,
     deviceId: () => this.deviceId,
     deviceMode: () => this.deviceMode,
     operatorSession: () => this.#operatorSession,
@@ -2471,7 +2283,7 @@ export class TillApp extends LitElement {
     refreshWaiting: () => this.#counterListRefresh.refreshAfterWrite("waiting", "refresh.waiting"),
     readSource: (id) => readItemsSource(this.api, id, true),
     readPaidBalance: (id, signal) => this.api.getBillBalance(id, { signal }),
-    live: () => this.#live,
+    live: () => this.#box.live,
     handOver: (id) => this.#handOver.order(id, true),
   });
   readonly #tableTip = new TableTip();
@@ -2529,7 +2341,7 @@ export class TillApp extends LitElement {
   #createPaymentResults(app: TillApp) {
     return new BillPaymentResults({
       api: () => app.api,
-      live: () => app.#live,
+      live: () => app.#box.live,
       shadowRoot: () => app.shadowRoot,
       handheldMode: () => app.handheldMode,
       activeTabId: () => app.activeTabId,
@@ -2945,7 +2757,7 @@ export class TillApp extends LitElement {
     signIn: () => this.#signIns,
     operatorPersonId: () => this.operatorPersonId,
     operatorName: () => this.operatorName,
-    live: () => this.#live,
+    live: () => this.#box.live,
     drill: () => this.drill,
     hoursAllowed: () => this.#allowsDestination("hours"),
     router: () => this.router,
@@ -2972,13 +2784,13 @@ export class TillApp extends LitElement {
     inShell: () => this.#inShell(),
     orderScreenShown: () => this.#orderScreenShown(),
     tableOpening: () => this.tableOpening,
-    live: () => this.#live,
+    live: () => this.#box.live,
     reportError: (error) => (this.errorKey = error),
     closeBusyLateSendApproval: () => {
       if (this.lateSendApproval?.busy) this.lateSendApproval = null;
     },
     refreshMetadata: (view, api, current) => this.#refreshAllergyMetadata(view, api, current),
-    resend: (write, signal, live) => this.#resend(write, signal, live),
+    resend: (write, signal, live) => this.#box.resend(write, signal, live),
   });
 
   readonly #heldOrderMove = new HeldOrderMove(this, this.#tableAllergy, {
@@ -3006,7 +2818,7 @@ export class TillApp extends LitElement {
     onTableRefusal: (error, live) => this.#onTableRefusal(error, live, seatingError),
     sayMoved: (table) => this.#sayDone(fill(t("counter.moved_to_table"), { table })),
     refreshHeld: (message) => this.#refreshAfterWrite("held", message),
-    resend: (write, signal, live) => this.#resend(write, signal, live),
+    resend: (write, signal, live) => this.#box.resend(write, signal, live),
   });
 
   async #refreshAllergyMetadata(
@@ -3170,16 +2982,7 @@ export class TillApp extends LitElement {
     )
       this.#affordanceList = this.#affordances();
     if (changed.has("activeTableId")) this.#rememberFloorReturnZone();
-    // `router` may be assigned after `connectedCallback`.
-    if (changed.has("router")) this.#subscribeRouter();
-    if (changed.has("cloudEmergency")) {
-      this.#watchMainSilence();
-      this.#closeCloudEmergency();
-    }
-    if (changed.has("frontDoor")) this.#decideReload();
-    // `submitting`, `parking`, `placing` and `cardAttemptsOver` are state, so a request that settles
-    // comes through here.
-    this.#reloadWhenSettled();
+    this.#box.willUpdate(changed);
     const open = this.adjusting;
     if (open !== null && this.#tillAdjustments.hasLeftAdjusted(open))
       this.#tillAdjustments.closeAdjust();
@@ -3328,63 +3131,7 @@ export class TillApp extends LitElement {
       this.#makeNow.selectDevice(identity.deviceId);
       void this.#refreshMakeNow();
       this.#deviceKind = kind ?? "pos";
-      if (kind !== undefined && LIVE_STREAM_KINDS.includes(kind)) {
-        if (
-          this.#live === undefined ||
-          previousDeviceId !== identity.deviceId ||
-          this.#liveApi !== this.api
-        ) {
-          this.#pauseLive();
-          const api = this.api;
-          this.#liveApi = api;
-          this.#live = new TillLiveConnection({
-            read: (types, onEvent, signal) => api.readLiveEvents(types, onEvent, { signal }),
-          });
-          // Share non-transfer interests across navigation so opening a screen does not reopen the stream.
-          // Transfer interests follow the signed-in person instead of the device lifetime.
-          this.#live.addInterests(
-            "device",
-            Object.entries(TILL_LIVE_TYPES)
-              .filter(([name]) => name !== "transfers" && name !== "clocking")
-              .flatMap(([, types]) => types),
-          );
-          this.#live.addEventListener("up", this.#routerLive);
-          this.#live.addEventListener("down", this.#routerLive);
-          this.#live.addEventListener("unauthorized", () => void this.#onDeviceUnauthorized());
-          this.#billDraftLive?.stop();
-          this.#tableOrderLive?.stop();
-          this.#deliveryLive?.stop();
-          this.#makeNowLive?.stop();
-          const live = this.#live;
-          this.#makeNowLive = watchMakeNow(live, () => this.#refreshMakeNow());
-          this.#billDraftLive = queuedLiveRefresh(live, {
-            types: TILL_LIVE_TYPES.billDraft!,
-            beforeRun: () => this.#tableDraftFlow.readDone,
-            run: async () => {
-              if (this.isConnected && this.#live === live)
-                await Promise.all([
-                  this.#tableDraftFlow.refresh(),
-                  this.#tableReads.rereadBillsOnTimer(),
-                ]);
-            },
-          });
-          this.#tableOrderLive = queuedLiveRefresh(live, {
-            types: TILL_LIVE_TYPES.tableOrder!,
-            run: async () => {
-              if (this.#live === live) await this.#tableReads.rereadOpenTableOrder();
-            },
-          });
-          this.#tablePrint.watch(live);
-          this.#deliveryLive = queuedLiveRefresh(live, {
-            types: TILL_LIVE_TYPES.deliveries!,
-            run: () => this.#documentDelivery.refreshForLive(live),
-          });
-          this.#live.start();
-        }
-      } else {
-        this.#pauseLive();
-        this.#live = undefined;
-      }
+      this.#box.startLive(kind, previousDeviceId, identity.deviceId);
       const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
       this.handheldMode = presentation === "phone-portrait";
       if (kind === "kds_station") {
@@ -5207,8 +4954,7 @@ export class TillApp extends LitElement {
 
   async #onDeviceUnauthorized(): Promise<void> {
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
-    this.#pauseLive();
-    this.#live = undefined;
+    this.#box.clearLive();
     await this.#boot();
   }
 
@@ -5380,7 +5126,7 @@ export class TillApp extends LitElement {
       this.operatorName === "" ||
       this.#loginPending ||
       this.#deviceSettings.profileBusy ||
-      this.#requestsOut() ||
+      this.#box.requestsOut() ||
       this.#counterHasItems ||
       this.#store.persisted ||
       this.#partylessDraft.lines.length > 0 ||
@@ -6514,7 +6260,7 @@ export class TillApp extends LitElement {
     floorRead: this.#floorRead,
     counterListRefresh: this.#counterListRefresh,
     presentLateSend: this.#presentLateSend,
-    live: () => this.#live,
+    live: () => this.#box.live,
     operatorName: () => this.operatorName,
     mayWatch: () =>
       !this.#loginPending && !this.deviceMode && this.permissions.includes("payment.take"),
@@ -6645,7 +6391,7 @@ export class TillApp extends LitElement {
   readonly #billRequests = tableBillRequests(
     () => this.api,
     this.#partyRequest.bind(this),
-    this.#resend.bind(this),
+    this.#box.resend.bind(this.#box),
     ({ api, session }) => this.isConnected && this.api === api && this.#operatorSession === session,
   );
 
@@ -7114,7 +6860,7 @@ export class TillApp extends LitElement {
       hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),
       billPayingNow: app.#billPayingNow.bind(app),
       closeBillPaying: app.#closeBillPaying.bind(app),
-      holdingReload: app.#holdingReload.bind(app),
+      holdingReload: app.#box.holdingReload.bind(app.#box),
       newSaleAfterSettled: app.#newSaleAfterSettled.bind(app),
       rereadPayingOrder: app.#rereadPayingOrder.bind(app),
 
@@ -7369,7 +7115,7 @@ export class TillApp extends LitElement {
       refreshBillDraft: (...args) => app.#tableDraftFlow.refresh(...args),
       rereadAmounts: (...args: Parameters<TableBillActionsHost["rereadAmounts"]>) =>
         app.#tableReads.rereadAmounts(...args),
-      resend: app.#resend.bind(app),
+      resend: app.#box.resend.bind(app.#box),
       retakePartyFromFloor: (...args) => app.#tableReads.retakePartyFromFloor(...args),
       sentNow: (...args) => app.#sentNow(...args),
       closePayForBill: (billId) => {
@@ -7686,7 +7432,7 @@ export class TillApp extends LitElement {
       loadPartyBills: () => app.#tableReads.loadPartyBills(),
       paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
-      resend: (send, signal, live) => app.#resend(send, signal, live),
+      resend: (send, signal, live) => app.#box.resend(send, signal, live),
       sayDone: (words) => app.#sayDone(words),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
       openHistoricalReceipt: (row, current, fill) =>
@@ -7798,7 +7544,7 @@ export class TillApp extends LitElement {
       reloadCounterOrder: (id, visit) => app.#loading.reloadCounterOrder(id, visit),
       rereadAmounts: (id, visit) => app.#tableReads.rereadAmounts(id, visit),
       counterExpectedEdit: (id) => app.#counterExpectedEdit(id),
-      resend: (send, signal, live) => app.#resend(send, signal, live),
+      resend: (send, signal, live) => app.#box.resend(send, signal, live),
       noteBillParty: (party) => app.#noteBillParty(party),
       showTicket: (id, issued, settlement) => app.#showTicket(id, issued, settlement),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
@@ -7903,7 +7649,7 @@ export class TillApp extends LitElement {
       hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
-      resend: (send, signal, live) => app.#resend(send, signal, live),
+      resend: (send, signal, live) => app.#box.resend(send, signal, live),
       notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
       reloadCounterOrder: (billId, session) => app.#loading.reloadCounterOrder(billId, session),
@@ -8898,10 +8644,10 @@ export class TillApp extends LitElement {
         ? { submissionId: submission.request.submissionId, signal: limit.signal, status: "ready" }
         : undefined;
     this.#paymentsOut.set(key, { dialogId: open.id, shown: submission.shown, readerStop });
-    await this.#holdingReload(async () => {
+    await this.#box.holdingReload(async () => {
       try {
         const result = await this.#withReaderPayment(asked.card?.entry === "reader", () =>
-          this.#resend(
+          this.#box.resend(
             (signal) =>
               takePayment(api, open.billId, submission.shown.asked.choice, submission.request, {
                 signal,
@@ -9480,7 +9226,7 @@ export class TillApp extends LitElement {
         .nfcRefusal=${this.errorKey === undefined && this.nfcNotice?.toList === true && !this.#paySheetOpen()}
         .incomingTransfers=${transfers ?? []}
         .canTransfer=${canRequestTransfer(this.#transfers.currentTabId, this.transferSnapshot?.sent)}
-        .live=${this.#live}
+        .live=${this.#box.live}
         .refreshFloorOrders=${this.#counterListRefresh.refreshOrders}
         .tables=${this.tables}
         .zones=${this.zones}
@@ -9561,7 +9307,7 @@ export class TillApp extends LitElement {
         .setAllZones=${this.#setFloorAllZones}
         .zoneChosen=${this.#floorZoneChosen}
         .writeZone=${this.#navigation.writeZone}
-        .live=${this.#live}
+        .live=${this.#box.live}
         .zones=${
           signingIn
             ? []
@@ -9745,7 +9491,7 @@ export class TillApp extends LitElement {
           embedded
           .monitor=${monitor}
           .deviceHeader=${header}
-          .live=${this.#live}
+          .live=${this.#box.live}
           .api=${this.api}
           .runsPass=${!monitor && this.capabilities.includes("run-the-pass") && this.capabilities.includes("prepare-orders")}
           .deviceMode=${this.deviceMode}
@@ -9762,7 +9508,7 @@ export class TillApp extends LitElement {
     return html`<till-station-screen
       embedded
       .deviceHeader=${header}
-      .live=${this.#live}
+      .live=${this.#box.live}
       .api=${this.api}
       .deviceMode=${this.deviceMode}
       .initialDeviceStation=${this.initialDeviceStation}
@@ -9992,7 +9738,7 @@ export class TillApp extends LitElement {
       case "station":
         return html`<till-station-screen
           slot="drill"
-          .live=${this.#live}
+          .live=${this.#box.live}
           .api=${this.api}
           .backKey=${this.#kitchenBackKey("station.back")}
           .canMoveStation=${this.capabilities.includes("take-orders")}
@@ -10005,7 +9751,7 @@ export class TillApp extends LitElement {
       case "expo":
         return html`<till-pass-screen
           slot="drill"
-          .live=${this.#live}
+          .live=${this.#box.live}
           .api=${this.api}
           .backKey=${this.#kitchenBackKey("expo.back")}
           .runsPass=${this.capabilities.includes("run-the-pass")}
@@ -10050,7 +9796,7 @@ export class TillApp extends LitElement {
       this.clockPage ||
       this.attendancePage ||
       this.frontDoor !== undefined ||
-      this.#mainServerStrip() !== undefined ||
+      this.#box.mainServerStrip() !== undefined ||
       this.leave.asking
     )
       return nothing;
@@ -10136,7 +9882,7 @@ export class TillApp extends LitElement {
       this.deviceZoneSelection?.zones.filter(({ id }) => navigation?.counterZoneIds.includes(id)) ??
       [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
-    const mainServerStrip = this.#mainServerStrip();
+    const mainServerStrip = this.#box.mainServerStrip();
     const staleFloorShown =
       this.#floorRead.offlineAt !== undefined &&
       this.#activeTab() === "floor" &&
@@ -10160,7 +9906,7 @@ export class TillApp extends LitElement {
         .api=${this.api}
         .untilSignedOut=${this.#untilSignedOut}
         .clockingAvailable=${this.#clockingAvailable}
-        .live=${this.#live}
+        .live=${this.#box.live}
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}
         .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
@@ -10181,8 +9927,8 @@ export class TillApp extends LitElement {
         .showCloudEmergency=${this.cloudEmergency !== undefined}
         .cloudEmergencyBusy=${this.cloudEmergencyBusy}
         .cloudEmergencyRefused=${this.cloudEmergencyRefused}
-        @switch-to-spare=${() => void this.#onSwitchToSpare()}
-        @start-in-cloud=${() => void this.#onStartInCloud()}
+        @switch-to-spare=${() => void this.#box.onSwitchToSpare()}
+        @start-in-cloud=${() => void this.#box.onStartInCloud()}
         .loggedOutByOther=${this.#lockedForRefusedPerson}
         .clockNotice=${this.pinClockNotice}
         .changedOwnPinFor=${this.ownPinChangedFor}
@@ -10493,11 +10239,7 @@ export class TillApp extends LitElement {
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
-        ${
-          this.updateAvailable && this.#boxServesTill()
-            ? updateBanner(() => this.#onReloadPressed())
-            : nothing
-        }
+        ${this.#box.renderUpdate()}
         ${
           this.onboardingIntent
             ? html`<p class="mode-indicator" data-test="mode-indicator">
@@ -10591,8 +10333,8 @@ export class TillApp extends LitElement {
                 showCloud: this.cloudEmergency !== undefined,
                 cloudBusy: this.cloudEmergencyBusy,
                 cloudRefused: this.cloudEmergencyRefused,
-                switchToSpare: () => void this.#onSwitchToSpare(),
-                startInCloud: () => void this.#onStartInCloud(),
+                switchToSpare: () => void this.#box.onSwitchToSpare(),
+                startInCloud: () => void this.#box.onStartInCloud(),
                 retryLists: async () => {
                   if (staleFloorShown) return this.#onFloorRefresh({ zones: true });
                   await Promise.all([
@@ -10602,19 +10344,9 @@ export class TillApp extends LitElement {
                 },
               })
         }
-        ${
-          this.cloudEmergencyOpen && this.cloudEmergency !== undefined
-            ? html`<till-cloud-emergency-dialog
-                .entrance=${this.cloudEmergency}
-                @close-cloud-emergency=${() => this.#closeCloudEmergency()}
-                @open-cloud-emergency=${() => {
-                  if (this.cloudEmergency) this.navigate(this.cloudEmergency.address);
-                }}
-              ></till-cloud-emergency-dialog>`
-            : nothing
-        }
-        ${this.#manualDrawer.renderOverride()} ${leavingSheet(this.#renderCancelItem())}
-        ${this.#finishTable.render()} ${leavingSheet(this.#tillAdjustments.render())}
+        ${this.#box.renderCloud()} ${this.#manualDrawer.renderOverride()}
+        ${leavingSheet(this.#renderCancelItem())} ${this.#finishTable.render()}
+        ${leavingSheet(this.#tillAdjustments.render())}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#renderBillPaying()} ${this.#deferredClose.render()} ${this.#renderPresentedPaying()}
@@ -10775,7 +10507,7 @@ export class TillApp extends LitElement {
                           @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
                             if (!event.detail.open) return;
                             const chooser = event.composedPath()[0] as HTMLElement;
-                            this.#kitchenEntryCounts.open(chooser, this.api, this.#live);
+                            this.#kitchenEntryCounts.open(chooser, this.api, this.#box.live);
                             if (!chooser.matches("[data-test=more-menu]")) return;
                             this.#ownTime.refreshCheckTimes();
                             void this.shadowRoot
