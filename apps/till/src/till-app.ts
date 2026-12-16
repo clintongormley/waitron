@@ -9908,13 +9908,16 @@ export class TillApp extends LitElement {
         : undefined;
     const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
     const lockKey = `${this.#lockLanguagePicks}:${this.#operatorSession}`;
-    const modeBadge =
+    const label =
       this.onboardingIntent && this.onboardingIntent !== "live"
-        ? html`<wt-lozenge data-mode>${t(`mode.${this.onboardingIntent}`)}</wt-lozenge>`
-        : nothing;
+        ? t(`mode.${this.onboardingIntent}`)
+        : "";
+    const modeBadge = label
+      ? { label, content: html`<wt-lozenge data-mode>${label}</wt-lozenge>` }
+      : undefined;
     const lockScreen = () =>
       html`<till-lock-screen
-        .modeBadge=${modeBadge}
+        .modeBadge=${modeBadge?.content ?? nothing}
         .api=${this.api}
         .untilSignedOut=${this.#untilSignedOut}
         .clockingAvailable=${this.#clockingAvailable}

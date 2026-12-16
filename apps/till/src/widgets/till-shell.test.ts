@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { LitElement } from "lit";
+import { html, type LitElement } from "lit";
 import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -596,6 +596,10 @@ it.each(["en-GB", "es-ES"] as const)(
         clockAvailable: true,
         affordances: ["schedule"],
         checkTimesCount: 2,
+        modeBadge: {
+          label: t("mode.demo"),
+          content: html`<wt-lozenge data-mode>${t("mode.demo")}</wt-lozenge>`,
+        },
         clockState: {
           personId: "ana",
           businessDay: "2026-10-14",
@@ -616,7 +620,9 @@ it.each(["en-GB", "es-ES"] as const)(
       expect(time).toBeInstanceOf(HTMLButtonElement);
       await expect
         .element(page.elementLocator(time), { timeout: 1_000 })
-        .toHaveAccessibleName(`Ana, ${t("clock.working")}, ${t("hours.mine")} 2`);
+        .toHaveAccessibleName(
+          `Ana, ${t("mode.demo")}, ${t("clock.working")}, ${t("hours.mine")} 2`,
+        );
       const timeBadge = time.querySelector("wt-count-badge")!;
       expect([timeBadge.tone, timeBadge.count]).toEqual(["warning", 2]);
       await userEvent.click(time);

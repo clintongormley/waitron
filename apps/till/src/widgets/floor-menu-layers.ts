@@ -53,9 +53,19 @@ export const floorMenuLayerStyles = css`
     flex: 1;
     padding-inline: 0;
   }
-  [data-floor-layer-link="you"]:has(~ .floor-clock-actions) {
+  .floor-menu [data-floor-layer-link="you"] {
     border-block-end: 0;
+  }
+  .floor-menu [data-floor-layer-link="you"]:has(~ .floor-clock-actions) {
     margin-block-end: var(--wt-space-1);
+  }
+  .floor-menu section:not(:has(+ [data-sheet-heading], + [data-floor-waiting])),
+  .floor-menu [data-floor-layer-heading]:not(:has(+ till-signed-in-account)) {
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  .floor-menu [data-floor-layer-heading]:not(:has(+ till-signed-in-account)) {
+    padding-block-end: var(--wt-space-2);
+    margin-block-end: 0;
   }
   [data-floor-layer-copy] small {
     display: block;

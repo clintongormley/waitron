@@ -15,6 +15,10 @@ export const floorClockStyles = css`
     padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
   }
 
+  .floor-operator [data-mode] {
+    flex: none;
+  }
+
   .floor-operator-name {
     display: block;
     font-size: var(--wt-floor-name-font-size);
@@ -115,14 +119,14 @@ function elapsed(now: number, start: string): string {
 
 export function floorOperatorLine(
   name: string,
-  badge: TemplateResult | typeof nothing,
+  badge: { label: string; content: TemplateResult } | undefined,
   clock: string,
 ) {
   return {
-    name: clock ? `${name}, ${clock}` : name,
+    name: [name, badge?.label, clock].filter(Boolean).join(", "),
     content: html`<span class="floor-operator">
       <wt-initials .name=${name} .locale=${currentLocale()}></wt-initials>
-      <span class="floor-operator-name">${name}</span>${badge}
+      <span class="floor-operator-name">${name}</span>${badge?.content}
       ${clock ? html`<span class="visually-hidden">${clock}</span>` : nothing}
     </span>`,
   };

@@ -242,7 +242,7 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) canSwitchProfile = false;
   @property() floorProfileName = "";
   @property({ type: Boolean }) canCloseDrawer = false;
-  @property({ attribute: false }) modeBadge: TemplateResult | typeof nothing = nothing;
+  @property({ attribute: false }) modeBadge?: { label: string; content: TemplateResult };
   readonly floatReader = new WaiterFloatReader(this);
   @property({ attribute: false }) waiterFloat?: WaiterFloatMenuOptions;
   @property({ type: Boolean }) canChooseDevice = false;

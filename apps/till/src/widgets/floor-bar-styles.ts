@@ -369,6 +369,7 @@ export const floorBarStyles = css`
     --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
   }
   .floor-menu [data-floor-waiting] {
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     margin-block-end: var(--wt-space-3);
   }
   .floor-menu [data-floor-waiting] > :last-child {

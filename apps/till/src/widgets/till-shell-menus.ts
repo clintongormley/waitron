@@ -117,6 +117,7 @@ export function operatorName(shell: TillShell): TemplateResult {
 
 function operatorActions({ shell, emit }: ShellMenus): TemplateResult {
   const state = shell.clockState;
+  if (state === null && !shell.clockError) return html``;
   const clockAction = (action: TillClockAction) => emit("clock-action", { action });
   return html` ${
     shell.clockAvailable

@@ -1,4 +1,5 @@
 import { actionSheetPart, endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
@@ -200,6 +201,9 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     await expect.poll(() => back.query()?.matches(":focus")).toBe(true);
     expect(menu.querySelector("[data-open-transfers], .find-bill")).toBeNull();
     await expect.element(page.getByRole("button", { name: "Cash in or out" })).toBeVisible();
+    expect(
+      getComputedStyle(menu.querySelector("[data-floor-layer-heading]")!).borderBottomWidth,
+    ).toBe("1px");
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => bills.query()?.matches(":focus")).toBe(true);
     await bills.click();
@@ -304,6 +308,7 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     await expect.poll(() => incoming.query(), { timeout: 1_000 }).not.toBeNull();
     expect(incoming.element().querySelector("wt-count-badge")?.tone).toBe("warning");
     const waiting = more().querySelector("[data-floor-waiting]")!;
+    expect(getComputedStyle(waiting).borderTopWidth).toBe("1px");
     expect(getComputedStyle(waiting).marginBlockEnd).toBe("12px");
     expect(incoming.element().getBoundingClientRect().height).toBe(48);
     const bills = page.getByRole("button", { name: "Cash", exact: true });
@@ -452,6 +457,17 @@ it.each([
       expect(name.textContent).toBe("Ana");
       expect(getComputedStyle(name).fontSize).toBe("16px");
       expect(more().querySelector("[data-clock-state]")).toBeNull();
+      el.operatorName = "Francisco Javier Longfamily Anotherfamily";
+      el.modeBadge = {
+        label: t("mode.prepare"),
+        content: html`<wt-lozenge data-mode>${t("mode.prepare")}</wt-lozenge>`,
+      };
+      el.checkTimesCount = 1;
+      await el.updateComplete;
+      await more().querySelector("wt-lozenge")!.updateComplete;
+      const badge = more().querySelector("[data-mode]")!.shadowRoot!.querySelector("span")!;
+      expect(badge.scrollWidth).toBe(badge.clientWidth);
+      expect(getComputedStyle(name.closest("section")!).borderBottomWidth).toBe("1px");
       const clockActions = more().querySelector(".floor-clock-actions")!;
       expect(parseFloat(getComputedStyle(clockActions).paddingInlineStart)).toBeGreaterThan(0);
       const clockOut = page.getByRole("button", { name: action, exact: true });
@@ -1011,7 +1027,7 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
     el.clockState = null;
     await el.updateComplete;
     expect(you.querySelector("[data-clock-state]")).toBeNull();
-    expect(you.querySelector("[data-clock-retry]")).not.toBeNull();
+    expect(you.querySelector("[data-clock-retry]")).toBeNull();
 
     el.clockAvailable = false;
     el.clockState = onBreak;
@@ -1122,6 +1138,7 @@ it("shows which way Counter More can scroll when an open cash float arrives", as
   await page.viewport(1024, 640);
   try {
     const { el, menu, rows } = await mountShortCounterMore();
+    el.canCloseDrawer = true;
     let answer!: () => void;
     const pending = new Promise<void>((resolve) => {
       answer = resolve;
