@@ -1667,7 +1667,7 @@ describe("refusedPermission", () => {
   });
 });
 
-it.each(["device.join_mismatch", "join_request.not_found"])(
+it.each(["device.join_mismatch", "join_request.claimed", "join_request.not_found"])(
   "ends every language's %s sentence with a full stop",
   (code) => {
     for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])

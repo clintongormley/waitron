@@ -1469,11 +1469,11 @@ export const CODE_MESSAGES: Readonly<
       "Esta xanela xa non acepta solicitudes. É posible que as solicitudes pendentes caducasen.",
   },
   "join_request.claimed": {
-    en: "Another manager is pairing this device",
-    es: "Otro responsable está emparejando este dispositivo",
-    "ca-ES": "Un altre responsable està aparellant aquest dispositiu",
-    "ca-ES-valencia": "Un altre responsable està aparellant este dispositiu",
-    "gl-ES": "Outra persoa responsable está a emparellar este dispositivo",
+    en: "Another manager is pairing this device.",
+    es: "Otro responsable está emparejando este dispositivo.",
+    "ca-ES": "Un altre responsable està aparellant aquest dispositiu.",
+    "ca-ES-valencia": "Un altre responsable està aparellant este dispositiu.",
+    "gl-ES": "Outra persoa responsable está a emparellar este dispositivo.",
   },
   // Also the answer for an id that is gone or already approved, such as a repeated submit after success.
   "join_request.unclaimed": {
