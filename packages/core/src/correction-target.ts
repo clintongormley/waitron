@@ -135,9 +135,8 @@ export interface EarlierCorrections {
 /**
  * The corrections already recorded that change what the correction target `targetId`
  * (`correctionTargetFor`) owes, read through `correctivesOf`: for a replacement, the replaced
- * invoice's own (the replacement left out) and the replacement's. A line of the replaced
- * invoice's correction names that invoice's line, so it is read as naming the replacement's line
- * with the same line number.
+ * invoice's own (the replacement left out) and the replacement's. A correction's line naming a line
+ * of the replaced invoice is read as naming the replacement's line with the same line number.
  */
 export async function earlierCorrectionsOf(
   tx: Transaction,

@@ -184,8 +184,9 @@ export interface RecordCorrectionInput {
  * derived breakdown's `sale.total_mismatch` refusal comes before all three; a whole-invoice
  * credit's refusals come after the gate and `sale.correction_exceeds_total`, because they read
  * what is on the invoice, and before the number, a line value the converters refuse (overflow,
- * or not a decimal) included. A line naming, as the line it reverses, one that is not on the
- * invoice being corrected is refused with `sale.correction_line_not_on_invoice` after all of those
+ * or not a decimal) included. A line naming, as the line it reverses, one neither on the
+ * invoice being corrected nor added by an earlier correction is refused with
+ * `sale.correction_line_not_on_invoice` after all of those
  * and before the number (on a whole credit of an invoice already holding corrections, with
  * `sale.correction_not_whole` instead); then a whole-invoice credit of an invoice nothing corrects yet whose
  * lines do not reverse it line for line is refused with `sale.correction_line_not_reversed`, also
@@ -197,7 +198,7 @@ export interface RecordCorrectionInput {
  * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, and with it each that names one
- * names a different invoice line. A restatement whose earlier versions already take an invoice line past
+ * names a different line. A restatement whose earlier versions already take an invoice line past
  * its price is refused with `sale.correction_history_unusable` after all of those and before the
  * number; then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with

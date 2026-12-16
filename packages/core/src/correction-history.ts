@@ -126,7 +126,8 @@ export interface CorrectableLine {
   credited?: Decimal;
 }
 
-/** The invoice's lines with what is left to correct of each, refused as
+/** The invoice's lines, then those earlier corrections added, with what is left to correct of each,
+ * refused as
  * `previewCorrectionAmounts` refuses the invoice; with `backOut`, as a correction backing its
  * advances out reads them (`CorrectionSelection.backOut`). */
 export async function readCorrectableLines(

@@ -87,7 +87,7 @@ export interface ShownLine {
   rate: string;
   base: string;
   gross: string;
-  /** The receipt row it names, by name; null when it names none. */
+  /** The filed row it names, by name; null when it names none. */
   of: string | null;
   /** The dishes it is linked to, by name. */
   dishes: string[];
@@ -229,7 +229,7 @@ export function reopenBills(current: () => ReopenVenue) {
       under: string | null;
     }[],
   ): Promise<ShownLine[]> {
-    const receiptRows = new Map(
+    const filedRows = new Map(
       (await tx.select({ id: saleLines.id, name: saleLines.name }).from(saleLines)).map((row) => [
         row.id,
         row.name,
@@ -248,7 +248,7 @@ export function reopenBills(current: () => ReopenVenue) {
       rate: row.vatRate,
       base: row.lineTotal,
       gross: row.lineGross!,
-      of: row.correctsLineId == null ? null : receiptRows.get(row.correctsLineId)!,
+      of: row.correctsLineId == null ? null : filedRows.get(row.correctsLineId)!,
       dishes: row.dishLineIds.map((id) => dishes.get(id)!),
       under: row.under,
     }));
