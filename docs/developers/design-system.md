@@ -1027,9 +1027,11 @@ What each element sends, and what its code does not show at a glance:
   confirmation. **Add a device** and **Add an agent** share this row.
 - `renderPairNumbersLoading(view)`: pass the `view` of the numbers' `FirstListRead`, and keep the
   prompt above it. Add `pairNumberStyles` to the screen and put the number buttons in `.choices`:
-  it sizes them and the shapes alike, so the window keeps its size when the numbers arrive. Its
-  window is `wt-modal class="pairing-dialog" size="standard"`. While it is open, give the window
-  behind it `class="pairing-underlay"`, which hides it and its scrim.
+  it sizes them and the shapes alike, so the window keeps its size when the numbers arrive. A
+  two-digit button set `loading` keeps its size too: the spinner goes above the digits where the
+  button is too narrow for both. Its window is `wt-modal class="pairing-dialog" size="standard"`.
+  While it is open, give the window behind it `class="pairing-underlay"`, which hides it and its
+  scrim.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
   ask to leave unsaved changes. `wt-tab-change` — `{ value }`.
 - `wt-row-actions`: a click on an element marked `data-keep-open` inside the menu leaves it open.
