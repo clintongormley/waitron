@@ -500,6 +500,24 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   entry above. Drawn and decided.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md).
 
+- **A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16).** From Square's
+  bill, which reads "VICHY CATALAN × 2". (1) Every till screen writes a dish's amount after its name
+  on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
+  A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
+  the same line as the dish, not on the next line"); the reason is that "quantities like "0.355 kg"
+  can cause a wide left column otherwise". Receipts and the printed bill do the same ("on receipts we
+  keep the quantity inline after the name"); invoices keep their quantity column ("for invoices we
+  can keep the quantity column"), A4 pages and the full invoice's table on paper and on screen; the
+  kitchen cards keep the amount first in its own column ("yes": cooks read the count first). Kitchen
+  paper following the kitchen cards, and Dashboard screens following the till, are my reading, not
+  asked. Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
+  lane P rewrites it from the PR's `Design rule change:` line. (2) A sent dish's sheet names who sent
+  it in its grey line, "€19.50 · Sent 21:16 · David" (owner: "would also be useful"; the order list
+  stays as it is: "agreed"). The words exist: `sentByText` in `apps/till/src/widgets/sent-dish-sheet.ts`
+  writes "Sent {time} by {name}" in the older sent-dish sheets' caption. Drawn as frame 5 of
+  `~/waitron-campaign-shared/mockups/2026-12-16-guests/` (only that line; the guest chips there are
+  not part of this).
+
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
   menu sections that say what they hold, and no table-shortcut band. Drawn and approved; the plan is in the detail.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
@@ -709,6 +727,14 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this
   is designed. For now, orders remain at table/tab level and staff select items manually when
   splitting bills; seat assignment is not a prerequisite for the service workflow.
+  Looked at again 2026-12-16 from Square, which lets a dish be the table's or Guest 1, 2… only in
+  the dish's own sheet. The owner wants it for delivering to the right person, allergies by guest
+  number with an optional name ("holding "comensal 2" opens it and allows you to edit the name and
+  allergies"), and paying by guest; a strip of guests on the order screen was drawn
+  (`~/waitron-campaign-shared/mockups/2026-12-16-guests/`) and set aside as "too invasive": it
+  competes with the bill selector, and the menu cannot know the guests before the order has a place.
+  Square's way, in the dish's sheet only, is the starting point. Owner: "i wonder if we shouldn't get
+  the rest right before we embark on this change", so it waits for A2084 and the table-screen work.
 
 - **Later: staff-to-table assignments (owner, 2026-09-20).** Design assigning responsibility for
   tables to staff, including handover and how assignments appear on the floor dashboard. The current
