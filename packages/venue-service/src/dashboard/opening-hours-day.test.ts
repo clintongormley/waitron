@@ -1,3 +1,4 @@
+import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
@@ -258,4 +259,23 @@ it.each(["en", "es"])("summarises open hours and inherited zones in %s", (locale
       text,
     });
   }
+});
+
+it("recognises a special day saved in Galician across languages", () => {
+  const model = monthModel();
+  const day = model.days[0]!;
+  day.holidays = [
+    {
+      id: "holiday",
+      date: day.date,
+      name: "Official",
+      englishName: "Good Friday",
+      scope: "national",
+      sourceId: "source",
+    },
+  ];
+  day.specialDay = { id: "special", name: GALICIAN_HOLIDAY_NAMES.get("Good Friday")! };
+  expect(dayNameLines(day)).toEqual([{ name: "Good Friday", kind: "holiday" }]);
+  setLocale("gl-ES");
+  expect(openingHoursDay(day, model.seasons, DEPARTMENTS, "").name).toBe("");
 });

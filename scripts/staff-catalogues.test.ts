@@ -110,6 +110,10 @@ import {
   deviceInvoicesWords,
 } from "../packages/fiscal-verifactu/src/setup/device-invoices-words.js";
 import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashboard/strings.js";
+import {
+  BOOKINGS_STRINGS,
+  BOOKINGS_CODE_MESSAGES,
+} from "../packages/bookings/src/dashboard/strings.js";
 import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
@@ -1548,6 +1552,21 @@ const topics: {
     base: { ...dashboardSalesAndTax(dashboardGalician), ...dashboardPaymentCheckCodeText("gl-ES") },
   },
   {
+    name: "Galician Dashboard floor plan editor and zone refusals",
+    english: dashboardFloor(dashboardEnglish, "en"),
+    base: dashboardFloor(dashboardGalician, "gl-ES"),
+  },
+  {
+    name: "Galician Dashboard Calendar, floor plans and zones",
+    english: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS.en),
+    base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
+  },
+  {
+    name: "Galician Dashboard Bookings",
+    english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
+    base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
+  },
+  {
     name: "Galician Dashboard Stripe",
     english: STRIPE_STRINGS.en,
     base: STRIPE_STRINGS["gl-ES"],
@@ -2045,6 +2064,28 @@ const topics: {
     overrides: dashboardLanguageCodeText("ca-ES-valencia"),
   },
 ];
+
+function dashboardCalendarAndFloor(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(calendar|year|month|week|day|season|special|holidays|venue|floor_plans)\.|^(nav\.(calendar|departments_zones|floor_plans|prep_stations)|period\.title|opening\.show|hours\.(today|closed))$/.test(
+        key,
+      ),
+    ),
+  );
+}
+
+function dashboardFloor(strings: Strings, locale: "en" | "gl-ES"): Strings {
+  const refusals = Object.entries(dashboardCodes).filter(([key]) =>
+    /^(zone|department|service_zone|table|merge|floor_plan)\.|^tab\.already_open$/.test(key),
+  );
+  return {
+    ...Object.fromEntries(
+      Object.entries(strings).filter(([key]) => key.startsWith("floor_plan_editor.")),
+    ),
+    ...localizedCodeText(Object.fromEntries(refusals), locale),
+  };
+}
 
 function dashboardMenuStructure(strings: Strings): Strings {
   const sections =

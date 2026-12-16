@@ -1,3 +1,4 @@
+import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
@@ -2052,11 +2053,12 @@ it.each(["en", "es"])(
 );
 
 it.each([
+  ["en", GALICIAN_HOLIDAY_NAMES.get("Christmas Day")!, "Christmas Day"],
   ["en", "Official holiday"],
   ["es", "English holiday"],
   ["en", "English holiday"],
   ["es", "Official holiday"],
-])("offers the existing special day saved as %s / %s", async (locale, savedName) => {
+])("offers the saved day in %s for %s", async (locale, savedName, en = "English holiday") => {
   setLocale(locale!);
   const existing = storedDay({
     id: "existing",
@@ -2066,7 +2068,12 @@ it.each([
   const { painter, lists, writes } = await mount({
     specialDayId: null,
     date: "2026-12-25",
-    holidays: [{ ...holiday("2026-12-25", "Official holiday"), englishName: "English holiday" }],
+    holidays: [
+      {
+        ...holiday("2026-12-25", "Official holiday"),
+        englishName: en,
+      },
+    ],
     days: { existing },
   });
   await Promise.all(lists);

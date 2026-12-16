@@ -1,3 +1,4 @@
+import { GALICIAN_HOLIDAY_NAMES } from "./data/holiday-names-gl.js";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createHolidayCalendar, findAdministrativeArea } from "@waitron/country";
@@ -581,4 +582,15 @@ describe("one name per holiday in each place", () => {
       "2027 07 - Lunes de Pascua: 2027-03-01,2027-03-29",
     ]);
   });
+});
+
+it("has a Galician label for each shipped holiday and area", () => {
+  for (const { englishName } of [
+    ...SPAIN_HOLIDAY_YEARS.flatMap((year) => year.rows),
+    ...HOLIDAY_AREAS,
+  ]) {
+    expect(GALICIAN_HOLIDAY_NAMES.get(englishName!), englishName).toMatch(/\S/);
+  }
+  expect(GALICIAN_HOLIDAY_NAMES.get("Galician Literature Day")).toBe("Día das Letras Galegas");
+  expect(GALICIAN_HOLIDAY_NAMES.get("Lleida, outside Aran")).toBe("Lleida, fóra de Arán");
 });

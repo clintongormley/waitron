@@ -17,7 +17,7 @@ import { DEPARTMENTS, monthModel } from "../testing/opening-hours-month-fixture.
 import { emptyPageAtTop, resizeViewport } from "../testing/window-settled.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import type { StationShow } from "./station-show.js";
-import { t } from "./strings.js";
+import { t, VENUE_SERVICE_STRINGS } from "./strings.js";
 import { weekDates } from "./week-rows.js";
 import "./opening-hours-screen.js";
 
@@ -580,6 +580,19 @@ describe("from the Week to the Month, the Year and the day box", () => {
     const anchor = button.getBoundingClientRect();
     expect(Math.max(popup().top - anchor.bottom, anchor.top - popup().bottom)).toBeCloseTo(4, 0);
     expect(boxButtons(el)).toEqual(["Edit Winter's standard week", "Make a special day"]);
+  });
+
+  it("offers the Galician day actions for the selected season", async () => {
+    setLocale("gl-ES");
+    onTestFinished(() => setLocale("en"));
+    const { el } = await mount("/opening-hours/view/week/department/rest/week/2026-12-09");
+    await week(el)!.updateComplete;
+    await userEvent.click(dayName(el, "2026-12-09"));
+    await expect.poll(() => boxOpen(el)).toBe(true);
+    const words = VENUE_SERVICE_STRINGS["gl-ES"];
+    await expect
+      .poll(() => boxButtons(el))
+      .toEqual([words["day.edit_week"].replace("{season}", "Winter"), words["day.make_special"]]);
   });
 
   it("a painter opened from the Week's box closes back onto the Week", async () => {

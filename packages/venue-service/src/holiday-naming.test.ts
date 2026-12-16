@@ -1,5 +1,6 @@
+import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
 import { describe, expect, it } from "vitest";
-import { holidayDateName } from "./holiday-naming.js";
+import { holidayDateName, holidayDisplayName } from "./holiday-naming.js";
 import type { HolidayFact, LocalDate } from "./hours-types.js";
 
 // Invented facts: nothing here claims a real public holiday.
@@ -101,3 +102,11 @@ it.each(["", "   "])(
     expect(holidayDateName([{ ...NATIONAL, englishName }], TARGET, "", "en")).toBe(NATIONAL.name);
   },
 );
+
+it.each([
+  ["Galician Literature Day", GALICIAN_HOLIDAY_NAMES.get("Galician Literature Day")!],
+  ["Lleida, outside Aran", GALICIAN_HOLIDAY_NAMES.get("Lleida, outside Aran")!],
+  ["Unlisted holiday", "Unlisted holiday"],
+] as const)("shows the Galician Calendar label for %s", (englishName, expected) => {
+  expect(holidayDisplayName({ name: "Official", englishName }, "gl-ES")).toBe(expected);
+});
