@@ -83,9 +83,7 @@ export function dishQuantityText(
 }
 
 export function unservedDishText(dish: { dishName: string; quantity: string }): string {
-  return compareDecimal(decimal(dish.quantity), decimal("1")) === 0
-    ? dish.dishName
-    : formatQuantityName(quantityText(dish.quantity), dish.dishName);
+  return dishSummaryLabel(dish.dishName, dish.quantity);
 }
 
 export function reopenUnservedText(
@@ -179,7 +177,7 @@ export function storedExtraLabel(
   dishQuantity: string,
   label = formatQuantityName,
 ): string {
-  const unitName = extra.unitName ?? undefined;
+  const { unitName } = extra;
   const amount =
     unitName === undefined
       ? String(perDishOptionQuantity(extra.quantity, dishQuantity))

@@ -502,7 +502,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   columns and kitchen amounts first. Add the sender to the sent dish’s sheet. Leave the order list unchanged.
   [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16) · [Plan](superpowers/plans/2026-12-16-a2086-dish-amount.md)
 
-- **Show weight units in short dish lists.** Without a unit, half a kilo reads `Fish × 0.5`
+- **Show weight units in order previews.** Without a unit, half a kilo reads `Fish × 0.5`
   and one kilo reads `Fish`. The [order preview](../apps/server/src/order-preview.ts#L46) supplies units for
   extras only. Include the dish’s own unit and use it in the preview.
 
