@@ -301,22 +301,25 @@ it("refreshes displayed rows when their data changes elsewhere", async () => {
 
 describe("planned-actual-screen week stepper", () => {
   it("returns to the current week with Today", async () => {
-    const api = stubApi();
-    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
-      api,
-    });
-    await flush(el);
-    step(el, "next");
-    await flush(el);
-    step(el, "today");
-    await flush(el);
-    expect(api.getPlannedVsActual).toHaveBeenCalledTimes(3);
-    expect(api.getPlannedVsActual).toHaveBeenLastCalledWith(
-      ...vi.mocked(api.getPlannedVsActual).mock.calls[0]!,
-    );
+    vi.setSystemTime(new Date("2026-04-08T12:00:00Z"));
+    try {
+      const api = stubApi();
+      const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+        api,
+      });
+      await flush(el);
+      step(el, "next");
+      await flush(el);
+      step(el, "today");
+      await flush(el);
+      expect(api.getPlannedVsActual).toHaveBeenCalledTimes(3);
+      expect(api.getPlannedVsActual).toHaveBeenLastCalledWith("2026-04-06", "2026-04-13");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("keeps the week stepper at its own width on a wide screen", async () => {
+  it("keeps the labelled week stepper at its own width on a wide screen", async () => {
     const [width, height] = [window.innerWidth, window.innerHeight];
     await page.viewport(1280, 800);
     try {
@@ -325,6 +328,8 @@ describe("planned-actual-screen week stepper", () => {
       });
       await flush(el);
       const week = el.shadowRoot!.querySelector("[data-test=week-picker]")!;
+      expect(week.getAttribute("role")).toBe("group");
+      expect(week.getAttribute("aria-label")).toBe(t("hours.window"));
       expect(week.getBoundingClientRect().width).toBeLessThan(el.getBoundingClientRect().width / 2);
     } finally {
       await page.viewport(width, height);

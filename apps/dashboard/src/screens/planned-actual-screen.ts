@@ -143,7 +143,7 @@ export class PlannedActualScreen extends LitElement {
   #renderBody(): TemplateResult {
     const week = { start: this.weekMonday, end: weekEnd(this.weekMonday) };
     return html`
-      <div class="pickers" data-test="week-picker">
+      <div class="pickers" data-test="week-picker" role="group" aria-label=${t("hours.window")}>
         ${periodStepper({
           title: html`<span aria-live="polite">${periodLabel(week)}</span>`,
           candidates: periodLabelCandidates(),
