@@ -44,8 +44,8 @@ export const galicianSetMenus = {
     "Non se puido engadir {name} ao menú pechado porque se vende ao peso ou por medida.",
   "menus.set_menu_cannot_add_measured_unnamed":
     "Non se puido engadir un prato ao menú pechado porque se vende ao peso ou por medida.",
-  "menus.set_menu_choose_course": "Escolle unha quenda de pratos",
-  "menus.set_menu_or_course": "Ou unha quenda de pratos",
+  "menus.set_menu_choose_course": "Escolle unha quenda",
+  "menus.set_menu_or_course": "Ou outra quenda",
   "menus.set_menu_remove_course": "Retira {name}",
   "menus.set_menu_remove_line_named": "Retira {line}",
   "menus.set_menu_remove_line": "Retira a liña",
