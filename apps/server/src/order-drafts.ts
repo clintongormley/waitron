@@ -37,6 +37,7 @@ import type { OriginConfig, TradingContext } from "./trading-context.js";
 import {
   checkAndBumpParty,
   partyZone,
+  partyRevision,
   partyRevisionOfOrder,
   requireBillOfParty,
   requireOpenParty,
@@ -45,7 +46,13 @@ import {
 } from "./parties.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
-import { splitTarget, absorbLines } from "./draft-split-target.js";
+import {
+  splitTarget,
+  absorbLines,
+  type SplitDraftInput,
+  type SplitDraftResult,
+  type CompleteSplit,
+} from "./draft-split-target.js";
 import { screenNote } from "./screen-note.js";
 import { readOrderRevision } from "./working-order-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
@@ -142,25 +149,16 @@ export interface BillDraftSnapshot {
   edit: BillEditState;
 }
 
-export interface SplitDraftResult {
-  billId: string;
-  revision: number;
-  source: BillDraftSnapshot;
-  destination: BillDraftSnapshot;
-}
+export type { SplitDraftResult };
 
 export async function splitDraft(
   tx: Transaction,
   cfg: OriginConfig,
   partyId: string,
   draftId: string,
-  input: PartyCommandArgs & {
-    expectedEdit: BillEditExpected;
-    destinationEdit?: BillEditExpected;
-    lineIds: unknown;
-  },
+  input: SplitDraftInput,
   attendance?: AttendanceRecorder,
-  complete?: (billId: string) => Promise<TillSaleResult | null>,
+  complete?: CompleteSplit,
 ): Promise<SplitDraftResult> {
   const id = uuid(draftId, "draftId");
   const expectedEdit = parseBillEditExpected(input.expectedEdit);
@@ -175,7 +173,15 @@ export async function splitDraft(
     { kind: "party", partyId },
     submissionId,
     "draft.split",
-    { partyId, draftId: id, operatorId: input.operatorId, expectedEdit, destinationEdit, lineIds },
+    {
+      partyId,
+      draftId: id,
+      operatorId: input.operatorId,
+      expectedEdit,
+      destinationEdit,
+      lineIds,
+      table: input.table,
+    },
     async () => {
       const draft = await draftOnParty(tx, id, partyId);
       const billId = uuid(draft.billId, "billId");
@@ -241,17 +247,17 @@ export async function splitDraft(
           },
         );
       await captureDraft(tx, attendance, input.operatorId, id, draft.revision + 1, "save", at);
-      const invoice = await complete?.(billId);
+      const { invoice, destinationPartyId = partyId } = (await complete?.(billId, newBillId)) ?? {};
       return {
         billId: newBillId,
-        revision,
+        revision: input.table ? await partyRevision(tx, partyId) : revision,
         source: {
           ...(invoice == null ? {} : { invoice }),
           draft: empty ? null : await readOpenDraft(tx, partyId, id),
           edit: await readBillEditState(tx, billId),
         },
         destination: {
-          draft: await readOpenDraft(tx, partyId, newDraftId),
+          draft: await readOpenDraft(tx, destinationPartyId, newDraftId),
           edit: await readBillEditState(tx, newBillId),
         },
       };

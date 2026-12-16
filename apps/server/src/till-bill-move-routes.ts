@@ -11,7 +11,6 @@ import { closeEmptyBill } from "./bill-close.js";
 import {
   parseBillEditExpecteds,
   parseBillEditExpected,
-  readBillEditState,
   requireBillEditors,
 } from "./bill-editing.js";
 import { billNameZoneSubject, setBillName } from "./bill-identities.js";
@@ -21,10 +20,11 @@ import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { sendingCfg } from "./made-here.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
-import { partyRevision, requireBillOfParty } from "./parties.js";
+import { requireBillOfParty } from "./parties.js";
 import {
   previewBillMoveAllergy,
   moveBill,
+  moveSplitBill,
   type MoveTarget,
   type OtherPartyRead,
 } from "./move-bill.js";
@@ -392,26 +392,19 @@ async function moveDishesToTable(
     },
     { tellKitchen: false },
   );
-  const movedEdit = await readBillEditState(tx, billId);
-  const expectedEdits = [
-    ...split.expectedEdits.filter((edit) => edit.billId !== fromBillId),
-    movedEdit,
-  ].sort((a, b) => (a.billId < b.billId ? -1 : 1));
-  await moveBill(
+  await moveSplitBill(
     tx,
     cfg,
     billId,
-    { tableId },
+    tableId,
+    partyId,
     {
       ...destination,
       operatorId: split.operatorId,
-      partyId,
-      expectedPartyRevision: await partyRevision(tx, partyId),
-      expectedEdits,
+      expectedEdits: split.expectedEdits.filter((edit) => edit.billId !== fromBillId),
     },
     attendance,
-    { kitchenBefore: before },
+    before,
   );
-  await refuseTakenOff(tx, [tableId]);
   return { billId };
 }

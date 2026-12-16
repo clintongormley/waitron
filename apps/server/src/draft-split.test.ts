@@ -21,19 +21,21 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
-import type { BillDraftSnapshot } from "./order-drafts.js";
+import { offerMenuThroughZone } from "@waitron/venue-service/testing/zone-menus.js";
+import { partyRevision } from "./parties.js";
+import type { SplitDraftResult, BillDraftSnapshot } from "./order-drafts.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { createTable } from "./testing/live-table.js";
 import { placeGrouped } from "./testing/adjustment-venue.js";
 import { observedGroupSubmitBody } from "./testing/group-submit-fixture.js";
 import { splitDraft, takeOverDraft } from "./order-drafts.js";
-import { writePartyAllergy } from "@waitron/venue-service";
-import { createExtraList, writeProductModifiers } from "@waitron/menu";
+import { createDepartment, createServiceZone, writePartyAllergy } from "@waitron/venue-service";
+import { createExtraList, createMenu, writeProductModifiers } from "@waitron/menu";
 import type { ExtraSelection } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { saveDraft } from "./order-drafts.js";
-import { republishMenus } from "./testing/publish-menu.js";
+import { publishWorkingMenu, republishMenus } from "./testing/publish-menu.js";
 
 let venue: BillVenue;
 useVenueDb({
@@ -109,7 +111,7 @@ async function setup(held: boolean | "now" = false) {
     lineIds: [snapshot.draft!.lines[1]!.id],
   };
   const path = `/api/parties/${partyId}/drafts/${snapshot.draft!.id}/split`;
-  return { partyId, billId, snapshot, body, path };
+  return { partyId, billId, snapshot, body, path, tableId: table.id };
 }
 
 async function withSentFood(
@@ -196,6 +198,195 @@ async function frozen() {
   };
 }
 
+function resave(partyId: string, { edit, draft }: BillDraftSnapshot) {
+  return inTx(venue, (tx) =>
+    saveDraft(tx, partyId, venue.operatorId, {
+      billId: edit.billId,
+      draftId: edit.draftId,
+      revision: edit.draftRevision!,
+      expectedEdit: edit,
+      lines: draft!.lines,
+    }),
+  );
+}
+
+describe("moving unsent dishes to another table", () => {
+  it.each(["split to table", "split then move bill"])(
+    "%s keeps held dishes in order when their course stays behind",
+    async (route) => {
+      const direct = route === "split to table";
+      const p = await setup();
+      const { source, snapshot } = await withSentFood(p, false, [], "grouped");
+      const saved = await inTx(venue, (tx) =>
+        saveDraft(tx, p.partyId, venue.operatorId, {
+          billId: p.billId,
+          draftId: snapshot.draft!.id,
+          revision: snapshot.draft!.revision,
+          expectedEdit: snapshot.edit,
+          lines: snapshot.draft!.lines.map((line, i) =>
+            i === 0
+              ? { ...line, slot: 0, joinGroupId: source.groupId! }
+              : { ...line, slot: 1, afterGroupId: source.groupId! },
+          ),
+        }),
+      );
+      const table = await inTx(venue, (tx) =>
+        createTable(tx, { label: randomUUID(), zoneId: venue.zoneId }),
+      );
+      const split = await send(venue.app, venue.cookie, "POST", p.path, {
+        ...p.body,
+        lineIds: saved.draft!.lines.map((l) => l.id),
+        ...(direct ? { toTableId: table.id, otherPartyId: null, expectedEdits: [] } : {}),
+        expectedPartyRevision: snapshot.revision,
+        expectedEdit: saved.edit,
+      });
+      expect(split.status, JSON.stringify(split.json)).toBe(200);
+      const { destination, revision } = split.json as unknown as SplitDraftResult;
+      if (!direct) {
+        const moved = await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/bills/${destination.edit.billId}/move`,
+          {
+            to: { tableId: table.id },
+            partyId: p.partyId,
+            expectedPartyRevision: revision,
+            otherPartyId: null,
+            expectedEdits: [destination.edit],
+          },
+        );
+        expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+      }
+      const cleared = { joinGroupId: null, beforeGroupId: null, afterGroupId: null };
+      const rows = await venue.db
+        .select()
+        .from(orderDraftLines)
+        .where(eq(orderDraftLines.draftId, destination.draft!.id))
+        .orderBy(orderDraftLines.slot);
+      expect(rows).toMatchObject([
+        { note: "Dish 1", slot: 1, ...cleared },
+        { note: "Dish 2", slot: 2, ...cleared },
+      ]);
+    },
+  );
+
+  it("requires a table's occupancy and refuses a simultaneous bill target", async () => {
+    const p = await setup();
+    const body = { ...p.body, toTableId: randomUUID(), expectedEdits: [] };
+    for (const [field, values] of [
+      ["otherPartyId", body],
+      ["toTableId", { ...body, otherPartyId: null, destinationEdit: p.snapshot.edit }],
+    ] as const) {
+      expect(await send(venue.app, venue.cookie, "POST", p.path, values)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field } },
+      });
+    }
+  });
+
+  it("moves only the selection to an occupied table once and binds the retry to that table", async () => {
+    const p = await setup("now");
+    const other = await setup();
+    const body = {
+      ...p.body,
+      toTableId: other.tableId,
+      otherPartyId: other.partyId,
+      expectedOtherPartyRevision: other.body.expectedPartyRevision,
+      expectedEdits: [other.snapshot.edit],
+    };
+    const post = (values = body) => send(venue.app, venue.cookie, "POST", p.path, values);
+    const result = await post();
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(result.json).toMatchObject({
+      source: { draft: { lines: [p.snapshot.draft!.lines[0]] } },
+      destination: {
+        draft: {
+          partyId: other.partyId,
+          ownerId: venue.operatorId,
+          lines: [p.snapshot.draft!.lines[1]],
+        },
+      },
+    });
+    const after = await frozen();
+    expect(await post()).toEqual(result);
+    expect(await frozen()).toEqual(after);
+    expect((await post({ ...body, toTableId: p.tableId })).json.code).toBe("submission.id_reused");
+  });
+
+  it.each([true, false])(
+    "checks the new table’s menu on save and Send (offered %s)",
+    async (offered) => {
+      const p = await setup();
+      const table = await inTx(venue, async (tx) => {
+        if (offered) return createTable(tx, { label: randomUUID(), zoneId: venue.zoneId });
+        const { id: departmentId } = await createDepartment(tx, {
+          name: "Garden",
+          orderStart: "table",
+        });
+        const { id: zoneId } = await createServiceZone(tx, { name: "Terrace", departmentId });
+        const menu = await createMenu(tx, { name: "Garden menu" });
+        await offerMenuThroughZone(tx, zoneId, menu.id);
+        await publishWorkingMenu(tx, menu.id);
+        return createTable(tx, { label: randomUUID(), zoneId });
+      });
+      const moved = await send(venue.app, venue.cookie, "POST", p.path, {
+        ...p.body,
+        toTableId: table.id,
+        otherPartyId: null,
+        expectedEdits: [],
+      });
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+      const { destination, billId, revision } = moved.json as unknown as SplitDraftResult;
+      expect(revision).toBe(await inTx(venue, (tx) => partyRevision(tx, p.partyId)));
+      const { partyId, lines, id } = destination.draft!;
+      expect(partyId).not.toBe(p.partyId);
+      expect(lines).toMatchObject([{ id: p.body.lineIds[0], unavailable: !offered }]);
+      expect(
+        await venue.db
+          .select()
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, billId)),
+      ).toEqual([]);
+      const saved = await resave(partyId, destination);
+      const result = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/parties/${partyId}/drafts/${id}/submit`,
+        {
+          dining: "eat_in",
+          submissionId: randomUUID(),
+          draftRevision: saved.draft!.revision,
+          expectedEdit: saved.edit,
+          expectedPartyRevision: await inTx(venue, (tx) => partyRevision(tx, partyId)),
+          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+          groups: [{ lineIds: p.body.lineIds, release: "hold" }],
+        },
+      );
+      if (offered) expect(result.status, JSON.stringify(result.json)).toBe(200);
+      else
+        expect(result.json.code, JSON.stringify(result.json)).toBe(
+          "service_zone.offer_not_allowed",
+        );
+    },
+  );
+
+  it("undoes the split if Move this bill refuses the source table", async () => {
+    const p = await setup();
+    const before = await frozen();
+    const result = await send(venue.app, venue.cookie, "POST", p.path, {
+      ...p.body,
+      toTableId: p.tableId,
+      otherPartyId: p.partyId,
+      expectedOtherPartyRevision: p.body.expectedPartyRevision,
+      expectedEdits: [],
+    });
+    expect(result.json.code).toBe("table.already_in_party");
+    expect(await frozen()).toEqual(before);
+  });
+});
+
 describe("moving unsent dishes to an existing bill", () => {
   async function target(p: Awaited<ReturnType<typeof setup>>, owner?: string) {
     return inTx(venue, async (tx) => {
@@ -215,18 +406,6 @@ describe("moving unsent dishes to an existing bill", () => {
         lines: p.snapshot.draft!.lines.map((line) => ({ ...line, id: undefined })),
       });
     });
-  }
-
-  function resave(partyId: string, { edit, draft }: BillDraftSnapshot) {
-    return inTx(venue, (tx) =>
-      saveDraft(tx, partyId, venue.operatorId, {
-        billId: edit.billId,
-        draftId: edit.draftId,
-        revision: edit.draftRevision!,
-        expectedEdit: edit,
-        lines: draft!.lines,
-      }),
-    );
   }
 
   it("appends only the chosen group once and keeps its timing and allergy tick on the next save", async () => {
@@ -573,7 +752,7 @@ describe("splitting a saved outbox to a new bill", () => {
     expect(await frozen()).toEqual(before);
   });
 
-  it("uses the existing issuance path when the remaining sent food is fully paid after the split", async () => {
+  it.each([false, true])("issues once for a paid source (away %s)", async (anotherTable) => {
     const p = await setup();
     // Grouped, as an order stored before portions.
     const { snapshot } = await withSentFood(p, true, [], "grouped");
@@ -594,6 +773,17 @@ describe("splitting a saved outbox to a new bill", () => {
     const before = await venue.db.select().from(sales);
     const body = {
       ...p.body,
+      ...(anotherTable
+        ? {
+            toTableId: (
+              await inTx(venue, (tx) =>
+                createTable(tx, { label: randomUUID(), zoneId: venue.zoneId }),
+              )
+            ).id,
+            otherPartyId: null,
+            expectedEdits: [],
+          }
+        : {}),
       expectedPartyRevision: snapshot.revision,
       expectedEdit: snapshot.edit,
       lineIds: snapshot.draft!.lines.map((line) => line.id),

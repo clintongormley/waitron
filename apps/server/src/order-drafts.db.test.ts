@@ -4689,9 +4689,48 @@ describe("fresh drafts alongside existing bill families", () => {
     return { from, billId, draft, groupId, allergy, ...existing };
   }
 
+  it("keeps a copied course's slot separate from a join left behind", async () => {
+    const v = await setupVenue();
+    const { from, billId, draft, groupId } = await movingFamily(v, "held", true);
+    const sent = await inTx(async (tx) =>
+      submitGroups(tx, v.cfg, from.partyId, {
+        billId: from.tabId,
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevision(from.partyId),
+        operatorId: ALEX,
+        groups: [{ lines: [{ menuItemId: v.offer("beer"), quantity: "1" }], release: "hold" }],
+      }),
+    );
+    await save(v, from.partyId, ALEX, draft.id, draft.revision, [
+      { ...item(v, "beer"), id: draft.lines[0]!.id, joinGroupId: sent.groups[0]!.id },
+      { ...item(v, "fish"), id: draft.lines[1]!.id, slot: 1, afterGroupId: groupId },
+    ]);
+    const result = await inTx(async (tx) => {
+      const table = await createTable(tx, { label: "Destination", zoneId: v.zoneId });
+      return moveBill(
+        tx,
+        v.cfg,
+        billId,
+        { tableId: table.id },
+        {
+          operatorId: SAM,
+          partyId: from.partyId,
+          expectedPartyRevision: await partyRevision(from.partyId),
+          otherPartyId: null,
+        },
+      );
+    });
+    const [read] = await draftsOf(result.partyId!);
+    expect(read!.lines[0]!.slot).toBeGreaterThan(read!.lines[1]!.slot);
+    expect(read!.lines[1]!.afterGroupId).toBeTruthy();
+    expect(
+      (await save(v, result.partyId!, ALEX, draft.id, read!.revision, read!.lines)).lines,
+    ).toEqual(read!.lines);
+  });
+
   for (const destination of ["free table", "occupied table", "split table"] as const) {
     it.each(["held", "fired"] as const)(
-      `a bill moving to a ${destination} retains fresh anchors to a %s group left behind`,
+      `a bill moving to a ${destination} keeps drafts held when a %s group stays behind`,
       async (state) => {
         const v = await setupVenue();
         const moving = await movingFamily(v, state);
@@ -4748,7 +4787,15 @@ describe("fresh drafts alongside existing bill families", () => {
           state: "open",
           revision: draft.revision + 1,
         });
-        expect(await storedLines(draft.id)).toEqual(freshBefore);
+        const split = destination === "split table";
+        expect(await storedLines(draft.id)).toEqual(
+          split
+            ? freshBefore
+            : [
+                { ...freshBefore[0], slot: 1, joinGroupId: null },
+                { ...freshBefore[1], afterGroupId: null },
+              ],
+        );
         expect(await ticketItemsWithBill(db)).toEqual(itemsBefore);
         const arrivingGroups = await db
           .select()
@@ -4765,8 +4812,8 @@ describe("fresh drafts alongside existing bill families", () => {
         const reads = await draftsOf(partyId);
         expect(reads).toHaveLength(own === null ? 1 : 2);
         expect(reads.find((row) => row.id === draft.id)!.lines).toMatchObject([
-          { id: draft.lines[0]!.id, slot: 0, joinGroupId: groupId },
-          { id: draft.lines[1]!.id, slot: 2, afterGroupId: groupId },
+          { id: draft.lines[0]!.id, slot: split ? 0 : 1, joinGroupId: split ? groupId : null },
+          { id: draft.lines[1]!.id, slot: 2, afterGroupId: split ? groupId : null },
         ]);
         expect(await draftsOf(from.partyId)).toEqual([]);
         if (own !== null) expect(reads.find((row) => row.id === own.id)!.lines).toEqual(own.lines);
@@ -5028,7 +5075,10 @@ describe("fresh drafts alongside existing bill families", () => {
       partyId: target.partyId,
       billId: target.tabId,
     });
-    expect(await storedLines(moving.draft.id)).toEqual(freshBefore);
+    expect(await storedLines(moving.draft.id)).toEqual([
+      { ...freshBefore[0], slot: 1, joinGroupId: null },
+      { ...freshBefore[1], afterGroupId: null },
+    ]);
     const reads = await draftsOf(target.partyId);
     expect(reads).toHaveLength(2);
     expect(reads.find((row) => row.id === own.id)!.lines).toEqual(own.lines);

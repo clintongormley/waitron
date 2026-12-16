@@ -1231,6 +1231,21 @@ const ROUTES: readonly Row[] = [
     deliTableZone,
   ]),
   [
+    "POST /api/parties/:id/drafts/:did/split (table)",
+    "POST",
+    (x) => `/api/parties/${x.restParty}/drafts/${id}/split`,
+    (x) => ({
+      expectedEdit: { billId: x.restTab, editorVersion: 0, draftId: id, draftRevision: 0 },
+      submissionId: randomUUID(),
+      expectedPartyRevision: 0,
+      lineIds: [id],
+      toTableId: x.deliTable,
+      otherPartyId: null,
+      expectedEdits: [],
+    }),
+    deliTableZone,
+  ],
+  [
     "POST /api/parties/:id/drafts/:did/discard",
     "POST",
     (x) => `/api/parties/${x.deliParty}/drafts/${id}/discard`,
