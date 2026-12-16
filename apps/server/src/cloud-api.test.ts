@@ -10,7 +10,8 @@ import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { eq, sql } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -30,7 +31,7 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 import type { ReplacementView } from "./cloud-replacement.js";
 import { cloudFixture } from "../test/cloud-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60000,
@@ -1887,6 +1888,83 @@ it("returns only emergency display facts and rechecks permission and primary aft
       error: { code: "authorization.not_permitted", params: { permission: "system.manage" } },
     });
     expect((await app.request("/management-api/cloud/emergency")).status).toBe(401);
+  } finally {
+    await f.close();
+  }
+});
+
+it("requires menu management at local go-live confirmation and records the person who confirms", async () => {
+  const f = await cloudFixture(undefined, "production");
+  try {
+    const manager = await person("manager");
+    const nodeId = randomUUID();
+    const source = {
+      nodeId,
+      origin: "https://cloud.example.test",
+      venueId: f.venueId,
+      installationId: randomUUID(),
+      remoteAccess: false,
+      cloudBackups: false,
+      menus: [{ id: randomUUID(), address: null, published: true, online: false }],
+    };
+    await seedVenueSettings(suite.db, { preparation: source });
+    const client = createCloudConnection(f.options);
+    const begun = await client.start();
+    f.approve();
+    await client.check();
+    await f.options.forgetVenueId();
+    const file = join(f.stateDir, "cloud/connection.json");
+    const tunnelPublicKey = randomBytes(32).toString("base64");
+    await writeFile(join(f.stateDir, "public-key"), tunnelPublicKey);
+    await writeFile(
+      file,
+      JSON.stringify({
+        ...JSON.parse(await readFile(file, "utf8")),
+        goLive: { sourceInstallationId: source.installationId, nodeId, tunnelPublicKey },
+      }),
+    );
+    const finish = vi.fn(f.options.recordVenueId);
+    const connection = createCloudConnection({
+      ...f.options,
+      tunnelDir: f.stateDir,
+      preparation: { nodeId, read: async () => ({ ...source, origin: f.options.origin }), finish },
+    });
+    const app = new Hono();
+    mountCloudApi(
+      app,
+      { db: suite.db, connection, managementOrigin: "https://venue.test", isPrimary: () => true },
+      () => {},
+    );
+    const confirm = () =>
+      app.request("/management-api/cloud/complete", {
+        method: "POST",
+        headers: {
+          cookie: manager.cookie,
+          origin: "https://venue.test",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          requestId: begun.requestId,
+          organisationId: f.organisationId,
+          legalBusinessId: f.legalBusinessId,
+        }),
+      });
+    const setRights = (rights: string[]) =>
+      withTransaction(suite.db, async (tx) => {
+        tx.run(
+          sql`update roles set permissions = ${JSON.stringify(rights)} where built_in_key = 'manager'`,
+        );
+      });
+    await setRights(["system.manage"]);
+    const refused = await confirm();
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "authorization.not_permitted", params: { permission: "menu.manage" } },
+    });
+    expect(f.requests.map((r) => r[2])).not.toContain("complete");
+    await setRights(["system.manage", "menu.manage"]);
+    expect((await confirm()).status).toBe(200);
+    expect(finish).toHaveBeenCalledExactlyOnceWith(f.venueId, manager.id);
   } finally {
     await f.close();
   }

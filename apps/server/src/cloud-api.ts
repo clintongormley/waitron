@@ -1,7 +1,7 @@
 import { isRemoteStaffRequest, managementOriginFor } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { withTransaction, type Database } from "@waitron/db";
+import { readVenueSettings, withTransaction, type Database } from "@waitron/db";
 import {
   authorizeManager,
   requireFreshManagementSignIn,
@@ -411,11 +411,26 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
                   )
                 : action === "check"
                   ? await client.check()
-                  : await client.complete(data as unknown as CloudChoice, async () => {
-                      await authorize(c, true);
-                      primary();
-                      await requireConfirmation(c);
-                    });
+                  : await client.complete(
+                      data as unknown as CloudChoice,
+                      async () => {
+                        await authorize(c, true);
+                        primary();
+                        await requireConfirmation(c);
+                      },
+                      () =>
+                        withTransaction(deps.db, async (tx) => {
+                          const source = (await readVenueSettings(tx)).doc.preparation;
+                          if (!source) throw new AppError("cloud.binding_conflict", {});
+                          const { authorizedBy } = await authorizeManager(tx, {
+                            managementSessionId: requireManagementSession(c),
+                            permission: source.menus.some((m) => m.published)
+                              ? "menu.manage"
+                              : "system.manage",
+                          });
+                          return authorizedBy;
+                        }),
+                    );
         await authorize(c, true);
         return c.json({
           ...result,

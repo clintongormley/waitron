@@ -12,7 +12,7 @@ import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
-import { pairingPayload, pairingVenueName } from "@waitron/contract";
+import { newPairing, pairingBytes } from "./cloud-pairing.js";
 import {
   reserveCloudCapture,
   publishCloudCapture,
@@ -32,13 +32,7 @@ import {
   validEmergencyAddress,
   type EmergencyDisplay,
 } from "./cloud-emergency.js";
-import {
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  randomInt,
-  randomUUID,
-} from "node:crypto";
+import { createPrivateKey, createPublicKey, randomInt, randomUUID } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { removeFileDurable } from "./fs-atomic.js";
 import { join, resolve } from "node:path";
@@ -278,7 +272,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       if (state.venueId === "" && venueId !== null) state.venueId = venueId;
       if (state.lifecycle !== undefined)
         state.lifecycle = readCloudInstallation(state.lifecycle, state);
-      if (!publicDemoSetup && venueId === null && state.venueId !== "") {
+      if (!publicDemoSetup && !state.goLive && venueId === null && state.venueId !== "") {
         heldEmergencyHints = undefined;
         return undefined;
       }
@@ -304,7 +298,12 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     if (venueId) {
       const heldId = await options.readVenueId();
       if (heldId !== null && heldId !== venueId) throw new AppError("cloud.binding_conflict", {});
-      if (heldId === null) await options.recordVenueId(venueId);
+      if (state.goLive) {
+        if (!options.preparation || !uuid(state.goLive.confirmedBy))
+          throw new AppError("cloud.binding_conflict", {});
+        if (heldId === null) await options.preparation.finish(venueId, state.goLive.confirmedBy);
+        delete state.goLive;
+      } else if (heldId === null) await options.recordVenueId(venueId);
       state.venueId = venueId;
     }
     cleanHints(state);
@@ -363,29 +362,21 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     action: "start" | "status" | "complete",
     choice?: CloudChoice,
   ): Promise<CloudPairingView> {
-    // Read before stamping issuedAt: a slow read must not age the proof past Cloud's 60-second window.
-    const venueName = action === "start" ? pairingVenueName(await options.readVenueName()) : "";
-    const bytes = pairingPayload({
-      origin: state.origin,
+    const bytes = await pairingBytes(options, state, action, choice);
+    return requestPairing(
       action,
-      requestId: state.requestId,
-      publicKey: state.publicKey,
-      venueId: state.view?.venueId ?? state.venueId,
-      environment: state.environment,
-      code: action === "start" ? state.code : "",
-      organisationId: choice?.organisationId ?? "",
-      legalBusinessId: choice?.legalBusinessId ?? "",
-      issuedAt: Date.now(),
-      venueName,
-    });
-    return requestPairing(action, bytes, state.privateKey, (value) => readView(value, state));
+      bytes,
+      state.privateKey,
+      (value) => readView(value, state),
+      state.goLive !== undefined,
+    );
   }
   async function requestPairing<T>(
     action: string,
     bytes: Buffer,
     privateKey: string,
     readReply: (value: unknown) => T,
-    signIn = false,
+    reportBindingConflict = false,
   ): Promise<T> {
     const signature = signCloudPayload(bytes, privateKey);
     try {
@@ -403,7 +394,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           if (value.error === "pairing_unavailable")
             throw new AppError("cloud.request_unavailable", {});
           if (
-            signIn &&
+            reportBindingConflict &&
             (value.error === "business_match_ambiguous" || value.error === "binding_conflict")
           )
             throw new AppError("cloud.binding_conflict", {});
@@ -911,30 +902,19 @@ export function createCloudConnection(options: CloudConnectionOptions) {
             if (!(error instanceof AppError) || error.code !== "cloud.request_unavailable")
               throw error;
           }
-          state = {
-            ...state,
-            venueId: (await options.readVenueId()) ?? "",
-            requestId: randomUUID(),
-            code: randomInt(0, 100000000).toString().padStart(8, "0"),
-          };
+          state = state.goLive
+            ? await newPairing(options, false)
+            : {
+                ...state,
+                venueId: (await options.readVenueId()) ?? "",
+                requestId: randomUUID(),
+                code: randomInt(0, 100000000).toString().padStart(8, "0"),
+              };
           delete state.view;
           await save(state);
         }
         if (!state) {
-          const key = generateKeyPairSync("ed25519");
-          state = {
-            version: 2,
-            origin: options.origin,
-            venueId: (await options.readVenueId()) ?? "",
-            environment: options.environment,
-            requestId: randomUUID(),
-            code: randomInt(0, 100000000).toString().padStart(8, "0"),
-            privateKey: key.privateKey
-              .export({ format: "der", type: "pkcs8" })
-              .toString("base64url"),
-            publicKey: key.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
-            ...(remoteAccessOff ? { remoteAccessEnabled: false } : {}),
-          };
+          state = await newPairing(options, remoteAccessOff);
           await save(state);
         }
         state.view = await exchange(state, "start");
@@ -951,7 +931,11 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         return project(state);
       });
     },
-    async complete(choice: CloudChoice, authorize: () => Promise<void>) {
+    async complete(
+      choice: CloudChoice,
+      authorize: () => Promise<void>,
+      confirmPreparation?: () => Promise<string>,
+    ) {
       return run(async () => {
         const state = await read();
         if (!state) throw new AppError("cloud.request_not_found", {});
@@ -969,7 +953,16 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           throw new AppError("cloud.binding_conflict", {});
         // No SQLite transaction spans the network wait; recheck live local authority before signing.
         await authorize();
-        state.view = await exchange(state, "complete", choice);
+        if (state.goLive && view.state !== "complete") {
+          if (!confirmPreparation || view.state !== "awaiting_local")
+            throw new AppError("cloud.binding_conflict", {});
+          state.goLive.confirmedBy = await confirmPreparation();
+          await writeState(state);
+        }
+        state.view =
+          state.goLive && view.state === "complete"
+            ? view
+            : await exchange(state, "complete", choice);
         await save(state);
         return project(state);
       });

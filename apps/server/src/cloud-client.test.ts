@@ -966,3 +966,151 @@ it.each([
     await f.close();
   }
 });
+
+it.each(["check", "complete"] as const)(
+  "resumes a preparation switch after a refused start and recovers a lost reply via %s",
+  async (retry) => {
+    const f = await fixture(undefined, "production");
+    try {
+      await f.options.forgetVenueId();
+      const tunnelDir = join(f.stateDir, "tunnel");
+      await mkdir(tunnelDir);
+      const tunnelPublicKey = Buffer.alloc(32, 3).toString("base64");
+      const nodeId = randomUUID();
+      const source = {
+        origin: f.options.origin,
+        venueId: f.venueId,
+        installationId: randomUUID(),
+        nodeId,
+      };
+      const personId = randomUUID();
+      const finish = vi.fn(f.options.recordVenueId);
+      const options = {
+        ...f.options,
+        tunnelDir,
+        preparation: { nodeId, read: async () => source, finish },
+      };
+      f.reject();
+      const start = expect(createCloudConnection(options).start()).rejects.toMatchObject({
+        code: "cloud.unavailable",
+      });
+      await vi.waitFor(() => stat(join(tunnelDir, "rotate-key")));
+      await writeFile(join(tunnelDir, "public-key"), tunnelPublicKey);
+      await fs.unlink(join(tunnelDir, "rotate-key"));
+      await start;
+      f.accept();
+      const client = createCloudConnection(options);
+      const begun = await client.start();
+      expect(begun.venueId).toBe(f.venueId);
+      expect(await options.readVenueId()).toBeNull();
+      f.approve();
+      await client.check();
+      const choice = {
+        requestId: begun.requestId!,
+        organisationId: f.organisationId,
+        legalBusinessId: f.legalBusinessId,
+      };
+      await expect(
+        client.complete(
+          choice,
+          async () => {},
+          async () => {
+            throw new Error("Missing menu permission");
+          },
+        ),
+      ).rejects.toThrow("Missing menu permission");
+      expect(f.requests.map((r) => r[2])).not.toContain("complete");
+      f.conflict(true);
+      await expect(
+        client.complete(
+          choice,
+          async () => {},
+          async () => personId,
+        ),
+      ).rejects.toMatchObject({
+        code: "cloud.binding_conflict",
+      });
+      expect(await options.readVenueId()).toBeNull();
+      f.conflict(false);
+      f.loseCompletion();
+      await expect(
+        client.complete(
+          choice,
+          async () => {},
+          async () => personId,
+        ),
+      ).rejects.toMatchObject({
+        code: "cloud.unavailable",
+      });
+      expect(finish).not.toHaveBeenCalled();
+      const restarted = createCloudConnection(options);
+      const recovered =
+        retry === "check"
+          ? await restarted.check()
+          : await restarted.complete(
+              choice,
+              async () => {},
+              async () => randomUUID(),
+            );
+      expect(finish).toHaveBeenCalledExactlyOnceWith(f.venueId, personId);
+      expect(
+        JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")),
+      ).not.toHaveProperty("goLive");
+      expect(recovered.registration?.installationId).toBe(f.installationId);
+      expect(await options.readVenueId()).toBe(f.venueId);
+      expect(f.requests.map((r) => r[2])).toEqual([
+        "start",
+        "start",
+        "status",
+        "status",
+        "status",
+        "complete",
+        "status",
+        "complete",
+        "status",
+      ]);
+      for (const request of f.requests) {
+        expect(request[0]).toBe("waitron-cloud-pair-go-live-v1");
+        expect(request.slice(3, 6)).toEqual([begun.requestId, f.requests[0]![4], "production"]);
+        expect(request.slice(7, 11)).toEqual([
+          f.venueId,
+          source.installationId,
+          nodeId,
+          tunnelPublicKey,
+        ]);
+      }
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("never falls back to ordinary pairing for a different preparation origin, node or missing tunnel", async () => {
+  const f = await fixture(undefined, "production");
+  try {
+    await f.options.forgetVenueId();
+    const nodeId = randomUUID();
+    const source = {
+      origin: f.options.origin,
+      venueId: f.venueId,
+      installationId: randomUUID(),
+      nodeId,
+    };
+    for (const patch of [{ origin: "https://other.example.test" }, { nodeId: randomUUID() }, {}]) {
+      const client = createCloudConnection({
+        ...f.options,
+        preparation: {
+          nodeId,
+          read: async () => ({ ...source, ...patch }),
+          finish: f.options.recordVenueId,
+        },
+      });
+      await expect(client.start()).rejects.toMatchObject({
+        code: Object.keys(patch).length ? "cloud.binding_conflict" : "cloud.tunnel_unavailable",
+      });
+    }
+    expect(f.requests).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
