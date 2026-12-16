@@ -250,16 +250,15 @@ export class PaymentsScreen extends LitElement {
     const id = this.#url.read("reader");
     const details = id !== null && this.#url.read("editor") === "details";
     if (id === this.#addressReader && details === this.#addressDetails) return;
+    if (this.detailsReader) void this.#closeDetails(false);
+    if (this.editor) void this.#closeEditor(false);
     this.#addressDetails = details;
     this.#linkedReader = this.#addressReader = id;
     const requested = this.#requestedReader;
     if (requested && requested.reader.id === id && requested.details === details) {
       this.#linkedReader = null;
       this.#openReader(requested.reader, details, requested.opener);
-    } else if (id === null) {
-      if (this.detailsReader) void this.#closeDetails(false);
-      else if (this.editor) void this.#closeEditor(false);
-    } else this.#openLinkedReader();
+    } else if (id !== null) this.#openLinkedReader();
   }
 
   #clearReaderAddress(): void {
@@ -312,7 +311,7 @@ export class PaymentsScreen extends LitElement {
     if (!reader) {
       this.#showError("payments.linked_reader_missing");
       this.#clearReaderAddress();
-    } else if (this.editor?.reader.id !== id) this.#openReader(reader, this.#addressDetails);
+    } else this.#openReader(reader, this.#addressDetails);
   }
 
   override updated(): void {

@@ -96,11 +96,16 @@ it("opens the draggable reader row link and returns focus on Back", async () => 
   expect(location.pathname).toBe("/payments/reader/r1");
 });
 
-it.each(["", "/editor/details"])(
-  "opens the row for Edit while Forward waits for a failed read at %s",
-  async (suffix) => {
+it.each([
+  ["", "r1"],
+  ["/editor/details", "r1"],
+  ["/editor/details", "r2"],
+])(
+  "while Forward waits for a failed read at r1%s, opens only the addressed window after editing %s",
+  async (suffix, target) => {
     let failing = false;
     const { app, api } = await mountReaderApp({
+      readers: [reader, { ...reader, id: "r2", name: "Garden" }],
       respond: (path) =>
         failing && path === "/management-api/payments/readers"
           ? Promise.resolve(
@@ -141,6 +146,26 @@ it.each(["", "/editor/details"])(
     expect(screen.shadowRoot!.querySelector("dashboard-reader-details-dialog")).toBeNull();
     expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
 
+    if (target === "r2") {
+      const other = deep(
+        screen.shadowRoot!,
+        'tbody a.row-activate[href="/payments/reader/r2"]',
+      ) as HTMLElement;
+      other.focus();
+      await userEvent.keyboard("{Enter}");
+      const modal = await readyReaderEditor(app);
+      expect(modal.querySelector("[name=reader-name]")).toHaveProperty("value", "Garden");
+      failing = false;
+      api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
+      history.back();
+      const details = () => screen.shadowRoot!.querySelector("dashboard-reader-details-dialog");
+      await expect.poll(() => details()?.name).toBe("Counter");
+      expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
+      history.forward();
+      await readyReaderEditor(app);
+      expect(details()).toBeNull();
+      return;
+    }
     const push = vi.spyOn(history, "pushState");
     link()!.focus();
     await userEvent.keyboard("{Enter}");
