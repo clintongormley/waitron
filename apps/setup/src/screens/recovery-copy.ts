@@ -215,7 +215,7 @@ export class SetupRecoveryCopy extends LitElement {
       } else {
         this.back();
         this.error = "changed";
-        this.#notifyRefusal();
+        this.#notifyRefusal(cause as ApiError);
       }
       return true;
     }
@@ -288,9 +288,11 @@ export class SetupRecoveryCopy extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (
-      (
-        ["api", "file", "masterKey", "bucket", "cloudPointId", "selectionId", "oldBoxGone"] as const
-      ).some((key) => changed.has(key))
+      (["api", "file", "masterKey", "bucket", "cloudPointId", "selectionId"] as const).some((key) =>
+        changed.has(key),
+      ) ||
+      // A new check-page preview can itself retire the answer for the previous copy.
+      (!this.checkStep && changed.has("oldBoxGone"))
     ) {
       // With its stick pulled out, a file refused on the check page is dropped by the list the page
       // before draws; the refusal still says why.
@@ -428,7 +430,7 @@ export class SetupRecoveryCopy extends LitElement {
       this.bucket === bucket &&
       this.cloudPointId === cloudPointId &&
       this.selectionId === selectionId &&
-      this.oldBoxGone === oldBoxGone &&
+      (this.checkStep || this.oldBoxGone === oldBoxGone) &&
       sameDriveFile(this.file, file) &&
       this.masterKey === masterKey;
     this.busy = true;

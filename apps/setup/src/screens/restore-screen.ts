@@ -249,7 +249,7 @@ export class SetupRestoreScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const shownRefusal = this.#shownRefusal;
+    const shownRefusal = this.otherKey === undefined ? this.#shownRefusal : undefined;
     const refused = this.#refusalUnder(shownRefusal);
     const fileError = this.#fieldError(
       "file",

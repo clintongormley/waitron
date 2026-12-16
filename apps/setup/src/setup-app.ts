@@ -2501,6 +2501,7 @@ export class SetupApp extends LitElement {
       this.screen === "provisioning";
     const { request, answered } = event.detail;
     if (
+      !request.oldBoxGone ||
       answered !== undefined ||
       request.selectedSourceId !== this.bucketRequest?.selectedSourceId
     ) {
@@ -2539,6 +2540,11 @@ export class SetupApp extends LitElement {
         this.bucketLiveUnknown = live.liveUnknown;
         this.bucketAnswered = undefined;
       } else {
+        if (
+          code === "restore.copy_changed" ||
+          (code === "restore.stream_venue_unconfirmed" && params?.taxId)
+        )
+          this.bucketAnswered = undefined;
         const field = (this.bucketInvalidField = refusesOpeningKey(code, params, request)
           ? "masterKey"
           : refusedField(code, params, BUCKET_FIELD_CODES, BUCKET_FIELD_PATHS));
@@ -2571,6 +2577,13 @@ export class SetupApp extends LitElement {
     this.cloudRecoveryBusy = true;
     this.cloudRecoveryError = undefined;
     this.cloudInvalidField = undefined;
+    if (
+      event.detail.action === "restore" &&
+      confirmation?.sourceId !== this.cloudRetryConfirmation?.sourceId
+    ) {
+      this.cloudLiveSince = undefined;
+      this.cloudLiveUnknown = false;
+    }
     this.cloudRetryConfirmation = undefined;
     this.restoreSuccessorRefused = false;
     try {

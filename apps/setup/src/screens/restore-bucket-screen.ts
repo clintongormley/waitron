@@ -117,6 +117,13 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** What Review was refused for: this page asks its question while set. */
   @state() private asked?: OldBoxLive;
   @state() private oldBoxGone = false;
+  #answeredSourceId?: string;
+
+  #setQuestion(question?: OldBoxLive): void {
+    this.asked = question;
+    this.oldBoxGone = false;
+    this.#answeredSourceId = undefined;
+  }
 
   @state() private previewField?: BucketLocationField | "masterKey";
   @state() private previewKeyName?: string;
@@ -158,8 +165,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         this.shadowRoot
           ?.querySelector<WtMasterKeyInput>("wt-master-key-input")
           ?.fill(this.masterKey);
-        this.asked = undefined;
-        this.oldBoxGone = false;
+        this.#setQuestion();
         this.feedback.attempted = false;
         this.folders = undefined;
         this.requestUpdate();
@@ -181,6 +187,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       this.bucket = this.request.bucket;
       this.masterKey = this.request.masterKey;
       this.asked = this.answered;
+      this.#answeredSourceId = this.asked && this.request.selectedSourceId;
       this.oldBoxGone = this.asked !== undefined && this.request.oldBoxGone;
       this.#return.arrive(this.#reviewsAgain);
       this.#scope?.changed();
@@ -225,7 +232,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** Every other refused send stays on this page: a Review downloads the whole copy again. */
   get #reviewsAgain(): boolean {
     return (
-      this.#sendAsksOldBox ||
+      (this.#sendAsksOldBox && this.errorMessage === undefined) ||
       this.successorRefused ||
       this.invalidField === "recoveryOperation" ||
       this.invalidField === "nodeRecoverySecret"
@@ -250,8 +257,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       this.#scope?.changed();
       this.#return.edited();
       this.folders = undefined;
-      this.asked = undefined;
-      this.oldBoxGone = false;
+      this.#setQuestion();
       if (this.invalidField === "oldBoxGone") this.feedback.dismiss("field");
     }
     if (field === this.previewField) this.previewField = undefined;
@@ -365,7 +371,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    const shownRefusal = this.#shownRefusal;
+    const shownRefusal = this.otherKey === undefined ? this.#shownRefusal : undefined;
     const refused = this.#refusalUnder(shownRefusal);
     const keyError =
       refused === "masterKey"
@@ -374,13 +380,15 @@ export class SetupRestoreBucketScreen extends LitElement {
           ? masterKeyFieldWords().wrongKey(this.previewKeyName)
           : this.previewField === "masterKey"
             ? t("restore.check.master_key")
-            : undefined;
+            : this.feedback.attempted && this.masterKey === ""
+              ? t("restore.master_key_missing")
+              : undefined;
     const fieldErrors = new Map(
       bucketFields.map((field) => [field, this.#bucketFieldError(field, refused)]),
     );
     const marked = [
       ...fieldErrors.values(),
-      keyError ?? (this.feedback.attempted && this.masterKey === ""),
+      keyError,
       refused === "oldBoxGone" || this.#oldBoxMarked,
     ].filter(Boolean).length;
     const refusal = refused === undefined ? (shownRefusal ?? null) : null;
@@ -449,8 +457,8 @@ export class SetupRestoreBucketScreen extends LitElement {
         .kept=${this.#return.returned}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
-        .liveSince=${this.liveSince}
-        .liveUnknown=${this.liveUnknown}
+        .liveSince=${this.#return.returned ? this.liveSince : undefined}
+        .liveUnknown=${this.#return.returned && this.liveUnknown}
         .otherKey=${this.otherKey}
         .successorRefused=${this.successorRefused}
         .refusedSourceId=${this.request?.selectedSourceId}
@@ -462,7 +470,15 @@ export class SetupRestoreBucketScreen extends LitElement {
         .answeredLastWriteAt=${this.asked?.liveSince}
         @recovery-preview=${(
           event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
-        ) => this.#return.announced(event)}
+        ) => {
+          const id = event.detail.preview?.sourceId;
+          if (id !== undefined && this.#answeredOldBox) {
+            // The first successful Review identifies the copy the person answered for.
+            this.#answeredSourceId ??= id;
+            if (this.#answeredSourceId !== id) this.#setQuestion();
+          }
+          this.#return.announced(event);
+        }}
         @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
           event.stopPropagation();
           this.#confirmed(event.detail);
@@ -482,10 +498,7 @@ export class SetupRestoreBucketScreen extends LitElement {
             );
           }
           const live = oldBoxLiveAnswer(cause);
-          if (live !== undefined) {
-            this.asked = live;
-            this.oldBoxGone = false;
-          }
+          if (live !== undefined || cause?.code === "restore.copy_changed") this.#setQuestion(live);
           this.requestUpdate();
         }}
       ></setup-recovery-copy>

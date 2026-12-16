@@ -140,6 +140,7 @@ describe("the backup location's page before", () => {
     expect(previewBucketRestore).not.toHaveBeenCalled();
     expect(sent).toEqual([]);
     expect(await bottomOf(el)).toBe("5 fields are not valid.");
+    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe("Enter the master key.");
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(5);
     expect(fieldMessages(el)).toEqual(
       Array<string>(4).fill("The backup location details are incomplete or invalid."),

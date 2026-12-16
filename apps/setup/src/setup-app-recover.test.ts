@@ -1301,6 +1301,9 @@ it("a location send refused because the old box wrote, its copy then another, op
   expect(checkTicks(check)).toEqual([false, false, false]);
   expect(inPage(check, "old-box-heading")).toBeNull();
   expect(await checkBottom(check)).toBe("The continuous copy changed after review.");
+  await confirmFreshCopy(check);
+  await expect.poll(() => bucketSends(api).length).toBe(2);
+  expect(bucketSends(api)[1]!.oldBoxGone).toBe(false);
 });
 
 it.each([
@@ -1359,7 +1362,66 @@ it("a location send refusing the master key that opened the copy marks it on the
   expect(api.previewBucketRestore).toHaveBeenCalledOnce();
 });
 
-it("an old-box answer given before Review outlives a send refused for another reason", async () => {
+it.each(["file", "location"])(
+  "only the failed %s Review speaks when the other key was refused",
+  async (source) => {
+    const { app, form, api } =
+      source === "file" ? await mountFileRestore() : await mountLocationRestore();
+    const send = source === "file" ? api.restore : api.restoreFromBucket;
+
+    const preview = source === "file" ? api.previewRestore : api.previewBucketRestore;
+    vi.mocked(send).mockRejectedValueOnce({
+      code: "promotion.break_glass_invalid",
+      params: { keyName: NAMED_KEY },
+    });
+    await confirmCheckPage(form);
+    preview.mockRejectedValueOnce({ code: "restore.connection_interrupted" });
+    const page = () => (source === "file" ? restoreScreen(app) : locationScreen(app));
+    await expect
+      .poll(() => page()?.shadowRoot!.querySelector("setup-recovery-copy")?.reviewRefusal)
+      .toBe(shellEn["shell.restore.connection_interrupted"]);
+    expect(await pageBottom(page()!)).toBe(shellEn["shell.restore.connection_interrupted"]);
+  },
+);
+
+it("a location Review that checked the old box clears the earlier question through the next retry", async () => {
+  const { app, form, api } = await mountLocationRestore();
+  api.restoreFromBucket.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
+  await confirmCheckPage(form);
+  const check = await returnedLocationCheck(app, form);
+  expect(inPage(check, "old-box-heading")).not.toBeNull();
+  inPage(check, "back")!.click();
+  const returned = locationScreen(app)!;
+  await expect.poll(() => returned.shadowRoot!.querySelector("[data-test=review]")).not.toBeNull();
+  api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+  await confirmCheckPage(returned);
+  expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
+  expect(inPage(locationCheck(app)!, "old-box-heading")).toBeNull();
+  const retry = await returnedLocationCheck(app, returned);
+  expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
+  expect(inPage(retry, "old-box-heading")).toBeNull();
+});
+
+it("a later location refusal about the missing copy stays on the page before", async () => {
+  const { app, form, api } = await mountLocationRestore();
+  api.restoreFromBucket
+    .mockRejectedValueOnce({ code: "restore.stream_source_unchecked" })
+    .mockRejectedValueOnce({ code: "restore.stream_pointer_missing" });
+  await confirmCheckPage(form);
+  const check = await returnedLocationCheck(app, form);
+  const second = locationScreen(app)!;
+  inPage(check, "old-box-gone")!.click();
+  await check.updateComplete;
+  inPage(check, "restore")!.click();
+  await expect
+    .poll(() => locationScreen(app) !== null && locationScreen(app) !== second)
+    .toBe(true);
+  await locationScreen(app)!.updateComplete;
+  expect(api.previewBucketRestore).toHaveBeenCalledTimes(2);
+  expect(await pageBottom(locationScreen(app)!)).toBe(shellEn["shell.bucket.pointer_missing"]);
+});
+
+async function answerBeforeReview() {
   const { app, form, api } = await mountLocationRestore();
   api.previewBucketRestore.mockRejectedValueOnce({
     code: "restore.stream_source_live",
@@ -1370,6 +1432,69 @@ it("an old-box answer given before Review outlives a send refused for another re
   await expect.poll(question).not.toBeNull();
   question()!.click();
   await form.updateComplete;
+  return { app, form, api };
+}
+
+async function confirmFreshCopy(check: SetupRestoreCheck) {
+  for (const id of ["newer", "off", "alone"])
+    check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
+  await check.updateComplete;
+  inPage(check, "restore")!.click();
+}
+
+it.each(["countdown", "send", "business"] as const)(
+  "drops the old-box answer when the copy changes at %s",
+  async (stage) => {
+    const { app, form, api } = await answerBeforeReview();
+    if (stage === "countdown")
+      api.prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
+    else
+      api.restoreFromBucket.mockRejectedValueOnce(
+        stage === "send"
+          ? { code: "restore.copy_changed" }
+          : { code: "restore.stream_venue_unconfirmed", params: { taxId: "B12345674" } },
+      );
+    await confirmCheckPage(form);
+    await expect
+      .poll(() => locationScreen(app)?.shadowRoot?.querySelector("[data-test=review]") ?? null)
+      .not.toBeNull();
+    const returned = locationScreen(app)!;
+    await confirmCheckPage(returned);
+    await expect.poll(() => bucketSends(api).length).toBe(stage === "countdown" ? 1 : 2);
+    expect(bucketSends(api).at(-1)!.oldBoxGone).toBe(false);
+    expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
+  },
+);
+
+it.each(["Back", "automatic"])(
+  "drops the old-box answer when %s Review finds another copy",
+  async (route) => {
+    const { app, form, api } = await answerBeforeReview();
+    if (route === "Back") {
+      form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+      await expect.poll(() => locationCheck(app)).not.toBeNull();
+      inPage(locationCheck(app)!, "back")!.click();
+      await expect.poll(() => form.shadowRoot!.querySelector("[data-test=review]")).not.toBeNull();
+    } else {
+      api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+      await confirmCheckPage(form);
+    }
+    api.previewBucketRestore.mockImplementation(async () =>
+      structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
+    );
+    if (route === "Back")
+      form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+    await expect.poll(() => locationCheck(app)?.preview?.sourceId).toBe("another-copy");
+    const check = locationCheck(app)!;
+    expect.soft(check.shadowRoot!.querySelector("dl.details")!.textContent).toContain("Unknown");
+    await confirmFreshCopy(check);
+    await expect.poll(() => bucketSends(api).length).toBe(route === "Back" ? 1 : 2);
+    expect(bucketSends(api).at(-1)!.oldBoxGone).toBe(false);
+  },
+);
+
+it("an old-box answer given before Review outlives a send refused for another reason", async () => {
+  const { app, form, api } = await answerBeforeReview();
   api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
   await confirmCheckPage(form);
   const check = await returnedLocationCheck(app, form);
@@ -1561,6 +1686,11 @@ it("a Cloud send refused because the old box wrote, its copy then another, opens
   expect(checkTicks(check)).toEqual([false, false, false]);
   expect(inPage(check, "old-box-heading")).toBeNull();
   expect(await checkBottom(check)).toBe("The backup file changed after you reviewed it.");
+  api.restoreFromCloud.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+  const second = cloudScreen(app)!;
+  await confirmFreshCopy(check);
+  const retry = await returnedCloudCheck(app, second);
+  expect(inPage(retry, "old-box-heading")).toBeNull();
 });
 
 it.each([
