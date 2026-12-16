@@ -822,18 +822,22 @@ export class PrintersScreen extends LitElement {
   @state() private joinsRead = false;
   readonly #joinsLoading = new FirstListRead(
     this,
-    () => this.addingAgent && !this.joinsRead && this.refreshErrorKey === null,
+    () => this.addingAgent && !this.joinsRead && this.#shownRefreshError === null,
   );
-  @state() private openRequestId: string | null = null;
+  /** The request itself, not its place in the waiting list: a request that leaves the list keeps the
+   * number window open, so the person can see why it is refused. */
+  @state() private openRequest: JoinRequestRow | null = null;
   @state() private challenges: Record<string, string[]> = {};
   @state() private numbersFailure: { error: unknown } | null = null;
   /** The number window's own refusal, shown above its Cancel. */
   @state() private joinError: string | null = null;
+  /** Counts the numbers reads, so an earlier read's failure never shows over a later one's. */
+  #numbersReads = 0;
   readonly #numbersRead = new FirstListRead(
     this,
     () =>
-      this.openRequestId !== null &&
-      this.challenges[this.openRequestId] === undefined &&
+      this.openRequest !== null &&
+      this.challenges[this.openRequest.id] === undefined &&
       this.numbersFailure === null &&
       this.joinError === null,
   );
@@ -961,6 +965,9 @@ export class PrintersScreen extends LitElement {
   /** The printer a test page was last sent to, while its notice shows. */
   @state() private testPageSent: string | null = null;
   @state() private refreshErrorKey: string | null = null;
+  /** Add an agent's own failed poll, apart from `refreshErrorKey` so that its recovery never clears
+   * another read's failure, even one with the same code. */
+  @state() private agentPollError: string | null = null;
   @state() private addedPrinterName: string | null = null;
   /** The portable printer whose QR label or NFC sticker window is open. */
   @state() private labelPrinterId: string | null = null;
@@ -1064,7 +1071,7 @@ export class PrintersScreen extends LitElement {
   }
 
   async #load(): Promise<void> {
-    this.refreshErrorKey = null;
+    this.refreshErrorKey = this.agentPollError = null;
     this.armedDenyId = null;
     await this.#watchLists();
   }
@@ -1208,7 +1215,7 @@ export class PrintersScreen extends LitElement {
     this.addingAgent = false;
     this.#agentEpoch++;
     this.#agentReadInFlight = false;
-    this.openRequestId = null;
+    this.openRequest = this.agentPollError = null;
     this.#agentClock.stop();
     this.scanningAgents = false;
     this.#hold.stop(
@@ -1231,11 +1238,13 @@ export class PrintersScreen extends LitElement {
     try {
       const api = this.api.background ?? this.api;
       const pending = await api.joinRequests("print_agent");
-      if (epoch === this.#agentEpoch && this.addingAgent && this.isConnected)
+      if (epoch === this.#agentEpoch && this.addingAgent && this.isConnected) {
         this.#setPendingJoins(pending);
+        this.agentPollError = null;
+      }
     } catch (error) {
       if (epoch !== this.#agentEpoch) return;
-      this.refreshErrorKey = codeOf(error);
+      this.agentPollError = codeOf(error);
       this.scanningAgents = false;
     } finally {
       if (epoch === this.#agentEpoch) {
@@ -1246,21 +1255,22 @@ export class PrintersScreen extends LitElement {
   }
 
   /** Fetches the numbers only the first time: the server fixes them at join. */
-  async #openRequest(id: string): Promise<void> {
+  async #openRequest(request: JoinRequestRow): Promise<void> {
     this.errorKey = null;
     this.joinError = null;
-    this.openRequestId = id;
-    if (this.challenges[id] === undefined) await this.#readNumbers(id);
+    this.openRequest = request;
+    if (this.challenges[request.id] === undefined) await this.#readNumbers(request.id);
   }
 
   async #readNumbers(id: string): Promise<void> {
+    const read = ++this.#numbersReads;
     this.numbersFailure = null;
     this.joinError = null;
     try {
       const { choices } = await this.api.joinChallenge(id);
       this.challenges = { ...this.challenges, [id]: choices };
     } catch (error) {
-      if (this.openRequestId !== id) return;
+      if (read !== this.#numbersReads || this.openRequest?.id !== id) return;
       if (isUnreachableReadError(error) || codeOf(error) === "server.internal")
         this.numbersFailure = { error };
       else this.joinError = codeOf(error);
@@ -1268,9 +1278,14 @@ export class PrintersScreen extends LitElement {
   }
 
   readonly #closeRequest = (): void => {
-    this.openRequestId = null;
+    this.openRequest = null;
     this.joinError = null;
   };
+
+  /** Leaves a window since opened for another request alone. */
+  #closeDecidedRequest(id: string): void {
+    if (this.openRequest?.id === id) this.#closeRequest();
+  }
 
   /** Denying cannot be undone, so it takes a second, confirming click. */
   #onDeny(id: string): void {
@@ -1293,7 +1308,7 @@ export class PrintersScreen extends LitElement {
     this.errorKey = null;
     try {
       await this.#waitForAgentDecision(this.api.denyJoinRequest(id));
-      if (this.openRequestId === id) this.openRequestId = null;
+      this.#closeDecidedRequest(id);
       await this.#reloadJoins();
     } catch (error) {
       this.errorKey = codeOf(error);
@@ -1312,17 +1327,17 @@ export class PrintersScreen extends LitElement {
       await this.#waitForAgentDecision(
         this.api.acceptPrintAgentJoinRequest(request.id, { choice }),
       );
-      this.openRequestId = null;
+      this.#closeDecidedRequest(request.id);
       await Promise.all([this.#reloadJoins(), this.#reloadAgents()]);
     } catch (error) {
       const code = codeOf(error);
-      if (code !== "device.join_mismatch" && this.openRequestId === request.id) {
+      if (code !== "device.join_mismatch" && this.openRequest?.id === request.id) {
         this.joinError = code;
         return;
       }
       this.errorKey = code;
       if (code === "device.join_mismatch") {
-        this.openRequestId = null;
+        this.#closeDecidedRequest(request.id);
         try {
           await this.#reloadJoins();
         } catch (reloadError) {
@@ -2399,7 +2414,7 @@ export class PrintersScreen extends LitElement {
         pairTestId: `join-review-${request.id}`,
         confirmDeny: armed,
         onDeny: () => this.#onDeny(request.id),
-        onPair: () => void this.#openRequest(request.id),
+        onPair: () => void this.#openRequest(request),
       }),
     });
   }
@@ -2439,8 +2454,8 @@ export class PrintersScreen extends LitElement {
   /** Tapping a number is the accept, so there is no separate Accept control; a wrong tap denies the
    * request. */
   #renderAcceptDialog(): TemplateResult | typeof nothing {
-    const request = this.pendingJoins.find((r) => r.id === this.openRequestId);
-    if (request === undefined) return nothing;
+    const request = this.openRequest;
+    if (request === null) return nothing;
     const choices = this.challenges[request.id];
     return html`<wt-dialog
       data-test="join-dialog"
@@ -4198,14 +4213,19 @@ export class PrintersScreen extends LitElement {
     table: (errorMessage: string) => TemplateResult,
   ): TemplateResult | typeof nothing {
     if (!unread) return table("");
-    return this.refreshErrorKey === null ? table(t("printers.refresh_failed")) : nothing;
+    return this.#shownRefreshError === null ? table(t("printers.refresh_failed")) : nothing;
+  }
+
+  get #shownRefreshError(): string | null {
+    return this.agentPollError ?? this.refreshErrorKey;
   }
 
   /** A failed read, with its own retry, stays at the top of the page or the dialog. */
   #renderRefreshError(): TemplateResult | typeof nothing {
-    if (!this.refreshErrorKey) return nothing;
+    const code = this.#shownRefreshError;
+    if (!code) return nothing;
     return html`<div data-test="printer-refresh-error" role="alert">
-      <p class="error">${t("printers.refresh_failed")} ${codeMessage(this.refreshErrorKey)}</p>
+      <p class="error">${t("printers.refresh_failed")} ${codeMessage(code)}</p>
       <wt-button data-test="refresh-printer-lists" @click=${() => void this.#load()}
         >${t("printers.refresh_lists")}</wt-button
       >
