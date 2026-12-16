@@ -580,6 +580,29 @@ describe("All zones on a phone: the Map page", () => {
     });
 
     it.each([
+      [1, false],
+      [2, false],
+      [3, false],
+      [1, true],
+      [2, true],
+      [3, true],
+    ])(
+      "keeps one full row a piece upright with two counters, %i rooms and a transfer: %s",
+      async (count, transfer) => {
+        const el = await mount({
+          ...rooms(Array(count).fill(block)),
+          counterCards: [counterCards[0]!, { ...counterCards[0]!, id: "c2", name: "Back" }],
+          incomingTransfers: transfer ? [pendingTransfer] : [],
+        });
+        const ids = ["z1", "z2", "z3"].slice(0, count);
+        expect(rows(el).slice(transfer ? 2 : 1)).toEqual([...ids.map((id) => [id]), ["counters"]]);
+        const stack = root(el).querySelector(".overview-stack")!.getBoundingClientRect();
+        for (const { name, box } of drawnPieces(el))
+          if (name !== "till-floor-key") expect([name, box.width]).toEqual([name, stack.width]);
+      },
+    );
+
+    it.each([
       [390, 844],
       [667, 900],
       [768, 1024],

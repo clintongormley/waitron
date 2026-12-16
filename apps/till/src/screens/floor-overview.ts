@@ -228,10 +228,10 @@ export const floorOverviewStyles = css`
     grid-column: span 6;
   }
   /* Leave room for both the map's table numbers and the two counters' headings. */
-  .overview-room:nth-child(odd):has(+ .floor-counter-cards > :nth-child(2)) {
+  .overview-maps > .overview-room:nth-child(odd):has(+ .floor-counter-cards > :nth-child(2)) {
     grid-column: span 5;
   }
-  .overview-room:nth-child(odd) + .floor-counter-cards:has(> :nth-child(2)) {
+  .overview-maps > .overview-room:nth-child(odd) + .floor-counter-cards:has(> :nth-child(2)) {
     grid-column: span 7;
   }
   .overview-room,
