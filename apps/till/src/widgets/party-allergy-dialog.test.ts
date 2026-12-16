@@ -403,6 +403,48 @@ describe("A669 refreshed editor recovery", () => {
 });
 
 describe("A669 allergy dialog", () => {
+  it("returns to the first guest's dishes from the second guest", async () => {
+    const el = await mount("allergies");
+    await click(el, "[data-primary]");
+    expect(el.shadowRoot!.querySelector('[data-tick="1:1"]')).not.toBeNull();
+    await headingBack(el);
+    expect(el.shadowRoot!.querySelector('[data-tick="0:0"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-tick="1:1"]')).toBeNull();
+  });
+
+  it("restores the entered guest after going back to the allergy question", async () => {
+    const el = await mount();
+    await click(el, "[data-allergies]");
+    await fill(el, "guest-0-who", "Red hat");
+    await click(el, '[data-code="milk"]');
+    await headingBack(el);
+    await click(el, "[data-allergies]");
+    expect(el.shadowRoot!.querySelector<WtInput>('[name="guest-0-who"]')!.value).toBe("Red hat");
+    expect(el.shadowRoot!.querySelector('[data-code="milk"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(el.shadowRoot!.querySelector('[data-guest="1"]')).toBeNull();
+  });
+
+  it("cancels the Counter check without submitting an allergy answer", async () => {
+    const { el } = await mountWidget<TillPartyAllergyDialog>("till-party-allergy-dialog", {
+      mode: "check",
+      scopeKey: "counter",
+      view: { partyId: null, snapshot: null, dishes: [] },
+    });
+    const results = confirmations(el);
+    const cancelled = vi.fn();
+    const outerClose = vi.fn();
+    el.addEventListener("wt-close", outerClose);
+    el.addEventListener("allergy-cancel", cancelled);
+    await click(el, "[data-cancel]");
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce());
+    expect(outerClose).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+    expect(results).toEqual([]);
+  });
+
   it("opens Add allergies from the Counter check directly and returns a fresh dish assignment", async () => {
     const line = { kind: "submitted", groupIndex: 0, lineIndex: 1 } as const;
     const { el } = await mountWidget<TillPartyAllergyDialog>("till-party-allergy-dialog", {
