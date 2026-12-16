@@ -488,7 +488,10 @@ it.each(["light", "dark"] as const)(
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!);
     await vi.waitFor(() =>
       expect(
-        el.shadowRoot!.querySelector("periods-list")?.shadowRoot?.querySelector("wt-data-table"),
+        el
+          .shadowRoot!.querySelector("periods-list")
+          ?.shadowRoot?.querySelector("wt-data-table")
+          ?.shadowRoot?.querySelector("a.row-activate"),
       ).toBeTruthy(),
     );
     expect(location.pathname).toBe("/periods");
@@ -819,7 +822,7 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
     const screen = el.shadowRoot!.querySelector("periods-list")!;
     await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;
-    await table.updateComplete;
+    await expect.poll(() => table.shadowRoot!.querySelector("a.row-activate")).not.toBeNull();
     await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("a.row-activate")!);
     await expect.poll(() => location.pathname).toBe("/periods/period/lunch");
     const editor = screen.shadowRoot!.querySelector("period-dialog")!;
