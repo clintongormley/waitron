@@ -17,7 +17,7 @@ Every screen showing an unanswered card offers **Check again**, even without a r
 It only asks the provider through the box. It never charges, even if the payment is missing.
 The box checks every minute, continues after either choice and resumes after outages.
 
-## Proposed choice and late answers · for the watcher
+## Choice and late answers
 
 Lane P’s A2093 drawings (18:32) await approval. When the box sees collection end without
 an answer or reaches the reader’s limit, enable all payment methods for a replacement.
@@ -36,9 +36,9 @@ chose and when. Counting or replacing €60 on €120 leaves €60, including a 
 or selected dishes. Apply a smaller charge to the bill first. A missing tip creates no debt.
 Never refund automatically for these choices.
 
-## Recommendations awaiting decisions
+## Receipt proposal and rules for late answers
 
-1. **Receipt (owner).** When coverage includes a pending card, keep the order placed and
+1. **Receipt (awaiting the owner’s decision on A2093).** When coverage includes a pending card, keep the order placed and
    show Paid with Pending and no tick. Issue and print or email one receipt through existing
    deferred issuance. Settle only on confirmed funds. Collect a later shortfall on that same
    sale. Keep issued records and invoice numbering intact.
