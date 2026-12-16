@@ -17,6 +17,7 @@ import type { WorkingOrderStore } from "./working-order.js";
 
 export interface TableBillNavigationHost extends TillTableOpeningHost {
   openingTableId(): string | undefined;
+  newlySeated(table: TableState): TableParty | null;
   releasedBills(): LocalBill[];
   tableDraft(): WorkingOrderStore | null;
   drilling(): boolean;
@@ -107,12 +108,14 @@ export class TableBillNavigation {
     if (!local.length) return tables;
     const person = this.host.sessionPersonId();
     return tables.map((table) => {
-      const party = table.party;
+      const party = table.party ?? this.host.newlySeated(table);
       if (!party || !local.some((bill) => bill.partyId === party.id)) return table;
       // Only this person's bills can be superseded by edits on this device.
       const unsent =
         party.unsentDrafts.some((draft) => draft.ownerId !== person) ||
         barBillToOpen(party, person, local) !== undefined;
+      if (!table.party)
+        return { ...table, party, unsent, state: "open-tab", condition: "held", hasOpenTab: true };
       return unsent === party.unsentDrafts.length > 0 ? table : { ...table, unsent };
     });
   }
@@ -120,7 +123,8 @@ export class TableBillNavigation {
   resumeDraft(tableId: string): boolean {
     if (this.host.activeTableId() !== tableId || this.host.openingTableId() !== undefined)
       return false;
-    const party = this.host.tables().find((table) => table.id === tableId)?.party;
+    const table = this.host.tables().find((row) => row.id === tableId);
+    const party = table && (table.party ?? this.host.newlySeated(table));
     if (!party || party.id !== this.host.orderParty()?.id || !this.floorDraftBill(party))
       return false;
     this.onOpenBarTable({ tableId, held: true });

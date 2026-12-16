@@ -124,6 +124,24 @@ export interface TillTableOpeningHost {
 export class TillTableOpening {
   constructor(private readonly host: TillTableOpeningHost) {}
 
+  #newPartyId?: string;
+
+  observeSeating(tables: readonly TableState[]): void {
+    if (this.#newPartyId && tables.some((table) => table.party?.id === this.#newPartyId))
+      this.#newPartyId = undefined;
+  }
+
+  newlySeated(table: TableState): TableParty | null {
+    if (this.host.formFactor() === "till") return null;
+    const party = this.host.orderParty();
+    return party &&
+      party.id === this.#newPartyId &&
+      table.condition === "free" &&
+      table.id === this.host.activeTableId()
+      ? party
+      : null;
+  }
+
   nextRoundPick(pick?: MenuPick) {
     if (pick === undefined) return;
     const visit = this.host.orderVisit();
@@ -596,6 +614,8 @@ export class TillTableOpening {
           this.host.setActiveTableId(tableId);
           this.host.rememberFloorReturnZone();
           this.host.chooseBill(tabId);
+          this.#newPartyId = partyId;
+          this.observeSeating(this.host.tables());
           this.host.setOrderParty({
             id: partyId,
             revision,

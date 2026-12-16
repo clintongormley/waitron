@@ -566,6 +566,25 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(tableOrder(el)?.checkVisibility()).toBe(true);
   });
 
+  it("reopens the same draft when the floor has not caught up with seating T4", async () => {
+    const { el } = await mountApp({
+      getTablesState: vi.fn().mockResolvedValue([table("t4", "T4", null)]),
+      seatTable: vi.fn().mockResolvedValue({ tabId: "wo-4", partyId: "v1", revision: 1 }),
+    });
+    await flush(el);
+    await signIn(el);
+    await toFloor(el);
+    emit(floor(el)!, "open-table", { tableId: "t4", seated: false, guestCount: 2 });
+    await flush(el, 6);
+    await tap(el, "Beer");
+    const store = draft(el);
+    await toFloor(el);
+    await unsentRow("T4").click({ timeout: 1500 });
+    await flush(el);
+    expect(draft(el)).toBe(store);
+    expect(api.seatTable).toHaveBeenCalledOnce();
+  });
+
   it("tapping T4 on the floor returns to the same draft without a re-read", async () => {
     const { el } = await mountApp();
     await openTable(el);

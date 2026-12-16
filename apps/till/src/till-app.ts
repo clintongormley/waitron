@@ -1479,6 +1479,7 @@ export class TillApp extends LitElement {
     switchTableDining: (dining) => this.#dining.switchTableDining(dining),
     loadStations: () => this.#loadStations(),
     openingTableId: () => this.openingTableId,
+    newlySeated: (table) => this.#tableOpener.newlySeated(table),
     releasedBills: () => this.#tableDraftFlow.releasedBills(),
     tableDraft: () => this.#tableDraft(),
     drilling: () => this.drill !== undefined,
@@ -5855,6 +5856,7 @@ export class TillApp extends LitElement {
     setTables: (tables) => (this.tables = tables),
     setZones: (zones) => (this.zones = zones),
     keepAnsweredTables: (tables) => {
+      this.#tableOpener.observeSeating(tables);
       this.barFloor = this.tables;
       if (this.deviceId !== undefined)
         rememberFloorPlan({ origin: this.#serverOrigin(), deviceId: this.deviceId }, tables);

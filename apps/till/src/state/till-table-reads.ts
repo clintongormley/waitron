@@ -318,7 +318,7 @@ export class TillTableReads {
    * the same party at a lower revision, as a Tables snapshot kept after a failed read can. */
   rememberOrderParty(): void {
     const row = this.nav.tables().find((table) => table.id === this.nav.activeTableId());
-    const floor = row?.party ?? null;
+    const floor = row ? (row.party ?? this.nav.newlySeated(row)) : null;
     const held = this.nav.orderParty();
     const older = floor !== null && floor.id === held?.id && floor.revision < held.revision;
     if (row !== undefined && !older) this.nav.setOrderParty(floor);
