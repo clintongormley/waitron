@@ -2140,7 +2140,7 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
     expect(expiry).toContain("31 de des. 2026");
     expect(expiry).toContain("«Ajustos del local»");
   });
-  it("keeps the agency’s message and code, with a dash for a missing value", () => {
+  it("shows agency replies, missing values, hourly retries and cancellation outcomes", () => {
     expect(
       alertMessage("fiscal.aceptado_con_errores", { mensaje: "X42", codigo: null }, lang),
     ).toContain("X42 (codi —)");

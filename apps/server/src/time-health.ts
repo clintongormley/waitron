@@ -75,6 +75,8 @@ export function createAuthorityClockStatus(): {
   };
 }
 
+/** The Galician drift warning says sales can continue. Suppress it while the clock
+ * needs confirmation or is unusable, since either condition stops payments. */
 export function authorityClockAlertSource(
   read: () => AuthorityClockStatus,
   stopped?: (tx: Transaction, now: Date) => Promise<boolean>,
