@@ -18,7 +18,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "../widgets/copied-bills-list.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
+import { formatVenueZone, isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
@@ -312,7 +312,9 @@ export class HandoverIntervalsScreen extends LitElement {
       (intervalsUnreachable || invoicesUnreachable || this.billsUnreachable);
     return html` <h1>${t("handover_intervals.title")}</h1>
       <p>${t("handover_intervals.unconfirmed")}</p>
-      <p>${this.timeZone ? fill("handover_intervals.zone", { zone: this.timeZone }) : ""}</p>
+      <p>
+        ${this.timeZone ? fill("handover_intervals.zone", { zone: formatVenueZone(this.timeZone) }) : ""}
+      </p>
       <div class="controls">
         <wt-button .disabled=${this.loading} @click=${() => void this.#load()}
           >${t("handover_intervals.refresh")}</wt-button
@@ -364,7 +366,7 @@ export class HandoverIntervalsScreen extends LitElement {
         <h2 id="returned-invoices-title">${t("returned_invoices.title")}</h2>
         <p>${t("returned_invoices.tracking")}</p>
         <p>
-          ${this.invoiceZone ? fill("handover_intervals.zone", { zone: this.invoiceZone }) : ""}
+          ${this.invoiceZone ? fill("handover_intervals.zone", { zone: formatVenueZone(this.invoiceZone) }) : ""}
         </p>
         <div class="controls">
           <wt-button

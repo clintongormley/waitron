@@ -593,7 +593,7 @@ The [Formats rules](../../DESIGN.md#formats) show the approved wording.
 | A scheduled shift | `formatScheduledShift(shift, locale)` | Mon 7 Dec 22:00–02:00 (+1) / lun 7 dic 22:00–02:00 (+1) |
 | A month in a pick list | `formatMonthName(month, locale)` | January / enero |
 | A trading day | `formatBusinessDate` | Mon 7 Dec / lun 7 dic |
-| The date and time of an event or deadline in email | `formatAbsoluteTime` | 7 Dec 2026 08:04 / 7 dic 2026 08:04 |
+| The date and time of an event or deadline in email, or in the Venue settings time zone change preview | `formatAbsoluteTime` | 7 Dec 2026 08:04 / 7 dic 2026 08:04 |
 
 Pass already formatted clock labels to `formatTimeRange`. Use `TIME_RANGE_SEPARATOR` when each
 endpoint needs its own markup, such as a `time` element with a `datetime` attribute.
@@ -613,8 +613,16 @@ is the day button. Use `formatWeekday(day, locale, style)`, `formatDayNumber(day
 returns a full weekday, day, month and year. `formatCalendarCellParts(day, locale, withYear)`
 returns the words before and after the visible day number, with the year included by default.
 
-Use `formatZoneName` where an email names the zone. Email dates keep the year so they still make
-sense when read later.
+On the Dashboard, write a time zone with `formatVenueZone(timeZone)` from `@waitron/dashboard-kit`,
+never as a raw name such as `Europe/Madrid`. It writes "Central European Time" /
+"hora de Europa central", keeps `UTC` as it is, and shows a saved zone it cannot read as it was saved.
+Where a person picks a zone or compares two, use `venueZoneLabel(country, timeZone)`, which puts the
+country pack's name for the place first when it has one: "Mainland Spain (Central European Time)". In
+alert wording, write the slot as `{timeZone:zone}`. Elsewhere, use `formatZoneName` from
+`@waitron/shared`, which gives the short name (`CET`) unless you pass `"longGeneric"`. Emails use the
+short name. The stored value and an option's value stay the raw zone name.
+
+Email dates keep the year so they still make sense when read later.
 
 ### Date range filters
 

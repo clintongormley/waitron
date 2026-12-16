@@ -55,8 +55,7 @@ const stale = (cause: unknown) =>
   cause.params.reason === "clock_stale";
 function timeZoneLabel(locale: FiscalSetupLocale, timeZone: string, at: number): string {
   const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
-  const name = formatZoneName(at, language, timeZone, "longGeneric");
-  return name.replace(/^Hora /, "hora ");
+  return formatZoneName(at, language, timeZone, "longGeneric");
 }
 /** Focus is on nothing, or on the page itself, as when the focused control was removed. */
 function focusFallen(): boolean {

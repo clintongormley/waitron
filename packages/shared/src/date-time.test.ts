@@ -131,6 +131,23 @@ it("keeps locale punctuation in standalone clocks and names a chosen zone", () =
   expect(formatZoneName(at, "en-GB", "Asia/Tokyo", "longGeneric")).toBe("Japan Standard Time");
 });
 
+it.each([
+  ["ca-ES", /^\p{Ll}+ d’Europa central$/u],
+  ["ca-ES-valencia", /^\p{Ll}+ d’Europa central$/u],
+  ["es-ES", /^\p{Ll}+ de Europa central$/u],
+  ["en-GB", /^Central European Time$/],
+])("writes a long zone name so it can sit inside a sentence (%s)", (locale, name) => {
+  expect(
+    formatZoneName(new Date("2026-10-18T21:05:00Z"), locale, "Europe/Madrid", "longGeneric"),
+  ).toMatch(name);
+});
+
+it("keeps Catalan short names and unnamed zones' capitals", () => {
+  const at = new Date("2026-10-18T21:05:00Z");
+  expect(formatZoneName(at, "ca-ES", "Europe/Madrid")).toBe("CEST");
+  expect(formatZoneName(at, "ca-ES", "Etc/GMT+5", "longGeneric")).toBe("GMT-05:00");
+});
+
 it("keeps the locale's own day punctuation for German civil dates", () => {
   expect(formatAbsoluteDate("2026-12-07", "de-DE")).toBe("7. Dez. 2026");
 });

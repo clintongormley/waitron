@@ -43,7 +43,7 @@ function view(at: Date, clock: Clock): VenueClockView | null {
       const resolved = businessDayStart(new Date(endLow), clock);
       transitions.push({
         at: changeAt.toISOString(),
-        civilDate: date,
+        civilDate: civilDate(new Date(resolved), clock.timeZone),
         boundaryAt: resolved,
         boundaryTime: venueMomentAt(new Date(resolved), clock)!.timeOfDay,
       });

@@ -1,6 +1,7 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   fieldFeedbackStyles,
@@ -15,6 +16,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
+import { venueZoneLabel } from "../venue-zone-label.js";
 import type { TradingAdmissionView, ZoneRepairView } from "../api/venue-api.js";
 import { t, fill } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -368,14 +370,15 @@ export class VenueZoneRepair extends LitElement {
               }}
             >
               <p data-test="suggestion">
-                ${fill("zone_repair.suggestion", { zone: this.view.suggestion ?? t("zone_repair.choose"), country: this.view.country, province: this.view.province ?? "" })}
+                ${fill("zone_repair.suggestion", { zone: this.view.suggestion ? formatVenueZone(this.view.suggestion) : t("zone_repair.choose"), country: this.view.country, province: this.view.province ?? "" })}
               </p>
               <wt-combobox
                 name="timeZone"
+                search="auto"
                 required
                 label=${t("zone_repair.zone")}
                 placeholder=${t("zone_repair.choose")}
-                .options=${this.view.choices.map((value) => ({ value, label: value }))}
+                .options=${this.view.choices.map((value) => ({ value, label: venueZoneLabel(this.view!.country, value) }))}
                 .value=${this.draft.timeZone}
                 .error=${zoneError}
                 ?disabled=${this.busy || this.uncertain}

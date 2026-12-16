@@ -78,8 +78,8 @@ export const ALERT_MESSAGES: Readonly<
   >
 > = {
   "venue.time_zone_repaired": {
-    en: "A manager confirmed the venue time zone: {timeZone}.",
-    es: "Un responsable ha confirmado la zona horaria del local: {timeZone}.",
+    en: "A manager confirmed the venue time zone: {timeZone:zone}.",
+    es: "Un responsable ha confirmado la zona horaria del local: {timeZone:zone}.",
   },
   "fiscal.clock_drift": {
     en: "The box's last clock comparison with AEAT differed by {seconds} seconds. Check its date and time; you can continue selling.",

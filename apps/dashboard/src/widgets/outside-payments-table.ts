@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import type { DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import type { OutsidePaymentDto } from "../api/reporting-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -25,7 +26,7 @@ export function renderOutsidePayments(rows: OutsidePaymentDto[], timeZone: strin
     },
     {
       key: "time",
-      label: fill("sales.outside_time", { zone: timeZone }),
+      label: fill("sales.outside_time", { zone: formatVenueZone(timeZone) }),
       choosable: "shown",
       cell: (row) => formatRecentMinute(row.settledAt, locale, { timeZone }),
       sortValue: (row) => Date.parse(row.settledAt),

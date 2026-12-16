@@ -403,7 +403,7 @@ for (const p of SCHEDULE_PATHS) {
         expect(submitAction(dialog).disabled).toBe(false);
         expect(submitAction(dialog).variant).toBe("primary");
         expect(dialog.querySelector('[data-test="schedule-intro"]')!.textContent).toContain(
-          LISTED.timeZone,
+          "venue's clock (Central European Time)",
         );
         if (route === "close")
           dialog.querySelector<HTMLElement>('[data-test="schedule-close"]')!.click();

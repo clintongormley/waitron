@@ -1,4 +1,4 @@
-import { LiveData } from "@waitron/dashboard-kit";
+import { formatVenueZone, LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -274,6 +274,11 @@ describe("dashboard-sales-screen", () => {
       const root = el.shadowRoot!;
       const details = root.querySelector('wt-data-table[data-test="outside-payments"]')?.shadowRoot;
       expect(details).toBeDefined();
+      expect(details!.querySelector('[data-sort="time"]')!.textContent!.trim()).toBe(
+        locale === "en-GB"
+          ? "Paid at (Central European Time)"
+          : `Pagado el (${formatVenueZone("Europe/Madrid", "es-ES")})`,
+      );
       const row = details!.querySelector('[data-row-key="p1"]')!;
       expect(
         [...details!.querySelectorAll("thead th[data-numeric]")].map((cell) =>

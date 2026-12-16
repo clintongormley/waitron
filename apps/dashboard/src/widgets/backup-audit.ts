@@ -10,10 +10,10 @@ import {
   formatMoney,
   formatAbsoluteDate,
   formatClockTime,
-  formatZoneName,
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { BackupAuditView } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -217,7 +217,7 @@ export class BackupAudit extends LitElement {
           ? html`
               <p>
                 ${formatAbsoluteDate(audit.day, locale)} ·
-                ${formatZoneName(Date.parse(audit.day), locale, audit.timeZone, "longGeneric")}
+                ${formatVenueZone(audit.timeZone, locale)}
               </p>
               ${this.#paired(audit)}
               ${audit.complete ? nothing : html`<p role="status">${t("payments.backup.incomplete")}</p>`}

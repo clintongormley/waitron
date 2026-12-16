@@ -1,6 +1,10 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
 import type { VenueConnectionFailure } from "./venue-settings-screen.js";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import {
+  formatBusinessDate,
+  formatVenueZone,
+  isUnreachableReadError,
+} from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -36,7 +40,8 @@ import {
   findAdministrativeArea,
   getCountryPack,
 } from "@waitron/country-packs";
-import { classifySavedTimeZone } from "@waitron/shared";
+import { classifySavedTimeZone, formatAbsoluteTime } from "@waitron/shared";
+import { venueZoneLabel } from "../venue-zone-label.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
 import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
@@ -104,6 +109,10 @@ const REASONS: Record<string, StringKey> = {
   geography_context: "venue_details.geography_context",
 };
 const nameOf = (field: VenueDetailField) => (field === "name" ? "venueName" : field);
+// Always the full date, never "Today": the preview says when a future change takes effect.
+const clockMoment = (at: string) => formatAbsoluteTime(at, currentLocale(), { timeZone: "UTC" });
+// The box's own reading: the browser's time zone rules may differ from the box's.
+const boxReading = (day: string, time: string) => clockMoment(`${day}T${time}Z`);
 const AUTOCOMPLETE: Partial<Record<VenueDetailField, string>> = {
   addressLine1: "section-venue address-line1",
   addressLine2: "section-venue address-line2",
@@ -485,13 +494,13 @@ export class VenueDetailsPanel extends LitElement {
         clock
           ? html`<dl>
                 <dt>${t("venue_details.timeZone")}</dt>
-                <dd>${clock.timeZone}</dd>
+                <dd>${venueZoneLabel(this.model!.issuer.country, clock.timeZone)}</dd>
                 <dt>${t("venue_details.dayCutover")}</dt>
                 <dd>${clock.dayCutover}</dd>
                 <dt>${t("venue_details.local_time")}</dt>
-                <dd>${clock.civilDate} ${clock.timeOfDay}</dd>
+                <dd>${boxReading(clock.civilDate, clock.timeOfDay)}</dd>
                 <dt>${t("venue_details.business_day")}</dt>
-                <dd>${clock.businessDay}</dd>
+                <dd>${formatBusinessDate(clock.businessDay)}</dd>
               </dl>
               <p>${t("venue_details.transitions")}</p>
               ${
@@ -500,7 +509,7 @@ export class VenueDetailsPanel extends LitElement {
                       (change) =>
                         html`<dl>
                           <dt>${t("venue_details.resolved_cutover")}</dt>
-                          <dd>${change.civilDate} ${change.boundaryTime}</dd>
+                          <dd>${boxReading(change.civilDate, change.boundaryTime)}</dd>
                         </dl>`,
                     )
                   : html`<p>${t("venue_details.no_transitions")}</p>`
@@ -515,9 +524,9 @@ export class VenueDetailsPanel extends LitElement {
         (change) =>
           html`<dl>
             <dt>${t("venue_details.clock_change")}</dt>
-            <dd>${change.at}</dd>
+            <dd>${clockMoment(change.at)}</dd>
             <dt>${t("venue_details.resolved_cutover")}</dt>
-            <dd>${change.boundaryAt}</dd>
+            <dd>${clockMoment(change.boundaryAt)}</dd>
           </dl>`,
       )}`;
   }
@@ -535,18 +544,19 @@ export class VenueDetailsPanel extends LitElement {
             : this.#previewRead.render("clock-preview-loading")
         }
       </div>`;
+    const { archive, cloud } = preview.backupDeadlines;
     return html`<div data-test="clock-preview">
       ${this.#clockView(preview.current, false)}${this.#clockView(preview.proposed, true)}
       <p>${t("venue_details.cutover_mapping")}</p>
       <wt-disclosure heading=${t("venue_details.times_in_utc")}>
-        <p>${t("venue_details.preview_at")} ${preview.at}</p>
+        <p>${t("venue_details.preview_at")} ${clockMoment(preview.at)}</p>
         ${this.#utcTransitions(preview.current, "venue_details.current_clock")}
         ${this.#utcTransitions(preview.proposed, "venue_details.proposed_clock")}
         <dl>
           <dt>${t("venue_details.archive_deadline")}</dt>
-          <dd>${preview.backupDeadlines.archive ?? t("venue_details.no_deadline")}</dd>
+          <dd>${archive ? clockMoment(archive) : t("venue_details.no_deadline")}</dd>
           <dt>${t("venue_details.cloud_deadline")}</dt>
-          <dd>${preview.backupDeadlines.cloud ?? t("venue_details.no_deadline")}</dd>
+          <dd>${cloud ? clockMoment(cloud) : t("venue_details.no_deadline")}</dd>
         </dl>
       </wt-disclosure>
     </div>`;
@@ -699,12 +709,10 @@ export class VenueDetailsPanel extends LitElement {
   }
   #timeZoneChoice(value: string) {
     const { issuer, timeZones } = this.model!;
-    const names = getCountryPack(issuer.country)?.timeZoneNames;
-    const locale = currentLocale();
-    const options = timeZones.map<ComboboxOption>((zone) => {
-      const name = names?.[zone]?.[locale];
-      return { value: zone, label: name ? `${name} (${zone})` : zone };
-    });
+    const options = timeZones.map<ComboboxOption>((zone) => ({
+      value: zone,
+      label: venueZoneLabel(issuer.country, zone),
+    }));
     const listedZone = (value: string) => {
       const saved = classifySavedTimeZone(value);
       if (saved.kind !== "valid") return undefined;
@@ -719,7 +727,7 @@ export class VenueDetailsPanel extends LitElement {
     if (listedCurrent === undefined)
       options.unshift({
         value: current,
-        label: fill("venue_details.time_zone_current", { zone: current }),
+        label: fill("venue_details.time_zone_current", { zone: formatVenueZone(current) }),
         disabled: value === current,
       });
     return { value: selected ?? value, options };
@@ -750,7 +758,8 @@ export class VenueDetailsPanel extends LitElement {
                     ></span
                   >`
                 : label,
-            value: value || t("venue_details.unset"),
+            value:
+              (field === "timeZone" ? formatVenueZone(value) : value) || t("venue_details.unset"),
             dataTest: `locked-${field}`,
             describedBy: reason === nothing ? undefined : `reason-${field}`,
           },
@@ -1029,7 +1038,7 @@ export class VenueDetailsPanel extends LitElement {
                         },
                         {
                           label: t(LABELS.timeZone),
-                          value: model.details.timeZone,
+                          value: formatVenueZone(model.details.timeZone),
                           dataTest: "saved-timeZone",
                         },
                       ]),

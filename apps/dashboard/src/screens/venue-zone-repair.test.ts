@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { getCountryPack } from "@waitron/country-packs";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import type { WtButton, WtCombobox, WtSwitch } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { VenueZoneRepair } from "./venue-zone-repair.js";
 
 const status = {
@@ -140,10 +142,60 @@ describe("zone confirmation", () => {
       q<WtSwitch>(el, "[name=confirmed]").shadowRoot!.querySelector<HTMLInputElement>("input")!
         .checked,
     ).toBe(false);
-    expect(q(el, "[data-test=suggestion]").textContent).toContain("Europe/Madrid");
+    expect(q<WtCombobox>(el, "[name=timeZone]").options.map((x) => x.label)).toEqual([
+      "Mainland Spain (Central European Time)",
+      "Canary Islands (Western European Time)",
+    ]);
+    expect(q(el, "[data-test=suggestion]").textContent!.trim()).toBe(
+      "Suggested for ES 08: Central European Time. Check this against where the venue is.",
+    );
     expect(q<WtButton>(el, "[data-test=save]").disabled).toBe(true);
     expect(q<WtButton>(el, "[data-test=save]").variant).toBe("secondary");
     expect(api.confirmVenueZone).not.toHaveBeenCalled();
+  });
+  it("words the suggestion and the choices in Spanish", async () => {
+    setLocale("es-ES");
+    const places = getCountryPack("ES")!.timeZoneNames!;
+    const labels = status.choices.map(
+      (zone) => `${places[zone]!["es-ES"]} (${formatVenueZone(zone, "es-ES")})`,
+    );
+    const { el } = await mount();
+    expect(q<WtCombobox>(el, "[name=timeZone]").options.map((x) => x.label)).toEqual(labels);
+    const zone = formatVenueZone("Europe/Madrid", "es-ES");
+    const suggestion = q(el, "[data-test=suggestion]").textContent!.trim();
+    expect(suggestion).toBe(
+      fill("zone_repair.suggestion", { country: "ES", province: "08", zone }),
+    );
+    expect(suggestion).toContain(` ES 08: ${zone}. `);
+  });
+  it("suggests the zone to a venue in the Balearic Islands without placing it on the mainland", async () => {
+    const { el } = await mount({
+      getVenueZoneRepair: vi.fn().mockResolvedValue({ ...status, province: "07" }),
+    });
+    expect(q(el, "[data-test=suggestion]").textContent!.trim()).toBe(
+      "Suggested for ES 07: Central European Time. Check this against where the venue is.",
+    );
+  });
+  it("lists every zone without a search box and sends the chosen one as the box names it", async () => {
+    const { el, api } = await mount();
+    const picker = q<WtCombobox>(el, "[name=timeZone]").shadowRoot!;
+    await userEvent.click(picker.querySelector("button.trigger")!);
+    await expect.poll(() => picker.querySelector("#panel")!.matches(":popover-open")).toBe(true);
+    const rows = [...picker.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(rows.map((row) => row.textContent!.trim()).sort()).toEqual([
+      "Canary Islands (Western European Time)",
+      "Mainland Spain (Central European Time)",
+    ]);
+    expect(picker.querySelector(".search")).toBeNull();
+    await userEvent.click(rows.find((row) => row.textContent!.includes("Canary Islands"))!);
+    await expect.poll(() => q(el, "[data-test=preview]")).not.toBeNull();
+    await change(el, "confirmed", true);
+    await save(el);
+    expect(api.confirmVenueZone).toHaveBeenCalledExactlyOnceWith({
+      timeZone: "Atlantic/Canary",
+      expectedClockRevision: 4,
+      confirmed: true,
+    });
   });
   it("shows civil date, numerical offset and the separate retained business date", async () => {
     const { el } = await mount();
