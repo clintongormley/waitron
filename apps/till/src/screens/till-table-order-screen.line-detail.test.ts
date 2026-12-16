@@ -147,6 +147,22 @@ it("Done closes an unchanged Options editor without writing the draft", async ()
   expect(write).not.toHaveBeenCalled();
 });
 
+it("shows a trimmed weight in Options and leaves the draft untouched on Done", async () => {
+  const product = { ...beer, pricingUnit: "weight" as const };
+  const { el } = await mount({ products: [product] });
+  store(el).addProduct(product, "0.350");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  const picker = await open(el);
+  const write = vi.spyOn(store(el), "setLineDetails");
+  const field = picker.shadowRoot!.querySelector("wt-price-input")!;
+  expect(field.value).toBe("0.35");
+  await userEvent.click(save(picker));
+  await expect.poll(() => picker.isConnected).toBe(false);
+  expect(write).not.toHaveBeenCalled();
+  expect(store(el).lines[0]!.quantity).toBe("0.350");
+});
+
 it("Remove clears just the dish in Options, and Undo restores its saved note", async () => {
   const { el } = await holding();
   store(el).addProduct(beer, "1", { note: "Second dish" });

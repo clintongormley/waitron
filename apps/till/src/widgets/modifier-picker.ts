@@ -12,6 +12,7 @@ import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitr
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { trimQuantity } from "./dish-format.js";
 import { typedAmountEntryStyles } from "./till-amount-entry.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import type { ProductAllergens } from "@waitron/shared";
@@ -309,7 +310,10 @@ export class TillModifierPicker extends LitElement {
 
   #seedSelections(): void {
     this.#seeded = true;
-    this.editedQuantity = this.quantity;
+    this.editedQuantity =
+      this.removeDraft && !soldByTheUnit(this.product)
+        ? trimQuantity(this.quantity)
+        : this.quantity;
     this.#quantityTyped = false;
     if (this.initialSelections !== undefined) {
       this.variantId = this.product.variantId ?? "";
