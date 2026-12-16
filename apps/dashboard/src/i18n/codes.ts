@@ -11,6 +11,7 @@ import { en, es } from "./strings.js";
 import { galicianBoxStatus } from "./strings/box-status-gl.js";
 import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
 import { galicianCloudServices } from "./strings/cloud-services-gl.js";
+import { catalanUsersAndAccessRoles } from "./strings/users-and-access-roles.js";
 import { galicianUsersAndAccessRoles } from "./strings/users-and-access-roles-gl.js";
 import { vatRateText } from "./domain.js";
 
@@ -3171,6 +3172,10 @@ export const CODE_MESSAGES: Readonly<
   "handover.not_stepped_down": {
     en: "The old box has not confirmed that it stopped for this handover.",
     es: "El servidor antiguo no ha confirmado que se haya detenido para este traspaso.",
+    "ca-ES":
+      "El servidor principal anterior no ha confirmat que s’hagi aturat per a aquest traspàs.",
+    "ca-ES-valencia":
+      "El servidor principal anterior no ha confirmat que s’haja aturat per a este traspàs.",
     "gl-ES": "O servidor anterior aínda non confirmou que se detivese para este traspaso.",
   },
   "handover.operation_unknown": {
@@ -3183,12 +3188,18 @@ export const CODE_MESSAGES: Readonly<
   "handover.final_copy_changed": {
     en: "The old box’s venue data changed after its final copy was made. Another copy is being requested.",
     es: "Los datos del local en el servidor antiguo han cambiado después de hacer su copia final. Se está solicitando otra copia.",
+    "ca-ES":
+      "Les dades del local al servidor principal anterior han canviat després de fer la còpia final. Se’n demana una altra.",
     "gl-ES":
       "Os datos do local no servidor anterior cambiaron despois da copia final. Estase a solicitar outra copia.",
   },
   "handover.source_unreachable": {
     en: "This box could not complete this handover step. It retries by itself.",
     es: "Este servidor no ha podido completar este paso del traspaso. Lo reintenta solo.",
+    "ca-ES":
+      "Aquest servidor no ha pogut completar aquest pas del traspàs. Ho torna a provar automàticament.",
+    "ca-ES-valencia":
+      "Este servidor no ha pogut completar este pas del traspàs. Ho torna a provar automàticament.",
     "gl-ES":
       "Este servidor non puido completar este paso do traspaso. Volverá tentalo automaticamente.",
   },
@@ -3345,69 +3356,114 @@ export const CODE_MESSAGES: Readonly<
   "handover.indicator_untrusted": {
     en: "The final copy’s description could not be verified as coming from the old box.",
     es: "No se ha podido verificar que la descripción de la copia final venga del servidor antiguo.",
+    "ca-ES":
+      "No s’ha pogut verificar que la descripció de la còpia final provingui del servidor principal anterior.",
+    "ca-ES-valencia":
+      "No s’ha pogut verificar que la descripció de la còpia final provinga del servidor principal anterior.",
     "gl-ES": "Non se puido verificar que a descrición da copia final viñese do servidor anterior.",
   },
   "handover.copy_mismatch": {
     en: "This copy has not been confirmed for this handover. A controlled handover fetches it again. After an emergency restart, the switch page checks the copy again; a changed copy cannot start a saved switch.",
     es: "Esta copia no está confirmada para este traspaso. Un traspaso controlado vuelve a pedirla. Tras reiniciar durante una emergencia, la página de cambio vuelve a comprobar la copia; una copia que haya cambiado no puede iniciar un cambio guardado.",
+    "ca-ES":
+      "Aquesta còpia no està confirmada per a aquest traspàs. En un traspàs controlat, es torna a descarregar. Després d’un reinici d’emergència, la pàgina de canvi torna a comprovar la còpia. Si ha canviat, no es pot iniciar el canvi desat.",
+    "ca-ES-valencia":
+      "Esta còpia no està confirmada per a este traspàs. En un traspàs controlat, es torna a descarregar. Després d’un reinici d’emergència, la pàgina de canvi torna a comprovar la còpia. Si ha canviat, no es pot iniciar el canvi desat.",
     "gl-ES":
       "Esta copia non se confirmou para o traspaso. Nun traspaso controlado vólvese descargar. Tras un reinicio de emerxencia, a páxina de cambio comproba a copia de novo. Se a copia cambiou, non pode iniciar un cambio gardado.",
   },
   "handover.copy_damaged": {
     en: "This copy failed its database check. A controlled handover requests another copy, but that cannot repair invalid data on the old box.",
     es: "Esta copia no ha superado la comprobación de su base de datos. Un traspaso controlado pide otra copia, pero eso no repara datos inválidos en el servidor antiguo.",
+    "ca-ES":
+      "La còpia no ha superat la comprovació de la base de dades. En un traspàs controlat, se’n demana una altra, però això no corregeix les dades incorrectes del servidor principal anterior.",
+    "ca-ES-valencia":
+      "La còpia no ha superat la comprovació de la base de dades. En un traspàs controlat, se’n demana una altra, però això no corregix les dades incorrectes del servidor principal anterior.",
     "gl-ES":
       "A copia non superou a comprobación da base de datos. Nun traspaso controlado solicítase outra copia, pero iso non corrixe datos non válidos no servidor anterior.",
   },
   "handover.chain_broken": {
     en: "The records in this copy failed their check, so this box has not taken over.",
     es: "Los registros de esta copia no han superado su comprobación, así que este servidor no ha tomado el relevo.",
+    "ca-ES":
+      "Els registres d’aquesta còpia no han superat la comprovació. Aquest servidor no ha pres el relleu.",
+    "ca-ES-valencia":
+      "Els registres d’esta còpia no han superat la comprovació. Este servidor no ha pres el relleu.",
     "gl-ES":
       "Os rexistros da copia non superaron a comprobación. Este servidor non tomou o relevo.",
   },
   "handover.preparation_state_too_large": {
     en: "The saved module preparations leave too little room to accept this handover. This is a fault in Waitron; retrying the same copy will not make that file smaller.",
     es: "Los preparativos de módulos guardados dejan demasiado poco espacio para aceptar este traspaso. Es un fallo de Waitron; reintentar con la misma copia no reduce ese archivo.",
+    "ca-ES":
+      "Les dades desades de preparació dels mòduls ocupen massa espai per acceptar el traspàs. És un error de Waitron. Tornar-ho a provar amb la mateixa còpia no redueix la mida del fitxer.",
+    "ca-ES-valencia":
+      "Les dades desades de preparació dels mòduls ocupen massa espai per a acceptar el traspàs. És un error de Waitron. Tornar-ho a provar amb la mateixa còpia no reduïx la mida del fitxer.",
     "gl-ES":
       "Os datos gardados de preparación dos módulos ocupan demasiado espazo para aceptar o traspaso. É un fallo de Waitron. Volver tentalo coa mesma copia non reduce o tamaño do ficheiro.",
   },
   "handover.summary_mismatch": {
     en: "The copy’s contents do not match the old box’s description. Repeating the check does not repair that copy.",
     es: "El contenido de la copia no coincide con la descripción del servidor antiguo. Repetir la comprobación no repara esa copia.",
+    "ca-ES":
+      "El contingut de la còpia no coincideix amb la descripció del servidor principal anterior. Repetir la comprovació no repara la còpia.",
+    "ca-ES-valencia":
+      "El contingut de la còpia no coincidix amb la descripció del servidor principal anterior. Repetir la comprovació no repara la còpia.",
     "gl-ES":
       "O contido da copia non coincide coa descrición do servidor anterior. Repetir a comprobación non arranxa a copia.",
   },
   "handover.summary_unreadable": {
     en: "This box could not read the copy’s contents to check them.",
     es: "Este servidor no ha podido leer el contenido de la copia para comprobarlo.",
+    "ca-ES": "Aquest servidor no ha pogut llegir el contingut de la còpia per comprovar-lo.",
+    "ca-ES-valencia":
+      "Este servidor no ha pogut llegir el contingut de la còpia per a comprovar-lo.",
     "gl-ES": "Este servidor non puido ler o contido da copia para comprobalo.",
   },
   "handover.copy_lacks_destination": {
     en: "This copy has no usable record of this spare. A controlled handover needs a spare that has finished joining.",
     es: "Esta copia no tiene un registro válido de este servidor de reserva. Un traspaso controlado requiere un servidor de reserva que haya terminado de unirse.",
+    "ca-ES":
+      "La còpia no conté cap registre vàlid d’aquest servidor de reserva. Per a un traspàs controlat cal que el servidor de reserva ja s’hagi incorporat al local.",
+    "ca-ES-valencia":
+      "La còpia no conté cap registre vàlid d’este servidor de reserva. Per a un traspàs controlat cal que el servidor de reserva ja s’haja incorporat al local.",
     "gl-ES":
       "A copia non contén un rexistro utilizable deste servidor de reserva. O traspaso controlado require que o servidor de reserva xa estea incorporado.",
   },
   "handover.authoriser_not_permitted": {
     en: "The person who authorised this handover lacks Manage boxes permission in this copy.",
     es: "La persona que autorizó este traspaso no tiene permiso de Gestionar servidores en esta copia.",
+    "ca-ES": `En aquesta còpia, la persona que ha autoritzat el traspàs no té el permís «${catalanUsersAndAccessRoles["permission.node.manage"]}».`,
+    "ca-ES-valencia": `En esta còpia, la persona que ha autoritzat el traspàs no té el permís «${catalanUsersAndAccessRoles["permission.node.manage"]}».`,
     "gl-ES": `Nesta copia, a persoa que autorizou o traspaso non ten o permiso «${galicianUsersAndAccessRoles["permission.node.manage"]}».`,
   },
   "handover.preparation_state_unusable": {
     en: "This box cannot read or add to its module preparation file, so it has not placed the accepted copy. This is a fault in Waitron or this box’s disk.",
     es: "Este servidor no puede leer o ampliar su archivo de preparación de módulos, así que no ha colocado la copia aceptada. Es un fallo de Waitron o del disco de este servidor.",
+    "ca-ES":
+      "Aquest servidor no pot llegir ni ampliar el fitxer de preparació dels mòduls. No ha pogut posar la còpia acceptada al seu lloc. És un error de Waitron o del disc del servidor.",
+    "ca-ES-valencia":
+      "Este servidor no pot llegir ni ampliar el fitxer de preparació dels mòduls. No ha pogut posar la còpia acceptada al seu lloc. És un error de Waitron o del disc del servidor.",
     "gl-ES":
       "Este servidor non pode ler nin ampliar o ficheiro de preparación dos módulos. A copia aceptada aínda non está no seu sitio. É un fallo de Waitron ou do disco do servidor.",
   },
   "handover.placement_failed": {
     en: "This box could not put the copy of the venue it accepted in place. The copy is kept.",
     es: "Este servidor no pudo poner en su sitio la copia del local que aceptó. La copia se conserva.",
+    "ca-ES":
+      "Aquest servidor no ha pogut posar la còpia acceptada del local al seu lloc. La còpia es conserva.",
+    "ca-ES-valencia":
+      "Este servidor no ha pogut posar la còpia acceptada del local al seu lloc. La còpia es conserva.",
     "gl-ES":
       "Este servidor non puido colocar no seu sitio a copia aceptada do local. A copia consérvase.",
   },
   "handover.placement_no_room": {
     en: "This box's disk has no room for the copy of the venue it accepted: it needs room for one more whole copy. The copy is kept.",
     es: "El disco de este servidor no tiene sitio para la copia del local que aceptó: necesita sitio para otra copia entera. La copia se conserva.",
+    "ca-ES":
+      "Al disc d’aquest servidor no hi ha prou espai per a la còpia acceptada del local. Hi ha de cabre una altra còpia sencera. La còpia acceptada es conserva.",
+    "ca-ES-valencia":
+      "Al disc d’este servidor no hi ha prou espai per a la còpia acceptada del local. Hi ha de cabre una altra còpia sencera. La còpia acceptada es conserva.",
     "gl-ES":
       "O disco deste servidor precisa espazo para outra copia completa do local. A copia aceptada consérvase.",
   },
@@ -3424,58 +3480,93 @@ export const CODE_MESSAGES: Readonly<
   "handover.no_room_to_place": {
     en: "This box's disk has no room to put the accepted copy of the venue in place. It asks the old box to give up filing once there is room. The old box stays stopped.",
     es: "El disco de este servidor no tiene sitio para poner en su sitio la copia aceptada del local. Pedirá al servidor antiguo que ceda el envío de registros cuando haya sitio. El servidor antiguo sigue detenido.",
+    "ca-ES":
+      "No hi ha prou espai al disc per posar la còpia acceptada del local al seu lloc. Quan hi hagi espai, aquest servidor demanarà al servidor principal anterior que li cedeixi l’enviament de registres fiscals. El servidor principal anterior continua aturat.",
+    "ca-ES-valencia":
+      "No hi ha prou espai al disc per a posar la còpia acceptada del local al seu lloc. Quan hi haja espai, este servidor demanarà al servidor principal anterior que li cedisca l’enviament de registres fiscals. El servidor principal anterior continua aturat.",
     "gl-ES":
       "Non hai espazo no disco para colocar a copia aceptada. Cando haxa espazo, este servidor pediralle ao anterior que ceda o envío de rexistros fiscais. O servidor anterior segue detido.",
   },
   "handover.accepted_copy_missing": {
     en: "The accepted copy is no longer on this box’s disk. This is a fault in Waitron or this box’s disk.",
     es: "La copia aceptada ya no está en el disco de este servidor. Es un fallo de Waitron o del disco de este servidor.",
+    "ca-ES":
+      "La còpia acceptada ja no és al disc d’aquest servidor. És un error de Waitron o del disc del servidor.",
+    "ca-ES-valencia":
+      "La còpia acceptada ja no és al disc d’este servidor. És un error de Waitron o del disc del servidor.",
     "gl-ES":
       "A copia aceptada xa non está no disco deste servidor. É un fallo de Waitron ou do disco do servidor.",
   },
   "handover.source_no_longer_main": {
     en: "This box's list of boxes no longer has the old box as the main box, so this box has not taken over from it.",
     es: "La lista de servidores de este servidor ya no tiene al servidor antiguo como servidor principal, así que este servidor no ha asumido sus funciones.",
+    "ca-ES":
+      "El servidor anterior ja no figura com a principal a la llista d’aquest servidor. Aquest servidor no ha pres el relleu.",
+    "ca-ES-valencia":
+      "El servidor anterior ja no figura com a principal a la llista d’este servidor. Este servidor no ha pres el relleu.",
     "gl-ES":
       "O servidor anterior xa non figura como principal na lista deste servidor. Este servidor non tomou o relevo.",
   },
   "handover.relinquishment_invalid": {
     en: "The old box's answer did not hand filing to this box for the copy it accepted, so this box has not taken over. It keeps asking the old box.",
     es: "La respuesta del servidor antiguo no le cede a este servidor el envío de registros de la copia que aceptó, así que este servidor no ha asumido el envío. Sigue preguntando al servidor antiguo.",
+    "ca-ES":
+      "La resposta del servidor principal anterior no ha cedit a aquest servidor l’enviament de registres fiscals de la còpia acceptada. Aquest servidor no ha pres el relleu i continua demanant la cessió.",
+    "ca-ES-valencia":
+      "La resposta del servidor principal anterior no ha cedit a este servidor l’enviament de registres fiscals de la còpia acceptada. Este servidor no ha pres el relleu i continua demanant la cessió.",
     "gl-ES":
       "A resposta do servidor anterior non cedeu o envío de rexistros fiscais para a copia aceptada. Este servidor non tomou o relevo e segue preguntándolle ao anterior.",
   },
   "handover.summary_failed": {
     en: "The old box could not read part of the venue's data from its final copy, so it sent neither the copy nor its description. Its venue data is unchanged. Asking again makes it take a new copy and read that.",
     es: "El servidor antiguo no ha podido leer parte de los datos del local en su copia final, así que no ha enviado ni la copia ni su descripción. Sus datos del local no han cambiado. Si se vuelve a pedir, hará una copia nueva y la leerá.",
+    "ca-ES":
+      "El servidor principal anterior no ha pogut llegir part de les dades del local a la còpia final. No ha enviat ni la còpia ni la descripció. Les dades del local no han canviat. Amb cada nova sol·licitud fa una còpia nova i la llegeix.",
+    "ca-ES-valencia":
+      "El servidor principal anterior no ha pogut llegir part de les dades del local a la còpia final. No ha enviat ni la còpia ni la descripció. Les dades del local no han canviat. Amb cada nova sol·licitud fa una còpia nova i la llig.",
     "gl-ES":
       "O servidor anterior non puido ler parte dos datos do local na copia final e non enviou nin a copia nin a descrición. Os datos do local seguen igual. Outra solicitude fai que tome e lea unha nova copia.",
   },
   "handover.indicator_mismatch": {
     en: "The final copy’s description cannot be read or does not match this handover.",
     es: "La descripción de la copia final no se puede leer o no corresponde a este traspaso.",
+    "ca-ES": "La descripció de la còpia final no es pot llegir o no correspon a aquest traspàs.",
+    "ca-ES-valencia":
+      "La descripció de la còpia final no es pot llegir o no correspon a este traspàs.",
     "gl-ES": "Non se pode ler a descrición da copia final ou non coincide con este traspaso.",
   },
   "handover.copy_check_failed": {
     en: "This box could not finish checking the copy, so it has not taken over. A controlled handover retries by itself.",
     es: "Este servidor no ha podido terminar de comprobar la copia, así que no ha tomado el relevo. Un traspaso controlado lo reintenta solo.",
+    "ca-ES":
+      "Aquest servidor no ha pogut acabar de comprovar la còpia i no ha pres el relleu. En un traspàs controlat, es torna a provar automàticament.",
+    "ca-ES-valencia":
+      "Este servidor no ha pogut acabar de comprovar la còpia i no ha pres el relleu. En un traspàs controlat, es torna a provar automàticament.",
     "gl-ES":
       "Este servidor non puido rematar de comprobar a copia e non tomou o relevo. Nun traspaso controlado inténtase de novo automaticamente.",
   },
   "handover.source_still_answering": {
     en: "The old box still answers. Before activation, it must be off or confirm that this box replaces it.",
     es: "El servidor antiguo sigue respondiendo. Antes de activar, debe estar apagado o confirmar que este servidor lo sustituye.",
+    "ca-ES":
+      "El servidor principal anterior encara respon. L’activació requereix que estigui apagat o que confirmi que aquest servidor el substitueix.",
+    "ca-ES-valencia":
+      "El servidor principal anterior encara respon. L’activació requerix que estiga apagat o que confirme que este servidor el substituïx.",
     "gl-ES":
       "O servidor anterior segue respondendo. Para a activación, debe estar apagado ou confirmar que este servidor o substitúe.",
   },
   "handover.source_not_established": {
     en: "The old box's status could not be established.",
     es: "No se ha podido determinar el estado del servidor antiguo.",
+    "ca-ES": "No s’ha pogut determinar l’estat del servidor principal anterior.",
     "gl-ES": "Non se puido determinar o estado do servidor anterior.",
   },
   "handover.controlled_unresolved": {
     en: "This box has an unfinished handover that an emergency switch cannot replace.",
     es: "Este servidor tiene un traspaso sin terminar que un cambio de emergencia no puede sustituir.",
+    "ca-ES": "Aquest servidor té un traspàs pendent que un canvi d’emergència no pot substituir.",
+    "ca-ES-valencia":
+      "Este servidor té un traspàs pendent que un canvi d’emergència no pot substituir.",
     "gl-ES":
       "Este servidor ten un traspaso sen rematar que non se pode substituír cun traspaso de emerxencia.",
   },
