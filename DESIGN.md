@@ -378,7 +378,11 @@ be found is solid teal from the start.
   boards `b1` frame 2 and `b6` frame 13).
 - **Loading:** the label stays and a small spinner leads it; the button ignores presses but keeps
   focus. In the order screen's foot, Send's spinner takes its room from Send's own side padding (4px
-  while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026).
+  while it spins), so no label in the row wraps (the spinner on Send: watcher, 9 Dec 2026). In the
+  pairing number windows on Printers and Devices, a number button keeps 4px at each side and never
+  changes size or place. Where it is too narrow for the spinner and the digits side by side, the
+  spinner goes above the digits. Only Printers' numbers show a spinner (A1799, #6196; watcher, 16
+  Dec 2026; not approved by the owner).
 - **Narrow side padding:** on a screen up to 440 px wide, the Fire button («Marchar») in a sent
   held course's heading keeps 8 px at each side, so the course title and Fire share one line at
   390 px in Spanish (A1984, #5990, landed 14 Dec 2026).
