@@ -761,8 +761,9 @@ several without changing the tile. For a plain tile with the tick at the end, `c
 label in the middle and reserves equal space on both sides. Whole words count towards the tile's
 minimum width. For two choices, use a wrapping flex group with
 two equal halves (`flex: 1 1 calc(50% - var(--wt-space-2) / 2)` for a gap of `--wt-space-2`)
-so a long word can move a tile to the next line. In a fixed column, size the text and tick to fit
-the column, as Cash in or out does on a sideways phone. `check-position="none"` is for an immediate action and, on a tile
+so a long word can move a tile to the next line. On Cash in or out, the sideways keypad leaves a fixed
+column. The screen limits the label, its padding and the tick to a share of that column’s width.
+`check-position="none"` is for an immediate action and, on a tile
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps
 it. An enabled immediate tile in the default or large size starts with room for its label and the widest
 unbroken part of its hint, then gives the hint the remaining width. Both can wrap in a narrow

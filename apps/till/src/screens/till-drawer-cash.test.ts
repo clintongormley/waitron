@@ -59,6 +59,8 @@ async function enterAmount(dialog: HTMLElement, amount: string) {
 it.each([
   [390, 844, "en-GB", 200],
   [360, 780, "gl-ES", 130],
+  [568, 320, "es-ES", 200],
+  [640, 360, "gl-ES", 130],
   [667, 375, "es-ES", 130],
   [667, 375, "es-ES", 200],
   [667, 375, "en-GB", 130],
@@ -69,7 +71,7 @@ it.each([
     const root = document.documentElement.style;
     const previous = root.fontSize;
     try {
-      await pageAt(width, height, scale);
+      await pageAt(width, height, scale === 200 ? 100 : scale);
       if (scale === 200) root.fontSize = "32px";
       setLocale(locale);
       const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
