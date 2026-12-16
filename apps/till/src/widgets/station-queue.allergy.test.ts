@@ -49,8 +49,12 @@ describe("A669 boards station", () => {
     });
     const ticked = el.shadowRoot!.querySelector('[data-item="ticked"]')!;
     const unticked = el.shadowRoot!.querySelector('[data-item="unticked"]')!;
-    expect(ticked.querySelector("[data-line-station]")!.textContent).toBe("Grill");
-    expect(unticked.querySelector("[data-line-station]")!.textContent).toBe("Bar");
+    expect(
+      ticked.closest(".ticket")!.querySelector(".ticket-meta > .station-tag")!.textContent,
+    ).toBe("Grill");
+    expect(
+      unticked.closest(".ticket")!.querySelector(".ticket-meta > .station-tag")!.textContent,
+    ).toBe("Bar");
     expect(ticked.closest(".ticket")!.querySelector("[data-allergy-marker]")).not.toBeNull();
     expect(unticked.closest(".ticket")!.querySelector("[data-allergy-marker]")).toBeNull();
     expect(ticked.closest("[data-card]")).not.toBe(unticked.closest("[data-card]"));

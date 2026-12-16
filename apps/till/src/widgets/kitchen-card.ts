@@ -1,4 +1,4 @@
-import { formatDayLength, type TimingBand } from "@waitron/shared";
+import { formatDayLength, type StationColour, type TimingBand } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { rowQuantitiesText } from "./row-quantities.js";
@@ -20,6 +20,8 @@ type Part = TemplateResult | typeof nothing;
 
 interface KitchenCard {
   key: string;
+  station?: string;
+  stationColour?: StationColour;
   orders: readonly CardOrder[];
   groupId?: string;
   groupName?: string;
@@ -65,6 +67,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
           >`
     }
     <span class="ticket-meta">
+      ${card.station === undefined ? nothing : html`<span class="station-tag" data-station-colour=${card.stationColour ?? nothing}><span class="station-dot" aria-hidden="true"></span>${card.station}</span>`}
       ${card.orders.map(
         (order) =>
           html`<span class="ticket-order">
@@ -202,6 +205,20 @@ export const kitchenCardStyles = [
       column-gap: var(--wt-space-4);
       color: var(--wt-color-text-muted);
       font-size: calc(var(--wt-font-size-md) * 16 / 14);
+    }
+
+    .station-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--wt-space-2);
+      min-block-size: 30px;
+      min-inline-size: 0;
+      padding-inline: var(--wt-space-3);
+      border-radius: var(--wt-radius-full);
+      background: var(--station-fill, var(--wt-color-badge-neutral-tint));
+      color: var(--wt-color-text);
+      font-weight: var(--wt-font-weight-bold);
+      overflow-wrap: anywhere;
     }
 
     .ticket-order {

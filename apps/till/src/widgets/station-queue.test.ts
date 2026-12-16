@@ -2283,10 +2283,12 @@ describe("till-station-queue — a merged queue's station labels", () => {
   ];
   const label = (el: TillStationQueue, itemId: string) =>
     el
-      .shadowRoot!.querySelector(`[data-item="${itemId}"] [data-line-station]`)
+      .shadowRoot!.querySelector(`[data-item="${itemId}"]`)
+      ?.closest(".ticket")
+      ?.querySelector(".ticket-meta > .station-tag:first-child")
       ?.textContent?.trim();
 
-  it("each dish names its own group's station", async () => {
+  it("each dish sits under its own station tag", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: merged,
       stationNames,
@@ -2301,7 +2303,7 @@ describe("till-station-queue — a merged queue's station labels", () => {
       groups: merged,
       stationId: "st-1",
     });
-    expect(el.shadowRoot!.querySelector("[data-line-station]")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".station-tag")).toBeNull();
   });
 
   it("a whole-ticket bump carries the group's own station, not the widget's", async () => {
@@ -4457,10 +4459,31 @@ describe("the Overview column", () => {
         ["st-1", "Grill"],
         ["st-2", "Plancha"],
       ]),
+      stationColours: new Map([
+        ["st-1", "red"],
+        ["st-2", "blue"],
+      ]),
       now: AGE_NOW,
       columns: layout(),
     });
     expect(overviewRows(el).map(drawnText)).toEqual(["Sirloin 2"]);
+    const dots = overviewRows(el)[0]!.querySelectorAll<HTMLElement>(".station-dot");
+    expect(
+      [...dots].map((dot) => [dot.getAttribute("aria-label"), dot.dataset.stationColour]),
+    ).toEqual([
+      ["Grill", "red"],
+      ["Plancha", "blue"],
+    ]);
+    for (const dot of dots) {
+      const tag = el.shadowRoot!.querySelector<HTMLElement>(
+        `.station-tag[data-station-colour="${dot.dataset.stationColour}"]`,
+      )!;
+      expect(tag.textContent?.trim()).toBe(dot.getAttribute("aria-label"));
+      expect(tag.getBoundingClientRect().height).toBe(30);
+      expect(getComputedStyle(tag.querySelector(".station-dot")!).backgroundColor).toBe(
+        getComputedStyle(dot).backgroundColor,
+      );
+    }
   });
 
   it("quantities: 1.5 stays exact, and a dish whose unit shows counts one", async () => {
