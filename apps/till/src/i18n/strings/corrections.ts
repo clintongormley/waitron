@@ -17,6 +17,7 @@ export const catalanCorrections = {
     "Encara no es pot convertir el tiquet en una factura completa.",
   "adjust.no_reasons": "Encara no hi ha cap motiu disponible.",
   "adjust.note": "Nota",
+  "adjust.note_placeholder": "Indica el motiu.",
   "adjust.note_required": "Aquest motiu requereix una nota.",
   "adjust.reason": "Motiu",
   "adjust.reason_required": "Tria un motiu",

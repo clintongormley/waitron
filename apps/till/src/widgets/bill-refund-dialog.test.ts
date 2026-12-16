@@ -504,6 +504,9 @@ describe("till-bill-refund-dialog: how much and why", () => {
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "other");
     expect(field(el, "note")!.required).toBe(true);
+    expect((field(el, "note") as HTMLElementTagNameMap["wt-input"]).placeholder).toBe(
+      t("adjust.note_placeholder"),
+    );
     await click(el, "[data-refund-continue]");
     expect(asked).toEqual([]);
     expect(field(el, "note")!.error).toBe(t("adjust.note_required"));

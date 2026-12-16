@@ -675,12 +675,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El compte ja no està pendent de cobrament.",
     "gl-ES": "Esta conta xa non está pendente de cobro",
   },
-  "working_order.reason_required": {
-    en: "Say why",
-    es: "Indica el motivo",
-    "ca-ES": "Indica el motiu.",
-    "gl-ES": "Indica o motivo",
-  },
   "series.no_corrective_for_node": {
     en: "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
     es: "Este servidor no tiene una serie para corregir facturas simplificadas. No se ha registrado la corrección. Es un fallo de Waitron.",
