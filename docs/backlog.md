@@ -828,11 +828,12 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **Regional languages** (bundle of 3, size L, needs the owner). C125, the staff screens in every
   official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
-  labels, the box’s startup waiting, public handover and restore clock pages, Dashboard Returned
-  invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
+  labels, the box’s startup waiting, standing-down, spare status, removed-spare and restore clock pages,
+  Dashboard Returned invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
   The till’s My schedule and Department transfers wording is also staged in both languages.
-  The Dashboard handover catalogue has both languages. Check the separate wording on the
-  handover page that Servers opens and in Setup’s waiting messages.
+  The Dashboard catalogue has staged Catalan and Valencian for every handover code. The
+  status call returns the state and optional page address without the waiting reason. Translate
+  any gaps on the page Servers opens and in Setup’s separate waiting messages.
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording.
   Check the shared restore clock window in both previews before enabling them.
