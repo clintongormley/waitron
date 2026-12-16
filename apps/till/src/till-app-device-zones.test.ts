@@ -3101,20 +3101,13 @@ describe("a handheld's zones", () => {
       return { ...mounted, drafts };
     }
     const orderScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-table-order-screen");
-    async function openFromBar(el: TillApp, tableId: string) {
-      const button = () =>
-        shell(el).shadowRoot!.querySelector<HTMLElement>(`[data-bar-table="${tableId}"]`);
-      await vi.waitFor(() => expect(button()).not.toBeNull());
-      button()!.click();
-      await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
-      await el.updateComplete;
-    }
 
     it("returns to All zones after opening a job and offers layout only for a selected room", async () => {
       await pageAt(390, 844);
       try {
         const garden = gardenTable();
-        const { el } = await mountTables(selection(["room", "garden"], "room"), "phone-portrait", {
+        const chosen = selection(["room", "garden"], "room");
+        const { el, drafts } = await mountTables(chosen, "phone-portrait", {
           listZones: vi
             .fn()
             .mockResolvedValue(
@@ -3136,6 +3129,7 @@ describe("a handheld's zones", () => {
         await showZone(el, "garden");
         await page.getByRole("button", { name: /table-garden.*Not sent/i }).click();
         await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
+        await addDishToTable(el, drafts);
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
         await showZone(el, "room");
@@ -3166,7 +3160,7 @@ describe("a handheld's zones", () => {
       }
     });
 
-    it("returns to All zones after opening an order from a wide Floor shortcut", async () => {
+    it("returns to All zones after opening an order from a wide Floor job", async () => {
       await pageAt(390, 844);
       try {
         const { el } = await mountTables(selection(["room", "garden"], "room"));
@@ -3175,7 +3169,8 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
         await pageAt(900, 844);
         await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
-        await openFromBar(el, "table-garden");
+        await page.getByRole("button", { name: /table-garden.*Not sent/i }).click();
+        await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
         await tapFloor(el);
         await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
       } finally {
@@ -3205,7 +3200,7 @@ describe("a handheld's zones", () => {
     it("opens the Floor on the zone of the table just left, not the zone viewed before", async () => {
       const { el } = await mountTables(selection(all, "room", false));
       await showZone(el, "room");
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
       expect(location.pathname).toBe("/app/tabs/floor/zone/garden");
@@ -3214,7 +3209,7 @@ describe("a handheld's zones", () => {
     it("beats a saved Opens first once a table has been opened", async () => {
       const { el } = await mountTables(selection(all, "room"));
       expect(await activeTab(el)).toBe("room");
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
     });
@@ -3222,7 +3217,7 @@ describe("a handheld's zones", () => {
     it("opens a finished table's zone", async () => {
       const finishTable = vi.fn().mockResolvedValue({ state: "closed" });
       const { el } = await mountTables(selection(all, "room"), "phone-portrait", { finishTable });
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       orderScreen(el)!.dispatchEvent(
         new CustomEvent("finish-table", { detail: {}, bubbles: true, composed: true }),
       );
@@ -3233,7 +3228,7 @@ describe("a handheld's zones", () => {
 
     it("forgets the zone at sign-out, for the next person and the same one", async () => {
       const { el } = await mountTables(selection(all, "room"));
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
       await signOut(el);
@@ -3269,15 +3264,19 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
       await el.updateComplete;
     }
-    async function sendFromTable(el: TillApp, drafts: ReturnType<typeof draftServer>) {
+    async function addDishToTable(el: TillApp, drafts: ReturnType<typeof draftServer>) {
       const screen = orderScreen(el)!;
       const store = screen.draftStore!;
-      const sent = drafts.submitDraft.mock.calls.length;
       drafts.personId = "person";
       store.addProduct(screen.products[0]!, "1");
       await vi.waitFor(() => expect(store.lines).toHaveLength(1));
       await vi.waitFor(() => expect(drafts.drafts.flatMap((draft) => draft.lines)).toHaveLength(1));
       await screen.updateComplete;
+      return { screen, store };
+    }
+    async function sendFromTable(el: TillApp, drafts: ReturnType<typeof draftServer>) {
+      const sent = drafts.submitDraft.mock.calls.length;
+      const { screen, store } = await addDishToTable(el, drafts);
       const sendAll = () =>
         screen.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
           '[data-draft-action="send-all"]',
@@ -3295,7 +3294,7 @@ describe("a handheld's zones", () => {
         "phone-portrait",
         allergyNone,
       );
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await sendFromTable(el, drafts);
       expect(await activeTab(el)).toBe("garden");
       await signOut(el);
@@ -3313,7 +3312,7 @@ describe("a handheld's zones", () => {
         allergyNone,
       );
       drafts.bills.add("bill-table-room");
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await sendFromTable(el, drafts);
       expect(await activeTab(el)).toBe("garden");
       await signOut(el);
@@ -3330,7 +3329,7 @@ describe("a handheld's zones", () => {
         "phone-portrait",
         allergyNone,
       );
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await sendFromTable(el, drafts);
       expect(await activeTab(el)).toBe("garden");
       await signOut(el);
@@ -3344,7 +3343,7 @@ describe("a handheld's zones", () => {
       "a zone chosen after the return keeps its zone, on screen and in the address (saved %s)",
       async (saved) => {
         const { el } = await mountTables(selection(all, "room", saved));
-        await openFromBar(el, "table-garden");
+        await openFromFloor(el, "table-garden");
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
         await showZone(el, "room");
@@ -3358,7 +3357,7 @@ describe("a handheld's zones", () => {
       "a zone chosen after the return keeps its zone across a language change (saved %s)",
       async (saved) => {
         const { el } = await mountTables(selection(all, "room", saved));
-        await openFromBar(el, "table-garden");
+        await openFromFloor(el, "table-garden");
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
         await showZone(el, "room");
@@ -3380,7 +3379,7 @@ describe("a handheld's zones", () => {
 
     it("Back and Forward between two Floor zones after a table keep each entry's zone", async () => {
       const { el } = await mountTables(selection(all, "room"));
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
       await showZone(el, "room");
@@ -3403,7 +3402,7 @@ describe("a handheld's zones", () => {
     it("Back from the table onto the Floor opens the table's zone, and the address names it", async () => {
       const { el } = await mountTables(selection(all, "room"));
       await showZone(el, "room");
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       expect(location.pathname).toMatch(/\/pane\/menu$/);
       history.back();
       await expect.poll(() => location.pathname).toContain("/table/table-garden/bill/");
@@ -3420,7 +3419,7 @@ describe("a handheld's zones", () => {
 
     it("selecting the current zone again keeps it after returning from a table", async () => {
       const { el } = await mountTables(selection(all, "room"));
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       await showZone(el, "room");
       const shown = navigationGuardFor(window)!.position.index;
@@ -3438,7 +3437,7 @@ describe("a handheld's zones", () => {
         getDeviceZones: vi.fn().mockRejectedValue({ code: "server.internal" }),
       });
       await showZone(el, "room");
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
     });
@@ -3449,7 +3448,7 @@ describe("a handheld's zones", () => {
         { ...tableIn("table-room", "room"), zoneId: null },
         gardenTable(),
       ]);
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
       await vi.waitFor(() => expect(floor(el).tables[0]!.zoneId).toBeNull());
@@ -3478,7 +3477,7 @@ describe("a handheld's zones", () => {
       const { el } = await mountTables(selection(all, "room"));
       el.router = router;
       await el.updateComplete;
-      await openFromBar(el, "table-garden");
+      await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
       router.dispatchEvent(

@@ -124,7 +124,8 @@ export class TableBillNavigation {
     if (this.host.activeTableId() !== tableId || this.host.openingTableId() !== undefined)
       return false;
     const table = this.host.tables().find((row) => row.id === tableId);
-    const party = table && (table.party ?? this.host.newlySeated(table));
+    if (!table || table.zoneId !== this.host.tableZoneId()) return false;
+    const party = table.party ?? this.host.newlySeated(table);
     if (!party || party.id !== this.host.orderParty()?.id) return false;
     this.onOpenBarTable({ tableId, held: true });
     return true;
