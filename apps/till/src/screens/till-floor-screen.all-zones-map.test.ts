@@ -1,4 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fitSmallMap, type WtFloorMap } from "@waitron/ui";
 import { focusByKeyboard } from "@waitron/ui/src/test-helpers.js";
@@ -102,9 +112,8 @@ async function mount(
 async function settle(el: TillFloorScreen): Promise<void> {
   await el.updateComplete;
   await el.closest("till-shell")!.updateComplete;
-  // The card's width is read by a ResizeObserver, which answers after the next layout.
-  await new Promise(requestAnimationFrame);
-  await new Promise(requestAnimationFrame);
+  // The card's width is read after one frame's layout and drawn in the next frame.
+  for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
   await el.updateComplete;
 }
 
@@ -129,10 +138,18 @@ const viewOf = (el: TillFloorScreen) =>
 const isBlock = (el: TillFloorScreen, zoneId: string) =>
   card(el, zoneId).hasAttribute("data-overview-block");
 
+/** Every uncaught error on the page. Chromium reports a ResizeObserver loop as one, which fails no
+ * test by itself, and Vitest stops failing on the rest while this listener is on. */
+const pageErrors: string[] = [];
+const onPageError = (event: ErrorEvent) => void pageErrors.push(event.message);
+beforeAll(() => window.addEventListener("error", onPageError));
+afterAll(() => window.removeEventListener("error", onPageError));
+
 beforeEach(() => vi.restoreAllMocks());
 afterEach(async () => {
   cleanupWidgets();
   await resetPage();
+  expect(pageErrors.splice(0), "uncaught page errors").toEqual([]);
 });
 
 describe("All zones on a phone: Map or List", () => {
@@ -362,19 +379,27 @@ describe("All zones on a phone: the Map page", () => {
     expect(isBlock(el, "z2")).toBe(true);
   });
 
-  it("keeps a classic scrollbar's room free, so one appearing cannot turn a map into a block and back", async () => {
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, floorToastStyles.styleSheet!];
-    onTestFinished(() => {
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-        (sheet) => sheet !== floorToastStyles.styleSheet,
-      );
-    });
-    const el = await mount();
+  const CLASSIC_SCROLLBAR = 15;
+  function adoptInDocument(sheet: CSSStyleSheet): () => void {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    const drop = () => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((one) => one !== sheet);
+    };
+    onTestFinished(drop);
+    return drop;
+  }
+  function giveClassicScrollbar(el: TillFloorScreen): HTMLElement {
     const shell = el.closest("till-shell")!.shadowRoot!;
     const classic = new CSSStyleSheet();
-    classic.replaceSync(".body::-webkit-scrollbar { width: 15px; }");
+    classic.replaceSync(`.body::-webkit-scrollbar { width: ${CLASSIC_SCROLLBAR}px; }`);
     shell.adoptedStyleSheets = [...shell.adoptedStyleSheets, classic];
-    const body = shell.querySelector<HTMLElement>(".body")!;
+    return shell.querySelector<HTMLElement>(".body")!;
+  }
+
+  it("keeps a classic scrollbar's room free on the Map alone", async () => {
+    adoptInDocument(floorToastStyles.styleSheet!);
+    const el = await mount();
+    const body = giveClassicScrollbar(el);
     const kept = () => body.offsetWidth - body.clientWidth;
     expect(kept()).toBe(15);
     await press(el);
@@ -384,6 +409,50 @@ describe("All zones on a phone: the Map page", () => {
     el.allZones = false;
     await settle(el);
     expect(kept()).toBe(0);
+  });
+
+  /** Headless Chromium hides a scrollbar and gives it no room unless a gutter is kept: this border
+   * takes what is missing. */
+  function drawStandInScrollbar(body: HTMLElement): void {
+    body.style.borderInlineEnd = "";
+    const kept = body.offsetWidth - body.clientWidth;
+    if (body.scrollHeight > body.clientHeight)
+      body.style.borderInlineEnd = `${CLASSIC_SCROLLBAR - kept}px solid transparent`;
+  }
+
+  it("never turns a map into a block and back as a classic scrollbar comes and goes", async () => {
+    adoptInDocument(floorToastStyles.styleSheet!);
+    const noRoomKept = new CSSStyleSheet();
+    noRoomKept.replaceSync("till-shell { --till-body-scrollbar-gutter: auto !important; }");
+    const keepRoom = adoptInDocument(noRoomKept);
+    const atCutoff = [tableAt("t2", "z2", 2, 6), tableAt("t3", "z2", 36, 6, 30)];
+    const el = await mount({ zones: [zones[1]!], tables: atCutoff }, 390, 400);
+    const body = giveClassicScrollbar(el);
+    const cardWidth = () => nameButton(el, "z2")!.getBoundingClientRect().width;
+    const isMapAt = (width: number) =>
+      fitSmallMap(
+        atCutoff.map(({ today }) => today!.placement!),
+        width,
+      )!.isMap;
+    expect(isMapAt(cardWidth())).toBe(true);
+    expect(isMapAt(cardWidth() - CLASSIC_SCROLLBAR)).toBe(false);
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+
+    const changes = async () => {
+      let [count, before] = [0, isBlock(el, "z2")];
+      for (let frame = 0; frame < 24; frame += 1) {
+        drawStandInScrollbar(body);
+        await new Promise(requestAnimationFrame);
+        const block = isBlock(el, "z2");
+        if (block !== before) count += 1;
+        before = block;
+      }
+      return count;
+    };
+    expect(await changes(), "changes with no room kept").toBeGreaterThan(5);
+    keepRoom();
+    await settle(el);
+    expect(await changes(), "changes with the room kept").toBe(0);
   });
 
   it("draws one ring round a focused block, the card's own", async () => {

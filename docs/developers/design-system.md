@@ -3084,6 +3084,10 @@ cards. A card's name and count labels start at the same inset. On a phone the ca
 side inset. Pass the most urgent preparation alert to
 `counterZoneAlertDot` for the same dot as the zone chooser.
 
+Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room- or counter-card
+alerts. The dot is 12 px in both places; the chooser puts it after the Ready count on a Counter row.
+`words` is required: it is the alert a screen reader speaks for the dot.
+
 ### All zones on a narrow floor (till)
 
 On a floor narrower than the wide till's, **All zones** has the bar's Map / List button when any of its
@@ -3115,10 +3119,6 @@ exactly that width and height, with no `compact`, `corner`, border or padding. S
 height as its `block-size`, unrounded, and turn off any `aspect-ratio`, `min-block-size` and
 `max-block-size`. Scrolling must not change the width either: the till reserves the scrollbar's room
 while Map shows, or a map could become a block and back without end.
-
-Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room- or counter-card
-alerts. The dot is 12 px in both places; the chooser puts it after the Ready count on a Counter row.
-`words` is required: it is the alert a screen reader speaks for the dot.
 
 ### The order's sent rows (till)
 

@@ -62,7 +62,7 @@ export function floorOverview(
 }
 
 /** All zones' Map on a phone: one card under another, each area too cramped for a map at
- * `cardWidth` a block. Until that width is known, a card shows its name alone. */
+ * `cardWidth` a block. Until that width is known, a card shows only its name and its dot. */
 export function floorOverviewMap(
   rooms: readonly OverviewRoom[],
   marks: ReadonlyMap<string, ZoneJob>,

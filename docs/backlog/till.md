@@ -2255,7 +2255,7 @@ Tables and Counter. On a handheld, the table shortcuts sit beside More in Find a
 The Tables zone chooser opens selected Counter zones on tills and handhelds, and opens the
 device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
 **New order**. On a till that starts on Tables, **New sale** on Paid returns to that Counter's
-overview. A handheld keeps the shared zone chooser and urgent cue on Counter.
+overview. A handheld keeps the shared zone chooser on Counter.
 Counter orders use the table ticket's dish rows and action bar. Their ⋮ offers **Full invoice**,
 also available from **Pay**. Counter and wide Table orders show receipt-printer status when it is
 unknown, unconfigured or unavailable.
@@ -2264,7 +2264,7 @@ In a table zone set to pay first, **Pay and send** saves the round and sends it 
 when it is paid. **+ New bill** starts another round at the same seat.
 On a narrow Tables screen, List groups the room's collection jobs by station, names dishes and offers
 Collected for all fully ready dishes at the table, with Undo. In All zones, List brings those jobs
-from the device’s table zones together. A single room shows the most urgent job elsewhere.
+from the device’s table zones together.
 A narrow till with Counter can open a queue from its ready count.
 Receiving desks can open incoming transfers from Tables and the Counter queue. **More → Transfers**
 handles sending, outgoing history and withdrawal. The transfer's table picker stays
