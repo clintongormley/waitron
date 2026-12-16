@@ -1,5 +1,7 @@
 import { codeMessage } from "../i18n/codes.js";
 import { localRefusals, refusalBox } from "../widgets/refusal-box.js";
+import { ref } from "lit/directives/ref.js";
+import { markOverflow } from "../widgets/edge-fade.js";
 import { repeat } from "lit/directives/repeat.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -47,7 +49,20 @@ export interface StationBoardHost {
   relatedStations?: ReadonlyMap<string, StationColour | undefined>;
 }
 
+export function stationChipFade() {
+  let observer: ResizeObserver | undefined;
+  return (content?: Element) => {
+    observer?.disconnect();
+    if (!content) return;
+    const row = content.parentElement!;
+    observer = new ResizeObserver(() => markOverflow(row));
+    observer.observe(row);
+    observer.observe(content);
+  };
+}
+
 interface DeviceBoardHost extends StationBoardHost {
+  chipFade: ReturnType<typeof stationChipFade>;
   chipError?: string;
   reportChipError?(code?: string): void;
   api: TillApi;
@@ -58,7 +73,7 @@ export function renderStationPicker(view: {
   stations: Station[];
   allStations: Station[];
   active: Station | undefined;
-  host: DeviceBoardHost;
+  host: Omit<DeviceBoardHost, "chipFade">;
   queue: StationQueueGroup[];
   notices: KitchenNotice[];
   printersDown: StationPrinterDown[];
@@ -337,12 +352,17 @@ function mergedBody(
       relatedGroups(station.queue, host).map((group) => ({ ...group, stationId: station.id })),
     )
     .sort((a, b) => Date.parse(a.queuedAt) - Date.parse(b.queuedAt));
-  const notices = html`<div class="station-controls">
-      ${repeat(
-        available,
-        (station) => station.id,
-        (station) => stationToday(host, station, "chip"),
-      )}
+  const notices = html`<div
+      class="station-controls edge-fade"
+      @scroll=${(event: Event) => markOverflow(event.currentTarget as HTMLElement)}
+    >
+      <div ${ref(host.chipFade)}>
+        ${repeat(
+          available,
+          (station) => station.id,
+          (station) => stationToday(host, station, "chip"),
+        )}
+      </div>
     </div>
     ${host.chipError ? html`<p class="error" role="alert">${codeMessage(host.chipError)}</p>` : nothing}
     ${stationWarnings(stations)}`;

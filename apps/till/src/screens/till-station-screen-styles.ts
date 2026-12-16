@@ -1,4 +1,5 @@
 import { css, unsafeCSS } from "lit";
+import { edgeFadeStyles } from "../widgets/edge-fade.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const tillStationScreenStyles = css`
@@ -46,14 +47,20 @@ export const tillStationScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
+  ${edgeFadeStyles}
   .station-controls {
+    --fade-width: calc(2 * var(--wt-space-6));
+    overflow-x: auto;
+    scroll-padding-inline: var(--wt-space-1);
+    padding: var(--wt-space-1);
+  }
+  .station-controls > div {
+    width: max-content;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: max-content;
     justify-content: start;
     gap: 0 var(--wt-space-2);
-    overflow-x: auto;
-    padding: var(--wt-space-1);
   }
   .screen[data-device-header]:has(.station-controls) {
     gap: 0;

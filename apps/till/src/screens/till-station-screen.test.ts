@@ -2434,6 +2434,25 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       },
     );
 
+    it("fades only the edges hiding more stations on Merged", async () => {
+      await page.viewport(390, 844);
+      const stations = ["Kitchen", "Downstairs bar", "Upstairs bar"].map((name, i) =>
+        available("st-" + i, name, []),
+      );
+      const { el } = await mountMerged({ stations });
+      const row = el.shadowRoot!.querySelector<HTMLElement>(".station-controls")!;
+      expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+      await expect.poll(() => getComputedStyle(row).maskImage).not.toBe("none");
+      expect(row.dataset.overflow).toBe("end");
+      row
+        .querySelectorAll("till-station-today")[2]!
+        .shadowRoot!.querySelector("wt-row-actions")!
+        .scrollIntoView({ inline: "nearest" });
+      await expect.poll(() => row.dataset.overflow).toBe("start");
+      await page.viewport(1280, 900);
+      await expect.poll(() => getComputedStyle(row).maskImage).toBe("none");
+    });
+
     it("counts closed and switched-off work but only offers controlled stations", async () => {
       localStorage.setItem(viewKey("dev-1"), "merged");
       const bar = available("st-2", "Bar", olderBarQueue);

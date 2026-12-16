@@ -55,6 +55,7 @@ import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-ap
 import type { BillEditExpected } from "../api/order-types.js";
 import {
   drawnDeviceStationBoards,
+  stationChipFade,
   renderStationDevice,
   renderStationPicker,
   renderStationStatus,
@@ -171,6 +172,7 @@ export class TillStationScreen extends LitElement {
   readonly #stationSettings = new StationScreenSettings();
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
+  readonly #chipFade = stationChipFade();
   @state() private chipError?: string;
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
@@ -906,6 +908,7 @@ export class TillStationScreen extends LitElement {
         ...this.#boardHost,
         api: this.api,
         reload: () => this.#reload(),
+        chipFade: this.#chipFade,
         chipError: this.chipError,
         reportChipError: (code) => {
           this.chipError = code;
