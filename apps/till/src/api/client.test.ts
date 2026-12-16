@@ -511,9 +511,9 @@ describe("TillApi", () => {
     "reports the actual reader submission before both POSTs when retrying an unanswered payment with outcome %s",
     async (simulationOutcome) => {
       const onSubmission = vi.fn();
-      const beforePosts: string[] = [];
+      const beforePosts: unknown[] = [];
       const fetchStub = vi.fn<typeof fetch>(() => {
-        beforePosts.push(onSubmission.mock.lastCall?.[0]);
+        beforePosts.push(onSubmission.mock.lastCall);
         onSubmission.mockClear();
         return Promise.reject(new TypeError("Failed to fetch"));
       });
@@ -539,7 +539,7 @@ describe("TillApi", () => {
       };
       expect(first.submissionId).toEqual(expect.any(String));
       expect(first.simulationOutcome).toBe(simulationOutcome);
-      expect(beforePosts).toEqual([first.submissionId, first.submissionId]);
+      expect(beforePosts).toEqual([[first.submissionId], [first.submissionId, true]]);
       expect(fetchStub).toHaveBeenLastCalledWith(
         `/api/working-orders/wo1/payments/${first.submissionId}/check`,
         expect.objectContaining({ method: "POST" }),

@@ -2411,9 +2411,9 @@ export class TillApp extends LitElement {
     try {
       const out = await api.pay(req, {
         ...options,
-        onSubmission: (submissionId) => {
-          options?.onSubmission?.(submissionId);
-          if (!sameSession()) return;
+        onSubmission: (submissionId, checking) => {
+          options?.onSubmission?.(submissionId, checking);
+          if (checking || !sameSession()) return;
           const live = {
             billId: req.id,
             dialogId,

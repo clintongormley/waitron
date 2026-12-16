@@ -2131,6 +2131,17 @@ describe("a presented bill on a handheld", () => {
     expect(stubs.getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
   });
 
+  it("does not offer Stop while checking an earlier card submission", async () => {
+    const pay = vi.fn((_req, options: { onSubmission(id: string, checking: boolean): void }) => {
+      options.onSubmission("table-submission", true);
+      return new Promise<PayOutcome>(() => {});
+    });
+    const { el } = await openPresented({ pay });
+    await takeOnReader(el);
+    expect(pay).toHaveBeenCalledOnce();
+    expect(inPresented(el, "[data-pay-cancel-reader]")).toBeNull();
+  });
+
   it.each([
     ["requested", "declined", "stripe"],
     ["unknown", "declined", "stripe"],
