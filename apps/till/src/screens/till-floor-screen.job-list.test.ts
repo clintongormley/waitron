@@ -707,6 +707,7 @@ it.each([
         now,
       });
       const title = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-words')!;
+      expect(el.shadowRoot!.querySelector(".floor-job-section")).toBeNull();
       const age = title.querySelector(".floor-job-time")!;
       expect(age.textContent).toBe(elapsed);
       expect(title.textContent!.replace(/\s+/g, " ").trim()).toMatch(new RegExp(` · ${elapsed}$`));
