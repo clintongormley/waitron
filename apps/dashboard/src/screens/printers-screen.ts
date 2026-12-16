@@ -1268,7 +1268,9 @@ export class PrintersScreen extends LitElement {
     this.joinError = null;
     try {
       const { choices } = await this.api.joinChallenge(id);
-      this.challenges = { ...this.challenges, [id]: choices };
+      // Each read answers in its own order, and shown numbers must not move under a finger.
+      if (this.challenges[id] === undefined)
+        this.challenges = { ...this.challenges, [id]: choices };
     } catch (error) {
       if (read !== this.#numbersReads || this.openRequest?.id !== id) return;
       if (isUnreachableReadError(error) || codeOf(error) === "server.internal")

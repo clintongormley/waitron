@@ -3775,6 +3775,40 @@ describe("printers-screen", () => {
     },
   );
 
+  it("keeps the numbers already shown in place when the first read answers after the second", async () => {
+    const answers: ((value: { choices: string[] }) => void)[] = [];
+    const api = stubApi({
+      joinChallenge: vi.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answers.push(resolve);
+          }),
+      ),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-cancel]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    const shown = () =>
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice]")].map(
+        (button) => button.dataset.choice,
+      );
+
+    answers[1]!({ choices: CHOICES });
+    await flush(el);
+    expect(shown()).toEqual(CHOICES);
+
+    answers[0]!({ choices: [...CHOICES].reverse() });
+    await flush(el);
+    expect(shown()).toEqual(CHOICES);
+  });
+
   it("shows none of the retired generate-code controls", async () => {
     const api = stubApi();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
