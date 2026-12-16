@@ -6427,6 +6427,25 @@ it("draws a live product update once while no Move window is open", async () => 
   expect(el.api.previewProductItemsRouting).not.toHaveBeenCalled();
 });
 
+it("says no product changes in the Move folder window as the shared sentence", async () => {
+  const el = await mountBrowser();
+  vi.mocked(el.api.previewProductItemsRouting).mockResolvedValue({
+    moves: [],
+    stations: [],
+    periods: [],
+  });
+  await selectKeys(el, ["folder:d"]);
+  await press(el, "move");
+  await destination(el, "f");
+  const sentence = () =>
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-test="folder-routing-preview"] .empty-read-message',
+    );
+  await vi.waitFor(() => expect(sentence()).not.toBeNull());
+  expect(sentence()!.textContent).toBe("No product changes where it is made.");
+  expect(getComputedStyle(sentence()!).textAlign).toBe("center");
+});
+
 it("keeps the folder preview's grey shapes and failed panel a field gap below Destination", async () => {
   const el = await mountBrowser();
   const gap = computedLength(el.shadowRoot!, "var(--wt-space-4)");
