@@ -1590,7 +1590,7 @@ export const en = {
   "business_day.new_start": "New start",
   "business_day.new_start_value": "{time}, from {when}",
   "business_day.day_length": "Business day {day} lasts {duration}.",
-  "business_day.changed": "The business-day clock changed. Close and reopen to review it.",
+  "business_day.changed": "The business-day start has changed.",
   "business_day.takes_effect": "Changes at the next changeover: {when}.",
   "business_day.today_runs": "Today's business day ({day}) runs {start} → {end}: {duration}.",
   "business_day.day_runs": "Business day {day} runs {start} → {end}: {duration}.",
@@ -1607,8 +1607,7 @@ export const en = {
   "business_day.conflict_on_special_day": "{name}: {line}",
 
   "business_day.open_hours": "Review opening hours",
-  "business_day.changeover_passed":
-    "That changeover has just passed. Check the new time and save again.",
+  "business_day.changeover_passed": "That changeover has just passed.",
   "business_day.clock_transition": "The clocks change on {date}. Save again from {when}.",
   "business_day.change": "Change start",
   "venue_details.name": "Venue name",
@@ -6922,7 +6921,7 @@ export const es: Record<StringKey, string> = {
   "business_day.new_start": "Nuevo inicio",
   "business_day.new_start_value": "{time}, desde {when}",
   "business_day.day_length": "El día de trabajo {day} dura {duration}.",
-  "business_day.changed": "El inicio del día ha cambiado. Cierra y vuelve a abrir para revisarlo.",
+  "business_day.changed": "El inicio del día de trabajo ha cambiado.",
   "business_day.takes_effect": "Cambia en el próximo cambio de día: {when}.",
   "business_day.today_runs": "El día de trabajo de hoy ({day}) va de {start} a {end}: {duration}.",
   "business_day.day_runs": "El día de trabajo {day} va de {start} a {end}: {duration}.",
@@ -6940,8 +6939,7 @@ export const es: Record<StringKey, string> = {
   "business_day.conflict_on_special_day": "{name}: {line}",
 
   "business_day.open_hours": "Revisar horarios",
-  "business_day.changeover_passed":
-    "Ese cambio de día acaba de pasar. Revisa la nueva hora y vuelve a guardar.",
+  "business_day.changeover_passed": "Ese cambio de día acaba de pasar.",
   "business_day.clock_transition":
     "La hora oficial cambia el {date}. Vuelve a guardar desde {when}.",
   "business_day.change": "Cambiar inicio",

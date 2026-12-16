@@ -428,19 +428,11 @@ it.each([
 });
 
 it.each([
-  ["connection.failed", "en-GB", "The business-day clock changed. Close and reopen to review it."],
-  [
-    "venue.business_day_locked",
-    "en-GB",
-    "The business-day clock changed. Close and reopen to review it.",
-  ],
-  [
-    "venue.business_day_locked",
-    "es-ES",
-    "El inicio del día ha cambiado. Cierra y vuelve a abrir para revisarlo.",
-  ],
+  ["connection.failed", "en-GB", "The business-day start has changed."],
+  ["venue.business_day_locked", "en-GB", "The business-day start has changed."],
+  ["venue.business_day_locked", "es-ES", "El inicio del día de trabajo ha cambiado."],
 ] as const)(
-  "shows how to reopen a stale edit alongside a %s refusal in %s",
+  "says the saved start changed alongside a %s refusal in %s",
   async (code, locale, staleMessage) => {
     setLocale(locale);
     const { el } = await rig({
@@ -985,8 +977,8 @@ const refusing = (params: Record<string, unknown>) => ({
   },
 });
 it.each([
-  ["en-GB", "That changeover has just passed. Check the new time and save again."],
-  ["es-ES", "Ese cambio de día acaba de pasar. Revisa la nueva hora y vuelve a guardar."],
+  ["en-GB", "That changeover has just passed."],
+  ["es-ES", "Ese cambio de día acaba de pasar."],
 ])(
   "names a changeover that passed during Save in %s and previews again",
   async (locale, message) => {
@@ -1106,7 +1098,7 @@ it("says the clock changed when it changes under a preview refused over the time
   await click(el, "change");
   await change(el, "dayCutover", "02:30");
   await expect.poll(() => q<WtInput>(el, "[name=dayCutover]")!.error).toBeTruthy();
-  const changed = "The business-day clock changed. Close and reopen to review it.";
+  const changed = "The business-day start has changed.";
   el.model = {
     ...october(),
     clock: {

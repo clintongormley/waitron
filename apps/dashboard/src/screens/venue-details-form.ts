@@ -50,7 +50,7 @@ export function venueDetailProblems(
       const pack = getCountryPack(country);
       const area = pack && findAdministrativeArea(pack, province ?? "");
       if (pack?.postalCode?.validate(value).valid === false) problems[field] = "postcode";
-      // Without a known province the server refuses any postcode change, for that reason instead.
+      // Where a country has provinces, the server refuses a postcode change while the province is unknown.
       else if (pack && area && !postalCodeFitsArea(pack, value, area))
         problems[field] = "postcode_province";
     }
