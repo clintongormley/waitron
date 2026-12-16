@@ -1557,6 +1557,11 @@ const topics: {
     base: dashboardFloor(dashboardGalician, "gl-ES"),
   },
   {
+    name: "Galician Dashboard Calendar",
+    english: dashboardCalendar(VENUE_SERVICE_STRINGS.en),
+    base: dashboardCalendar(VENUE_SERVICE_STRINGS["gl-ES"]),
+  },
+  {
     name: "Galician Dashboard Bookings",
     english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
     base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
@@ -2059,6 +2064,14 @@ const topics: {
     overrides: dashboardLanguageCodeText("ca-ES-valencia"),
   },
 ];
+
+function dashboardCalendar(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) =>
+      /^(calendar|year|month|week|day)\.|^nav\.calendar$/.test(key),
+    ),
+  );
+}
 
 function dashboardFloor(strings: Strings, locale: "en" | "gl-ES"): Strings {
   const refusals = Object.entries(dashboardCodes).filter(([key]) =>
