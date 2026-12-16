@@ -525,9 +525,11 @@ export class EmailScreen extends LitElement {
   #renderFailures() {
     if (!this.canReadCaptured) return nothing;
     const failed = this.#queries.failure("getEmailFailures");
-    const feed = failed ? null : this.failures;
-    const pause = feed?.pause;
+    const feed = this.failures;
+    const pause = failed ? undefined : feed?.pause;
     const feedback = this.resumeFeedback;
+    const spokenFor = this.#bothUnreachable;
+    if (spokenFor && !feed?.entries.length && !feedback) return nothing;
     if (!failed && !feed && !feedback) {
       return this.failures === undefined
         ? this.#failuresRead.render("email-failures-loading", !this.#inboxPending)
@@ -555,7 +557,7 @@ export class EmailScreen extends LitElement {
       }
       ${feedback && (!pause || feedback !== "failed") ? html`<p><wt-notice duration="0" class=${feedback === "failed" ? "error" : ""}>${t(`email.pause.${feedback}`)}</wt-notice></p>` : nothing}
       ${
-        failed && !this.#bothUnreachable
+        failed && !spokenFor
           ? html`<div data-test="failures-read-error">
               ${dashboardReadNotice(
                 failed.error,
@@ -581,7 +583,7 @@ export class EmailScreen extends LitElement {
                   </li>`,
               )}
             </ol>`
-          : feed
+          : feed && !failed
             ? html`<div class="empty-list" data-test="failures-empty">
                 ${emptyReadMessage(t("email.failures.empty"))}
               </div>`

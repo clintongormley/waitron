@@ -2,7 +2,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
-import type { EmailInbox } from "../api/email-theme-api.js";
+import type { EmailFailures, EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { EmailScreen } from "./email-screen.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -244,11 +244,15 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
     expect(panelWords(el, "failures-read-error")).toBe(
       "Delivery failures could not be loaded. Waitron could not reach Cloud or verify its reply.",
     );
-    expect(addressText.query()).toBeNull();
   });
+  await expect.element(addressText).toBeVisible();
+  expect(el.shadowRoot!.textContent).toContain("2 more in the last 31 days.");
+  const panel = q(el, "[data-test=failures-read-error]")!.getBoundingClientRect();
+  expect(panel.top).toBeGreaterThanOrEqual(q(el, "section h2")!.getBoundingClientRect().bottom);
+  expect(panel.bottom).toBeLessThanOrEqual(q(el, ".failure-row")!.getBoundingClientRect().top);
   liveData.refresh();
-  await vi.waitFor(() => expect(addressText.query()).not.toBeNull());
-  expect(panels(el)).toHaveLength(0);
+  await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+  await expect.element(addressText).toBeVisible();
 });
 
 it.each(["resumed", "changed", "operator", "failed"] as const)(
@@ -732,6 +736,37 @@ describe("email-screen failed loads", () => {
     return el;
   }
 
+  /** Waits until both reads have failed to reach the box and the inbox's panel speaks for both. */
+  const bothUnreachable = (el: EmailScreen) =>
+    vi.waitFor(() => {
+      expect(panelWords(el, "inbox-read-error")).toBe("Can't reach the box.");
+      expect(q(el, "[data-test=email-failures-loading]")).toBeNull();
+      expect(panels(el)).toHaveLength(1);
+    });
+  const NOT_DELIVERED: EmailFailures = {
+    entries: ["first@example.test", "second@example.test"].map((recipient, at) => ({
+      messageId: `failure-${at + 1}`,
+      recipient,
+      class: "invoice",
+      failedAt: "2026-12-01T10:15:00.000Z",
+      reason: "hard_bounce",
+      retry: "available",
+    })),
+    olderCount: 2,
+  };
+  const PAUSE = { pauseId: "pause-1", operatorRequired: false };
+  async function mountLive(failures: EmailFailures | null) {
+    const liveData = new LiveData();
+    const client = Object.assign(api(), { liveData });
+    vi.mocked(client.getEmailFailures).mockResolvedValue(failures);
+    const el = await mountApi(client);
+    await vi.waitFor(() => {
+      expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
+      expect(q(el, "[data-test=email-failures-loading]")).toBeNull();
+    });
+    return { el, client, liveData };
+  }
+
   it("shows a failed first inbox read in the inbox's place, and Try again reads it and moves focus to the heading", async () => {
     const client = api();
     vi.mocked(client.getEmailInbox).mockRejectedValueOnce({ code: "server.internal" });
@@ -835,10 +870,9 @@ describe("email-screen failed loads", () => {
     vi.mocked(client.getEmailInbox).mockRejectedValueOnce(UNREACHABLE);
     vi.mocked(client.getEmailFailures).mockRejectedValueOnce(UNREACHABLE).mockResolvedValue(FEED);
     const el = await mountApi(client);
-    await vi.waitFor(() => expect(panelWords(el, "inbox-read-error")).toBe("Can't reach the box."));
-    await vi.waitFor(() => expect(q(el, "section h2")).not.toBeNull());
-    expect(panels(el)).toHaveLength(1);
-    expect(q(el, "section")?.textContent?.trim()).toBe("Couldn't deliver");
+    await bothUnreachable(el);
+    expect(q(el, "section")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain("Couldn't deliver");
 
     await pressTryAgain(el, "inbox-read-error");
 
@@ -859,8 +893,7 @@ describe("email-screen failed loads", () => {
       .mockRejectedValueOnce(UNREACHABLE)
       .mockReturnValue(new Promise(() => undefined));
     const el = await mountApi(client);
-    await vi.waitFor(() => expect(q(el, "section h2")).not.toBeNull());
-    expect(panels(el)).toHaveLength(1);
+    await bothUnreachable(el);
 
     await pressTryAgain(el, "inbox-read-error");
 
@@ -890,6 +923,133 @@ describe("email-screen failed loads", () => {
     await vi.waitFor(() => expect(client.getEmailInbox).toHaveBeenCalledTimes(2));
     expect(client.getEmailFailures).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["for its own reason", { code: "cloud.unavailable" }, "failures-read-error"],
+    ["because the box cannot be reached", UNREACHABLE, "inbox-read-error"],
+  ])(
+    "keeps the failed deliveries and an open Retry email usable when they fail to load again %s",
+    async (_why, error, panel) => {
+      const { el, client, liveData } = await mountLive(NOT_DELIVERED);
+      const send = vi
+        .fn()
+        .mockResolvedValueOnce({ status: "refused" })
+        .mockResolvedValue({ status: "queued" });
+      Object.assign(client, { retryEmailFailure: send });
+      const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>(".failure-row")];
+      const result = (at: number) => rows()[at]!.querySelector("wt-notice")?.textContent?.trim();
+      const field = page.getByRole("textbox", { name: /Type the full email address/ });
+      const retry = page.getByRole("button", { name: "Retry email" });
+      const submit = page.getByRole("button", { name: "Send retry" });
+      await retry.first().click();
+      await field.fill("first@example.test");
+      await submit.click();
+      await vi.waitFor(() => expect(result(0)).toBe(t("email.retry.refused")));
+      await retry.nth(1).click();
+      await field.fill("second@exam");
+      const form = q(el, ".retry-form")!;
+      const keptOpen = async () => {
+        expect(q(el, ".retry-form")).toBe(form);
+        await expect.element(field).toHaveValue("second@exam");
+        expect(field.element().matches(":focus")).toBe(true);
+        expect(result(0)).toBe(t("email.retry.refused"));
+        expect(el.shadowRoot!.textContent).toContain("2 more in the last 31 days.");
+      };
+
+      vi.mocked(client.getEmailFailures).mockRejectedValue(error);
+      if (error === UNREACHABLE) vi.mocked(client.getEmailInbox).mockRejectedValue(error);
+      liveData.refresh();
+      await vi.waitFor(() => {
+        expect(panelWords(el, panel)).toBeTruthy();
+        expect(panels(el)).toHaveLength(1);
+      });
+      expect(q(el, "section h2")?.textContent).toBe("Couldn't deliver");
+      await keptOpen();
+      for (let at: Element | null = rows()[0]!; at; at = at.parentElement)
+        expect(getComputedStyle(at).opacity).toBe("1");
+
+      vi.mocked(client.getEmailFailures).mockResolvedValue(NOT_DELIVERED);
+      vi.mocked(client.getEmailInbox).mockResolvedValue(LOCAL);
+      liveData.refresh();
+      await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+      await keptOpen();
+
+      vi.mocked(client.getEmailFailures).mockRejectedValue(error);
+      liveData.refresh();
+      await vi.waitFor(() => expect(panels(el)).toHaveLength(1));
+      await field.fill("second@example.test");
+      await submit.click();
+      await vi.waitFor(() => expect(result(1)).toBe(t("email.retry.queued")));
+      expect(send).toHaveBeenLastCalledWith("failure-2", "second@example.test");
+    },
+  );
+
+  it.each([
+    ["rows", NOT_DELIVERED.entries],
+    ["no rows", []],
+  ])(
+    "draws neither the paused-mail card nor the empty sentence while the failed deliveries fail to load again over %s",
+    async (_kept, entries) => {
+      const { el, client, liveData } = await mountLive({ entries, olderCount: 0, pause: PAUSE });
+      const empties = entries.length === 0 ? 1 : 0;
+      const drawn = () => ({
+        cards: el.shadowRoot!.querySelectorAll(".pause").length,
+        empties: el.shadowRoot!.querySelectorAll("[data-test=failures-empty]").length,
+        rows: el.shadowRoot!.querySelectorAll(".failure-row").length,
+      });
+      expect(drawn()).toEqual({ cards: 1, empties, rows: entries.length });
+
+      vi.mocked(client.getEmailFailures).mockRejectedValueOnce({ code: "cloud.unavailable" });
+      liveData.refresh();
+      await vi.waitFor(() => expect(panelWords(el, "failures-read-error")).toBeTruthy());
+      expect(drawn()).toEqual({ cards: 0, empties: 0, rows: entries.length });
+
+      liveData.refresh();
+      await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+      expect(drawn()).toEqual({ cards: 1, empties, rows: entries.length });
+    },
+  );
+
+  it.each([
+    ["the box keeps no such list", null],
+    ["the list was empty", FEED],
+    ["only paused mail was shown", { ...FEED, pause: PAUSE }],
+  ])(
+    "does not draw Couldn't deliver beside the kept messages once neither read can reach the box and %s",
+    async (_before, failures) => {
+      const { el, client, liveData } = await mountLive(failures);
+      vi.mocked(client.getEmailInbox).mockRejectedValue(UNREACHABLE);
+      vi.mocked(client.getEmailFailures).mockRejectedValue(UNREACHABLE);
+      liveData.refresh();
+      await bothUnreachable(el);
+      expect(q(el, "section")).toBeNull();
+      expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
+    },
+  );
+
+  it.each([
+    ["resumed", "Waitron Cloud resumed sending."],
+    ["failed", "Waitron Cloud could not resume sending."],
+  ])(
+    "keeps Couldn't deliver for the Resume sending result (%s) when neither read can reach the box",
+    async (outcome, words) => {
+      const { el, client, liveData } = await mountLive({ ...FEED, pause: PAUSE });
+      client.resumePaidMail =
+        outcome === "failed"
+          ? vi.fn().mockRejectedValue(UNREACHABLE)
+          : vi.fn().mockResolvedValue({ status: "resumed" });
+      await page.getByRole("button", { name: "Resume sending" }).click();
+      await expect.element(page.getByText(words)).toBeVisible();
+
+      vi.mocked(client.getEmailInbox).mockRejectedValue(UNREACHABLE);
+      vi.mocked(client.getEmailFailures).mockRejectedValue(UNREACHABLE);
+      liveData.refresh();
+      await bothUnreachable(el);
+      expect(q(el, "section")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+        `Couldn't deliver ${words}`,
+      );
+    },
+  );
 
   it("shows a message that fails to open where the message goes, and Try again opens that message", async () => {
     const client = api(TWO);

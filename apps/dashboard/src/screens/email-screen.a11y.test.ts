@@ -1,3 +1,4 @@
+import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailInbox } from "../api/email-theme-api.js";
@@ -74,6 +75,37 @@ describe.each(["light", "dark"] as const)("email-screen a11y (%s theme)", (theme
       el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${button}]`)!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(3);
+    await expectNoA11yViolations(host);
+  });
+
+  it("renders failed deliveries kept under a failed load's panel, with Retry email open, accessibly", async () => {
+    const api = Object.assign(stubApi(LOCAL), { liveData: new LiveData() });
+    vi.mocked(api.getEmailFailures)
+      .mockResolvedValueOnce({
+        entries: [
+          {
+            messageId: "failure-1",
+            recipient: "buyer@example.test",
+            class: "invoice",
+            failedAt: "2026-12-01T10:15:00.000Z",
+            reason: "hard_bounce",
+            retry: "available",
+          },
+        ],
+        olderCount: 2,
+      })
+      .mockRejectedValue({ code: "server.internal" });
+    const { el, host } = await mountWidget<EmailScreen>(
+      "dashboard-email-screen",
+      { api, canReadCaptured: true },
+      theme,
+    );
+    const find = (selector: string) => el.shadowRoot!.querySelector<HTMLElement>(selector);
+    await vi.waitFor(() => expect(find(".retry-action wt-button")).not.toBeNull());
+    find(".retry-action wt-button")!.click();
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(find("[data-first-read-failed]")).not.toBeNull());
+    expect(find(".failure-row .retry-form")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
