@@ -1517,9 +1517,11 @@ describe("till-app: the party on a handheld", () => {
       reads.other.acted = true;
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
+      expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);
       openTestTable(el);
       await flush(el);
-      expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);
+      expect(api.getTabLines).toHaveBeenCalledTimes(lineReads + 1);
+      expect(api.getPartyBills).toHaveBeenCalledTimes(billReads + 1);
       emit(orderCard(el)!, type, detail);
       await flush(el);
 
@@ -1527,8 +1529,8 @@ describe("till-app: the party on a handheld", () => {
       await expect(command.mock.results[0]!.value).rejects.toMatchObject({
         code: "party.out_of_date",
       });
-      expect(api.getTabLines).toHaveBeenCalledTimes(lineReads + 1);
-      expect(api.getPartyBills).toHaveBeenCalledTimes(billReads + 1);
+      expect(api.getTabLines).toHaveBeenCalledTimes(lineReads + 2);
+      expect(api.getPartyBills).toHaveBeenCalledTimes(billReads + 2);
       expect(orderCard(el)!.party).toEqual(splitElsewhere.party);
       const text = banner(el)!.textContent!;
       expect(text).toContain(t("party.changed").replace("{table}", "4"));
