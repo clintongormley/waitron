@@ -4,6 +4,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 /** One dish of a table's or the counter basket's order, moving to another station. */
 export interface DishMove {
   kind?: undefined;
+  movedSelection?: () => void;
   workingOrderId: string;
   lineId: string;
   /** Every portion a grouped row moves, by line number; absent, the move is `lineId` alone. */

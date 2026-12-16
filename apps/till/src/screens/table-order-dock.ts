@@ -101,6 +101,8 @@ export class TableOrderDock {
   };
 
   render(draft: WorkingOrderStore | null) {
+    if (this.screen.sentSelection.active)
+      return { docked: true, foot: this.screen.sentSelection.foot() };
     const paid = paidTableFoot(this.screen, draft);
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
     const hasFoot = balanceAtFoot || paid !== undefined;

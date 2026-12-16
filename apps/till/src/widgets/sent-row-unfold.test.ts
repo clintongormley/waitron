@@ -297,6 +297,12 @@ it("holding one unfolded burger ticks only it, then a tap ticks its neighbour wi
   expect(ticks).toEqual([["burger-2"]]);
   el.sentPicks = new Set(["burger-2"]);
   await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-sent-unfold]")).toBeNull();
+  expect(el.shadowRoot!.textContent).toContain(t("table.family_unfolded"));
+  expect(
+    el.shadowRoot!.querySelector("[data-sent-select=burger-1]")?.getAttribute("aria-checked"),
+  ).toBe("false");
+  expect(portions(el)[1]!.hasAttribute("data-ticked")).toBe(true);
   await tapPortion(el, 2);
   expect(ticks).toEqual([["burger-2"], ["burger-3"]]);
   expect(opens).toEqual([]);

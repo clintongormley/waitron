@@ -22,7 +22,7 @@ import type { TillBasket } from "../widgets/basket.js";
 import { heldAsItLeaves } from "../widgets/leaving-sheet.js";
 import { draftDishSheet } from "../widgets/draft-dish-sheet.js";
 import { splitDraftLine } from "../widgets/draft-portions.js";
-import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
+import { draftSelectBox, draftSelectLabel } from "../widgets/row-selection.js";
 import type { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { renderFlagChoice } from "../widgets/flag-choice.js";
 import { helpBadge } from "../widgets/help-badge.js";
@@ -368,6 +368,7 @@ export class TableOrderDraftDishes {
     const scope = this.options.draftArrangementScope();
     const api = this.#host.api;
     return draftSections({
+      choosingSent: this.#host.sentSelection.active,
       layout,
       names,
       payFirst: this.#host.tablePayFirst,

@@ -19,7 +19,8 @@ import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js
 import { menuSheetMessageStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import type { savedDishView } from "./basket-adjustment-actions.js";
 import { dishFacts as savedFacts, dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
-import { type DraftRowTap, draftRowSlotStyles } from "./draft-row.js";
+import { draftRowSlotStyles } from "./row-selection.js";
+import { type DraftRowTap } from "./draft-row.js";
 import { formatMoney } from "@waitron/shared";
 import { dishSummaryLabel, dishUnitPrice } from "./dish-format.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";

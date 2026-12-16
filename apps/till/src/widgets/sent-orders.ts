@@ -54,6 +54,8 @@ import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
 import {
   CourseCompletion,
+  serveAll,
+  sentCourseBox,
   courseDishCount,
   courseKey,
   doneCourses,
@@ -295,7 +297,7 @@ export class TillSentOrders extends LitElement {
       this.#releaseHeading();
     const model = this.#model();
     const sections = model === null ? null : (this.#pressedModel ?? model).sections;
-    this.courseCompletion.update(opening, sections);
+    this.courseCompletion.update(opening, sections, this.sentPicks);
     const rows = this.#rowsOfModel();
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");
@@ -757,23 +759,6 @@ export class TillSentOrders extends LitElement {
   #waitingForPayment(section: SentSection): boolean {
     return this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);
   }
-  #serveAll(section: SentSection, released: readonly SentSlice[]): TemplateResult {
-    const off = this.busy || released.length === 0;
-    const groupId = section.group?.id ?? null;
-    return html`<wt-button
-      slot="end"
-      data-serve-all
-      variant="ghost"
-      ?disabled=${off}
-      aria-label=${section.group === null ? nothing : `${t("table.serve_group")} · ${groupName(section.group)}`}
-      @click=${() =>
-        this.#serve(
-          released.map((slice) => ({ lineId: slice.row.lineId, quantity: slice.quantity })),
-          groupId,
-        )}
-      >${t("table.serve_group")}</wt-button
-    >`;
-  }
   #section(
     section: SentSection,
     expected: HeldOrder,
@@ -794,50 +779,54 @@ export class TillSentOrders extends LitElement {
       completed === undefined
         ? this.#title(section)
         : html`${this.#sectionName(section) ? `${this.#sectionName(section)} · ` : ""}${completed}`;
+    const box =
+      expanded === false ? nothing : sentCourseBox(this, section, this.#sectionName(section));
     return html`<section
       class="group"
       data-sent-section=${id}
       data-held-group=${held ? id : nothing}
     >
-      <wt-course-heading
-        level="3"
-        mark=${label ? "held" : nothing}
-        mark-label=${label ?? nothing}
-        .expanded=${expanded}
-        @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-          this.#courseOpen.set(id, event.detail.open);
-          this.requestUpdate();
-        }}
-      >
-        ${
-          held
-            ? html`<span
-                class="section-title"
-                data-section-title
-                data-group-drag=${id}
-                @contextmenu=${preventTouchContextMenu}
-                @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
-                ><span
-                  >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
-                ></span
-              >`
-            : html`<span class="section-title" data-section-title>${title}</span>`
-        }
-        ${
-          held && expanded
-            ? sentHeldActions(
-                section.group!,
-                expected,
-                fireInReminder,
-                this.busy,
-                (groupId) => this.#groupCommand("fire-group", groupId),
-                (order, groupId, to) => this.#reorder(order, groupId, to),
-              )
-            : nothing
-        }
-        ${expanded && (released.length > 0 || (!held && !this.#waitingForPayment(section))) ? this.#serveAll(section, released) : nothing}
-        ${expanded === false ? html`<span slot="end" class="course-count">${courseDishCount([section])}</span>` : nothing}
-      </wt-course-heading>
+      <div class="draft-course-header">
+        ${box}<wt-course-heading
+          level="3"
+          mark=${label ? "held" : nothing}
+          mark-label=${label ?? nothing}
+          .expanded=${box === nothing ? expanded : undefined}
+          @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+            this.#courseOpen.set(id, event.detail.open);
+            this.requestUpdate();
+          }}
+        >
+          ${
+            held
+              ? html`<span
+                  class="section-title"
+                  data-section-title
+                  data-group-drag=${id}
+                  @contextmenu=${preventTouchContextMenu}
+                  @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
+                  ><span
+                    >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
+                  ></span
+                >`
+              : html`<span class="section-title" data-section-title>${title}</span>`
+          }
+          ${
+            held && expanded
+              ? sentHeldActions(
+                  section.group!,
+                  expected,
+                  fireInReminder,
+                  this.busy,
+                  (groupId) => this.#groupCommand("fire-group", groupId),
+                  (order, groupId, to) => this.#reorder(order, groupId, to),
+                )
+              : nothing
+          }
+          ${expanded && (released.length > 0 || (!held && !this.#waitingForPayment(section))) ? serveAll(this.busy, (lines, id) => this.#serve(lines, id), section, released) : nothing}
+          ${expanded === false ? html`<span slot="end" class="course-count">${courseDishCount([section])}</span>` : nothing}
+        </wt-course-heading>
+      </div>
       <ul
         ?hidden=${expanded === false}
         @pointercancel=${() => this.#releasePointer()}
@@ -850,11 +839,14 @@ export class TillSentOrders extends LitElement {
             const unfolded = unfoldedRows.some((each) => each.id === row.id);
             return html`${this.#row(section, linesById, row, opening, now, {
               ...sentRowPrice(row, this.coursePrices, (value) => this.#money(value)),
-              end: unfoldArrow(row, unfolded, () => {
-                this.#unfolded = unfolded ? undefined : rowPortions(row);
-                this.requestUpdate();
-                this.#releasePointer();
-              }),
+              unfolded,
+              end: this.sentPicks?.size
+                ? nothing
+                : unfoldArrow(row, unfolded, () => {
+                    this.#unfolded = unfolded ? undefined : rowPortions(row);
+                    this.requestUpdate();
+                    this.#releasePointer();
+                  }),
               under: sentRowDiscounts(this.discounts, row),
             })}${unfolded ? this.#portions(section, linesById, row, opening, now) : nothing}`;
           },
@@ -896,6 +888,7 @@ export class TillSentOrders extends LitElement {
     view: {
       end?: TemplateResult | typeof nothing;
       under?: TemplateResult | typeof nothing;
+      unfolded?: boolean;
       portion?: string;
       price: string;
       inMenu: boolean;
@@ -908,6 +901,7 @@ export class TillSentOrders extends LitElement {
     const groupId = section.group?.id ?? null;
     const drawn = open ? sentRowDrawn(row, this.lines) : "";
     return sentRow({
+      selection: this,
       row,
       heading: section.title.state,
       now,
@@ -970,7 +964,11 @@ export class TillSentOrders extends LitElement {
     const saved =
       this.tablePayFirst &&
       model.sections.some(({ group, rows }) => group === null && rows.some(rowAwaitsPayment));
-    return html`<section data-sent-panel ?data-course-prices=${this.coursePrices !== undefined}>
+    return html`<section
+      ?data-selecting=${Boolean(this.sentPicks?.size)}
+      data-sent-panel
+      ?data-course-prices=${this.coursePrices !== undefined}
+    >
       <h2 class="visually-hidden">${t(saved ? "table.saved_dishes" : "table.sent_title")}</h2>
       ${doneCourses(
         courses.done,

@@ -1,9 +1,9 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { Station } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
 import type { DishMove } from "../state/station-move-types.js";
-import { sentDishStep, type SentDishStep } from "./sent-dish-step.js";
+import { orderStep, sentDishStep, type SentDishStep } from "./sent-dish-step.js";
 import { moveRefusalText } from "./station-choice-dialog.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -26,29 +26,29 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     .floor=${view.floor}
     .clear=${view.clear}
     heading=${t("table.move_station_heading")}
-    back-label=${open.name}
+    back-label=${open.movedSelection ? "" : open.name}
     ?busy=${open.busy}
     message=${open.refusal === null ? "" : moveRefusalText(open.refusal, false, open.stationName ?? "")}
     message-tone="danger"
     @wt-step-sheet-back=${view.back}
     @wt-step-sheet-dismiss=${view.dismiss}
-    ><div>
-      ${view.stations.map((station) => {
-        const current = station.id === open.stationId;
-        return html`<wt-answer-row
-          data-station=${station.id}
-          label=${
-            current || station.open
-              ? station.name
-              : t("dead_end.station_closed").replace("{station}", () => station.name)
-          }
-          description=${current ? t("table.station_making") : ""}
-          ?current=${current}
-          @click=${() => view.choose(station.id)}
-        ></wt-answer-row>`;
-      })}
-    </div></wt-step-sheet
-  >`;
+  >
+    ${open.movedSelection ? html`<p data-sheet-message>${open.name}</p>` : nothing}
+    ${view.stations.map((station) => {
+      const current = station.id === open.stationId;
+      return html`<wt-answer-row
+        data-station=${station.id}
+        label=${
+          current || station.open
+            ? station.name
+            : t("dead_end.station_closed").replace("{station}", () => station.name)
+        }
+        description=${current ? t("table.station_making") : ""}
+        ?current=${current}
+        @click=${() => view.choose(station.id)}
+      ></wt-answer-row>`;
+    })}
+  </wt-step-sheet>`;
 }
 
 export interface SentDishMoveStep {
@@ -67,10 +67,12 @@ export function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): Temp
     open,
     stations: step.stations,
     choose: step.choose,
-    ...sentDishStep(root, open.lineId, {
-      showing: step.showing,
-      close: step.close,
-      busy: open.busy,
-    }),
+    ...(open.movedSelection
+      ? orderStep(root, step, () => {})
+      : sentDishStep(root, open.lineId, {
+          showing: step.showing,
+          close: step.close,
+          busy: open.busy,
+        })),
   });
 }

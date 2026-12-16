@@ -1,3 +1,5 @@
+import { draftSelectBox, rowSelectionStyles } from "./row-selection.js";
+import type { TillSentOrders } from "./sent-orders.js";
 import { addDecimal, compareDecimal, decimal } from "@waitron/shared";
 import { currentContentLanguages, preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, css, html, nothing } from "lit";
@@ -21,6 +23,8 @@ import {
 import "./fired-ago.js";
 
 export interface SentRowView {
+  selection?: Pick<TillSentOrders, "sentPicks" | "toggleSent" | "busy">;
+  unfolded?: boolean;
   row: SentRow;
   /** The section heading's state: a row in the same state does not repeat it, bar a held
    * portion. */
@@ -128,18 +132,28 @@ export function sentRow(view: SentRowView): TemplateResult {
       >`
     : stateText(view);
   const open = view.opened;
+  const selecting = Boolean(view.selection?.sentPicks?.size);
+  const ids = row.slices.map((slice) => slice.row.lineId);
+  const checked =
+    row.state !== "cancelled_charged" && ids.every((id) => view.selection?.sentPicks?.has(id));
   const folded = view.end !== undefined && view.end !== nothing;
   const more: (TemplateResult | string)[] = [...extraWords(dish), ...view.options];
+  if (selecting && view.unfolded) more.push(t("table.family_unfolded"));
   if (folded && dish.note) more.push(dish.note);
   if (state !== undefined) more.push(state);
+  const servedMark =
+    row.state === "served"
+      ? html`<wt-icon
+          name="check"
+          size=${selecting ? "lg" : "sm"}
+          class="served-mark"
+          aria-hidden="true"
+        ></wt-icon>`
+      : nothing;
   const contents = html`${cells(dish, row.quantity, view.marks, more, folded ? null : dish.note)}<span
       class="row-price"
       ?data-in-menu=${view.inMenu}
-      >${view.price}${
-        row.state === "served"
-          ? html`<wt-icon name="check" size="sm" class="served-mark" aria-hidden="true"></wt-icon>`
-          : nothing
-      }</span
+      >${view.price}${selecting ? nothing : servedMark}</span
     >`;
   return html`<li
     class=${view.portion === undefined ? "sent-row" : "sent-row sent-portion"}
@@ -149,17 +163,35 @@ export function sentRow(view: SentRowView): TemplateResult {
     data-served-line=${row.left.length === 0 ? dish.lineId : nothing}
     ?data-served=${row.state === "served"}
     ?data-charged-cancellation=${row.state === "cancelled_charged"}
+    ?data-ticked=${checked}
     ?data-open=${open}
     part=${open ? "opened-row" : nothing}
   >
+    ${
+      view.selection?.toggleSent && row.state !== "cancelled_charged"
+        ? html`<button
+            type="button"
+            class="draft-row-select"
+            role="checkbox"
+            data-sent-select=${dish.lineId}
+            ?data-until-focused=${!selecting}
+            aria-checked=${checked}
+            aria-label=${[t("table.select_line"), dish.name, sentQuantityText(dish, row.quantity), ...extraWords(dish), ...view.options, dish.note].filter(Boolean).join(" · ")}
+            ?disabled=${view.selection.busy}
+            @click=${() => view.selection?.toggleSent?.(ids)}
+          >
+            ${draftSelectBox(checked)}
+          </button>`
+        : nothing
+    }
     ${view.sheet(
       html`<button
         type="button"
         slot="opener"
-        aria-haspopup="dialog"
+        aria-haspopup=${selecting ? nothing : "dialog"}
         class="sent-row-open"
         data-sent-row=${dish.lineId}
-        aria-expanded=${view.sheetVisible}
+        aria-expanded=${selecting ? nothing : view.sheetVisible}
         @pointerdown=${view.press}
         @contextmenu=${preventTouchContextMenu}
         @click=${view.open}
@@ -172,7 +204,7 @@ export function sentRow(view: SentRowView): TemplateResult {
         }
       </button>`,
     )}
-    ${view.under ?? nothing} ${view.end ?? nothing}
+    ${selecting ? servedMark : nothing} ${view.under ?? nothing} ${view.end ?? nothing}
     ${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}
   </li>`;
 }
@@ -217,6 +249,27 @@ export function sentCompanion(
 export const sentRowStyles = [
   rowTextStyles,
   css`
+    ${rowSelectionStyles}
+    .sent-row:has(> .draft-row-select) {
+      position: relative;
+    }
+    .sent-row > .draft-row-select {
+      grid-area: 1 / 1;
+      justify-items: start;
+      padding-inline-start: var(--wt-space-2);
+    }
+    .sent-row > .served-mark {
+      grid-area: 1 / 3;
+      justify-self: center;
+      margin: 0;
+    }
+    [data-selecting] .draft-select-box:not([data-ticked]) {
+      border-color: var(--wt-color-border);
+    }
+    .sent-row[data-ticked] {
+      ${rowLineBleed(css`var(--sent-row-bleed, 0px)`, css`1px`, css`var(--wt-color-surface-lifted)`)}
+      background: var(--wt-color-surface-lifted);
+    }
     .sent-row:is([data-fired-line], [data-held-line]) {
       color: var(--wt-color-text);
     }

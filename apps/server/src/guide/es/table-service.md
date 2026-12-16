@@ -796,6 +796,12 @@ la servida pasa a una fila gris con una marca. Toca una fila enviada para abrir 
 Para servir una porción concreta, toca la flecha que sigue al precio, toca la porción y elige
 **Servir 1**. La hoja también muestra los detalles del plato y sus acciones.
 
+Para mover varios platos enviados a una misma estación en una cuenta abierta de una mesa,
+mantén pulsado el primer plato y toca los demás. Toca la casilla de un grupo para seleccionarlo
+entero. Para elegir una sola hamburguesa de una fila, despliega la fila antes de mantener
+pulsada la hamburguesa. Toca **Estación** y luego la estación que debe preparar los platos.
+Si alguno no se puede mover, todos se quedan donde están.
+
 Si marcas un plato como servido por error en una cuenta abierta, toca su fila y
 elige **Deshacer servido**. Cuando hayas servido alguna porción, toca **Opciones**
 en su hoja para ver las opciones registradas.

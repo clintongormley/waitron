@@ -53,6 +53,17 @@ export const sentOrdersStyles = [
       text-transform: none;
       letter-spacing: normal;
     }
+    [data-selecting] :is(.section-title, .done-heading) {
+      text-transform: uppercase;
+      letter-spacing: var(--wt-letter-spacing-caps);
+    }
+    [data-selecting] .section-title {
+      color: var(--wt-color-text-muted);
+      font-weight: var(--wt-font-weight-medium);
+    }
+    [data-selecting] .course-name {
+      font-weight: var(--wt-font-weight-bold);
+    }
     .course-name {
       color: var(--wt-color-text);
     }

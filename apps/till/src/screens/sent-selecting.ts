@@ -1,17 +1,118 @@
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
-import type { ReactiveController } from "lit";
+import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
+import { t, fill } from "../i18n/t.js";
+import { sentDishRefusalText } from "../i18n/sent-item-refusal.js";
+import { dishSummaryLabel } from "../widgets/dish-format.js";
+import { MOVE_STATION_MAX_LINES } from "../till-app-helpers.js";
+import { html, nothing, type ReactiveController } from "lit";
 import { samePicks, type Picks } from "../state/portion-selection.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+
+import { hasWholePortions, isStarted } from "../state/adjust-target.js";
+
+function portions({ row, quantity }: SentSlice) {
+  return hasWholePortions(row) && /^\d+$/.test(quantity) ? Number(quantity) : 1;
+}
+
+function summary(slices: SentSlice[]) {
+  const counts = new Map<string, number>();
+  const measured: string[] = [];
+  for (const slice of slices) {
+    const { row, quantity } = slice;
+    if (hasWholePortions(row)) counts.set(row.name, (counts.get(row.name) ?? 0) + portions(slice));
+    else measured.push(dishSummaryLabel(row.name, quantity, row.unitName));
+  }
+  return [...counts]
+    .map(([name, n]) => dishSummaryLabel(name, String(n)))
+    .concat(measured)
+    .join(" · ");
+}
 
 export class SentSelecting implements ReactiveController {
   picks: Picks = new Set();
   count = 0;
   #scope = "";
+  #explain = false;
+  #opening = false;
+  foot() {
+    const picks = this.picks;
+    const slices = this.slices().filter(
+      (s) => s.kind !== "cancelled_charged" && picks.has(s.row.lineId),
+    );
+    const refusal = this.#refusal(slices);
+    const move = () => {
+      if (this.#opening || this.picks !== picks) return;
+      if (refusal) {
+        this.#explain = true;
+        this.host.requestUpdate();
+        return;
+      }
+      const stations = new Set(slices.map((s) => s.row.kitchen!.stationId));
+      this.#opening = true;
+      this.host.dispatchEvent(
+        new CustomEvent("move-station", {
+          bubbles: true,
+          composed: true,
+          detail: {
+            workingOrderId: this.host.orderId,
+            lineId: slices[0]!.row.lineId,
+            lineIds: [...picks],
+            name: summary(slices),
+            stationId: stations.size === 1 ? slices[0]!.row.kitchen!.stationId : null,
+            asked: () => this.picks === picks,
+            settled: () => {
+              this.#opening = false;
+            },
+            movedSelection: () => {
+              if (this.picks === picks) this.end();
+            },
+          },
+        }),
+      );
+    };
+    return html`<wt-foot-button-bar class="foot-bar" data-selection-foot layout="row">
+      ${this.#explain && refusal ? formMessage(refusal, "message") : nothing}
+      <wt-button
+        data-selected-station
+        variant="secondary"
+        .unavailable=${Boolean(refusal)}
+        @click=${move}
+        >${t("station.pick")}</wt-button
+      >
+    </wt-foot-button-bar>`;
+  }
+
+  #refusal(slices: SentSlice[]) {
+    if (this.picks.size > MOVE_STATION_MAX_LINES) return t("table.station_too_many");
+    const blocked = slices.filter((s) => !this.movable(s));
+    if (!blocked.length) return "";
+    const served = blocked.filter((s) => s.kind === "served");
+    const started = blocked.filter((s) => s.row.kitchen && isStarted(s.row.kitchen));
+    const affected = served.length ? served : started;
+    if (!affected.length) {
+      if (blocked.some((s) => !s.row.kitchen)) return t("move_station.refused.ticket.not_sent");
+      if (blocked.some((s) => s.row.kitchen?.movable === false))
+        return t("move_station.refused.ticket.made_here");
+      return t("table.error");
+    }
+    const names = new Set(affected.map((s) => s.row.name));
+    const dish =
+      names.size === 1
+        ? affected[0]!.row.name
+        : fill(t("table.some_dishes"), {
+            n: String(affected.reduce((n, s) => n + portions(s), 0)),
+          });
+    return sentDishRefusalText({
+      key: served.length ? "table.change_dish_served_void" : "table.change_kitchen_started",
+      dish,
+    });
+  }
 
   constructor(
     private readonly host: TillTableOrderScreen,
     private readonly slices: () => readonly SentSlice[],
+    private readonly movable: (slice: SentSlice) => boolean,
     private readonly drafting: () => boolean,
   ) {
     host.addController(this);
@@ -65,6 +166,7 @@ export class SentSelecting implements ReactiveController {
       if (remove) next.delete(id);
       else next.add(id);
     }
+    this.#explain = false;
     this.picks = next;
     this.host.requestUpdate();
   };
@@ -75,15 +177,10 @@ export class SentSelecting implements ReactiveController {
     if (this.active) {
       const live = new Set<string>();
       if (scope === this.#scope && this.available) {
-        for (const { row, kind, quantity } of this.slices()) {
+        for (const slice of this.slices()) {
+          const { row, kind } = slice;
           if (kind === "cancelled_charged" || !this.picks.has(row.lineId)) continue;
-          if (
-            row.unitPrecision === 0 &&
-            row.countsWholePortions !== false &&
-            /^\d+$/.test(quantity)
-          )
-            this.count += Number(quantity);
-          else if (!live.has(row.lineId)) this.count++;
+          if (hasWholePortions(row) || !live.has(row.lineId)) this.count += portions(slice);
           live.add(row.lineId);
         }
       }

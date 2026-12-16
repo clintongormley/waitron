@@ -1045,3 +1045,33 @@ it.each(["cancel", "escape", "bill", "settled"])(
     expect(header(el).open).toBe(false);
   },
 );
+
+it("keeps new dishes visible without their grips or tick boxes while choosing sent dishes", async () => {
+  const { el } = await open();
+  const grips = () =>
+    [
+      ...el.shadowRoot!.querySelectorAll(
+        "[data-draft-grip], [data-draft-course-grip], [data-draft-select]",
+      ),
+    ].filter((node) => node.checkVisibility());
+  expect(grips().length).toBeGreaterThan(0);
+  await startSent(el);
+  expect(rowButton(el, 1).checkVisibility()).toBe(true);
+  expect(grips().length).toBe(0);
+  await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+  expect(grips().length).toBeGreaterThan(0);
+});
+
+it("explains an unavailable Station in the foot even with no new dishes", async () => {
+  const { el } = await open();
+  el.draftStore = null;
+  await startSent(el);
+  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]");
+  expect(button).not.toBeNull();
+  expect(button!.hasAttribute("unavailable")).toBe(true);
+  await userEvent.click(button!);
+  expect(el.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
+    "Croquetas has already been served",
+  );
+  expect(status(el)).toBe("4 selected");
+});

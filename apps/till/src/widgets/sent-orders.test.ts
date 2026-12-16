@@ -25,6 +25,7 @@ type Panel = LitElement & {
   billId: string;
   snapshot: { scope: string; billId: string; current: CurrentOrders } | null;
   toggleSent?: (ids: string[]) => void;
+  sentPicks?: ReadonlySet<string>;
   busy: boolean;
   hasDraft: boolean;
   now: number;
@@ -2100,4 +2101,93 @@ it("combines covered soups of the same type but separates a surcharge and anothe
     ["soup-special", "1", "Soup menu", "€0.00"],
     ["soup-surcharge", "1", "Soup +€5.00", "€5.00"],
   ]);
+});
+
+it("offers keyboard selection for a sent dish and a mixed course", async () => {
+  const ticks: string[][] = [];
+  const el = await mount(
+    current([], [group("drinks", [row("Beer"), row("Water", { lineNo: 2 })], { state: "fired" })]),
+    {
+      toggleSent: (ids) => ticks.push(ids),
+    },
+  );
+  const beer = find(el, '[data-sent-select="Beer"]');
+  expect(beer).not.toBeNull();
+  beer.focus();
+  await userEvent.keyboard(" ");
+  expect(ticks).toEqual([["Beer"]]);
+  el.sentPicks = new Set(["Beer"]);
+  await el.updateComplete;
+  expect(beer.getAttribute("aria-checked")).toBe("true");
+  expect(find(el, '[data-sent-select="Water"]').getAttribute("aria-checked")).toBe("false");
+  const course = find(el, 'input[name="select-course"]') as HTMLInputElement;
+  expect(course.indeterminate).toBe(true);
+  course.focus();
+  await userEvent.keyboard(" ");
+  expect(ticks[1]).toEqual(["Beer", "Water"]);
+  el.sentPicks = new Set(ticks[1]);
+  await el.updateComplete;
+  expect(course.checked).toBe(true);
+  expect(course.indeterminate).toBe(false);
+});
+
+it("keeps a ticked course out of Done past the undo window until unticked", async () => {
+  const steady = vi.spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => {
+    steady.mockRestore();
+  });
+  const beer = row("Beer", { quantity: "1.000" });
+  const el = await mount(current([], [group("drinks", [beer], { state: "fired" })]), {
+    sentPicks: new Set(["Beer"]),
+  });
+  el.snapshot = {
+    ...el.snapshot!,
+    current: current(
+      [],
+      [
+        group("drinks", [{ ...beer, servedQuantity: "1.000", servedAt: at(59) }], {
+          state: "fired",
+        }),
+      ],
+    ),
+  };
+  await el.updateComplete;
+  steady.mockReturnValue(10001);
+  el.now++;
+  await el.updateComplete;
+  expect(find(el, "[data-done]")).toBeNull();
+  el.sentPicks = new Set();
+  await el.updateComplete;
+  expect(find(el, "[data-done]")).not.toBeNull();
+});
+
+it("keeps the served tick beyond the price and the course in capitals while selecting", async () => {
+  const el = await mount(
+    current(
+      [],
+      [
+        group(
+          "drinks",
+          [
+            row("Beer"),
+            row("Water", {
+              lineNo: 2,
+              quantity: "1.000",
+              servedQuantity: "1.000",
+              servedAt: at(59),
+            }),
+          ],
+          { state: "fired" },
+        ),
+      ],
+    ),
+    { sentPicks: new Set(["Beer"]), toggleSent: () => {} },
+  );
+  expect(getComputedStyle(find(el, ".section-title")).textTransform).toBe("uppercase");
+  const tick = find(el, "[data-served-line=Water] > .served-mark");
+  expect(tick).not.toBeNull();
+  const prices = every(el, ".row-price").map((node) => node.getBoundingClientRect().right);
+  expect(prices).toHaveLength(2);
+  expect(prices[0]).toBeCloseTo(prices[1]!);
+  expect(tick.getBoundingClientRect().left).toBeGreaterThan(prices[0]!);
 });

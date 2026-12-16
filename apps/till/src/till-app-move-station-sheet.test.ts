@@ -550,3 +550,106 @@ describe("a table's sent dish moves station in a step sheet", () => {
     await expectNoA11yViolations(sheet);
   });
 });
+
+it("moves a mixed selection together including the portion already at the destination", async () => {
+  const water = row("water", "Water", "1.000", {
+    lineNo: 2,
+    kitchen: { stationId: "bar", movable: true, state: "queued", firedAt: fired },
+  });
+  const { el, screen, moveDishStation } = await tableWithSentWine({
+    readCurrentOrders: vi
+      .fn()
+      .mockResolvedValue({ ...orders, ungrouped: [orders.ungrouped[0], water] }),
+    getTabLines: vi.fn().mockResolvedValue({
+      lines: [sentWine, { ...sentWine, id: "water", lineNo: 2, stationId: "bar" }],
+      revision: 1,
+    }),
+  });
+  const panel = panelOf(el);
+  for (const id of ["line-1", "water"]) {
+    panel.shadowRoot!.querySelector<HTMLElement>(`[data-sent-select="${id}"]`)!.click();
+    await flush(el);
+  }
+  const station = screen.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]");
+  expect(station).not.toBeNull();
+  await userEvent.click(station!);
+  await flush(el);
+  const sheet = stationSheet(el)!;
+  expect(sheet.backLabel).toBe("");
+  expect(sheet.querySelector(":scope > [data-sheet-message]")?.textContent).toContain(
+    "Vino · Water",
+  );
+  expect(sheet.querySelector("[current]")).toBeNull();
+  moveDishStation.mockRejectedValueOnce({ code: "ticket.already_started" });
+  await userEvent.click(stationRow(el, "bar"));
+  await flush(el);
+  expect(stationSheet(el)!.message).toBe(t("move_station.refused.ticket.already_started"));
+  expect(screen.sentSelection.count).toBe(2);
+  await userEvent.click(stationRow(el, "bar"));
+  await flush(el);
+  expect(moveDishStation).toHaveBeenLastCalledWith(
+    "wo-4",
+    expect.objectContaining({ lineIds: ["line-1", "water"], stationId: "bar" }),
+    expect.any(Object),
+  );
+  expect(stationSheet(el)).toBeNull();
+  expect(screen.sentSelection.count).toBe(0);
+});
+
+it("marks a shared station for 100 portions, retains ticks on dismissal and explains the 101st", async () => {
+  const dishes = Array.from({ length: 101 }, (_, i) =>
+    row("wine-" + i, "Wine", "1.000", {
+      lineNo: i + 1,
+      kitchen: { stationId: "kitchen", movable: true, state: "queued", firedAt: fired },
+    }),
+  );
+  const { el, screen } = await tableWithSentWine({
+    readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, ungrouped: dishes }),
+  });
+  screen.sentSelection.toggle(dishes.slice(0, 100).map((d) => d.lineId));
+  await flush(el);
+  const station = () => screen.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]")!;
+  await userEvent.click(station());
+  await flush(el);
+  expect(stationRow(el, "kitchen").current).toBe(true);
+  expect(stationSheet(el)!.textContent).toContain("100 × Wine");
+  await userEvent.keyboard("{Escape}");
+  await flush(el);
+  expect(stationSheet(el)).toBeNull();
+  expect(screen.sentSelection.count).toBe(100);
+  screen.sentSelection.toggle(["wine-100"]);
+  await flush(el);
+  await userEvent.click(station());
+  expect(screen.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
+    "Too many dishes to move",
+  );
+  expect(stationSheet(el)).toBeNull();
+});
+
+it("counts the dishes already started or ready and names a single dish when the others are unticked", async () => {
+  const dishes = [
+    row("a", "Soup", "2.000", {
+      kitchen: { stationId: "kitchen", movable: false, state: "preparing", firedAt: fired },
+    }),
+    row("b", "Wine", "1.000", {
+      lineNo: 2,
+      kitchen: { stationId: "bar", movable: false, state: "ready", firedAt: fired },
+    }),
+    row("c", "Tea", "1.000", { lineNo: 3, kitchen: null }),
+  ];
+  const { el, screen } = await tableWithSentWine({
+    readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, ungrouped: dishes }),
+  });
+  const explain = async (ids: string[]) => {
+    screen.sentSelection.toggle(ids);
+    await flush(el);
+    await userEvent.click(
+      screen.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]")!,
+    );
+    return screen.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent;
+  };
+  expect(await explain(["a", "b"])).toContain("The kitchen has started 3 of these dishes.");
+  expect(await explain(["b"])).toContain("The kitchen has started Soup.");
+  screen.sentSelection.toggle(["a"]);
+  expect(await explain(["c"])).toContain(t("move_station.refused.ticket.not_sent"));
+});
