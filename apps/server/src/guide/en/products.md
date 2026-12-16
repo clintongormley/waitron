@@ -8,7 +8,7 @@ You can add products before creating a menu. Open **Products** in the management
 **Add product** at the top of the page. Give the product a name and enter its price.
 
 To compare two products while keeping your place, hold Ctrl (Command on a Mac) as you click
-a product or variant row. The editor opens in a new tab. When you open an editor in the same tab,
+a product or variant row or **Edit** in its row menu. The editor opens in a new tab. When you open an editor in the same tab,
 use your browser’s **Back** button to return to the list. If you’ve made changes, choose **Keep editing** or **Discard changes**. When you open a
 variant from its product, **Back** returns to the product.
 
@@ -360,7 +360,7 @@ allergens and dietary suitability in **Products**.
 ## Put a new product on your menus {#menus}
 
 Select a row in **Menus** or **Set menus** to open its editor. To keep your place, Ctrl-click
-the row (Cmd-click on a Mac). You can also right-click the row to open the editor in a new tab or
+the row or **Open** in its row menu (Cmd-click on a Mac). You can also right-click either link to open the editor in a new tab or
 copy its address from the browser’s menu.
 
 If the menu list and the open tab both lose the box connection, choose **Try again** to reload both.

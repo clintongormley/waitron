@@ -45,6 +45,7 @@ import {
   setContentLanguages,
   currentContentLanguages,
   UrlStateController,
+  itemEditLink,
   rowActionTail,
   type DataTableColumn,
   tableTextLinkStyles,
@@ -1822,13 +1823,15 @@ export class MenusScreen extends LitElement {
         label: t("menus.actions"),
         pinned: "end",
         cell: (menu) =>
-          html`<wt-row-actions label=${`${t("menus.actions")}: ${menu.name}`}
-            ><wt-button
-              icon="menu-open"
-              data-test=${`edit-${menu.id}`}
-              @click=${() => this.#open(menu.id)}
-              >${t("menus.open")}</wt-button
-            ><wt-button
+          html`<wt-row-actions align="end" label=${`${t("menus.actions")}: ${menu.name}`}
+            >${itemEditLink({
+              test: `edit-${menu.id}`,
+              href: tabAddress(menu.id, "structure"),
+              disabled: false,
+              icon: "menu-open",
+              content: t("menus.open"),
+              open: () => this.#open(menu.id),
+            })}<wt-button
               icon="menu-rename"
               data-test=${`rename-${menu.id}`}
               @click=${() => this.#openMenuForm(menu)}

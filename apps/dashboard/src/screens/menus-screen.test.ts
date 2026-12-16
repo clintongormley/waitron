@@ -1163,7 +1163,19 @@ it("draws the menu's own colour on its Structure root row, and the colour its se
     "menu-lunch",
     expect.objectContaining({ color: "teal" }),
   );
-  await inTable(el, "edit-menu-lunch");
+  const menu = table(el).shadowRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    'tr[data-row-key="menu-lunch"] wt-row-actions',
+  )!;
+  menu.show();
+  const open = menu.querySelector('a[data-test="edit-menu-lunch"]');
+  expect(menu.align).toBe("end");
+  expect(open?.getAttribute("href")).toBe(LUNCH_PATH);
+  expect(open?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  await userEvent.click(open!);
+  await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
+  expect(push).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(structure(el)).not.toBeNull());
   await settleStructure(el);
   expect(getComputedStyle(chip()).backgroundColor).toBe("rgb(170, 187, 204)");
@@ -3198,7 +3210,7 @@ describe("copying a menu from the list", () => {
     const menu = table(el).shadowRoot.querySelector(
       'tr[data-row-key="menu-lunch"] wt-row-actions',
     )!;
-    const items = [...menu.querySelectorAll("wt-button")];
+    const items = [...menu.querySelectorAll<HTMLElement>("a[href], wt-button")];
     expect(items.map((item) => item.dataset.test)).toEqual([
       "edit-menu-lunch",
       "rename-menu-lunch",
@@ -3212,7 +3224,10 @@ describe("copying a menu from the list", () => {
         : ["Abrir", "Cambiar nombre…", "Copiar…", "Corregir la carta publicada…", "Eliminar…"],
     );
     expect(text(items[2]!)).toBe(t("menus.copy"));
-    expect(items[2]!.variant).toBe("secondary");
+    const copy = menu.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="duplicate-menu-lunch"]',
+    );
+    expect(copy?.variant).toBe("secondary");
   });
   it("copies under the trimmed chosen name, stays on the list and lists the copy", async () => {
     const client = api({

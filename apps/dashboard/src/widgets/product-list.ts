@@ -4,6 +4,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  itemEditLink,
   rowActionTail,
   baseStyles,
   belongsToComposition,
@@ -1204,12 +1205,13 @@ export class ProductList extends LitElement {
             data-test=${`actions-${id}`}
             label=${`${t("staff.actions")}: ${name}`}
           >
-            <wt-button
-              icon="menu-edit"
-              data-test=${`edit-${id}`}
-              @click=${() => this.#send("edit-product", { productId: id })}
-              >${t(phone ? "action.edit_dialog" : "action.edit")}</wt-button
-            >${phone ? this.#phoneAvailability(row) : nothing}${rowActionTail(true, [
+            ${itemEditLink({
+              test: `edit-${id}`,
+              href: productAddress(id, this.addressCategoryId),
+              disabled: false,
+              content: t("action.edit_dialog"),
+              open: () => this.#send("edit-product", { productId: id }),
+            })}${phone ? this.#phoneAvailability(row) : nothing}${rowActionTail(true, [
               html`<wt-button
                 icon="menu-delete"
                 variant="danger"
