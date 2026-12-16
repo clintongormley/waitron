@@ -639,8 +639,9 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   A470.
   [Detail](backlog/till.md#bundle-for-the-owners-redesign-of-the-table-screens-and-review-of-the-device-screens)
 
-- **A474 — today's floor changes on the till: follow-ups (2026-10-11).** The map's drag works out
-  its target the slow way, and smaller gaps. Left open by A429 slice 4 (#1526).
+- **A474 — today's floor changes on the till: follow-ups (2026-10-11).** Decide whether
+  Back to saved place needs its own refusal when the last reset's plan no longer has the table. Left
+  open by A429 slice 4 (#1526).
   [Detail](backlog/till.md#a474--todays-floor-changes-on-the-till-follow-ups)
 
 

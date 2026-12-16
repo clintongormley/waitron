@@ -27,7 +27,7 @@ export interface FloorBookingHost extends ReactiveControllerHost {
   operatorSession: number;
 }
 
-export interface BookingRefusal {
+interface BookingRefusal {
   booking: string;
   move?: (event: Event) => void;
 }
@@ -73,11 +73,8 @@ export class FloorBookingMove {
         const { api, canChangeToday, operatorSession, tables } = this.host;
         const source = tables.find(({ id }) => id === tableId);
         if (!canChangeToday || api === undefined || source === undefined) return;
-        const opener =
-          (event.currentTarget as HTMLElement).shadowRoot?.querySelector<HTMLElement>(
-            '[part="action"]',
-          ) ?? undefined;
-        opener?.focus();
+        const opener = event.currentTarget as HTMLElement;
+        opener.focus();
         void this.#read({
           api,
           source,

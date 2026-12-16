@@ -10,7 +10,7 @@ import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 import { firstReadNoticeStyles } from "./widgets/first-read-notice.js";
 import { floorToastStyles } from "./widgets/floor-bar-styles.js";
-import { refusalBoxStyles } from "./widgets/refusal-box.js";
+import { refusalBoxStyles, refusalPartStyles } from "./widgets/refusal-box.js";
 
 const COUNTER_PANEL =
   'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])';
@@ -52,9 +52,7 @@ export const tillAppStyles = css`
     text-align: center;
   }
 
-  .error-part {
-    display: block;
-  }
+  ${refusalPartStyles}
 
   /* Over the header rather than in the page's flow: it stays until dismissed, and must not move
      the pay buttons. */
@@ -63,11 +61,6 @@ export const tillAppStyles = css`
     inset-inline: var(--wt-space-3);
     top: calc(var(--wt-space-3) + env(safe-area-inset-top));
     z-index: 10;
-  }
-
-  .error-action {
-    display: block;
-    margin-top: var(--wt-space-2);
   }
 
   .error-part + .error-part {

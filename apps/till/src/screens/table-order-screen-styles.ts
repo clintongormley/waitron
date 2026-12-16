@@ -16,6 +16,7 @@ import { draftSelectingStyles } from "./draft-selecting.js";
 import { draftMoveStyles } from "./draft-move.js";
 import { draftNewCourseStyles } from "./draft-lift.js";
 import { priceWasStyles } from "../widgets/price-was.js";
+import { refusalPartStyles } from "../widgets/refusal-box.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import { draftCourseHeadingStyles } from "./draft-course-heading.js";
 import { billControlStyles } from "./table-bill-controls.js";
@@ -46,13 +47,7 @@ export const tableOrderDetailStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .error-part {
-    display: block;
-  }
-  .error-action {
-    display: block;
-    margin-top: var(--wt-space-2);
-  }
+  ${refusalPartStyles}
   .split-counts {
     display: flex;
     flex-direction: column;

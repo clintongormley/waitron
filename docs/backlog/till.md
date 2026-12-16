@@ -62,8 +62,6 @@ Left open by A429 slice 4
   table whose master table was deleted, and one never on a plan" checks both the existing row and that refusal (A476
   run-it review). Decide whether this needs its own saved-place code and wording; the owner's
   A476 rename is retained for both paths.
-- From the look pass: at 390 px a fixed stool shows no name; the refusal line is plain text; two
-  tables' labels overlap while they line up mid-drag.
 - The new floor test files repeat their setup; shared helpers were left out to avoid churn.
 
 ## A turned floor plan table narrower than its unturned box stops short of the plan's left or top edge
@@ -662,7 +660,7 @@ the same box above those buttons; on the till's PIN keypads a wrong PIN or two d
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint. In an
   unfinished refund, once ✕ closes "This receipt was cancelled, …", the window no longer says
   that the refund cannot be recorded.
-- **The floor map, the kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
+- **The kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
   stripe; and the new words for a missing permission, a wrong PIN and being logged out.
 
 The Counter order and table order share the refusal box above the controls. Both still need the order refusal line.

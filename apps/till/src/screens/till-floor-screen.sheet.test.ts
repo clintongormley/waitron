@@ -493,10 +493,10 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);
     expect(refusal(el)).toBe("2 has a booking at 14:30.");
     expect(map.getBoundingClientRect().toJSON()).toEqual(mapBounds);
-    const banner = el.shadowRoot!.querySelector("wt-banner[data-floor-refusal]")!;
-    expect(banner.getAttribute("tone")).toBe("error");
-    expect(banner.getAttribute("action-label")).toBe("");
-    expect(banner.getAttribute("role")).toBe("status");
+    const banner = el.shadowRoot!.querySelector("[data-floor-refusal] > wt-banner")!;
+    expect(banner.getAttribute("variant")).toBe("floating-dismissible");
+    expect(banner.querySelector("wt-button")).toBeNull();
+    expect(banner.getAttribute("role")).toBe("alert");
     const panel = banner.shadowRoot!.querySelector("[data-danger-title]");
     expect(panel).not.toBeNull();
     expect(banner.shadowRoot!.querySelector("[data-danger-icon]")).not.toBeNull();
@@ -530,9 +530,12 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     const destination = page.getByRole("button", { name: "3 Booked for 18:15", exact: true });
     const root = el.shadowRoot!;
     await press(el, "t1", "take-off");
-    const banner = root.querySelector("wt-banner[data-floor-refusal]")!;
-    banner.shadowRoot!.querySelector<HTMLElement>('[part="action"]')?.focus();
-    expect(banner.getAttribute("action-label")).toBe("Move the booking");
+    const banner = root.querySelector("[data-floor-refusal] > wt-banner")!;
+    const move = banner.querySelector<HTMLElement>("wt-button")!;
+    // The box draws its words two frames after it comes.
+    await expect.poll(() => move.checkVisibility()).toBe(true);
+    move.focus();
+    expect(move.textContent).toBe("Move the booking");
     await userEvent.keyboard("{Enter}");
     await expect.element(destination, { timeout: 2000 }).toBeVisible();
     await expect
@@ -587,7 +590,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
       moveBookingId: "booking-one",
     });
     await expect.poll(() => refreshes.count).toBe(1);
-    expect(el.shadowRoot!.querySelector('wt-banner[action-label="Move the booking"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-floor-refusal] wt-button")).toBeNull();
   });
 
   it("keeps the Take off refusal text when staff switch to List before it arrives", async () => {
@@ -612,7 +615,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     });
     await expect.poll(() => refreshes.count).toBe(1);
     expect(refusal(el)).toBe("1 has a booking at 14:30.");
-    expect(el.shadowRoot!.querySelector('wt-banner[action-label="Move the booking"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-floor-refusal] wt-button")).toBeNull();
   });
 
   it("a refused action is said on the floor", async () => {
@@ -640,7 +643,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(refusal(el)).toBe(codeMessage("device.forbidden_action"));
   });
 
-  it.each([390, 1280])("aligns a booked take-off refusal with the map at %i px", async (width) => {
+  it.each([390, 1280])("floats a booked take-off refusal over the map at %i px", async (width) => {
     await pageAt(width, 900);
     try {
       const api = stubApi();
@@ -661,20 +664,15 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
       const banner = root.querySelector("[data-floor-refusal]")!;
       const bounds = banner.getBoundingClientRect();
       expect(map.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
-      for (const inset of [
-        bounds.left - before.left,
-        before.right - bounds.right,
-        bounds.top - before.top,
-      ]) {
-        expect(inset).toBeGreaterThanOrEqual(0);
-        expect(inset).toBeLessThanOrEqual(2);
-      }
-      expect(parseFloat(getComputedStyle(banner).borderTopLeftRadius)).toBeGreaterThan(0);
-      expect(parseFloat(getComputedStyle(banner).borderTopRightRadius)).toBeGreaterThan(0);
-      if (width === 1280) {
-        const jobs = root.querySelector(".floor-work")!.getBoundingClientRect();
-        expect(bounds.right).toBeLessThanOrEqual(jobs.left);
-      }
+      const screen = root.querySelector(".screen")!.getBoundingClientRect();
+      expect(
+        [bounds.left - screen.left, screen.right - bounds.right, screen.bottom - bounds.bottom].map(
+          Math.round,
+        ),
+      ).toEqual([12, 12, 8]);
+      const bar = banner.querySelector("wt-banner")!.shadowRoot!.querySelector("[part=bar]")!;
+      expect(parseFloat(getComputedStyle(bar).borderTopLeftRadius)).toBeGreaterThan(0);
+      expect(parseFloat(getComputedStyle(bar).borderTopRightRadius)).toBeGreaterThan(0);
     } finally {
       await resetPage();
     }

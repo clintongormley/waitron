@@ -1,6 +1,6 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { formMessage, formMessageStyles, visuallyHiddenStyles, type ZoneTab } from "@waitron/ui";
+import { visuallyHiddenStyles, type ZoneTab } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -505,17 +505,9 @@ function floorStationRow(station: StationReady, open?: (id: string) => void): Te
   </li>`;
 }
 
-export function floorRefusal(refusal: string | null) {
-  return refusal === null ? nothing : html`<div data-floor-refusal>${formMessage(refusal)}</div>`;
-}
-
 export const floorJobListStyles = css`
-  ${formMessageStyles}
   .screen[data-floor-footer]:has(> .floor-jobs) {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  }
-  .screen[data-floor-footer]:has(> .floor-jobs) > [data-floor-refusal] {
-    margin-inline: var(--wt-space-3);
   }
   .floor-jobs[data-floor-calm] {
     display: flex;

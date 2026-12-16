@@ -91,28 +91,6 @@ export const tillFloorScreenStyles = css`
     margin-inline-start: auto;
   }
 
-  wt-banner[data-floor-refusal] {
-    position: absolute;
-    z-index: 6;
-    overflow-wrap: anywhere;
-    pointer-events: none;
-  }
-
-  wt-banner[data-floor-refusal]::part(action) {
-    pointer-events: auto;
-  }
-
-  .screen > wt-banner[data-floor-refusal] {
-    inset-block-start: var(--wt-space-3);
-    inset-inline: var(--wt-space-3);
-    max-inline-size: var(--wt-form-max-width);
-    margin-inline: auto;
-  }
-
-  .screen:has(> [data-floor-columns]) > wt-banner[data-floor-refusal] {
-    inset-inline-end: 50%;
-  }
-
   :is([data-delivery-move], [data-booking-move]) > wt-choice-tile + wt-choice-tile {
     margin-block-start: var(--wt-space-2);
   }

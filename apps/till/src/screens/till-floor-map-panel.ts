@@ -2,20 +2,17 @@ import { html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { FloorMapTable, WtFloorMap } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-banner.js";
 import type { TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { fireBadgeWords } from "../state/floor-look.js";
 import "../widgets/drag-bin.js";
 import "../widgets/floor-key.js";
-import type { BookingRefusal } from "../widgets/floor-move-booking.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { floorTableToken } from "./floor-table-indicators.js";
 
 interface FloorMapPanel {
   onMap: FloorMapTable[];
   notice: TemplateResult | typeof nothing;
-  refusal: BookingRefusal | null;
   unplaced: TableState[];
   activeKey: string | undefined;
   showMap: boolean;
@@ -45,7 +42,6 @@ const overMapCorner = (key: Element | undefined): void => {
 export function floorMapPanel({
   onMap,
   notice,
-  refusal,
   unplaced,
   activeKey,
   showMap,
@@ -64,7 +60,7 @@ export function floorMapPanel({
   onDragEnd,
   onBinDrop,
 }: FloorMapPanel): TemplateResult {
-  const overMap = offline ? notice : floorBookingRefusal(refusal);
+  const overMap = offline ? notice : nothing;
   return html`
     <div class="map">
       ${transfers}
@@ -99,22 +95,6 @@ export function floorMapPanel({
       ${tray(unplaced, drawTrayItem)}
     </div>
   `;
-}
-
-export function floorBookingRefusal(
-  refusal: BookingRefusal | null,
-): TemplateResult | typeof nothing {
-  return refusal === null
-    ? nothing
-    : html`<wt-banner
-        data-floor-refusal
-        tone="error"
-        variant="panel"
-        danger-icon="warning"
-        action-label=${refusal.move === undefined ? "" : t("floor.move_booking")}
-        @wt-banner-action=${refusal.move}
-        ><span slot="message">${refusal.booking}</span></wt-banner
-      >`;
 }
 
 function tray(unplaced: TableState[], drawTrayItem: (table: TableState) => TemplateResult) {
