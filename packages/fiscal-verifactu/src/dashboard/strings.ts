@@ -332,7 +332,8 @@ const en = {
     "The box needs to restart to use the saved time zone. Nothing was sent.",
   "fiscal_filing.refused.zone_unchecked":
     "The box has not checked the venue's time zone yet. Nothing was sent.",
-  "fiscal_filing.refused.zone_box": "This box has no registration at the venue. Nothing was sent.",
+  "fiscal_filing.refused.zone_box":
+    "This box is missing from the venue's list of boxes. Nothing was sent.",
   "fiscal_filing.refused.set_zone": "Set time zone",
   "fiscal_filing.refused.not_main":
     "This box no longer files the venue's invoices. Open this page on the box that does.",
@@ -768,7 +769,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.zone_unchecked":
     "El servidor aún no ha comprobado la zona horaria del local. No se ha enviado nada.",
   "fiscal_filing.refused.zone_box":
-    "Este servidor no está registrado en el local. No se ha enviado nada.",
+    "Este servidor no figura en la lista de servidores del local. No se ha enviado nada.",
   "fiscal_filing.refused.set_zone": "Definir zona horaria",
   "fiscal_filing.refused.not_main":
     "Este servidor ya no presenta las facturas del local. Abre esta página en el servidor que las presenta.",

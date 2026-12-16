@@ -530,6 +530,7 @@ export class FiscalFilingScreen extends LitElement {
         color: var(--wt-color-primary-text);
       }
       wt-form-actions a {
+        margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
         display: inline-flex;
         align-items: center;
         min-block-size: var(--wt-tap-min);

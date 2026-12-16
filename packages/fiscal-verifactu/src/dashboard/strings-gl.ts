@@ -333,7 +333,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.zone_unchecked":
     "O servidor aínda non comprobou o fuso horario do local. Non se enviou nada.",
   "fiscal_filing.refused.zone_box":
-    "Este servidor non está rexistrado no local. Non se enviou nada.",
+    "Este servidor non figura na lista de servidores do local. Non se enviou nada.",
   "fiscal_filing.refused.set_zone": "Definir fuso horario",
   "fiscal_filing.refused.not_main": "Este servidor xa non envía as facturas do local á AEAT.",
   "fiscal_filing.refused.changed":

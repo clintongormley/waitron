@@ -1561,7 +1561,12 @@ describe("putting a case right", () => {
       "The box cannot recognise the venue's saved time zone.",
       false,
     ],
-    ["venue.time_zone_target_invalid", "node", "This box has no registration at the venue.", false],
+    [
+      "venue.time_zone_target_invalid",
+      "node",
+      "This box is missing from the venue's list of boxes.",
+      false,
+    ],
   ] as const)(
     "explains %s (%s) and links only to an available repair",
     async (code, reason, message, repair) => {
@@ -1580,6 +1585,10 @@ describe("putting a case right", () => {
         expect(link?.target).toBe("_blank");
         expect(link!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         expect(link?.textContent?.trim()).toBe("Set time zone");
+        const line = details.shadowRoot!.querySelector("[data-error]")!;
+        const box = link!.getBoundingClientRect();
+        expect(box.top - line.getBoundingClientRect().bottom).toBe(8);
+        expect(action(details).getBoundingClientRect().top - box.bottom).toBe(12);
       } else expect(link).toBeNull();
     },
   );
