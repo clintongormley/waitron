@@ -175,9 +175,9 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
 - **3-i-a:** after 2c-i and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
   unchanged reopened bill). +~150 code, +~200 tests.
-  Two points left by 2c-i (16 Dec): goodwill on a bill that was reopened and had a dish added files no
-  correction (`docs/backlog.md`, A1950), to fix in a pull request of its own landed before this one
-  (watcher, 16 Dec 00:29); and `GET /api/sales/:id` still answers a reopened bill's first receipt, and
+  Two points left by 2c-i (16 Dec): goodwill on a bill that was reopened and had a dish added filed no
+  correction, fixed in a pull request of its own landed before this one (watcher, 16 Dec 00:29),
+  which hands this part three points (§7, the 2026-12-16 note); and `GET /api/sales/:id` still answers a reopened bill's first receipt, and
   the Paid screen reads it after a reader card or a lost answer; closing as a deferred payment needs
   its `newestVersion`. Check too that the Paid window opens on the invoice for a full invoice whose customer was
   corrected after a reopening: the payment's answer is then the new invoice, an R4.
@@ -950,6 +950,22 @@ skips a line naming no receipt row (`packages/core/src/restatement-lines.ts:40`)
 and every priced row with no match, is a new line naming none (so `restatesWithinLines` keeps its
 range).
 
+_2026-12-16, A1950's goodwill pull request, which replaces the sentences above on a decrease of a
+dish added in an earlier reopening: its negative line now **names the added row**, and core accepts
+it when the correction sends its split. Core's reader of earlier corrections
+(`packages/core/src/correction-history.ts`) still refuses a negative line naming nothing, with
+`sale.correction_history_unusable`._
+
+_Handed on from there:_
+
+- _To 3-i-a: closing without paying when the **added dish was not served** is still refused._
+- _To 3-i-a: on a bill left overpaid by a cancelled dish, goodwill for all the money left passes the
+  preview and the press is then refused._
+- _To 3-i-a: on a bill with an advance and goodwill, a dish's cancel can be accepted and the close
+  then refused `sale.correction_exceeds_total`._
+- _To the refund parts (PRs 4b-i and 4b-ii): Give money back offers neither the **cash** paid for
+  the added dish nor the added **dish** itself to tick._
+
 The split (watcher, 8 December 17:46). Every close sends `partialVatBreakdown` = the bill priced now
 minus the latest version, rate by rate, base and tax, as today's corrections send priced split minus
 latest split, whether or not a change line names a receipt row or adds money. Each rate's tax is
@@ -1040,6 +1056,9 @@ builds on A1914 (#5548, landed), which changed `billReopenRefusal`
 (`apps/server/src/bill-reopen-state.ts`) and the bill menu.
 
 ### Task 2a.1: substitutions admit new rates, increases, a split beside added lines, and print added dishes
+
+_2026-12-16: a line lowering a dish an earlier correction added now names its row. Where the text
+below has it name nothing, the dated note in §7, "The change lines", replaces it._
 
 **Files:**
 - Modify: `packages/core/src/record-correction.ts:575-581` (drop the "rate the receipt was sold at"
@@ -1184,6 +1203,9 @@ inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
 - [ ] **Step 2–4:** run → FAIL; implement; pass. **Step 5:** commit `-s`.
 
 ### Task 2a.4: Close — no changes, print, email
+
+_2026-12-16: a close lowering a dish an earlier reopening added now names its row. Where the text
+below has the line name no `correctsLineId`, the dated note in §7, "The change lines", replaces it._
 
 **Dispatch as three:** 2a.4a, `changeSinceLastClose` (the change lines, the split as fresh price
 minus last version, and "nothing changed", §7), linking every correction line that names no receipt row in
