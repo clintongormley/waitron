@@ -684,6 +684,19 @@ it.each([
   },
 );
 
+it("says the box is out of disk space when that is why a count was refused", async () => {
+  const requests = api();
+  requests.saveDrawerCount.mockRejectedValue({ code: "storage.disk_full" });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+  await fill(el, "counted", "42");
+  await press(el, "count");
+  await vi.waitFor(() => expect(footerError(el)).toBe(codeMessage("storage.disk_full")));
+});
+
 it("types the amount left on the till keypad, replacing the last close's amount, and refuses more than the cash available", async () => {
   setLocale("en-GB");
   const requests = api();

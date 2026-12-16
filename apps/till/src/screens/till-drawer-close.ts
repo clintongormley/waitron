@@ -18,6 +18,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../api/drawer-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
@@ -447,7 +448,7 @@ export class TillDrawerClose extends LitElement {
         this.snapshot = null;
         this.error = t("drawer_close.reopen");
       } else {
-        this.error = t("drawer_close.failed");
+        this.error = code === undefined ? t("drawer_close.failed") : codeMessage(code);
       }
     } finally {
       this.busy = false;

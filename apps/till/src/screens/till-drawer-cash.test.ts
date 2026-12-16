@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { TillApi } from "../api/client.js";
+import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
@@ -359,6 +360,14 @@ it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     await expect.poll(() => feedback(el)).toBe(t("first_read.failed", locale));
   },
 );
+
+it("says the box is out of disk space when that is why an entry was refused", async () => {
+  const el = await mountFilled(
+    vi.fn<TillApi["saveDrawerEntry"]>().mockRejectedValue({ code: "storage.disk_full" }),
+  );
+  await userEvent.click(action(el, "save"));
+  await expect.poll(() => feedback(el)).toBe(codeMessage("storage.disk_full"));
+});
 
 it("saves on Enter in the reason and on the keyboard's Enter at the pad", async () => {
   const saveDrawerEntry = vi
