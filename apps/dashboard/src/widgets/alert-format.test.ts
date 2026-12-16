@@ -1,3 +1,4 @@
+import "@waitron/dashboard-modules";
 import {
   filingRefusalAlert,
   filingSummaryAlert,
@@ -268,3 +269,34 @@ it("labels the devices area in both languages", () => {
   setLocale("es-ES");
   expect(areaLabel("devices")).toBe(es["nav.devices"]);
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "uses the filing heading and links only permitted cases in %s",
+  (lang) => {
+    setLocale(lang);
+    expect(tKit("fiscal_filing.title")).toBe("Enviament fiscal");
+    expect(goToLabel("fiscal-filing")).toBe("Ves a Enviament fiscal");
+    const summary = filingSummaryAlert("record/open");
+    for (const alert of [summary, filingRefusalAlert("record/open")]) {
+      for (const allowed of [true, false]) {
+        const host = document.createElement("div");
+        const link = filingCaseLink(
+          alert,
+          openFilingCaseIds([summary]),
+          (screen) => allowed && screen === "fiscal-filing",
+        );
+        render(
+          renderAlertMessage(alert, link, (url, label) => html`<a href=${url}>${label}</a>`),
+          host,
+        );
+        expect(host.querySelector("a")?.getAttribute("href")).toBe(
+          allowed ? "/fiscal-filing/case/record%2Fopen" : undefined,
+        );
+        expect(host.textContent).toContain(
+          alert === summary ? "necessita una decisió" : "ha rebutjat un registre de facturació",
+        );
+        expect(host.textContent).toContain("«Enviament fiscal»");
+      }
+    }
+  },
+);

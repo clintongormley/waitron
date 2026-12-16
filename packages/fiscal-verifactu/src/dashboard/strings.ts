@@ -837,7 +837,11 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.now": "Qué pasa ahora",
 };
 
-export const AEAT_CERTIFICATE_STRINGS = { en, es };
+export const AEAT_CERTIFICATE_STRINGS = {
+  en,
+  es,
+  "ca-ES": { "nav.fiscal_filing": "Enviament fiscal", "fiscal_filing.title": "Enviament fiscal" },
+};
 
 registerCatalogue(AEAT_CERTIFICATE_STRINGS);
 

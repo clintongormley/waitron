@@ -1801,6 +1801,12 @@ const topics: {
     ...dashboardAlertTopic(/^(clock\.|fiscal\.clock_drift$)/),
   },
   {
+    name: "Catalan and Valencian Dashboard filing and handover alerts",
+    ...dashboardAlertTopic(
+      /^(fiscal\.(?!clock_drift$)|invoice_correction\.|chain\.set_aside_on_reset$)/,
+    ),
+  },
+  {
     name: "Catalan and Valencian Dashboard record protection alerts",
     ...dashboardAlertTopic(
       /^(append_only\.triggers_restored|chain\.verification_failed|sif\.identity_change_blocked)$/,

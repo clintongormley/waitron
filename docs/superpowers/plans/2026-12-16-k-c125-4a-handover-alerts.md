@@ -2,8 +2,8 @@
 
 ## Reuse search
 
-- `rg -n '^  "(fiscal|invoice_correction|chain)\.' apps/dashboard/src/i18n/alert-messages.ts` found 27 fiscal entries. Stage 25, both refunds and both `chain.set_aside_on_reset` texts in the [Catalan and Valencian previews](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan). Keep `filing_cases_open` including singular. Leave `clock_drift` and its clock test unchanged while the driver asks the watcher about “you can continue selling”.
-- `rg -n 'dashboardAlertTopic|alertMessage\(|nav.fiscal_filing|Enviament fiscal' scripts/staff-catalogues.test.ts apps/dashboard/src packages/fiscal-verifactu/src/dashboard` found reusable checks and labels. Follow [cases](../../../apps/server/src/guide/en/fiscal-filing.md#cases), [retry](../../../apps/server/src/guide/en/box-status.md#retry-now) and [handover](../../../apps/server/src/guide/en/servers.md#old-box-returns).
+- `rg -n '^  "(fiscal|invoice_correction|chain)\.' apps/dashboard/src/i18n/alert-messages.ts` found 27 fiscal entries. Stage 25, both refunds and both `chain.set_aside_on_reset` texts in the [Catalan and Valencian previews](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan). Keep `filing_cases_open` including singular. Keep the clock check and drop the English and Spanish assurance that sales can continue. Drop next steps for missing addresses and existing corrections in both languages.
+- `rg -n 'dashboardAlertTopic|alertMessage\(|nav.fiscal_filing|Enviament fiscal' scripts/staff-catalogues.test.ts apps/dashboard/src packages/fiscal-verifactu/src/dashboard` found reusable checks and labels. Use «Enviament fiscal» from `filing_cases_open` and «Ajustos del local» from `sign-in-shell.ts` and `venue-settings.ts` for the four certificate alerts. Follow [cases](../../../apps/server/src/guide/en/fiscal-filing.md#cases), [retry](../../../apps/server/src/guide/en/box-status.md#retry-now) and [handover](../../../apps/server/src/guide/en/servers.md#old-box-returns).
 
 ## Current design
 
@@ -11,7 +11,7 @@ Keep [Shell](../../../DESIGN.md#current-drawings) `nav-a1606-1` through `-10` ([
 
 **Pieces used by file.** Keep `widgets/{alert-row,alerts-bell,alert-toast}.ts` and `screens/{alerts-screen,box-status-rows,box-status-alerts}.ts`.
 
-**Watcher** (Lane K questions.md, 16 Dec 04:35) cleared handover and grouping. Claude reviewed the combined plan. Await watcher clearance before building. One PR, 85–115 product lines, 95–135 test lines, 2½ hours to open. If over three hours, split by whole topics. Handover and filing records go first.
+**Watcher** (Lane K questions.md, 16 Dec 04:35) cleared handover and grouping. Claude reviewed the combined plan. The watcher cleared this with the wording changes above at 05:59 on 16 Dec. One PR, 85–115 product lines, 95–135 test lines, 2½ hours to open. If over three hours, split by whole topics. Handover and filing records go first.
 
 ## Build and verification
 

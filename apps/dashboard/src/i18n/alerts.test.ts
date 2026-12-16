@@ -1830,6 +1830,18 @@ describe("refusals that name a way out the product already has", () => {
           lang,
           /instal|suport|responsable/i,
           {
+            "fiscal.respuesta_descuadrada":
+              "No s’ha aplicat cap resposta. Els registres tornen a estar pendents d’enviament, excepte els que ja estaven retinguts, que continuen retinguts.",
+            "fiscal.record_flagged": "S’envia a l’AEAT com qualsevol altre registre.",
+            "fiscal.record_totals_disagree": "L’AEAT l’accepta, però revisa els preus de la venda.",
+            "fiscal.environment_mismatch":
+              "production de l’AEAT, però el servidor envia els registres a preproduction.",
+            "fiscal.environment_unknown":
+              "El servidor conserva el registre i els posteriors de la mateixa cadena sense enviar-los. Les vendes continuen.",
+            "fiscal.reconcile_no_trace":
+              "S’ha enviat la factura T1/9, però l’Agència Tributària (AEAT) no en té constància. Waitron ja l’ha posada a la cua per a un únic reenviament. No la tornarà a enviar automàticament. Cada dia en consulta l’estat a l’AEAT.",
+            "fiscal.reconcile_drift_anulada":
+              "Waitron manté el registre sense canvis i cada dia en consulta l’estat a l’AEAT.",
             "chain.verification_failed":
               "El registre nou s’ha escrit igualment. Les vendes i els enviaments a l’AEAT continuen. Deixa el servidor en funcionament i anota quan ha aparegut l’avís.",
           },
@@ -2077,5 +2089,86 @@ describe("fiscal.certificate_not_accepted", () => {
     expect(alertMessage("fiscal.certificate_not_accepted", params, "es")).toBe(
       "La AEAT no aceptó el certificado de la AEAT instalado el 25 oct 2026. Las ventas continúan, pero los registros fiscales esperan. Instala uno nuevo en Ajustes del local.",
     );
+  });
+});
+
+it.each(["en", "es"] as const)(
+  "keeps the clock check without promising sales, and explains refusals in %s",
+  (lang) => {
+    expect(alertMessage("fiscal.clock_drift", { seconds: 91 }, lang)).toMatch(
+      /91 (seconds|segundos)\. (Check its date and time|Comprueba su fecha y hora)\.$/,
+    );
+    expect(alertMessage("fiscal.taxpayer_domicile_missing", {}, lang)).toMatch(
+      /(registered address is missing|falta el domicilio fiscal del negocio)\.$/,
+    );
+    expect(alertMessage("fiscal.record_already_corrected", {}, lang)).toMatch(
+      /(already has a correction|ya tiene una subsanación)\.$/,
+    );
+  },
+);
+
+describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s", (lang) => {
+  const valencia = lang === "ca-ES-valencia";
+  const here = valencia ? "este" : "aquest";
+  it("distinguishes different records from missing ones and explains what survives the wipe", () => {
+    const start =
+      "El servidor principal anterior té registres de facturació o hores treballades que";
+    const instruction = valencia
+      ? "Se li ha indicat que, quan s’esborre, aparte les seues bases de dades en lloc d’eliminar-les."
+      : "Se li ha indicat que, quan s’esborri, aparti les seves bases de dades en lloc d’eliminar-les.";
+    const end = `Conserva aquell servidor. Després de l’esborrament ja no podràs descarregar les dades des de la ${valencia ? "seua" : "seva"} pàgina.`;
+    const differ = valencia ? "coincidixen" : "coincideixen";
+    expect(alertMessage("chain.set_aside_on_reset", {}, lang)).toBe(
+      `${start} no ${differ} amb els d’${here} servidor. ${instruction} ${end}`,
+    );
+    expect(alertMessage("chain.set_aside_on_reset", { recordsMissing: true }, lang)).toBe(
+      `${start} ${here} servidor no té. ${instruction} Es queden en aquell servidor, però es deixen de fer servir i se n’eliminen les còpies de seguretat locals. ${end}`,
+    );
+  });
+  it.each([0, 1, 3])("uses the right record count and days to expiry for %i", (count) => {
+    const records = count === 1 ? "1 registre fiscal" : `${count} registres fiscals`;
+    const delayed = alertMessage("fiscal.submission_delayed", { count, hours: 7 }, lang);
+    expect(delayed).toContain(records);
+    expect(delayed).toContain("7 h");
+    expect(alertMessage("fiscal.submission_stopped", { count }, lang)).toContain(records);
+    const expiry = alertMessage(
+      "fiscal.certificate_expiring",
+      { days: count, date: "2026-12-31" },
+      lang,
+    );
+    expect(expiry).toContain(count === 1 ? "1 dia" : `${count} dies`);
+    expect(expiry).toContain("2026");
+    expect(expiry).toContain("«Ajustos del local»");
+  });
+  it("keeps the agency answer and separates a rejection from an unknown outcome", () => {
+    expect(
+      alertMessage("fiscal.aceptado_con_errores", { mensaje: "X42", codigo: null }, lang),
+    ).toContain("X42 (codi —)");
+    expect(
+      alertMessage("fiscal.estado_desconocido", { mensaje: null, codigo: 123 }, lang),
+    ).toContain("— (codi 123)");
+    expect(alertMessage("fiscal.refusals_repeated", { count: 4, codigo: 123 }, lang)).toContain(
+      "cada hora",
+    );
+    expect(alertMessage("fiscal.duplicado_anulado", {}, lang)).toContain("anul·lat");
+    expect(alertMessage("fiscal.anulacion_retenida", {}, lang)).toContain("No s’ha enviat");
+    expect(
+      alertMessage("fiscal.reconcile_drift_errores", { numSerieFactura: "T1/9" }, lang),
+    ).toContain("T1/9 com a acceptada amb errors");
+  });
+  it("points at the till actions and warns against refunding twice", () => {
+    for (const code of ["invoice_correction.unfinished", "invoice_correction.filing_refused"]) {
+      const text = alertMessage(code, { moneyBack: "24.20" }, lang);
+      expect(text).toContain("24,20 €");
+      expect(text).toContain(valencia ? "«Busca un compte»" : "«Cerca un compte»");
+      expect(text).toContain("«Comprova-ho de nou»");
+      expect(text).toContain("Pot haver-n’hi més.");
+      if (code.endsWith("unfinished"))
+        expect(text).toContain(valencia ? "«Para ací»" : "«Atura’t aquí»");
+      else
+        expect(text).toContain(
+          valencia ? "No tornes a retornar els diners" : "No tornis a retornar els diners",
+        );
+    }
   });
 });
