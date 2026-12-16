@@ -443,7 +443,7 @@ it.each([
       await expect.poll(() => feedback(el)).not.toBe("");
       const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
       const foot = bar.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
-      const line = el.shadowRoot!.querySelector(".form-message")!.getBoundingClientRect();
+      const line = bar.querySelector('.form-message[slot="message"]')!.getBoundingClientRect();
       const buttons = [...bar.querySelectorAll("wt-button")].map((button) =>
         button.getBoundingClientRect(),
       );

@@ -735,6 +735,9 @@ it("at 667 × 375, a refused float leaves the amount in view and the last key a 
     await userEvent.keyboard("50.00");
     await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
     await expect.element(page.getByText(t("drawer_close.failed"), { exact: true })).toBeVisible();
+    expect(
+      el.shadowRoot!.querySelector('wt-foot-button-bar > .form-message[slot="message"]'),
+    ).not.toBeNull();
     await expectAmountInView(el, "50.00", { allKeys: false });
   } finally {
     await resetPage();
