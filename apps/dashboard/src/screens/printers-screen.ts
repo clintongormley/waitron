@@ -2505,13 +2505,14 @@ export class PrintersScreen extends LitElement {
 
   #renderAgentsSection(): TemplateResult {
     const rows = printAgentRows(this.agents, this.printers, this.pagePrinters, this.discovered);
-    const unread = rows.length === 0 && this.#queries.failing("listAgents");
+    const unread = rows.length === 0 ? this.#tabFailure("agents") : undefined;
     const add = printAgentAddButton(
       this.#openAgentModal,
       rows.length === 0 ? "empty-action" : "toolbar-end",
     );
     return html`<section>
-      ${printAgentsIntro()} ${unread ? printAgentAddButton(this.#openAgentModal) : nothing}
+      ${this.#renderTabRefreshError("agents", unread)}${printAgentsIntro()}
+      ${unread ? printAgentAddButton(this.#openAgentModal) : nothing}
       ${this.#tabTable("agents", unread, (readError) =>
         printAgentsTable(
           rows,
@@ -3703,7 +3704,9 @@ export class PrintersScreen extends LitElement {
       selected.every((status) =>
         printerAttentionStatuses.some((attention) => attention === status),
       );
+    const unread = rows.length === 0 ? this.#tabFailure("printers") : undefined;
     return html`<section class="printer-list">
+      ${this.#renderTabRefreshError("printers", unread)}
       ${renderPrinterAttention(
         rows,
         attentionOnly
@@ -3712,7 +3715,7 @@ export class PrintersScreen extends LitElement {
       )}
       ${this.#tabTable(
         "printers",
-        rows.length === 0,
+        unread,
         (readError) =>
           html`<wt-data-table
             noMatchesMessage=${tableNoMatches()}
@@ -4010,8 +4013,9 @@ export class PrintersScreen extends LitElement {
   }
 
   #renderJobsSection(linkRefusal: string | null): TemplateResult {
-    const unread = this.jobs.length === 0 && this.#queries.failing("listRecentJobs");
+    const unread = this.jobs.length === 0 ? this.#tabFailure("queue") : undefined;
     return html`<section>
+      ${this.#renderTabRefreshError("queue", unread)}
       ${
         unread
           ? nothing
@@ -4215,30 +4219,24 @@ export class PrintersScreen extends LitElement {
   /** An empty list whose read failed never says there is nothing: it draws the failed-load panel or,
    * where another panel speaks for it, is left out. */
   #readTable(
-    failure: { error: unknown } | undefined,
-    empty: boolean,
+    unread: { error: unknown } | undefined,
     toldElsewhere: boolean,
     table: (readError?: TableReadError) => TemplateResult,
   ): TemplateResult | typeof nothing {
-    if (failure === undefined) return table();
-    if (toldElsewhere) return empty ? nothing : table();
+    if (unread === undefined) return table();
+    if (toldElsewhere) return nothing;
     return table({
-      ...dashboardReadError(failure.error, t("printers.refresh_failed")),
+      ...dashboardReadError(unread.error, t("printers.refresh_failed")),
       retry: this.#retryReads,
     });
   }
 
   #tabTable(
     tab: string,
-    empty: boolean,
+    unread: { error: unknown } | undefined,
     table: (readError?: TableReadError) => TemplateResult,
   ): TemplateResult | typeof nothing {
-    return this.#readTable(
-      this.#tabFailure(tab),
-      empty,
-      tab !== this.#shownTab || this.#windowShowsRefreshError,
-      table,
-    );
+    return this.#readTable(unread, tab !== this.#shownTab || this.#windowShowsRefreshError, table);
   }
 
   /** The failed read of the tab's own table. */
@@ -4260,19 +4258,19 @@ export class PrintersScreen extends LitElement {
     );
   }
 
-  /** A failed read that is not the tab's own table's, at the top of the tab a person sees. */
-  #renderTabRefreshError(tab: string): TemplateResult | typeof nothing {
-    return tab !== this.#shownTab || this.#windowShowsRefreshError || this.#tabFailure(tab)
-      ? nothing
-      : this.#renderRefreshError();
+  /** At the top of the tab a person sees, unless its table has no rows and draws the panel. */
+  #renderTabRefreshError(tab: string, unread: unknown): TemplateResult | typeof nothing {
+    if (tab !== this.#shownTab || this.#windowShowsRefreshError || unread !== undefined)
+      return nothing;
+    const own = this.#tabFailure(tab);
+    return this.#renderRefreshError(this.#shownRefreshError ?? (own ? codeOf(own.error) : null));
   }
 
   get #shownRefreshError(): string | null {
     return this.agentPollError ?? this.refreshErrorKey;
   }
 
-  #renderRefreshError(): TemplateResult | typeof nothing {
-    const code = this.#shownRefreshError;
+  #renderRefreshError(code = this.#shownRefreshError): TemplateResult | typeof nothing {
     if (!code) return nothing;
     return html`<div data-test="printer-refresh-error">
       ${dashboardReadNotice({ code }, this.#retryReads, t("printers.refresh_failed"))}
@@ -4911,7 +4909,6 @@ export class PrintersScreen extends LitElement {
           ? undefined
           : (this.#queries.failure("listDiscoveredPrinters") ??
               (this.discoveredUnread ? { error: undefined } : undefined)),
-        true,
         this.#shownRefreshError !== null,
         (readError) =>
           html`<wt-data-table
@@ -5196,15 +5193,10 @@ export class PrintersScreen extends LitElement {
         }}
       >
         <div slot="queue">
-          ${this.#renderTabRefreshError("queue")}
           ${this.#renderJobsSection(queueLinkRefusal ? t("printers.link_unavailable") : null)}
         </div>
-        <div slot="printers">
-          ${this.#renderTabRefreshError("printers")}${this.#renderPrintersSection(rows, dialogOpen)}
-        </div>
-        <div slot="agents">
-          ${this.#renderTabRefreshError("agents")}${this.#renderAgentsSection()}
-        </div>
+        <div slot="printers">${this.#renderPrintersSection(rows, dialogOpen)}</div>
+        <div slot="agents">${this.#renderAgentsSection()}</div>
       </wt-tabs>
       ${
         dialogOpen

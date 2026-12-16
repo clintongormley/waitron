@@ -496,14 +496,17 @@ it.each([
         'wt-banner[variant="floating-dismissible"]',
       );
     const panel = () =>
-      table()?.shadowRoot!.querySelector<HTMLElement>("[data-first-read-failed]") ?? null;
+      (kept
+        ? root.querySelector("[slot=queue] [data-test=printer-refresh-error]")
+        : table()?.shadowRoot
+      )?.querySelector<HTMLElement>("[data-first-read-failed]") ?? null;
     await expect.poll(() => refusal()?.message).toBe("This printer is no longer available.");
     if (kept) {
       failing = true;
       await api.liveData.refresh();
     }
     await expect.poll(panel).not.toBeNull();
-    expect(readPanels(root)).toHaveLength(1);
+    expect(readPanels(root)).toEqual([panel()]);
     expect(refusal()?.message).toBe("This printer is no longer available.");
     expect(table()!.shadowRoot!.querySelectorAll("tbody tr").length > 0).toBe(kept);
     await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
@@ -511,7 +514,13 @@ it.each([
     const refused = refusal()!.shadowRoot!.querySelector(".bar.panel")!.getBoundingClientRect();
     const failed = panel()!.getBoundingClientRect();
     expect(refused.height).toBeGreaterThan(0);
-    expect(failed.top).toBeGreaterThanOrEqual(refused.bottom);
+    expect(failed.height).toBeGreaterThan(0);
+    if (kept) {
+      const top = table()!.getBoundingClientRect().top;
+      expect(failed.bottom).toBeLessThanOrEqual(top);
+      expect(refused.top).toBeGreaterThanOrEqual(top);
+      expect(getComputedStyle(table()!.shadowRoot!.querySelector("tbody")!).opacity).toBe("1");
+    } else expect(failed.top).toBeGreaterThanOrEqual(refused.bottom);
     expect(location.pathname).toBe("/printers/view/queue");
   },
 );
