@@ -916,6 +916,7 @@ const topics: {
   base: Strings;
   overrides?: Strings;
   slots?: RegExp;
+  sameAsEnglish?: readonly string[];
 }[] = [
   {
     name: "Galician till",
@@ -1464,6 +1465,50 @@ const topics: {
     name: "Galician Dashboard Invoices, VAT and Purchases",
     english: { ...dashboardTaxWords(dashboardEnglish), ...dashboardTaxCodeText("en") },
     base: { ...dashboardTaxWords(dashboardGalician), ...dashboardTaxCodeText("gl-ES") },
+  },
+  {
+    name: "Galician Dashboard Venue settings",
+    sameAsEnglish: [
+      "business_day.conflict_in_season",
+      "business_day.conflict_on_special_day",
+      "venue_details.iban",
+    ],
+    english: {
+      ...dashboardVenueSettings(dashboardEnglish),
+      ...dashboardVenueBatchWords(dashboardEnglish),
+      ...dashboardVenueCodeText("en"),
+    },
+    base: {
+      ...dashboardVenueSettings(dashboardGalician),
+      ...dashboardVenueBatchWords(dashboardGalician),
+      ...dashboardVenueCodeText("gl-ES"),
+    },
+  },
+  {
+    name: "Galician Dashboard Languages, Receipts and Translations",
+    sameAsEnglish: [],
+    english: {
+      ...dashboardLanguageSettings(dashboardEnglish),
+      ...dashboardReceiptEditorWords(dashboardEnglish),
+      ...dashboardLanguageCodeText("en"),
+    },
+    base: {
+      ...dashboardLanguageSettings(dashboardGalician),
+      ...dashboardReceiptEditorWords(dashboardGalician),
+      ...dashboardLanguageCodeText("gl-ES"),
+    },
+  },
+  {
+    name: "Galician Dashboard Appearance",
+    sameAsEnglish: [
+      "appearance.calculated_colour_value",
+      "appearance.hand_action",
+      "appearance.hand_item",
+      "appearance.hand_value",
+      "appearance.px",
+    ],
+    english: { ...dashboardAppearance(dashboardEnglish), ...dashboardThemeCodeText("en") },
+    base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
     name: "Galician Staffing",
@@ -2494,7 +2539,7 @@ function dashboardAppearance(strings: Strings): Strings {
   );
 }
 
-function dashboardThemeCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardThemeCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return Object.fromEntries(
     Object.entries(dashboardCodes).flatMap(([code, words]) =>
       code.startsWith("theme.") && words[locale] !== undefined ? [[code, words[locale]]] : [],
@@ -2520,7 +2565,7 @@ function dashboardLanguageSettings(strings: Strings): Strings {
   );
 }
 
-function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const contentOrReceipt = /^(content\.|receipt\.language_)/;
   const translationService = new Set([
     "cloud.state_invalid",
@@ -2533,6 +2578,27 @@ function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): S
         ? [[code, words[locale]]]
         : [],
     ),
+  );
+}
+
+function dashboardReceiptEditorWords(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(receipts|receipt)\./.test(key)),
+  );
+}
+
+function dashboardVenueCodeText(locale: "en" | "gl-ES"): Strings {
+  const messages = Object.fromEntries(
+    Object.entries(dashboardCodes).filter(([code]) =>
+      /^(venue|business_day)\.|^receipt\.invalid$/.test(code),
+    ),
+  );
+  return localizedCodeText(messages, locale);
+}
+
+function dashboardVenueBatchWords(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(venue|inherit)\./.test(key)),
   );
 }
 
@@ -2954,27 +3020,30 @@ function checkWords(english: Strings, localized: Strings, slots?: RegExp): void 
 
 it.each(topics)(
   "covers the $name topic with complete, usable text",
-  ({ english, base, overrides, slots }) => {
+  ({ english, base, overrides, slots, sameAsEnglish }) => {
     // Complete topics include both keys in each singular/plural pair.
     expect(Object.keys(base).toSorted(), "catalogue keys").toEqual(Object.keys(english).toSorted());
     checkWords(english, base, slots);
     if (overrides) checkWords(english, overrides, slots);
+    if (sameAsEnglish) expect(unchangedWording(english, base)).toEqual(sameAsEnglish);
   },
 );
 
+function unchangedWording(english: Strings, localized: Strings): string[] {
+  return Object.keys(english)
+    .filter((key) => english[key] === localized[key])
+    .toSorted();
+}
+
 it("uses Galician wording across the Dashboard box, Cloud services and Email catalogues", () => {
-  const unchanged = (english: Strings, galician: Strings) =>
-    Object.keys(english)
-      .filter((key) => english[key] === galician[key])
-      .toSorted();
   expect(
-    unchanged(
+    unchangedWording(
       dashboardBoxAndCloudWords(dashboardEnglish),
       dashboardBoxAndCloudWords(dashboardGalician),
     ),
   ).toEqual(["backup.destination.choice_cloud", "cloud.billing_plan"]);
   expect(
-    unchanged(dashboardBoxAndCloudCodeText("en"), dashboardBoxAndCloudCodeText("gl-ES")),
+    unchangedWording(dashboardBoxAndCloudCodeText("en"), dashboardBoxAndCloudCodeText("gl-ES")),
   ).toEqual([]);
 });
 
@@ -2986,6 +3055,38 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   const inconsistent =
     /cambio de emerxencia|termina(?:l|is) de venda|pestana|abre Configuración|día de pago|anterior servidor principal|Impresión no servidor anterior|en Servizos na nube/i;
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
+});
+
+it("keeps the Galician wording used across Venue settings, Receipts and Appearance", () => {
+  expect(dashboardGalician["venue_settings.title"]).toBe("Axustes do local");
+  expect(dashboardGalician["content_languages.settings_link"]).toBe("Axustes do local → Idiomas");
+  expect(dashboardGalician["content_languages.title"]).toBe("Traducións");
+  expect(dashboardGalician["venue_languages.receipt"]).toBe("Os tíckets imprímense en");
+  expect(dashboardGalician["venue_languages.receipt_copies"]).toBe(
+    "O persoal pode imprimir unha copia en {languages} no punto de venda.",
+  );
+  expect(dashboardGalician["appearance.title"]).toBe(dashboardGalician["nav.appearance"]);
+  expect(dashboardGalician["appearance.look"]).toBe("Deseño");
+  expect(dashboardGalician["appearance.brand"]).toBe("Cor da marca");
+  expect(dashboardGalician["appearance.preview_product"]).toBe(
+    "Limonada de flor de sabugueiro con gas",
+  );
+});
+
+it("uses the same Galician terms in Venue settings and the till", () => {
+  expect(dashboardGalician["content_gaps.kind_course"]).toBe(
+    tillText("table.course_label", "gl-ES"),
+  );
+  expect(dashboardGalician["venue.time_zone_confirm"]).toBe(
+    tillText("venue.time_zone_confirm", "gl-ES"),
+  );
+  expect(dashboardGalician["venue_languages.kitchen"]).toBe(
+    dashboardGalician["printers.purpose_kitchen"],
+  );
+  expect(dashboardGalician["action.remove"]).toBe("Retira");
+  expect(dashboardGalician["venue_details.legal_name"]).toBe("Nome ou razón social");
+  expect(dashboardGalician["translations.language_title"]).toBe("Traducións ao {language}");
+  expect(dashboardGalician["appearance.use_waitron"]).toContain("deseño");
 });
 
 it("keeps the Galician source labels shared by Alerts and Sales", () => {

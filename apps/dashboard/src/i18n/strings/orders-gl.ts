@@ -204,7 +204,7 @@ export const galicianOrders = {
   "invoice_customer.read_only":
     "A busca de clientes por NIF non está dispoñible nesta copia de só lectura do servidor.",
   "hours.back": galicianSignInAndShell["action.back"],
-  "receipts.invalid_email": "Introduce un enderezo como nome@example.com.",
+  "receipts.invalid_email": "Introduce un enderezo de correo como nome@example.com.",
   "reports.custom_dates": "Desde / Ata",
   "reports.range_backwards": "A data final é anterior á inicial.",
   "reports.this_business_day": "Esta xornada",

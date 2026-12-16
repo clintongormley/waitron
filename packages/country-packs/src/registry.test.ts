@@ -34,23 +34,33 @@ import { basisPointsToDecimal, rateOn, stringToBasisPoints } from "@waitron/shar
 
 describe("required content-language wording", () => {
   it.each([
-    ["ES", "Barcelona", "Catalonia", "Cataluña", "Catalunya"],
+    ["ES", "Barcelona", "Catalonia", "Cataluña", "Catalunya", "Cataluña"],
     [
       "ES",
       "Valencia",
       "the Valencian Community",
       "la Comunitat Valenciana",
       "la Comunitat Valenciana",
+      "Comunidade Valenciana",
     ],
-    ["ES", "A Coruña", "Galicia", "Galicia", "Galícia"],
-    ["ES", "Illes Balears", "the Balearic Islands", "las Illes Balears", "les Illes Balears"],
-    ["ES", "Madrid", "Spain", "España", "Espanya"],
-    ["ES", null, "Spain", "España", "Espanya"],
-    ["GB", null, null, null, null],
-    ["XX", null, null, null, null],
-  ])("looks up the area for %s / %s", (country, area, en, es, catalan) => {
+    ["ES", "A Coruña", "Galicia", "Galicia", "Galícia", "Galicia"],
+    [
+      "ES",
+      "Illes Balears",
+      "the Balearic Islands",
+      "las Illes Balears",
+      "les Illes Balears",
+      "Illas Baleares",
+    ],
+    ["ES", "Madrid", "Spain", "España", "Espanya", "España"],
+    ["ES", null, "Spain", "España", "Espanya", "España"],
+    ["GB", null, null, null, null, null],
+    ["XX", null, null, null, null, null],
+  ])("looks up the area for %s / %s", (country, area, en, es, catalan, galician) => {
     expect(resolveInstalledContentLanguageNote({ country, area })?.area ?? null).toEqual(
-      en === null ? null : { en, es, "ca-ES": catalan, "ca-ES-valencia": catalan },
+      en === null
+        ? null
+        : { en, es, "ca-ES": catalan, "ca-ES-valencia": catalan, "gl-ES": galician },
     );
   });
 });
@@ -184,6 +194,7 @@ describe("content-language rules", () => {
       "ca-ES-valencia",
       "en",
       "es",
+      "gl-ES",
     ]);
   });
 
@@ -294,6 +305,7 @@ describe("receipt-language rules", () => {
       "ca-ES-valencia",
       "en",
       "es",
+      "gl-ES",
     ]);
   });
 

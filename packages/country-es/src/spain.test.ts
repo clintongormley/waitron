@@ -166,10 +166,10 @@ describe("regional content languages", () => {
   );
 
   it.each(["08", "46", "15", "07", "28"])(
-    "provides Catalan and Valencian wording for the required languages in %s",
+    "provides Catalan, Valencian and Galician wording for the required languages in %s",
     (code) => {
       const note = area(code).requiredContentLanguageNote!;
-      for (const locale of ["ca-ES", "ca-ES-valencia"]) {
+      for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES"]) {
         expect(note.area[locale], locale).toBeTruthy();
         expect(note.reason[locale], locale).toBeTruthy();
       }
@@ -193,7 +193,13 @@ describe("regional content languages", () => {
       expect(area(code).defaultContentLocale).toBe("ca-ES-valencia");
       const notice = area(code).foreignLanguageNotice!;
       expect(notice.minimumForeign).toBe(1);
-      expect(Object.keys(notice.text).sort()).toEqual(["ca-ES", "ca-ES-valencia", "en", "es"]);
+      expect(Object.keys(notice.text).sort()).toEqual([
+        "ca-ES",
+        "ca-ES-valencia",
+        "en",
+        "es",
+        "gl-ES",
+      ]);
       for (const text of Object.values(notice.text)) expect(text).toContain("36/2023");
     },
   );
@@ -205,7 +211,13 @@ describe("regional content languages", () => {
       expect(area(code).defaultContentLocale).toBe("gl-ES");
       const notice = area(code).foreignLanguageNotice!;
       expect(notice.minimumForeign).toBe(2);
-      expect(Object.keys(notice.text).sort()).toEqual(["ca-ES", "ca-ES-valencia", "en", "es"]);
+      expect(Object.keys(notice.text).sort()).toEqual([
+        "ca-ES",
+        "ca-ES-valencia",
+        "en",
+        "es",
+        "gl-ES",
+      ]);
       for (const text of Object.values(notice.text)) expect(text).toContain("108/2006");
     },
   );
@@ -267,6 +279,7 @@ describe("receipt language", () => {
         "ca-ES-valencia",
         "en",
         "es",
+        "gl-ES",
       ]);
       for (const text of Object.values(rules.fixed!.reason)) expect(text).toContain("128-1.2.a");
     },
