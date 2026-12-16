@@ -154,6 +154,7 @@ import {
   renderQueueJobStatus,
   renderQueueMoves,
 } from "./printer-queue-view.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { printersScreenStyles } from "./printers-screen.styles.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
 import { pageSize, printerDetailsStyles, renderPrinterDetails } from "./printer-details-view.js";
@@ -290,6 +291,7 @@ export const DISCOVERY_RENEW_MS = 60_000;
 export class PrintersScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
+    FirstListRead.styles,
     baseStyles,
     pageTitleStyles,
     holdNoticeStyles,
@@ -460,6 +462,10 @@ export class PrintersScreen extends LitElement {
   @state() private pagePrinterSending = new Set<string>();
   @state() private pagePrinterRefusals: Record<string, string> = {};
   @state() private loading = true;
+  readonly #detailsRead = new FirstListRead(
+    this,
+    () => this.selectedPrinterId !== null && this.loading,
+  );
   @state() private addingAgent = false;
   @state() private addingPrinter = false;
   #addPrinterOpening = 0;
@@ -3134,9 +3140,9 @@ export class PrintersScreen extends LitElement {
                             row.kind === "receipt" ? row.printer : row.row,
                           ),
                       })
-                    : html`<p role="status">
-                        ${this.loading ? t("printers.table_loading") : nothing}
-                      </p>`
+                    : this.loading
+                      ? this.#detailsRead.render("printer-details-loading")
+                      : nothing
         }
       </div>
       ${

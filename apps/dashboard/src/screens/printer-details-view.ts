@@ -1,5 +1,6 @@
 import { deviceProfileAddress } from "../navigation.js";
 import { cardFrameStyles } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
@@ -24,6 +25,7 @@ import {
 } from "./printer-list-presentation.js";
 
 export const printerDetailsStyles = css`
+  ${emptyReadMessageStyles}
   .printer-details-window::part(dialog) {
     height: fit-content;
   }
@@ -407,7 +409,9 @@ function renderPrints(
     rows,
     after:
       rows.length === 0 && details.usageRead.size === 2
-        ? html`<p data-test="printer-used-by-nothing">${t("printers.used_by_nothing")}</p>`
+        ? html`<div data-test="printer-used-by-nothing">
+            ${emptyReadMessage(t("printers.used_by_nothing"))}
+          </div>`
         : nothing,
   });
 }

@@ -5768,7 +5768,13 @@ it("says a printer named in the address does not exist, once both lists are read
   });
   await flush(el);
   expect(detailsOpen(el)).toBe(true);
-  expect(text(el, "[data-test=printer-details-modal]")).toContain(t("printers.table_loading"));
+  expect(q(el, "[data-test=printer-details-loading]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(
+      q(el, "[data-test=printer-details-loading]")!.querySelector("wt-placeholder"),
+    ).not.toBeNull(),
+  );
+  expect(text(el, "[data-test=printer-details-modal]")).not.toContain(t("printers.table_loading"));
   release(printers);
   await flush(el);
   expect(detailsOpen(el)).toBe(false);
@@ -6880,6 +6886,9 @@ it("says nothing uses a printer that no profile or station names", async () => {
   expect(section.querySelector("h3")!.textContent!.trim()).toBe(t("printers.list_prints"));
   expect(section.querySelector("dl dt")).toBeNull();
   expect(text(el, "[data-test=printer-used-by-nothing]")).toBe(t("printers.used_by_nothing"));
+  expect(text(el, "[data-test=printer-used-by-nothing] .empty-read-message")).toBe(
+    t("printers.used_by_nothing"),
+  );
 });
 
 async function openUsedByWith(api: DashboardApi): Promise<PrintersScreen> {
