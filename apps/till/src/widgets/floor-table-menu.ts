@@ -3,6 +3,7 @@ import { floorMapFillStyles } from "@waitron/ui";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
+import { withHourArticle } from "./attendance-history.js";
 import { trackDialog } from "./track-dialog.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { clockTime, countText, currentLocale, fill, t } from "../i18n/t.js";
@@ -13,6 +14,13 @@ import { seatsFor } from "../state/floor-map.js";
 import { owing } from "../state/bill-state.js";
 import { tableStillToPay, unsentAdds, withLeftUnsent } from "../state/foot-amounts.js";
 import { tableWarningBand, tableWarningBandStyles } from "./table-status.js";
+
+export function seatedAt(openedAt: string) {
+  const local = new Date(openedAt);
+  return fill(withHourArticle("floor.menu_seated_at", openedAt, -local.getTimezoneOffset()), {
+    time: clockTime(local),
+  });
+}
 
 export interface FloorMenuPrimary {
   label: StringKey;
@@ -110,7 +118,7 @@ function summary(table: TableState, outstanding: string | null | undefined): str
       countText(party.billCount, "floor.menu_bills", "floor.menu_bill"),
       party.openedAt === undefined
         ? null
-        : fill(t("floor.menu_seated_at"), { time: clockTime(Date.parse(party.openedAt)) }),
+        : seatedAt(party.openedAt),
     ]
       .filter(Boolean)
       .join(" · ");

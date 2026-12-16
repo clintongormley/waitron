@@ -307,6 +307,21 @@ describe("till-floor-screen's details sheet", () => {
       .toBeVisible();
   });
 
+  it.each([
+    [1, "desde la 01:17"],
+    [15, "desde las 15:17"],
+  ] as const)("uses the Spanish article for local seating hour %i", async (hour, expected) => {
+    setLocale("es");
+    const openedAt = new Date(2026, 9, 10, hour, 17).toISOString();
+    try {
+      const el = await mount([table("t4", { ...seated, party: party({ openedAt }) })]);
+      const sheet = await askDetails(el, "t4");
+      expect(sheetText(sheet, "[data-table-summary]")).toContain(expected);
+    } finally {
+      setLocale("en");
+    }
+  });
+
   it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
     const openedAt = "2026-10-10T18:24:00.000Z";
     const el = await mount([
