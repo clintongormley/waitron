@@ -189,14 +189,15 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "explains that a refused pairing needs a new request in %s",
-  (locale) => {
-    expect(codeMessage("device.join_mismatch", locale)).toContain(
-      "El dispositiu ho ha de tornar a demanar",
-    );
-  },
-);
+it.each([
+  ["en", "That number did not match, so the request was refused."],
+  ["es", "Ese número no coincide, así que se rechazó la solicitud."],
+  ["ca-ES", "El número no coincideix i s’ha rebutjat la sol·licitud."],
+  ["ca-ES-valencia", "El número no coincidix i s’ha rebutjat la sol·licitud."],
+  ["gl-ES", "O número non coincidiu e rexeitouse a solicitude."],
+])("says only what failed after a wrong pairing number in %s", (locale, message) => {
+  expect(codeMessage("device.join_mismatch", locale)).toBe(message);
+});
 
 it.each([
   ["ca-ES", "El perfil d’aquest dispositiu no permet aquesta acció."],

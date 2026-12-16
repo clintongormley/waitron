@@ -183,6 +183,9 @@ After:
   is the only way to refuse from the dashboard: neither Back nor closing the Add a device dialog
   ever sends a deny. After a wrong number, the message says: "The device has to ask again: on the
   device, press Try again."
+  _2026-12-16, A1799: the [5 December refusal rule](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)
+  replaced that ending: the message says only "That number did not match, so the request was
+  refused."_
 - **m4:** the same title, a green "✓ {number} matches." (F20), the Name field, then **What will it
   be used for?** as one choice per profile showing the profile's **name and kind only** ("Till,
   phone or tablet" or "Kitchen screen", A1849's words) (F13, decision 8). A returning (deleted)

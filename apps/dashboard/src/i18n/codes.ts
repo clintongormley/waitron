@@ -1443,12 +1443,10 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese dispositivo xa non existe.",
   },
   "device.join_mismatch": {
-    en: "That number did not match, so the request was refused — the device has to ask again.",
-    es: "Ese número no coincide, así que se rechazó la solicitud. El dispositivo debe solicitarlo de nuevo.",
-    "ca-ES":
-      "El número no coincideix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar.",
-    "ca-ES-valencia":
-      "El número no coincidix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar.",
+    en: "That number did not match, so the request was refused.",
+    es: "Ese número no coincide, así que se rechazó la solicitud.",
+    "ca-ES": "El número no coincideix i s’ha rebutjat la sol·licitud.",
+    "ca-ES-valencia": "El número no coincidix i s’ha rebutjat la sol·licitud.",
     "gl-ES": "O número non coincidiu e rexeitouse a solicitude.",
   },
   "join_request.not_found": {
