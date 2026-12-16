@@ -168,7 +168,10 @@ describe("your profile", () => {
       getProfile: vi.fn().mockResolvedValue({ ...profile, firstNames: null, lastNames: " " }),
     });
     expect(el.shadowRoot!.querySelector("wt-modal")?.open).toBeFalsy();
+    el.style.setProperty("--wt-color-warning", "rgb(17, 22, 33)");
     const names = [...el.shadowRoot!.querySelectorAll(".row .field-value")].slice(0, 2);
+    for (const name of names)
+      expect(getComputedStyle(name.firstElementChild!).color).toBe("rgb(17, 22, 33)");
     expect(names.map((name) => name.textContent?.trim())).toEqual([
       t("profile.missing"),
       t("profile.missing"),
@@ -261,7 +264,7 @@ describe("your profile", () => {
         const action = add.getBoundingClientRect();
         const heading = add
           .closest(".action-row")!
-          .querySelector(".field-value")!
+          .querySelector(".field-label")!
           .getBoundingClientRect();
         expect(selected.left).toBeGreaterThanOrEqual(strip.left - 1);
         expect(selected.width).toBeLessThanOrEqual(strip.width);
@@ -291,13 +294,17 @@ describe("your profile", () => {
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
     expect((el as unknown as { error: string }).error).toBe(codeMessage("connection.failed"));
   });
-  it("opens Edit in a modal over the details card, not in place of it", async () => {
+  it("replaces the details rows with Edit inside the current tab", async () => {
     const { el } = await mount();
     const modal = el.shadowRoot!.querySelector("wt-modal")!;
     expect(modal.open).toBe(false);
     await editDetails(el);
-    expect(modal.open).toBe(true);
-    expect(el.shadowRoot!.textContent).toContain("alex@example.com");
+    expect(modal.open).toBe(false);
+    expect(el.shadowRoot!.querySelector("[slot=details] [name=email]")).toHaveProperty(
+      "value",
+      "alex@example.com",
+    );
+    expect(el.shadowRoot!.querySelector("[data-test=change-pin]")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-tabs")).not.toBeNull();
     await click(el, "cancel");
     expect(modal.open).toBe(false);
@@ -306,7 +313,7 @@ describe("your profile", () => {
     // The late "close" is dispatched by hand, so the race does not depend on timing.
     const { el } = await mount();
     const modal = el.shadowRoot!.querySelector("wt-modal")!;
-    await editDetails(el);
+    await click(el, "change-password");
     // Both clicks land before Lit renders either transition, so Cancel's own "close" has not fired.
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=remove-passkey]")!.click();
@@ -574,7 +581,7 @@ describe("your profile", () => {
       probe.style.width = "var(--wt-form-max-width)";
       el.shadowRoot!.appendChild(probe);
       const form = probe.getBoundingClientRect().width;
-      const body = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector(".body")!;
+      const body = el.shadowRoot!.querySelector("[slot=details]")!;
       expect(body.clientWidth).toBeGreaterThan(form);
       for (const selector of ["wt-input[name=firstNames]", "wt-input[name=telephone]"]) {
         const width = el.shadowRoot!.querySelector(selector)!.getBoundingClientRect().width;
@@ -672,6 +679,9 @@ describe("your profile", () => {
         getProfile: vi.fn().mockResolvedValue({ ...(await apiStub().getProfile()), hasPin }),
       });
       const details = el.shadowRoot!.querySelector('[slot="details"]')!;
+      expect(details.querySelectorAll(".row .field-value")[4]!.textContent!.trim()).toBe(
+        "+34 600 000 000",
+      );
       const pin = details.querySelector("[data-test=change-pin]");
       expect(pin).not.toBeNull();
       expect(pin!.parentElement!.querySelector(".field-value")!.textContent).toBe(
@@ -1513,14 +1523,14 @@ describe("your profile — validation, refusals and the remaining actions", () =
 
   it("stays open when a close event bubbles up from inside the modal", async () => {
     const { el } = await mount();
-    await editDetails(el);
+    await click(el, "change-password");
     const modal = el.shadowRoot!.querySelector("wt-modal")!;
     el.shadowRoot!.querySelector("wt-form-actions")!.dispatchEvent(
       new CustomEvent("wt-close", { bubbles: true, composed: true }),
     );
     await flush(el);
     expect(modal.open).toBe(true);
-    expect(field(el, "displayName")).not.toBeNull();
+    expect(field(el, "password")).not.toBeNull();
   });
 });
 
@@ -1917,16 +1927,16 @@ describe("A403 passkey controls", () => {
     expect(row?.textContent).toContain(t("profile.passkeys"));
     expect(add.variant).toBe("secondary");
     expect(add.checkVisibility()).toBe(true);
-    const heading = row!.querySelector(".field-value")!.getBoundingClientRect();
+    const heading = row!.querySelector(".text")!.getBoundingClientRect();
     const button = add.getBoundingClientRect();
     expect(
       Math.abs(button.top + button.height / 2 - (heading.top + heading.height / 2)),
     ).toBeLessThanOrEqual(1);
     if (count === 0) {
-      const hint = el.shadowRoot!.querySelector<HTMLElement>(".hint")!;
+      const hint = row!.querySelector<HTMLElement>(".field-value")!;
       expect(row!.contains(hint)).toBe(true);
-      expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(button.bottom);
-      expect(Math.abs(hint.getBoundingClientRect().right - button.right)).toBeLessThanOrEqual(1);
+      expect(hint.getBoundingClientRect().top).toBeLessThan(button.bottom);
+      expect(hint.getBoundingClientRect().right).toBeLessThan(button.left);
       const bottom = row!.getBoundingClientRect().bottom - hint.getBoundingClientRect().bottom;
       expect(bottom).toBeGreaterThanOrEqual(12);
     }
@@ -2106,11 +2116,8 @@ describe("profile confirmation delivery messages", () => {
     await flush(el);
 
     const modal = el.shadowRoot!.querySelector("wt-modal")!;
-    const saved = new Promise<void>((resolve) =>
-      modal.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
     await click(el, "save");
-    await saved;
+    await expect.poll(() => el.shadowRoot!.querySelector("[name=email]")).toBeNull();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=email-status-text]")?.textContent?.trim()).toBe(
       t("profile.email_sent"),

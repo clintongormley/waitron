@@ -11,7 +11,7 @@ import "./components/wt-segmented-control.js";
  * its menu on a pick closes it once, on Enter, Space or a press. With `reselect`, a pick of the
  * checked choice reaches `onPick` too, so such a menu closes on it.
  *
- * `layout` uses `wt-language-chooser`'s layout names: `group` draws the label muted and small beside
+ * `buttons` puts the label above three icon buttons. `group` draws the label muted and small beside
  * the bar, as that chooser's `group` layout does, and needs the host to adopt `choiceGroupStyles`;
  * `segmented` is a `wt-menu-row` with its line under it.
  */
@@ -20,12 +20,13 @@ export function themeChoices(options: {
   labels: WtThemeLabels;
   shortDeviceLabel: string;
   onPick: (choice: ThemeChoice, from: Element) => void;
-  layout: "group" | "segmented";
+  layout: "group" | "segmented" | "buttons";
   reselect?: boolean;
 }): TemplateResult {
   const { active, labels, layout, onPick, shortDeviceLabel, reselect = false } = options;
   const bar = html`<wt-segmented-control
     class="theme-choices"
+    ?equal-width=${layout === "buttons"}
     data-test="theme-choices"
     name="theme"
     label=${labels.theme}
@@ -33,11 +34,12 @@ export function themeChoices(options: {
     manual-activation
     ?reselect=${reselect}
     .value=${active}
-    .options=${THEME_CHOICES.map((value) =>
-      value === "device"
-        ? { value, label: shortDeviceLabel, accessibleLabel: labels.device }
-        : { value, label: labels[value] },
-    )}
+    .options=${THEME_CHOICES.map((value) => ({
+      value,
+      label: value === "device" ? shortDeviceLabel : labels[value],
+      accessibleLabel: value === "device" ? labels.device : undefined,
+      icon: layout === "buttons" ? `theme-${value === "device" ? "screen" : value}` : undefined,
+    }))}
     @wt-change=${(event: CustomEvent<{ value: ThemeChoice }>) => {
       event.stopPropagation();
       const control = event.currentTarget as WtSegmentedControl;
@@ -47,7 +49,7 @@ export function themeChoices(options: {
   ></wt-segmented-control>`;
   return layout === "segmented"
     ? html`<wt-menu-row label=${labels.theme} divider data-test="theme-row">${bar}</wt-menu-row>`
-    : html`<div class="choice-group" data-test="theme-row">
+    : html`<div class="choice-group" ?data-buttons=${layout === "buttons"} data-test="theme-row">
         <span class="choice-group-label" aria-hidden="true">${labels.theme}</span>${bar}
       </div>`;
 }

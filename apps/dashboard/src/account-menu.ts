@@ -22,17 +22,7 @@ export const accountMenuStyles = css`
   }
 
   [data-test="account-menu"]::part(popup) {
-    inline-size: min(36ch, calc(100vw - 2 * var(--wt-space-2)));
-  }
-
-  [data-test="account-menu"] .theme-choices::part(selected) {
-    background: var(--wt-color-row-selected);
-    color: var(--wt-color-primary-text);
-  }
-
-  [data-test="account-menu"] .theme-choices::part(selected):not(:focus-visible) {
-    outline: var(--wt-selected-ring);
-    outline-offset: calc(-1 * var(--wt-field-line-width-active));
+    inline-size: min(23rem, calc(100vw - 2 * var(--wt-space-2)));
   }
 
   .account-initials {
@@ -158,9 +148,9 @@ export function accountMenu(options: {
           </div>`
         : nothing
     }
-    ${page("my-hours", "menu-hours", t("hours.mine"))}
+    ${name ? html`<hr />` : nothing} ${page("my-hours", "menu-hours", t("hours.mine"))}
     ${page("my-schedule", "calendar", t("nav.my_schedule"))}
-    ${name || options.canOpen("my-schedule") ? html`<hr />` : nothing}
+    ${options.canOpen("my-schedule") ? html`<hr />` : nothing}
     <wt-menu-row
       data-test="profile-row"
       help=${t("help.account.settings")}
@@ -174,7 +164,7 @@ export function accountMenu(options: {
       active: options.theme,
       labels: options.themeLabels,
       shortDeviceLabel: t("theme.device_short"),
-      layout: "group",
+      layout: "buttons",
       reselect: true,
       onPick: (choice, from) => {
         chooseTheme(choice);

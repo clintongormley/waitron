@@ -144,7 +144,7 @@ async function openMode(mode: Mode, overrides = {}) {
   else q(mounted.el, `[data-test=${opener}]`)!.click();
   await settle(mounted.el);
   const modal = mode === "remove" ? "wt-delete-dialog" : "wt-modal";
-  expect(mounted.el.shadowRoot!.querySelector(modal)!.open).toBe(true);
+  expect(mounted.el.shadowRoot!.querySelector(modal)!.open).toBe(mode !== "details");
   return mounted;
 }
 
@@ -208,7 +208,7 @@ it.each(["details", "password", "pin", "email", ...SECURED_MODES] as Mode[])(
     await settle(el);
     expect(sent(api)).toEqual([]);
     expect(errors(el)).toEqual([]);
-    expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open).toBe(true);
+    expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open).toBe(mode !== "details");
   },
 );
 
@@ -325,7 +325,7 @@ it("after a save the person kept editing through, Save is quiet once the sent va
   );
   finish();
   await settle(el);
-  expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open).toBe(true);
+  expect(q(el, "[name=lastNames]")).not.toBeNull();
   expect(await state(el)).toEqual(ready);
   await type(el, "lastNames", "Rivera");
   expect(await state(el)).toEqual(quiet);

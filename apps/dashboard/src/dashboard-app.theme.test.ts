@@ -260,6 +260,7 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
   expect([...accountMenu(el).children].map((child) => child.getAttribute("data-test"))).toEqual([
     null,
     "account-identity",
+    null,
     "my-schedule",
     null,
     "profile-row",
@@ -281,7 +282,15 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
   expect(buttons).toHaveLength(3);
   expect(buttons.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
   expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Light", "Dark", "Device"]);
-  expect(themeBar(el).shadowRoot!.querySelector("wt-icon")).toBeNull();
+  expect(buttons.map((b) => b.querySelector("wt-icon")?.name)).toEqual([
+    "theme-light",
+    "theme-dark",
+    "theme-screen",
+  ]);
+  const [light, dark, device] = buttons.map((b) => b.getBoundingClientRect());
+  expect(light!.right).toBeLessThan(dark!.left);
+  expect(dark!.right).toBeLessThan(device!.left);
+  expect(light!.width).toBeCloseTo(device!.width, 0);
 });
 
 it("shows one initial and no email row for a one-word name without an email", async () => {

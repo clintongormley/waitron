@@ -41,7 +41,6 @@ export const galicianProfile = {
   "profile.change_password": "Cambia o contrasinal",
   "profile.add_password": "Configura un contrasinal",
   "profile.change_pin": "Cambia o PIN",
-  "profile.phone_unverified": "(Sen verificar)",
   "profile.pending_email": "Novo correo pendente de confirmación",
   "profile.confirm_email": "Confirma o novo correo",
   "profile.email_code": "Código de confirmación do correo",

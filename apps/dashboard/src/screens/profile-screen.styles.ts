@@ -4,11 +4,12 @@ export const profileScreenStyles = css`
   :host {
     display: block;
   }
-  wt-modal[block-start]::part(dialog) {
-    height: fit-content;
-  }
   section {
     margin-block: var(--wt-space-6);
+  }
+  [slot="details"] .fields {
+    max-inline-size: var(--wt-form-max-width);
+    margin-block: var(--wt-space-4);
   }
   .fields {
     display: grid;
@@ -66,7 +67,6 @@ export const profileScreenStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .passkeys-row .hint,
   .passkeys-row .error {
     grid-column: 1 / -1;
     margin: 0;
@@ -89,6 +89,7 @@ export const profileScreenStyles = css`
     min-width: 0;
   }
   .action-row .labelled {
+    font-size: var(--wt-font-size-sm);
     position: relative;
     align-self: flex-start;
     /* Half a badge of room after the label, so the badge starts where the words end. */

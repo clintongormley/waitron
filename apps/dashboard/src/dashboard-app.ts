@@ -792,7 +792,7 @@ export class DashboardApp extends LitElement {
 
   /** Reported by profile-screen via `profile-tab-change`: the Edit action lives in this shell's modal
    * footer, shown only while "details" is active. */
-  @state() private profileTab: "details" | "security" = "details";
+  @state() private profileTab: "details" | "security" | "edit" = "details";
 
   /** Keeps the footer's Edit disabled until profile-screen has loaded the data `editDetails()` reads. */
   @state() private profileReady = false;
@@ -3428,8 +3428,6 @@ export class DashboardApp extends LitElement {
     return profile ? profile.requestLeave(reason) : true;
   };
 
-  /** profile-screen's per-field edit modals nest inside this one deliberately: this modal is the page,
-   * they are its forms. */
   #renderProfileModal(): TemplateResult {
     return html`
       <wt-modal
@@ -3455,7 +3453,7 @@ export class DashboardApp extends LitElement {
                 @admin-sign-in=${() => void this.#onLogout()}
                 @profile-updated=${() => void this.#probeSession()}
                 @profile-tab-change=${(
-                  e: CustomEvent<{ tab: "details" | "security"; ready: boolean }>,
+                  e: CustomEvent<{ tab: "details" | "security" | "edit"; ready: boolean }>,
                 ) => {
                   this.profileTab = e.detail.tab;
                   this.profileReady = e.detail.ready;
@@ -3463,31 +3461,37 @@ export class DashboardApp extends LitElement {
               ></dashboard-profile-screen>`
             : nothing
         }
-        <wt-form-actions slot="footer">
-          <wt-button
-            slot="cancel"
-            data-test="close-profile"
-            @click=${(event: Event) =>
-              void (event.currentTarget as HTMLElement)
-                .closest("wt-modal")
-                ?.requestClose("navigation")}
-            >${t("action.close")}</wt-button
-          >
-          ${
-            this.profileTab === "details"
-              ? html`<wt-button
-                  data-test="edit-profile-details"
-                  variant=${this.profileReady ? "primary" : "secondary"}
-                  ?disabled=${!this.profileReady}
-                  @click=${() =>
-                    this.renderRoot
-                      .querySelector<ProfileScreen>("dashboard-profile-screen")
-                      ?.editDetails()}
-                  >${t("action.edit")}</wt-button
-                >`
-              : nothing
-          }
-        </wt-form-actions>
+        ${
+          this.profileTab === "edit"
+            ? nothing
+            : html`
+                <wt-form-actions slot="footer">
+                  <wt-button
+                    slot="cancel"
+                    data-test="close-profile"
+                    @click=${(event: Event) =>
+                      void (event.currentTarget as HTMLElement)
+                        .closest("wt-modal")
+                        ?.requestClose("navigation")}
+                    >${t("action.close")}</wt-button
+                  >
+                  ${
+                    this.profileTab === "details"
+                      ? html`<wt-button
+                          data-test="edit-profile-details"
+                          variant=${this.profileReady ? "primary" : "secondary"}
+                          ?disabled=${!this.profileReady}
+                          @click=${() =>
+                            this.renderRoot
+                              .querySelector<ProfileScreen>("dashboard-profile-screen")
+                              ?.editDetails()}
+                          >${t("action.edit")}</wt-button
+                        >`
+                      : nothing
+                  }
+                </wt-form-actions>
+              `
+        }
       </wt-modal>
     `;
   }

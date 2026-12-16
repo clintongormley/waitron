@@ -97,10 +97,10 @@ describe("profile-screen copy of your data", () => {
     const details = el.shadowRoot!.querySelector("[slot=details]")!;
     const download = button(el);
     expect(details.contains(download)).toBe(true);
-    expect(row(el).querySelector(".text .field-value")!.textContent!.trim()).toBe(
+    expect(row(el).querySelector(".text .field-label")!.textContent!.trim()).toBe(
       t("profile.data_copy"),
     );
-    expect(row(el).querySelector(".text .field-meta")!.textContent!.trim()).toBe(
+    expect(row(el).querySelector(".text .field-value")!.textContent!.trim()).toBe(
       t("profile.data_copy_hint"),
     );
     expect(download.textContent!.trim()).toBe(t("action.download"));
@@ -166,16 +166,18 @@ describe("profile-screen copy of your data", () => {
     el.editDetails();
     await el.updateComplete;
     refused.reject({ code: "connection.failed" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+    expect((actions as HTMLElement & { error: string }).error).toBe("");
+    expect((await formMessageOf(actions))?.textContent?.trim() ?? "").toBe("");
+
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     await settle(el);
     const line = errorLine(el)!;
     expect(line.textContent!.trim()).toBe(codeMessage("connection.failed"));
     expect(line.getAttribute("role")).toBe("alert");
     expect(button(el).disabled).toBe(false);
     expect(button(el).loading).toBe(false);
-    const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
-    expect((actions as HTMLElement & { error: string }).error).toBe("");
-    expect((await formMessageOf(actions))?.textContent?.trim() ?? "").toBe("");
-
     const request = held();
     vi.mocked(api.downloadOwnPersonalData).mockReturnValue(request.promise);
     button(el).click();
@@ -220,10 +222,10 @@ describe("profile-screen copy of your data", () => {
     try {
       const request = held();
       const { el } = await mount(stubApi(() => request.promise));
-      expect(row(el).querySelector(".text .field-value")!.textContent!.trim()).toBe(
+      expect(row(el).querySelector(".text .field-label")!.textContent!.trim()).toBe(
         t("profile.data_copy"),
       );
-      expect(row(el).querySelector(".text .field-meta")!.textContent!.trim()).toBe(
+      expect(row(el).querySelector(".text .field-value")!.textContent!.trim()).toBe(
         t("profile.data_copy_hint"),
       );
       expect(button(el).textContent!.trim()).toBe(t("action.download"));
@@ -332,7 +334,7 @@ describe("profile-screen copy of your data help placement", () => {
         const { el } = await mount(stubApi());
         await document.fonts.ready;
         expect(window.innerWidth).toBe(width);
-        const labelText = row(el).querySelector(".text .field-value")!;
+        const labelText = row(el).querySelector(".text .field-label")!;
         expect(labelText.textContent).toBe((locale === "en" ? en : es)["profile.data_copy"]);
         const help = tooltip(el)!;
         const badge = help.getBoundingClientRect();

@@ -168,7 +168,7 @@ it("details compare normalized names and telephone, with clean and reverted dism
   change(screen, "telephone", "");
   expect(unload()).toBe(false);
   await click(screen, "cancel");
-  await expect.poll(() => screen.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
+  await expect.poll(() => screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
 it("a refused credential write retains its values and blocks dismissal during the write", async () => {

@@ -376,7 +376,7 @@ for (const action of ["logout", "locale"] as const) {
     await m.question.updateComplete;
     const oldDiscard = m.question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
     m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
-    await expect.poll(() => m.inner.open).toBe(false);
+    await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
     await expect.poll(() => m.question.open).toBe(action === "locale");
     oldDiscard.click();
     if (action === "locale") await expect.poll(currentLocale).toBe("es-ES");
@@ -386,7 +386,6 @@ for (const action of ["logout", "locale"] as const) {
       lastNames: "Lovelace",
       telephone: "123456",
       email: "ada@example.com",
-      locale: "en-GB",
     });
     expect(logout).not.toHaveBeenCalled();
     expect(putLocale.mock.calls).toEqual(action === "locale" ? [["es-ES"]] : []);
@@ -570,6 +569,10 @@ for (const direction of ["back", "forward"] as const) {
 it("opening and closing Account settings retains the edited main page without a warning", async () => {
   const m = await mount();
   const departing = pageDraft(m);
+  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  await expect
+    .poll(() => m.app.shadowRoot!.querySelector("[data-test=close-profile]"))
+    .not.toBeNull();
   m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=close-profile]")!.click();
   await expect.poll(() => location.pathname).toBe("/my-schedule");
   expect(m.question.open).toBe(false);
@@ -751,6 +754,10 @@ it.each([
 it("an encoded Account settings link retains the edited underlying page", async () => {
   const m = await mount();
   const departing = pageDraft(m);
+  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  await expect
+    .poll(() => m.app.shadowRoot!.querySelector("[data-test=close-profile]"))
+    .not.toBeNull();
   m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=close-profile]")!.click();
   await expect.poll(() => location.pathname).toBe("/my-schedule");
   const anchor = document.createElement("a");
@@ -2273,7 +2280,7 @@ describe("allergen warning product links with a dirty schedule", () => {
         throw { code: "product.not_found" };
       },
     });
-    await m.inner.requestClose("cancel");
+    m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     await closeReportsDelivered();
     const schedule = vi.fn();
     const panel = document.createElement("dashboard-menu-publications") as MenuPublicationsPanel;
