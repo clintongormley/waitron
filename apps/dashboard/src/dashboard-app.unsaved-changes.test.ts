@@ -375,7 +375,7 @@ for (const action of ["logout", "locale"] as const) {
     await expect.poll(() => m.question.open).toBe(true);
     await m.question.updateComplete;
     const oldDiscard = m.question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
-    m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+    m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
     await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
     await expect.poll(() => m.question.open).toBe(action === "locale");
     oldDiscard.click();
@@ -569,7 +569,7 @@ for (const direction of ["back", "forward"] as const) {
 it("opening and closing Account settings retains the edited main page without a warning", async () => {
   const m = await mount();
   const departing = pageDraft(m);
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=cancel]")!.click();
   await expect
     .poll(() => m.app.shadowRoot!.querySelector("[data-test=close-profile]"))
     .not.toBeNull();
@@ -754,7 +754,7 @@ it.each([
 it("an encoded Account settings link retains the edited underlying page", async () => {
   const m = await mount();
   const departing = pageDraft(m);
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=cancel]")!.click();
   await expect
     .poll(() => m.app.shadowRoot!.querySelector("[data-test=close-profile]"))
     .not.toBeNull();
@@ -2280,7 +2280,7 @@ describe("allergen warning product links with a dirty schedule", () => {
         throw { code: "product.not_found" };
       },
     });
-    m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+    m.outer.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     await closeReportsDelivered();
     const schedule = vi.fn();
     const panel = document.createElement("dashboard-menu-publications") as MenuPublicationsPanel;

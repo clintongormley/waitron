@@ -135,7 +135,8 @@ it("edits details in the one Account settings window", async () => {
   expect(dialog.computedStyleMap().get("height")?.toString()).toBe("fit-content");
   expect(outer.heading).toBe(t("action.account_settings"));
   change(m, "123456");
-  const cancel = root.querySelector<HTMLElement>("[data-test=cancel]")!;
+  const cancel = outer.querySelector<HTMLElement>("[data-test=cancel]")!;
+  expect(cancel?.closest("wt-form-actions")?.assignedSlot?.name).toBe("footer");
   cancel.focus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => m.question.open).toBe(true);
@@ -155,7 +156,7 @@ it("validates the profile telephone in the session's venue country", async () =>
   const m = await mount({ saveProfile }, "ES");
   change(m, "512 345 678");
   await m.screen.updateComplete;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect
     .poll(() => m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.error)
     .not.toBe("");
@@ -240,7 +241,7 @@ it("outer close never interrupts a child's in-flight save, and a refusal remains
   });
   change(m, "123456");
   await m.screen.updateComplete;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect
     .poll(() => m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.disabled)
     .toBe(true);
@@ -252,6 +253,7 @@ it("outer close never interrupts a child's in-flight save, and a refusal remains
   expect(m.question.open).toBe(false);
   expect(location.pathname).toBe("/profile");
   refuse({ code: "connection.failed" });
+  await expect.poll(() => m.outer.querySelector("wt-form-actions")?.error).toBeTruthy();
   await expect
     .poll(() => m.screen.shadowRoot!.querySelector<WtInput>("wt-input[name=telephone]")!.disabled)
     .toBe(false);
@@ -306,7 +308,7 @@ it("a successful child write commits before a refused refresh, then outer close 
   });
   change(m, "123456");
   await m.screen.updateComplete;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   expect(received).toEqual({
     displayName: "Ada",
@@ -345,7 +347,7 @@ it("closing a clean profile leaves an unrelated page draft protected", async () 
 });
 it("forced expiry bypasses a pending outer close and clears credential input", async () => {
   const m = await mount();
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=cancel]")!.click();
   await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=change-password]")!.click();
   await m.screen.updateComplete;
@@ -385,7 +387,7 @@ it("a save invalidates an older outer Discard without closing the saved profile"
   await expect.poll(() => m.question.open).toBe(true);
   await m.question.updateComplete;
   const oldDiscard = m.question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
-  m.screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  m.outer.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect.poll(() => m.screen.shadowRoot!.querySelector("[name=telephone]")).toBeNull();
   await expect.poll(() => m.question.open).toBe(false);
   oldDiscard.click();

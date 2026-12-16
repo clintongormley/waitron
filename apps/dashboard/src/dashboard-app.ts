@@ -3446,6 +3446,8 @@ export class DashboardApp extends LitElement {
         ${
           this.profileOpen
             ? html`<dashboard-profile-screen
+                .externalActions=${true}
+                @footer-change=${() => this.requestUpdate()}
                 .api=${this.api}
                 .venueCountry=${this.#venueCountry}
                 .canAdminister=${this.#sessionPermissions.includes("person.admin")}
@@ -3471,7 +3473,9 @@ export class DashboardApp extends LitElement {
         }
         ${
           this.profileTab === "edit"
-            ? nothing
+            ? this.renderRoot
+                .querySelector<ProfileScreen>("dashboard-profile-screen")
+                ?.renderDetailsFooter()
             : html`
                 <wt-form-actions slot="footer">
                   <wt-button

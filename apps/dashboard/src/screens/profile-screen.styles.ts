@@ -22,15 +22,8 @@ export const profileScreenStyles = css`
     display: flex;
     gap: var(--wt-space-2);
   }
-  /* Each passkey is a member of the "Passkeys" row above it, not a setting in its own right —
-     inset and in the muted/normal-weight voice (vs. the bold field-value every other row here
-     uses) so the list reads as subordinate detail. */
   .passkey-item {
     padding-left: var(--wt-space-5);
-  }
-  .passkey-text {
-    font-weight: var(--wt-font-weight-normal);
-    color: var(--wt-color-text-muted);
   }
   /* When the row is too narrow, the last-use phrase moves to the next line whole. */
   .passkey-use {
@@ -43,7 +36,7 @@ export const profileScreenStyles = css`
   .missing {
     color: var(--wt-color-warning);
   }
-  .row + .row,
+  .row:not(:first-child),
   .action-row:not(:first-child) {
     border-top: 1px solid var(--wt-color-border);
   }

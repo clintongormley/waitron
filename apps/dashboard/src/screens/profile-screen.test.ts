@@ -376,6 +376,10 @@ describe("your profile", () => {
     const labels = [...el.shadowRoot!.querySelectorAll(".passkey-text")].map(
       (row) => row.textContent,
     );
+    const key = el.shadowRoot!.querySelector(".passkey-text")!;
+    const value = el.shadowRoot!.querySelector(".field-value")!;
+    expect(getComputedStyle(key).fontWeight).toBe(getComputedStyle(value).fontWeight);
+    expect(getComputedStyle(key).color).toBe(getComputedStyle(value).color);
     expect(labels[0]).toContain("iCloud Keychain");
     expect(labels[1]).toContain("Passkey 2");
     const buttons = [...el.shadowRoot!.querySelectorAll("[data-test=remove-passkey]")];
@@ -622,6 +626,10 @@ describe("your profile", () => {
       }),
     });
     expect(el.shadowRoot!.textContent).toContain("new@example.com");
+    const phone = el
+      .shadowRoot!.querySelector("[data-test=confirm-email]")!
+      .closest(".action-row")!.nextElementSibling!;
+    expect(getComputedStyle(phone).borderTopWidth).toBe("1px");
     await click(el, "confirm-email");
     input(el, "setupCode", "123456");
     await click(el, "save");

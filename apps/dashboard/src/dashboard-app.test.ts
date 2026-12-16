@@ -1408,7 +1408,7 @@ describe("dashboard-app", () => {
       .shadowRoot!.querySelector("wt-input[name=displayName]")!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Alex Rivera" } }));
     await profileScreen.updateComplete;
-    profileScreen.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(".account-settings [data-test=save]")!.click();
     await flush(el);
     await flush(el); // the save's own profile-updated -> #probeSession() round trip
     expect(saveProfile).toHaveBeenCalledOnce();

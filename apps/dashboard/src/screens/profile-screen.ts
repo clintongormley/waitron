@@ -122,6 +122,12 @@ export class ProfileScreen extends LitElement {
   @property({ type: Boolean }) canAdminister = false;
   /** False for a session holding `invoice.inspect` alone, whose PIN change the server refuses. */
   @property({ attribute: false }) tillPin = true;
+  @property({ attribute: false }) externalActions = false;
+
+  protected override updated(): void {
+    if (this.externalActions && this.mode === "details")
+      this.dispatchEvent(new CustomEvent("footer-change"));
+  }
   @state() private emailStatus: "sent" | "captured" | "unconfigured" | null = null;
   @state() private saved = false;
   @state() private busy = false;
@@ -868,8 +874,10 @@ export class ProfileScreen extends LitElement {
                   );
             return html`<div class="action-row passkey-item">
               <div class="text">
-                <span class="passkey-text">${name} · ${created}</span>
-                <span class="field-meta"><span class="passkey-use">${lastUsed}</span></span>
+                <span class="passkey-text field-value">${name}</span>
+                <span class="field-meta"
+                  >${created} · <span class="passkey-use">${lastUsed}</span></span
+                >
               </div>
               <wt-button
                 data-test="remove-passkey"
@@ -1019,6 +1027,28 @@ export class ProfileScreen extends LitElement {
       }
     `;
   }
+  renderDetailsFooter() {
+    if (this.mode !== "details") return nothing;
+    const form = this.#formState();
+    const s = saveActionState(this.#scope);
+    return html`<wt-form-actions slot="footer" .error=${form.bottom}>
+      <wt-button
+        slot="cancel"
+        data-test="cancel"
+        ?disabled=${this.busy}
+        @click=${() => void this.#closeModal()}
+        >${t("action.cancel")}</wt-button
+      >
+      <wt-button
+        variant=${s.variant}
+        data-test="save"
+        ?disabled=${s.unchanged || this.busy || form.blocked}
+        @click=${() => void this.#save()}
+        >${t("action.save")}</wt-button
+      >
+    </wt-form-actions>`;
+  }
+
   #renderAccount(p: OwnProfile) {
     const form = this.#formState();
     const s =
@@ -1027,38 +1057,13 @@ export class ProfileScreen extends LitElement {
         : saveActionState(this.#scope);
     this.#fieldErrors = form.fields;
     const editing = this.mode === "details";
-    const editor = html`
+    const fields = html`
       <div class="fields">
         ${this.mode === "codes" ? this.#renderCodesBody() : this.mode === "view" || this.mode === "remove" ? nothing : this.#renderEditBody(p)}
       </div>
-      <wt-form-actions slot=${editing ? nothing : "footer"} .error=${form.bottom}>
-        <wt-button
-          slot="cancel"
-          data-test="cancel"
-          ?disabled=${this.busy}
-          @click=${() => void this.#closeModal()}
-          >${this.mode === "codes" ? t("action.done") : t("action.cancel")}</wt-button
-        >
-        ${
-          this.mode === "codes"
-            ? html`<wt-button
-                variant="primary"
-                data-test="download-recovery-codes"
-                @click=${() => this.#downloadRecoveryCodes()}
-                >${t("action.download")}</wt-button
-              >`
-            : html`<wt-button
-                variant=${s.variant}
-                data-test="save"
-                ?disabled=${s.unchanged || this.busy || form.blocked}
-                @click=${() => void this.#save()}
-                >${t(this.mode === "unlink-google" ? "action.remove" : this.mode === "passkey" ? "action.add" : "action.save")}</wt-button
-              >`
-        }
-      </wt-form-actions>
     `;
     return html`
-      ${this.#renderDetails(p, editing ? html`<div slot="details">${editor}</div>` : undefined)}
+      ${this.#renderDetails(p, editing ? html`<div slot="details">${fields}${this.externalActions ? nothing : this.renderDetailsFooter()}</div>` : undefined)}
       <wt-modal
         size=${this.mode === "totp" ? "standard" : "compact"}
         heading=${this.#modalHeading()}
@@ -1075,7 +1080,36 @@ export class ProfileScreen extends LitElement {
           if (this.mode !== "remove") this.#edit("view");
         }}
       >
-        ${editing ? nothing : editor}
+        ${
+          editing
+            ? nothing
+            : html`${fields}
+                <wt-form-actions slot="footer" .error=${form.bottom}>
+                  <wt-button
+                    slot="cancel"
+                    data-test="cancel"
+                    ?disabled=${this.busy}
+                    @click=${() => void this.#closeModal()}
+                    >${this.mode === "codes" ? t("action.done") : t("action.cancel")}</wt-button
+                  >
+                  ${
+                    this.mode === "codes"
+                      ? html`<wt-button
+                          variant="primary"
+                          data-test="download-recovery-codes"
+                          @click=${() => this.#downloadRecoveryCodes()}
+                          >${t("action.download")}</wt-button
+                        >`
+                      : html`<wt-button
+                          variant=${s.variant}
+                          data-test="save"
+                          ?disabled=${s.unchanged || this.busy || form.blocked}
+                          @click=${() => void this.#save()}
+                          >${t(this.mode === "unlink-google" ? "action.remove" : this.mode === "passkey" ? "action.add" : "action.save")}</wt-button
+                        >`
+                  }
+                </wt-form-actions>`
+        }
       </wt-modal>
       ${this.#renderPasskeyDelete(p, form.bottom, s.unchanged || form.blocked)}
     `;
