@@ -2,22 +2,22 @@ import type { StringKey } from "../strings.js";
 
 export const galicianCataloguePages = {
   "courses.address_unavailable": "Esta quenda de pratos xa non está dispoñible.",
-  "courses.address_forbidden": "Non tes permiso para editar as quendas de pratos.",
+  "courses.address_forbidden": "Non tes permiso para editar a orde dos pratos.",
   "courses.load_error": "Non se puideron cargar as quendas de pratos.",
   "courses.description":
     "A orde na que se serven os pratos e as quendas que agardan na mesa ata que o persoal as envía á cociña.",
   "courses.fire_any_time": "Envía agora, en calquera momento",
   "courses.fire_now": "Envía agora",
-  "courses.hold_group": "Reserva para despois e avisa se non se envía",
-  "courses.no_warning": "Reserva · sen aviso",
+  "courses.hold_group": "Deixa en espera e avisa se non se envía",
+  "courses.no_warning": "En espera · sen aviso",
   "courses.products": "Produtos",
   "courses.product_count": "{count} produtos",
   "courses.product_count_one": "{count} produto",
   "courses.timing_help":
-    "«Envía agora» envía os pratos á cociña co pedido. «Reserva» envíaos co pedido se non queda por servir ningún prato anterior de «Envía agora» ou «Reserva» e a quenda non está en espera. Preme «Envía» para enviar unha quenda en espera. «Envía agora, en calquera momento» envía os pratos co pedido sen atrasar as quendas en espera nin os seus avisos.",
+    "«Envía agora» manda os pratos á cociña co pedido. «En espera» tamén os manda co pedido, agás se queda por servir algún prato anterior de «Envía agora» ou «En espera», ou se esa quenda xa está agardando. No punto de venda, preme «Envía agora» para mandar unha quenda que agarda. «Envía agora, en calquera momento» manda os pratos co pedido sen atrasar as quendas en espera nin os seus avisos.",
   "courses.warn_after":
-    "Reserva · avisa se non se envía {n} min despois de servir a quenda anterior",
-  "courses.warn_at_once": "Reserva · avisa en canto se sirva a quenda anterior",
+    "En espera · avisa se non se envía {n} min despois de servir a quenda anterior",
+  "courses.warn_at_once": "En espera · avisa en canto se sirva a quenda anterior",
   "courses.when_at_table": "Ao pedir na mesa",
   "extras.add": "Engade unha lista de extras",
   "extras.description":
@@ -42,7 +42,7 @@ export const galicianCataloguePages = {
   "modifiers.delete_list": "Queres eliminar «{name}»?",
   "modifiers.delete_loading": "Comprobando que produtos usan esta lista…",
   "action.delete_preview_error": "Non se puido cargar a vista previa da eliminación.",
-  "modifiers.delete_retry": "Volve tentalo",
+  "modifiers.delete_retry": "Téntao de novo",
   "modifiers.delete_warning_intro": "Esta acción non se pode desfacer.",
   "modifiers.disable": "Desactiva",
   "modifiers.edit_list": "Edita a lista",
@@ -80,7 +80,7 @@ export const galicianCataloguePages = {
   "units.delete_irreversible": "Esta acción non se pode desfacer.",
   "units.delete_loading": "Comprobando que produtos usan esta unidade…",
   "units.delete_refused": "Aínda non se pode eliminar",
-  "units.delete_retry": "Volve tentalo",
+  "units.delete_retry": "Téntao de novo",
   "units.delete_unit": "Queres eliminar «{name}»?",
   "units.description":
     "As unidades que usas para vender por peso, volume ou racións. Os produtos sen unidade véndense dun en un.",

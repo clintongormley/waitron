@@ -3171,8 +3171,8 @@ describe("menu-screen", () => {
     it.each([
       ["ca-ES", "Ordre dels plats"],
       ["ca-ES-valencia", "Ordre dels plats"],
-      ["gl-ES", "Quendas de pratos"],
-    ])("uses the same course name in the picker and its dialog in %s", async (locale, title) => {
+      ["gl-ES", "Orde dos pratos", "Quenda de pratos"],
+    ])("labels the course picker and dialog in %s", async (locale, title, field = title) => {
       const previous = currentLocale();
       onTestFinished(() => setLocale(previous));
       setLocale(locale);
@@ -3180,7 +3180,7 @@ describe("menu-screen", () => {
 
       const { heading } = coursesWindow(el);
       expect(heading).toBe(title);
-      expect(courseBox(el).getAttribute("label")).toBe(heading);
+      expect(courseBox(el).getAttribute("label")).toBe(field);
     });
 
     it("opens from Edit courses… holding the course list, headed Courses, with one Done button", async () => {

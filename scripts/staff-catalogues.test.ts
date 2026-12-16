@@ -3114,6 +3114,12 @@ it("uses consistent Galician terms in box and Cloud screens and refusals", () =>
   expect(Object.keys(words).filter((key) => inconsistent.test(words[key]!))).toEqual([]);
 });
 
+it("labels each Galician course name field like the Options editor", () => {
+  expect(dashboardGalician["sections.customer_name"]).toBe(
+    dashboardGalician["options.customer_name"],
+  );
+});
+
 it("names Courses consistently in the Galician menu, page, help and refusal", () => {
   const title = dashboardGalician["kitchen.courses_title"];
   expect(dashboardGalician["nav.courses"]).toBe(title);

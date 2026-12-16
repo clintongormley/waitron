@@ -1860,7 +1860,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
     "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
-    "gl-ES": "Falta o nome para os clientes no idioma principal.",
+    "gl-ES": "Falta o nome para a clientela no idioma principal.",
   },
   "extras.invalid": {
     en: "This extras list has invalid details.",
@@ -1879,7 +1879,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
     "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
-    "gl-ES": "Falta o nome para os clientes no idioma principal.",
+    "gl-ES": "Falta o nome para a clientela no idioma principal.",
   },
   "extras.product_has_variants": {
     en: "This product has active variants, so it can't be offered as an extra.",

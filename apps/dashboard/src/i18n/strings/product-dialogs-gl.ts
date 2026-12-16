@@ -1,10 +1,11 @@
 import type { StringKey } from "../strings.js";
 
 export const galicianProductDialogs = {
+  "sections.customer_name": "Nome para a clientela",
   "sections.customer_names": "Nomes para a clientela",
   "courses.help": "Ponlles nome ás quendas de pratos e ordénaas segundo se serven.",
-  "courses.help_guide": "Guía das quendas de pratos",
-  "courses.help_label": "Configura as quendas de pratos",
+  "courses.help_guide": "Guía da orde dos pratos",
+  "courses.help_label": "Configura a orde dos pratos",
   "courses.name_hint": "P. ex., Entrantes",
   "extras.active": "Activa",
   "extras.all_products_listed": "Xa están todos os produtos na lista.",
@@ -93,16 +94,16 @@ export const galicianProductDialogs = {
   "units.for_guests": "Nos tíckets e na carta",
   "units.for_guests_hint": "Deixa un idioma en branco para usar o nome interno.",
   "units.for_staff": "Para o persoal",
-  "units.for_staff_hint": "Móstranse na caixa e no panel de xestión.",
+  "units.for_staff_hint": "Móstranse no punto de venda e no panel.",
   "units.measure": "Véndese por peso ou volume",
   "units.measure_hint":
-    "A caixa pide a cantidade, por exemplo 250 {abbr}, e o produto non admite extras.",
+    "O punto de venda pide a cantidade, por exemplo 250 {abbr}, e o produto non admite extras.",
   "units.measure_usage_unavailable":
-    "Non se puideron contar os pratos con listas de extras. Se a unidade pasa a ser de peso ou volume, a caixa deixará de ofrecer os seus extras cando publiques a carta.",
+    "Non se puideron contar os pratos con listas de extras. Se a unidade pasa a ser de peso ou volume, o punto de venda deixará de ofrecer os seus extras cando publiques a carta.",
   "units.measure_usage_warning":
-    "{count} pratos con esta unidade teñen listas de extras. Se a unidade pasa a ser de peso ou volume, a caixa deixará de ofrecer os seus extras cando publiques a carta.",
+    "{count} pratos con esta unidade teñen listas de extras. Se a unidade pasa a ser de peso ou volume, o punto de venda deixará de ofrecer os seus extras cando publiques a carta.",
   "units.measure_usage_warning_one":
-    "{count} prato con esta unidade ten listas de extras. Se a unidade pasa a ser de peso ou volume, a caixa deixará de ofrecer os seus extras cando publiques a carta.",
+    "{count} prato con esta unidade ten listas de extras. Se a unidade pasa a ser de peso ou volume, o punto de venda deixará de ofrecer os seus extras cando publiques a carta.",
   "units.precision": "Decimais",
   "units.precision_invalid": "O número de decimais debe ser un enteiro entre 0 e 3.",
   "units.precision_usage_unavailable":

@@ -79,7 +79,7 @@ beforeEach(() => {
 it.each([
   ["ca-ES", "Cerca imatges", "Biblioteca d’imatges", "Puja fotos"],
   ["ca-ES-valencia", "Busca imatges", "Biblioteca d’imatges", "Puja fotos"],
-  ["gl-ES", "Busca imaxes", "Biblioteca de imaxes", "Sube fotos"],
+  ["gl-ES", "Busca imaxes", "Biblioteca de imaxes", "Sobe fotos"],
 ])("shows the staged image library in %s", async (locale, search, title, upload) => {
   setLocale(locale);
   await mount();
