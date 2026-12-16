@@ -117,6 +117,7 @@ import {
 import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
+import { kitchenTicketWords } from "../apps/server/src/i18n/kitchen-ticket.js";
 import { VENUE_SERVICE_STRINGS } from "../packages/venue-service/src/dashboard/strings.js";
 
 import {
@@ -1560,6 +1561,11 @@ const topics: {
     name: "Galician Dashboard Calendar, floor plans and zones",
     english: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS.en),
     base: dashboardCalendarAndFloor(VENUE_SERVICE_STRINGS["gl-ES"]),
+  },
+  {
+    name: "Galician Dashboard Venue Service",
+    english: VENUE_SERVICE_STRINGS.en,
+    base: VENUE_SERVICE_STRINGS["gl-ES"],
   },
   {
     name: "Galician Dashboard Bookings",
@@ -3195,7 +3201,14 @@ function checkWords(english: Strings, localized: Strings, slots?: RegExp): void 
     expect(Object.hasOwn(english, key), `${key} is missing from English`).toBe(true);
     const source = english[key];
     expect(text.trim(), `${key} is blank`).not.toBe("");
-    expect(placeholders(text, slots), `${key} placeholders`).toEqual(placeholders(source, slots));
+    if (localized === VENUE_SERVICE_STRINGS["gl-ES"] && key === "painter.keyboard_keys") {
+      // The painter renders the braces as keycaps, including repeated arrows.
+      const keycaps = /\{[^}]+\}/g;
+      expect(source.match(keycaps)?.join("")).toBe("{Tab}{Enter}{←}{→}{↑}{↓}{Shift}{↑}{↓}{Delete}");
+      expect(text.match(keycaps)?.join("")).toBe("{Tab}{Intro}{←}{→}{↑}{↓}{Maiús}{↑}{↓}{Supr}");
+    } else {
+      expect(placeholders(text, slots), `${key} placeholders`).toEqual(placeholders(source, slots));
+    }
     expect(inlineTags(text), `${key} markup`).toEqual(inlineTags(source));
     expect(links(text), `${key} links`).toEqual(links(source));
   }
@@ -3367,4 +3380,24 @@ it("names the Galician filing page consistently in navigation and the rejection 
   const title = filing["fiscal_filing.title"];
   expect(filing["nav.fiscal_filing"]).toBe(title);
   expect(ALERT_MESSAGES["fiscal.registro_rechazado"]!["gl-ES"]).toContain(`«${title}»`);
+});
+
+it("explains station and module refusals in Galician", () => {
+  for (const [key, words] of Object.entries(dashboardCodes)) {
+    if (/^(station|module)\./.test(key)) expect(words["gl-ES"], key).toBeTruthy();
+  }
+});
+
+it("quotes the Galician kitchen ticket marks in the station printing hint", () => {
+  const hint = VENUE_SERVICE_STRINGS["gl-ES"]["prep.print_held_work_hint"];
+  const marks = kitchenTicketWords("gl-ES");
+  expect(hint).toContain(marks.hold);
+  expect(hint).toContain(marks.fire);
+  expect(VENUE_SERVICE_STRINGS["gl-ES"]["prep.changes_after_sending.held_or_waiting"]).toContain(
+    "sen comezar",
+  );
+});
+
+it("names the Galician card payments module when it is off", () => {
+  expect(dashboardCodeMessage("module.disabled", "gl-ES")).toContain("Pagamentos con tarxeta");
 });

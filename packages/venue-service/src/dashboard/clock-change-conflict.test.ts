@@ -48,6 +48,12 @@ it("names the conflict without a range when the end time is missing", () => {
   );
 });
 
+it("uses a lowercase weekday inside a Galician conflict", () => {
+  setLocale("gl-ES");
+  const friday = VENUE_SERVICE_STRINGS["gl-ES"]["hours.day.5"].toLowerCase();
+  expect(clockChangeConflictText(conflict("range"))).toContain(`Restaurant · ${friday} · Dinner`);
+});
+
 it("says it in Spanish", () => {
   setLocale("es-ES");
   expect(clockChangeConflictText(conflict("transition_strip"))).toBe(

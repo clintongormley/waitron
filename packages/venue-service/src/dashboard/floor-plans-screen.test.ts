@@ -497,6 +497,21 @@ function askDefault(root: ShadowRoot) {
 const defaultDialog = (root: ShadowRoot) =>
   root.querySelector("dashboard-floor-plan-default-confirmation")?.shadowRoot ?? null;
 
+it("joins both lists of periods in Galician before changing the default", async () => {
+  setLocale("gl-ES");
+  const model = casaMarina();
+  model.departments[0]!.sets[0]!.usedBy.unshift(
+    { id: "bar-period", name: "Bar", colour: "blue", followsDefault: true },
+    { id: "breakfast", name: "Breakfast", colour: "blue", followsDefault: false },
+  );
+  const { root } = await mountScreen({ page: () => model });
+  askDefault(root);
+  await expect.poll(() => defaultDialog(root)?.querySelectorAll("p").length).toBe(2);
+  const paragraphs = [...defaultDialog(root)!.querySelectorAll("p")].map(text);
+  expect(paragraphs[0]).toContain("«Bar» e «Lunch»");
+  expect(paragraphs[1]).toContain("«Breakfast» e «Dinner»");
+});
+
 it("asks before moving followers and saves once on confirmation", async () => {
   let model = casaMarina();
   let readFails = false;

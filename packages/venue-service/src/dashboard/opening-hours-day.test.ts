@@ -205,7 +205,15 @@ it.each([
   expect(dayNameLines(day)).toEqual([{ name: displayed, kind: "holiday" }]);
 });
 
-it.each(["en", "es"])("summarises open hours and inherited zones in %s", (locale) => {
+it.each([
+  ["en", "Terrace and Dining room: as Restaurant", "closes 23:00"],
+  ["es", "Terrace y Dining room: como Restaurant", "cierra a las 23:00"],
+  [
+    "gl-ES",
+    "Terrace e Dining room: igual ca Restaurant",
+    VENUE_SERVICE_STRINGS["gl-ES"]["painter.zone_closes"].replace("{time}", "23:00"),
+  ],
+] as const)("summarises open hours and inherited zones in %s", (locale, note, closes) => {
   setLocale(locale);
   const model = monthModel();
   const day = model.days.find((d) => d.date === "2026-12-15")!;
@@ -230,27 +238,21 @@ it.each(["en", "es"])("summarises open hours and inherited zones in %s", (locale
       name: "Restaurant",
       text: "09:00–00:00",
       strong: true,
-      note:
-        locale === "en"
-          ? "Terrace and Dining room: as Restaurant"
-          : "Terrace y Dining room: como Restaurant",
+      note,
     },
   ]);
   for (const [closures, text] of [
-    [
-      [{ startsAt: "23:00", endsAt: "00:00" }],
-      locale === "en" ? "closes 23:00" : "cierra a las 23:00",
-    ],
+    [[{ startsAt: "23:00", endsAt: "00:00" }], closes],
     [
       [{ startsAt: "09:00", endsAt: "10:00" }],
       locale === "en"
         ? "opens 10:00"
-        : VENUE_SERVICE_STRINGS.es["painter.zone_opens"].replace("{time}", "10:00"),
+        : VENUE_SERVICE_STRINGS[locale]["painter.zone_opens"].replace("{time}", "10:00"),
     ],
     [[{ startsAt: "15:00", endsAt: "17:00" }], "09:00–15:00 · 17:00–00:00"],
     [
       [{ startsAt: "09:00", endsAt: "00:00" }],
-      locale === "en" ? "Closed" : VENUE_SERVICE_STRINGS.es["hours.closed"],
+      locale === "en" ? "Closed" : VENUE_SERVICE_STRINGS[locale]["hours.closed"],
     ],
   ] as const) {
     day.departments[0]!.zones[0]!.closed = [...closures];

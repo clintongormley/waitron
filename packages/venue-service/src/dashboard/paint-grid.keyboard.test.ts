@@ -340,17 +340,23 @@ test("a close notification from the previous Add box leaves the reopened box foc
   expect(el.shadowRoot!.activeElement).toBe(field(el, "period"));
 });
 
-test("the Spanish Add heading names the weekday in lowercase", async () => {
-  setLocale("es");
-  const weekday = new Intl.DateTimeFormat("es", { weekday: "long", timeZone: "UTC" }).format(
-    new Date("2026-12-15T12:00:00Z"),
-  );
-  const columnLabel = weekday[0]!.toUpperCase() + weekday.slice(1);
-  const el = await grid([], [{ key: "tue", label: columnLabel }]);
-  await open(el, "tue");
-  const expected = VENUE_SERVICE_STRINGS.es["paint.add_on_day"].replace("{day}", weekday);
-  expect(popup(el)?.getAttribute("aria-label")).toBe(expected);
-});
+test.each(["es", "gl-ES"] as const)(
+  "the %s Add heading names the weekday in lowercase",
+  async (locale) => {
+    setLocale(locale);
+    const weekday =
+      locale === "gl-ES"
+        ? VENUE_SERVICE_STRINGS[locale]["hours.day.2"].toLowerCase()
+        : new Intl.DateTimeFormat("es", { weekday: "long", timeZone: "UTC" }).format(
+            new Date("2026-12-15T12:00:00Z"),
+          );
+    const columnLabel = weekday[0]!.toUpperCase() + weekday.slice(1);
+    const el = await grid([], [{ key: "tue", label: columnLabel }]);
+    await open(el, "tue");
+    const expected = VENUE_SERVICE_STRINGS[locale]["paint.add_on_day"].replace("{day}", weekday);
+    expect(popup(el)?.getAttribute("aria-label")).toBe(expected);
+  },
+);
 
 test("a keyboard-focused block shows its end grip without extending the outline over the next block", async () => {
   const el = await grid([

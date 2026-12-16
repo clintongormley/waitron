@@ -1,13 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { currentLocale } from "@waitron/dashboard-kit";
 import { conjunctionList } from "@waitron/shared";
 import { baseStyles, focusFirstInvalid } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { FloorPlanSetDeleteImpact } from "../floor-plan-set-types.js";
 import type { Refusal } from "./refusal.js";
-import { format } from "./hours-view.js";
+import { format, formatLocale } from "./hours-view.js";
 import { namedDeleteCopy } from "./service-delete-copy.js";
 import { t } from "./strings.js";
 
@@ -18,7 +17,7 @@ type NamedSet = { id: string; name: string };
 const listOf = (items: { name: string }[]) =>
   conjunctionList(
     items.map(({ name }) => name),
-    currentLocale().startsWith("es") ? "es-ES" : "en-GB",
+    formatLocale(),
   );
 
 /** Asks before deleting a set that is not its department's default. The empty Replace with

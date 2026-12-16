@@ -21,7 +21,8 @@ export function clockChangeConflictText(refusal: Refusal): string | undefined {
   const day =
     first.date !== undefined
       ? formatDayAndMonth(first.date)
-      : weekday && pickLocale({ en: weekday, es: weekday.toLowerCase() });
+      : weekday &&
+        pickLocale({ en: weekday, es: weekday.toLowerCase(), "gl-ES": weekday.toLowerCase() });
   return format("hours.clock_change_conflict", {
     range: [
       first.specialDayName ?? first.seasonName,

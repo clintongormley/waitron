@@ -1,4 +1,4 @@
-import { formatTimeRange } from "@waitron/shared";
+import { conjunctionList, formatTimeRange } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { leftToBrowser } from "@waitron/ui";
@@ -150,7 +150,7 @@ export function openingHoursDay(
       }
       if (matching.length)
         rows[0]!.note = format("day.matching_zones", {
-          zones: new Intl.ListFormat(formatLocale(), { type: "conjunction" }).format(matching),
+          zones: conjunctionList(matching, formatLocale()),
           department: name,
         });
       return rows;

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { createLabelComparator } from "@waitron/shared";
+import { conjunctionList, conjunctionListParts, createLabelComparator } from "@waitron/shared";
 import { baseStyles, focusFirstInvalid } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -184,12 +184,13 @@ export class PeriodDeleteDialog extends LitElement {
   private summary(impact: PeriodDeleteImpact, name: string) {
     const { department, season, seasonCount, hours } = this.schedule;
     const language = formatLocale();
-    const list = new Intl.ListFormat(language);
     const seasons =
       impact.seasons.length === 4 && seasonCount === 4
         ? t("period.delete_all_seasons")
         : impact.seasons.length
-          ? format("period.delete_in_seasons", { seasons: list.format(impact.seasons) })
+          ? format("period.delete_in_seasons", {
+              seasons: conjunctionList(impact.seasons, language),
+            })
           : "";
     const specialDays = impact.specialDays
       ? format(
@@ -199,7 +200,7 @@ export class PeriodDeleteDialog extends LitElement {
           { count: String(impact.specialDays) },
         )
       : "";
-    const where = list.format([seasons, specialDays].filter(Boolean));
+    const where = conjunctionList([seasons, specialDays].filter(Boolean), language);
     const targets = [...impact.routing.stations].sort(createLabelComparator(language));
     if (impact.routing.noPreparation) targets.push(t("prep.no_preparation"));
     const values = { name, department, where };
@@ -220,15 +221,14 @@ export class PeriodDeleteDialog extends LitElement {
             ${
               hours.length > 3
                 ? t("period.hours_vary")
-                : list
-                    .formatToParts(
-                      hours.map((run) => `${periodHoursDays(run)} ${run.spans.join(", ")}`),
-                    )
-                    .map((part) =>
-                      part.type === "element"
-                        ? html`<span class="hours-run">${part.value}</span>`
-                        : part.value,
-                    )
+                : conjunctionListParts(
+                    hours.map((run) => `${periodHoursDays(run)} ${run.spans.join(", ")}`),
+                    language,
+                  ).map((part) =>
+                    part.type === "element"
+                      ? html`<span class="hours-run">${part.value}</span>`
+                      : part.value,
+                  )
             }
           </p>`
         : nothing
@@ -239,7 +239,7 @@ export class PeriodDeleteDialog extends LitElement {
             ${format(
               offersReplacement(impact) ? "period.delete_routing_either" : "period.delete_routing",
               {
-                targets: list.format(targets),
+                targets: conjunctionList(targets, language),
               },
             )}
           </p>`

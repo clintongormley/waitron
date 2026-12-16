@@ -86,6 +86,19 @@ it("asks to delete the set, lists its periods, says the tables stay and offers t
   expect(confirm(el).disabled).toBe(false);
 });
 
+it("joins two periods in Galician when deleting a floor plan", async () => {
+  setLocale("gl-ES");
+  const el = await mount(
+    impactOf({
+      periods: [
+        { id: "lunch", name: "Lunch" },
+        { id: "dinner", name: "Dinner" },
+      ],
+    }),
+  );
+  expect(lines(el)[0]).toContain("Lunch e Dinner");
+});
+
 it("adds the floor line only while a zone shows the set today", async () => {
   const el = await mount(impactOf({ zonesShowing: [{ id: "inside", name: "Inside" }] }));
   expect(lines(el)).toContain(

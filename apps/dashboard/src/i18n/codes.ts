@@ -117,16 +117,19 @@ export const CODE_MESSAGES: Readonly<
   "module.providers_enabled": {
     en: "Payments can't be turned off while a card provider is on.",
     es: "No se puede desactivar Pagos mientras haya un proveedor de tarjeta activado.",
+    "gl-ES": "Non se poden desactivar os pagamentos con tarxeta mentres haxa un provedor activo.",
   },
   "module.disabled": {
     en: "Payments is off or waiting for restart. Open Modules, turn Payments on and restart the box before adding readers or turning a provider on.",
     es: "Pagos está desactivado o pendiente de reinicio. Abre Módulos, activa Pagos y reinicia el servidor antes de añadir lectores o activar un proveedor.",
     "ca-ES": "Pagaments està desactivat o pendent de reinici.",
-    "gl-ES": "Pagamentos está desactivado ou á espera de que se reinicie o servidor.",
+    "gl-ES":
+      "O módulo Pagamentos con tarxeta está desactivado ou á espera de que se reinicie o servidor.",
   },
   "module.not_prepared": {
     en: "This box is not prepared to turn this module on. The change was not saved.",
     es: "Este servidor no está preparado para activar este módulo. No se ha guardado el cambio.",
+    "gl-ES": "Este servidor non está preparado para activar este módulo. Non se gardou o cambio.",
   },
   "person.job_roles_changed": {
     en: "Someone changed this person's staff roles while you were editing. Your changes are kept until you reload.",
@@ -1551,6 +1554,7 @@ export const CODE_MESSAGES: Readonly<
   "station.name_taken": {
     en: "A station with that name already exists",
     es: "Ya existe una estación con ese nombre",
+    "gl-ES": "Xa existe unha estación con ese nome",
   },
   "station.not_found": {
     en: "That station no longer exists",
@@ -2942,6 +2946,7 @@ export const CODE_MESSAGES: Readonly<
   "module.config_invalid": {
     en: "A module's settings on this box could not be read, so this could not be done. Nothing was changed.",
     es: "No se han podido leer los ajustes de un módulo en este servidor, así que no se ha podido hacer. No se ha cambiado nada.",
+    "gl-ES": "Non se puideron ler os axustes dun módulo neste servidor. Non se cambiou nada.",
   },
   "membership.write_contended": {
     en: "This change was not saved because the list of boxes changed at the same time.",

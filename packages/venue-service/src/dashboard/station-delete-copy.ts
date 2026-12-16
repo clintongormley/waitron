@@ -6,7 +6,7 @@ import { codeOf } from "@waitron/dashboard-kit";
 import type { StationDeleteImpact } from "../station-delete-settings.js";
 import type { StationDeleteRoute } from "../station-delete-routing.js";
 import { format } from "./hours-view.js";
-import { listOf, nameListFormatter } from "./painter-labels.js";
+import { listOf, nameListParts } from "./painter-labels.js";
 import { t } from "./strings.js";
 
 export const DEFAULT_CELL_PATH = "/prep-stations/view/routing/cell/default";
@@ -166,7 +166,7 @@ export function stationDeleteCopy(
         });
       if (item.code !== "station.screen_in_use") return work(Number(item.params.count));
       const targets = preview?.refusals.find(({ code }) => code === item.code)?.targets ?? [];
-      const pieces = nameListFormatter().formatToParts(targets.map(({ name }) => name));
+      const pieces = nameListParts(targets.map(({ name }) => name));
       let index = 0;
       const devices = html`${pieces.map((part) => {
         if (part.type === "literal") return part.value;

@@ -37,6 +37,15 @@ function change(el: ModulesScreen, name: string, value: string) {
     new CustomEvent("wt-change", { detail: { value } }),
   );
 }
+it("names enabled and available modules in Galician", async () => {
+  setLocale("gl-ES");
+  const el = await mount();
+  expect(rows(el).join()).toContain("Pagamentos con tarxeta");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=add-module]")!.click();
+  await el.updateComplete;
+  expect(rows(el).join()).toContain("Reservas");
+});
+
 it("opens Enabled, and Add discovers Disabled without changing the independent category", async () => {
   const el = await mount();
   expect(rows(el)).toHaveLength(3);
