@@ -1,38 +1,41 @@
 # Overpaid bills PR 3 · Correct only the advance used
 
-Cleared by the watcher on 16 Dec 2026. Build on main after #5648, #6076, #6167 and #6208. Three hours to open each PR. Sizes in product / test lines.
+## Reuse search and pieces used · git grep in apps, packages and [A1950](2026-12-08-one-refund-window.md)
 
-**Current design** · [Overpaid §§7, 12 (2 Dec)](../specs/2026-12-02-overpaid-bills-simpler-design.md) keeps early receipts and frames `1-bill`, `5a-finish`, `5b-handed-over`. [Refund §§2.3–2.6, 4, 8.3 (8 Dec)](../specs/2026-12-08-one-refund-window-design.md) replaces `2-refund` with `4-refund`. In 3a the bill is already reopened and closes automatically when balanced (O19). [A1950 PR 5](2026-12-08-one-refund-window.md) covers closed bills.
-
-## Reuse search and pieces used · git grep on origin/main at b73b273486
-
-| Search in apps, packages or A1950 | Decision |
+| Existing pieces | Use |
 | --- | --- |
-| `refundPayment`, `refundParentOf`, `findSubmission` | Extend refunds to advances. Reuse payment lookup and retry checks to avoid paying twice. |
-| `refundNeedsOf`, `withRefundPinCheck`, `refundSuggested` | Reuse §2.6 permissions, PIN and the cap at the remaining excess or payment, whichever is less. |
-| `authorizeReopenedCredit`, `authorizeReopening`, `fileCorrectionAutomatically` | Add a third reopened-bill authority for refunds. Extend late filing to accept it because it rechecks `sale.rectify`. Leave `correction-approval.ts` unchanged. |
-| `settleReopenedBill`, `creditStandingAdvances` | Reuse automatic close. Skip the latter as it clears all standing advances. |
-| `defaultCorrectiveWay`, `deliverPartialCorrective` | Reuse to choose full invoice delivery and send corrections. |
-| `finishOverpaidSheet`, `refundPayout`, `TillSupervisorOverrideDialog`, `advanceTicket` | Use `widgets/{finish-overpaid-sheet,refund-payout,supervisor-override-dialog,bill-payments-list}.ts` for Finish, method, PIN and receipt details. Coordinate frame 4 with 4b-i. |
-| `payment-icon` | Extend `packages/ui/src/components/wt-answer-row.ts` with A1950’s new `advance` receipt icon (line 476). Neither cash nor card identifies an advance. |
+| `refundPayment`, `refundParentOf`, `findSubmission` | Look up advances and check retries. |
+| `openInvoiceCorrection` (`invoice-corrections.ts:341`) | Open the advance correction and recover it on resend. |
+| `refundNeedsOf`, `withRefundPinCheck`, `refundSuggested` | §2.6 permissions, PIN and cap (lesser of payment and remaining excess). |
+| `authorizeReopenedCredit`, `authorizeReopening`, `fileCorrectionAutomatically` | Add refund authority through late filing. Leave `correction-approval.ts` unchanged. |
+| `settleReopenedBill`, `defaultCorrectiveWay`, `deliverPartialCorrective` | Close automatically and deliver corrections. Skip `creditStandingAdvances`, which clears every advance. |
+| `finishOverpaidSheet`, `TillSupervisorOverrideDialog`, `advanceTicket` | Finish, PIN and receipt details. Add A1950’s `advance` receipt icon to `wt-answer-row.ts` (`payment-icon`). |
+| `refundResult` (`give-back-result.ts:165`) | Show both outcomes. |
 
-## 3a-i · Core and server · 450 / 550 · Can land before A1950 3-i-a
-- [ ] For reopened bills only, allow edits below advances in `bill-advances.ts` and lift `refuseAdvanceRefund` (`advance.taken_off_final_invoice`) for non-booking payments in `bill-refunds.ts:328–330` (A1950 Task 5.1). Match the correction ID on retry in `readRefundSubject`.
-- [ ] In `record-correction.ts:150–158` and `correction-reopen.ts` a completed refund authorises one correction for that exact advance payment and amount. In `record-correction.approval.test.ts` allow a waiter without `sale.rectify`. Reject wrong payment, wrong amount and reuse.
-- [ ] Accept that authority at `invoice-correction-alerts.ts:185` too. Keep failed filings open in `{invoice-correction-legs,tender-refund-sends}.ts`. In `invoice-correction-alerts.test.ts` let the waiter’s card refund finish later, fail filing, then recover and deliver once without repaying.
-- [ ] **Both receipts once (§8.3)** In `advance-corrections.test.ts` cancel €9 from €25 paid €20 in advance and €5 later. Refund €5 then €4. Correct the bill’s receipt and the advance’s once each, even if another till returns €4 after interruption. Print or email both via `{partial-corrective,bill-reopen-close}.ts`.
-- [ ] **Advance issued as a full invoice** Test that its corrected full invoice follows its last delivery method (owner, 8 Dec 14:36) or prints if never sent (11 Dec).
-- [ ] **§2.5 amendment, 16 Dec** Correct the advance first, preserving its operation date. Reprints count only earlier corrections (`advance-own-groups.ts:22–25`). In the same transaction, under existing reopening authority, `bill-reopen-change.ts` reverses the €20 deduction, deducts €16 and cancels the dish in one correction by differences. The bill falls €5 to zero.
-- [ ] In `partial-correction-breakdown.test.ts` test €16 meals at 21% and 10% against the corrected 10% advance (€14.54 + €1.46). Update core `{partial-correction-breakdown,correction-history,correction-target,deductions-taken,restatement-lines}.ts`. Update the four readers and test zero owing, reprint as an advance, next preview and second close in `{closed-bill-money.advance,reopened-bill-money,restated-invoice,bill-reopen-change}.test.ts`.
+Watcher clearance, 16 Dec · 3 hours to open each PR · product / test lines. [Overpaid §§7, 12 (2 Dec)](../specs/2026-12-02-overpaid-bills-simpler-design.md) keeps early receipts and frames 1, 5a and 5b. [Refund §§2.3–2.6, 4, 8.3 (8 Dec, amended 14 Dec)](../specs/2026-12-08-one-refund-window-design.md) replaces frame 2 with 4. 3a covers reopened bills (automatic close, O19), A1950 PR 5 closed bills.
+
+## 3a-i · Core · 180 / 200 · Start now without #6208
+- [ ] In `record-correction.ts:150–158` and `correction-reopen.ts`, a completed refund authorises one correction for that exact advance payment and amount. In `record-correction.approval.test.ts` allow a waiter without `sale.rectify`. Reject wrong payment, wrong amount and reuse.
+- [ ] Update `{partial-correction-breakdown,correction-history,correction-target,deductions-taken,restatement-lines}.ts`. In `partial-correction-breakdown.test.ts` test €16 meals at 21% and 10% against the corrected 10% advance (€14.54 + €1.46).
+
+## 3a-i · Server · 270 / 350 · From main after #6208 (landed) · May precede A1950 3-i-a
+- [ ] On reopened bills allow edits below advances (`bill-advances.ts`). Lift `refuseAdvanceRefund` (`advance.taken_off_final_invoice`) for non-booking advances in `bill-refunds.ts:328–330` (A1950 Task 5.1). Match the correction ID on resend in `readRefundSubject`.
+- [ ] **§8.3** In `advance-corrections.test.ts` cancel €9 from €25 paid €20 in advance and €5 cash later. Refund €5 then €4. Correct and deliver both receipts once (print or email), even across tills after interruption, via `{partial-corrective,bill-reopen-close}.ts`. Test full-invoice advances follow the last delivery method or print if never sent.
+- [ ] **§2.5 amendment, 16 Dec** Correct the advance first, preserving its operation date. In the same transaction, under reopening authority, `bill-reopen-change.ts` reverses the €20 deduction, deducts €16 and cancels the dish in one correction by differences. The bill falls €5 to zero. Reprints count only earlier corrections (`advance-own-groups.ts:22–25`).
+- [ ] **Late filing (§2.3)** Accept refund authority at `invoice-correction-alerts.ts:185`. Keep failed filings open in `{invoice-correction-legs,tender-refund-sends}.ts`. In `invoice-correction-alerts.test.ts` finish the waiter’s card refund late, then fail filing. Assert the bill stays reopened until the advance correction files. Never deduct €16 against €20. Assert recovery files both corrections in one transaction, advance first, then bill. Deliver once without repaying.
+- [ ] Update four readers. Test zero owing, reprint as an advance, next preview and second close in `{closed-bill-money.advance,reopened-bill-money,restated-invoice,bill-reopen-change}.test.ts`.
 
 ## 3a-ii · Till · 200 / 250 · After 3a-i and A1950 3-i-a
-- [ ] Extend `{till-bill-refund,bill-refund-dialog}.ts` with **Paid in advance**, muted amount, receipt number and date with year. L reuses it for View payments and individual refunds in PR 5. Use **Refund / Devolver** and **Refund method**.
-- [ ] In `till-app-bill-payments.test.ts` check permissions and any PIN for both payouts up front. One press sends €5 then €4 (owner, 8 Dec 14:35). Give each its own ID and cap. Wait for completion between refunds. Choose cash, newest card, then advances.
+- [ ] **Before building**, ask lane P to draw the two-payment refund for the owner (O12). In `{till-bill-refund,bill-refund-dialog}.ts` add frame 4’s **Paid in advance** row to today’s window (receipt icon, muted amount, receipt number and date with year). L reuses it in PR 5. Keep **Reason: Overpaid** fixed. Omit **What to refund**.
+- [ ] Choose cash, newest card, then advances. **Refund method** shows **In cash** alone for €5 cash or a cash advance. For €4 from a card advance offer **To the card** or **In cash** on frame 4’s full-width `wt-segmented-control`, without a hint. Leave `refundPayout`’s radios untouched (A1950 4b-i deletes them).
+- [ ] In `till-app-bill-payments.test.ts` one **Refund €9** press (**Devolver**) checks both permissions and any PIN up front, pays €5 cash, waits for completion, then returns €4 from the advance by the chosen method. Separate IDs and caps. `refundResult` shows success only when both complete.
 
 ## 3b · Before issue · 220 / 350 · Before A1950 PR 5
-- [ ] In `{advance-final,advance-corrections,close-of-day,till-app-parties-closing}.test.ts` edit €21 to €11 against €15 advanced. File nothing on edit. More dishes absorb €4 or Refund at Finish returns it, leaving €11 deducted. Hold issue while pending in `bill-payment-settlement.ts`. Retire `refuseBelowAdvances`, `allowBelowAdvances`, `bill_refund.excess_on_advance` and the refusal checks in all 26 test files matching `bill.below_advances`. Test once that booking payments remain excluded from refunds here.
+- [ ] Lift `bill.refund_of_advance` at `bill-refunds.ts:328–330` for Refund at Finish on open bills too. Test booking payments stay excluded. In `{advance-final,advance-corrections,close-of-day,till-app-parties-closing}.test.ts` edit €21 to €11 against €15 advanced. File nothing on edit. More dishes absorb €4 or Finish refunds it, leaving €11 deducted. Hold issue while pending in `bill-payment-settlement.ts`.
+- [ ] Retire `refuseBelowAdvances`, `allowBelowAdvances`, `bill_refund.excess_on_advance` and the refusal checks in all 26 test files matching `bill.below_advances`. Leaving bills below advances open overnight (`close-of-day.ts`, before pricing) is a stopgap until 3c lands.
 
-## 3c · Card tips · 260 / 350 excluding generated baseline
-- [ ] Skip advances until the accountant confirms correction without payout. In `{bill-overpaid,tender-refund-balance,bill-money-notice}.ts` use ordinary cards then advance cards, newest first within each. Correct and tip together. In `packages/db/triggers/core.sql` admit only the corrected advance’s tender. Test €15 reduced to €11, €4 tip, €0 receipt, no payout, cash refusal and pending/completed refund limits in `{bill-overpaid,tender-refund-balance}.test.ts` and `packages/db/src/schema/bill-payments.test.ts`. Coordinate rebuild with F 4a and L 4a-ii. Disclose reset.
+## 3c · Card tips and day close · 260 / 350 excluding generated baseline · Build last
+- [ ] **Tips** Build §7’s best guess while the accountant confirms it (owner, 8 Dec). In `{bill-overpaid,tender-refund-balance,bill-money-notice}.ts` use ordinary cards then advance cards, newest first within each. Correct and tip together. In `packages/db/triggers/core.sql` admit only the corrected advance’s tender. Test €15 reduced to €11, €4 tip, €0 receipt, no payout, cash refusal and pending/completed refund limits in `{bill-overpaid,tender-refund-balance}.test.ts` and `packages/db/src/schema/bill-payments.test.ts`. Coordinate rebuild with F 4a and L 4a-ii. Disclose reset.
+- [ ] **Day close (O2, §7)** Close bills below advances in `close-of-day.ts`. Use ordinary payments then advances, newest first within each. In `close-of-day.test.ts` assert closing corrects the €15 advance to €11 as €4 moves to the Overpaid bills list.
 
-Each refund PR keeps bills below advances open overnight (`close-of-day.ts`, before pricing). Run named tests red then green, A1950 §2 guards and unchanged golden huella and inmutabilidad. Screens need English and Spanish guides and lane P pictures. Each PR needs two Claude run-it reviewers, a fresh read of fixes and lane L’s read before the owner lands it.
+Run named tests red then green, A1950 §2 guards and unchanged golden huella and inmutabilidad. Screens need English and Spanish guides and lane P pictures. Each PR needs two Claude run-it reviewers, a fresh read of fixes and lane L’s read before the owner lands it.
