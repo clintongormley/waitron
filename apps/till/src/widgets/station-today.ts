@@ -310,6 +310,7 @@ export class TillStationToday extends LitElement {
       return html`<span class="chip" role="img" aria-label=${label}>${content}</span>`;
     return html`<wt-row-actions
       class="chip"
+      align="start"
       opens-below
       stays-below
       label=${label}
