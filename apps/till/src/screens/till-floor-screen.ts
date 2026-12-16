@@ -29,6 +29,7 @@ import {
   floorOverview,
   floorOverviewMap,
   smallMapRoom,
+  smallMapWidth,
   floorOverviewStyles,
 } from "./floor-overview.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
@@ -42,7 +43,7 @@ import {
   ZonePageKeys,
   ZonePageSlide,
 } from "./floor-zone-paging.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
 import { MediaQueryController } from "@waitron/ui";
 import type { FirstReadView } from "../state/first-read.js";
@@ -110,9 +111,6 @@ export type {
   FloorRefreshDetail,
   TodayAction,
 } from "./till-floor-layout-edits.js";
-
-/** The first All zones card's name button. */
-const OVERVIEW_NAME = ".overview-stack [data-floor-overview-zone]";
 
 @customElement("till-floor-screen")
 export class TillFloorScreen extends LitElement {
@@ -249,14 +247,20 @@ export class TillFloorScreen extends LitElement {
 
   readonly #overviewSize = new FirstWidth(
     this,
-    () => this.shadowRoot?.querySelector(OVERVIEW_NAME) ?? null,
+    // Not a card: a block sharing its row is narrower than the small maps.
+    () => this.shadowRoot?.querySelector(".overview-stack") ?? null,
     // No notice, transfer or card on the floor changes the scroller's height.
     () => {
       const page = floorScroller(this);
-      return page ? [page, this.shadowRoot!.querySelector(`${OVERVIEW_NAME} > span`)!] : [];
+      // Sideways, how far the first name wraps depends on whether its room is a block: one line.
+      const name = this.#sideways.matches
+        ? ".overview-name-line"
+        : ".overview-stack [data-floor-overview-zone] > span";
+      return page ? [page, this.shadowRoot!.querySelector(name)!] : [];
     },
   );
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  readonly #sideways = new MediaQueryController(this, LANDSCAPE_PHONE);
   readonly #bookingMove = new FloorBookingMove(this, (moved) =>
     this.#requestFloorRefresh(undefined, moved),
   );
@@ -636,6 +640,11 @@ export class TillFloorScreen extends LitElement {
     this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
   }
 
+  #smallMapWidth(): number | undefined {
+    const { width } = this.#overviewSize;
+    return width === undefined ? undefined : smallMapWidth(this, width);
+  }
+
   #smallMapRoom(): number {
     const [page, name] = this.#overviewSize.heights ?? [];
     return page === undefined ? Infinity : smallMapRoom(this, page, name!);
@@ -804,7 +813,7 @@ export class TillFloorScreen extends LitElement {
                     this.counterCards,
                     this.openCounterFromCard ?? this.#openCounterFloor,
                     this.#drawnAt,
-                    this.#overviewSize.width,
+                    this.#smallMapWidth(),
                     this.#smallMapRoom(),
                   )
                 : view === "list"

@@ -1,10 +1,11 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { cardFrameStyles, fitSmallMap, type FloorMapTable, type ZoneTab } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { mapTables } from "../state/floor-map.js";
+import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import { floorZoneDot } from "../widgets/floor-zone-dot.js";
@@ -64,18 +65,30 @@ export function floorOverview(
   );
 }
 
+function spaces(host: Element): (token: string) => number {
+  const styles = getComputedStyle(host);
+  return (token) => parseFloat(styles.getPropertyValue(token));
+}
+
+/** A card's padding and border, both sides together. */
+function cardEdges(host: Element): number {
+  return 2 * (spaces(host)("--wt-space-3") + CARD_BORDER_PX);
+}
+
+/** The width of a small map in a card as wide as the page's column, `stackWidth`. */
+export function smallMapWidth(host: Element, stackWidth: number): number {
+  return stackWidth - cardEdges(host);
+}
+
 /** The tallest map that shows whole, under its area's name and in its card, on a page `pageHeight`
  * px high. */
 export function smallMapRoom(host: Element, pageHeight: number, nameHeight: number): number {
-  const styles = getComputedStyle(host);
-  const space = (token: string) => parseFloat(styles.getPropertyValue(token));
-  const cardEdges = 2 * (space("--wt-space-3") + CARD_BORDER_PX);
-  return pageHeight - nameHeight - space("--wt-space-2") - cardEdges;
+  return pageHeight - nameHeight - spaces(host)("--wt-space-2") - cardEdges(host);
 }
 
-/** All zones' Map on a phone: one card under another, each area too cramped for a map at
- * `cardWidth`, and no taller than `mapRoom`, a block. Until that width is known, a card shows only
- * its name and its dot. */
+/** All zones' Map on a phone: one card under another, each area too cramped for a map `mapWidth`
+ * wide, and no taller than `mapRoom`, a block. Held sideways, blocks share a row. Until that width
+ * is known, a card shows only its name and its dot. */
 export function floorOverviewMap(
   rooms: readonly OverviewRoom[],
   marks: ReadonlyMap<string, ZoneJob>,
@@ -84,10 +97,11 @@ export function floorOverviewMap(
   counters: readonly CounterZoneSummary[],
   selectCounter: (id: string) => void,
   now: number,
-  cardWidth: number | undefined,
+  mapWidth: number | undefined,
   mapRoom: number,
 ): TemplateResult {
   return html`<div class="overview-stack">
+    <div class="overview-name-line" aria-hidden="true"></div>
     ${transfers}
     <till-floor-key></till-floor-key>
     ${repeat(
@@ -95,11 +109,11 @@ export function floorOverviewMap(
       ({ key }) => key,
       (room) => {
         const fit =
-          cardWidth === undefined
+          mapWidth === undefined
             ? null
             : fitSmallMap(
                 room.tables.map(({ placement }) => placement),
-                cardWidth,
+                mapWidth,
                 mapRoom,
               );
         return overviewCard(room, marks, select, fit?.isMap === true, fit ?? undefined);
@@ -234,7 +248,8 @@ export const floorOverviewStyles = css`
     position: relative;
     padding: var(--wt-space-3);
   }
-  :is(.overview-room, .floor-counter-card) > button {
+  :is(.overview-room, .floor-counter-card) > button,
+  .overview-name-line {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     font-weight: var(--wt-font-weight-bold);
   }
@@ -295,6 +310,11 @@ export const floorOverviewStyles = css`
     margin-inline: calc(var(--wt-space-4) - var(--wt-space-3));
     padding-block: var(--wt-space-3);
   }
+  /* One line of a card's name, for measuring: it takes no room and paints nothing. */
+  .overview-name-line {
+    position: absolute;
+    block-size: 1lh;
+  }
   .overview-stack > till-floor-key {
     justify-self: end;
     margin-block-end: calc(var(--wt-space-2) - var(--wt-space-4));
@@ -354,6 +374,24 @@ export const floorOverviewStyles = css`
   }
   :host(:not([data-wide-floor])) .overview-stack > .floor-counter-cards {
     margin: 0;
+  }
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .overview-stack {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .overview-stack > * {
+      flex: 0 0 100%;
+      min-inline-size: 0;
+    }
+    .overview-stack > till-floor-key {
+      display: flex;
+      justify-content: flex-end;
+    }
+    /* This floor is under 800 px wide, so a fourth block never fits. */
+    .overview-stack > [data-overview-block] {
+      flex: 1 1 calc(4 * var(--wt-tap-min));
+    }
   }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {

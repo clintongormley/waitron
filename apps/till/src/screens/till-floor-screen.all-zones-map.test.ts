@@ -358,6 +358,238 @@ describe("All zones on a phone: the Map page", () => {
     });
   });
 
+  describe("held sideways, its blocks side by side", () => {
+    const sizes = [
+      [667, 375],
+      [780, 360],
+    ] as const;
+    const names = ["Dining room", "Terrace", "Bar seating", "Patio", "Garden"];
+    const block = (zoneId: string) => [
+      tableAt(`a${zoneId}`, zoneId, 2, 4),
+      tableAt(`b${zoneId}`, zoneId, 2, 4, 62),
+    ];
+    const map = (zoneId: string) =>
+      [2, 14, 26].map((x, at) => tableAt(`${at}${zoneId}`, zoneId, x, 6));
+    /** One room for each kind given, `z1` onwards. */
+    const rooms = (kinds: readonly (typeof block)[], first = names[0]!) => ({
+      zones: kinds.map((_, at) => ({
+        ...zone,
+        id: `z${at + 1}`,
+        name: at === 0 ? first : names[at]!,
+        displayOrder: at,
+        hasPlan: true,
+      })),
+      tables: kinds.flatMap((kind, at) => kind(`z${at + 1}`)),
+    });
+    const drawnPieces = (el: TillFloorScreen) =>
+      [...root(el).querySelectorAll(".overview-stack > :not(.overview-name-line)")].map(
+        (piece) => ({
+          name:
+            piece
+              .querySelector("[data-floor-overview-zone]")
+              ?.getAttribute("data-floor-overview-zone") ??
+            (piece.matches(".floor-counter-cards") ? "counters" : piece.localName),
+          box: piece.getBoundingClientRect(),
+        }),
+      );
+    /** What is drawn, a list for each row from the top, each row from its start. */
+    const rows = (el: TillFloorScreen) => {
+      const byTop = new Map<number, ReturnType<typeof drawnPieces>>();
+      for (const piece of drawnPieces(el))
+        byTop.set(piece.box.top, [...(byTop.get(piece.box.top) ?? []), piece]);
+      return [...byTop]
+        .sort(([a], [b]) => a - b)
+        .map(([, row]) => row.sort((a, b) => a.box.left - b.box.left).map(({ name }) => name));
+    };
+    /** Passes when nothing moves and no room changes between map and block for 24 frames. */
+    async function expectStill(el: TillFloorScreen) {
+      const drawn = () =>
+        JSON.stringify(
+          drawnPieces(el).map(({ name, box }) => [
+            name,
+            name.startsWith("z") && isBlock(el, name),
+            box,
+          ]),
+        );
+      const first = drawn();
+      for (let frame = 0; frame < 24; frame += 1) {
+        await new Promise(requestAnimationFrame);
+        expect(drawn(), `frame ${frame}`).toBe(first);
+      }
+    }
+
+    describe.each(sizes)("at %i x %i", (width, height) => {
+      it.each([
+        [1, [["z1"]]],
+        [2, [["z1", "z2"]]],
+        [3, [["z1", "z2", "z3"]]],
+        [4, [["z1", "z2", "z3"], ["z4"]]],
+        [
+          5,
+          [
+            ["z1", "z2", "z3"],
+            ["z4", "z5"],
+          ],
+        ],
+      ])("fills its rows with %i blocks, three at most", async (count, expected) => {
+        const el = await mount(
+          {
+            ...rooms(Array(count).fill(block)),
+            counterCards,
+            incomingTransfers: [pendingTransfer],
+          },
+          width,
+          height,
+        );
+        const drawn = rows(el);
+        expect(drawn.slice(2, -1)).toEqual(expected);
+        expect([drawn[1], drawn.at(-1)]).toEqual([["till-floor-key"], ["counters"]]);
+        const stack = root(el).querySelector(".overview-stack")!.getBoundingClientRect();
+        for (const row of expected) {
+          const boxes = row.map((id) => card(el, id).getBoundingClientRect());
+          expect(boxes[0]!.left).toBeCloseTo(stack.left, 1);
+          expect(Math.abs(boxes.at(-1)!.right - stack.right)).toBeLessThan(0.1);
+          for (const box of boxes) {
+            expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThan(0.1);
+            expect(box.width).toBeGreaterThanOrEqual(176);
+            expect(box.height).toBe(56);
+          }
+        }
+        for (const { name, box } of drawnPieces(el))
+          if (name === "ul" || name === "counters")
+            expect(box.width, name).toBeCloseTo(stack.width, 1);
+        const button = root(el)
+          .querySelector("till-floor-key")!
+          .shadowRoot!.querySelector("wt-button")!
+          .getBoundingClientRect();
+        expect(button.right).toBeCloseTo(stack.right, 1);
+        await expectStill(el);
+      });
+
+      it("gives a map its whole row and lets no block jump ahead of it", async () => {
+        const el = await mount(rooms([block, map, block, block, map]), width, height);
+        expect(rows(el)).toEqual([["till-floor-key"], ["z1"], ["z2"], ["z3", "z4"], ["z5"]]);
+        expect(["z1", "z2", "z3", "z4", "z5"].map((id) => isBlock(el, id))).toEqual([
+          true,
+          false,
+          true,
+          true,
+          false,
+        ]);
+        await expectStill(el);
+      });
+
+      it("decides each room from a whole row's width, however narrow the first block is", async () => {
+        const el = await mount(rooms([block, block, block, map]), width, height);
+        expect(card(el, "z1").getBoundingClientRect().width).toBeLessThan(260);
+        expect(isBlock(el, "z4")).toBe(false);
+        const inner = nameButton(el, "z4")!.getBoundingClientRect().width;
+        const fit = fitSmallMap(
+          map("z4").map(({ today }) => today!.placement!),
+          inner,
+        )!;
+        expect(
+          Math.abs(smallMap(el, "z4")!.getBoundingClientRect().height - fit.height),
+        ).toBeLessThan(0.05);
+        await expectStill(el);
+      });
+
+      it("limits a map's height by one line of a name, however the first block's name wraps", async () => {
+        const page = (zoneId: string) => [
+          tableAt(`a${zoneId}`, zoneId, 2),
+          tableAt(`b${zoneId}`, zoneId, 14, 8, 16),
+        ];
+        const long = "The covered terrace beside the old harbour wall and the lighthouse";
+        const el = await mount(rooms([block, block, block, page], long), width, height);
+        expect(drawnLines(nameButton(el, "z1")!.querySelector("span")!).length).toBeGreaterThan(1);
+        const body = el.closest("till-shell")!.shadowRoot!.querySelector(".body")!;
+        expect(isBlock(el, "z4")).toBe(false);
+        expect(
+          Math.abs(card(el, "z4").getBoundingClientRect().height - body.clientHeight),
+        ).toBeLessThan(0.05);
+        await expectStill(el);
+      });
+
+      it("turns maps into blocks as the phone turns, and back", async () => {
+        const tall = (zoneId: string) => [
+          tableAt(`a${zoneId}`, zoneId, 2, 5),
+          tableAt(`b${zoneId}`, zoneId, 2, 5, 40),
+        ];
+        const el = await mount(rooms([tall, tall, tall]), width, 900);
+        const upright = [["till-floor-key"], ["z1"], ["z2"], ["z3"]];
+        const areBlocks = () => ["z1", "z2", "z3"].map((id) => isBlock(el, id));
+        expect([rows(el), areBlocks()]).toEqual([upright, [false, false, false]]);
+        await expectStill(el);
+        const heights = () => drawnPieces(el).map(({ box }) => box.height);
+        const before = heights();
+        await page.viewport(width, height);
+        await settle(el);
+        expect([rows(el), areBlocks()]).toEqual([
+          [["till-floor-key"], ["z1", "z2", "z3"]],
+          [true, true, true],
+        ]);
+        await expectStill(el);
+        await page.viewport(width, 900);
+        await settle(el);
+        expect([rows(el), areBlocks(), heights()]).toEqual([
+          upright,
+          [false, false, false],
+          before,
+        ]);
+        await expectStill(el);
+      });
+
+      it.each([
+        ["English", "The covered terrace beside the old harbour wall and the lighthouse"],
+        ["Spanish", "Terraza cubierta junto a la antigua muralla del puerto y el faro"],
+      ])("at large text keeps its row equally tall round a long %s name", async (_, long) => {
+        const el = await mount(rooms([block, block, block], long), width, height, { scale: 130 });
+        expect(rows(el)).toEqual([["till-floor-key"], ["z1", "z2", "z3"]]);
+        const boxes = ["z1", "z2", "z3"].map((id) => card(el, id).getBoundingClientRect());
+        expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
+        const label = nameButton(el, "z1")!.querySelector("span")!;
+        expect(drawnLines(label).length).toBeGreaterThan(1);
+        const inner = label.getBoundingClientRect();
+        const padding = tokenLength(root(el), "--wt-space-3");
+        expect(inner.top - boxes[0]!.top).toBeGreaterThanOrEqual(padding);
+        expect(boxes[0]!.bottom - inner.bottom).toBeGreaterThanOrEqual(padding);
+        expect(inner.right).toBeLessThanOrEqual(boxes[0]!.right - padding);
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+        // The short name's block is as tall, and takes a tap over all of it.
+        const { left, right, top, bottom } = boxes[1]!;
+        for (const [x, y] of [
+          [left + 0.5, (top + bottom) / 2],
+          [right - 0.5, (top + bottom) / 2],
+          [(left + right) / 2, top + 0.5],
+          [(left + right) / 2, bottom - 0.5],
+        ] as const)
+          expect(root(el).elementFromPoint(x, y)).toBe(nameButton(el, "z2"));
+        await expectStill(el);
+      });
+    });
+
+    it("never puts four to a row, at the widest this floor gets", async () => {
+      const el = await mount(rooms([block, block, block, block, block]), 799, 375);
+      expect(rows(el)).toEqual([["till-floor-key"], ["z1", "z2", "z3"], ["z4", "z5"]]);
+    });
+
+    it("puts two to a row where a third would be too narrow", async () => {
+      const el = await mount(rooms([block, block, block]), 568, 320);
+      expect(rows(el)).toEqual([["till-floor-key"], ["z1", "z2"], ["z3"]]);
+      await expectStill(el);
+    });
+
+    it.each([
+      [390, 844],
+      [667, 900],
+      [768, 1024],
+    ])("keeps one block to a row upright at %i x %i", async (width, height) => {
+      const el = await mount(rooms([block, block, block]), width, height);
+      expect(["z1", "z2", "z3"].map((id) => isBlock(el, id))).toEqual([true, true, true]);
+      expect(rows(el)).toEqual([["till-floor-key"], ["z1"], ["z2"], ["z3"]]);
+    });
+  });
+
   it.each([
     [360, 780],
     [390, 844],

@@ -3096,7 +3096,7 @@ choice in `overviewView`, Map until the device remembers List, and keeps it unde
 apart from each room's. A wide till, or a device with no placed table, leaves it unset.
 
 List is `floorOverview` with no rooms: the counter cards above the jobs. Map is
-`floorOverviewMap(rooms, marks, select, transfers, counters, selectCounter, now, cardWidth, mapRoom)`
+`floorOverviewMap(rooms, marks, select, transfers, counters, selectCounter, now, mapWidth, mapRoom)`
 (`apps/till/src/screens/floor-overview.ts`): waiting transfers, the Key, a card for each seating area
 in zone order, then the counter cards. Each area's card is drawn one of three ways, and a tap
 anywhere on it calls `select` with the area's key:
@@ -3107,16 +3107,25 @@ anywhere on it calls `select` with the area's key:
   alert's words stay for a screen reader. While the box can't be reached, the fill and the alert's
   outline fade halfway to the card's surface colour, and the name takes the normal text colour. The
   focus ring does not fade. A small map fades whole.
-- Its name and dot alone, when no table is placed, or until `cardWidth` is known.
+- Its name and dot alone, when no table is placed, or until `mapWidth` is known.
 
-`cardWidth` is the width of the first card's name button, which is as wide as a small map. `mapRoom` is
+Each piece has a row to itself, except on a phone held sideways (`LANDSCAPE_PHONE`). There, blocks next
+to each other in zone order share a row: as many as fit at 176 px or wider, which is three at most on
+this floor, and they fill the row between them. Blocks in one row are equally tall, and a long name
+wraps. A map, a name alone, the Key, the transfers and the counter cards keep their own row, and no
+block moves ahead of one.
+
+`mapWidth` is the width every small map has. `smallMapWidth(host, stackWidth)` works it out: the width of
+`.overview-stack` less a card's padding and border. Never measure a card for it: a block that shares a
+row is narrower, and other rooms would lose their maps. `mapRoom` is
 the tallest a map may be. `smallMapRoom(host, pageHeight, nameHeight)` works it out: the page's height
 less the name, the gap under it and the card's padding and border, so that a card just fits the page.
 The page is the till shell's scrolling body. Its height does not change with what the floor draws, so
 neither the "Can't reach the box" notice, a waiting transfer nor a map becoming a block changes
 `mapRoom`. A staff notice does take height from the page, because the shell draws it above the body.
-The name's height is the first card's, so a card whose name takes more lines can be taller than the
-page. The floor screen measures all three with `FirstWidth`
+The name's height is the first card's, or sideways one line (`.overview-name-line`), because there the
+first name wraps more once its room is a block. So a card whose name takes more lines can be taller
+than the page. The floor screen measures all three with `FirstWidth`
 (`apps/till/src/widgets/first-width.ts`). Outside a till shell there is no page to measure, and
 `mapRoom` has no limit.
 
