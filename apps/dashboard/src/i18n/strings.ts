@@ -14,6 +14,7 @@ import { catalanVatReturn, valencianVatReturn } from "./strings/vat-return.js";
 import { catalanSales, valencianSales } from "./strings/sales.js";
 import { catalanCataloguePages, valencianCataloguePages } from "./strings/catalogue-pages.js";
 import { catalanProductDialogs, valencianProductDialogs } from "./strings/product-dialogs.js";
+import { galicianProducts } from "./strings/products-gl.js";
 import { catalanProducts, valencianProducts } from "./strings/products.js";
 import { catalanMenuPublishing, valencianMenuPublishing } from "./strings/menu-publishing.js";
 import { catalanMenuStructure, valencianMenuStructure } from "./strings/menu-structure.js";
@@ -11004,6 +11005,7 @@ export const regionalDashboardCatalogues = {
     ...galicianUsersAndAccessRoles,
     ...galicianDevices,
     ...galicianPrinters,
+    ...galicianProducts,
     ...galicianServers,
     ...galicianBoxStatus,
     ...galicianAlerts,

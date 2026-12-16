@@ -1511,6 +1511,11 @@ const topics: {
     base: { ...dashboardAppearance(dashboardGalician), ...dashboardThemeCodeText("gl-ES") },
   },
   {
+    name: "Galician Dashboard Products",
+    english: dashboardProducts(dashboardEnglish),
+    base: dashboardProducts(dashboardGalician),
+  },
+  {
     name: "Galician product and catalogue refusals",
     english: {
       ...productCodeText("en"),
