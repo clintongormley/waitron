@@ -31,3 +31,6 @@ signed in may use that profile.
 
 If a till stands at a prep station, see
 [Prep station](kitchen-service.md#device-station).
+
+To edit a device in a new tab, Ctrl-click its row or **Edit…** in the **⋮** menu
+(Cmd-click on a Mac).

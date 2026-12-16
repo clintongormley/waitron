@@ -514,7 +514,7 @@ platos de una estación en una zona de servicio, hacen falta las dos cosas:
 
 - En **Perfiles de dispositivo**, elige **Pase** e incluye la estación y la zona en sus listas.
   Activa **Prepara pedidos** y **Lleva el pase**. Si un perfil de dispositivo TPV tiene un
-  departamento, incluye la zona también en **Dónde sirve**.
+  departamento, incluye la zona también en **Dónde atiende**.
 - En **Dispositivos**, habilita el dispositivo y elige ese perfil. El dispositivo hereda su pantalla,
   estaciones y zonas. Un plato cuyo pedido no tiene zona de servicio necesita una vista de pase
   con todas las zonas.

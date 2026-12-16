@@ -11,6 +11,9 @@ justificante**. **Usado por** muestra los dispositivos en los que se eligió en 
 dispositivo y los perfiles de dispositivo que lo incluyen; elige **Cambiar en Perfiles de
 dispositivo** para cambiar qué perfiles lo usan.
 
+Para editar un lector en otra pestaña, haz Ctrl-clic en su fila o en **Editar…**
+del menú **⋮** (Cmd-clic en Mac).
+
 Para que el personal recoja un lector al escanearlo, elige **Etiqueta QR…** en su menú y pega la
 etiqueta en él. En Chrome en un teléfono Android, **Pegatina NFC…** escribe una pegatina a la que
 basta acercar el teléfono.

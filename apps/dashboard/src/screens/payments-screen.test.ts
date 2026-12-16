@@ -2443,7 +2443,7 @@ describe("who carries each card reader, its QR label and its NFC sticker", () =>
     [
       ...qCell(el, `[data-test=edit-${id}]`)!
         .closest("wt-row-actions")!
-        .querySelectorAll<HTMLElement>("wt-button"),
+        .querySelectorAll<HTMLElement>("a[href], wt-button"),
     ].map((button) => button.dataset["test"]!.replace(`-${id}`, ""));
 
   it("the menu offers the reader's QR label, and an NFC sticker where the browser can write one", async () => {
@@ -3102,7 +3102,11 @@ describe("the readers table's row click", () => {
     q(el, "[data-test=save-reader]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
     await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(2));
-    expect(qCell(el, "[data-test=edit-r-1]")!.hasAttribute("disabled")).toBe(true);
+    const edit = () => qCell(el, "[data-test=edit-r-1]")!;
+    expect(edit().getAttribute("aria-disabled")).toBe("true");
+    edit().click();
+    await flush(el);
+    expect(q(el, "[data-test=reader-editor]")).toBeNull();
     const { click } = await rowParts(el);
 
     await click();
@@ -3111,6 +3115,8 @@ describe("the readers table's row click", () => {
     expect(q(el, "[data-test=reader-editor]")).toBeNull();
     release(READERS);
     await flush(el);
+    edit().click();
+    await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).not.toBeNull());
   });
 
   it("hands focus back to the clicked row's button when the dialog closes, in a browser that does not focus a clicked button", async () => {

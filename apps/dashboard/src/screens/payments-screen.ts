@@ -157,11 +157,10 @@ function billRefusalText(error: unknown): string {
 let nextStatusQueryKey = 0;
 
 /** The row menu's own button, for an item of that menu: focus goes back to it. */
-function rowMenuTrigger(event: Event): HTMLElement | undefined {
+function rowMenuTrigger(action: HTMLElement): HTMLElement | undefined {
   return (
-    (event.currentTarget as HTMLElement)
-      .closest("wt-row-actions")
-      ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? undefined
+    action.closest("wt-row-actions")?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
+    undefined
   );
 }
 
@@ -1007,7 +1006,11 @@ export class PaymentsScreen extends LitElement {
   }
 
   #openDelete(reader: ReaderRow, event: Event): void {
-    this.#deleteDialog.open(reader.id, rowMenuTrigger(event) ?? null, "getReaderDeleteImpact");
+    this.#deleteDialog.open(
+      reader.id,
+      rowMenuTrigger(event.currentTarget as HTMLElement) ?? null,
+      "getReaderDeleteImpact",
+    );
   }
 
   /**
@@ -2090,6 +2093,12 @@ export class PaymentsScreen extends LitElement {
     return status.online ? "online" : "offline";
   }
 
+  readonly #readerHref = (reader: ReaderRow) => {
+    const view = this.#url.read("view");
+    const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
+    return `${list}/reader/${encodePathSegment(reader.id)}`;
+  };
+
   #readerList() {
     return readerListPresentation({
       readers: this.readers ?? [],
@@ -2099,8 +2108,10 @@ export class PaymentsScreen extends LitElement {
       statusKey: (reader) => this.#statusKey(reader),
       status: (reader) => this.statuses.get(reader.id),
       providerName: (providerId) => this.#providerName(providerId),
-      onEdit: (reader, event) => void this.#editFromList(reader, rowMenuTrigger(event)),
-      onDetails: (reader, event) => this.#openDetails(reader, rowMenuTrigger(event)),
+      href: this.#readerHref,
+      onEdit: (reader, link) => void this.#editFromList(reader, rowMenuTrigger(link)),
+      onDetails: (reader, event) =>
+        this.#openDetails(reader, rowMenuTrigger(event.currentTarget as HTMLElement)),
       onLabel: (reader, window, opener) => {
         this.#labelWindow = window;
         this.#labelOpener = opener;
@@ -2494,11 +2505,7 @@ export class PaymentsScreen extends LitElement {
         .phoneRow=${phoneRow}
         .phoneRowLabel=${t("payments.reader_col_summary")}
         .rowKey=${(reader: ReaderRow) => reader.id}
-        .rowHref=${(reader: ReaderRow) => {
-          const view = this.#url.read("view");
-          const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
-          return `${list}/reader/${encodePathSegment(reader.id)}`;
-        }}
+        .rowHref=${this.#readerHref}
         .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
           if (!this.busy) void this.#editFromList(reader, opener);
         }}

@@ -256,8 +256,8 @@ ver sus roles actuales antes de elegir de nuevo.
 
 En **Hardware**, abre **Perfiles de dispositivo**. Busca por nombre, tipo de dispositivo, dónde
 atiende el perfil o qué puede hacer. Si la coincidencia queda oculta en el resumen, la fila muestra
-los detalles. Selecciona la fila para editarlo o haz Ctrl-clic (Cmd-clic en Mac) para abrirlo en
-otra pestaña. Usa el menú **⋮** para duplicarlo o eliminarlo. Con **Gestionar dispositivos e impresoras**,
+los detalles. Selecciona la fila para editarlo o haz Ctrl-clic en la fila o en **Editar** del menú **⋮**
+para abrirlo en otra pestaña (Cmd-clic en Mac). Usa el menú **⋮** para duplicarlo o eliminarlo. Con **Gestionar dispositivos e impresoras**,
 selecciona el número de **En uso en** para abrir **Dispositivos** con los dispositivos
 activos que usan ese perfil. Si el perfil sigue en uso, el cuadro de eliminación ofrece
 **Conservar** y **Abrir estos dispositivos**.
@@ -272,7 +272,7 @@ añade un perfil nuevo.
 En un teléfono, pulsa el encabezado de cada sección para abrirla o cerrarla. Puedes dejar varias
 secciones abiertas y pulsar **Guardar** una sola vez para todo el perfil.
 
-En un perfil de caja, elige la [zona de inicio](table-service.md#device-zones) en **Dónde sirve**.
+En un perfil de caja, elige la [zona de inicio](table-service.md#device-zones) en **Dónde atiende**.
 En **Qué puede hacer**, elige la pantalla de cocina y las estaciones o zonas que abarca. Usa
 **Se abre en** para elegir la primera pantalla. Para dar salida y marcar pedidos como listos desde
 el pase, activa **Permite dar salida y marcar pedidos como listos** y **Marca platos como listos**.

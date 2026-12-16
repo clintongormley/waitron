@@ -7,7 +7,7 @@ import {
   wordsLocale,
 } from "@waitron/dashboard-kit";
 import { formatPercent } from "@waitron/shared";
-import { isDayOnlyTime, rowActionTail, type DataTableColumn } from "@waitron/ui";
+import { isDayOnlyTime, itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import {
   phoneRowJoined,
   type TablePhoneRow,
@@ -87,7 +87,8 @@ interface ReaderListContext {
   statusKey: (reader: ReaderRow) => ReaderStatusKey;
   status: (reader: ReaderRow) => ReaderStatusView | string | undefined;
   providerName: (providerId: string) => string;
-  onEdit: (reader: ReaderRow, event: Event) => void;
+  href: (reader: ReaderRow) => string;
+  onEdit: (reader: ReaderRow, link: HTMLAnchorElement) => void;
   onDetails: (reader: ReaderRow, event: Event) => void;
   onLabel: (reader: ReaderRow, window: EquipmentLabelWindow, opener: HTMLElement) => void;
   onRemove: (reader: ReaderRow, event: Event) => void;
@@ -174,14 +175,17 @@ function actionsColumn(context: ReaderListContext): DataTableColumn<ReaderRow> {
     align: "end",
     pinned: "end",
     cell: (reader) =>
-      html`<wt-row-actions label=${`${t("payments.reader_col_actions")}: ${reader.name}`}>
-        <wt-button
-          icon="menu-edit"
-          data-test=${`edit-${reader.id}`}
-          ?disabled=${context.busy}
-          @click=${(event: Event) => context.onEdit(reader, event)}
-          >${t("action.edit_dialog")}</wt-button
-        >
+      html`<wt-row-actions
+        align="end"
+        label=${`${t("payments.reader_col_actions")}: ${reader.name}`}
+      >
+        ${itemEditLink({
+          test: `edit-${reader.id}`,
+          href: context.href(reader),
+          disabled: context.busy,
+          content: t("action.edit_dialog"),
+          open: (link) => context.onEdit(reader, link),
+        })}
         <wt-button
           icon="menu-details"
           data-test=${`details-${reader.id}`}

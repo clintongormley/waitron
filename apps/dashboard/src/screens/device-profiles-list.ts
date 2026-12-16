@@ -1,6 +1,6 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { foldForSearch, textSearch } from "@waitron/shared";
-import { rowActionTail, type DataTableColumn } from "@waitron/ui";
+import { itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import {
   phoneRowJoined,
@@ -250,12 +250,13 @@ function actionsColumn(context: DeviceProfilesList): DataTableColumn<DeviceProfi
         align="end"
         label=${`${t("device_profiles.row_actions")}: ${profile.name}`}
       >
-        <wt-button
-          icon="menu-edit"
-          data-test=${`edit-${profile.id}`}
-          @click=${() => context.onEdit(profile.id, true)}
-          >${t("action.edit")}</wt-button
-        >
+        ${itemEditLink({
+          test: `edit-${profile.id}`,
+          href: deviceProfileAddress(profile.id),
+          disabled: false,
+          content: t("action.edit"),
+          open: () => context.onEdit(profile.id, true),
+        })}
         <wt-button
           icon="menu-copy"
           data-test=${`duplicate-${profile.id}`}

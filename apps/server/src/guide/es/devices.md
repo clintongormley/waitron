@@ -33,3 +33,6 @@ marcado en **Perfiles a los que el personal puede cambiar**, si tiene permiso pa
 
 Si una caja está en una estación de preparación, consulta
 [Estación de preparación](kitchen-service.md#device-station).
+
+Para editar un dispositivo en otra pestaña, haz Ctrl-clic en su fila o en **Editar…**
+del menú **⋮** (Cmd-clic en Mac).

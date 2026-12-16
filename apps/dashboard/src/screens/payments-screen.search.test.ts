@@ -20,13 +20,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 it.each(["en-GB", "es-ES"])(
-  "declarations equal independently mounted Edit controls and labels in %s",
+  "Edit opens with one history entry, shows the declared fields in %s and restores menu focus",
   async (locale) => {
     expect(editor).toHaveProperty("readerSettingFields");
     const { app } = await mountReaderApp({ locale });
     const screen = readerScreen(app);
     await expect.poll(() => deep(screen.shadowRoot!, "[data-test=edit-r1]")).toBeTruthy();
-    (deep(screen.shadowRoot!, "[data-test=edit-r1]") as HTMLElement).click();
+    const edit = deep(screen.shadowRoot!, "[data-test=edit-r1]") as HTMLElement;
+    expect(edit.getAttribute("href")).toBe("/payments/reader/r1");
+    expect(edit.textContent?.trim()).toBe(t("action.edit_dialog"));
+    const menu = edit.closest("wt-row-actions")!;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
+    await userEvent.click(trigger);
+    await menu.updateComplete;
+    expect(menu.getAttribute("align")).toBe("end");
+    const push = vi.spyOn(history, "pushState");
+    await userEvent.click(edit);
     const modal = await readyReaderEditor(app);
     const actual = [...modal.querySelectorAll<HTMLElement & { label: string }>("[name]")].map(
       (field) => [field.getAttribute("name"), field.label] as const,
@@ -37,6 +46,11 @@ it.each(["en-GB", "es-ES"])(
     expect(new Map(declared)).toEqual(new Map(actual));
     expect(declared).toHaveLength(new Map(declared).size);
     expect(location.pathname).toBe("/payments/reader/r1");
+    expect(push).toHaveBeenCalledTimes(1);
+    const closed = dialogClosed(modal);
+    await userEvent.click(modal.querySelector<HTMLElement>("[data-test=close-reader-editor]")!);
+    await closed;
+    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
   },
 );
 it("opens the draggable reader row link and returns focus on Back", async () => {
@@ -44,8 +58,9 @@ it("opens the draggable reader row link and returns focus on Back", async () => 
   const screen = readerScreen(app);
   const table = () => screen.shadowRoot!.querySelector("wt-data-table")?.shadowRoot;
   const links = () => [
-    ...(table()?.querySelectorAll<HTMLAnchorElement>('tbody a[href]:not([aria-hidden="true"])') ??
-      []),
+    ...(table()?.querySelectorAll<HTMLAnchorElement>(
+      'tbody a[href]:not([aria-hidden="true"]):not(wt-row-actions *)',
+    ) ?? []),
   ];
   await expect
     .poll(() => links().map((link) => [link.pathname, link.getAttribute("aria-label")]))

@@ -10,6 +10,9 @@ Click a reader's row to edit it: rename it or turn on **Prints its own slip**. *
 the devices where it was chosen on the device and the device profiles that list it; choose
 **Change in Device profiles** to change which profiles use it.
 
+To edit a reader in a new tab, Ctrl-click its row or **Edit…** in the **⋮** menu
+(Cmd-click on a Mac).
+
 To let staff pick a reader up by scanning it, choose **QR label…** in its menu and stick the label
 on it. In Chrome on an Android phone, **NFC sticker…** writes a sticker they tap instead.
 

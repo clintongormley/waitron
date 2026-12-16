@@ -239,7 +239,8 @@ roles before choosing again.
 
 In **Hardware**, open **Device profiles**. Search by name, device kind, where the profile serves
 or what it can do. When a match is hidden in the summary, the row shows the matching details.
-Select a row to edit it, or Ctrl-click it (Cmd-click on a Mac) to open it in a new tab. Use its
+Select a row to edit it, or Ctrl-click the row or **Edit** in its **⋮** menu to open it in a new tab
+(Cmd-click on a Mac). Use its
 **⋮** menu to duplicate or delete it. With **Manage devices and printers**, select the count in **Used by** to
 open **Devices** showing the active devices with that profile. If a profile is still in use, the
 delete dialog offers **Keep it** and **Open these devices**.

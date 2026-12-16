@@ -5005,7 +5005,11 @@ describe("a device profile's address", () => {
     history.replaceState(null, "", "/device-profiles");
     const el = await mount();
     const row = profileListRoot(el).querySelector('[data-row-key="p1"]')!;
-    const links = [...row.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
+    const links = [
+      ...row.querySelectorAll<HTMLAnchorElement>(
+        'a[href]:not([aria-hidden="true"]):not(wt-row-actions *)',
+      ),
+    ];
     expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
       ["/device-profiles/profile/p1", `${t("action.edit")}: Front counter`],
     ]);
@@ -5028,8 +5032,17 @@ describe("a device profile's address", () => {
   it("returns keyboard focus to the row menu that opened Edit", async () => {
     history.replaceState(null, "", "/device-profiles");
     const el = await mount();
-    await profileAction(el, "edit-p1");
+    const edit = profileListRoot(el).querySelector<HTMLElement>("[data-test=edit-p1]")!;
+    expect(edit.getAttribute("href")).toBe("/device-profiles/profile/p1");
+    expect(edit.textContent?.trim()).toBe(t("action.edit"));
+    const actions = edit.closest("wt-row-actions")!;
+    await userEvent.click(actions.shadowRoot!.querySelector("button")!);
+    await actions.updateComplete;
+    edit.focus();
+    const push = vi.spyOn(history, "pushState");
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => editingId(el)).toBe("p1");
+    expect(push).toHaveBeenCalledTimes(1);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
     await expect.poll(() => location.pathname).toBe("/device-profiles");
     const menu = profileListRoot(el).querySelector('[data-row-key="p1"] wt-row-actions')!;

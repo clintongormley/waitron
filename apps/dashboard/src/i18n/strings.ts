@@ -9262,7 +9262,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.readers_empty_link": "Añade uno en Lectores de tarjetas.",
   "device_profiles.inactivity_timeout_label": "Cierre de sesión automático (minutos)",
   "device_profiles.err_inactivity": "El valor en minutos no tiene un formato numérico válido.",
-  "device_profiles.where_heading": "Dónde sirve",
+  "device_profiles.where_heading": "Dónde atiende",
   "device_profiles.department": "Departamento",
   "device_profiles.department_hint": "Los pedidos tomados con este perfil son de este departamento",
   "device_profiles.every_zone": "Todas las zonas de este departamento",
