@@ -7,7 +7,7 @@ import { listedTables, mapTables } from "../state/floor-map.js";
 import { seatsGuests } from "../state/floor-today.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
 import { floorZoneMarks, type FloorCollectionChoice, type ZoneJob } from "../widgets/floor-bar.js";
-import { floorOverviewRooms, type OverviewRoom } from "./floor-overview.js";
+import { floorOverviewRooms } from "./floor-overview.js";
 
 import type { ZonedTable } from "./till-floor-layout-edits.js";
 
@@ -30,7 +30,7 @@ export interface ZoneOnScreen {
   listed: TableState[];
   onMap: FloorMapTable[];
   unplaced: TableState[];
-  overviewRooms?: OverviewRoom[];
+  overviewRooms?: ZoneTab[];
   collection: FloorCollectionJob[][];
 }
 
@@ -114,9 +114,7 @@ export class FloorZones {
           (activeKey === undefined ? undefined : options.viewMemory?.read(activeKey)) ??
           (onMap.length > 0 ? "map" : "list"));
     const overviewRooms =
-      options.showAllZones && roomKeys !== null
-        ? floorOverviewRooms(tabs, roomKeys, options.tables, options.drawnAt)
-        : undefined;
+      options.showAllZones && roomKeys !== null ? floorOverviewRooms(tabs, roomKeys) : undefined;
     this.#zone = {
       tabs,
       marks,

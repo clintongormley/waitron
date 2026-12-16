@@ -1050,24 +1050,22 @@ it.each([false, true])(
         sentAt: "2026-11-27T09:01:00.000Z",
         readyAt: ready.readyAt,
       };
-      const listWorkingOrders = vi
-        .fn()
-        .mockResolvedValue([
-          moved,
-          {
-            ...parkedOrder,
-            items: [
-              {
-                lineId: "cake",
-                name: "Chocolate cake with strawberries and cream",
-                quantity: "1",
-                note: null,
-                extras: [],
-              },
-            ],
-          },
-          { ...moved, id: partial.id },
-        ]);
+      const listWorkingOrders = vi.fn().mockResolvedValue([
+        moved,
+        {
+          ...parkedOrder,
+          items: [
+            {
+              lineId: "cake",
+              name: "Chocolate cake with strawberries and cream",
+              quantity: "1",
+              note: null,
+              extras: [],
+            },
+          ],
+        },
+        { ...moved, id: partial.id },
+      ]);
       const { el } = await mount(
         selection(["room", "bar"], "room"),
         { readLiveEvents: stream.read, listCounterWaiting, listWorkingOrders },
@@ -1386,7 +1384,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     });
     await openZoneChooser(el);
     await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-    await page.getByRole("button", { name: /Lunch/ }).click({ timeout: 2000 });
+    expect(page.getByRole("button", { name: /Lunch/ }).query()).toBeNull();
+    await page.getByRole("button", { name: /^No\. 51/ }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(counter(el)?.store?.id).toBe(heldOrder.id));
   });
 
@@ -4703,11 +4702,15 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => {
         const map = floor(el).shadowRoot!.querySelector("wt-floor-map")!;
         const card = map.getBoundingClientRect();
-        const body = shell(el).shadowRoot!.querySelector("main.body")!.getBoundingClientRect();
         const actions = floorBar(el)!.children;
         expect(card.height).toBeGreaterThan(600);
         const title = floor(el).shadowRoot!.querySelector("h1")!.getBoundingClientRect();
-        expect(title.top - body.top).toBeCloseTo(12, 0);
+        expect(title.top).toBe(0);
+        expect(title.left).toBe(0);
+        expect(title.right).toBe(innerWidth);
+        const heading = getComputedStyle(floor(el).shadowRoot!.querySelector("h1")!);
+        expect(heading.paddingInlineStart).toBe("20px");
+        expect(heading.fontWeight).toBe("600");
         expect(title.height).toBe(60);
         expect(card.top - title.bottom).toBeCloseTo(16, 0);
         const dots = shell(el)

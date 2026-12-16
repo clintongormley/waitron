@@ -755,7 +755,7 @@ export class TillFloorScreen extends LitElement {
                     this.counterCards,
                     this.openCounterFromCard ?? this.#openCounterFloor,
                     this.#drawnAt,
-                    (id, zoneId) => this.#emit("open-parked", { id, zoneId }),
+                    offline ? undefined : (id, zoneId) => this.#emit("open-parked", { id, zoneId }),
                   )
                 : view === "list"
                   ? jobList

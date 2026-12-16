@@ -3205,18 +3205,6 @@ listed tables, `floorZoneMarks` and `counterZoneSummaries`. Each zone opens from
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
 Map and List apply inside rooms.
 
-### Sizing a small floor map
-
-`fitSmallMap(placements, width, maxHeight)` from `@waitron/ui` decides between map and block. Pass an area's table
-placements, the width in pixels its map would have and the greatest height it may have, which is
-unlimited when left out. It returns `null` with no placements, else
-`height`, the map's height in pixels, and `isMap`, true when the longer side of every table, as drawn,
-is at least 44 px. The height is never more than `width` or `maxHeight`, nor more than the plan needs once it is drawn
-at its largest, 15 px a grid square: 180 px for one new table. The answer holds only for a `wt-floor-map` of
-exactly that width and height, with no `compact`, `corner`, border or padding. So set the returned
-height as its `block-size`, unrounded, and turn off any `aspect-ratio`, `min-block-size` and
-`max-block-size`. Keep the available width steady when a scrollbar appears.
-
 ### The order's sent rows (till)
 
 On the till's opened held or served group, More's tap area is 44 px wide and 24 px tall (WCAG

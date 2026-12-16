@@ -44,7 +44,7 @@ export const floorMapStyles = css`
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    .screen[data-floor-footer]:has(> .map) {
+    .screen[data-floor-footer]:has(> .map):not(:has(> h1)) {
       padding-block-start: var(--wt-space-3);
     }
   }

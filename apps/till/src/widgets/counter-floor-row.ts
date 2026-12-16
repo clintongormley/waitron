@@ -32,6 +32,12 @@ interface CounterFloorRowOptions {
  * starts with one. */
 const SEPARATOR = html`<span class="separator"> · </span>`;
 
+export function counterBalance(outstanding: string) {
+  return outstanding.startsWith("-")
+    ? `${t("bill_pay.overpaid")} ${formatMoney(outstanding.slice(1), currentLocale())}`
+    : t("table.bill_to_pay").replace("{amount}", formatMoney(outstanding, currentLocale()));
+}
+
 export function counterDishSummary(order: RowOrder) {
   return order.items.map(({ quantity, name }) => dishQuantityText(name, quantity)).join(", ");
 }
@@ -98,9 +104,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
             ${formatMoney(amount, currentLocale())}${
               outstanding === undefined
                 ? nothing
-                : html`<span class="amount-due">
-                    ${outstanding.startsWith("-") ? `${t("bill_pay.overpaid")} ${formatMoney(outstanding.slice(1), currentLocale())}` : t("table.bill_to_pay").replace("{amount}", formatMoney(outstanding, currentLocale()))}
-                  </span>`
+                : html`<span class="amount-due"> ${counterBalance(outstanding)} </span>`
             }
           </span>`)
     }

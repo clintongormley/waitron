@@ -1,9 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
-import { cardFrameStyles, type FloorMapTable, type ZoneTab } from "@waitron/ui";
+import { cardFrameStyles, type ZoneTab } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
-import { mapTables } from "../state/floor-map.js";
+import { orderNumberWords } from "../widgets/order-number.js";
 
 import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
@@ -12,45 +12,30 @@ import "../widgets/floor-key.js";
 
 import { formatMoney, formatDayLength } from "@waitron/shared";
 import { countText, currentLocale, t } from "../i18n/t.js";
-import { counterDishSummary } from "../widgets/counter-floor-row.js";
+import { orderLabel } from "../widgets/order-label.js";
+import { paidInPart } from "../state/bill-state.js";
+import { counterBalance, counterDishSummary } from "../widgets/counter-floor-row.js";
 import { counterPreparationAlert, counterZoneAlert } from "../state/counter-ready.js";
 import { latenessJob, readyText, mapKinds } from "../state/floor-look.js";
 
-export interface OverviewRoom extends ZoneTab {
-  tables: FloorMapTable[];
-}
-
-export function floorOverviewRooms(
-  tabs: readonly ZoneTab[],
-  roomKeys: ReadonlySet<string>,
-  tables: readonly TableState[],
-  now: number,
-): OverviewRoom[] {
-  return tabs
-    .filter(({ key }) => roomKeys.has(key))
-    .map((tab) => ({
-      ...tab,
-      tables: mapTables(
-        tables.filter(({ zoneId }) => zoneId === tab.key),
-        now,
-      ),
-    }));
+export function floorOverviewRooms(tabs: readonly ZoneTab[], roomKeys: ReadonlySet<string>) {
+  return tabs.filter(({ key }) => roomKeys.has(key));
 }
 
 export function floorOverview(
-  rooms: readonly OverviewRoom[],
+  rooms: readonly ZoneTab[],
   tables: TableState[],
   marks: ReadonlyMap<string, ZoneJob>,
   select: (id: string) => void,
   counters: readonly CounterZoneSummary[],
   selectCounter: (id: string) => void,
   now: number,
-  open: (id: string, zoneId: string) => void,
+  open: ((id: string, zoneId: string) => void) | undefined,
 ) {
   const both = rooms.length > 0 && counters.length > 0;
   const parked = counters
-    .flatMap((c) => c.parkedOrders ?? [])
-    .sort((a, b) => b.openedAt.localeCompare(a.openedAt));
+    .flatMap((c) => (c.parkedOrders ?? []).map((order) => ({ order, zoneId: c.id })))
+    .sort((a, b) => b.order.openedAt.localeCompare(a.order.openedAt));
   const row = (id: string, name: string, room: boolean, hint: string, mark?: ZoneJob) =>
     html`<wt-choice-tile
       size="row"
@@ -70,15 +55,16 @@ export function floorOverview(
       rooms,
       (r) => r.key,
       ({ key, name }) => {
-        const free = tables.filter(
-          (table) => table.zoneId === key && mapKinds(table, now).includes("free"),
-        ).length;
+        const members = tables.filter((table) => table.zoneId === key);
+        const due = members.flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : [])).sort()[0];
+        const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
         return row(
           key,
           name,
           true,
           countText(free, "floor.home_free_count", "floor.home_free_one"),
-          marks.get(key),
+          marks.get(key) ??
+            (due ? { kind: "reserved", words: t("floor.booking_due_at") + " " + due } : undefined),
         );
       },
     )}
@@ -105,9 +91,13 @@ export function floorOverview(
     ${parked.length ? html`<h2>${t("counter.floor_parked_heading")}</h2>` : nothing}
     ${repeat(
       parked,
-      (o) => o.id,
-      (o) => {
+      ({ order }) => order.id,
+      ({ order: o, zoneId }) => {
         const dishes = counterDishSummary(o);
+        const { label, was } = orderNumberWords(o.orderNumber, o.formerNumbers, true);
+        const number = was ? label + " " + was : label;
+        const place = orderLabel({ ...o, label: null });
+        const amount = formatMoney(o.total, currentLocale());
         const age = formatDayLength(
           Math.max(0, Math.floor((now - Date.parse(o.openedAt)) / 60000)),
         );
@@ -116,9 +106,10 @@ export function floorOverview(
           check-position="none"
           chevron
           data-parked=${o.id}
-          .label=${o.label || t("find_page.order_number").replace("{number}", String(o.orderNumber))}
-          .hint=${formatMoney(o.total, currentLocale())}
-          @click=${() => open(o.id, o.zoneId!)}
+          .label=${place ? number + " · " + place : number}
+          .hint=${paidInPart(o) ? amount + "\n" + counterBalance(o.outstanding) : amount}
+          ?disabled=${!open}
+          @click=${() => open?.(o.id, zoneId)}
         >
           <span slot="detail"> ${dishes ? html`<span>${dishes}</span> · ` : nothing}${age} </span>
         </wt-choice-tile>`;
@@ -156,14 +147,18 @@ export const floorOverviewStyles = css`
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  .screen[data-floor-footer]:not(:has(> .floor-jobs)) > h1 {
+    margin-inline: calc(-1 * var(--wt-space-3));
+  }
   .screen > h1 {
+    padding-inline: calc(5 * var(--wt-space-1));
     background: var(--wt-color-surface);
     margin: 0;
     display: flex;
     align-items: center;
     min-height: calc(15 * var(--wt-space-1));
     font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-medium);
+    font-weight: var(--wt-font-weight-bold);
     border-bottom: 1px solid var(--wt-color-border);
   }
   [data-floor-overview] {
@@ -210,6 +205,7 @@ export const floorOverviewStyles = css`
     text-overflow: ellipsis;
   }
   [data-floor-overview] [data-parked]::part(hint) {
+    white-space: pre-line;
     font-variant-numeric: tabular-nums;
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-medium);

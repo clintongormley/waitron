@@ -1,7 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
-import { PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
 import { floorZoneDotStyles } from "./floor-zone-dot.js";
 import { screenMenuIconStyles } from "./screen-menu-icon.js";
@@ -141,6 +141,12 @@ export const floorScreenLayoutStyles = css`
 export const floorBarStyles = css`
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
+  @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .shell:has(> [data-room-title]) > .region {
+      margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
+      margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+    }
+  }
   .floor-controls {
     container-type: inline-size;
     display: flex;

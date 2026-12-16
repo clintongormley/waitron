@@ -11,7 +11,6 @@ import {
   cropToTables,
   firstFreeSpot,
   fitScale,
-  fitSmallMap,
   gridExtent,
   joinOverlapArea,
   nearestClearStep,
@@ -276,69 +275,6 @@ describe("floor plan geometry", () => {
     const crop = { x: 0, y: 0, width: 12, height: 8 };
     expect(fitScale(crop, { width: 600, height: 300 })).toBe(37.5);
     expect(fitScale(crop, { width: 600, height: 800 })).toBe(50);
-  });
-
-  describe("a small map fitted to a card's width", () => {
-    it("is as tall as a wide plan needs at that width", () => {
-      expect(fitSmallMap([table(0, 0, 8, 8), table(16, 0, 8, 8)], 280)).toEqual({
-        height: 120,
-        isMap: true,
-      });
-    });
-
-    it("is no taller than it is wide, which shrinks a tall plan's tables", () => {
-      expect(fitSmallMap([table(0, 0, 8, 8), table(0, 16, 8, 8)], 120)).toEqual({
-        height: 120,
-        isMap: false,
-      });
-    });
-
-    it("is no taller than its tables need once they stop growing", () => {
-      expect(fitSmallMap([table(0, 0, 8, 8)], 332)).toEqual({ height: 180, isMap: true });
-      expect(fitSmallMap([table(0, 0, 8, 4)], 332)).toEqual({ height: 120, isMap: true });
-    });
-
-    it("is a map when its smallest table is drawn at exactly 44 px, and not just under", () => {
-      expect(fitSmallMap([table(0, 0, 8, 8)], 66)?.isMap).toBe(true);
-      expect(fitSmallMap([table(0, 0, 8, 8)], 65.99)?.isMap).toBe(false);
-    });
-
-    it("is a map when rounding noise puts an exact 44 px just below it", () => {
-      expect(fitSmallMap([table(0, 0, 5, 3)], 79.2)?.isMap).toBe(true);
-    });
-
-    it("stops enlarging at 15 px a square, so 2-square stools are never a map", () => {
-      expect(MAX_FIT_SCALE).toBe(15);
-      expect(fitSmallMap([table(0, 0, 2, 2), table(4, 0, 2, 2)], 10_000)?.isMap).toBe(false);
-      expect(fitSmallMap([table(0, 0, 3, 3), table(5, 0, 3, 3)], 10_000)?.isMap).toBe(true);
-    });
-
-    it("measures a table by the longer side, whichever way it lies", () => {
-      expect(fitSmallMap([table(0, 0, 8, 2)], 72)?.isMap).toBe(true);
-      expect(fitSmallMap([table(0, 0, 2, 8)], 72)?.isMap).toBe(true);
-    });
-
-    it("measures a turned table by the box it is drawn in, not its own sides", () => {
-      // Drawn 7.07 squares across at 6 px a square: 42.4 px, where its own 8 squares would be 48.
-      expect(fitSmallMap([table(0, 0, 8, 2, 45)], 66.4)?.isMap).toBe(false);
-    });
-
-    it("goes by the smallest table, wherever it comes in the list", () => {
-      const [first, small, last] = [table(0, 0, 8, 8), table(10, 0, 3, 3), table(15, 0, 8, 8)];
-      expect(fitSmallMap([first, last], 270)?.isMap).toBe(true);
-      expect(fitSmallMap([first, small, last], 270)?.isMap).toBe(false);
-    });
-
-    it("is no taller than it may be, and a block once that draws a table under 44 px", () => {
-      const wide = [table(0, 0, 8, 8), table(16, 0, 8, 8)];
-      expect(fitSmallMap(wide, 280, 120.5)).toEqual({ height: 120, isMap: true });
-      expect(fitSmallMap(wide, 280, 66)).toEqual({ height: 66, isMap: true });
-      expect(fitSmallMap(wide, 280, 65.9)).toEqual({ height: 65.9, isMap: false });
-    });
-
-    it("has no answer with no tables", () => {
-      expect(fitSmallMap([], 358)).toBeNull();
-    });
   });
 
   it("keeps the grid the visible size with no tables, and 8 squares past the furthest table", () => {

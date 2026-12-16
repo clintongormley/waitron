@@ -116,6 +116,7 @@ it.each(["list", "map"] as const)(
       ["Dining room", "1 free"],
       ["Terrace", "2 free"],
     ]);
+    expect(root(el).querySelector("[data-floor-overview] h2")).toBeNull();
     expect(toggle(el)).toBeNull();
     expect(
       root(el).querySelector("wt-floor-map, till-floor-key, [data-floor-job-list]"),
@@ -138,3 +139,91 @@ it.each(["list", "map"] as const)(
     expect(toggle(el)).toBeNull();
   },
 );
+
+it("shows only a due home booking below higher alerts", async () => {
+  const el = await mount({
+    tables: [
+      { ...roomy, nextReservation: { time: "20:30", due: true } },
+      { ...cramped[0]!, nextReservation: { time: "19:30" } },
+    ],
+  });
+  const row = root(el).querySelector('[data-floor-overview-zone="z1"]')!;
+  expect(row).toHaveProperty("hint", "Booking due at 20:30");
+  expect(row.getAttribute("data-mark")).toBe("reserved");
+  expect(root(el).querySelector('[data-floor-overview-zone="z2"]')!.hasAttribute("data-mark")).toBe(
+    false,
+  );
+  el.tables = [
+    {
+      ...roomy,
+      timingBand: "forgotten",
+      waitingSince: new Date(now - 60_000).toISOString(),
+      nextReservation: { time: "20:30", due: true },
+    },
+  ];
+  await settle(el);
+  expect(row.getAttribute("data-mark")).toBe("forgotten");
+});
+it("shows parked balances and disables retrieval below the offline retry", async () => {
+  const parkedOrder = {
+    id: "parked",
+    orderNumber: 51,
+    label: "Parked coffee",
+    zoneId: "bar",
+    partyId: null,
+    billNumber: null,
+    billName: null,
+    items: [],
+    tableLabel: "Terrace 4",
+    signals: [],
+    counts: { ordered: 1, unsent: 1, held: 0, waiting: 0, ready: 0 },
+    total: "2.00",
+    outstanding: "1.00",
+    hasPayments: true,
+    openedAt: "2026-11-27T09:00:00.000Z",
+  };
+  const el = await mount({
+    offlineAt: now,
+    counterCards: [
+      {
+        id: "bar",
+        name: "Bar",
+        ready: [],
+        preparing: 0,
+        parked: 2,
+        parkedOrders: [
+          {
+            ...parkedOrder,
+            id: "other",
+            orderNumber: 52,
+            outstanding: "-3.00",
+            openedAt: "2026-11-27T08:59:00.000Z",
+          },
+          { ...parkedOrder, formerNumbers: [41] },
+        ],
+      },
+    ],
+  });
+  expect(
+    [...root(el).querySelectorAll("[data-floor-overview] h2")].map((h) => h.textContent),
+  ).toEqual(["Seating", "Counters", "Parked"]);
+  const retry = root(el).querySelector("[data-floor-retry]")!;
+  expect(retry.checkVisibility()).toBe(true);
+  expect(retry.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    root(el).querySelector("[data-floor-overview-zone]")!.getBoundingClientRect().top,
+  );
+  const row = root(el).querySelector("[data-parked]")!;
+  expect(row).toHaveProperty("disabled", true);
+  expect(row).toHaveProperty("label", "No. 51 (was 41) · Terrace 4");
+  expect(row).toHaveProperty("hint", "€2.00\n€1.00 to pay");
+  expect(root(el).querySelector('[data-parked="other"]')!).toHaveProperty(
+    "hint",
+    "€2.00\nOverpaid €3.00",
+  );
+  Object.assign(el, { offlineAt: undefined, refusal: "Could not do that." });
+  await settle(el);
+  expect(row).toHaveProperty("disabled", false);
+  expect(root(el).querySelector("[data-floor-refusal]")?.textContent?.trim()).toBe(
+    "Could not do that.",
+  );
+});
