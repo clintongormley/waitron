@@ -236,7 +236,7 @@ their native buttons' rendered width; those tests cover the staffing dialogs, no
 
 Put `trackDialog()` on each till dialog. The app uses `dialogOpenUnder` before asking about
 changed menu prices; an unregistered window does not defer that question. The Move to case in
-`apps/till/src/till-app-drafts.test.ts` covers this window. In the A773-1 experiment on
+`apps/till/src/till-app-drafts-menu.test.ts` covers this window. In the A773-1 experiment on
 2026-10-18, removing its registration made that case show the price question while Move to
 was open; restoring it kept the question deferred until after closing and the next poll.
 
@@ -916,6 +916,8 @@ pnpm --filter @waitron/till exec vitest run \
   src/state/draft-sync.test.ts src/till-app-drafts.test.ts \
   -t 'passive read returns|availability on the same|other device saves a newer|unchanged focus refresh'
 ```
+
+For the split suite, use `src/till-app-drafts-bills.test.ts` in the command above.
 
 Restoring row replacement failed the identity checks; omitting the in-place refresh failed availability;
 retaining rows across a newer revision failed the replacement check. These cases cover this draft

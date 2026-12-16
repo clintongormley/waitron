@@ -3763,6 +3763,12 @@ node scripts/test-durations.mjs "$dir/measured.json" "$dir"/*.log
 jq --slurpfile list "$dir/list.json" '($list[0] | map(.file | split("/apps/till/")[1]) | INDEX(.)) as $paths | with_entries(select($paths[.key]))' "$dir/measured.json" > apps/till/test-durations.json
 ```
 
+The A2079 split divided those 200.4 seconds in proportion to the five local Chromium file
+times from `pnpm exec vitest run src/till-app-drafts --reporter=json` in `apps/till`.
+The opening cases, send, tables, menu and bills took 58.14, 41.67, 19.85, 40.86 and 100.49
+seconds locally. Their initial weights of 44.6, 32, 15.2, 31.4 and 77.2 seconds are estimates
+until a coverage run measures the separate files.
+
 **5 December 2026, A1870.** This refresh used 42 passing, coverage-on Till jobs from
 [nightly 45099556798](https://github.com/clintongormley/waitron/actions/runs/45099556798),
 [45311390022](https://github.com/clintongormley/waitron/actions/runs/45311390022),
