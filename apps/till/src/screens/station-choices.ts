@@ -1,4 +1,12 @@
-import { html, nothing, type LitElement } from "lit";
+import type { DraftScope, LeaveReason, LeaveCoordinator } from "@waitron/ui";
+import { keyed } from "lit/directives/keyed.js";
+import type { EditDeadEnds } from "../state/till-app-types.js";
+import type { DeadEndAnswer } from "../api/drafts-api.js";
+import type { ChangeLineDetail } from "./till-table-order-screen.js";
+import { askStoredDeadEnds, type StoredDeadEndsAsk } from "../state/stored-dead-ends.js";
+import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
+import { renderEditDeadEnds } from "../widgets/edit-dead-ends-dialog.js";
+import { html, nothing, type TemplateResult, type LitElement } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { TableParty } from "../api/floor-api.js";
 import type { Station } from "../api/kitchen-api.js";
@@ -42,7 +50,12 @@ interface StationChoicesCallbacks {
   stations(): Station[];
   counterOrderInFlight(): boolean;
   errorKey(error: CounterError | undefined): void;
-  loadStations(throwOnFailure?: boolean, ...options: [] | [ReadOptions]): Promise<void>;
+  setStations(stations: Station[]): void;
+  tableDraft(): WorkingOrderStore | null;
+  coordinator(): LeaveCoordinator;
+  billCompositionCurrent(asked: EditDeadEnds["composition"]): boolean;
+  hasLeftOrder(id: string, visit: number): boolean;
+  retryLine(event: CustomEvent<ChangeLineDetail>): Promise<void>;
   billChoiceEdit(id: string): BillEditExpected | null;
   billChoiceCurrent(edit: BillEditExpected): boolean;
   resend<T>(
@@ -57,6 +70,24 @@ interface StationChoicesCallbacks {
 }
 
 export class StationChoices {
+  #edit: EditDeadEnds | null = null;
+  #editDeadEndsScope?: DraftScope<string | undefined>;
+  #editDeadEndsOwner?: ChangeLineDetail;
+  #editDeadEndsClose?: (reason: LeaveReason) => Promise<boolean>;
+  #question: { answer: DeadEndAnswer; allowRemove: boolean } | null = null;
+  #resolveDeadEnds?: (decision: DeadEndsDecision | null) => void;
+  #stationsRead = 0;
+  #stationsLoaded = false;
+
+  get editDeadEnds() {
+    return this.#edit;
+  }
+  set editDeadEnds(value: EditDeadEnds | null) {
+    if (this.#edit === value) return;
+    this.#edit = value;
+    this.host.requestUpdate();
+  }
+
   #moveStationOpening: object | null = null;
   #makeAtOpening: object | null = null;
   #counterMoveSubmitting: object | null = null;
@@ -170,8 +201,8 @@ export class StationChoices {
     const limit = detail.counter === true ? limited(TABLE_REQUEST_LIMIT_MS) : null;
     try {
       if (!counterEligible()) return;
-      if (limit === null) await this.callbacks.loadStations();
-      else await this.callbacks.loadStations(true, { signal: limit.signal });
+      if (limit === null) await this.loadStations();
+      else await this.loadStations(true, { signal: limit.signal });
       if (
         limit?.signal.aborted === true ||
         api !== this.callbacks.api() ||
@@ -259,7 +290,7 @@ export class StationChoices {
     const opening = {};
     this.#makeAtOpening = opening;
     try {
-      await this.callbacks.loadStations();
+      await this.loadStations();
       if (
         this.#makeAtOpening !== opening ||
         this.movingStation !== null ||
@@ -415,7 +446,7 @@ export class StationChoices {
     const api = this.callbacks.api();
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      await this.callbacks.loadStations(true, { signal: limit.signal });
+      await this.loadStations(true, { signal: limit.signal });
       const row = this.#movableWaitingRow(id);
       if (
         this.#moveStationOpening !== opening ||
@@ -546,5 +577,169 @@ export class StationChoices {
         if (this.makingAt === open) this.makingAt = null;
       }}
     ></till-station-choice-dialog>`;
+  }
+
+  async loadStations(throwOnFailure = false, ...options: [] | [ReadOptions]): Promise<void> {
+    const read = ++this.#stationsRead;
+    try {
+      const stations = await this.callbacks.api().listStations(...options);
+      if (read === this.#stationsRead) {
+        this.callbacks.setStations(stations);
+        this.#stationsLoaded = true;
+        this.clearUnlistedDraftStations();
+        this.clearUnlistedCounterStations();
+      }
+    } catch (error) {
+      if (throwOnFailure) throw error;
+    }
+  }
+
+  clearUnlistedDraftStations(): void {
+    if (!this.#stationsLoaded) return;
+    const draft = this.callbacks.tableDraft();
+    if (draft === null) return;
+    const available = new Set(this.callbacks.stations().map((station) => station.id));
+    draft.lines.forEach((line, index) => {
+      if (line.makeAt !== undefined && !available.has(line.makeAt))
+        draft.setLineMakeAt(index, undefined);
+    });
+  }
+
+  clearUnlistedCounterStations(): void {
+    if (!this.#stationsLoaded) return;
+    const available = new Set(this.callbacks.stations().map((station) => station.id));
+    this.store.lines.forEach((line, index) => {
+      if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
+        this.store.setLineMakeAt(index, undefined);
+    });
+  }
+  /** There is one question window: a question still waiting when another opens gets `null`, the
+   * answer Cancel gives, or its caller would wait for good. */
+  openDeadEnds(answer: DeadEndAnswer, allowRemove: boolean): Promise<DeadEndsDecision | null> {
+    this.#resolveDeadEnds?.(null);
+    return new Promise((resolve) => {
+      this.#resolveDeadEnds = resolve;
+      this.#question = { answer, allowRemove };
+      this.host.requestUpdate();
+    });
+  }
+
+  #answerDeadEnds(decision: DeadEndsDecision | null): void {
+    if (this.#question !== null) {
+      this.#question = null;
+      this.host.requestUpdate();
+    }
+    const resolve = this.#resolveDeadEnds;
+    this.#resolveDeadEnds = undefined;
+    resolve?.(decision);
+  }
+
+  askStoredDeadEnds(workingOrderId: string, asked: StoredDeadEndsAsk, toZoneId?: string) {
+    return askStoredDeadEnds(this.openDeadEnds.bind(this), workingOrderId, asked, toZoneId);
+  }
+  releaseEditDeadEnds(): void {
+    this.#editDeadEndsScope?.dispose();
+    this.#editDeadEndsScope = undefined;
+    this.#editDeadEndsOwner = undefined;
+    this.#editDeadEndsClose = undefined;
+  }
+
+  syncEditDeadEnds(): void {
+    const pending = this.editDeadEnds;
+    if (pending === null || !this.#editDeadEndsCurrent(pending)) {
+      this.releaseEditDeadEnds();
+      return;
+    }
+    if (!this.host.isConnected || this.#editDeadEndsOwner === pending.change) return;
+    this.releaseEditDeadEnds();
+    this.#editDeadEndsOwner = pending.change;
+    this.#editDeadEndsClose = (reason) => this.#beforeEditDeadEndsClose(pending, reason);
+    this.#editDeadEndsScope = this.callbacks.coordinator().register<string | undefined>({
+      id: pending.change,
+      parent: this.host,
+      current: () => this.editDeadEnds?.stationId,
+      snapshot: (value) => value,
+      equal: (left, right) => left === right,
+      restore: (stationId) => {
+        const current = this.editDeadEnds;
+        if (current?.change === pending.change) this.editDeadEnds = { ...current, stationId };
+      },
+    });
+    // A line-edit question starts without a chosen station.
+    this.#editDeadEndsScope.commit(undefined);
+  }
+
+  #editDeadEndsCurrent(pending: EditDeadEnds): boolean {
+    return (
+      this.host.isConnected &&
+      this.editDeadEnds?.change === pending.change &&
+      this.callbacks.billCompositionCurrent(pending.composition) &&
+      this.callbacks.activeTabId() === pending.orderId &&
+      !this.callbacks.hasLeftOrder(pending.orderId, pending.visit)
+    );
+  }
+
+  async #beforeEditDeadEndsClose(pending: EditDeadEnds, reason: LeaveReason): Promise<boolean> {
+    if (!this.#editDeadEndsCurrent(pending)) return false;
+    return (
+      (await this.callbacks.coordinator().request({
+        scopes: [pending.change],
+        reason,
+        proceed: () => undefined,
+      })) === "proceeded" && this.#editDeadEndsCurrent(pending)
+    );
+  }
+
+  #retryEditDeadEnd(pending: EditDeadEnds): void {
+    if (!this.#editDeadEndsCurrent(pending) || pending.stationId === undefined) return;
+    this.#editDeadEndsScope?.commit(pending.stationId);
+    this.releaseEditDeadEnds();
+    this.editDeadEnds = null;
+    void this.callbacks.retryLine(
+      new CustomEvent<ChangeLineDetail>("change-line", {
+        detail: {
+          ...pending.change,
+          patch: { ...pending.change.patch, makeAt: pending.stationId },
+        },
+      }),
+    );
+  }
+
+  renderEditDeadEnds(): TemplateResult | typeof nothing {
+    const pending = this.editDeadEnds;
+    if (pending === null || !this.#editDeadEndsCurrent(pending)) return nothing;
+    return renderEditDeadEnds(pending, {
+      current: () => this.#editDeadEndsCurrent(pending),
+      beforeClose: this.#editDeadEndsClose,
+      closed: () => {
+        this.releaseEditDeadEnds();
+        this.editDeadEnds = null;
+      },
+      pickStation: (stationId) => {
+        this.editDeadEnds = { ...pending, stationId };
+        this.#editDeadEndsScope?.changed();
+      },
+      retry: () => this.#retryEditDeadEnd(pending),
+    });
+  }
+
+  resetStations(): void {
+    this.#stationsRead++;
+    this.callbacks.setStations([]);
+    this.#stationsLoaded = false;
+  }
+
+  renderDeadEnds() {
+    return this.#question === null
+      ? nothing
+      : keyed(
+          this.#question,
+          html`<till-dead-ends-dialog
+            .answer=${this.#question.answer}
+            .allowRemove=${this.#question.allowRemove}
+            @dead-ends-continue=${(event: CustomEvent<DeadEndsDecision>) => this.#answerDeadEnds(event.detail)}
+            @dead-ends-cancel=${() => this.#answerDeadEnds(null)}
+          ></till-dead-ends-dialog>`,
+        );
   }
 }

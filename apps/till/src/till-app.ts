@@ -1,3 +1,4 @@
+import { TillLateSend } from "./screens/till-late-send.js";
 import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { BillPaymentResults } from "./state/bill-payment-results.js";
 import { FoundBillOpening, type GivingBack } from "./screens/found-bill-opening.js";
@@ -43,13 +44,7 @@ import {
   tableWriteError,
   zoneLoadError,
 } from "./state/refusal-errors.js";
-import {
-  joinedAgreement,
-  lateSendApprovalAsked,
-  lateSendAsked,
-  withoutOverride,
-  type LateSendAsked,
-} from "./state/late-send.js";
+import { joinedAgreement, lateSendApprovalAsked, lateSendAsked } from "./state/late-send.js";
 import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
 import * as customRates from "./state/custom-item-rates.js";
 import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
@@ -91,7 +86,7 @@ import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import { draftPlacementContext } from "./state/table-draft-placement.js";
 import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
-import type { DraftScope, LeaveReason } from "@waitron/ui";
+import type { DraftScope } from "@waitron/ui";
 import { TillLeaveController } from "./till-leave.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
@@ -180,7 +175,6 @@ import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/orde
 import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
 import type { MenuPick } from "./widgets/menu-browser.js";
 import { EditRefusalBand, heldRefusal } from "./state/held-refusal.js";
-import { askStoredDeadEnds, type StoredDeadEndsAsk } from "./state/stored-dead-ends.js";
 import {
   type DraftSync,
   TABLE_REQUEST_LIMIT_MS,
@@ -261,11 +255,7 @@ import "./screens/till-station-screen.js";
 import "./screens/till-enrol-screen.js";
 import "./screens/till-device-chooser.js";
 import "./screens/till-pass-screen.js";
-import {
-  type ApproverRefusal,
-  type OverrideConfirmDetail,
-  pinRefusalKey,
-} from "./widgets/supervisor-override-dialog.js";
+import { type ApproverRefusal } from "./widgets/supervisor-override-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import { FinishTable, type FinishTableHost } from "./screens/finish-table.js";
 import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js";
@@ -292,7 +282,6 @@ import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.
 import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
-import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
 import type {
   BillPayConfirmDetail,
   TillBillPayDialog,
@@ -310,7 +299,6 @@ import "./widgets/dead-ends-section.js";
 import { foundBillEdit, partPaidTableBill } from "./state/bill-edit.js";
 import { FoundBillReopen } from "./screens/found-bill-reopen.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
-import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import {
   afterCheckAgain,
@@ -323,7 +311,6 @@ import {
   payWindowRows,
   paymentAsk,
   paymentNotRecorded,
-  refusalOf,
   submissionFor,
   unansweredAfter,
 } from "./state/bill-payment.js";
@@ -354,14 +341,9 @@ import {
 } from "./state/reopened-bill.js";
 import "./widgets/basket-refresh-dialog.js";
 import "./widgets/late-send-dialog.js";
-import type { LateSendPurpose } from "./widgets/late-send-dialog.js";
 import {
   askCounterClosedZone,
-  askedPrompt,
-  showMarkedLateSend,
-  renderLateSendPrompts,
   type LateSendPrompt,
-  type LateSendChoice,
   type LateSendApprovalPrompt,
 } from "./widgets/late-send-prompts.js";
 import type { LateChange } from "./state/sent-line-change.js";
@@ -398,7 +380,6 @@ import { TableBillActions, type TableBillActionsHost } from "./screens/table-bil
 import { TableBillConflicts, type TableBillConflictsHost } from "./screens/table-bill-conflicts.js";
 import type {
   BillPayDetail,
-  ChangeLineDetail,
   MealEndDeclinedDetail,
   TableRelocationOpenDetail,
   SplitRefusal,
@@ -436,12 +417,7 @@ import type {
   PartyBill,
   BillRevisions,
 } from "./api/floor-api.js";
-import type {
-  Draft as PartyDraft,
-  LateSend,
-  SplitSources,
-  DeadEndAnswer,
-} from "./api/drafts-api.js";
+import type { Draft as PartyDraft, LateSend, SplitSources } from "./api/drafts-api.js";
 import type {
   BillBalance,
   BillParty,
@@ -513,7 +489,6 @@ import type {
   KitchenScreenKind,
   ResolvedKitchenScreen,
 } from "./api/device-session-api.js";
-import type { ReadOptions } from "./api/till-request.js";
 import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
 import {
@@ -524,7 +499,6 @@ import {
 } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import type {
-  EditDeadEnds,
   ActiveBillEditConflict,
   BillRefunding,
   CancelCrediting,
@@ -861,7 +835,7 @@ export class TillApp extends LitElement {
     this.#partylessUnsubscribe = undefined;
     this.#basketScope?.dispose();
     this.#basketScope = undefined;
-    this.#releaseEditDeadEnds();
+    this.#stationChoices.releaseEditDeadEnds();
     this.#invoiceRecipient.disconnect();
     this.#battery?.stop();
     this.#menuPoll.stop();
@@ -1145,7 +1119,7 @@ export class TillApp extends LitElement {
     shown: () => (this.findingBill ? this.collectionBill : null),
     closeWindow: () => this.#navigation.dismissPay("counter"),
     readFloor: () => this.#onFloorRefresh({ zones: true }),
-    presentLateSend: (prompt) => this.#presentLateSend(prompt),
+    presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     openTable: (detail) => {
       this.#onTabSelect("floor");
       return this.#onOpenTable(new CustomEvent("open-table", { detail }));
@@ -1288,7 +1262,7 @@ export class TillApp extends LitElement {
       },
       resetPartylessDraft: () => app.#resetPartylessDraft(),
       endingRefusals: (tableOrder) => void endingRefusals(tableOrder, app.#dishEdited),
-      clearUnlistedDraftStations: () => app.#clearUnlistedDraftStations(),
+      clearUnlistedDraftStations: () => app.#stationChoices.clearUnlistedDraftStations(),
       draftPlacementContext: (lines) => app.#draftPlacementContext(lines),
       live: () => app.#box.live?.up === true,
       pollWithoutDraft: () =>
@@ -1471,13 +1445,13 @@ export class TillApp extends LitElement {
     openDraft: (session) => this.#tableDraftFlow.open(session),
     showDraft: (opened) => this.#tableDraftFlow.show(opened),
     followBillsRead: (answer, before, opening) => this.#followBillsRead(answer, before, opening),
-    presentLateSend: (prompt) => this.#presentLateSend(prompt),
+    presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     chooseBill: (billId) => this.#chooseBill(billId),
     refreshFloor: () => this.#floorRead.refresh(),
     reloadOrder: () => this.#tableReads.reloadOrder(),
     tableBillDining: (billId) => this.#dining.tableBillDining(billId),
     switchTableDining: (dining) => this.#dining.switchTableDining(dining),
-    loadStations: () => this.#loadStations(),
+    loadStations: () => this.#stationChoices.loadStations(),
     openingTableId: () => this.openingTableId,
     newlySeated: (table) => this.#tableOpener.newlySeated(table),
     releasedBills: () => this.#tableDraftFlow.releasedBills(),
@@ -1673,7 +1647,7 @@ export class TillApp extends LitElement {
     this.#orderVisitNumber = visit;
     this.#tableOpener.stopOpeningMenuRead();
     this.#tableSplit.endSplitRefusalReads();
-    this.#closeLateSend();
+    this.#lateSend.closeLateSend();
     this.lateSendApproval = null;
   }
   #orderVisitNumber = 0;
@@ -1962,12 +1936,6 @@ export class TillApp extends LitElement {
   @state() private splitRowsUnread: SplitRefusal | null = null;
   /** Rows and their press revision. "failed" means there is no answer to keep. */
   @state() private splitRead: SplitSources | "failed" | null = null;
-  @state() private editDeadEnds: EditDeadEnds | null = null;
-  #editDeadEndsScope?: DraftScope<string | undefined>;
-  #editDeadEndsOwner?: ChangeLineDetail;
-  #editDeadEndsClose?: (reason: LeaveReason) => Promise<boolean>;
-  @state() private deadEndsQuestion: { answer: DeadEndAnswer; allowRemove: boolean } | null = null;
-  #resolveDeadEnds?: (decision: DeadEndsDecision | null) => void;
   /** Defaults to prepay, so an unresolved boot never shows the Place/Collect controls. */
   @state() private orderFlow: OrderFlow = "prepay";
   @state() private onboardingIntent?: TillInfo["onboardingIntent"];
@@ -1992,8 +1960,6 @@ export class TillApp extends LitElement {
    * before any load, or when they could not be read. */
   @state() private counterLines: StoredLines | null = null;
   @state() private stations: Station[] = [];
-  #stationsRead = 0;
-  #stationsLoaded = false;
   readonly #stationChoices = new StationChoices(this, this.#store, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
@@ -2007,7 +1973,12 @@ export class TillApp extends LitElement {
     stations: () => this.stations,
     counterOrderInFlight: () => this.#counterOrderInFlight(),
     errorKey: (error) => (this.errorKey = error),
-    loadStations: (strict, ...options) => this.#loadStations(strict, ...options),
+    setStations: (stations) => (this.stations = stations),
+    tableDraft: () => this.#tableDraft(),
+    coordinator: () => this.leave.coordinator,
+    billCompositionCurrent: (asked) => this.#billCompositionCurrent(asked),
+    hasLeftOrder: (id, visit) => this.#hasLeftOrder(id, visit),
+    retryLine: (event) => this.#tableSentLineChange.onChangeLine(event),
     billChoiceEdit: (id) => this.#billChoiceEdit(id),
     billChoiceCurrent: (edit) => this.#billChoiceCurrent(edit),
     resend: (write, signal, live) => this.#box.resend(write, signal, live),
@@ -2800,8 +2771,8 @@ export class TillApp extends LitElement {
     offerConflicts: (error, asked, chooseAgain, live) =>
       this.#tableBillConflicts.offerCounterMoveConflicts(error, asked, chooseAgain, live),
     askStoredDeadEnds: (orderId, asked, toZoneId) =>
-      this.#askStoredDeadEnds(orderId, asked, toZoneId),
-    presentLateSend: (prompt) => this.#presentLateSend(prompt),
+      this.#stationChoices.askStoredDeadEnds(orderId, asked, toZoneId),
+    presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     askDiscounts: (error, moving) => this.#billDiscounts.ask(error, moving),
     onTableRefusal: (error, live) => this.#onTableRefusal(error, live, seatingError),
     sayMoved: (table) => this.#sayDone(fill(t("counter.moved_to_table"), { table })),
@@ -2950,7 +2921,7 @@ export class TillApp extends LitElement {
       void this.#floorRead.load(() => !this.isConnected || session !== this.#operatorSession);
     }
     if (!this.#basketScope) this.#syncBasketDraft();
-    this.#syncEditDeadEnds();
+    this.#stationChoices.syncEditDeadEnds();
     if (changed.has("api")) {
       const api = this.api;
       api.setReceiptCapability?.(() => this.#mayPrintReceipt);
@@ -3494,7 +3465,8 @@ export class TillApp extends LitElement {
     } else if (handheld && needsFloor && this.#deviceNavigation()?.counterZoneIds.length) {
       reads.push(this.#counterListRefresh.refreshOrders());
     }
-    if (showsCounterLists || this.activeTabKey === "counter") reads.push(this.#loadStations());
+    if (showsCounterLists || this.activeTabKey === "counter")
+      reads.push(this.#stationChoices.loadStations());
     if (showsCounterLists || this.#affordances().includes("schedule")) {
       reads.push(
         (async () => {
@@ -3521,41 +3493,6 @@ export class TillApp extends LitElement {
     reads: readonly (readonly [RefreshList, StringKey])[],
   ): Promise<void> {
     return this.#counterListRefresh.refreshListsAfterWrite(session, reads);
-  }
-
-  async #loadStations(throwOnFailure = false, ...options: [] | [ReadOptions]): Promise<void> {
-    const read = ++this.#stationsRead;
-    try {
-      const stations = await this.api.listStations(...options);
-      if (read === this.#stationsRead) {
-        this.stations = stations;
-        this.#stationsLoaded = true;
-        this.#clearUnlistedDraftStations();
-        this.#clearUnlistedCounterStations();
-      }
-    } catch (error) {
-      if (throwOnFailure) throw error;
-    }
-  }
-
-  #clearUnlistedDraftStations(): void {
-    if (!this.#stationsLoaded) return;
-    const draft = this.#tableDraft();
-    if (draft === null) return;
-    const available = new Set(this.stations.map((station) => station.id));
-    draft.lines.forEach((line, index) => {
-      if (line.makeAt !== undefined && !available.has(line.makeAt))
-        draft.setLineMakeAt(index, undefined);
-    });
-  }
-
-  #clearUnlistedCounterStations(): void {
-    if (!this.#stationsLoaded) return;
-    const available = new Set(this.stations.map((station) => station.id));
-    this.#store.lines.forEach((line, index) => {
-      if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
-        this.#store.setLineMakeAt(index, undefined);
-    });
   }
 
   #tableMenuActive(): boolean {
@@ -3748,7 +3685,10 @@ export class TillApp extends LitElement {
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onConfirmPayment(event, false, joinedAgreement(lateSend, confirmed), form, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
-    if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
+    if (
+      this.counterService?.zoneOpen !== false &&
+      this.#lateSend.askLateSendAtCounter(lateSend, retry)
+    )
       return;
     this.submitting = true;
     this.sendingTender = (event as CustomEvent<ConfirmPaymentDetail>).detail.method;
@@ -3831,7 +3771,7 @@ export class TillApp extends LitElement {
       if (
         askCounterClosedZone(
           error,
-          this.#presentLateSend,
+          this.#lateSend.presentLateSend,
           basketLines,
           retry,
           () =>
@@ -3841,9 +3781,9 @@ export class TillApp extends LitElement {
         return;
       const asked = lateSendAsked(error, basketLines);
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
-      if (asked !== undefined) this.#openCounterLateSend(asked, retry);
+      if (asked !== undefined) this.#lateSend.openCounterLateSend(asked, retry);
       else if (approval !== undefined)
-        await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+        await this.#lateSend.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
@@ -3895,32 +3835,6 @@ export class TillApp extends LitElement {
       await this.#onConfirmPayment(event, true, lateSend, form, closedZoneId);
   }
 
-  /** The late-send window over the counter basket's marked lines; answers whether it opened. */
-  #askLateSendAtCounter(
-    lateSend: LateSend | undefined,
-    retry: (lateSend: LateSend) => Promise<void>,
-    purpose: "send" | "save" = "send",
-  ): boolean {
-    return showMarkedLateSend(
-      this.#presentLateSend,
-      this.#store.lines,
-      lateSend,
-      purpose,
-      retry,
-      (listed) => this.#removeDraftLines(this.#store, listed),
-    );
-  }
-
-  #openCounterLateSend(
-    asked: LateSendAsked,
-    retry: (lateSend: LateSend) => Promise<void>,
-    purpose: "send" | "save" = "send",
-  ): void {
-    this.#openLateSend(asked, purpose, retry, (listed) =>
-      this.#removeDraftLines(this.#store, listed),
-    );
-  }
-
   /** Another till took a payment on the basket's order first: the held orders are read again, so
    * its pay card offers to take the rest as a bill payment. A failed read leaves the list. */
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
@@ -3963,7 +3877,10 @@ export class TillApp extends LitElement {
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCollectCard(event, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
-    if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
+    if (
+      this.counterService?.zoneOpen !== false &&
+      this.#lateSend.askLateSendAtCounter(lateSend, retry)
+    )
       return;
     this.submitting = true;
     this.sendingTender = "card";
@@ -4104,7 +4021,7 @@ export class TillApp extends LitElement {
       if (
         askCounterClosedZone(
           error,
-          this.#presentLateSend,
+          this.#lateSend.presentLateSend,
           basketLines,
           retry,
           () =>
@@ -4114,9 +4031,9 @@ export class TillApp extends LitElement {
         return;
       const asked = lateSendAsked(error, basketLines);
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
-      if (asked !== undefined) this.#openCounterLateSend(asked, retry);
+      if (asked !== undefined) this.#lateSend.openCounterLateSend(asked, retry);
       else if (approval !== undefined)
-        await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+        await this.#lateSend.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
@@ -4218,27 +4135,6 @@ export class TillApp extends LitElement {
   #customItemApproval(): { customItemApproval?: CustomItemApproval } {
     const override = this.#store.customItemApproval;
     return override === undefined ? {} : { customItemApproval: { override } };
-  }
-
-  /** There is one question window: a question still waiting when another opens gets `null`, the
-   * answer Cancel gives, or its caller would wait for good. */
-  #openDeadEnds(answer: DeadEndAnswer, allowRemove: boolean): Promise<DeadEndsDecision | null> {
-    this.#resolveDeadEnds?.(null);
-    return new Promise((resolve) => {
-      this.#resolveDeadEnds = resolve;
-      this.deadEndsQuestion = { answer, allowRemove };
-    });
-  }
-
-  #answerDeadEnds(decision: DeadEndsDecision | null): void {
-    this.deadEndsQuestion = null;
-    const resolve = this.#resolveDeadEnds;
-    this.#resolveDeadEnds = undefined;
-    resolve?.(decision);
-  }
-
-  #askStoredDeadEnds(workingOrderId: string, asked: StoredDeadEndsAsk, toZoneId?: string) {
-    return askStoredDeadEnds(this.#openDeadEnds.bind(this), workingOrderId, asked, toZoneId);
   }
 
   /** A payment on `id` went out and staff may still need to see what became of it. */
@@ -4437,19 +4333,19 @@ export class TillApp extends LitElement {
     setSavedCounterFlow: (mode) => this.#setSavedCounterFlow(mode),
     refuseOverLimit: (saving) => this.#refuseOverLimit(saving),
     canAddCounterRound: () => this.#canAddCounterRound(),
-    askLateSendAtCounter: (...args) => this.#askLateSendAtCounter(...args),
+    askLateSendAtCounter: (...args) => this.#lateSend.askLateSendAtCounter(...args),
     counterZone: () => this.counterServiceZoneId,
-    openDeadEnds: this.#openDeadEnds.bind(this),
+    openDeadEnds: this.#stationChoices.openDeadEnds.bind(this.#stationChoices),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
     saveUnsavedReceiptLanguage: (id) => this.#receiptLanguage.saveUnsavedChoice(id),
     loadPlacedCounterOrder: (...args) => this.#loading.loadPlacedCounterOrder(...args),
     hasLeftCounterOrder: (...args) => this.#hasLeftCounterOrder(...args),
     askChangedDish: (...args) => this.#askChangedDish(...args),
-    presentLateSend: (prompt) => this.#presentLateSend(prompt),
-    openLateSend: (...args) => this.#openLateSend(...args),
-    openCounterLateSend: (...args) => this.#openCounterLateSend(...args),
-    askLateSendApproval: (...args) => this.#askLateSendApproval(...args),
+    presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
+    openLateSend: (...args) => this.#lateSend.openLateSend(...args),
+    openCounterLateSend: (...args) => this.#lateSend.openCounterLateSend(...args),
+    askLateSendApproval: (...args) => this.#lateSend.askLateSendApproval(...args),
     customItemPinAgain: (retry) => this.#customItemPinAgain(retry),
     reloadCounterOrder: (...args) => this.#loading.reloadCounterOrder(...args),
     refreshListsAfterWrite: (...args) => this.#refreshListsAfterWrite(...args),
@@ -4493,7 +4389,7 @@ export class TillApp extends LitElement {
     paymentsPaused: () => this.#paymentsPaused(),
     paymentSent: (id) => this.#paymentSent(id),
     onCounterBillPay: (event) => this.#onCounterBillPay(event),
-    clearUnlistedCounterStations: () => this.#clearUnlistedCounterStations(),
+    clearUnlistedCounterStations: () => this.#stationChoices.clearUnlistedCounterStations(),
     replaceBasket: (proceed) => this.#replaceBasket(proceed),
     refreshHeld: () => this.#refreshAfterWrite("held", "refresh.held"),
   });
@@ -5742,7 +5638,7 @@ export class TillApp extends LitElement {
     if (stayAtCounter) this.renderRoot.querySelector("till-counter-screen")?.returnToOverview();
     const home = stayAtCounter ? "counter" : deviceHome;
     this.#navigation.setActiveTab(home, true);
-    if (home === "counter") void this.#loadStations();
+    if (home === "counter") void this.#stationChoices.loadStations();
     this.#navigation.popDrill();
     if (home === "floor") void this.#floorRead.refresh();
   }
@@ -5789,7 +5685,7 @@ export class TillApp extends LitElement {
     if (fromHistory && !wasShowingOrder && this.#navigation.read("till-tab") === key)
       this.activeTabKey = tab;
     else this.#navigation.setActiveTab(key, replace, fromHistory);
-    if (key === "counter") void this.#loadStations();
+    if (key === "counter") void this.#stationChoices.loadStations();
     if (fromHistory) this.#navigation.restoreDestination();
     else if (this.drill !== undefined) this.#navigation.popDrill(true);
     const leftOrder = wasShowingOrder && !this.#tableMenuActive();
@@ -6246,23 +6142,20 @@ export class TillApp extends LitElement {
     this.errorKey = words(error);
   }
 
-  #closeLateSend(open = this.lateSendWindow, action: LateSendChoice = "cancel"): void {
-    if (open === null || open !== this.lateSendWindow) return;
-    this.lateSendWindow = null;
-    void open[action]?.();
-  }
-
-  readonly #presentLateSend = (prompt: LateSendPrompt): void => {
-    this.#closeLateSend();
-    this.lateSendWindow = prompt;
-  };
+  readonly #lateSend = new TillLateSend(this.#openingHost, this.#store, {
+    window: () => this.lateSendWindow,
+    setWindow: (value) => (this.lateSendWindow = value),
+    approval: () => this.lateSendApproval,
+    setApproval: (value) => (this.lateSendApproval = value),
+    removeDraftLines: (store, listed) => this.#removeDraftLines(store, listed),
+  });
 
   readonly #transfers = new TillDepartmentTransferFlow({
     host: this,
     store: this.#store,
     floorRead: this.#floorRead,
     counterListRefresh: this.#counterListRefresh,
-    presentLateSend: this.#presentLateSend,
+    presentLateSend: this.#lateSend.presentLateSend,
     live: () => this.#box.live,
     operatorName: () => this.operatorName,
     mayWatch: () =>
@@ -6299,68 +6192,6 @@ export class TillApp extends LitElement {
   });
   private get transferSnapshot() {
     return this.#transfers.snapshot;
-  }
-
-  /** A Pay path awaits this before its `finally`, so `submitting` stays set while the managers are
-   * read: a second Pay tap meanwhile cannot open the late-send window under the PIN dialog. */
-  async #askLateSendApproval(
-    lateSend: LateSend,
-    pinError: ApproverRefusal | undefined,
-    retry: (lateSend: LateSend) => Promise<void>,
-    current: () => boolean = () => true,
-  ): Promise<void> {
-    if (!current()) return;
-    const open = this.lateSendApproval;
-    if (pinError !== undefined) {
-      if (open !== null && !open.dismissed)
-        this.lateSendApproval = { ...open, busy: false, error: pinError };
-      else {
-        this.lateSendApproval = null;
-        this.errorKey = pinRefusalKey(pinError.code) ?? { code: pinError.code };
-      }
-      return;
-    }
-    const session = this.#operatorSession;
-    const api = this.api;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const authorizers = await api.serviceDayAuthorizers({ signal: limit.signal });
-      if (session !== this.#operatorSession || api !== this.api || !current()) return;
-      this.lateSendApproval = {
-        authorizers,
-        error: null,
-        lateSend: withoutOverride(lateSend),
-        busy: false,
-        dismissed: false,
-        retry,
-      };
-    } catch (error) {
-      if (session !== this.#operatorSession || api !== this.api || !current()) return;
-      this.lateSendApproval = null;
-      this.errorKey = { code: refusalOf(error, false).code };
-    } finally {
-      limit.done();
-    }
-  }
-
-  async #onLateSendApproved(
-    open: NonNullable<TillApp["lateSendApproval"]>,
-    override: OverrideConfirmDetail,
-  ): Promise<void> {
-    if (this.lateSendApproval !== open || open.busy) return;
-    const sending = { ...open, busy: true, error: null };
-    this.lateSendApproval = sending;
-    await open.retry({ ...open.lateSend, override });
-    if (this.lateSendApproval === sending) this.lateSendApproval = null;
-  }
-
-  #openLateSend(
-    asked: LateSendAsked,
-    purpose: LateSendPurpose,
-    retry: (lateSend: LateSend) => Promise<void>,
-    remove: (listed: readonly OrderLine[]) => void,
-  ): void {
-    this.#presentLateSend(askedPrompt(asked, purpose, retry, remove));
   }
 
   /** As a line's own Remove does: a draft that can no longer be edited keeps them (`removeLine`). */
@@ -6547,95 +6378,6 @@ export class TillApp extends LitElement {
     } finally {
       this.groupCommandBusy = false;
     }
-  }
-
-  #releaseEditDeadEnds(): void {
-    this.#editDeadEndsScope?.dispose();
-    this.#editDeadEndsScope = undefined;
-    this.#editDeadEndsOwner = undefined;
-    this.#editDeadEndsClose = undefined;
-  }
-
-  #syncEditDeadEnds(): void {
-    const pending = this.editDeadEnds;
-    if (pending === null || !this.#editDeadEndsCurrent(pending)) {
-      this.#releaseEditDeadEnds();
-      return;
-    }
-    if (!this.isConnected || this.#editDeadEndsOwner === pending.change) return;
-    this.#releaseEditDeadEnds();
-    this.#editDeadEndsOwner = pending.change;
-    this.#editDeadEndsClose = (reason) => this.#beforeEditDeadEndsClose(pending, reason);
-    this.#editDeadEndsScope = this.leave.coordinator.register<string | undefined>({
-      id: pending.change,
-      parent: this,
-      current: () => this.editDeadEnds?.stationId,
-      snapshot: (value) => value,
-      equal: (left, right) => left === right,
-      restore: (stationId) => {
-        const current = this.editDeadEnds;
-        if (current?.change === pending.change) this.editDeadEnds = { ...current, stationId };
-      },
-    });
-    // A line-edit question starts without a chosen station.
-    this.#editDeadEndsScope.commit(undefined);
-  }
-
-  #editDeadEndsCurrent(pending: NonNullable<TillApp["editDeadEnds"]>): boolean {
-    return (
-      this.isConnected &&
-      this.editDeadEnds?.change === pending.change &&
-      this.#billCompositionCurrent(pending.composition) &&
-      this.activeTabId === pending.orderId &&
-      !this.#hasLeftOrder(pending.orderId, pending.visit)
-    );
-  }
-
-  async #beforeEditDeadEndsClose(
-    pending: NonNullable<TillApp["editDeadEnds"]>,
-    reason: LeaveReason,
-  ): Promise<boolean> {
-    if (!this.#editDeadEndsCurrent(pending)) return false;
-    return (
-      (await this.leave.coordinator.request({
-        scopes: [pending.change],
-        reason,
-        proceed: () => undefined,
-      })) === "proceeded" && this.#editDeadEndsCurrent(pending)
-    );
-  }
-
-  #retryEditDeadEnd(pending: NonNullable<TillApp["editDeadEnds"]>): void {
-    if (!this.#editDeadEndsCurrent(pending) || pending.stationId === undefined) return;
-    this.#editDeadEndsScope?.commit(pending.stationId);
-    this.#releaseEditDeadEnds();
-    this.editDeadEnds = null;
-    void this.#tableSentLineChange.onChangeLine(
-      new CustomEvent<ChangeLineDetail>("change-line", {
-        detail: {
-          ...pending.change,
-          patch: { ...pending.change.patch, makeAt: pending.stationId },
-        },
-      }),
-    );
-  }
-
-  #renderEditDeadEnds(): TemplateResult | typeof nothing {
-    const pending = this.editDeadEnds;
-    if (pending === null || !this.#editDeadEndsCurrent(pending)) return nothing;
-    return renderEditDeadEnds(pending, {
-      current: () => this.#editDeadEndsCurrent(pending),
-      beforeClose: this.#editDeadEndsClose,
-      closed: () => {
-        this.#releaseEditDeadEnds();
-        this.editDeadEnds = null;
-      },
-      pickStation: (stationId) => {
-        this.editDeadEnds = { ...pending, stationId };
-        this.#editDeadEndsScope?.changed();
-      },
-      retry: () => this.#retryEditDeadEnd(pending),
-    });
   }
 
   #renderMergeInvoiceQuestion(): TemplateResult | typeof nothing {
@@ -7017,7 +6759,7 @@ export class TillApp extends LitElement {
         return app.tables;
       },
       askDifferentPeople: (...args) => app.#differentPeople.ask(...args),
-      askStoredDeadEnds: (...args) => app.#askStoredDeadEnds(...args),
+      askStoredDeadEnds: (...args) => app.#stationChoices.askStoredDeadEnds(...args),
       billChoiceEdit: (...args) => app.#billChoiceEdit(...args),
       billChoiceMatches: (...args) => app.#billChoiceMatches(...args),
       billPayingNow: (id) => app.#billPayingNow(id),
@@ -7031,7 +6773,7 @@ export class TillApp extends LitElement {
       payPanelInset: (billId) => app.#payOrderPanePlacement({ billId }).start,
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
       ownBillsChange: (...args) => app.#tableReads.ownBillsChange(...args),
-      presentLateSend: (prompt) => app.#presentLateSend(prompt),
+      presentLateSend: (prompt) => app.#lateSend.presentLateSend(prompt),
       recoverSettlingEdit: (...args) => app.#recoverSettlingEdit(...args),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       refreshFloor: (...args) => app.#floorRead.refresh(...args),
@@ -7260,7 +7002,7 @@ export class TillApp extends LitElement {
         app.changeRefusal = value;
       },
       setEditDeadEnds: (value) => {
-        app.editDeadEnds = value;
+        app.#stationChoices.editDeadEnds = value;
       },
       setTabRevision: (value) => {
         app.tabRevision = value;
@@ -7269,11 +7011,11 @@ export class TillApp extends LitElement {
       applyTables: (read, tables) => app.#floorRead.applyTables(read, tables),
       showGroups: (read, groups, orders) => app.#tableReads.showGroups(read, groups, orders),
       refuseWithGroupsUnread: () => app.#refuseWithGroupsUnread(),
-      presentLateSend: (prompt) => app.#presentLateSend(prompt),
+      presentLateSend: (prompt) => app.#lateSend.presentLateSend(prompt),
       askLateSendApproval: (lateSend, pinError, retry, current) =>
-        app.#askLateSendApproval(lateSend, pinError, retry, current),
+        app.#lateSend.askLateSendApproval(lateSend, pinError, retry, current),
       openLateSend: (asked, purpose, retry, remove) =>
-        app.#openLateSend(asked, purpose, retry, remove),
+        app.#lateSend.openLateSend(asked, purpose, retry, remove),
       removeDraftLines: (store, listed) => app.#removeDraftLines(store, listed),
       hasLeftOrder: (orderId, visit) => app.#hasLeftOrder(orderId, visit),
       reloadTables: () => app.#reloadTables(),
@@ -7856,8 +7598,8 @@ export class TillApp extends LitElement {
     this.#syncBasketDraft();
     this.#navigation.retireFoundDocument(signingOut);
     navigationGuardFor(window)?.reset();
-    this.#releaseEditDeadEnds();
-    this.editDeadEnds = null;
+    this.#stationChoices.releaseEditDeadEnds();
+    this.#stationChoices.editDeadEnds = null;
     this.#stationChoices.dismiss();
     this.#endReloadLock();
     this.staffNotices = [];
@@ -7878,7 +7620,7 @@ export class TillApp extends LitElement {
     this.#menuOffers.clearMarkedRounds();
     // The basket stays as it was, as a cancel leaves it; the next sign-in's offers load checks it.
     this.basketRefresh = undefined;
-    this.#closeLateSend();
+    this.#lateSend.closeLateSend();
     this.lateSendApproval = null;
     this.#documentDelivery.cancelReprint();
     this.#receiptLanguage.cancel();
@@ -8031,7 +7773,10 @@ export class TillApp extends LitElement {
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCounterBillPay(event, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
-    if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
+    if (
+      this.counterService?.zoneOpen !== false &&
+      this.#lateSend.askLateSendAtCounter(lateSend, retry)
+    )
       return;
     this.#counterSends++;
     const id = this.#store.id;
@@ -8102,7 +7847,7 @@ export class TillApp extends LitElement {
         if (
           askCounterClosedZone(
             error,
-            this.#presentLateSend,
+            this.#lateSend.presentLateSend,
             basketLines,
             retry,
             () =>
@@ -8111,10 +7856,14 @@ export class TillApp extends LitElement {
         )
           return;
         const asked = lateSendAsked(error, basketLines);
-        if (asked !== undefined) return this.#openCounterLateSend(asked, retry);
+        if (asked !== undefined) return this.#lateSend.openCounterLateSend(asked, retry);
         const approval = lateSendApprovalAsked(error, lateSend);
         if (approval !== undefined)
-          return await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+          return await this.#lateSend.askLateSendApproval(
+            approval.lateSend,
+            approval.pinError,
+            retry,
+          );
         if (isCustomItemRefusal(error)) return void this.#customItemPinAgain(() => retry(lateSend));
         this.errorKey = counterError(error, "sale.error");
       }
@@ -8685,7 +8434,7 @@ export class TillApp extends LitElement {
     else if (fromFloor) this.#navigation.popDrill(true);
     else {
       this.#navigation.setActiveTab(this.#homeScreen());
-      void this.#loadStations();
+      void this.#stationChoices.loadStations();
       this.#navigation.popDrill();
       if (fromFindBill && this.stage === "collect" && !fromButton)
         this.#navigation.openCounterCollect(this.#store.id);
@@ -8760,9 +8509,7 @@ export class TillApp extends LitElement {
     this.#navigation.writeUrl({ "till-zone": null }, true);
     this.#floorRead.signedOut();
     this.errorKey = undefined;
-    this.#stationsRead++;
-    this.stations = [];
-    this.#stationsLoaded = false;
+    this.#stationChoices.resetStations();
     this.#counterListRefresh.abandonListRefreshes();
     this.pinHandover = pinHandover;
     this.#setScreen("lock");
@@ -10090,24 +9837,11 @@ export class TillApp extends LitElement {
         ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
-        ${this.#stationChoices.renderMakeAt()} ${this.#renderEditDeadEnds()}
+        ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}
         ${this.#differentPeople.render(this.#phone.matches)} ${this.#rates.render()}
         ${this.#renderMergeInvoiceQuestion()} ${this.#invoiceRecipient.render()}
         ${this.#fullInvoice.render()} ${this.#customerChange.render()} ${this.#payItems.render()}
-        ${this.#payOwn.render()}
-        ${
-          this.deadEndsQuestion === null
-            ? nothing
-            : keyed(
-                this.deadEndsQuestion,
-                html`<till-dead-ends-dialog
-                  .answer=${this.deadEndsQuestion.answer}
-                  .allowRemove=${this.deadEndsQuestion.allowRemove}
-                  @dead-ends-continue=${(event: CustomEvent<DeadEndsDecision>) => this.#answerDeadEnds(event.detail)}
-                  @dead-ends-cancel=${() => this.#answerDeadEnds(null)}
-                ></till-dead-ends-dialog>`,
-              )
-        }
+        ${this.#payOwn.render()} ${this.#stationChoices.renderDeadEnds()}
         ${
           delivery.reprintAsking === null
             ? nothing
@@ -10131,15 +9865,7 @@ export class TillApp extends LitElement {
                 @wt-basket-refresh-cancelled=${() => (this.basketRefresh = undefined)}
               ></till-basket-refresh-dialog>`
         }
-        ${renderLateSendPrompts(lateSendWindow, lateSendApproval, {
-          close: (open, action) => this.#closeLateSend(open, action),
-          approve: (open, detail) => void this.#onLateSendApproved(open, detail),
-          cancelApproval: (open) => {
-            if (this.lateSendApproval !== open) return;
-            if (open.busy) open.dismissed = true;
-            else this.lateSendApproval = null;
-          },
-        })}
+        ${this.#lateSend.render(lateSendWindow, lateSendApproval)}
         ${
           this.#inShell() && this.basketStale && this.basketRefresh === undefined
             ? menuChangedNotice(() => void this.#menuOffers.refreshBasket())
