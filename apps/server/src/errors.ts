@@ -1467,6 +1467,13 @@ declare module "@waitron/shared" {
     "setup.request_invalid": { field: string };
     /** The configuration export found this box's own stored data or a module's table declarations
      * unusable; `field` names which part, for the log. */
+    "configuration_export.menu_changed": {
+      menuId: string;
+      menu: string;
+      dish?: string;
+      draft?: string;
+      live?: string;
+    };
     "configuration_export.source_invalid": { field: string };
     "setup.mode_not_allowed": { environment: "production" } | { installationOrigin: "usb" };
     /**

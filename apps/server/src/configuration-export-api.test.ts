@@ -6,7 +6,14 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
 import { randomUUID } from "node:crypto";
-import { createMenu, previewMenu, publishMenu } from "@waitron/menu";
+import {
+  createProduct,
+  updateProduct,
+  addProductToMenu,
+  createMenu,
+  previewMenu,
+  publishMenu,
+} from "@waitron/menu";
 import { persons } from "@waitron/identity";
 import { menus, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -445,23 +452,30 @@ describe("configuration export API", () => {
     const venueId = randomUUID(),
       installationId = randomUUID();
     const cloudOrigin = "https://cloud.example.test";
-    const menuId = await withTransaction(suite.db, async (tx) => {
+    const { menuId, soupId } = await withTransaction(suite.db, async (tx) => {
       const { id } = await createMenu(tx, { name: "Lunch" });
+      const soup = await createProduct(tx, {
+        name: "Soup",
+        categoryId: null,
+        unitId: null,
+        unitPrice: "5.00",
+      });
+      await addProductToMenu(tx, { menuId: id, productId: soup.id });
       const [person] = await tx.select().from(persons);
       await publishMenu(tx, id, (await previewMenu(tx, id)).hash, person!.id);
       await tx
         .update(menus)
         .set({ onlineEnabled: true, onlineAddress: "lunch" })
         .where(sql`${menus.id} = ${id}`);
-      return id;
+      return { menuId: id, soupId: soup.id };
     });
-    async function download(
+    async function request(
       prepare: boolean,
       state: "active" | "revoked",
       origin = cloudOrigin,
       mode?: "demo" | "production" | "offline",
     ) {
-      const response = await app({
+      return app({
         prepare,
         cloudOrigin: origin,
         readCloudStatus: async () => ({
@@ -489,6 +503,9 @@ describe("configuration export API", () => {
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({ passphrase: "a strong passphrase" }),
       });
+    }
+    async function download(...args: Parameters<typeof request>) {
+      const response = await request(...args);
       expect(response.status).toBe(200);
       return decodeConfigurationBundle(
         new Uint8Array(await response.arrayBuffer()),
@@ -531,6 +548,18 @@ describe("configuration export API", () => {
     expect((await download(true, "active", "http://localhost:4000")).preparation).toBeUndefined();
     expect((await download(true, "active", cloudOrigin, "demo")).preparation).toBeUndefined();
     expect((await download(true, "active", cloudOrigin, "production")).preparation).toBeUndefined();
+    await withTransaction(suite.db, (tx) => updateProduct(tx, soupId, { unitPrice: "7.25" }));
+    const refused = await request(true, "active");
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      error: {
+        code: "configuration_export.menu_changed",
+        params: { menuId, menu: "Lunch", dish: "Soup", draft: "7.25", live: "5.00" },
+      },
+    });
+    expect((await request(false, "active")).status).toBe(200);
+    await withTransaction(suite.db, (tx) => updateProduct(tx, soupId, { unitPrice: "5.00" }));
+    expect((await request(true, "active")).status).toBe(200);
     bundle.preparation!.menus[0]!.address = "../invalid";
     const invalid = encodeConfigurationBundle(bundle, "a strong passphrase");
     expect(() => decodeConfigurationBundle(invalid, "a strong passphrase")).toThrowError(

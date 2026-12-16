@@ -1,3 +1,4 @@
+import { buildMenuDocument } from "@waitron/menu";
 import {
   assertUsableAdminRemains,
   listAdminHolders,
@@ -798,12 +799,12 @@ async function savePreparation(
   nodeId: string,
   ids: ReadonlyMap<string, string>,
 ) {
-  const imported: PreparationSource["menus"] = [];
+  const imported = [];
   for (const menu of source.menus) {
     const id = ids.get(menu.id);
     if (!id) throw new AppError("setup.configuration_unreadable", {});
     await tx.update(menus).set({ onlineAddress: menu.address }).where(eq(menus.id, id));
-    imported.push({ ...menu, id });
+    imported.push({ ...menu, id, hash: (await buildMenuDocument(tx, id)).workingHash });
   }
   await saveVenueFields(tx, { preparation: { ...source, nodeId, menus: imported } }, null);
 }

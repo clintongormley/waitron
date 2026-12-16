@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { liveVersions } from "@waitron/menu";
+import { menuStatus, previewMenu } from "@waitron/menu";
 import { eq } from "drizzle-orm";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
@@ -23,6 +23,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "person.suspended": 403,
   "authorization.not_permitted": 403,
   "management.request_invalid": 400,
+  "configuration_export.menu_changed": 409,
   "configuration_export.source_invalid": 500,
 };
 const run = createErrorBoundary(STATUS, "configuration_export.failed");
@@ -94,11 +95,37 @@ export function mountConfigurationExportApi(
         ) {
           const { venueId, installationId } = cloud.registration;
           const { archive } = (await readSettings(tx, BACKUP_SETTINGS)).doc;
-          const live = await liveVersions(tx, undefined, "metadata");
+
           const rows = await tx
-            .select({ id: menus.id, address: menus.onlineAddress, online: menus.onlineEnabled })
+            .select({
+              id: menus.id,
+              name: menus.name,
+              address: menus.onlineAddress,
+              online: menus.onlineEnabled,
+            })
             .from(menus)
             .where(eq(menus.active, true));
+          const statuses = await menuStatus(
+            tx,
+            rows.map((row) => row.id),
+          );
+          const published = (id: string) => statuses.get(id)?.state === "current";
+          for (const { id, name } of rows) {
+            if (statuses.get(id)?.state !== "changed") continue;
+            const preview = await previewMenu(tx, id);
+            const price = preview.changes
+              .filter((change) => change.kind === "price_changed")
+              .find((change) => change.from !== change.to);
+            throw new AppError("configuration_export.menu_changed", {
+              menuId: id,
+              menu: name,
+              ...(price && {
+                dish: price.variant ? [price.name, price.variant.name].join(" · ") : price.name,
+                draft: price.to,
+                live: price.from,
+              }),
+            });
+          }
           result.preparation = {
             origin: deps.cloudOrigin!,
             venueId,
@@ -106,8 +133,13 @@ export function mountConfigurationExportApi(
             remoteAccess: cloud.remoteAccessEnabled === true,
             cloudBackups: archive?.enabled === true && archive.cloud === true,
             menus: rows
-              .filter((row) => row.address !== null || live.has(row.id))
-              .map((row) => ({ ...row, published: live.has(row.id) })),
+              .filter((row) => row.address !== null || published(row.id))
+              .map(({ id, address, online }) => ({
+                id,
+                address,
+                online,
+                published: published(id),
+              })),
           };
         }
         return result;

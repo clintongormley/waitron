@@ -23,6 +23,11 @@ export interface PreparationSource {
   menus: { id: string; address: string | null; online: boolean; published: boolean }[];
 }
 
+type ImportedPreparation = Omit<PreparationSource, "menus"> & {
+  nodeId: string;
+  menus: (PreparationSource["menus"][number] & { hash: string })[];
+};
+
 function uuid(value: unknown): value is string {
   return typeof value === "string" && isUuid(value);
 }
@@ -47,9 +52,11 @@ export function isPreparationSource(value: unknown, saved = false): value is Pre
   const ids = new Set<string>(),
     addresses = new Set<string>();
   for (const menu of source.menus as unknown[]) {
-    if (!menu || typeof menu !== "object" || Object.keys(menu).length !== 4) return false;
-    const { id, address, online, published } = menu as Record<string, unknown>;
+    if (!menu || typeof menu !== "object" || Object.keys(menu).length !== (saved ? 5 : 4))
+      return false;
+    const { id, address, online, published, hash } = menu as Record<string, unknown>;
     if (
+      (saved && (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash))) ||
       !uuid(id) ||
       ids.has(id) ||
       typeof online !== "boolean" ||
@@ -68,7 +75,7 @@ export function isPreparationSource(value: unknown, saved = false): value is Pre
 }
 
 export interface VenueSettings {
-  preparation?: PreparationSource & { nodeId: string };
+  preparation?: ImportedPreparation;
   privacyNoticeUrl: string | null;
   privacyEmail: string | null;
   cloudVenueId: string | null;
@@ -229,7 +236,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
         privacyNoticeUrl: value.privacyNoticeUrl as string | null,
         privacyEmail: value.privacyEmail as string | null,
         cloudVenueId: (value.cloudVenueId as string | null | undefined) ?? null,
-        ...(preparation && { preparation: preparation as PreparationSource & { nodeId: string } }),
+        ...(preparation && { preparation: preparation as ImportedPreparation }),
         streamId: (value.streamId as string | null | undefined) ?? null,
         name: value.name.trim(),
         fiscalTerritory: value.fiscalTerritory,

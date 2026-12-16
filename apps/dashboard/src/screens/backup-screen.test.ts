@@ -7,6 +7,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { alertMessage } from "../i18n/alerts.js";
+import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -1849,6 +1850,28 @@ describe("backup-screen failures and edit-mode prefill", () => {
     const fieldErrors = configurationErrors(el);
     expect(fieldErrors).toHaveLength(2);
     expect(fieldErrors[0]).toBe(t("backup.configuration.passphrase_error"));
+  });
+
+  it("shows both soup prices and opens the changed menu for review only with menu access", async () => {
+    const api = stubApi({
+      exportConfiguration: vi.fn().mockRejectedValue({
+        code: "configuration_export.menu_changed",
+        params: { menuId: "lunch", menu: "Lunch", dish: "Soup", draft: "7.25", live: "5.00" },
+      }),
+    });
+    const el = await mountLoaded(api);
+    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
+    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
+    q(el, "[data-test=configuration-export]")!.click();
+    await vi.waitFor(async () => expect(await configurationBottom(el)).toContain("Soup"));
+    for (const price of ["7.25", "5.00"])
+      expect(await configurationBottom(el)).toContain(formatMoney(price, currentLocale()));
+    const actions = q(el, "[data-test=configuration-actions]")!;
+    expect(actions.querySelector("[data-test=backup-admin-sign-in]")).not.toBeNull();
+    expect(actions.querySelector("a")).toBeNull();
+    el.canManageMenus = true;
+    await el.updateComplete;
+    expect(actions.querySelector("a")?.getAttribute("href")).toBe("/menus/menu/lunch/view/preview");
   });
 
   it("explains a failed configuration export without blaming the fields, and keeps the passphrase", async () => {

@@ -20,6 +20,8 @@ If the backup needs an older key, use the pack with the key shown in the message
 
 To reuse your setup for a new venue, enter and confirm an export passphrase of at least 12 characters, then choose **Download configuration export**. Keep the downloaded file and its passphrase somewhere safe. To recover this venue from a backup instead, follow [Recover from backup](backup-recovery.md#source).
 
+If you use Prepare with an active Cloud connection, you can export only when each published menu matches its draft. Open **Review and publish** to check the changes. You can publish them or edit the draft to match the live menu.
+
 ## Scheduled backups {#archives}
 
 If you choose **A folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.

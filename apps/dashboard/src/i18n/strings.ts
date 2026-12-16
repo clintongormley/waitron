@@ -2894,6 +2894,9 @@ export const en = {
   "backup.configuration.download": "Download configuration export",
   "backup.configuration.passphrase_error": "Use at least 12 characters.",
   "backup.configuration.match_error": "The passphrases must match.",
+  "backup.configuration.menu_changed": "{menu} has unpublished changes.",
+  "backup.configuration.price_changed":
+    "{menu} has an unpublished price for {dish}. The draft shows {draft} and the live menu shows {live}.",
   "backup.configuration.request_error": "The configuration export could not be created.",
   "backup.status.state": "Backups",
   "backup.run_now": "Back up now",
@@ -8320,6 +8323,9 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.download": "Descargar configuración",
   "backup.configuration.passphrase_error": "Usa al menos 12 caracteres.",
   "backup.configuration.match_error": "Las contraseñas deben coincidir.",
+  "backup.configuration.menu_changed": "Hay cambios sin publicar en {menu}.",
+  "backup.configuration.price_changed":
+    "Hay un precio sin publicar en {menu}. {dish} cuesta {draft} en el borrador y {live} en la carta publicada.",
   "backup.configuration.request_error": "No se pudo crear la exportación de configuración.",
   "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",

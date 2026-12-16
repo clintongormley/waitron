@@ -420,7 +420,13 @@ it.each([
               ? {
                   ...source,
                   nodeId: reopened.prepare("select id from nodes").get()!.id,
-                  menus: [{ ...source.menus[0], id: menu.id }],
+                  menus: [
+                    {
+                      ...source.menus[0],
+                      id: menu.id,
+                      hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+                    },
+                  ],
                 }
               : undefined,
           );
