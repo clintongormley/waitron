@@ -1,6 +1,7 @@
 import { type CSSResult, type TemplateResult, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { countryNameFor } from "@waitron/country-packs";
+import { formatZoneName } from "@waitron/shared";
 import type { WtDisclosure } from "@waitron/ui/src/components/wt-disclosure.js";
 import type { RecoveryBackupPreview } from "../api/client.js";
 import { localTime, setLocale, t } from "../i18n/t.js";
@@ -159,7 +160,7 @@ it("More about this backup holds the key name, country, zone and box", async () 
     "The restored venue uses this master key. Keep it with its recovery pack.",
   ]);
   expect(text(row(disclosure, "Country"))).toBe("Spain");
-  expect(text(row(disclosure, "Time zone"))).toBe("Europe/Madrid");
+  expect(text(row(disclosure, "Time zone"))).toBe("Central European Time");
   expect(text(row(disclosure, t("restore.preview_node")))).toBe("B00A 1FA4");
   expect(disclosure.lastElementChild).toBe(evidence);
   expect([...disclosure.querySelectorAll("dt")].map(text)).toEqual([
@@ -185,6 +186,13 @@ it.each([null, ""])(
     expect(text(disclosure)).not.toContain(t("restore.facts.key_note"));
   },
 );
+
+it("shows a dash when the backup's time zone is unreadable", () => {
+  const backup = preview({
+    fiscalSelection: { ...preview().fiscalSelection!, timeZone: "Unknown/Place" },
+  });
+  expect(text(row(mount(restoreMore(backup, null)), "Time zone"))).toBe("—");
+});
 
 it("leaves out country and time zone when the backup names no fiscal selection", () => {
   const root = mount(restoreMore(preview({ fiscalSelection: undefined }), null));
@@ -219,7 +227,9 @@ it("Spanish", () => {
   const country = text(row(disclosure, spanish("restore.facts.country")));
   expect(country).toBe(countryNameFor("ES", "es-ES"));
   expect(country).not.toBe(countryNameFor("ES", "en-GB"));
-  expect(text(row(disclosure, spanish("restore.facts.time_zone")))).toBe("Europe/Madrid");
+  expect(text(row(disclosure, spanish("restore.facts.time_zone")))).toBe(
+    formatZoneName(Date.now(), "es-ES", "Europe/Madrid", "longGeneric"),
+  );
   expect(text(row(disclosure, t("restore.preview_node")))).toBe("B00A 1FA4");
   expect(text(row(disclosure, spanish("restore.preview_node_key")))).toContain(
     spanish("restore.facts.key_note"),

@@ -1,6 +1,6 @@
 import { type CSSResultGroup, type TemplateResult, css, html, nothing } from "lit";
 import { countryNameFor } from "@waitron/country-packs";
-import { shortNodeId } from "@waitron/shared";
+import { classifySavedTimeZone, formatZoneName, shortNodeId } from "@waitron/shared";
 import { detailListStyles, detailRow } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import type { RecoveryBackupPreview } from "../api/client.js";
@@ -42,6 +42,7 @@ export function restoreMore(
   evidence: HTMLElement | null,
 ): TemplateResult {
   const selection = preview.fiscalSelection;
+  const zone = classifySavedTimeZone(selection?.timeZone);
   return html`<wt-disclosure heading=${t("restore.facts.more")}>
     <dl class="details">
       ${
@@ -61,7 +62,7 @@ export function restoreMore(
               t("restore.facts.country"),
               countryNameFor(selection.country, currentLocale()),
             )}
-            ${detailRow(t("restore.facts.time_zone"), selection.timeZone)}`
+            ${detailRow(t("restore.facts.time_zone"), zone.kind === "valid" ? formatZoneName(Date.now(), currentLocale(), zone.timeZone, "longGeneric") : "—")}`
       }
       ${detailRow(t("restore.preview_node"), shortNodeId(preview.nodeId))}
     </dl>
