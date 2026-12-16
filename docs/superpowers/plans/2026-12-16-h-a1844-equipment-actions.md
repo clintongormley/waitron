@@ -17,7 +17,7 @@
   `list` ([A1849 §4](../specs/2026-12-04-a1849-device-profiles-redesign-design.md)) and Card readers
   `r1`, `r2`, `r5`, `r13` ([A1854 parts 1, 2, 5](../specs/2026-12-04-a1854-card-readers-design.md)).
   Use the 7 Dec [phone rows](../../../DESIGN.md#list-rows) and 13 Dec reader menu decision
-  (#5947). Keep Delete… last, with no Pair again or Unpair.
+  ([DESIGN.md lines 1803–1807](../../../DESIGN.md#L1803), #5947). Keep Delete… last, with no Pair again or Unpair.
 - Follow [A1844 §§2, 4, 6](../specs/2026-12-04-items-open-as-links-design.md) (owner, 4 Dec,
   in words) for this [rollout](2026-12-04-d-a1844-dashboard-item-links.md).
 
@@ -49,9 +49,11 @@ label, one editor, one `history.pushState` and focus back on that row’s ⋮ af
    `/payments/reader/r1` and check Close. In `screens/payments-screen.delete.test.ts` check
    `/payments/view/readers/reader/terrace` even for the switched-off reader. In
    `screens/payments-screen.test.ts` extend “does nothing while a save is still finishing”.
-   While refresh waits, assert `aria-disabled="true"` on `edit-r-1`. Dispatch cancelable, bubbling,
+   While refresh waits, replace the disabled attribute check at line 3105 with `aria-disabled="true"` on `edit-r-1`. Dispatch cancelable, bubbling,
    composed `click` and `auxclick` (button 1) on the link. Expect both defaults prevented, ⋮ open
    and editor closed. Retain the busy row check and verify Edit works after release.
+   Manually check keyboard focus and right-click while busy. Keep the browser’s Open in new tab
+   and Copy link available as on the row.
    In `screens/payments-screen.ts` extract the encoded row address including optional `view`.
    Pass the same function to `rowHref` and `ReaderListContext` in `widgets/reader-list-columns.ts`.
    Use `action.edit_dialog`, `disabled: context.busy` and `context.onEdit(reader, link)`. Pass the
@@ -73,4 +75,5 @@ at 390 and 1024 px, English and Spanish, light and dark, in the PR and to Lane P
 Expect 30–45 added production lines and 65–100 test lines. Stay within Devices 2,370/2,500,
 Device profiles list 431/1,000, Payments 2,530/2,750 and reader columns 310/1,000
 (`wc -l`, `scripts/product-file-size-limits.json`). Leave routing, shared UI, other item mentions
-and Lane D’s screens alone.
+and Lane D’s screens alone. Keep reader Details in the existing A1844 backlog entry for a later
+address and link. Its window has no address in `payments-screen.ts:909–912`.
