@@ -710,7 +710,7 @@ describe("till-floor-screen: a table that needs moving", () => {
 
   it.each([
     ["en", "Move the table", "Window needs moving", ["Cancel", "Leave it here", "Mark moved"]],
-    ["es", "Mueve la mesa", "Window está por mover", ["Cancelar", "Dejar aquí", "Marcar movida"]],
+    ["es", "Mover la mesa", "Window está por mover", ["Cancelar", "Dejar aquí", "Marcar movida"]],
   ] as const)(
     "on the list names a renamed table by today's name in its row and window (%s)",
     async (locale, words, heading, buttons) => {
