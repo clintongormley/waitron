@@ -1051,6 +1051,17 @@ describe("email-screen failed loads", () => {
     },
   );
 
+  it("draws a captured message's words in the page's own typeface and size", async () => {
+    const el = await mountApi(api());
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    const font = (selector: string) => {
+      const { fontFamily, fontSize, lineHeight } = getComputedStyle(q(el, selector)!);
+      return { fontFamily, fontSize, lineHeight };
+    };
+    expect(font("[data-test=message-mail-1] strong")).toEqual(font("[data-test=local-capture]"));
+    expect(font("[data-test=message-mail-1] span")).toEqual(font("[data-test=local-capture]"));
+  });
+
   it("shows a message that fails to open where the message goes, and Try again opens that message", async () => {
     const client = api(TWO);
     vi.mocked(client.getTestEmail)

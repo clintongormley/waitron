@@ -90,6 +90,7 @@ export class EmailScreen extends LitElement {
         width: 100%;
         background: transparent;
         color: var(--wt-color-text);
+        font: inherit;
         text-align: start;
         cursor: pointer;
       }
