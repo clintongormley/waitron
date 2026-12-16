@@ -430,8 +430,7 @@ addresses by hand, enter your mail server, and connect later from **Cloud servic
 
 If your Cloud session expires or you sign out before the venue is registered, finish saving the
 venue. Then go to **System → Cloud services**, choose **Sign in to Waitron Cloud** and use the
-same Cloud account to finish registering the venue. If Cloud still refuses the connection, ask
-the pilot operator for help.
+same Cloud account to finish registering the venue.
 
 ## Turn remote staff access on or off {#remote-access}
 

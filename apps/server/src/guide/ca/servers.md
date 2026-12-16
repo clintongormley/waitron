@@ -469,8 +469,7 @@ escriu les adreces a mà, indica el servidor de correu i connecta’t més tard 
 
 Si la sessió caduca o la tanques abans de registrar el local, acaba de desar-lo.
 A **Sistema → Serveis al núvol**, inicia sessió a Waitron Cloud i fes servir el mateix
-compte per acabar el registre. Si Cloud encara rebutja la connexió, demana ajuda a qui gestiona
-la prova pilot.
+compte per acabar el registre.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 

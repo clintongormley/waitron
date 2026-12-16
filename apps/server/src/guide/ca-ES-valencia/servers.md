@@ -64,7 +64,7 @@ Al nou, tria **Torna a començar** i confirma-ho. Quan es reinicie, obri la conf
 i demana un altre codi.
 
 A **Sistema → Servidors** del principal, busca les files **Servidor principal** i **Servidor de reserva**.
-A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantén tots dos encesos.
+A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantín tots dos encesos.
 Si la còpia porta més d’un minut de retard o continua apareixent **No se sap si la còpia està al dia**,
 comprova la connexió del servidor de reserva a la xarxa del restaurant. Si hi diu
 **S’està reconstruint la còpia**, deixa tots dos encesos mentre es restaura.
@@ -273,10 +273,10 @@ traspàs. El principal continua venent. Si falta una clau de xifratge o és dife
 
 Abans d’aturar les vendes, el principal comprova les dades del local. Si rebutja el traspàs,
 tria **Para** i continua venent ací. Conserva el servidor i les dades. Pots tornar-ho a provar
-més tard. Si el rebutja de nou, mantén el local ací. Si és urgent, seguix el
+més tard. Si el rebutja de nou, mantín el local ací. Si és urgent, seguix el
 [procediment d’emergència](servers.md#emergency) amb una còpia de seguretat que funcione.
 
-Mantén tots dos connectats. La pàgina de traspàs s’obri al servidor de reserva i mostra el progrés.
+Mantín tots dos connectats. La pàgina de traspàs s’obri al servidor de reserva i mostra el progrés.
 Quan la còpia estiga a punt, introduïx les dades del mateix administrador i tria
 **Continua a la comprovació de l’hora**. Marca que les dades són correctes i tria **Avança**.
 La pàgina compara els rellotges, crea automàticament les sèries de facturació noves, encara
@@ -304,7 +304,7 @@ mentre ho tornen a provar. Si la comprovació de la còpia continua fallant, con
 ## Després del traspàs {#after-hand-over}
 
 Fes servir l’adreça del nou servidor. Si la pàgina de l’antic oferix un enllaç de progrés, seguix
-l’enllaç per reprendre el traspàs al de reserva. Mantén l’antic encès, connectat i amb les dades.
+l’enllaç per reprendre el traspàs al de reserva. Mantín l’antic encès, connectat i amb les dades.
 Retorna automàticament els registres de facturació i les hores treballades. Fins que arriben
 al nou no pots tornar a traspassar el local ([més informació](servers.md#old-box-returns)).
 
@@ -352,7 +352,7 @@ Després d’un canvi d’emergència, la pestanya d’hores treballades inclou 
 servidor a partir del moment indicat a la primera línia, si hi consta. Reiniciar-lo no ho resol.
 Quan s’esborre, apartarà les bases de dades i també hi conservarà les hores anteriors.
 
-Si hi ha altres diferències, mantén tots dos servidors en marxa amb les dades intactes.
+Si hi ha altres diferències, mantín tots dos servidors en marxa amb les dades intactes.
 L’API interna només permet acceptar certes diferències de pagament. Un administrador pot
 consultar-les amb GET `/management-api/return-clashes` al principal i acceptar-ne una amb
 POST `/management-api/return-clashes/:clashId/accept`, amb `actionKey` i `reason`.
@@ -441,7 +441,7 @@ Obri l’altre amb l’enllaç. Si la confirmació arriba després de continuar,
 d’acceptar vendes. Fes servir el principal nou. Els servidors antics poden compartir adreça.
 Comprova quin has obert.
 
-Mantén el servidor encès amb les dades mentre retorna els registres. Encara pots restablir-lo
+Mantín el servidor encès amb les dades mentre retorna els registres. Encara pots restablir-lo
 des d’un terminal, però això esborra les dades del local encara que el retorn s’haja aturat
 o no haja acabat.
 
@@ -469,8 +469,7 @@ escriu les adreces a mà, indica el servidor de correu i connecta’t més tard 
 
 Si la sessió caduca o la tanques abans de registrar el local, acaba de desar-lo.
 A **Sistema → Serveis al núvol**, inicia sessió a Waitron Cloud i fes servir el mateix
-compte per acabar el registre. Si Cloud encara rebutja la connexió, demana ajuda a qui gestiona
-la prova pilot.
+compte per acabar el registre.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 
@@ -507,7 +506,7 @@ Per impedir que el personal entre al tauler des de fora del local, obri **Servei
 a **Sistema** del principal i desactiva l’accés remot. Si fas servir l’adreça del
 personal, confirma la desactivació per desconnectar-te també o para el canvi
 per mantenir l’accés. Tingues a mà l’adreça local del servidor. Es mantenen la vinculació
-i els altres serveis de Cloud. Si comparteixes menús públics, mantén l’accés remot activat.
+i els altres serveis de Cloud. Si comparteixes menús públics, mantín l’accés remot activat.
 Activa l’accés remot perquè el servidor es puga tornar a connectar.
 
 L’estat al costat del botó indica la tria desada. Obri l’adreça del personal per comprovar la
@@ -555,7 +554,7 @@ El preu diari és orientatiu i no inclou l’IVA.
 Si pots gestionar el servidor, també hi veuràs qui té autorització i qui encara ha de configurar
 l’autenticació de dos factors al perfil. La targeta no obri el local.
 
-Si el principal deixa de respondre, mantén obert el punt de venda. A la pantalla vermella,
+Si el principal deixa de respondre, mantín obert el punt de venda. A la pantalla vermella,
 tria **Inicia el local al núvol** per veure el codi QR de l’adreça de Cloud. Escaneja’l amb
 el telèfon o tria **Obri ací** per eixir del punt de venda i obrir l’adreça al navegador.
 **Tanca** torna al punt de venda.

@@ -483,8 +483,7 @@ más tarde desde **Servicios Cloud**.
 
 Si tu sesión de Cloud caduca o la cierras antes de que se registre el local, termina de
 guardarlo. Luego abre **Sistema → Servicios Cloud**, elige **Iniciar sesión en Waitron Cloud**
-y usa la misma cuenta de Cloud para terminar de registrar el local. Si Cloud sigue rechazando
-la conexión, pide ayuda al responsable de la prueba.
+y usa la misma cuenta de Cloud para terminar de registrar el local.
 
 ## Activar o desactivar el acceso remoto del personal {#remote-access}
 
