@@ -51,7 +51,7 @@ async function setup(incidentRecorded = true) {
   /** An attempting row as `collect` leaves one after a timeout: T1 + T1.5 done, poll key stamped. */
   const attempting = async (
     paymentRef: string,
-    opts: { stamped?: boolean; status?: string } = {},
+    opts: { stamped?: boolean; status?: string; billPaymentId?: string } = {},
   ) => {
     await withTransaction(suite.db, (tx) =>
       insertAttempting(tx, {
@@ -59,6 +59,7 @@ async function setup(incidentRecorded = true) {
         workingOrderId: t.workingOrderId,
         nodeId: t.nodeId,
         provider: "sumup",
+        billPaymentId: opts.billPaymentId,
         paymentRef,
         amount: decimal("7.00"),
       }),
@@ -531,6 +532,39 @@ describe("SumUpCloudProvider.resolvePending", () => {
     await attempting("u", { stamped: false, status: "SUCCESSFUL" });
     expect((await provider.resolvePending(T0, await ownsEveryPayment(suite.db))).forwarded).toBe(1);
     expect((await state("u")).state).toBe("captured");
+  });
+
+  it.each(["FAILED", "CANCELLED"])(
+    "records SumUp’s %s as a confirmed noncharge on the bill",
+    async (status) => {
+      const { provider, attempting, t } = await setup();
+      const billPaymentId = await seedBillPayment(suite.db, t);
+      await attempting("confirmed", { status, billPaymentId });
+      await provider.checkPayment("confirmed", T0, await ownsEveryPayment(suite.db));
+      expect(
+        await suite.db.select().from(payments).where(eq(payments.billPaymentId, billPaymentId)),
+      ).toMatchObject([
+        {
+          state: "failed",
+          resolutionOutcome: "failed",
+          resolvedBy: null,
+          resolutionProviderStatus: status,
+        },
+      ]);
+    },
+  );
+
+  it("checks only the selected checkout and leaves an unfamiliar answer open", async () => {
+    const { provider, attempting, state } = await setup();
+    await attempting("other", { status: "SUCCESSFUL" });
+    await attempting("uncertain", { status: "CHARGE_BACK" });
+    await attempting("declined", { status: "FAILED" });
+    const owners = await ownsEveryPayment(suite.db);
+    await provider.checkPayment("uncertain", T0, owners);
+    await provider.checkPayment("declined", T0, owners);
+    expect((await state("uncertain")).state).toBe("attempting");
+    expect((await state("declined")).state).toBe("failed");
+    expect((await state("other")).state).toBe("attempting");
   });
 
   it("keeps a missing bill checkout past the grace period and records a later charge", async () => {

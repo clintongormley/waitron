@@ -258,6 +258,9 @@ export interface PaymentProvider {
    * simulator do not. */
   collect(params: CollectParams): Promise<PaymentResult>;
 
+  /** Look up one attempt without starting or cancelling a charge. */
+  checkPayment?(paymentRef: string, now: Date, owners: CollectionOwners): Promise<void>;
+
   /** Resolve uncertain rows owned by this box. Unresolved rows set `nextDueAt`; `forwarded` counts
    * captures and `declined` failures. An aborted pass leaves unasked rows for a later pass. */
   resolvePending(now: Date, owners: CollectionOwners, signal?: AbortSignal): Promise<ForwardResult>;

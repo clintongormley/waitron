@@ -566,6 +566,7 @@ export async function listAttempting(
   tx: Transaction,
   provider: string,
   owners: CollectionOwners,
+  paymentRef?: string,
 ): Promise<AttemptingPayment[]> {
   const rows = await tx
     .select({
@@ -577,7 +578,14 @@ export async function listAttempting(
       createdAt: payments.createdAt,
     })
     .from(payments)
-    .where(and(eq(payments.provider, provider), eq(payments.state, "attempting"), ownedBy(owners)))
+    .where(
+      and(
+        eq(payments.provider, provider),
+        eq(payments.state, "attempting"),
+        ownedBy(owners),
+        paymentRef === undefined ? undefined : eq(payments.paymentRef, paymentRef),
+      ),
+    )
     .orderBy(payments.createdAt, sql`${payments}.rowid`);
   return rows.map(withDecimalAmount);
 }
