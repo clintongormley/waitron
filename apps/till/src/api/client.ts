@@ -174,7 +174,9 @@ type CounterPaymentRequest = WholeBillTender & {
 };
 
 type WholeBillResult =
-  BillPaymentResult | { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
+  | (BillPaymentResult & { noPaymentTaken?: true })
+  | { outcome: "unknown"; invoice?: never }
+  | { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
 
 type InvoiceChoiceBody = Parameters<OrdersApi["setOrderInvoiceChoice"]>[1];
 
@@ -441,8 +443,7 @@ export class TillApi extends FindBillApi {
     options: {
       onSubmission?: (id: string) => void;
       /** The amount Pay showed. With no `lines`, a new submission is sent only while the bill is
-       * placed, has no payment pending and owes exactly this; an earlier unanswered send is resent
-       * unchanged. */
+       * placed, has no payment pending and owes exactly this; an unanswered reader payment is checked by submission id. */
       owed?: string;
     } = {},
   ): Promise<PayOutcome> {
@@ -487,6 +488,7 @@ export class TillApi extends FindBillApi {
       basket,
       options,
     ).then((result): PayOutcome => {
+      if (result.outcome === "unknown") return { outcome: "timeout", pending: true };
       const captureWarning = result.balance.captureWarning;
       const facts = captureWarning === undefined ? {} : { captureWarning };
       if (result.outcome === "settled")
@@ -515,6 +517,7 @@ export class TillApi extends FindBillApi {
         ...facts,
         ...changed,
         outcome: "declined",
+        ...(result.noPaymentTaken ? { noPaymentTaken: true as const } : {}),
         ...(result.failureReason === undefined ? {} : { failureReason: result.failureReason }),
       };
     });
@@ -684,7 +687,17 @@ export class TillApi extends FindBillApi {
         ? pending
         : undefined;
     const earlier = matched?.request;
-    // A closed-zone refusal can take a new answer. An uncertain payment repeats its original body.
+    if (earlier?.entry === "reader" && !matched?.needsZoneAnswer) {
+      options.onSubmission?.(earlier.submissionId);
+      const checked = await this.checkBillReaderPayment(id, earlier.submissionId);
+      if (!checked) return { outcome: "unknown" };
+      if (checked.outcome === "pending") return checked;
+      if (checked.balance.status === "settled")
+        checked.invoice = await this.getFiledTicket(checked.balance.workingOrderId);
+      this.dropWholeBill(id, earlier.submissionId);
+      return checked.outcome === "failed" ? { ...checked, noPaymentTaken: true } : checked;
+    }
+    // A closed-zone refusal can take a new answer. Other tenders repeat their original body.
     let request =
       matched?.needsZoneAnswer && earlier !== undefined && "basket" in earlier
         ? { ...earlier, basket: { ...earlier.basket, lateSend, closedZoneId } }
