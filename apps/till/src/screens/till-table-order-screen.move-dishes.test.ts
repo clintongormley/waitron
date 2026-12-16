@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -260,6 +260,15 @@ describe("moving new dishes", () => {
     await el.updateComplete;
     expect(pressed(el)).toEqual(["wo-1"]);
     expect(quantity(el, "draft").value).toBe(2);
+  });
+
+  it("sends no move if the row cannot split into the portions shown", async () => {
+    const { el, draftStore } = await dish("3");
+    await userEvent.click(destination(el, "new"));
+    const sent = capture(el, "move-dishes");
+    vi.spyOn(draftStore, "splitLine").mockImplementationOnce(() => {});
+    await userEvent.click(confirm(el));
+    expect(sent).toEqual([]);
   });
 
   it("returns to the new dish on Back", async () => {

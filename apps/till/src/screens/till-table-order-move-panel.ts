@@ -683,7 +683,9 @@ export class TableOrderMoveDishes {
       )
         return;
       const picks = options.moveDishesPicks;
-      const draftLines = draft.split().filter((_, i) => picks.has(draft.ids[i]!));
+      const split = draft.split();
+      if (split.length !== draft.ids.length) return;
+      const draftLines = split.filter((_, i) => picks.has(draft.ids[i]!));
       options.closeActions();
       const review = () => {
         if (!options.host.isConnected || options.actionStep !== "closed" || !draft.restore(picks))
