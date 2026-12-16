@@ -40,6 +40,9 @@ import {
   readVenue,
   readVenueSettings,
   saveVenueFields,
+  isPreparationSource,
+  type PreparationSource,
+  menus,
   VENUE_SETTINGS,
   readVenueClock,
   type Database,
@@ -195,6 +198,7 @@ export async function buildConfigurationBundle(
 const CONFIGURATION_FORMAT = 71;
 
 export interface ConfigurationBundle {
+  preparation?: PreparationSource;
   version: typeof CONFIGURATION_FORMAT;
   settings: Record<string, TransferredSettings>;
   createdAt: string;
@@ -602,6 +606,7 @@ function parseConfigurationBundle(value: unknown): ConfigurationBundle {
     !isRecord(modules) ||
     Object.values(modules).some((version) => !Number.isInteger(version) || Number(version) < 0) ||
     !isRecord(tables) ||
+    (value.preparation !== undefined && !isPreparationSource(value.preparation)) ||
     !isRecord(value.settings) ||
     Object.values(value.settings).some(
       (entry) =>
@@ -787,12 +792,32 @@ export function validateConfigurationBundle(
   }
 }
 
+async function savePreparation(
+  tx: Transaction,
+  source: PreparationSource,
+  nodeId: string,
+  ids: ReadonlyMap<string, string>,
+) {
+  const imported: PreparationSource["menus"] = [];
+  for (const menu of source.menus) {
+    const id = ids.get(menu.id);
+    if (!id) throw new AppError("setup.configuration_unreadable", {});
+    await tx
+      .update(menus)
+      .set({ onlineAddress: menu.address, onlineEnabled: false })
+      .where(eq(menus.id, id));
+    imported.push({ ...menu, id });
+  }
+  await saveVenueFields(tx, { preparation: { ...source, nodeId, menus: imported } }, null);
+}
+
 /** Apply the validated allowlist inside the caller's venue transaction. */
 export async function importConfigurationTables(
   tx: Transaction,
   bundle: ConfigurationBundle,
   modules: readonly WaitronModule[],
   targetVersions: Readonly<Record<string, number>>,
+  productionNodeId?: string,
 ): Promise<void> {
   validateConfigurationBundle(bundle, modules, targetVersions);
   for (const module of modules) {
@@ -1040,5 +1065,7 @@ export async function importConfigurationTables(
     const contribution = module.configurationTransfer;
     if (contribution?.kind === "tables") await contribution.afterImport?.(tx);
   }
+  if (productionNodeId && bundle.preparation)
+    await savePreparation(tx, bundle.preparation, productionNodeId, idMap);
   await assertUsableAdminRemains(tx);
 }

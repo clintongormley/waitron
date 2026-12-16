@@ -5,7 +5,10 @@ import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
-import { withTransaction } from "@waitron/db";
+import { randomUUID } from "node:crypto";
+import { createMenu, previewMenu, publishMenu } from "@waitron/menu";
+import { persons } from "@waitron/identity";
+import { menus, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -15,7 +18,7 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { writeArchiveSettings } from "./archive-settings.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { mountConfigurationExportApi } from "./configuration-export-api.js";
-import { decodeConfigurationBundle } from "./configuration-transfer.js";
+import { decodeConfigurationBundle, encodeConfigurationBundle } from "./configuration-transfer.js";
 import type { Logger } from "./logger.js";
 import { ALL_MODULES } from "./modules.js";
 import { writeStreamSettings } from "./stream-host.js";
@@ -105,11 +108,19 @@ const suite = useVenueDb({
   },
 });
 
-function app(options: { clock?: boolean } = {}): Hono {
+function app(
+  options: { clock?: boolean } & Partial<
+    Pick<
+      import("./configuration-export-api.js").ConfigurationExportDeps,
+      "prepare" | "cloudOrigin" | "readCloudStatus"
+    >
+  > = {},
+): Hono {
   const app = new Hono();
   mountConfigurationExportApi(
     app,
     {
+      ...options,
       db: suite.db,
       cfg: venue,
       modules: ALL_MODULES,
@@ -429,5 +440,71 @@ describe("configuration export API", () => {
       expect(exportedText).not.toContain(Buffer.from(row.blob).toString("hex"));
       expect(exportedText).not.toContain(Buffer.from(row.blob).toString("base64"));
     }
+  });
+  it("only carries active Prepare services and printed paths, without pairing secrets", async () => {
+    const venueId = randomUUID(),
+      installationId = randomUUID();
+    const cloudOrigin = "https://cloud.example.test";
+    const menuId = await withTransaction(suite.db, async (tx) => {
+      const { id } = await createMenu(tx, { name: "Lunch" });
+      const [person] = await tx.select().from(persons);
+      await publishMenu(tx, id, (await previewMenu(tx, id)).hash, person!.id);
+      await tx
+        .update(menus)
+        .set({ onlineEnabled: true, onlineAddress: "lunch" })
+        .where(sql`${menus.id} = ${id}`);
+      return id;
+    });
+    async function download(prepare: boolean, state: "active" | "revoked") {
+      const response = await app({
+        prepare,
+        cloudOrigin,
+        readCloudStatus: async () => ({
+          state: "complete",
+          environment: "test",
+          code: "private-code",
+          remoteAccessEnabled: true,
+          registration: {
+            venueId,
+            installationId,
+            organisationId: randomUUID(),
+            legalBusinessId: randomUUID(),
+          },
+          installation: {
+            state,
+            revision: 1,
+            lastContactAt: null,
+            leaseExpiresAt: null,
+            services: [],
+          },
+        }),
+      }).request("/management-api/configuration-export", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ passphrase: "a strong passphrase" }),
+      });
+      expect(response.status).toBe(200);
+      return decodeConfigurationBundle(
+        new Uint8Array(await response.arrayBuffer()),
+        "a strong passphrase",
+      );
+    }
+    const bundle = await download(true, "active");
+    expect(bundle.preparation).toEqual({
+      origin: cloudOrigin,
+      venueId,
+      installationId,
+      remoteAccess: true,
+      cloudBackups: false,
+      menus: [{ id: menuId, address: "lunch", online: true, published: true }],
+    });
+    expect(JSON.stringify(bundle)).not.toContain("private-code");
+    expect((await download(false, "active")).preparation).toBeUndefined();
+    expect((await download(true, "revoked")).preparation).toBeUndefined();
+    bundle.preparation!.menus[0]!.address = "../invalid";
+    const invalid = encodeConfigurationBundle(bundle, "a strong passphrase");
+    expect(() => decodeConfigurationBundle(invalid, "a strong passphrase")).toThrowError(
+      expect.objectContaining({ code: "setup.configuration_unreadable" }),
+    );
   });
 });

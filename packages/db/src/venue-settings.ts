@@ -1,4 +1,10 @@
-import { ibanShapeProblem, isUuid, normalizeIban, privacyContactProblem } from "@waitron/shared";
+import {
+  isCustomerMenuAddress,
+  ibanShapeProblem,
+  isUuid,
+  normalizeIban,
+  privacyContactProblem,
+} from "@waitron/shared";
 import { DEFAULT_TIME_ZONE } from "./schema/taxpayer.js";
 import { defineSettingsDocument, type SettingsParse } from "./settings.js";
 
@@ -8,7 +14,61 @@ export interface BankAccount {
   bankName: string | null;
 }
 
+export interface PreparationSource {
+  origin: string;
+  venueId: string;
+  installationId: string;
+  remoteAccess: boolean;
+  cloudBackups: boolean;
+  menus: { id: string; address: string | null; online: boolean; published: boolean }[];
+}
+
+function uuid(value: unknown): value is string {
+  return typeof value === "string" && isUuid(value);
+}
+
+export function isPreparationSource(value: unknown, saved = false): value is PreparationSource {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const source = value as Record<string, unknown>;
+  const url = typeof source.origin === "string" ? URL.parse(source.origin) : null;
+  if (
+    !url ||
+    url.protocol !== "https:" ||
+    url.origin !== source.origin ||
+    !uuid(source.venueId) ||
+    !uuid(source.installationId) ||
+    typeof source.remoteAccess !== "boolean" ||
+    typeof source.cloudBackups !== "boolean" ||
+    !Array.isArray(source.menus) ||
+    Object.keys(source).length !== (saved ? 7 : 6) ||
+    (saved && !uuid(source.nodeId))
+  )
+    return false;
+  const ids = new Set<string>(),
+    addresses = new Set<string>();
+  for (const menu of source.menus as unknown[]) {
+    if (!menu || typeof menu !== "object" || Object.keys(menu).length !== 4) return false;
+    const { id, address, online, published } = menu as Record<string, unknown>;
+    if (
+      !uuid(id) ||
+      ids.has(id) ||
+      typeof online !== "boolean" ||
+      typeof published !== "boolean" ||
+      (online && (!published || address === null))
+    )
+      return false;
+    ids.add(id);
+    if (address !== null) {
+      if (typeof address !== "string" || !isCustomerMenuAddress(address) || addresses.has(address))
+        return false;
+      addresses.add(address);
+    }
+  }
+  return true;
+}
+
 export interface VenueSettings {
+  preparation?: PreparationSource & { nodeId: string };
   privacyNoticeUrl: string | null;
   privacyEmail: string | null;
   cloudVenueId: string | null;
@@ -88,6 +148,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
         field !== "privacyNoticeUrl" &&
         field !== "privacyEmail" &&
         field !== "cloudVenueId" &&
+        field !== "preparation" &&
         field !== "streamId" &&
         field !== "name" &&
         field !== "fiscalTerritory" &&
@@ -157,6 +218,9 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
       )
         return { ok: false, field };
     }
+    const preparation = value.preparation;
+    if (preparation !== undefined && !isPreparationSource(preparation, true))
+      return { ok: false, field: "preparation" };
     const bankAccount = parseBankAccount(value.bankAccount);
     if (bankAccount === undefined) return { ok: false, field: "bankAccount" };
     return {
@@ -165,6 +229,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
         privacyNoticeUrl: value.privacyNoticeUrl as string | null,
         privacyEmail: value.privacyEmail as string | null,
         cloudVenueId: (value.cloudVenueId as string | null | undefined) ?? null,
+        ...(preparation && { preparation: preparation as PreparationSource & { nodeId: string } }),
         streamId: (value.streamId as string | null | undefined) ?? null,
         name: value.name.trim(),
         fiscalTerritory: value.fiscalTerritory,

@@ -242,6 +242,7 @@ export type {
   MenuState,
 } from "@waitron/shared";
 export {
+  liveVersions,
   assertLiveVersions,
   menuStatus,
   menusOfVersions,
