@@ -80,6 +80,7 @@ export class TableBillNavigation {
           condition: "held",
           hasOpenTab: true,
         };
+      if (!ownUnsent && !party.unsentDrafts.length) return table;
       return { ...table, floorPerson, ownUnsent };
     });
     // The map refits on a new array. Reuse it for the same read and local marks.
