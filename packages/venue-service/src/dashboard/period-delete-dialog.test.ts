@@ -491,10 +491,19 @@ it("joins affected seasons and stations in Galician when deleting a period", asy
   setLocale("gl-ES");
   const el = await mount(
     impactOf({
-      seasons: ["Spring", "Summer"],
+      seasons: ["Spring", "Winter"],
       routing: { stations: ["Kitchen", "Bar"], noPreparation: false },
     }),
   );
-  expect(body(el)).toContain("Spring e Summer");
+  el.schedule = {
+    ...el.schedule,
+    hours: [
+      { start: 1, end: 1, spans: ["12:00–14:00"] },
+      { start: 2, end: 2, spans: ["19:00–22:00"] },
+    ],
+  };
+  await el.updateComplete;
+  expect(body(el)).toContain("Lun 12:00–14:00 e Mar 19:00–22:00");
+  expect(body(el)).toContain("Spring e Winter");
   expect(body(el)).toContain("Bar e Kitchen");
 });

@@ -2655,7 +2655,7 @@ const gl = {
   "prep.changes_after_sending": "Cambios despois do envío",
   "prep.changes_after_sending.never": "Non permitidos",
   "prep.changes_after_sending.held": "Só retido",
-  "prep.changes_after_sending.held_or_waiting": "Retido ou á espera",
+  "prep.changes_after_sending.held_or_waiting": "Retido ou sen comezar",
   "prep.print_held_work": "Imprime os grupos retidos por adiantado",
   "prep.print_held_work_hint":
     "Imprime o grupo retido ao momento coa marca EN ESPERA e de novo coa marca PREPARAR AGORA cando se manda preparar.",

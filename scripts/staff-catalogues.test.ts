@@ -3386,6 +3386,9 @@ it("quotes the Galician kitchen ticket marks in the station printing hint", () =
   const marks = kitchenTicketWords("gl-ES");
   expect(hint).toContain(marks.hold);
   expect(hint).toContain(marks.fire);
+  expect(VENUE_SERVICE_STRINGS["gl-ES"]["prep.changes_after_sending.held_or_waiting"]).toContain(
+    "sen comezar",
+  );
 });
 
 it("names the Galician card payments module when it is off", () => {
