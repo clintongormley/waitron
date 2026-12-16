@@ -348,7 +348,8 @@ export class PrintersScreen extends LitElement {
     },
   );
   #loadFailed = false;
-  /** Why the last search or status read of the found printers failed, until a read of them answers. */
+  /** Why a search's repeat read or a status read of the found printers last failed, until a read of
+   * them answers. */
   @state() private discoveredError: string | null = null;
 
   @state() private view = "";
@@ -1444,6 +1445,10 @@ export class PrintersScreen extends LitElement {
     this.#setDiscovered(devices);
   }
 
+  get #discoveredFailing(): boolean {
+    return this.discoveredError !== null || this.#queries.failing("listDiscoveredPrinters");
+  }
+
   // Keep successful additions hidden even if the subsequent inventory refresh fails.
   #setDiscovered(devices: DiscoveredPrinter[]): void {
     this.discoveredError = null;
@@ -2175,7 +2180,7 @@ export class PrintersScreen extends LitElement {
         <wt-spinner decorative size="sm"></wt-spinner>
         ${fill("printers.pair_again_looking", { printer: printer.name })}
       </p>`;
-    else if (this.errorKey === null && this.discoveredError === null)
+    else if (this.errorKey === null && !this.#discoveredFailing)
       status = html`<p data-test="pair-again-status">
         ${fill("printers.pair_again_missing", { printer: printer.name })}
       </p>`;
@@ -4913,8 +4918,7 @@ export class PrintersScreen extends LitElement {
       </div>
       ${
         // The window's own panel speaks for a failed read.
-        rows.length + lost.size === 0 &&
-        (this.discoveredError !== null || this.#queries.failing("listDiscoveredPrinters"))
+        rows.length + lost.size === 0 && this.#discoveredFailing
           ? nothing
           : html`<wt-data-table
               noMatchesMessage=${tableNoMatches()}

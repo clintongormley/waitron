@@ -14022,6 +14022,30 @@ describe("printers-screen Bluetooth pairing", () => {
       });
     });
 
+    it("stops saying the printer was not found while the page's own read of the found printers is failing", async () => {
+      const liveData = new LiveData();
+      const { el, passive } = await mountOff([], { liveData });
+      await pairAgain(el);
+      await vi.advanceTimersByTimeAsync(SCAN_LISTEN_MS + SCAN_POLL_MS);
+      await flush(el);
+      expect(text(el, sel("pair-again-status"))).toBe(missing());
+
+      passive.mockRejectedValue({ code: "connection.failed" });
+      liveData.invalidate([{ type: "printer_discovery" }]);
+      await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toHaveLength(1));
+      await flush(el);
+      expect(panelWords(q(el, `${sel("pair-again-modal")} [data-first-read-failed]`))).toBe(
+        unreachable(),
+      );
+      expect(q(el, sel("pair-again-status"))).toBeNull();
+
+      passive.mockResolvedValue([]);
+      liveData.invalidate([{ type: "printer_discovery" }]);
+      await vi.waitFor(() => expect(readPanels(el.shadowRoot!)).toEqual([]));
+      await flush(el);
+      expect(text(el, sel("pair-again-status"))).toBe(missing());
+    });
+
     it("leaves a gap between the looking spinner and its words", async () => {
       const { el } = await mountOff([]);
       await pairAgain(el);
