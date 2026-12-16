@@ -32,6 +32,7 @@ import {
   OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
   chooseDriveFile,
+  coveredFrom,
   driveChoice,
   enterBucket,
   fakeDriveList,
@@ -5097,7 +5098,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       const error = root.querySelector("#old-box-gone-error")!.getBoundingClientRect();
       const held = actions.getBoundingClientRect();
       expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-      expect(error.bottom).toBeLessThanOrEqual(held.top);
+      expect(error.bottom).toBeLessThanOrEqual(coveredFrom(screen));
       expect(held.bottom).toBeLessThanOrEqual(innerHeight);
     } finally {
       await page.viewport(previous[0]!, previous[1]!);

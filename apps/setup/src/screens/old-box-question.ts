@@ -113,8 +113,9 @@ export function oldBoxQuestion(opts: {
 }
 
 /**
- * Keeps what scrolls into view in `block` clear of the screen's button row, held at its foot, and
- * of the 9 px a held row draws above itself when it shows a refusal.
+ * Keeps what scrolls into view in `block` clear of the screen's button row, held at its foot. The
+ * extra space, with the scroll margin's own, also clears the strip a held row draws above itself
+ * when it shows a refusal.
  */
 function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
   const row = root.querySelector("wt-form-actions")?.getBoundingClientRect().height ?? 0;
@@ -123,7 +124,7 @@ function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
 
 /**
  * After a press that focused an unanswered tick, brings its whole row, the error under it
- * included, into view above the button row: focus alone does not scroll a box already on screen.
+ * included, into view above the button row: focus alone can leave the error covered.
  */
 export function revealUnansweredTick(root: ShadowRoot): void {
   const box = root.activeElement;

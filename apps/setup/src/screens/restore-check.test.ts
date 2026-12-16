@@ -1214,7 +1214,7 @@ it.each([
   },
 );
 
-it("pressing Restore leaves the page where it is when the missing tick's row is already in view", async () => {
+it("pressing Restore leaves the page where it is when the missing tick's row is already well clear of the buttons", async () => {
   await phoneScreen(420);
   const { el } = await mount();
   for (const id of ["off", "alone"] as const) tick(el, id).click();

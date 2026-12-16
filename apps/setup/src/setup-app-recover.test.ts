@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { LeaveController, WtButton, WtChoiceRow, WtMasterKeyInput } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -35,10 +35,12 @@ import {
   chooseDriveFile,
   cleanupWidgets,
   confirmCheckPage,
+  coveredFrom,
   driveChoice,
   fakeDriveList,
   fakeFileRestoreApi,
   mountWidget,
+  phoneScreen,
   plain,
   typeMasterKey,
 } from "./widgets/test-helpers.js";
@@ -659,9 +661,7 @@ it.each([
 ])(
   "a send refused because a replacement %s was not confirmed off returns to the check page with the question, unanswered at every review",
   async (_, successorNodeId) => {
-    const previous = [window.innerWidth, window.innerHeight] as const;
-    onTestFinished(() => page.viewport(...previous));
-    await page.viewport(390, 844);
+    await phoneScreen(844);
     const { app, form, api } = await mountFileRestore();
     const refusal = { code: "restore.successor_unconfirmed", params: { successorNodeId } };
     api.restore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
@@ -689,8 +689,7 @@ it.each([
     await expect
       .poll(() => {
         const question = tickOf()!.closest(".old-box-question")!.getBoundingClientRect();
-        const row = first.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect();
-        return question.top >= 0 && question.bottom <= row.top;
+        return question.top >= 0 && question.bottom <= coveredFrom(first);
       })
       .toBe(true);
     expect(window.scrollY).toBeGreaterThan(0);

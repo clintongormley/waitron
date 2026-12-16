@@ -511,7 +511,7 @@ export async function phoneScreen(height: number): Promise<void> {
   await page.viewport(390, height);
 }
 
-/** Where `screen`'s button row, held at the foot of the window, starts to cover the page. */
+/** Where `screen`'s button row, held at the foot of the window and showing a refusal, starts to cover the page. */
 export function coveredFrom(screen: HTMLElement): number {
   const row = screen.shadowRoot!.querySelector("wt-form-actions")!;
   // The line and space the held row draws above its refusal.
