@@ -378,6 +378,17 @@ describe("each status, from the product's own write paths", () => {
     });
     expect((await orderDetail(counted)).lines[0]).not.toHaveProperty("unitName");
   });
+
+  it("keeps a filed unit named like Each on an invoice without a bill when the quantity is a fraction", async () => {
+    const unitName = { es: "ud" };
+    const half = await billlessSale(venue, { quantity: "0.5", unitName });
+    const two = await billlessSale(venue, { quantity: "2", unitName });
+
+    expect((await orderDetail(half)).lines[0]).toMatchObject({ quantity: "0.500", unitName });
+    const [whole] = (await orderDetail(two)).lines;
+    expect(whole).toMatchObject({ quantity: "2.000" });
+    expect(whole).not.toHaveProperty("unitName");
+  });
 });
 
 describe("a receipt made a full invoice", () => {

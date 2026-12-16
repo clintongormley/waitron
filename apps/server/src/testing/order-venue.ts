@@ -294,8 +294,8 @@ export async function contribute(venue: OrderVenue, billId: string, amount: stri
 
 /**
  * An invoice with no bill (`recordSale`, no `workingOrderId`):
- * `lineCount` lines of `unitPrice` at 21%, paid in cash, from the venue's own origin unless `origin`
- * names another. `unitPrice` is a price whose 21% is whole cents.
+ * `lineCount` lines of `quantity` at `unitPrice` and 21%, paid in cash, from the venue's own origin
+ * unless `origin` names another. The VAT on `quantity` times `unitPrice` must be whole cents.
  */
 export async function billlessSale(
   venue: OrderVenue,
@@ -303,19 +303,22 @@ export async function billlessSale(
     origin = venue.cfg.origin,
     lineCount = 1,
     unitPrice = "10.00",
+    quantity = "1",
     unitName,
     receipt,
   }: {
     origin?: SaleOrigin;
     lineCount?: number;
     unitPrice?: string;
+    quantity?: string;
     unitName?: Record<string, string>;
     receipt?: Parameters<typeof recordSale>[2]["receipt"];
   } = {},
 ): Promise<string> {
   // Identical lines merge on the ticket, so each of several lines is numbered.
   const name = (index: number) => (lineCount === 1 ? "Venta suelta" : `Venta suelta ${index + 1}`);
-  const total = ((lineCount * Math.round(Number(unitPrice) * 121)) / 100).toFixed(2);
+  const lineTotal = (Number(unitPrice) * Number(quantity)).toFixed(2);
+  const total = ((lineCount * Math.round(Number(lineTotal) * 121)) / 100).toFixed(2);
   const { saleId } = await inTx(venue, (tx) =>
     recordSale(tx, venue.backend, {
       operationDescription: "Restaurante",
@@ -329,11 +332,11 @@ export async function billlessSale(
         lineNo: index + 1,
         name: name(index),
         descriptions: { [venue.cfg.locale]: name(index) },
-        quantity: "1",
+        quantity,
         ...(unitName === undefined ? {} : { unitName }),
         unitPrice,
         vatRate: "21.00",
-        lineTotal: unitPrice,
+        lineTotal,
       })),
       clock: venue.clock,
       settlement: {

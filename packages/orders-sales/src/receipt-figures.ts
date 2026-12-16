@@ -278,8 +278,7 @@ function clamp(value: Decimal, ceiling: Decimal): Decimal {
 }
 
 /** A count for the Each unit, a line with no unit, or an extra priced per portion (its portions);
- *  an amount and its unit for any other. A venue's own unit can be named like Each and still hold
- *  fractions, so a unit judged by its name is a count only when the quantity is whole. */
+ *  an amount and its unit for any other. */
 export function quantityText(
   line: Pick<TillSaleLine, "quantity" | "unitName" | "soldInEach" | "net">,
   namesLocale: string,
@@ -298,13 +297,21 @@ export function quantityText(
   const amount = quantityForDisplay(line.quantity, locale);
   if (unitName == null || line.soldInEach === true) return { amount, unit: null };
   // `soldInEach` marks a line whose recorded context says Each; any other line is judged by its names.
-  const counted = isEachUnitSnapshot(unitName) && Number.isInteger(Number(line.quantity));
+  const counted = isCountedInEach(unitName, line.quantity);
   return { amount, unit: counted ? null : resolveSnapshotText(unitName, namesLocale, namesLocale) };
 }
 
-export function isEachUnitSnapshot(unitName: Readonly<Record<string, string>>): boolean {
-  return Object.entries(unitName).every(
-    ([language, text]) =>
-      (EACH_UNIT.abbreviation as Record<string, string>)[language.split("-")[0]!] === text,
+/** Whether a saved line, judged by its unit's names, is a count of the Each unit. A venue's own unit
+ *  can be named like Each and still hold fractions, so only a whole quantity is a count. */
+export function isCountedInEach(
+  unitName: Readonly<Record<string, string>>,
+  quantity: string,
+): boolean {
+  return (
+    Number.isInteger(Number(quantity)) &&
+    Object.entries(unitName).every(
+      ([language, text]) =>
+        (EACH_UNIT.abbreviation as Record<string, string>)[language.split("-")[0]!] === text,
+    )
   );
 }

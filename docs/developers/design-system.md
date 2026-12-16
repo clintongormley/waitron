@@ -2072,6 +2072,9 @@ indent a long name’s next lines.
 A full invoice’s table and an A4 page keep the amount in a column of their own, without `quantityLead`.
 On the roll, a full invoice’s dish with no filed net figures prints outside that table, with
 `quantityLead`.
+On receipts and invoices, take the quantity and its unit from `quantityText` in
+`packages/orders-sales/src/receipt-figures.ts`, which can turn a weight into a count of priced
+portions. It calls `quantityForDisplay` for every other quantity.
 
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
 `0.5 kg Pulpo`, with the unit in the screen language. Pass `dishLineParts` to `kitchenDishName` on
