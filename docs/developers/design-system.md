@@ -3145,6 +3145,58 @@ Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the choo
 alerts. The dot is 12 px in both places; the chooser puts it after the Ready count on a Counter row.
 `words` is required: it is the alert a screen reader speaks for the dot.
 
+### All zones on a narrow floor (till)
+
+On a floor narrower than the wide till's, **All zones** has the bar's Map / List button when any of its
+seating areas has a placed table. `FloorZones` (`apps/till/src/screens/till-floor-zones.ts`) puts the
+choice in `overviewView`, Map until the device remembers List, and keeps it under `ALL_ZONES_KEY`,
+apart from each room's. A wide till, or a device with no placed table, leaves it unset.
+
+List is `floorOverview` with no rooms: the counter cards above the jobs. Map is
+`floorOverviewMap(rooms, marks, select, transfers, counters, selectCounter, now, mapWidth, mapRoom)`
+(`apps/till/src/screens/floor-overview.ts`): waiting transfers, the Key, a card for each seating area
+in zone order, then the counter cards. Each area's card is drawn one of three ways, and a tap
+anywhere on it calls `select` with the area's key:
+
+- Its name, its dot and its small map, which is inert: its tables do not open on their own.
+- A block, when the map's tables would be too small. It has no dot. The card takes the fill, text and
+  outline colours `floorZoneMarkStyles` gives its most urgent alert, and is plain without one; the
+  alert's words stay for a screen reader. While the box can't be reached, the fill and the alert's
+  outline fade halfway to the card's surface colour, and the name takes the normal text colour. The
+  focus ring does not fade. A small map fades whole.
+- Its name and dot alone, when no table is placed, or until `mapWidth` is known.
+
+Each piece has a row to itself, except on a phone held sideways (`LANDSCAPE_PHONE`). There, blocks next
+to each other in zone order share a row: as many as fit at 176 px or wider, three at most, and they
+fill the row between them. Blocks in one row are equally tall, and a long name
+wraps. A map, a name alone, the Key, the transfers and the counter cards keep their own row, and no
+block moves ahead of one.
+
+`mapWidth` is the width every small map has. `smallMapWidth(host, stackWidth)` works it out: the width of
+`.overview-stack` less a card's padding and border. Never measure a card for it: a block that shares a
+row is narrower, and other rooms could lose their maps. `mapRoom` is
+the tallest a map may be. `smallMapRoom(host, pageHeight, nameHeight)` works it out: the page's height
+less the name, the gap under it and the card's padding and border, so that a card just fits the page.
+The page is the till shell's scrolling body. Its height does not change with what the floor draws, so
+neither the "Can't reach the box" notice, a waiting transfer nor a map becoming a block changes
+`mapRoom`. A staff notice does take height from the page, because the shell draws it above the body.
+The name's height is the first card's, or sideways one line (`.overview-name-probe`), because there the
+first name can wrap more once its room is a block. So a card whose name takes more lines can be taller
+than the page. The floor screen measures all three with `FirstWidth`
+(`apps/till/src/widgets/first-width.ts`). Outside a till shell there is no page to measure, and
+`mapRoom` has no limit.
+
+`fitSmallMap(placements, width, maxHeight)` from `@waitron/ui` decides between map and block. Pass an area's table
+placements, the width in pixels its map would have and the greatest height it may have, which is
+unlimited when left out. It returns `null` with no placements, else
+`height`, the map's height in pixels, and `isMap`, true when the longer side of every table, as drawn,
+is at least 44 px. The height is never more than `width` or `maxHeight`, nor more than the plan needs once it is drawn
+at its largest, 15 px a grid square: 180 px for one new table. The answer holds only for a `wt-floor-map` of
+exactly that width and height, with no `compact`, `corner`, border or padding. So set the returned
+height as its `block-size`, unrounded, and turn off any `aspect-ratio`, `min-block-size` and
+`max-block-size`. Scrolling must not change the width either: the till reserves the scrollbar's room
+while Map shows, or a map could become a block and back without end.
+
 ### The order's sent rows (till)
 
 On the till's opened held or served group, More's tap area is 44 px wide and 24 px tall (WCAG

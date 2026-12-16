@@ -29,6 +29,10 @@ export function placeNotices(style: CSSStyleDeclaration, place: FloorRefusalPlac
     else style.setProperty(`--till-floor-refusal-${side}`, `${place[side]}px`);
 }
 
+/** What the shell scrolls the floor in, which ends where its dots and bar start. */
+export const floorScroller = (floor: Element): Element | null =>
+  floor.assignedSlot?.parentElement ?? null;
+
 /** Floats the floor's refusal 8 px above the foot of what the floor scrolls in, tells the app where
  * it is, so its notices sit above it, and hides it, telling no place, while a drag shows the bin. */
 export class FloorRefusalBox implements ReactiveController {
@@ -65,9 +69,8 @@ export class FloorRefusalBox implements ReactiveController {
     return this.#host.renderRoot.querySelector<HTMLElement>(selector);
   }
 
-  /** What the shell scrolls the floor in, which ends where its dots and bar start. */
   #area(): Element {
-    return this.#host.assignedSlot?.parentElement ?? this.#host;
+    return floorScroller(this.#host) ?? this.#host;
   }
 
   #watch(watched: Element[]): void {

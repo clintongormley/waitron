@@ -8,6 +8,7 @@ import { seatsGuests } from "../state/floor-today.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
 import { floorZoneMarks, type FloorCollectionChoice, type ZoneJob } from "../widgets/floor-bar.js";
 import { floorOverviewRooms, type OverviewRoom } from "./floor-overview.js";
+import { ALL_ZONES_KEY } from "./floor-zone-paging.js";
 import type { ZonedTable } from "./till-floor-layout-edits.js";
 
 function placedAt(table: TableState, pending: Map<string, TodayPlacement>): TableState {
@@ -30,6 +31,9 @@ export interface ZoneOnScreen {
   onMap: FloorMapTable[];
   unplaced: TableState[];
   overviewRooms?: OverviewRoom[];
+  /** All zones' own Map or List; unset on a wide till and where no seating area has a placed table.
+   * `view` stays "list" for All zones either way. */
+  overviewView?: FloorView;
   collection: FloorCollectionJob[][];
 }
 
@@ -113,8 +117,14 @@ export class FloorZones {
           (activeKey === undefined ? undefined : options.viewMemory?.read(activeKey)) ??
           (onMap.length > 0 ? "map" : "list"));
     const overviewRooms =
-      options.showAllZones && roomKeys !== null && options.wideFloor
+      options.showAllZones && roomKeys !== null
         ? floorOverviewRooms(tabs, roomKeys, options.tables, options.drawnAt)
+        : undefined;
+    const overviewView =
+      !options.wideFloor && overviewRooms?.some(({ tables }) => tables.length > 0)
+        ? (options.viewOverride.get(ALL_ZONES_KEY) ??
+          options.viewMemory?.read(ALL_ZONES_KEY) ??
+          "map")
         : undefined;
     this.#zone = {
       tabs,
@@ -127,7 +137,8 @@ export class FloorZones {
       listed,
       onMap,
       unplaced,
-      overviewRooms,
+      overviewRooms: options.wideFloor || overviewView === "map" ? overviewRooms : undefined,
+      overviewView,
       // Only the station screen reads notSent, which needs the whole of floorJobs.
       collection: options.collectionStation
         ? floorJobs(listedTables(roomTables), options.drawnAt).stations

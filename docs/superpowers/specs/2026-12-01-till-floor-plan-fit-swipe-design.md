@@ -102,6 +102,7 @@ From the same width as today's switch (800 px):
   list as well, but in a column on the right").
 - No count line on a card (owner: "not needed i think, you can see it").
 - Narrower than that, All zones stays as today.
+  (15 December 2026: replaced by A2043, [All zones on a phone gets Map and List](../plans/2026-12-15-a2043-3-all-zones-phone-map.md).)
 
 ### 5. Picking a table up (owner)
 

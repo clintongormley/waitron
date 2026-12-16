@@ -47,6 +47,16 @@ export const tillFloorScreenStyles = css`
     inset-block-start: 0;
   }
 
+  /* On All zones' Map the notice takes its own room, clear of the Key. */
+  .offline-notice-anchor:has(+ .overview-stack) {
+    block-size: auto;
+    margin-block-end: 0;
+  }
+
+  .offline-notice-anchor:has(+ .overview-stack) > .first-read-notice {
+    position: relative;
+  }
+
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .map-card:has(> .first-read-notice) {
       flex-direction: column;

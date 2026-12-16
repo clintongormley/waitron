@@ -4,6 +4,9 @@ export { NEW_TABLE_SIZE };
 export const GRID_SQUARE_PX = 12;
 export const NAME_MIN_PX = 28;
 export const CUE_MIN_PX = 36;
+/** The most pixels per grid square a plan is enlarged to when fitted. */
+export const MAX_FIT_SCALE = 120 / NEW_TABLE_SIZE;
+const SMALL_MAP_TABLE_MIN_PX = 44;
 
 const GRID_MAX = 999;
 const CROP_MARGIN = 2;
@@ -262,6 +265,34 @@ export function unionRect(a: PlanRect, b: PlanRect): PlanRect {
 /** Pixels per grid square that fit the whole crop into the viewport. */
 export function fitScale(crop: PlanRect, viewport: { width: number; height: number }): number {
   return Math.min(viewport.width / crop.width, viewport.height / crop.height);
+}
+
+/**
+ * A plan fitted to a card `width` px wide, as a `wt-floor-map` with neither `compact` nor `corner`
+ * fits it: the map's height, never more than its width, than the plan needs at its largest or than
+ * `maxHeight`, and whether every table is drawn large enough to show the area as a map.
+ */
+export function fitSmallMap(
+  placements: readonly PlanPlacement[],
+  width: number,
+  maxHeight = Infinity,
+): { height: number; isMap: boolean } | null {
+  const crop = cropToTables(placements);
+  if (crop === null) return null;
+  const height = Math.min(
+    width,
+    (width * crop.height) / crop.width,
+    MAX_FIT_SCALE * crop.height,
+    maxHeight,
+  );
+  const scale = Math.min(MAX_FIT_SCALE, fitScale(crop, { width, height }));
+  const smallest = Math.min(
+    ...placements.map((placement) => {
+      const drawn = rotatedRect(placement);
+      return Math.max(drawn.width, drawn.height) * scale;
+    }),
+  );
+  return { height, isMap: smallest >= SMALL_MAP_TABLE_MIN_PX - EPSILON };
 }
 
 export function gridExtent(

@@ -5,6 +5,7 @@ import { endSlideOf, slidIn, SLOW_SHEET } from "@waitron/ui/src/test-helpers.js"
 import { fill, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
+  floorRoomControls,
   mountWidget,
   pageAt,
   resetPage,
@@ -720,6 +721,8 @@ describe("till-floor-screen: the map's Key", () => {
   it("puts no Key on a list, which draws no table colours", async () => {
     await pageAt(390, 844);
     const listed = await mount({ allZones: true });
+    (await floorRoomControls(listed)).querySelector<HTMLElement>("[data-view-toggle]")!.click();
+    await listed.updateComplete;
     expect(listed.shadowRoot!.querySelector("[data-floor-overview]")).toBeNull();
     expect(keys(listed)).toHaveLength(0);
     cleanupWidgets();

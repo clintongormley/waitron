@@ -47,7 +47,7 @@ import {
   type PlanPlacement,
   type PlanRect,
   bounds,
-  NEW_TABLE_SIZE,
+  MAX_FIT_SCALE,
   cropToTables,
   fitScale,
   joinOverlapArea,
@@ -149,7 +149,6 @@ interface Travel {
   dy: number;
 }
 
-const MAX_FIT_SCALE = 120 / NEW_TABLE_SIZE;
 const MAX_ZOOM = 4;
 
 interface Group {

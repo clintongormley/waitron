@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, type WtFloorMap } from "@waitron/ui";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import {
   api as apiStub,
@@ -25,6 +25,7 @@ import { blurAll, pageAt, resetPage, startCounterBasket } from "./widgets/test-h
 beforeEach(() => applyTokens(document.documentElement));
 afterEach(async () => {
   document.documentElement.removeAttribute("data-wt-theme-root");
+  localStorage.clear();
   await resetPage();
 });
 
@@ -157,6 +158,14 @@ async function allZones(
   return { el, root, controls, dots: zoneDots(), arrow };
 }
 
+/** Presses the bar's List button, as a phone's All zones opens on Map. */
+async function chooseList(el: TillApp): Promise<void> {
+  const button = shell(el).shadowRoot!.querySelector("[data-view-toggle]")!;
+  expect(button.textContent?.trim()).toBe("List");
+  await userEvent.click(button);
+  await floor(el)!.updateComplete;
+}
+
 const box = (element: Element) => element.getBoundingClientRect();
 const sides = ["previous", "next"] as const;
 
@@ -166,6 +175,7 @@ for (const [width, height] of [
 ] as const) {
   it(`at ${width}×${height} All zones' rows run edge to edge and its arrows stay at the ends of the dots line, clear of every row`, async () => {
     const { el, root, controls, dots, arrow } = await allZones(width, height, longList);
+    await chooseList(el);
     const rows = [...root.querySelectorAll(".floor-job, .floor-job-tables")];
     expect(rows.length).toBeGreaterThan(40);
     const scroller = controls.querySelector<HTMLElement>("main.body")!;
@@ -255,10 +265,11 @@ it("draws the icons of All zones' arrows in the muted text colour", async () => 
 });
 
 it("at 390 px a quiet All zones gives its one sentence the page's width, less its own margins", async () => {
-  const { root } = await allZones(390, 844, [
+  const { el, root } = await allZones(390, 844, [
     ...free,
     ...[4, 5, 6].map((at) => tableIn("z1", at, { shortName: String(at) })),
   ]);
+  await chooseList(el);
   const sentence = root.querySelector("[data-floor-calm] p")!;
   expect(sentence.textContent?.trim()).toBe("0 tables seated, nothing needed. 6 tables free.");
   expect([box(sentence).left, box(sentence).right]).toEqual([16, 390 - 16]);
@@ -278,7 +289,7 @@ it("the plan that slid off towards All zones is never back at rest before All zo
   screen.reducedMotion = false;
   screen.setAllZones!(false);
   const map = await vi.waitFor(() => {
-    const found = screen.shadowRoot!.querySelector("wt-floor-map");
+    const found = screen.shadowRoot!.querySelector<WtFloorMap>("[data-floor-map]");
     expect(found?.fitKey).toBe("z1");
     return found!;
   });
@@ -772,3 +783,46 @@ it("at 1024×768 a counter chosen while Left slides the room towards All zones o
   await settle(el);
   expect(shown(el)).toBe("c1");
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+] as const) {
+  it(`at ${width}×${height} All zones' map cards, blocks and counter cards sit 16 px from the screen's edges`, async () => {
+    const far = {
+      ...free[1]!.today!,
+      placement: { ...free[1]!.today!.placement!, x: 90 },
+    };
+    const { root, controls } = await allZones(
+      width,
+      height,
+      [...free, tableIn("z2", 4, { today: far })],
+      ["c1"],
+    );
+    await vi.waitFor(() =>
+      expect(
+        ["z1", "z2", "z3"].map((id) => {
+          const card = root.querySelector(`[data-floor-overview-zone="${id}"]`)?.closest("article");
+          return [
+            card?.querySelector("wt-floor-map") != null,
+            card?.hasAttribute("data-overview-block"),
+          ];
+        }),
+      ).toEqual([
+        [true, false],
+        [false, true],
+        [true, false],
+      ]),
+    );
+    const cards = [...root.querySelectorAll(".overview-room, .floor-counter-card")];
+    expect(cards).toHaveLength(4);
+    // Where a scrollbar takes room, as in Chromium on Linux, the page ends where that room starts.
+    const pageWidth = controls.querySelector<HTMLElement>("main.body")!.clientWidth;
+    expect([width, width - 15]).toContain(pageWidth);
+    for (const card of cards)
+      expect([box(card).left, box(card).right]).toEqual([16, pageWidth - 16]);
+    expect(box(root.querySelector("till-floor-key")!).right).toBeCloseTo(pageWidth - 16);
+    for (const [at, card] of cards.slice(1).entries())
+      expect(box(card).top - box(cards[at]!).bottom).toBeCloseTo(16);
+  });
+}

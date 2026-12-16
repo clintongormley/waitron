@@ -1072,6 +1072,8 @@ Bar 9 min"); a tap goes there. The owner: "i like the Terrace warning (ie the mo
 deal with)". It is not shown on "All zones", which already lists every zone. Everything above the bar
 is the map or the list.
 
+_2026-12-13: #5888 (A1974) removed the line for another zone's job; a room's page shows only that room's jobs._
+
 ### 9.2 The map comes first, and each table shows its job
 
 On a phone **the map comes first** (owner chose it over a list first and over a smaller map with a
@@ -1163,6 +1165,9 @@ or if it should all be part of the single list view", and "it is nice to see by 
 - The list follows the zone chosen; "All zones" lists every zone on the device. On a phone, "All
   zones" has only the list (no Map button); ☰'s section for the zone then shows the zone last
   chosen. (Calls made in the write-up.)
+  _2026-12-15: A2043 gives All zones on a phone Map and List when any area has a placed table,
+  opening on Map until the device remembers a choice
+  ([plan](../plans/2026-12-15-a2043-3-all-zones-phone-map.md))._
 - When nothing needs doing, the list is a calm screen saying how many tables are seated and free.
 
 ### 9.4 Zones: one list for tables and counters
@@ -1571,6 +1576,7 @@ How to read it:
 - `ak` 3 draws a Map button on "All zones"; a phone shows none there (§9.3). The tick meant to sit
   above "Nothing needs doing" did not draw, and the owner approved the frame without it: there is
   none.
+  _2026-12-15: a phone now shows the Map button there when any area has a placed table (A2043)._
 
 ### 14.2 Pieces used on every screen
 

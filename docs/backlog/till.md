@@ -729,20 +729,21 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   house icon, which goes to that zone's home (the floor plan, or the counter's list). Keep the bar when the list cannot open, so staff can still reach the menu
   (watcher, 14 December at 00:17).
 
-**Zones**
-
-- **All zones on a phone gets Map and List.** List is today's page. Map shows the counter cards, then
-  each seating area's map, one under another; where there is no room, an area becomes one tile with
-  its name, in its most urgent status's colour. Owner: "maybe on a phone we retain the map/list choice
-  for the All Zones page"; to the stacked maps: "yes, depending on space. it could reduce to a single
-  blob representing that floor plan with the highest status". Drawings go to the owner before it is
-  built.
-
 ## Decisions and deliberate limits
 
 - **Moving a served portion (watcher, 15 December 2026).** If you serve portions of a dish at
   different times on one line, moving one from the partly served line uses the latest serving
   time for both. Waitron does not keep a separate time for each portion.
+
+- **All zones on a phone (A2043, owner, 2026-12-15): "Yes except sure the maps first instead of the
+  list".** It opens on Map the first time, then on the device's last choice. A tap on a small map opens
+  that area. An area whose smallest table would be drawn under 44 px is a block filled in its most
+  urgent alert's colour. A small map is kept short enough for the page to show it under the first
+  area's name, so more areas are blocks on a phone held sideways (design reviewer, 16 December, not an
+  owner decision). Sideways, that name counts as one line (the build's choice), and blocks next to each other share a
+  row, three at most (owner, 2026-12-16: "we can fit in 2-3 blocks in each row"), each at least 176 px
+  wide (the build's figure, not the owner's).
+  [Plan](../superpowers/plans/2026-12-15-a2043-3-all-zones-phone-map.md).
 
 - **Discard and Back together (watcher, 13 December 2026).** In Chromium, pressing Back in the same
   task that released Discard's history move left Order showing. We haven't tested that timing on a
@@ -2252,7 +2253,7 @@ Tables and Counter. On a handheld, the table shortcuts sit beside More in Find a
 The Tables zone chooser opens selected Counter zones on tills and handhelds, and opens the
 device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
 **New order**. On a till that starts on Tables, **New sale** on Paid returns to that Counter's
-overview. A handheld keeps the shared zone chooser and urgent cue on Counter.
+overview. A handheld keeps the shared zone chooser on Counter.
 Counter orders use the table ticket's dish rows and action bar. Their ⋮ offers **Full invoice**,
 also available from **Pay**. Counter and wide Table orders show receipt-printer status when it is
 unknown, unconfigured or unavailable.
@@ -2260,8 +2261,8 @@ Demo bar seats have their own table zone and the dashboard offers floor plans fo
 In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
 when it is paid. **+ New bill** starts another round at the same seat.
 On a narrow Tables screen, List groups the room's collection jobs by station, names dishes and offers
-Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
-the device’s table zones into one list. A single room shows the most urgent job elsewhere.
+Collected for all fully ready dishes at the table, with Undo. In All zones, List brings those jobs
+from the device’s table zones together.
 A narrow till with Counter can open a queue from its ready count.
 Receiving desks can open incoming transfers from Tables and the Counter queue. **More → Transfers**
 handles sending, outgoing history and withdrawal. The transfer's table picker stays
@@ -2282,8 +2283,9 @@ offers Undo for 5 seconds. Holding a new dish
 selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and
 Send these now.
 The Tables map fills its space, fits the whole room, and pages between table zones with a swipe
-or Left and Right. On a wide screen, All zones opens the room maps beside jobs grouped by room.
-**List** shows those jobs across the full width.
+or Left and Right. On a wide screen, All zones shows the room maps beside one list of
+jobs from every room. On a narrow one it opens on the maps when any room has tables placed, and
+**List** shows the jobs.
 Counter To do, order, menu, table-move and bill action panels, and
 Send and move allergy prompts remain.
 Table and Counter Pay show the
