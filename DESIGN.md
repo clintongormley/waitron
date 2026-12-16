@@ -593,9 +593,10 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   (`docs/superpowers/specs/2026-12-02-one-of-each-ui-design.md`). The same design allows the full
   date and year on the clock-check screens, in setup sentences naming a deadline, clock reading or
   saved event, and on the till's refund acknowledgment.
-- **The Venue settings time zone change preview** also shows the full date and year, never `Today`:
-  `6 Oct 2026 06:30` / `6 oct 2026 06:30`. Produced by `formatAbsoluteTime` in
-  `packages/shared/src/date-time.ts` (the watcher, 15 Dec 2026 15:49, not an owner decision).
+- **The Dashboard's "Confirm the venue time zone" page** also shows the full date and year, never
+  `Today`, because the date is part of what the person checks: `15 Oct 2026 01:30` /
+  `15 oct 2026 01:30`. Produced by `formatAbsoluteTime` in `packages/shared/src/date-time.ts`
+  (owner, 16 Dec 2026 09:49, "Yes, land it", to the page's picture; #6182).
 
 ### Time of day
 
@@ -841,17 +842,17 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `hora de Europa central` / `hora d’Europa central`, with a small first letter in Spanish, Catalan
   and Valencian. The Dashboard uses the long form: where a line gives the zone for the times under
   it, `Time zone: Central European Time` / `Zona horaria: hora de Europa central`.
-- **Place first:** a list of zones to pick from, and the two clocks compared before a change, read
-  `Mainland Spain (Central European Time)` / `España peninsular (hora de Europa central)`. Any other
-  sentence, row or heading names the zone alone.
+- **Nobody picks a zone:** it follows the venue's province. Venue settings shows it as a line to
+  read, under Province when editing, with no note about why it cannot be changed. The zone is always
+  named alone, never with the place first.
 - **Exceptions on the Dashboard:** UTC is always `UTC`. A saved zone that cannot be read is shown as
   it was saved.
 - **Use:** `formatZoneName` in `packages/shared/src/date-time.ts`; on the Dashboard `formatVenueZone`
-  (`packages/dashboard-kit/src/date-format.ts`) and, with the place, `venueZoneLabel`
-  (`apps/dashboard/src/venue-zone-label.ts`).
-- **Owner decision:** none recorded for the wording. Words in place of the raw name: the watcher's
-  item A2073. The place first, `UTC`, the Catalan small letter, and the zone alone elsewhere: lane A
-  and lane P, 15 Dec 2026 (#6149).
+  (`packages/dashboard-kit/src/date-format.ts`).
+- **Owner decision:** the zone follows the address, 15 Dec 2026 15:35, "Surely we should set this
+  automatically based on the address" (A2076, #6182). None recorded for the wording: words in place
+  of the raw name are the watcher's item A2073; `UTC`, the Catalan small letter and the zone named
+  alone are lane A and lane P, 15 Dec 2026 (#6149).
 
 ## Patterns
 
