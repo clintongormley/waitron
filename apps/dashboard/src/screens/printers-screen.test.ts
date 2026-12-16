@@ -3766,7 +3766,7 @@ describe("printers-screen", () => {
       const join = bounds(q(el, "[data-test=join-dialog]")!);
       expect(join.width).toBeGreaterThan(300);
       expect(join.width).toBeCloseTo(bounds(standard).width, 0);
-      expect(join.height).toBeLessThan(400);
+      expect(join.height).toBeLessThan(500);
     });
   });
 

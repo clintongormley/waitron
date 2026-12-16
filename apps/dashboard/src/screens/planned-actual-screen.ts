@@ -1,6 +1,6 @@
 import { formatDayLength } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
-import { LitElement, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -9,14 +9,14 @@ import {
   periodStepperStyles,
   type DataTableColumn,
 } from "@waitron/ui";
-import { periodLabel, periodLabelCandidates, periodStep } from "../hours-format.js";
+import { hoursDate, periodLabel, periodLabelCandidates, periodStep } from "../hours-format.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { t } from "../i18n/t.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PlannedVsActualRow } from "../api/staff-api.js";
 import { MS_PER_DAY, mondayOf, today } from "../date-utils.js";
 import { personNameMap, resolvePersonName } from "../person-utils.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 
 function weekEnd(monday: string): string {
   return new Date(Date.parse(`${monday}T00:00:00Z`) + 7 * MS_PER_DAY).toISOString().slice(0, 10);
@@ -44,14 +44,6 @@ export class PlannedActualScreen extends LitElement {
         gap: var(--wt-space-2);
         margin-bottom: var(--wt-space-4);
       }
-      .muted {
-        color: var(--wt-color-text-muted);
-        margin-top: var(--wt-space-3);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
     `,
   ];
 
@@ -59,42 +51,31 @@ export class PlannedActualScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => {
-      this.errorKey = codeOf(error);
-    },
-    (error) => {
-      if (this.errorKey === codeOf(error)) this.errorKey = null;
-    },
+    () => undefined,
   );
 
   @state() private weekMonday = mondayOf(today());
   @state() private rows: PlannedVsActualRow[] = [];
   @state() private rowsLoaded = false;
-  @state() private errorKey: string | null = null;
   #names = new Map<string, string>();
 
   override connectedCallback(): void {
     super.connectedCallback();
-    void this.#load();
+    void this.#read();
   }
 
-  async #load(): Promise<void> {
-    this.errorKey = null;
-    try {
-      await Promise.all([
-        this.#queries.watch("listStaff", [], (value) => {
-          this.#names = personNameMap(value);
-          this.requestUpdate();
-        }),
-        this.#loadRows(),
-      ]);
-    } catch (error) {
-      this.#fail(error);
-    }
-  }
+  /** Never rejects: the queries hold each failure. */
+  readonly #read = (): Promise<unknown> =>
+    Promise.allSettled([
+      this.#queries.watch("listStaff", [], (value) => {
+        this.#names = personNameMap(value);
+        this.requestUpdate();
+      }),
+      this.#readRows(),
+    ]);
 
-  async #loadRows(): Promise<void> {
-    await this.#queries.watch(
+  #readRows(): Promise<void> {
+    return this.#queries.watch(
       "getPlannedVsActual",
       [this.weekMonday, weekEnd(this.weekMonday)],
       (value) => {
@@ -104,21 +85,12 @@ export class PlannedActualScreen extends LitElement {
     );
   }
 
-  #fail(error: unknown): void {
-    this.errorKey = codeOf(error);
-  }
-
-  async #onSelectWeek(value: string): Promise<void> {
+  #onSelectWeek(value: string): void {
     this.weekMonday = mondayOf(value);
-    this.#queries.release("getPlannedVsActual");
     this.rows = [];
     this.rowsLoaded = false;
-    this.errorKey = null;
-    try {
-      await this.#loadRows();
-    } catch (error) {
-      this.#fail(error);
-    }
+    this.#queries.release("getPlannedVsActual");
+    void this.#readRows().catch(() => undefined);
   }
 
   #name(personId: string): string {
@@ -139,10 +111,6 @@ export class PlannedActualScreen extends LitElement {
     `;
   }
 
-  #renderError(errorKey: string): TemplateResult {
-    return html`<p class="error" role="alert" data-test="error">${codeMessage(errorKey)}</p>`;
-  }
-
   #renderBody(): TemplateResult {
     const week = { start: this.weekMonday, end: weekEnd(this.weekMonday) };
     return html`
@@ -152,28 +120,25 @@ export class PlannedActualScreen extends LitElement {
           candidates: periodLabelCandidates(),
           previousLabel: t("hours.previous"),
           nextLabel: t("hours.next"),
-          onStep: (step) => void this.#onSelectWeek(periodStep(week, step)),
+          onStep: (step) => this.#onSelectWeek(periodStep(week, step)),
           todayLabel: t("hours.today"),
-          onToday: () => void this.#onSelectWeek(today()),
+          onToday: () => this.#onSelectWeek(today()),
         })}
       </div>
-      ${
-        this.rows.length === 0
-          ? this.rowsLoaded
-            ? html`<p class="muted" data-test="empty">${t("planned.empty")}</p>`
-            : nothing
-          : this.#renderTable()
-      }
-      ${this.errorKey ? this.#renderError(this.errorKey) : nothing}
+      ${this.#renderTable()}
     `;
   }
   #renderTable(): TemplateResult {
     const name = (row: PlannedVsActualRow) => this.#name(row.personId);
-    const day = (row: PlannedVsActualRow) => row.workDate;
     const flags = (row: PlannedVsActualRow) => this.#flags(row);
     const columns: DataTableColumn<PlannedVsActualRow>[] = [
       { key: "person", label: t("planned.person"), rowHeader: true, cell: name, sortValue: name },
-      { key: "day", label: t("planned.day"), cell: day, sortValue: day },
+      {
+        key: "day",
+        label: t("planned.day"),
+        cell: (row) => hoursDate(row.workDate, this.weekMonday),
+        sortValue: (row) => row.workDate,
+      },
       ...(["planned", "worked", "late"] as const).map((kind) => {
         const key = `${kind}Minutes` as const;
         const minutes = (row: PlannedVsActualRow) => row[key];
@@ -193,6 +158,8 @@ export class PlannedActualScreen extends LitElement {
         sortValue: flags,
       },
     ];
+    const failure =
+      this.#queries.failure("getPlannedVsActual") ?? this.#queries.failure("listStaff");
     return html`<wt-data-table
       report
       aria-label=${t("planned.title")}
@@ -211,6 +178,15 @@ export class PlannedActualScreen extends LitElement {
       .rows=${this.rows}
       .columns=${columns}
       .rowKey=${(row: PlannedVsActualRow) => `${row.personId}-${row.workDate}`}
+      .loading=${!this.rowsLoaded && !failure}
+      .loadingMessage=${t("planned.loading")}
+      .emptyMessage=${t("planned.empty")}
+      .readError=${
+        failure && {
+          ...dashboardReadError(failure.error, t("planned.load_failed")),
+          retry: this.#read,
+        }
+      }
     ></wt-data-table>`;
   }
 }

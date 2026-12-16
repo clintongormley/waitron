@@ -1,10 +1,11 @@
 import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { t } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PersonSummary, PlannedVsActualRow } from "../api/staff-api.js";
@@ -57,6 +58,24 @@ afterEach(() => {
 function reportRoot(el: PlannedActualScreen): ShadowRoot {
   return el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
 }
+
+const emptyText = (el: PlannedActualScreen) =>
+  reportRoot(el).querySelector(".empty-read-message")?.textContent?.trim();
+/** The words of the table's panel, `undefined` when it is not shown. */
+const panelText = (el: PlannedActualScreen) =>
+  reportRoot(el)
+    .querySelector("[data-first-read-failed] [role=alert]")
+    ?.textContent?.replace(/\s+/g, " ")
+    .trim();
+const cannotReach = () => readStateCopy(document.documentElement.lang).unreachable;
+const refused = (code: string) => `${t("planned.load_failed")} ${codeMessage(code)}`;
+const placeholders = (el: PlannedActualScreen) =>
+  reportRoot(el).querySelectorAll("wt-placeholder").length;
+
+const days = (el: PlannedActualScreen) =>
+  [...reportRoot(el).querySelectorAll("tbody tr")].map((row) =>
+    row.children[1]?.textContent?.trim(),
+  );
 
 function step(el: PlannedActualScreen, direction: "previous" | "next" | "today"): void {
   const button = el.shadowRoot!.querySelector<HTMLElement>(`[data-step=${direction}]`);
@@ -115,6 +134,41 @@ describe("planned-actual-screen", () => {
 
     await page.getByRole("button", { name: t("planned.planned"), exact: true }).click();
     await expect.poll(displayedDurations).toEqual(["15 min", "1 h", "2 h", "3 h"]);
+  });
+
+  it("writes each day as Hours does, with the year only outside the week's own", async () => {
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    const api = stubApi({
+      getPlannedVsActual: vi.fn().mockResolvedValue([
+        { ...rows[0]!, workDate: "2026-12-28" },
+        { ...rows[0]!, workDate: "2027-01-01" },
+      ]),
+    });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await flush(el);
+    expect(days(el)).toEqual(["lun 28 dic", "vie 1 ene 2027"]);
+  });
+
+  it("sorts Day by date, not by the words shown", async () => {
+    setLocale("en-GB");
+    vi.setSystemTime(new Date("2026-03-02T12:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
+    const api = stubApi({
+      getPlannedVsActual: vi
+        .fn()
+        .mockResolvedValue(
+          ["2026-03-06", "2026-03-02", "2026-03-04"].map((workDate) => ({ ...rows[0]!, workDate })),
+        ),
+    });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await flush(el);
+    await page.getByRole("button", { name: t("planned.day"), exact: true }).click();
+    await expect.poll(() => days(el)).toEqual(["Mon 2 Mar", "Wed 4 Mar", "Fri 6 Mar"]);
   });
 
   it("right-aligns the three duration headings and values with even-width digits", async () => {
@@ -181,7 +235,7 @@ describe("planned-actual-screen", () => {
       api,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=empty]")).not.toBeNull();
+    expect(emptyText(el)).toBe(t("planned.empty"));
   });
 
   it("shows no empty prompt while the opening rows read is still pending", async () => {
@@ -192,10 +246,15 @@ describe("planned-actual-screen", () => {
     await flush(el);
     expect(api.getPlannedVsActual).toHaveBeenCalledTimes(1);
     expect(el.shadowRoot!.querySelector("[data-test=week-picker]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=empty]")).toBeNull();
+    expect(emptyText(el)).toBeUndefined();
+    await expect.poll(() => placeholders(el)).toBeGreaterThan(0);
+    expect(emptyText(el)).toBeUndefined();
+    expect(reportRoot(el).querySelector(".table-loading [role=status]")?.textContent?.trim()).toBe(
+      t("planned.loading"),
+    );
   });
 
-  it("shows the error banner and no empty prompt when the opening rows read fails, and the empty prompt once a read answers with no rows", async () => {
+  it("shows the failed-load panel and no empty prompt when the opening rows read fails, and the empty prompt once a read answers with no rows", async () => {
     const liveData = new LiveData();
     const api = Object.assign(
       stubApi({
@@ -209,21 +268,15 @@ describe("planned-actual-screen", () => {
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api,
     });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=error]")?.textContent?.trim()).toBe(
-        codeMessage("connection.failed"),
-      ),
-    );
+    await vi.waitFor(() => expect(panelText(el)).toBe(cannotReach()));
     expect(el.shadowRoot!.querySelector("[data-test=week-picker]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=empty]")).toBeNull();
+    expect(emptyText(el)).toBeUndefined();
     liveData.refresh();
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=empty]")).not.toBeNull(),
-    );
-    expect(el.shadowRoot!.querySelector("[data-test=error]")).toBeNull();
+    await vi.waitFor(() => expect(emptyText(el)).toBe(t("planned.empty")));
+    expect(panelText(el)).toBeUndefined();
   });
 
-  it("shows the error banner when a load rejects", async () => {
+  it("says in the panel why a load was refused", async () => {
     const api = stubApi({
       getPlannedVsActual: vi.fn().mockRejectedValue({ code: "convenio.not_found" }),
     });
@@ -231,7 +284,7 @@ describe("planned-actual-screen", () => {
       api,
     });
     await flush(el);
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("convenio.not_found");
+    expect(panelText(el)).toBe(refused("convenio.not_found"));
   });
 
   it("renders the no-show / unplanned flags, and the raw id when the person is unknown", async () => {
@@ -259,7 +312,7 @@ describe("planned-actual-screen", () => {
     expect(text).toContain("ghost"); // raw id shown when the person is not in the staff list
   });
 
-  it("hides the old week while the next loads and shows only the error if it fails", async () => {
+  it("hides the old week while the next loads and shows only the panel if it fails", async () => {
     const next = deferred<PlannedVsActualRow[]>();
     const api = stubApi({
       getPlannedVsActual: vi.fn().mockResolvedValueOnce(rows).mockReturnValueOnce(next.promise),
@@ -271,24 +324,23 @@ describe("planned-actual-screen", () => {
     expect(reportRoot(el).textContent).toContain("Ana");
     step(el, "next");
     await flush(el);
-    const report = () => el.shadowRoot!.querySelector("wt-data-table, [data-test=empty]");
-    expect.soft(report()).toBeNull();
+    expect(reportRoot(el).textContent).not.toContain("Ana");
+    await expect.poll(() => placeholders(el)).toBeGreaterThan(0);
+    expect(emptyText(el)).toBeUndefined();
     next.reject({ code: "convenio.not_found" });
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("convenio.not_found"),
-    );
-    expect(report()).toBeNull();
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("convenio.not_found");
+    await vi.waitFor(() => expect(panelText(el)).toBe(refused("convenio.not_found")));
+    expect(placeholders(el)).toBe(0);
+    expect(reportRoot(el).textContent).not.toContain("Ana");
+    expect(emptyText(el)).toBeUndefined();
   });
 
-  it("falls back to server.internal when a thrown error carries no code", async () => {
+  it("says only what could not be loaded when a thrown error carries no code", async () => {
     const api = stubApi({ listStaff: vi.fn().mockRejectedValue(new Error("network down")) });
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api,
     });
     await flush(el);
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("server.internal");
+    expect(panelText(el)).toBe(t("planned.load_failed"));
   });
 });
 
@@ -346,9 +398,6 @@ describe("planned-actual-screen week stepper", () => {
 });
 
 describe("planned-actual-screen — recovery after the server answers again", () => {
-  const errorText = (el: PlannedActualScreen) =>
-    el.shadowRoot!.querySelector("[data-test=error]")?.textContent?.trim();
-
   it("clears a failed rows read's message once the server answers again", async () => {
     const liveData = new LiveData();
     const api = Object.assign(
@@ -363,10 +412,10 @@ describe("planned-actual-screen — recovery after the server answers again", ()
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api,
     });
-    await vi.waitFor(() => expect(errorText(el)).toBe(codeMessage("connection.failed")));
-    expect(el.shadowRoot!.querySelector("[data-test=empty]")).toBeNull();
+    await vi.waitFor(() => expect(panelText(el)).toBe(cannotReach()));
+    expect(emptyText(el)).toBeUndefined();
     liveData.refresh();
-    await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
+    await vi.waitFor(() => expect(panelText(el)).toBeUndefined());
     expect(reportRoot(el).textContent).toContain("4 h");
   });
 
@@ -384,12 +433,75 @@ describe("planned-actual-screen — recovery after the server answers again", ()
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api,
     });
-    await vi.waitFor(() =>
-      expect((el as unknown as { errorKey: string | null }).errorKey).toBe("connection.failed"),
-    );
+    await vi.waitFor(() => expect(panelText(el)).toBe(cannotReach()));
     liveData.refresh();
     await vi.waitFor(() => expect(reportRoot(el).textContent).toContain("Ana"));
     expect(reportRoot(el).textContent).toContain("4 h");
-    await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
+    await vi.waitFor(() => expect(panelText(el)).toBeUndefined());
+  });
+});
+
+describe("planned-actual-screen — loading and failed loads", () => {
+  async function pressTryAgain(el: PlannedActualScreen): Promise<void> {
+    reportRoot(el).querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+  }
+
+  it("draws grey shapes, not the failed week's panel, while another picked week is read", async () => {
+    let answer!: (value: PlannedVsActualRow[]) => void;
+    const api = stubApi({
+      getPlannedVsActual: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockReturnValueOnce(new Promise<PlannedVsActualRow[]>((resolve) => (answer = resolve))),
+    });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await flush(el);
+    expect(panelText(el)).toBe(cannotReach());
+
+    step(el, "next");
+    await flush(el);
+    expect(panelText(el)).toBeUndefined();
+    await expect.poll(() => placeholders(el)).toBeGreaterThan(0);
+    expect(emptyText(el)).toBeUndefined();
+
+    answer(rows);
+    await vi.waitFor(() => expect(reportRoot(el).textContent).toContain("Ana"));
+    expect(placeholders(el)).toBe(0);
+  });
+
+  it("reads the rows and the names again from Try again, then moves focus to the page's heading", async () => {
+    const api = stubApi({
+      getPlannedVsActual: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(rows),
+    });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await flush(el);
+    expect(panelText(el)).toBe(t("planned.load_failed"));
+    await pressTryAgain(el);
+    await vi.waitFor(() => expect(reportRoot(el).textContent).toContain("Ana"));
+    expect(panelText(el)).toBeUndefined();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
+    expect(api.getPlannedVsActual).toHaveBeenCalledTimes(2);
+    expect(api.listStaff).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the rows when a later read of the same week fails", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(), { liveData });
+    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+      api,
+    });
+    await vi.waitFor(() => expect(reportRoot(el).textContent).toContain("Ana"));
+    vi.mocked(api.getPlannedVsActual).mockRejectedValue({ code: "connection.failed" });
+    liveData.refresh();
+    await vi.waitFor(() => expect(panelText(el)).toBe(cannotReach()));
+    expect(reportRoot(el).textContent).toContain("Ana");
   });
 });

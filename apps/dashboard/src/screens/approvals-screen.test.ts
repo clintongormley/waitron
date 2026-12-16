@@ -1,8 +1,10 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PendingAbsence, PendingSwap, PersonSummary } from "../api/staff-api.js";
@@ -71,6 +73,33 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
 async function flush(el: ApprovalsScreen): Promise<void> {
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
+}
+const find = <E extends HTMLElement = HTMLElement>(el: ApprovalsScreen, selector: string) =>
+  el.shadowRoot!.querySelector<E>(selector);
+const errorText = (el: ApprovalsScreen) => find(el, "[data-test=error]")?.textContent?.trim();
+const panelCount = (el: ApprovalsScreen) =>
+  el.shadowRoot!.querySelectorAll("[data-first-read-failed]").length;
+/** The words of the page's panel, `undefined` when it is not shown. */
+const pagePanelText = (el: ApprovalsScreen) =>
+  find(el, "[data-test=read-error] [data-first-read-failed] [role=alert]")
+    ?.textContent?.replace(/\s+/g, " ")
+    .trim();
+const cannotReach = () => readStateCopy("es-ES").unreachable;
+const queueHeadings = (el: ApprovalsScreen) =>
+  [...el.shadowRoot!.querySelectorAll("h2")].map((heading) => heading.textContent);
+const bothHeadings = () => [t("approvals.swaps_title"), t("approvals.absences_title")];
+async function pressTryAgain(el: ApprovalsScreen, panel: string): Promise<void> {
+  find(el, `[data-test=${panel}] [data-first-read-retry]`)!.focus();
+  await userEvent.keyboard("{Enter}");
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
 }
 afterEach(cleanupWidgets);
 
@@ -213,19 +242,52 @@ describe("approvals-screen", () => {
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=no-swaps]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=no-absences]")).not.toBeNull();
+    expect(find(el, "[data-test=no-swaps] .empty-read-message")?.textContent).toBe(
+      t("approvals.none_swaps"),
+    );
+    expect(find(el, "[data-test=no-absences] .empty-read-message")?.textContent).toBe(
+      t("approvals.none_absences"),
+    );
   });
 
-  it("shows the error banner when a load rejects", async () => {
+  it("frames each empty sentence and leaves a queue with rows unframed", async () => {
+    const queues = {
+      "no-swaps": "listPendingSwaps",
+      "no-absences": "listPendingAbsences",
+    } as const;
+    for (const [empty, read] of Object.entries(queues)) {
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", {
+        api: stubApi({ [read]: vi.fn().mockResolvedValue([]) }),
+      });
+      await flush(el);
+      const card = find(el, `[data-test=${empty}]`)!;
+      expect(card.localName).toBe("wt-card");
+      expect(card.querySelector(".empty-read-message")).not.toBeNull();
+      const frame = getComputedStyle(card.shadowRoot!.querySelector(".card")!);
+      const tokens = getComputedStyle(el);
+      expect(frame.borderTopWidth).toBe("1px");
+      expect(frame.borderTopLeftRadius).toBe(tokens.getPropertyValue("--wt-radius-lg").trim());
+      expect(frame.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      const list = find(el, ".queue ul")!;
+      expect(list.closest("wt-card")).toBeNull();
+      const rows = getComputedStyle(list);
+      expect(rows.borderTopWidth).toBe("0px");
+      expect(rows.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    }
+  });
+
+  it("shows a queue's refused read in that queue's panel, not as a refused decision", async () => {
     const api = stubApi({
       listPendingSwaps: vi.fn().mockRejectedValue({ code: "management_session.required" }),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe(
-      "management_session.required",
-    );
+    expect(
+      find(el, "[data-test=swaps-read-error] [role=alert]")
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim(),
+    ).toBe(`${t("approvals.swaps_failed")} ${codeMessage("management_session.required")}`);
+    expect((el as unknown as { errorKey: string | null }).errorKey).toBeNull();
   });
 
   it("surfaces a rejected decide as the error banner and releases busy for a retry", async () => {
@@ -297,9 +359,6 @@ describe("approvals-screen — remaining decisions", () => {
 });
 
 describe("approvals-screen — recovery after the server answers again", () => {
-  const errorText = (el: ApprovalsScreen) =>
-    el.shadowRoot!.querySelector("[data-test=error]")?.textContent?.trim();
-
   it("clears a failed refresh's message once the server answers again", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });
@@ -309,10 +368,10 @@ describe("approvals-screen — recovery after the server answers again", () => {
     );
     vi.mocked(api.listPendingSwaps).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() => expect(errorText(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
     vi.mocked(api.listPendingSwaps).mockResolvedValue([swap]);
     liveData.refresh();
-    await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
+    await vi.waitFor(() => expect(panelCount(el)).toBe(0));
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).not.toBeNull();
   });
 
@@ -328,7 +387,7 @@ describe("approvals-screen — recovery after the server answers again", () => {
       { liveData },
     );
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await vi.waitFor(() => expect(errorText(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).toBeNull();
     liveData.refresh();
     await vi.waitFor(() =>
@@ -337,7 +396,7 @@ describe("approvals-screen — recovery after the server answers again", () => {
     const text = el.shadowRoot!.textContent ?? "";
     expect(text).toContain("Ana");
     expect(text).toContain("Vacaciones");
-    expect(errorText(el)).toBeUndefined();
+    expect(panelCount(el)).toBe(0);
   });
 
   it("refreshes reattached queues while the staff read recovers", async () => {
@@ -348,11 +407,11 @@ describe("approvals-screen — recovery after the server answers again", () => {
     el.remove();
     vi.mocked(api.listStaff).mockRejectedValueOnce({ code: "connection.failed" });
     host.appendChild(el);
-    await vi.waitFor(() => expect(errorText(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
     liveData.refresh();
     await vi.waitFor(() => expect(api.listPendingSwaps).toHaveBeenCalledTimes(3));
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(3);
-    await vi.waitFor(() => expect(errorText(el)).toBeUndefined());
+    await vi.waitFor(() => expect(panelCount(el)).toBe(0));
   });
 
   it.each(["connection.failed", "server.internal"])(
@@ -369,7 +428,8 @@ describe("approvals-screen — recovery after the server answers again", () => {
       );
       vi.mocked(api.listPendingSwaps).mockRejectedValue({ code: "connection.failed" });
       liveData.refresh();
-      await vi.waitFor(() => expect(errorText(el)).toBe(codeMessage("connection.failed")));
+      await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
+      expect(errorText(el)).toBeUndefined();
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-swap-sw1]")!.click();
       await vi.waitFor(() => expect(api.decideSwap).toHaveBeenCalledOnce());
       await flush(el);
@@ -377,12 +437,15 @@ describe("approvals-screen — recovery after the server answers again", () => {
       liveData.refresh();
       await vi.waitFor(() => expect(api.listPendingSwaps).toHaveBeenCalledTimes(3));
       await flush(el);
+      expect(panelCount(el)).toBe(1);
+      expect(errorText(el)).toBe(codeMessage("connection.failed"));
       vi.mocked(api.listPendingSwaps).mockResolvedValue([swap, { ...swap, id: "sw2" }]);
       liveData.refresh();
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-test=swap-sw2]")).not.toBeNull(),
       );
       await flush(el);
+      expect(panelCount(el)).toBe(0);
       expect(errorText(el)).toBe(codeMessage("connection.failed"));
     },
   );
@@ -419,4 +482,292 @@ it("starts one stream with both queues while names are pending, then shows named
     el.remove();
     liveUpdates.stop();
   }
+});
+
+describe("approvals-screen — loading and failed loads", () => {
+  it.each(["listStaff", "listPendingSwaps", "listPendingAbsences"] as const)(
+    "draws grey shapes, and no queue, while %s is the one read still out",
+    async (last) => {
+      const waiting = deferred<never[]>();
+      const api = stubApi({
+        listPendingSwaps: vi.fn().mockResolvedValue([]),
+        listPendingAbsences: vi.fn().mockResolvedValue([]),
+        [last]: vi.fn(() => waiting.promise),
+      });
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      const loading = () => find(el, "[data-test=approvals-loading]");
+      expect(loading()).not.toBeNull();
+      await expect.poll(() => loading()?.querySelectorAll("wt-placeholder").length).toBe(4);
+      expect(queueHeadings(el)).toEqual([]);
+      expect(find(el, "[data-test=no-swaps]")).toBeNull();
+      expect(find(el, "[data-test=no-absences]")).toBeNull();
+      waiting.resolve([]);
+      await vi.waitFor(() => expect(loading()).toBeNull());
+      expect(queueHeadings(el)).toEqual(bothHeadings());
+      expect(find(el, "[data-test=no-swaps]")).not.toBeNull();
+      expect(find(el, "[data-test=no-absences]")).not.toBeNull();
+    },
+  );
+
+  it("keeps the shapes after one read has failed while another is still out", async () => {
+    const absences = deferred<PendingAbsence[]>();
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      listPendingAbsences: vi.fn(() => absences.promise),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    expect(find(el, "[data-test=approvals-loading]")).not.toBeNull();
+    expect(panelCount(el)).toBe(0);
+    absences.resolve([absence]);
+    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
+    expect(find(el, "[data-test=approvals-loading]")).toBeNull();
+    expect(find(el, "[data-test=absence-ab1]")).not.toBeNull();
+  });
+
+  it("shows the page's panel and no empty sentence when the names fail to load on opening", async () => {
+    const api = stubApi({
+      listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      listPendingSwaps: vi.fn().mockResolvedValue([]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    expect(pagePanelText(el)).toBe(t("approvals.load_failed"));
+    expect(panelCount(el)).toBe(1);
+    expect(queueHeadings(el)).toEqual(bothHeadings());
+    expect(find(el, "[data-test=no-swaps]")).toBeNull();
+    expect(find(el, "[data-test=no-absences]")).toBeNull();
+    expect(find(el, "[data-test=absence-ab1]")).toBeNull();
+  });
+
+  it("reads only the names again from the page's panel when only the names failed", async () => {
+    const api = stubApi({
+      listStaff: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(staff),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await pressTryAgain(el, "read-error");
+    await vi.waitFor(() => expect(find(el, "[data-test=approve-swap-sw1]")).not.toBeNull());
+    expect(panelCount(el)).toBe(0);
+    expect(api.listStaff).toHaveBeenCalledTimes(2);
+    expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
+    expect(api.listPendingAbsences).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    {
+      read: "listPendingSwaps",
+      other: "listPendingAbsences",
+      panel: "swaps-read-error",
+      heading: "swaps-h",
+      subject: "approvals.swaps_failed",
+      row: "swap-sw1",
+      empty: "no-swaps",
+      otherRow: "absence-ab1",
+    },
+    {
+      read: "listPendingAbsences",
+      other: "listPendingSwaps",
+      panel: "absences-read-error",
+      heading: "absences-h",
+      subject: "approvals.absences_failed",
+      row: "absence-ab1",
+      empty: "no-absences",
+      otherRow: "swap-sw1",
+    },
+  ] as const)(
+    "shows a panel in the queue when $read fails for its own reason, and Try again repeats only it",
+    async ({ read, other, panel, heading, subject, row, empty, otherRow }) => {
+      const answer = read === "listPendingSwaps" ? [swap] : [absence];
+      const api = stubApi({
+        [read]: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "server.internal" })
+          .mockResolvedValue(answer),
+      });
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      const shown = find(el, `[data-test=${panel}]`)!;
+      expect(shown.querySelector("[role=alert]")!.textContent!.trim()).toBe(t(subject));
+      expect(shown.querySelector(".first-read-notice.inline")).not.toBeNull();
+      expect(shown.previousElementSibling!.id).toBe(heading);
+      expect(panelCount(el)).toBe(1);
+      expect(find(el, `[data-test=${empty}]`)).toBeNull();
+      expect(find(el, `[data-test=${otherRow}]`)).not.toBeNull();
+
+      await pressTryAgain(el, panel);
+      await vi.waitFor(() => expect(find(el, `[data-test=${row}]`)).not.toBeNull());
+      expect(panelCount(el)).toBe(0);
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
+      expect(api[read]).toHaveBeenCalledTimes(2);
+      expect(api[other]).toHaveBeenCalledTimes(1);
+      expect(api.listStaff).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("shows one panel when neither queue can reach the box, and its Try again repeats both", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue([swap]),
+      listPendingAbsences: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue([absence]),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    expect(pagePanelText(el)).toBe(cannotReach());
+    expect(panelCount(el)).toBe(1);
+    expect(find(el, "[data-test=read-error] [data-stage=unreachable].inline")).not.toBeNull();
+    expect(queueHeadings(el)).toEqual(bothHeadings());
+    expect(find(el, "[data-test=no-swaps]")).toBeNull();
+    expect(find(el, "[data-test=no-absences]")).toBeNull();
+
+    await pressTryAgain(el, "read-error");
+    await vi.waitFor(() => expect(find(el, "[data-test=swap-sw1]")).not.toBeNull());
+    await vi.waitFor(() => expect(find(el, "[data-test=absence-ab1]")).not.toBeNull());
+    expect(panelCount(el)).toBe(0);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
+    expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);
+    expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
+    expect(api.listStaff).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the box cannot be reached when one queue cannot reach it and the names fail otherwise", async () => {
+    const api = stubApi({
+      listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      listPendingAbsences: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    expect(pagePanelText(el)).toBe(cannotReach());
+    expect(panelCount(el)).toBe(1);
+    await pressTryAgain(el, "read-error");
+    await vi.waitFor(() => expect(api.listStaff).toHaveBeenCalledTimes(2));
+    expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
+    expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { code: "connection.failed", panel: "read-error" },
+    { code: "server.internal", panel: "swaps-read-error" },
+  ])(
+    "keeps the rows usable and ungreyed when a later read fails with $code",
+    async ({ code, panel }) => {
+      const liveData = new LiveData();
+      const api = Object.assign(stubApi(), { liveData });
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await vi.waitFor(() => expect(find(el, "[data-test=swap-sw1]")).not.toBeNull());
+      vi.mocked(api.listPendingSwaps).mockRejectedValue({ code });
+      liveData.refresh();
+      await vi.waitFor(() => expect(find(el, `[data-test=${panel}]`)).not.toBeNull());
+      expect(panelCount(el)).toBe(1);
+      const approve = find(el, "[data-test=approve-swap-sw1]")!;
+      for (let at: HTMLElement | null = approve; at; at = at.parentElement)
+        expect(getComputedStyle(at).opacity).toBe("1");
+      expect(find(el, `[data-test=${panel}]`)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        find(el, "[data-test=swap-sw1]")!.getBoundingClientRect().top,
+      );
+      await userEvent.click(approve);
+      expect(api.decideSwap).toHaveBeenCalledExactlyOnceWith("sw1", "approved");
+    },
+  );
+
+  it("says no queue is empty while the names' later read is failing", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi({ listPendingSwaps: vi.fn().mockResolvedValue([]) }), {
+      liveData,
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await vi.waitFor(() => expect(find(el, "[data-test=no-swaps]")).not.toBeNull());
+    vi.mocked(api.listStaff).mockRejectedValue({ code: "server.internal" });
+    liveData.refresh();
+    await vi.waitFor(() => expect(pagePanelText(el)).toBe(t("approvals.load_failed")));
+    expect(find(el, "[data-test=no-swaps]")).toBeNull();
+    expect(find(el, "[data-test=absence-ab1]")).not.toBeNull();
+  });
+
+  it("shows the panel, not a refusal, when a decision is made and the read after it fails", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    vi.mocked(api.listPendingAbsences).mockRejectedValue({ code: "server.internal" });
+    find(el, "[data-test=approve-absence-ab1]")!.click();
+    await vi.waitFor(() => expect(find(el, "[data-test=absences-read-error]")).not.toBeNull());
+    expect(api.decideAbsence).toHaveBeenCalledOnce();
+    expect(errorText(el)).toBeUndefined();
+    expect(
+      (find(el, "[data-test=approve-absence-ab1]") as HTMLElement & { disabled: boolean }).disabled,
+    ).toBe(false);
+  });
+
+  it.each([
+    {
+      decided: "approve-swap-sw1",
+      failing: "listPendingSwaps",
+      panel: "swaps-read-error",
+      held: "listPendingAbsences",
+      other: "approve-absence-ab1",
+    },
+    {
+      decided: "approve-absence-ab1",
+      failing: "listPendingAbsences",
+      panel: "absences-read-error",
+      held: "listPendingSwaps",
+      other: "approve-swap-sw1",
+    },
+  ] as const)(
+    "lets the next decision be made when $failing fails after $decided while $held is still out",
+    async ({ decided, failing, panel, held, other }) => {
+      const api = stubApi();
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      const stillOut = deferred<never[]>();
+      vi.mocked(api[failing]).mockRejectedValue({ code: "server.internal" });
+      vi.mocked(api[held]).mockReturnValue(stillOut.promise);
+      const disabled = () =>
+        (find(el, `[data-test=${other}]`) as HTMLElement & { disabled: boolean }).disabled;
+      find(el, `[data-test=${decided}]`)!.click();
+      await el.updateComplete;
+      expect(disabled()).toBe(true);
+      await vi.waitFor(() => expect(find(el, `[data-test=${panel}]`)).not.toBeNull());
+      await flush(el);
+      expect(api[held]).toHaveBeenCalledTimes(2);
+      expect(disabled()).toBe(false);
+
+      stillOut.reject({ code: "server.internal" });
+      await vi.waitFor(() => expect(panelCount(el)).toBe(2));
+      expect(errorText(el)).toBeUndefined();
+    },
+  );
+
+  it("keeps a refused decision's line through Try again, whether the read fails again or succeeds", async () => {
+    const api = stubApi({
+      decideSwap: vi.fn().mockRejectedValue({ code: "swap.not_decidable" }),
+      listPendingAbsences: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    find(el, "[data-test=approve-swap-sw1]")!.click();
+    await flush(el);
+    const refusal = codeMessage("swap.not_decidable");
+    expect(errorText(el)).toBe(refusal);
+
+    await pressTryAgain(el, "absences-read-error");
+    await vi.waitFor(() => expect(api.listPendingAbsences).toHaveBeenCalledTimes(2));
+    await flush(el);
+    expect(panelCount(el)).toBe(1);
+    expect(errorText(el)).toBe(refusal);
+
+    vi.mocked(api.listPendingAbsences).mockResolvedValue([absence]);
+    await pressTryAgain(el, "absences-read-error");
+    await vi.waitFor(() => expect(panelCount(el)).toBe(0));
+    expect(errorText(el)).toBe(refusal);
+  });
 });

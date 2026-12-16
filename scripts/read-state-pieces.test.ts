@@ -9,7 +9,6 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 // copy in the same file can pass the cap.
 const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/diagnostics-screen.ts": 1,
-  "apps/dashboard/src/screens/email-screen.ts": 2,
   "apps/till/src/screens/till-device-chooser.ts": 1,
   "apps/till/src/screens/till-lock-screen.ts": 1,
   "apps/till/src/screens/till-pass-screen.ts": 1,

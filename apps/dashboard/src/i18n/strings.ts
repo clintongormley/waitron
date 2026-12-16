@@ -1785,6 +1785,8 @@ export const en = {
   "email.unconfigured":
     "Email is not configured. Invitations and password reset emails cannot be delivered.",
   "email.empty": "No captured messages yet.",
+  "email.load_failed": "Email could not be loaded.",
+  "email.message_load_failed": "The message could not be loaded.",
   "email.pause.notice":
     "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send paid emails such as invoices and daily sales reports during the pause.",
   "email.pause.review":
@@ -1798,6 +1800,7 @@ export const en = {
   "email.failures.title": "Couldn't deliver",
   "email.failures.no_address": "Address unavailable",
   "email.failures.empty": "No delivery failures in the last 31 days.",
+  "email.failures.load_failed": "Delivery failures could not be loaded.",
   "email.failures.more": "{count} more in the last 31 days.",
   "email.failures.invoice": "Invoice",
   "email.failures.daily_report": "Daily sales report",
@@ -3461,6 +3464,9 @@ export const en = {
   "approvals.absences_title": "Absences",
   "approvals.none_swaps": "No swaps awaiting a decision.",
   "approvals.none_absences": "No absences awaiting a decision.",
+  "approvals.load_failed": "Requests to approve could not be loaded.",
+  "approvals.swaps_failed": "Shift swaps could not be loaded.",
+  "approvals.absences_failed": "Absences could not be loaded.",
   "approvals.approve": "Approve",
   "approvals.reject": "Reject",
   "planned.title": "Planned vs actual",
@@ -3473,6 +3479,8 @@ export const en = {
   "planned.no_show": "No-show",
   "planned.unplanned": "Unplanned",
   "planned.empty": "No planned or worked time for this week.",
+  "planned.loading": "Loading planned and worked time…",
+  "planned.load_failed": "Planned and worked time could not be loaded.",
   "myschedule.title": "My schedule",
   "myschedule.load_failed": "Could not load your schedule.",
   "myschedule.shifts_failed": "Could not load your shifts",
@@ -7206,6 +7214,8 @@ export const es: Record<StringKey, string> = {
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni correos para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
+  "email.load_failed": "No se pudo cargar el correo.",
+  "email.message_load_failed": "No se pudo cargar el mensaje.",
   "email.pause.notice":
     "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos de pago, como facturas e informes diarios de ventas.",
   "email.pause.review":
@@ -7219,6 +7229,7 @@ export const es: Record<StringKey, string> = {
   "email.failures.title": "No se pudo entregar",
   "email.failures.no_address": "Dirección no disponible",
   "email.failures.empty": "No hay fallos de entrega en los últimos 31 días.",
+  "email.failures.load_failed": "No se pudieron cargar los fallos de entrega.",
   "email.failures.more": "{count} más en los últimos 31 días.",
   "email.failures.invoice": "Factura",
   "email.failures.daily_report": "Informe diario de ventas",
@@ -8937,6 +8948,9 @@ export const es: Record<StringKey, string> = {
   "approvals.absences_title": "Ausencias",
   "approvals.none_swaps": "No hay cambios de turno pendientes.",
   "approvals.none_absences": "No hay ausencias pendientes.",
+  "approvals.load_failed": "No se pudieron cargar las solicitudes por aprobar.",
+  "approvals.swaps_failed": "No se pudieron cargar los cambios de turno.",
+  "approvals.absences_failed": "No se pudieron cargar las ausencias.",
   "approvals.approve": "Aprobar",
   "approvals.reject": "Rechazar",
   "planned.title": "Previsto vs real",
@@ -8949,6 +8963,8 @@ export const es: Record<StringKey, string> = {
   "planned.no_show": "Ausencia",
   "planned.unplanned": "No previsto",
   "planned.empty": "No hay tiempo previsto ni trabajado esta semana.",
+  "planned.loading": "Cargando el tiempo previsto y trabajado…",
+  "planned.load_failed": "No se pudo cargar el tiempo previsto y trabajado.",
   "myschedule.title": "Mi horario",
   "myschedule.load_failed": "No se pudo cargar tu horario.",
   "myschedule.shifts_failed": "No se pudieron cargar tus turnos",
