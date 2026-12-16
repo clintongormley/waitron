@@ -535,8 +535,19 @@ describe("till-app: arriving on a window's step over Pay", () => {
     await openReceiptLanguage(el);
     await settledAt(pay.index + 1, `${pay.pathname}/window/1`);
 
+    const { go } = trackHistory();
+    // Held so this Back comes before the till removes the step; a Vitest poll would run held timers.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
     chooser(el)!.shadowRoot!.querySelector<HTMLElement>("[data-reprint-cancel]")!.click();
+    for (let at = 0; chooser(el) && at < 60; at += 1) await new Promise(requestAnimationFrame);
+    expect(chooser(el)).toBeNull();
+    const popped = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
     history.back();
+    await popped;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(go).not.toHaveBeenCalled();
+    vi.useRealTimers();
 
     await expect.poll(() => chooser(el)).toBeNull();
     await settledAt(pay.index, pay.pathname);
