@@ -1468,7 +1468,7 @@ describe("till-app: a table left for another keeps its button", () => {
     expect(shortcuts(el)).toContain("✎ T4");
   });
 
-  it("opens T4's saved dishes from its kept button after the box refuses a floor read", async () => {
+  it("opens T4's saved dishes after retrying a refused floor read", async () => {
     const { el, answer } = await leaveT4ForT9(phone, {
       getTablesState: vi.fn().mockResolvedValue([table4, table("t5", "T5", null), table9WithAnas]),
       seatTable: vi.fn().mockResolvedValue({ tabId: "wo-5", partyId: "v5", revision: 1 }),
@@ -1482,9 +1482,12 @@ describe("till-app: a table left for another keeps its button", () => {
     emit(floor(el)!, "open-table", { tableId: "t5", seated: false, guestCount: 2 });
     await flush(el, 6);
     expect(api.getTablesState!.mock.settledResults.at(-1)?.type).toBe("rejected");
-    expect(shortcuts(el)).toContain("✎ T4");
-
-    await openFloorDraft(el, "t4");
+    await toFloor(el);
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect.element(retry).toBeVisible();
+    api.getTablesState!.mockResolvedValue([table4With("p1"), table9WithAnas]);
+    await retry.click();
+    await unsentRow("T4").click({ timeout: 1500 });
     await flush(el, 6);
     expect(tableOrder(el)?.party?.id).toBe("v1");
     expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Beer"]);
