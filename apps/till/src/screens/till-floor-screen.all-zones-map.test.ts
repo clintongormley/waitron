@@ -1,11 +1,13 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { table, zone } from "../../test/party-app-fixture.js";
+import type { WtFloorMap } from "@waitron/ui";
+import { seated, table, zone } from "../../test/party-app-fixture.js";
 import type { TableState } from "../api/floor-api.js";
 import { floorViewChoices } from "../state/floor-view-memory.js";
 import {
   cleanupWidgets,
+  floorRoomControls,
   mountWidget,
   pageAt,
   PHONE_FONT,
@@ -307,3 +309,45 @@ it("scrolls the last room above the bar on a sideways phone", async () => {
   expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
   expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
 });
+
+it.each([true, false])(
+  "restores the unsent mark without a new read (all zones %s)",
+  async (allZones) => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(now + 59_000);
+    const draft = {
+      billId: "wo-4",
+      billNumber: 1,
+      ownerId: "p1",
+      ownerName: "Ana",
+      lineCount: 2,
+      savedAt: new Date(now).toISOString(),
+    };
+    const row = {
+      ...seated({ today: roomy.today }, { unsentDrafts: [draft] }),
+      floorPerson: "p2",
+    };
+    const el = await mount({ allZones, selectedZoneId: "z1", tables: [row, ...cramped] });
+    Object.assign(el, { now: undefined });
+    await settle(el);
+    const look = () => {
+      if (allZones)
+        return root(el).querySelector('[data-floor-overview-zone="z1"]')!.getAttribute("data-mark");
+      const map = root(el).querySelector<WtFloorMap>("wt-floor-map")!;
+      return [map.tables[0]!.fill, !!map.shadowRoot!.querySelector('[part="unsent"]')];
+    };
+    expect(look()).toEqual(allZones ? null : ["calm", false]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await settle(el);
+    expect(look()).toEqual(allZones ? "not-sent" : ["seated", true]);
+    if (!allZones)
+      expect(
+        (await floorRoomControls(el)).querySelector(
+          '[data-floor-zone="z1"] [data-mark="not-sent"]',
+        ),
+      ).not.toBeNull();
+  },
+);
