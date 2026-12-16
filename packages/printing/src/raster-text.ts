@@ -160,11 +160,9 @@ function inkBetween(data: Uint8Array, row: number, from: number, to: number): bo
 }
 
 /**
- * The text of a band drawn by {@link drawTextBand}, read on the grid {@link gridForWidth} gives for
- * its width: one character a cell, a blank cell a space, trailing spaces dropped. Undefined when the
- * band is not one line tall (regular, bold, double or a collection number), a double one's width is not whole bytes,
- * its bytes do not fill it exactly, or it has ink that is not a glyph in a grid cell — a QR code or
- * a ruler. A {@link drawRuleBand} band reads as a dash in every cell.
+ * Ordinary lines use the printer's text grid and retain leading spaces. Enlarged collection
+ * numbers use a centred grid and return just the digits. A rule reads as a row of dashes.
+ * Return undefined for an unrecognised image so a preview can keep it as a picture.
  */
 export function readRasterText(
   widthDots: number,
