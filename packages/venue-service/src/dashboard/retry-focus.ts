@@ -8,6 +8,8 @@ const focusLost = () => {
   return focused === null || focused === document.body;
 };
 
+/** These retries start watched reads without returning a promise. Only a later draw
+ * can tell whether to focus a replacement retry or the page or window heading. */
 export class RetryFocus implements ReactiveController {
   /** The keyboard was on Try again as a draw began, and has not been placed since. */
   #owed = false;

@@ -140,6 +140,7 @@ interface Answers {
   stationsFail?: unknown;
   /** The station list never answers. */
   holdStations?: boolean;
+  /** The combined station times read never answers. */
   holdBatch?: boolean;
   timesFail?: unknown;
   /** Stations whose times reads never answer. */
@@ -1476,7 +1477,7 @@ it.each(["en", "es"])("groups stations with confirmed matching hours in %s", asy
     ]);
 });
 
-it("shows a bar in the day window until station times arrive", async () => {
+it("shows a bar in the day window while station times are pending", async () => {
   const { el } = await mount("/opening-hours/view/year/year/2026", undefined, false, {
     readOnly: true,
     holdBatch: true,
