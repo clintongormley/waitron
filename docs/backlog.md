@@ -893,7 +893,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   address. Saved cancel and discount reasons, Staff roles, Users and Access roles open from their
   rows or Edit links. In the Adjustment report, person and Guests links open their entries with
   the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
-  The Edit links in receipt and A4 printer row menus open their editors over Printers.
+  Receipt and A4 printer editors open from Edit in the row menu or printer details. Calibrate
+  printer links to step one. Extras and Options link to their editors from the row menu and Used by.
   In Purchases, the phone row and both Edit links open the received invoice over its list.
   In Bookings, the phone row and both Edit links open the reservation over its selected day.
   Payment numbers open the document over Invoices on its issue date for staff with Invoices access.

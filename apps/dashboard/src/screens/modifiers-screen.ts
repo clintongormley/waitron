@@ -7,6 +7,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   DialogEntryHistory,
+  itemEditLink,
   rowActionTail,
   UrlStateController,
   navigationGuardFor,
@@ -47,7 +48,7 @@ import type {
 } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
-import { dashboardPath, modifierListPath, optionEditor } from "../navigation.js";
+import { dashboardPath, leftToBrowser, modifierListPath, optionEditor } from "../navigation.js";
 import { ChildEditorAddress, childNavigationScopes } from "./child-editor-address.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -666,12 +667,13 @@ export class ModifiersScreen extends LitElement {
         pinned: "end",
         cell: (list) =>
           html`<wt-row-actions label=${`${t("modifiers.actions")}: ${list.name}`}
-            ><wt-button
-              icon="menu-edit"
-              data-test=${`edit-${row}-${list.id}`}
-              @click=${() => this.#openList(list.id)}
-              >${t("action.edit_dialog")}</wt-button
-            >${rowActionTail(true, [
+            >${itemEditLink({
+              test: `edit-${row}-${list.id}`,
+              href: modifierListPath(kind, list.id),
+              disabled: false,
+              content: t("action.edit_dialog"),
+              open: () => this.#openList(list.id),
+            })}${rowActionTail(true, [
               html`<wt-button
                 icon="menu-delete"
                 variant="danger"
@@ -836,6 +838,7 @@ export class ModifiersScreen extends LitElement {
   }
   override render() {
     const editing = this.editing;
+    const viewing = this.#viewedList();
     const kind = this.kind;
     const other = kind === "extras" ? "options" : "extras";
     return html`<div class="heading">
@@ -927,7 +930,13 @@ export class ModifiersScreen extends LitElement {
             data-test="detail-edit"
             variant=${this.locales ? "primary" : "secondary"}
             .disabled=${!this.locales}
-            @click=${() => this.#editViewed()}
+            data-own-click
+            .href=${viewing ? modifierListPath(viewing.kind, viewing.id) : undefined}
+            @click=${(event: MouseEvent) => {
+              if (leftToBrowser(event)) return;
+              event.preventDefault();
+              this.#editViewed();
+            }}
             >${t("modifiers.edit_list")}</wt-button
           ></wt-form-actions
         ></wt-modal
@@ -935,10 +944,15 @@ export class ModifiersScreen extends LitElement {
   }
   /** Re-reads the list from the loaded rows, so an edit started after a background refresh edits what
    * the screen holds now rather than the snapshot the modal opened on. */
-  #editViewed(): void {
+  #viewedList(): Target | null {
     const viewing = this.viewing;
-    if (!viewing) return;
-    const list = this.#lists(viewing.kind).find((each) => each.id === viewing.id);
+    return viewing && this.#lists(viewing.kind).some((each) => each.id === viewing.id)
+      ? viewing
+      : null;
+  }
+
+  #editViewed(): void {
+    const list = this.#viewedList();
     this.#closeModal("view");
     if (list) this.#openList(list.id);
   }

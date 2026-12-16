@@ -1090,6 +1090,7 @@ describe.each([
     const links = [...tr.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
     expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
       [`/${tab}/list/${id}`, `${t("action.edit")}: ${list.name}`],
+      [`/${tab}/list/${id}`, null],
     ]);
     expect(links[0]!.draggable).toBe(true);
     await userEvent.click(links[0]!, { position: { x: 8, y: 12 } });
@@ -1130,6 +1131,37 @@ describe.each([
     expect(formOf(el).open).toBe(false);
   });
 
+  it("Edit list opens the current list once", async () => {
+    const el = await mount(api(), tab);
+    await clickInTable(el, tableId, `used-by-${row}-${id}`);
+    const host = el.shadowRoot!.querySelector('[data-test="detail-edit"]')!;
+    const link = host.shadowRoot!.querySelector("a");
+    expect(link?.pathname).toBe(`/${tab}/list/${id}`);
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    el.addEventListener(
+      "click",
+      (event) => {
+        expect(event.defaultPrevented).toBe(false);
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, metaKey: true }),
+    );
+    await el.updateComplete;
+    expect(detailModal(el).open).toBe(true);
+    expect(location.pathname).toBe(`/${tab}`);
+    await userEvent.click(link!);
+    await el.updateComplete;
+    expect(push).toHaveBeenCalledOnce();
+    expect(formOf(el).value).toEqual(list);
+    expect(formOf(el).open).toBe(true);
+    expect(detailModal(el).open).toBe(false);
+    expect(host.shadowRoot!.querySelector("a[href]")).toBeNull();
+  });
+
   it("keeps its row menu's Edit opening the editor once", async () => {
     const el = await mount(api(), tab);
     const { row: tr } = await rowOf(el);
@@ -1138,7 +1170,9 @@ describe.each([
     )!;
     await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>("button")!);
     await menu.updateComplete;
-    await userEvent.click(tr.querySelector<HTMLElement>(`[data-test="edit-${row}-${id}"]`)!);
+    const edit = tr.querySelector<HTMLAnchorElement>(`a[data-test="edit-${row}-${id}"]`);
+    expect(edit?.pathname).toBe(`/${tab}/list/${id}`);
+    await userEvent.click(edit!);
     await el.updateComplete;
     expect(formOf(el).open).toBe(true);
     expect(formOf(el).value).toEqual(list);
@@ -1813,7 +1847,7 @@ it("shows a failed initial load and retries", async () => {
 
 describe("after a retry, while the content languages are still being read", () => {
   const fill = (host: Element) =>
-    getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
+    getComputedStyle(host.shadowRoot!.querySelector("[part=button]")!).backgroundColor;
   const button = (root: ParentNode, test: string) =>
     root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="${test}"]`)!;
 
@@ -1885,11 +1919,13 @@ describe("after a retry, while the content languages are still being read", () =
       expect(edit.disabled).toBe(true);
       expect(edit.variant).toBe("secondary");
       expect(fill(edit)).toBe(closeFill);
+      expect(edit.shadowRoot!.querySelector("a[href]")).toBeNull();
       languages();
       await vi.waitFor(() => expect(edit.disabled).toBe(false));
       expect(edit.variant).toBe("primary");
       await edit.updateComplete;
       expect(fill(edit)).not.toBe(closeFill);
+      expect(edit.shadowRoot!.querySelector("a")?.pathname).toBe("/extras/list/e1");
     },
   );
 });
@@ -2492,7 +2528,7 @@ it("ignores a stale detail read from an earlier open of the same list", async ()
 });
 
 const buttonFill = (host: Element) =>
-  getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
+  getComputedStyle(host.shadowRoot!.querySelector("[part=button]")!).backgroundColor;
 
 it.each(["light", "dark"])(
   "draws Delete quiet like Cancel while what uses the list loads, then red (%s theme)",
@@ -2812,7 +2848,9 @@ it("opens no editor from the detail modal when a refresh has removed the list", 
   liveData.invalidate([{ type: "extra_lists", id: "e1" }]);
   await vi.waitFor(() => expect(table(el, "extra-lists").rows).toEqual([]));
 
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="detail-edit"]')!.click();
+  const edit = el.shadowRoot!.querySelector<HTMLElement>('[data-test="detail-edit"]')!;
+  expect(edit.shadowRoot!.querySelector("a[href]")).toBeNull();
+  edit.click();
   await el.updateComplete;
   expect(modal.open).toBe(false);
   expect(extraForm(el).open).toBe(false);

@@ -3270,8 +3270,13 @@ export class PrintersScreen extends LitElement {
                   @click=${() => void pages.print(row)}
                   >${t("printers.print_test_page")}</wt-button
                 ><wt-button
+                  variant="primary"
                   data-test="edit-page-printer-details"
-                  @click=${() => {
+                  data-own-click
+                  .href=${`${this.#detailEditorAddress(row.id)}/edit`}
+                  @click=${(event: MouseEvent) => {
+                    if (leftToBrowser(event)) return;
+                    event.preventDefault();
                     this.#openDetailEdit(row.id, { name: row.name, host: "", port: "" });
                   }}
                   >${t("action.edit")}</wt-button
@@ -3296,6 +3301,10 @@ export class PrintersScreen extends LitElement {
     </div>`;
   }
 
+  #detailEditorAddress(id: string): string {
+    return `${printerAddress(this.view === "queue" ? "queue" : "printers", id)}/editor`;
+  }
+
   #renderDetailViewActions(p: Printer | undefined): TemplateResult {
     return html`<wt-form-actions slot="footer">
       ${this.#closeDetailsButton()}
@@ -3316,12 +3325,22 @@ export class PrintersScreen extends LitElement {
           ? html`<wt-button
                 slot="secondary"
                 data-test="calibrate-printer-details"
-                @click=${() => this.#openPrinter(p)}
+                data-own-click
+                .href=${`${this.#detailEditorAddress(p.id)}/calibrate/step/1`}
+                @click=${(event: MouseEvent) => {
+                  if (leftToBrowser(event)) return;
+                  event.preventDefault();
+                  this.#openPrinter(p);
+                }}
                 >${t("printers.calibrate")}</wt-button
               ><wt-button
                 variant="primary"
                 data-test="edit-printer-details"
-                @click=${() => {
+                data-own-click
+                .href=${`${this.#detailEditorAddress(p.id)}/edit`}
+                @click=${(event: MouseEvent) => {
+                  if (leftToBrowser(event)) return;
+                  event.preventDefault();
                   this.#openDetailEdit(p.id, this.#savedEditValues(p));
                 }}
                 >${t("action.edit")}</wt-button
