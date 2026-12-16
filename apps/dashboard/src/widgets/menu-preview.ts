@@ -20,7 +20,7 @@ import { MenuDocumentTree } from "./menu-document-tree.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { formatMoney, contentLanguageDisplayName } from "@waitron/shared";
+import { conjunctionListParts, formatMoney, contentLanguageDisplayName } from "@waitron/shared";
 import type { DashboardApi, MenuChange, MenuPreview, MenuStatus } from "../api/client.js";
 import { relativeTime } from "./relative-time.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -601,15 +601,16 @@ export class MenuPreviewPanel extends LitElement {
 
   #includerLinks() {
     let index = 0;
-    return new Intl.ListFormat(currentLocale(), { type: "conjunction" })
-      .formatToParts(this.includedBy.map((menu) => menu.name))
-      .map((part) => {
-        if (part.type === "literal") return part.value;
-        const menu = this.includedBy[index++]!;
-        return html`<a href=${`/menus/menu/${encodeURIComponent(menu.id)}/view/preview`}
-          >${menu.name}</a
-        >`;
-      });
+    return conjunctionListParts(
+      this.includedBy.map((menu) => menu.name),
+      currentLocale(),
+    ).map((part) => {
+      if (part.type === "literal") return part.value;
+      const menu = this.includedBy[index++]!;
+      return html`<a href=${`/menus/menu/${encodeURIComponent(menu.id)}/view/preview`}
+        >${menu.name}</a
+      >`;
+    });
   }
 
   #renderBlockers(preview: MenuPreview) {
