@@ -736,6 +736,27 @@ ${formLine("Request unsuccessful, please try again.")}
     }
   });
 
+  it("a box form's red line sits 12 px above its button, or its row of buttons", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      for (const buttons of [
+        `<p><button type="submit">Go</button></p>`,
+        `<p class="recovery-actions"><button class="secondary">Stop</button>
+<button class="danger">Move</button></p>`,
+      ]) {
+        const form = `<form class="box-form">${formLine("Request unsuccessful, please try again.", "line")}
+${buttons}</form>`;
+        await page.setContent(renderBoxPage("en", "Form", form, BOX_FORM_STYLE));
+        const line = (await page.locator("#line").boundingBox())!;
+        for (const button of await page.locator(".box-form button").all())
+          expect((await button.boundingBox())!.y - (line.y + line.height), buttons).toBe(12);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("paints a form's fields, errors and action from the tokens, light and dark", async () => {
     const form = `<form class="box-form" method="post" action="/x">
 <p><label for="f-email">Email <span class="required">*</span></label></p>

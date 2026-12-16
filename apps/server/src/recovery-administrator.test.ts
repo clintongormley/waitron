@@ -179,7 +179,9 @@ it.each(["en-GB", "es-ES"] as const)(
       expect(html).not.toContain('role="alert"');
     }
     const failed = draw("notFinished");
-    expect(failed).toContain(`${formLine(shared.notFinished)}\n<p class="recovery-actions"><button`);
+    expect(failed).toContain(
+      `${formLine(shared.notFinished)}\n<p class="recovery-actions"><button`,
+    );
     expect(failed).not.toContain("aria-invalid");
   },
 );
