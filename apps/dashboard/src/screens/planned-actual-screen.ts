@@ -9,12 +9,11 @@ import {
   periodStepperStyles,
   type DataTableColumn,
 } from "@waitron/ui";
-import { periodLabel, periodLabelCandidates, periodStep } from "../hours-format.js";
+import { hoursDate, periodLabel, periodLabelCandidates, periodStep } from "../hours-format.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PlannedVsActualRow } from "../api/staff-api.js";
-import { hoursDate } from "../hours-format.js";
 import { MS_PER_DAY, mondayOf, today } from "../date-utils.js";
 import { personNameMap, resolvePersonName } from "../person-utils.js";
 import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
