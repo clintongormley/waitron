@@ -5,7 +5,7 @@
 **When the reader gives up, you choose whether to take another payment or count the card
 as paid.** The owner’s 18:17 correction (“even with the payment as pending”, Lane E queue,
 A2092) supersedes 18:14’s automatic “Not paid” and [A764’s hold](../../backlog/payments.md#decisions-and-deliberate-limits).
-Use the reader’s collection limit from dispatch, two minutes for SumUp and one for Stripe.
+Use the agreed wait from dispatch, two minutes for SumUp and one for Stripe.
 Losing the connection or reopening Pay does not restart the wait. There is no extra countdown.
 
 While a €60 card waits on a €120 bill, take the other €60 by card, **Cash** or **Other
@@ -15,12 +15,13 @@ above **Take another** (#6178 at 17:58, A2091 frames 1, 5–7).
 
 Every screen showing an unanswered card offers **Check again**, even without a reader.
 It only asks the provider through the box. It never charges, even if the payment is missing.
-The box checks every minute, continues after either choice and resumes after outages.
+A missing payment stays unknown. Check again creates nothing and never cancels.
+The box checks every minute while connected and resumes after outages. Stripe’s separate
+background check can cancel a waiting payment. Manager resolution remains available.
 
 ## Choice and late answers
 
-Lane P’s A2093 drawings (18:32) await approval. When the box sees collection end without
-an answer or reaches the reader’s limit, enable all payment methods for a replacement.
+Lane P’s A2093 drawings (18:32) await approval. When the agreed wait ends, enable all payment methods for a replacement.
 Show the last check and both choices together. Leaving keeps the choice open across tills.
 The timeout itself releases nothing. Keep Defer payment and Reopen bill unavailable while
 any card is unresolved so the answer stays with the original bill.
@@ -30,7 +31,8 @@ any card is unresolved so the answer stays with the original bill.
 | **Count as paid** beside Check again. Leave the reader alone. | Replace the assumed amount with the actual amount once. | Restore the shortfall in **Find a bill**. |
 | Take another payment at the foot. Keep the first card as **No answer**. | Record both. Any excess is **Overpaid** for staff to refund. | Keep the replacement and clear No answer. |
 
-On replacement, request Stop and check for a result. Apply any definite answer first.
+On replacement, request Stop only for an identifiable checkout. If you cannot identify it,
+Stop is unavailable. Check for a result. Apply any definite answer first.
 Otherwise release just that card’s hold as you accept the replacement request. Record who
 chose and when. Counting or replacing €60 on €120 leaves €60, including a guest’s share
 or selected dishes. Apply a smaller charge to the bill first. A missing tip creates no debt.

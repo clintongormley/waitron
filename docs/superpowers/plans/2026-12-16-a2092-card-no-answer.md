@@ -7,8 +7,9 @@
   where it arises. Keep till cases for distinct responses, stale balances and item moves.
   Leave #6178’s blanket block and charge resends out. Replace any resend on main with a lookup.
 - Searched apps, packages and docs for `resolvePending`, `pendingCard`, Check again and A764.
-  Share the minute job’s provider reads and `settleFromProviderRow`. Stripe’s manager
-  resolution can cancel (`packages/payments-stripe/src/provider.ts:465`), so skip it.
+  Reuse `settleFromProviderRow` and provider reads.
+  Stripe’s scheduled and manager checks can cancel (`packages/payments-stripe/src/provider.ts:465`).
+  Use `retrievePaymentIntent` directly for Check again. Leave both existing paths separate.
   Keep cash-up and Overpaid refunds unchanged.
 
 ## Current design
@@ -38,23 +39,30 @@ Design rule change: Check again only asks for the result. It never sends a card 
 ## Build · estimated production / test lines including generated files
 
 Five owner-landed PRs, three hours each. Claude reviewed the plan. The watcher cleared
-1, 2 and 3a on 16 December at 19:35, excluding issuance at 19:52. Run both pre-build
-reviews and start each slice with failing cases.
+1, 2 and 3a on 16 December at 19:35, excluding issuance at 19:52. Two run-it reviews led to the
+  watcher’s 20:03 corrections below. Start each slice with failing cases.
 App paths below start in `apps/server/src/` or `apps/till/src/`.
 
 1. **Check again · 350 / 410.** Extend payments, SumUp and Stripe `src/provider.ts`,
    `card-follow-up.ts` and `bill-payments-api.ts`. Check one authorised bill and submission,
    including `apps/server/src/pay-for-items.ts`’s `earlierItemsBill`. Wire `apps/till/src/api/payments-api.ts` and
    `state/{presented-reader,found-bill-pay,bill-payment-results}.ts`.
+   Replace reader resends in `state/presented-tender.ts`, `bill-pay-dialog.ts`,
+   `bill-pay-confirmation.ts`, `quiet-pay.ts` and `presented-pay-dialog.ts`. Preserve other tenders.
    `bill-payments-api.test.ts` covers missing submissions and lost readers without charging.
-   `resolve-pending.test.ts` and `provider-unknown.test.ts` distinguish confirmed failure
-   from uncertainty. Keep checking missing SumUp bill cards. Check again never cancels.
-2. **Pay the rest · 260 / 320.** Apply `bill-payment-rows.ts` reservations via `bill-balance.ts`
-   on Table and Counter. `bill-payments.card.test.ts` checks two tills against the limit.
+   `packages/payments-sumup/src/resolve-pending.test.ts` and
+   `packages/payments-stripe/src/provider-unknown.test.ts` distinguish confirmed failure
+   from uncertainty. Keep missing SumUp bill cards and their references
+   for checks beyond 15 minutes. A missing submission stays unknown. Create nothing.
+2. **Pay the rest · 260 / 320.** Reuse `bill-payment-rows.ts` reservations and `bill-balance.ts`.
+   Change only the till where limits hold. In `bill-payments.card.test.ts` hold €20 of €35,
+   take €15 cash and refuse €35 by cash or card on another till. In Stripe’s provider
+   test and prevent a busy reader error cancelling another payment.
    `widgets/bill-pay-dialog.test.ts` checks all methods and the line above Take another.
 3a. **Whole bill on the box · 390 / 330.** Store choice, actor, time and last check in
    `packages/db/src/schema/bill-payments.ts`. Rebuild core and disclose reset. In `bill-reader-payment.ts` and `bill-payments.ts`,
-   enforce reader timing and `payment.take`, request Stop before replacement and recheck
+   enforce limits from dispatch and `payment.take`. Request Stop before replacement only
+   for an identifiable checkout in the provider. Otherwise report Stop unavailable. Recheck
    in the transaction. Keep both choices pending for `bill-payments-loop.ts`. Adjust
    `bill-payment-rows.ts` reservations and `bill-payment-settlement.ts` so replacements free
    the hold and counted cards reduce only the balance. Hold issuance and any guard solely for it until the owner answers A2093.
@@ -68,12 +76,12 @@ App paths below start in `apps/server/src/` or `apps/till/src/`.
    Test late and competing answers, overnight totals, Overpaid and notice clearance in
    `bill-payments-loop.test.ts`, `bill-payments.cash-up.test.ts` and `box-staff-notices.test.ts`
    alongside the notice rule in `box-staff-notices.ts`.
-3b. **Choices on the till · 220 / 160.** Wire the shared row, `find-bill-bills.ts` and
+3b. **Choices on the till · 220 / 160.** Wire the shared row, `apps/server/src/find-bill-bills.ts` and
    `i18n/{staff-notices,strings}.ts`. Test both choices in `till-app-find-bill-pay.test.ts`.
    Only if confirmed, reuse `issueUnpaidInvoice` in `apps/server/src/working-order-invoice.ts`
    for coverage including counted cards. Check one receipt and collection on that same sale.
 4. **Parts · 380 / 390.** Refresh each card’s choice with `state/pending-card-watch.ts`.
-   Adjust `working-order-edit-state.ts` and `apps/server/src/pay-for-items.ts` for the dishes’ own bill.
+   Adjust `apps/server/src/working-order-edit-state.ts` and `apps/server/src/pay-for-items.ts` for the dishes’ own bill.
    `pay-for-items.card.test.ts`, `till-app-pay-for-items.test.ts` and
    `widgets/bill-pay-dialog.split-equally.test.ts` check no duplicate move and €60 left.
 
