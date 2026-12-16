@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { FormFeedback, formatDecimalInput, type WtPriceInput } from "@waitron/ui";
@@ -310,6 +311,18 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
         max-inline-size: none;
       }
 
+      ${inner} wt-price-input[data-centered-amount] {
+        --wt-price-field-width: var(--wt-amount-entry-field-column);
+        /* Allow for both insets and borders, then one wide digit per place. */
+        --wt-text-control-font-size: min(
+          calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2),
+          calc(
+            (var(--wt-amount-entry-field-column) - var(--wt-space-6)) /
+              (0.68 * var(--amount-places))
+          )
+        );
+      }
+
       ${inner} > till-numeric-pad {
         margin-block-start: 0;
       }
@@ -371,6 +384,14 @@ export function amountEntry(options: AmountEntryOptions) {
       class=${options.className ?? nothing}
       fixed-unit
       ?align-amount-end=${!options.centered}
+      style=${
+        options.centered
+          ? styleMap({
+              "--amount-places":
+                (options.value || options.placeholder || "").split(/[.,]/)[0]!.length + 4,
+            })
+          : nothing
+      }
       ?data-centered-amount=${options.centered}
       data-reserve-error=${options.reserveError ?? nothing}
       ?data-amount-error=${!!options.error}

@@ -226,6 +226,51 @@ describe("a wrapping heading at 390 px, in the phone font", () => {
     document.fonts.delete(phoneFont);
   });
 
+  test.each([125, 130, 200])(
+    "large titles fit between Back and actions at 390 px, %i%%",
+    async (scale) => {
+      const bar = (await mountThemed(
+        `<wt-top-bar back-label="Back" heading="Pay">
+        <wt-icon-button slot="action" icon="check" label="Equipment"></wt-icon-button>
+      </wt-top-bar>`,
+        "light",
+      )) as WtTopBar;
+      host.style.inlineSize = "390px";
+      bar.style.setProperty("--wt-font-family", PHONE_FONT);
+      bar.style.setProperty("--wt-font-size-lg", Math.round((18 * scale) / 100) + "px");
+      bar.style.setProperty("--wt-font-size-sm", Math.round((14 * scale) / 100) + "px");
+      const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+      const action = bar.querySelector("[slot=action]")!;
+      const positions = () =>
+        [back, action].map((el) => {
+          const { x, y } = el.getBoundingClientRect();
+          return [x, y];
+        });
+      const before = positions();
+      bar.heading = "Enter the amount of cash in the drawer";
+      bar.subtitle = "The drawer at the far end of the bar";
+      await bar.updateComplete;
+      for (const part of bar.shadowRoot!.querySelectorAll(".title, .subtitle")) {
+        expect(part.scrollWidth).toBe(part.clientWidth);
+        const range = document.createRange();
+        range.selectNodeContents(part.querySelector("slot") ?? part);
+        for (const line of range.getClientRects()) {
+          expect(line.left).toBeGreaterThan(back.getBoundingClientRect().right);
+          expect(line.right).toBeLessThan(action.getBoundingClientRect().left);
+          expect(line.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().bottom + 1);
+        }
+      }
+      expect(back.scrollWidth).toBe(back.clientWidth);
+      expect(positions()).toEqual(before);
+      bar.singleLine = true;
+      bar.innerHTML =
+        '<span slot="title">An unusually long name for a table by the front door</span>';
+      await bar.updateComplete;
+      const title = bar.shadowRoot!.querySelector(".title")!;
+      expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+    },
+  );
+
   test.each([
     ["Mark the bill unpaid"],
     ["Mark the bill unpaid and leave the table free for the next booking"],

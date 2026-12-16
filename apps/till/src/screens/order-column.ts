@@ -31,6 +31,7 @@ export function orderTopBar(options: {
 }) {
   return html`<wt-top-bar
     data-order-top-bar
+    single-line
     part="top-bar"
     .backDisabled=${options.backDisabled ?? false}
     ?inert=${options.inert}

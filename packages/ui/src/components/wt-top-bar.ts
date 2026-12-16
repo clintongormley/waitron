@@ -17,6 +17,7 @@ export class WtTopBar extends LitElement {
       header {
         display: grid;
         container-type: inline-size;
+        font-size: var(--wt-font-size-lg);
         grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) minmax(
             min-content,
             1fr
@@ -93,6 +94,18 @@ export class WtTopBar extends LitElement {
         text-wrap: balance;
       }
 
+      @container (width < 17em) {
+        :host(:not([single-line], [wrap-heading])) :is(.title, .subtitle) {
+          text-wrap: balance;
+          overflow-wrap: anywhere;
+        }
+
+        :host(:not([single-line], [wrap-heading])) :is(.back, .action) {
+          align-self: start;
+          margin-block-start: calc((var(--wt-space-3) - var(--wt-field-line-width)) / 2);
+        }
+      }
+
       wt-icon {
         color: var(--wt-color-primary-text);
         inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
@@ -126,6 +139,8 @@ export class WtTopBar extends LitElement {
   @property({ attribute: "close-label" }) closeLabel: string | null = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
   @property({ type: Boolean, attribute: "wrap-heading", reflect: true }) wrapHeading = false;
+
+  @property({ type: Boolean, attribute: "single-line", reflect: true }) singleLine = false;
 
   focusHeading(): void {
     const heading = this.renderRoot.querySelector<HTMLElement>("h2");
