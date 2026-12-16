@@ -96,7 +96,6 @@ Object.defineProperty(performance, "now", { value: () => passed });
     "postal-code": "28001",
     city: "Madrid",
     province: "Madrid",
-    "time-zone": "Europe/Madrid",
     "day-cutover": "06:00",
     "series-code": "A",
     "corrective-series-code": "R",

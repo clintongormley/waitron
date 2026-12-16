@@ -2,6 +2,7 @@ import { ALL_MODULES } from "@waitron/composition";
 import {
   findAdministrativeArea,
   findAdministrativeAreaByPostalCode,
+  resolveAreaTimeZone,
   resolveFiscalJurisdiction,
   receiptLanguageRules,
   resolveCountryDemoIdentity,
@@ -137,9 +138,8 @@ export function parseVenue(
     invalidRequest("fiscalTerritory");
   }
   if (fiscalTerritoryInput !== jurisdiction.id) invalidRequest("fiscalTerritory");
-  if (timeZoneInput !== (area?.timeZone ?? country.defaultTimeZone)) {
-    invalidRequest("timeZone");
-  }
+  const timeZone = resolveAreaTimeZone(country, area);
+  if (timeZoneInput !== timeZone) invalidRequest("timeZone");
   // One receipt language, among the pack's, and the region's own where it fixes one.
   const receipt = receiptLanguageRules(country, area?.code);
   const [receiptLanguage] = invoiceLocales;
@@ -172,7 +172,7 @@ export function parseVenue(
     postalCode: postalCode?.valid === true ? postalCode.normalized : postalCodeInput,
     city: asString(v.city, "city"),
     province,
-    timeZone: area?.timeZone ?? country.defaultTimeZone,
+    timeZone,
     dayCutover: asString(v.dayCutover, "dayCutover"),
     seriesCode: asString(v.seriesCode, "seriesCode"),
     fullSeriesCode: asString(v.fullSeriesCode, "fullSeriesCode"),

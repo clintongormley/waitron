@@ -27,7 +27,6 @@ const fields = {
   "postal-code": "28001",
   city: "Madrid",
   province: "Madrid",
-  "time-zone": "Europe/Madrid",
   "day-cutover": "06:00",
   "series-code": "A",
   "corrective-series-code": "R",
@@ -87,6 +86,15 @@ function retained() {
   );
 }
 
+it("saves the time zone of the province", async () => {
+  expect((await run()).code).toBe(0);
+  expect(
+    suite.db.all(
+      sql`select json_extract(doc, '$.timeZone') as zone from settings where module = 'business_day'`,
+    ),
+  ).toEqual([{ zone: "Europe/Madrid" }]);
+});
+
 it.each([
   ["venue-name", "Another venue"],
   ["address-line1", "Calle Nueva 2"],
@@ -94,7 +102,6 @@ it.each([
   ["postal-code", "28014"],
   ["city", "Alcalá de Henares"],
   ["province", "Sevilla"],
-  ["time-zone", "Atlantic/Canary"],
   ["day-cutover", "04:30"],
 ] as const)(
   "the real CLI refuses a changed %s and preserves venue identity and series",

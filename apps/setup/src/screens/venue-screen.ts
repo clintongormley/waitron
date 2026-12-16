@@ -14,6 +14,7 @@ import {
 import {
   findAdministrativeArea,
   receiptLanguageRules,
+  resolveAreaTimeZone,
   resolveCountryDemoIdentity,
   resolveFiscalJurisdiction,
   type AdministrativeArea,
@@ -1066,7 +1067,7 @@ export class SetupVenueScreen extends LitElement {
         postalCode: normalizedPostalCode,
         city: this.values.city,
         province: area?.name ?? this.values.province,
-        timeZone: area?.timeZone ?? selectedPack.defaultTimeZone,
+        timeZone: resolveAreaTimeZone(selectedPack, area),
         dayCutover: this.values.dayCutover,
         seriesCode: this.values.seriesCode,
         fullSeriesCode: this.values.fullSeriesCode,
@@ -1249,7 +1250,7 @@ export class SetupVenueScreen extends LitElement {
       jurisdiction === undefined
         ? undefined
         : format("venue.fiscal_territory", { territory: jurisdiction.id });
-    const zone = area?.timeZone ?? pack?.defaultTimeZone;
+    const zone = pack && resolveAreaTimeZone(pack, area);
     const timeZone = format("venue.time_zone", {
       zone:
         zone === undefined ? "—" : formatZoneName(Date.now(), currentLocale(), zone, "longGeneric"),

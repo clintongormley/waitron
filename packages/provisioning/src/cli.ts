@@ -3,7 +3,12 @@ import { assertVenueFirstSetupAllowed } from "./first-setup-state.js";
 import { parseArgs } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { AppError, isAppError, readVariable, type EnvironmentVariableName } from "@waitron/shared";
-import { resolveInstalledReceiptLanguageRules } from "@waitron/country-packs";
+import {
+  findAdministrativeArea,
+  resolveAreaTimeZone,
+  resolveFiscalJurisdiction,
+} from "@waitron/country";
+import { getCountryPack, resolveInstalledReceiptLanguageRules } from "@waitron/country-packs";
 import {
   deploymentTableExists,
   isUniqueViolation,
@@ -93,7 +98,7 @@ const USAGE = [
   "           [--taxpayer-domicile <address>]",
   "           [--venue-name <name>] [--territory <t>] [--locale <l>]",
   "           [--address-line1 <text>] [--address-line2 <text>]",
-  "           [--postal-code <code>] [--city <name>] [--province <name>] [--time-zone <tz>]",
+  "           [--postal-code <code>] [--city <name>] [--province <name>]",
   "           [--day-cutover <HH:MM>] [--series-code <code>] [--full-series-code <code>]",
   "           [--corrective-series-code <code>] [--full-corrective-series-code <code>]",
   "           [--admin-name <name>] [--admin-email <email>]",
@@ -178,7 +183,6 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
       "postal-code": { type: "string" },
       city: { type: "string" },
       province: { type: "string" },
-      "time-zone": { type: "string" },
       "day-cutover": { type: "string" },
       "series-code": { type: "string" },
       "full-series-code": { type: "string" },
@@ -231,11 +235,6 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
     const postalCode = await resolveOption(values["postal-code"], "postal code: ", deps);
     const city = await resolveOption(values.city, "city: ", deps);
     const province = await resolveOption(values.province, "province: ", deps);
-    const timeZone = await resolveOption(
-      values["time-zone"],
-      "time zone (e.g. Europe/Madrid): ",
-      deps,
-    );
     const dayCutover = await resolveOption(values["day-cutover"], "day cutover (HH:MM): ", deps);
     const seriesCode = await resolveOption(
       values["series-code"],
@@ -264,6 +263,9 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
     assertPinLength(adminPin);
     const adminPassword = await readAdminPassword(deps);
     assertPasswordLength(adminPassword);
+    const installed = runtime?.modules ?? deps.configureVenueModules?.(venueDir) ?? deps.modules;
+    const selection = venueFiscalSelection(installed, fiscalTerritory);
+    const timeZone = provinceTimeZone(country, fiscalTerritory, province);
     // Hashed here, so no plaintext secret enters the plan, an error param or the output.
     const request: VenueRequest = {
       country,
@@ -295,8 +297,6 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
         email: adminEmail,
       },
     };
-    const installed = runtime?.modules ?? deps.configureVenueModules?.(venueDir) ?? deps.modules;
-    const selection = venueFiscalSelection(installed, request.fiscalTerritory);
     const fiscalConfig = selection.config;
     // Before anything is minted (CLAUDE.md §5).
     validateVenueFields(selection.contribution, request);
@@ -578,6 +578,18 @@ async function resolveLocales(supplied: string[] | undefined, deps: CliDeps): Pr
   if (fromFlags.length > 0) return fromFlags;
   const answer = (await deps.io.prompt("invoice locale (e.g. es-ES): ")).trim();
   return answer === "" ? [] : [answer];
+}
+
+function provinceTimeZone(country: string, fiscalTerritory: string, province: string): string {
+  const pack = getCountryPack(country);
+  if (!pack?.fiscalJurisdictions.some(({ id }) => id === fiscalTerritory)) {
+    throw new AppError("provisioning.territory_country_mismatch", { country, fiscalTerritory });
+  }
+  const area = findAdministrativeArea(pack, province);
+  if (resolveFiscalJurisdiction(pack, area?.code)?.id !== fiscalTerritory) {
+    throw new AppError("setup.request_invalid", { field: "province" });
+  }
+  return resolveAreaTimeZone(pack, area);
 }
 
 /** The rule setup holds the first venue to: one receipt language, offered by the country pack, and

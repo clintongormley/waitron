@@ -332,6 +332,13 @@ export function findAdministrativeAreaByPostalCode(
   return match?.area;
 }
 
+export function resolveAreaTimeZone(
+  pack: CountryPack,
+  area: AdministrativeArea | undefined,
+): string {
+  return area?.timeZone ?? pack.defaultTimeZone;
+}
+
 export function resolveFiscalJurisdiction(
   pack: CountryPack,
   areaCode: string | null | undefined,

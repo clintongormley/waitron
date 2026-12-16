@@ -1977,6 +1977,9 @@ importers:
       '@waitron/core':
         specifier: workspace:*
         version: link:../core
+      '@waitron/country':
+        specifier: workspace:*
+        version: link:../country
       '@waitron/country-packs':
         specifier: workspace:*
         version: link:../country-packs
