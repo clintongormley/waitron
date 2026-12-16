@@ -146,7 +146,8 @@ export class TillDrawerCash extends LitElement {
   }
 
   #showRefusal(error: unknown): void {
-    const { code, field } = (error ?? {}) as { code?: string; field?: unknown };
+    const refusal = (error ?? {}) as { code?: string; field?: unknown };
+    const { code, field } = refusal;
     if (code === "drawer.entry_invalid_field" && (field === "amount" || field === "reason")) {
       this.refusals = {
         [field]: t(field === "amount" ? "drawer_entry.amount_error" : "drawer_entry.reason_error"),
@@ -163,7 +164,7 @@ export class TillDrawerCash extends LitElement {
               ? t("drawer_entry.reused")
               : code === undefined
                 ? t("drawer_close.failed")
-                : codeMessage(code),
+                : codeMessage(code, currentLocale(), refusal),
       };
     }
     this.#feedback.newRefusal();

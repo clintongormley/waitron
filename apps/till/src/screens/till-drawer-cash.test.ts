@@ -361,13 +361,16 @@ it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   },
 );
 
-it("says the box is out of disk space when that is why an entry was refused", async () => {
-  const el = await mountFilled(
-    vi.fn<TillApi["saveDrawerEntry"]>().mockRejectedValue({ code: "storage.disk_full" }),
-  );
-  await userEvent.click(action(el, "save"));
-  await expect.poll(() => feedback(el)).toBe(codeMessage("storage.disk_full"));
-});
+it.each([{ code: "storage.disk_full" }, { code: "venue.time_zone_not_ready", reason: "missing" }])(
+  "says why an entry was refused when the till has words for it: $code",
+  async (refusal) => {
+    const el = await mountFilled(vi.fn<TillApi["saveDrawerEntry"]>().mockRejectedValue(refusal));
+    await userEvent.click(action(el, "save"));
+    await expect
+      .poll(() => feedback(el))
+      .toBe(codeMessage(refusal.code, currentLocale(), { reason: refusal.reason }));
+  },
+);
 
 it("saves on Enter in the reason and on the keyboard's Enter at the pad", async () => {
   const saveDrawerEntry = vi

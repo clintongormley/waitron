@@ -435,7 +435,8 @@ export class TillDrawerClose extends LitElement {
       }
     } catch (error) {
       if (this.#permissionRefused(error)) return;
-      const code = (error as { code?: string } | null)?.code;
+      const refusal = (error ?? {}) as { code?: string; reason?: unknown };
+      const { code } = refusal;
       if (
         snapshot.state === "counted" &&
         (code === "drawer.close_changed" ||
@@ -448,7 +449,10 @@ export class TillDrawerClose extends LitElement {
         this.snapshot = null;
         this.error = t("drawer_close.reopen");
       } else {
-        this.error = code === undefined ? t("drawer_close.failed") : codeMessage(code);
+        this.error =
+          code === undefined
+            ? t("drawer_close.failed")
+            : codeMessage(code, currentLocale(), refusal);
       }
     } finally {
       this.busy = false;
