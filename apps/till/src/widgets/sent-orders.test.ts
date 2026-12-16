@@ -2191,3 +2191,17 @@ it("keeps the served tick beyond the price and the course in capitals while sele
   expect(prices[0]).toBeCloseTo(prices[1]!);
   expect(tick.getBoundingClientRect().left).toBeGreaterThan(prices[0]!);
 });
+
+it("ignores both a tap and a hold on a busy sent list", async () => {
+  const ticks: string[][] = [];
+  const el = await mount(current([burger("burger-1", 1)]), {
+    busy: true,
+    sentPicks: new Set(["burger-1"]),
+    toggleSent: (ids) => ticks.push(ids),
+  });
+  const button = find(el, "[data-sent-row]");
+  await userEvent.click(button);
+  await userEvent.click(button, { delay: 600 });
+  await new Promise(requestAnimationFrame);
+  expect(ticks).toEqual([]);
+});

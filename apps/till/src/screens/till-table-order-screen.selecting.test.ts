@@ -7,7 +7,7 @@ import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, menuOpen, pressTick } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import {
   baskets,
   hold,
@@ -1007,7 +1007,7 @@ async function startSent(el: TillTableOrderScreen) {
   pointer(window, "pointerup", at);
   vi.useRealTimers();
   await el.updateComplete;
-  expect(status(el)).toBe("4 selected");
+  expect(status(el)).toBe(t("table.selected_count").replace("{n}", "4"));
 }
 
 it("sent selection counts both parts of a partly served dish and drops vanished dishes without a draft", async () => {
@@ -1026,7 +1026,7 @@ it("sent selection counts both parts of a partly served dish and drops vanished 
   expect(header(el).open).toBe(false);
 });
 
-it.each(["cancel", "escape", "bill", "settled"])(
+it.each(["cancel", "escape", "bill", "settled", "visit", "party"])(
   "%s clears sent selection alongside new dishes",
   async (end) => {
     const { el } = await open();
@@ -1040,6 +1040,8 @@ it.each(["cancel", "escape", "bill", "settled"])(
       await userEvent.keyboard("{Escape}");
     }
     if (end === "bill") el.orderId = "other";
+    if (end === "visit") el.serviceVisit++;
+    if (end === "party") el.party = null;
     if (end === "settled") el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
     await el.updateComplete;
     expect(header(el).open).toBe(false);
@@ -1074,4 +1076,45 @@ it("explains an unavailable Station in the foot even with no new dishes", async 
     "Croquetas has already been served",
   );
   expect(status(el)).toBe("4 selected");
+});
+
+it.each(["en", "es"] as const)(
+  "counts several served dishes in the Station refusal in %s",
+  async (locale) => {
+    const { el } = await open();
+    setLocale(locale);
+    await startSent(el);
+    el.sentSelection.toggle(["l-salad"]);
+    await el.updateComplete;
+    await userEvent.click(q(el, "[data-selected-station]"));
+    expect(el.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
+      t("table.part_served", locale).replace("{n}", "3"),
+    );
+  },
+);
+
+it("opens a paid dish on hold without offering sent selection", async () => {
+  const { el } = await open();
+  el.party = switcherParty;
+  el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
+  const target = await sentDetailsButton(panel, "l-croq", "fired");
+  const at = await hold(target);
+  vi.useRealTimers();
+  pointer(window, "pointerup", at);
+  await frames(3);
+  expect(panel.shadowRoot!.querySelector("[data-sent-select]")).toBeNull();
+  expect(target.closest("li")!.hasAttribute("data-open")).toBe(true);
+});
+
+it("keeps the selection when Escape belongs to a dialog", async () => {
+  const { el } = await open();
+  await startSent(el);
+  const dialog = document.createElement("dialog");
+  el.shadowRoot!.append(dialog);
+  dialog.showModal();
+  await userEvent.keyboard("{Escape}");
+  expect(status(el)).toBe("4 selected");
+  expect(dialog.open).toBe(false);
 });

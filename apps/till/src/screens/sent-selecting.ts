@@ -64,8 +64,10 @@ export class SentSelecting implements ReactiveController {
             settled: () => {
               this.#opening = false;
             },
-            movedSelection: () => {
-              if (this.picks === picks) this.end();
+            selection: {
+              moved: () => {
+                if (this.picks === picks) this.end();
+              },
             },
           },
         }),
@@ -97,11 +99,13 @@ export class SentSelecting implements ReactiveController {
       return t("table.error");
     }
     const names = new Set(affected.map((s) => s.row.name));
+    const n = String(affected.reduce((total, s) => total + portions(s), 0));
+    if (served.length && names.size > 1) return fill(t("table.part_served"), { n });
     const dish =
       names.size === 1
         ? affected[0]!.row.name
         : fill(t("table.some_dishes"), {
-            n: String(affected.reduce((n, s) => n + portions(s), 0)),
+            n,
           });
     return sentDishRefusalText({
       key: served.length ? "table.change_dish_served_void" : "table.change_kitchen_started",

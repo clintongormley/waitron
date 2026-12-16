@@ -14,8 +14,6 @@ export interface MoveStationSheetView extends SentDishStep {
   choose: (stationId: string) => void;
 }
 
-/** A table's sent dish moving station: the stations as answers, the one making it now ticked; one
- * tap moves it. */
 export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
   const { open } = view;
   return html`<wt-step-sheet
@@ -26,14 +24,14 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     .floor=${view.floor}
     .clear=${view.clear}
     heading=${t("table.move_station_heading")}
-    back-label=${open.movedSelection ? "" : open.name}
+    back-label=${open.selection ? "" : open.name}
     ?busy=${open.busy}
     message=${open.refusal === null ? "" : moveRefusalText(open.refusal, false, open.stationName ?? "")}
     message-tone="danger"
     @wt-step-sheet-back=${view.back}
     @wt-step-sheet-dismiss=${view.dismiss}
   >
-    ${open.movedSelection ? html`<p data-sheet-message>${open.name}</p>` : nothing}
+    ${open.selection ? html`<p data-sheet-message>${open.name}</p>` : nothing}
     ${view.stations.map((station) => {
       const current = station.id === open.stationId;
       return html`<wt-answer-row
@@ -60,14 +58,13 @@ export interface SentDishMoveStep {
   close: () => void;
 }
 
-/** The move step raised from a table's sent dish ⋮ sheet in `root`, as {@link sentDishStep}. */
 export function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): TemplateResult {
   const { open } = step;
   return moveStationSheet({
     open,
     stations: step.stations,
     choose: step.choose,
-    ...(open.movedSelection
+    ...(open.selection
       ? orderStep(root, step, () => {})
       : sentDishStep(root, open.lineId, {
           showing: step.showing,

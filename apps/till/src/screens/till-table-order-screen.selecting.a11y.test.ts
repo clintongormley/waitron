@@ -1,3 +1,5 @@
+import { sentDetailsButton } from "../../test/open-sent-row.js";
+import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtSelectingHeader } from "@waitron/ui";
@@ -5,7 +7,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { baskets, hold, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { baskets, hold, pointer, open } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -56,4 +58,24 @@ describe.each(["en", "es"] as const)("selecting new dishes %s", (locale) => {
       await expectNoA11yViolations(host);
     });
   });
+});
+
+it("keeps the held dish selected when Spanish headings reflow on a phone", async () => {
+  await page.viewport(390, 844);
+  setLocale("es");
+  const { el, host } = await open("390px");
+  el.party = switcherParty;
+  el.bills = [partyBill("wo-4", 1, "38.50")];
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
+  const button = await sentDetailsButton(panel, "l-croq", "fired");
+  const at = await hold(button);
+  await el.updateComplete;
+  await panel.updateComplete;
+  pointer(window, "pointerup", at);
+  vi.useRealTimers();
+  button.dispatchEvent(new MouseEvent("click", { detail: 1, bubbles: true }));
+  await el.updateComplete;
+  expect([...el.sentSelection.picks]).toEqual(["l-croq"]);
+  await expectNoA11yViolations(host);
 });
