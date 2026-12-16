@@ -565,6 +565,7 @@ describe("till-app: Back on a phone's order while a window the app draws is open
     expect(openDialogs(document)).toHaveLength(1);
     saved(allergyView("none"));
     await expect.poll(() => dialog(el)).toBeNull();
+    await expectOnOrder(order);
     await backReachesTheMenu(el, order);
   });
 
