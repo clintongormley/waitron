@@ -168,6 +168,8 @@ see Outcome). Changing which
 way an R1 filed against an R4 takes.
 
 _2026-12-12 (A2011 part 3a): a receipt's replacement is now emailed too, or listed as undelivered._
+_2026-12-16 (A2011 part 3l): the replacement of a printed receipt or full invoice now prints by
+itself, unless the receipt was also emailed or the invoice's newest corrective went by email._
 
 ## Risks
 

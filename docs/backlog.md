@@ -148,15 +148,17 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   print receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
   (`apps/server/src/invoice-correction-api.test.ts`, "prints nothing on a till that cannot print
   receipts"). The end-of-day close, and an unpaid departure or a Close without paying recorded on a
-  device that cannot print, list their bill as not delivered instead of printing it on the zone's
-  receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`).
+  device that cannot print, list their bill as not delivered instead of printing it on the department's
+  receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`). Part 3g
+  adds it, and a receipt's replacement must then try it before the issuing till's current printer
+  (`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
   Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
   (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
   (`apps/server/src/bill-advances.ts`). Nor is the receipt of a booking payment recorded on the
   dashboard, unless staff email it from the booking (`apps/server/src/booking-advance.ts`). Nor is a paid or
   0.00 bill's receipt listed when its print gave up and it is more than a day old, or when its
-  printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction,
-  replacement or cancellation receipt listed or printed again when its print gave up, while a
+  printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction
+  or cancellation receipt listed or printed again when its print gave up, while a
   receipt's credit is printed again for a day but never listed. The dashboard's corrective remedy (`corrective-invoice`) is
   switched off and delivers nothing; switching it on must also deliver what it files.
   Once a correction that replaces a receipt is filed, on a reopened bill or after money given back,
@@ -166,7 +168,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   receipt is filed, copies print the correction, so the receipt's alert never clears. A reopened bill
   that closes by itself prints its correction even on a till whose profile may not print receipts
   (`apps/server/src/bill-reopen-close.ts`).
-  Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a and 3f.
+  Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3f and 3l.
 - **A1950: cancelling a discounted dish on a bill reopened in place files its money at the wrong VAT
   rates** (fiscal; the owner lands it). The total filed is right. Burger 16.50 at 10% and wine 22.00
   at 21%, 0.50 off the burger, then the burger cancelled after a reopening: -6.57 is filed at 10% and

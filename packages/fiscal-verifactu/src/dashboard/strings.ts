@@ -290,13 +290,16 @@ const en = {
   "fiscal_filing.put_right.replace.send": "Send the replacement",
   "fiscal_filing.put_right.replace.send_full": "Send the replacement",
   "fiscal_filing.put_right.replace.issued":
-    "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
+    "Replacement issued. To print it, open it on a till in Find a bill or receipt.",
   "fiscal_filing.put_right.replace.issued_emailed":
     "Replacement issued. It is being emailed to the customer.",
   "fiscal_filing.put_right.replace.issued_emailed_full":
     "Replacement issued. It is being emailed to the customer.",
+  "fiscal_filing.put_right.replace.issued_printed": "Replacement issued and sent to the printer.",
+  "fiscal_filing.put_right.replace.issued_printed_full":
+    "Replacement issued and sent to the printer.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
-    "Replacement issued, not emailed. To print it or email it, open it on a till in Find a bill.",
+    "Replacement issued, not printed or emailed. To print it or email it, open it on a till in Find a bill or receipt.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron cannot put this one right yet. The case stays open.",
   "fiscal_filing.put_right.none.full-invoice":
@@ -711,13 +714,17 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",
   "fiscal_filing.put_right.replace.send_full": "Enviar la factura rectificativa",
   "fiscal_filing.put_right.replace.issued":
-    "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta. Las impresiones siguientes son copias.",
+    "Rectificativo emitido. Para imprimirlo, ábrelo en una caja en Buscar cuenta o ticket.",
   "fiscal_filing.put_right.replace.issued_emailed":
     "Rectificativo emitido. Se está enviando por correo al cliente.",
   "fiscal_filing.put_right.replace.issued_emailed_full":
     "Factura rectificativa emitida. Se está enviando por correo al cliente.",
+  "fiscal_filing.put_right.replace.issued_printed":
+    "Rectificativo emitido y enviado a la impresora.",
+  "fiscal_filing.put_right.replace.issued_printed_full":
+    "Factura rectificativa emitida y enviada a la impresora.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
-    "Factura rectificativa emitida, sin enviar por correo. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
+    "Factura rectificativa emitida, sin imprimir ni enviar por correo. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta o ticket.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron todavía no puede corregir este caso. El caso sigue abierto.",
   "fiscal_filing.put_right.none.full-invoice":

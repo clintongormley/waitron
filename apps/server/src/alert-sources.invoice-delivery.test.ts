@@ -10,6 +10,7 @@ import {
   invoiceDeliveries,
   printAgents,
   printJobs,
+  printers,
   taxpayer,
   withTransaction,
 } from "@waitron/db";
@@ -44,6 +45,7 @@ import { invoiceMail } from "./invoice-mail.js";
 import { createJobRunner } from "./job-runner.js";
 import { realSleep } from "./loop.js";
 import { mailSendJob, runMailPass } from "./mail-sender.js";
+import { deletePrinter } from "./printer-delete.js";
 import { createPageTestPages, type PageTestPages } from "./page-test-pages.js";
 import { invoiceDeliveryAlertSource, undeliveredInvoice } from "./alert-sources.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
@@ -543,6 +545,137 @@ describe("invoiceDeliveryAlertSource", () => {
     ]);
   });
 
+  describe("for a replacement waiting to print", () => {
+    const replacementOf = (saleId: string) =>
+      withTransaction(suite.db, (tx) =>
+        insertCorrective(tx, brandSaleId(saleId), { replaces: true }),
+      );
+    const setJob = (jobId: string, set: Partial<typeof printJobs.$inferInsert>) =>
+      suite.db.update(printJobs).set(set).where(eq(printJobs.id, jobId));
+    const printerOf = async (jobId: string) =>
+      (await suite.db.select().from(printJobs).where(eq(printJobs.id, jobId)))[0]!.printerId;
+    const setPrinter = (id: string, active: boolean) =>
+      suite.db.update(printers).set({ active }).where(eq(printers.id, id));
+    const listed = (saleId: string, kind: "replacement" | "receiptReplacement") => [
+      expect.objectContaining({
+        key: `invoice_delivery.undelivered:${saleId}`,
+        code: "invoice_delivery.failed",
+        params: { invoice: expect.stringMatching(/\//), [kind]: true },
+      }),
+    ];
+    /** A full invoice's replacement reserved on a receipt printer, as its sending queues it. */
+    async function fullReplacement(v: Venue) {
+      const saleId = await replacementOf((await invoice(v)).saleId);
+      const reserved = await attempt(v, saleId, "receipt", "queued");
+      return { saleId, jobId: reserved.printJobId! };
+    }
+
+    it("raises for a receipt's replacement whose print ran out of attempts, until a copy prints", async () => {
+      const v = await venue();
+      const saleId = await replacementOf((await invoice(v, false)).saleId);
+      const job = await receiptJob(saleId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
+      expect(await alerts()).toEqual(listed(saleId, "receiptReplacement"));
+
+      await setJob(job, { attempts: MAX_DELIVERY_ATTEMPTS - 1 });
+      expect(await alerts()).toEqual([]);
+
+      await setJob(job, { attempts: MAX_DELIVERY_ATTEMPTS });
+      await receiptJob(saleId, { receiptCopy: true, status: "done" });
+      expect(await alerts()).toEqual([]);
+    });
+
+    it("raises for a receipt's replacement while its printer is switched off, and once it is deleted", async () => {
+      const v = await venue();
+      const saleId = await replacementOf((await invoice(v, false)).saleId);
+      const job = await receiptJob(saleId);
+      const printerId = await printerOf(job);
+      expect(await alerts()).toEqual([]);
+
+      await setPrinter(printerId, false);
+      expect(await alerts()).toEqual(listed(saleId, "receiptReplacement"));
+      await setJob(job, { status: "failed", attempts: 1 });
+      expect(await alerts()).toEqual(listed(saleId, "receiptReplacement"));
+
+      await setPrinter(printerId, true);
+      expect(await alerts()).toEqual([]);
+      await withTransaction(suite.db, (tx) => deletePrinter(tx, printerId));
+      expect(await alerts()).toEqual(listed(saleId, "receiptReplacement"));
+    });
+
+    it("raises for a full invoice's replacement while its receipt printer is switched off, and once it is deleted", async () => {
+      const v = await venue();
+      const { saleId, jobId } = await fullReplacement(v);
+      const printerId = await printerOf(jobId);
+      expect(await alerts()).toEqual([]);
+
+      await setPrinter(printerId, false);
+      expect(await alerts()).toEqual(listed(saleId, "replacement"));
+
+      await setPrinter(printerId, true);
+      expect(await alerts()).toEqual([]);
+      await withTransaction(suite.db, (tx) => deletePrinter(tx, printerId));
+      expect(await alerts()).toEqual(listed(saleId, "replacement"));
+    });
+
+    it("raises once for a full invoice's replacement whose second print waits on a switched-off printer", async () => {
+      const v = await venue();
+      const saleId = await replacementOf((await invoice(v)).saleId);
+      await attempt(v, saleId, "receipt", "failed");
+      expect(await alerts()).toEqual(listed(saleId, "replacement"));
+
+      const second = await attempt(v, saleId, "receipt", "queued");
+      expect(await alerts()).toEqual([]);
+      await setPrinter(await printerOf(second.printJobId!), false);
+      expect(await alerts()).toEqual(listed(saleId, "replacement"));
+    });
+
+    it("says a full invoice's replacement may have printed when its printer, since switched off, never answered", async () => {
+      const v = await venue();
+      const saleId = await replacementOf((await invoice(v)).saleId);
+      const sent = await attempt(v, saleId, "receipt", "unknown");
+      await setPrinter(await printerOf(sent.printJobId!), false);
+
+      expect(await alerts()).toEqual([
+        expect.objectContaining({ code: "invoice_delivery.uncertain" }),
+      ]);
+    });
+
+    it("raises for a full invoice's replacement waiting on an office printer that is switched off", async () => {
+      const v = await venue();
+      const saleId = await replacementOf((await invoice(v)).saleId);
+      await attempt(v, saleId, "a4", "queued");
+      await setPrinter(v.officeId, false);
+
+      expect(await alerts()).toEqual([
+        expect.objectContaining({
+          code: "invoice_delivery.office_printer_unclaimed",
+          params: expect.objectContaining({ replacement: true, printer: "Back office" }),
+        }),
+      ]);
+    });
+
+    it("raises nothing once it is moved from a switched-off printer to one that is on", async () => {
+      const v = await venue();
+      const saleId = await replacementOf((await invoice(v, false)).saleId);
+      const job = await receiptJob(saleId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
+      await setPrinter(await printerOf(job), false);
+      await receiptJob(saleId);
+
+      expect(await alerts()).toEqual([]);
+    });
+
+    it("raises nothing for an ordinary receipt or full invoice waiting on a switched-off printer", async () => {
+      const v = await venue();
+      const receipt = await receiptJob((await invoice(v, false)).saleId);
+      const untracked = await receiptJob((await invoice(v)).saleId);
+      const tracked = await attempt(v, (await invoice(v)).saleId, "receipt", "queued");
+      for (const job of [receipt, untracked, tracked.printJobId!])
+        await setPrinter(await printerOf(job), false);
+
+      expect(await alerts()).toEqual([]);
+    });
+  });
+
   it("raises one alert per sale, and none of them carries the customer's details", async () => {
     const v = await venue();
     const first = await invoice(v);
@@ -849,6 +982,34 @@ describe("invoiceDeliveryAlertSource's database reads", () => {
 
     expect(five.raised).toBe(5);
     expect(five.queries).toBe(one.queries);
+  });
+
+  it.each(["tracked", "untracked"] as const)(
+    "reads no more for an ordinary full invoice whose %s print waits on a switched-off printer than for none",
+    async (print) => {
+      const v = await venue();
+      const none = await countedAlerts();
+      const { saleId } = await invoice(v);
+      if (print === "tracked") await attempt(v, saleId, "receipt", "queued");
+      else await receiptJob(saleId);
+      await suite.db.update(printers).set({ active: false });
+
+      expect(await countedAlerts()).toEqual(none);
+    },
+  );
+
+  it("reads the switched-off printers only when a replacement may be owed", async () => {
+    const v = await venue();
+    const { saleId } = await invoice(v);
+    await attempt(v, saleId, "receipt", "failed");
+    const ordinary = await countedAlerts();
+    expect(ordinary.raised).toBe(1);
+
+    const replacementId = await withTransaction(suite.db, (tx) =>
+      insertCorrective(tx, brandSaleId(saleId), { replaces: true }),
+    );
+    await attempt(v, replacementId, "receipt", "failed");
+    expect(await countedAlerts()).toEqual({ queries: ordinary.queries + 1, raised: 2 });
   });
 });
 

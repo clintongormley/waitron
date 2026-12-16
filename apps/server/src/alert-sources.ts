@@ -650,7 +650,7 @@ function noCompletedOriginal(tx: Transaction) {
 
 /**
  * The sales whose current attempt could be one this source raises for, which
- * {@link undeliveredInvoice} decides, less the receipts {@link neitherVoidedNorReissued} excludes.
+ * {@link readUndeliveredInvoices} decides, less the receipts {@link neitherVoidedNorReissued} excludes.
  */
 async function undeliveredCandidates(tx: Transaction) {
   const invoice = {
@@ -658,6 +658,7 @@ async function undeliveredCandidates(tx: Transaction) {
     workingOrderId: sales.workingOrderId,
     correctsSaleId: sales.correctsSaleId,
     creditsSaleId: sales.creditsSaleId,
+    replacesOriginal: sales.replacesOriginal,
     full: sql<boolean>`${deliversAsFullInvoiceSql()}`.mapWith(Boolean),
     code: invoiceSeries.code,
     number: sales.invoiceNumber,
@@ -668,20 +669,26 @@ async function undeliveredCandidates(tx: Transaction) {
     .innerJoin(sales, eq(sales.id, invoiceDeliveries.saleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
+    .leftJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
     .where(
       and(
         or(
           inArray(invoiceDeliveries.status, ["failed", "unknown"]),
           and(eq(invoiceDeliveries.status, "queued"), eq(invoiceDeliveries.medium, "a4")),
           and(eq(invoiceDeliveries.status, "sending"), isNotNull(printJobs.printerHold)),
+          and(
+            eq(invoiceDeliveries.status, "queued"),
+            eq(printers.active, false),
+            eq(sales.replacesOriginal, true),
+          ),
         ),
         or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(tx, sales.id)),
         noCompletedOriginal(tx),
       ),
     );
   // A receipt original no delivery row tracks is the current attempt only while the sale has none.
-  // A simplified one counts only for a bill left unpaid, which the job that prints owed receipts
-  // never retries; it retries any other for a day.
+  // A simplified one counts only for a bill left unpaid or a receipt's replacement, which the job
+  // that prints owed receipts never retries; it retries any other for a day.
   const untracked = await tx
     .selectDistinct(invoice)
     .from(printers)
@@ -691,12 +698,22 @@ async function undeliveredCandidates(tx: Transaction) {
     .where(
       and(
         isReceiptPrinter(),
-        eq(printJobs.status, "failed"),
+        or(
+          eq(printJobs.status, "failed"),
+          and(
+            eq(printJobs.status, "queued"),
+            eq(printers.active, false),
+            eq(sales.replacesOriginal, true),
+          ),
+        ),
         eq(printJobs.kind, "document"),
         eq(printJobs.receiptCopy, false),
         or(
           deliversAsFullInvoiceSql(),
-          and(leftUnpaid(tx, sales.id), neitherVoidedNorReissued(tx, sales.id)),
+          and(
+            or(leftUnpaid(tx, sales.id), eq(sales.replacesOriginal, true)),
+            neitherVoidedNorReissued(tx, sales.id),
+          ),
         ),
         notExists(
           tx
@@ -723,9 +740,24 @@ export async function readUndeliveredInvoices(
     includeSimplifiedEmail: true,
   });
   const context = await readUndeliveredContext(tx, ids, testPages);
+  const switchedOff = candidates.some((sale) => sale.replacesOriginal)
+    ? await tx
+        .select({ id: printers.id })
+        .from(printers)
+        .where(and(isReceiptPrinter(), eq(printers.active, false)))
+    : [];
   return candidates.flatMap((sale) => {
     const status = statuses.get(sale.id)!;
-    const found = undeliveredInvoice(status, now, context);
+    const { current, originalPrinterId } = status;
+    // No printer alert covers a switched-off printer.
+    const waitsOnSwitchedOff =
+      sale.replacesOriginal &&
+      current?.medium === "receipt" &&
+      current.status === "queued" &&
+      switchedOff.some((printer) => printer.id === originalPrinterId);
+    const found = waitsOnSwitchedOff
+      ? ({ kind: "failed", since: current.requestedAt } as const)
+      : undeliveredInvoice(status, now, context);
     if (found === null) return [];
     const attemptId = status.current?.id;
     const officePrinter = attemptId == null ? undefined : context.officePrinters.get(attemptId);

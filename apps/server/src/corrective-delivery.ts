@@ -41,7 +41,7 @@ import {
 } from "./receipt-print.js";
 import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
 
 export const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
@@ -560,19 +560,19 @@ export async function sendFiledCorrective(
 }
 
 /**
- * Sends the filed full invoice `saleId` under `request`: the way `chosen` at the press while this
- * box can still email it, or its printer is still on and not deleted, whichever till files it,
- * since the device that pressed was checked then. When that way is gone, sending it
- * threw, or there is no way, it tries to record a failed attempt, so the invoice shows as
- * undelivered, keeping the filing if that fails; a receipt print the receipt path does not queue
+ * Sends the filed full invoice, or receipt's replacement, `saleId` under `request`: the way
+ * `chosen` while this box can still email it, or its printer is still on and not deleted, whichever
+ * till files it, since a device that chose it at the press was checked then. When that way is gone,
+ * sending it threw, or there is no way, it tries to record a failed attempt, so the document shows
+ * as undelivered, keeping the filing if that fails; a receipt print the receipt path does not queue
  * (`"exists"`, `"not_queued"`) records none.
  */
 export async function sendFiledInvoice(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
-  cfg: DeviceRequestConfig,
+  cfg: OriginConfig,
   request: {
-    operation: "sendFiledCorrective" | "deliverReissue";
+    operation: "sendFiledCorrective" | "deliverReissue" | "sendFiledReplacement";
     requestKey: string;
     personId: string;
   },

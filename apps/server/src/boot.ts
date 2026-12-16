@@ -342,7 +342,7 @@ import { mountConfigurationExportApi } from "./configuration-export-api.js";
 import { resolveEmailDelivery, resolveMailDeliveryIn, hasSavedSmtp } from "./email-delivery.js";
 import { paidEmailRouting } from "./paid-email-routing.js";
 import { mountEmailInboxApi } from "./email-inbox-api.js";
-import type { PaidMailRetryDeps } from "./paid-mail-retry.js";
+import { paidMailResume, type PaidMailRetryDeps } from "./paid-mail-retry.js";
 import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
@@ -3322,11 +3322,7 @@ async function bootServer(
       resumePaidMail:
         paidMailRetry &&
         cloudConnection &&
-        (async (pauseId) => {
-          await assertAccountMailPrimary();
-          if (!(await paidMail.paidRelayAllowed(db))) throw new AppError("cloud.unavailable", {});
-          return cloudConnection.resumePaidMail(pauseId);
-        }),
+        paidMailResume(db, paidMailRetry, cloudConnection.resumePaidMail),
     },
     log,
   );
@@ -3408,9 +3404,10 @@ async function bootServer(
       awaitingCertificate: () => awaitingFiscalCert.current,
       wake: wakeFiscalDrain,
     },
-    replacementDelivery: replacementDelivery({
-      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
-    }),
+    replacementDelivery: replacementDelivery(
+      { backend: nodeBackend, invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn },
+      tradingContext,
+    ),
   };
   mountReturnRecordsApi(
     app,
