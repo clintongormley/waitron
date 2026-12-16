@@ -4,7 +4,6 @@ import type { StringKey } from "../strings.js";
 export const galicianMenuEditor = {
   "customer_menu.link_new_tab": NEW_TAB_LINK_LABELS.gl,
   "customer_menu.online": "En liña",
-  "action.download": "Descarga",
   "home.add_shortcuts": "Engade accesos directos",
   "home.picker_shortcuts": "Produtos e seccións",
   "home.choose_shortcuts": "Escolle os accesos directos",

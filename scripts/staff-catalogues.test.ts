@@ -3177,6 +3177,9 @@ it("keeps the Galician wording used across Venue settings, Receipts and Appearan
     "O persoal pode imprimir unha copia en {languages} no punto de venda.",
   );
   expect(dashboardGalician["appearance.title"]).toBe(dashboardGalician["nav.appearance"]);
+  const steps = dashboardGalician["appearance.customer_menu_steps"]!;
+  expect(steps).toContain(dashboardGalician["menus.tab_customer_menu"]);
+  expect(steps).toContain(dashboardGalician["customer_menu.style.open"]);
   expect(dashboardGalician["appearance.look"]).toBe("Deseño");
   expect(dashboardGalician["appearance.brand"]).toBe("Cor da marca");
   expect(dashboardGalician["appearance.preview_product"]).toBe(
