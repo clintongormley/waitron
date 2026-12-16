@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { ref } from "lit/directives/ref.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { mediaAddress } from "@waitron/ui";
 import type { ReceiptIndent, ReceiptTableRow, TaxTableRow } from "@waitron/shared";
@@ -9,31 +10,63 @@ import type { TillSaleResult } from "../api/payments-api.js";
 const itemColumns = ["units", "item", "price", "amount"] as const;
 const taxColumns = ["rate", "base", "tax", "total"] as const;
 
+/** A frame later: a change of size made inside a resize callback would be reported as a loop. */
+const cardSizes = new ResizeObserver((entries) =>
+  requestAnimationFrame(() => {
+    for (const { target } of entries) stackTaxTables(target as HTMLElement);
+  }),
+);
+
+/** Puts each rate on its own line where the table's one-line rows are wider than the card. */
+function stackTaxTables(card: HTMLElement) {
+  // Measuring would shorten the card and so move a page that is scrolled to its end. WebKit still
+  // moves it unless offsetHeight is read before the height is let go.
+  card.style.blockSize = getComputedStyle(card).blockSize;
+  for (const table of card.querySelectorAll(".tax-table")) {
+    const width = (stacked: boolean) => {
+      table.toggleAttribute("data-stacked", stacked);
+      return parseFloat(getComputedStyle(table).width);
+    };
+    const room = width(true);
+    table.toggleAttribute("data-stacked", width(false) > room);
+  }
+  void card.offsetHeight;
+  card.style.blockSize = "";
+}
+
+/** Lit hands over the card before drawing its tables; a microtask still runs before any paint. */
+function measureDrawn(card?: Element) {
+  if (!card) return;
+  queueMicrotask(() => stackTaxTables(card as HTMLElement));
+  cardSizes.observe(card);
+}
+
 function receiptTable<Row>(
   keys: readonly (keyof Row)[],
   rowHeading: keyof Row,
   header: Row | undefined,
   rows: readonly Row[],
+  kind: "item-table" | "tax-table",
   indent: (row: Row) => number = () => 0,
 ) {
-  return html`<table class="receipt-table">
+  return html`<table class="receipt-table ${kind}" role="table">
     ${
       header
-        ? html`<thead>
-            <tr>
-              ${keys.map((key) => html`<th scope="col" ?data-label=${key === rowHeading}>${header[key]}</th>`)}
+        ? html`<thead role="rowgroup">
+            <tr role="row">
+              ${keys.map((key) => html`<th role="columnheader" scope="col" ?data-label=${key === rowHeading}>${header[key]}</th>`)}
             </tr>
           </thead>`
         : nothing
     }
-    <tbody>
+    <tbody role="rowgroup">
       ${rows.map(
         (row) =>
-          html`<tr>
+          html`<tr role="row" style=${styleMap(indentation(indent(row)))}>
             ${keys.map((key) =>
               key === rowHeading
-                ? html`<th scope="row" style=${styleMap(indentation(indent(row)))}>${row[key]}</th>`
-                : html`<td>${row[key]}</td>`,
+                ? html`<th role="rowheader" scope="row">${row[key]}</th>`
+                : html`<td role="cell">${row[key]}</td>`,
             )}
           </tr>`,
       )}
@@ -44,7 +77,7 @@ function receiptTable<Row>(
 function indentation(indent: ReceiptIndent) {
   const width = typeof indent === "number" ? indent : indent.after.length;
   return {
-    "--receipt-indent": `min(${width}ch, 25%)`,
+    "--receipt-indent": `min(${width}ch, 25cqi)`,
     textIndent: typeof indent === "number" ? null : "calc(-1 * var(--receipt-indent))",
   };
 }
@@ -112,12 +145,22 @@ export function renderReceipt(result: TillSaleResult, language: string) {
           element.table.withRate ? [...itemColumns, "rate"] : itemColumns,
           "item",
           itemHeader,
-          element.table.rows,
+          element.table.rows.map((row) => ({ ...row, units: row.units.replace(" ", "\u00a0") })),
+          "item-table",
           (row) => row.itemIndent ?? 0,
         );
       case "taxTable":
-        return receiptTable<TaxTableRow>(taxColumns, "rate", element.header, element.rows);
+        return receiptTable<TaxTableRow>(
+          taxColumns,
+          "rate",
+          element.header,
+          element.rows,
+          "tax-table",
+        );
     }
   });
-  return html`<article class="ticket" lang=${language}>${lines}</article>`;
+  // A new function on every draw, or Lit would not call it again for the same card.
+  return html`<article class="ticket" lang=${language} ${ref((card) => measureDrawn(card))}>
+    ${lines}
+  </article>`;
 }

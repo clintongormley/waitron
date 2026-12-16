@@ -1,5 +1,61 @@
-import { css } from "lit";
+import { css, type CSSResult } from "lit";
 import { formMessageStyles } from "@waitron/ui";
+
+/** Lays a table's rows out on its own grid columns, so that a row can take several lines. */
+const rowsOnGrid = (table: CSSResult) => css`
+  ${table} {
+    display: grid;
+    white-space: normal;
+  }
+
+  ${table} :is(thead, tbody) {
+    display: contents;
+  }
+
+  ${table} tr {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+`;
+
+/** A dish's quantity and name, then its figures at the distance of the name's own wrapped lines. */
+const figuresBelowDish = css`
+  ${rowsOnGrid(css`.item-table`)}
+
+  .item-table {
+    grid-template-columns: min-content 1fr auto;
+  }
+
+  .item-table:has(td:nth-child(5)) {
+    grid-template-columns: min-content 1fr repeat(2, auto);
+  }
+
+  .item-table :is(td, th):nth-child(-n + 2) {
+    padding-block-end: 0;
+  }
+
+  .item-table :is(td, th):first-child {
+    padding-inline-end: var(--wt-space-1);
+  }
+
+  .item-table :is(td, th):nth-child(2) {
+    grid-column: 2 / -1;
+  }
+
+  .item-table :is(td, th):nth-child(n + 3) {
+    padding-block: 0 var(--wt-space-2);
+  }
+
+  /* Wide figures need the room below the quantity too. */
+  .item-table :is(td, th):nth-child(3) {
+    grid-column: 1 / 3;
+  }
+
+  .item-table :is(td, th):nth-child(n + 4) {
+    padding-inline-start: var(--wt-space-3);
+  }
+`;
 
 export const tillTicketViewStyles = css`
   ${formMessageStyles}
@@ -14,6 +70,7 @@ export const tillTicketViewStyles = css`
   }
 
   .ticket {
+    container-type: inline-size;
     max-width: var(--wt-till-ticket-column-width);
     margin: 0 auto var(--wt-space-4);
     padding: var(--wt-space-4);
@@ -24,6 +81,10 @@ export const tillTicketViewStyles = css`
     box-shadow: var(--wt-shadow-1);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+  }
+
+  :host([historical]) .ticket {
+    container-name: found-receipt;
   }
 
   .receipt-line {
@@ -79,6 +140,7 @@ export const tillTicketViewStyles = css`
     inline-size: 100%;
     border-collapse: collapse;
     font-size: var(--wt-font-size-sm);
+    white-space: nowrap;
   }
 
   .receipt-table :is(td, th) {
@@ -100,8 +162,48 @@ export const tillTicketViewStyles = css`
     font-weight: inherit;
   }
 
+  .receipt-table td:first-child {
+    overflow-wrap: normal;
+    white-space: normal;
+  }
+
+  .receipt-table :is(td + th, [data-label]:not(:first-child)) {
+    white-space: normal;
+  }
+
   .receipt-table td + th {
     padding-inline-start: calc(var(--wt-space-1) + var(--receipt-indent, 0));
+  }
+
+  /* In the card's own text size, so larger text moves each dish's figures below its name sooner. A
+     found receipt is set in smaller text but draws its dishes' table the same size, so its limit
+     is higher. */
+  @container (width < 21em) {
+    ${figuresBelowDish}
+  }
+
+  @container found-receipt (width < 23em) {
+    ${figuresBelowDish}
+  }
+
+  ${rowsOnGrid(css`.tax-table[data-stacked]`)}
+
+  .tax-table[data-stacked] {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .tax-table[data-stacked] :is([data-label], [scope="row"]) {
+    grid-area: 1 / 1 / auto / -1;
+    padding-block-end: 0;
+  }
+
+  .tax-table[data-stacked] :is(td, th):not([data-label], [scope="row"]) {
+    padding-block: 0 var(--wt-space-2);
+  }
+
+  .tax-table[data-stacked] :is(td, th):is(:first-child, [data-label], [scope="row"]) {
+    padding-inline-start: var(--receipt-indent, 0);
+    text-align: start;
   }
 
   .ticket hr {
