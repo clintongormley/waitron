@@ -5067,7 +5067,7 @@ export class TillApp extends LitElement {
     return result;
   }
 
-  // Pay callbacks run only after both windows share the same payment state.
+  // These callbacks use #wholePay, which needs this object first. Call them only after construction.
   readonly #foundBillPayHost: FoundBillPayHost = {
     submitting: () => this.submitting,
     setSubmitting: (on) => (this.submitting = on),
