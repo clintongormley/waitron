@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { conjunctionListParts } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -29,18 +30,16 @@ export class FloorPlanDefaultConfirmation extends LitElement {
   @property() error = "";
 
   override render() {
-    const list = new Intl.ListFormat(formatLocale());
+    const language = formatLocale();
     const set = this.setName;
     const followers = this.followers;
     const assigned = this.assigned;
     const followed = t(
       followers.length === 1 ? "floor_plans.default_follower" : "floor_plans.default_followers",
     );
-    const names = list
-      .formatToParts(followers)
-      .map(({ type, value }) =>
-        type === "element" ? html`<strong>${quotePeriod(value)}</strong>` : value,
-      );
+    const names = conjunctionListParts(followers, language).map(({ type, value }) =>
+      type === "element" ? html`<strong>${quotePeriod(value)}</strong>` : value,
+    );
     return html`<wt-modal
       open
       size="compact"
@@ -68,8 +67,7 @@ export class FloorPlanDefaultConfirmation extends LitElement {
                   ? "floor_plans.default_assigned_one"
                   : "floor_plans.default_assigned",
                 {
-                  periods: list
-                    .formatToParts(assigned)
+                  periods: conjunctionListParts(assigned, language)
                     .map(({ type, value }) => (type === "element" ? quotePeriod(value) : value))
                     .join(""),
                 },

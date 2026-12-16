@@ -3387,3 +3387,7 @@ it("quotes the Galician kitchen ticket marks in the station printing hint", () =
   expect(hint).toContain(marks.hold);
   expect(hint).toContain(marks.fire);
 });
+
+it("names the Galician card payments module when it is off", () => {
+  expect(dashboardCodeMessage("module.disabled", "gl-ES")).toContain("Pagamentos con tarxeta");
+});
