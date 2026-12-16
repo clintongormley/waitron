@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
@@ -21,13 +21,12 @@ import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
-import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { compactPadWidth } from "../widgets/numeric-pad.js";
 import {
   amountEntry,
+  centeredAmountColumnStyles,
   centeredAmountEntryStyles,
-  sidewaysAmountEntryStyles,
   typedAmountEntryStyles,
 } from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -147,64 +146,11 @@ export class TillDrawerClose extends LitElement {
         font-size: var(--wt-font-size-md);
       }
 
-      .count {
-        display: contents;
-      }
-
-      .amount-entry {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        gap: var(--wt-space-2);
-        inline-size: 100%;
-        max-inline-size: ${compactPadWidth};
-        margin-inline: auto;
-      }
-
-      .amount-entry .blind-note {
+      .blind-note {
         text-align: center;
       }
 
-      .amount-entry > till-numeric-pad {
-        margin-block-start: auto;
-      }
-
-      ${sidewaysAmountEntryStyles(".count", ".amount-entry")}
-
-      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-        .content:has(> .count) {
-          max-inline-size: none;
-          padding: 0;
-        }
-
-        /* The centred figure is larger than the typed field the shared column was sized for. On the
-           narrowest phones the column gives some width back, so the note's words fit beside it. */
-        .count {
-          --wt-amount-entry-field-column: clamp(
-            calc(5 * var(--wt-tap-min)),
-            calc(100vw - 7.1 * var(--wt-tap-min)),
-            calc(7 * var(--wt-tap-min))
-          );
-        }
-
-        .count .note {
-          margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
-        }
-
-        .amount-entry {
-          grid-template-rows: auto auto 1fr;
-          max-inline-size: none;
-        }
-
-        .amount-entry > :not(till-numeric-pad) {
-          grid-column: 1;
-        }
-
-        .count .amount-entry > till-numeric-pad {
-          grid-column: 2;
-          grid-row: 1 / span 3;
-        }
-      }
+      ${centeredAmountColumnStyles(".count", ".amount-entry")}
 
       [data-drawer-action="recount"] {
         align-self: center;
@@ -516,8 +462,10 @@ export class TillDrawerClose extends LitElement {
         aria-label=${label}
         aria-describedby="count-note"
       >
-        ${entry.label} ${entry.field}
-        <p id="count-note" class="blind-note">${t("drawer_close.blind_note")}</p>
+        <div>
+          ${entry.label} ${entry.field}
+          <p id="count-note" class="blind-note">${t("drawer_close.blind_note")}</p>
+        </div>
         ${entry.pad}
       </div>
     </div>`;

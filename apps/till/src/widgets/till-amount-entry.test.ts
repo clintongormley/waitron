@@ -2,8 +2,13 @@ import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import {
+  amountEntry,
+  centeredAmountColumnStyles,
+  centeredAmountEntryStyles,
+  typedAmountEntryStyles,
+} from "./till-amount-entry.js";
 
 const previousLocale = currentLocale();
 afterEach(() => {
@@ -254,6 +259,91 @@ it("keeps a compact entry's field as wide as its screen when the screen asks for
   expect(el.querySelector("till-numeric-pad")!.hasAttribute("compact")).toBe(true);
   expect(field.hasAttribute("data-compact-amount")).toBe(false);
   expect(field.getBoundingClientRect().width).toBe(host.getBoundingClientRect().width);
+});
+
+it("centres a centred field's error under its amount, and leaves any other field's at the start", async () => {
+  const { el: host } = await mountWidget("div", {});
+  host.style.inlineSize = "340px";
+  const el = host.attachShadow({ mode: "open" });
+  el.adoptedStyleSheets = [
+    typedAmountEntryStyles.styleSheet!,
+    centeredAmountEntryStyles.styleSheet!,
+  ];
+  const entry = (centered: boolean) =>
+    amountEntry({
+      name: centered ? "centred" : "plain",
+      label: "Amount",
+      value: "0",
+      error: "Enter more",
+      centered,
+      change: () => {},
+    });
+  render(html`${entry(true).field}${entry(false).field}`, el);
+  const fields = [
+    ...el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input"),
+  ];
+  await Promise.all(fields.map((field) => field.updateComplete));
+  const [centred, plain] = fields.map((field) => {
+    const words = document.createRange();
+    words.selectNodeContents(field.shadowRoot!.querySelector(".error")!);
+    const text = words.getBoundingClientRect();
+    const box = field.getBoundingClientRect();
+    expect(text.width).toBeLessThan(box.width - 100);
+    return { before: text.left - box.left, after: box.right - text.right };
+  });
+  expect(Math.abs(centred!.before - centred!.after)).toBeLessThanOrEqual(1);
+  expect(plain!.before).toBeLessThan(1);
+});
+
+it("on a phone on its side sets any number of lines under a centred amount beside its keypad, without spreading them", async () => {
+  await pageAt(844, 390);
+  try {
+    const { el: host } = await mountWidget("div", {});
+    const el = host.attachShadow({ mode: "open" });
+    const line = new CSSStyleSheet();
+    line.replaceSync("p { margin: 0; }");
+    el.adoptedStyleSheets = [
+      typedAmountEntryStyles.styleSheet!,
+      centeredAmountEntryStyles.styleSheet!,
+      line,
+      centeredAmountColumnStyles(".layout", ".entry").styleSheet!,
+    ];
+    const entry = amountEntry({
+      name: "amount",
+      label: "Amount",
+      value: "",
+      compact: true,
+      centered: true,
+      change: () => {},
+    });
+    render(
+      html`<div class="layout">
+        <p>Words</p>
+        <div class="entry">
+          <div>
+            ${entry.label}${entry.field}
+            <p class="line">One</p>
+            <p class="line">Two</p>
+          </div>
+          ${entry.pad}
+        </div>
+      </div>`,
+      el,
+    );
+    const field = el.querySelector("wt-price-input")!;
+    await field.updateComplete;
+    const pad = el.querySelector("till-numeric-pad")!.getBoundingClientRect();
+    const boxes = [...el.querySelectorAll("[data-amount-entry-label], wt-price-input, .line")].map(
+      (part) => part.getBoundingClientRect(),
+    );
+    expect(Math.abs(boxes[0]!.top - pad.top)).toBeLessThan(1);
+    for (const [index, box] of boxes.entries()) {
+      expect(box.right).toBeLessThan(pad.left);
+      if (index > 0) expect(box.top - boxes[index - 1]!.bottom).toBeCloseTo(8, 0);
+    }
+  } finally {
+    await resetPage();
+  }
 });
 
 /** Every file under src that is not a test, by its path from here. */

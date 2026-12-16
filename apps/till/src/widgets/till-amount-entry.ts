@@ -75,6 +75,10 @@ export const centeredAmountEntryStyles = css`
     font-size: var(--wt-text-control-font-size);
     color: inherit;
   }
+
+  wt-price-input[data-centered-amount]::part(error) {
+    text-align: center;
+  }
 `;
 
 /** Every screen drawing an {@link amountEntry} adds these to its styles. Under :where() so any rule of
@@ -171,6 +175,70 @@ export function sidewaysAmountEntryStyles(layout: string, entry: string) {
         max-inline-size: none;
         margin-inline: 0;
         padding-block: 0;
+      }
+    }
+  `;
+}
+
+/** For a screen that is a centred {@link amountEntry} and a few words. `layout` is the only child of
+ * the screen's scrolling column and holds one element of words, then `entry`, which holds one element
+ * of lines (the label, the field and what goes under it) and then the keypad. Upright they are one
+ * column as wide as the keypad, the keypad at its foot. On a phone held sideways the words, the lines
+ * and the keypad stand side by side. Add it after the screen's own rules for that column. */
+export function centeredAmountColumnStyles(layout: string, entry: string) {
+  const outer = unsafeCSS(layout);
+  const inner = unsafeCSS(entry);
+  return css`
+    ${outer} {
+      display: contents;
+    }
+
+    ${inner}, ${inner} > :not(till-numeric-pad) {
+      display: flex;
+      flex-direction: column;
+      gap: var(--wt-space-2);
+    }
+
+    ${inner} {
+      flex: 1;
+      inline-size: 100%;
+      max-inline-size: ${compactPadWidth};
+      margin-inline: auto;
+    }
+
+    ${inner} > till-numeric-pad {
+      margin-block-start: auto;
+    }
+
+    ${sidewaysAmountEntryStyles(layout, entry)}
+
+    @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+      :has(> ${outer}) {
+        inline-size: 100%;
+        max-inline-size: none;
+        padding: 0;
+      }
+
+      /* The centred figure is larger than the typed field the shared column was sized for. On the
+         narrowest phones the column gives some width back, so the words fit beside it. */
+      ${outer} {
+        --wt-amount-entry-field-column: clamp(
+          calc(5 * var(--wt-tap-min)),
+          calc(100vw - 7.1 * var(--wt-tap-min)),
+          calc(7 * var(--wt-tap-min))
+        );
+      }
+
+      ${outer} > :not(${inner}) {
+        margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3) 0;
+      }
+
+      ${inner} {
+        max-inline-size: none;
+      }
+
+      ${inner} > till-numeric-pad {
+        margin-block-start: 0;
       }
     }
   `;
