@@ -144,6 +144,10 @@ are relative to this file.
   listener sees the click is tested with `userEvent.click`, not `element.click()`.** Nothing guards
   it. Receipt:
   [testing-guide.md](../../docs/developers/testing-guide.md#a-scripted-click-runs-microtasks-only-after-the-whole-dispatch).
+- **`element.click()` still presses a button inside an `inert` part of the page, which a person cannot
+  reach.** A till test whose sign-in draws both the Counter and a screen over it, and which then goes
+  Back, uses `toCounter(el, false)`, which does not press New order underneath. Cost: that press added a
+  history entry, so Back could reopen the Schedule, and CI failed on #5992, #6064 and #6116. Nothing guards it.
 - **A placement check measures a box after the content that sizes it arrives, with room for CI's
   larger fonts on the side it expects the box.** Nothing guards it. Receipt:
   [testing-guide.md](../../docs/developers/testing-guide.md#a-placement-check-measures-a-box-at-its-final-size-with-room-for-cis-fonts).

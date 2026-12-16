@@ -10524,10 +10524,12 @@ describe("till-app", () => {
         ...rosterApi,
         getTill: vi.fn().mockResolvedValue({ ...till, startingScreen: "show-schedule" }),
       });
-      await toCounter(el);
+      // No basket: the Counter is inert under the Schedule, so nobody can press New order there.
+      await toCounter(el, false);
       emit(schedule(el)!, "back-to-counter");
       await flush(el);
       expect(schedule(el)).toBeNull();
+      expect(location.pathname).toBe("/app/tabs/counter");
       emit(shell(el)!, "logout");
       await flush(el);
       emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
