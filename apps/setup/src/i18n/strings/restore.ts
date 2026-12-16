@@ -28,6 +28,7 @@ export const restoreEn = {
   "restore.preview_node_key": "Master key",
   "restore.preview_node": "Box",
   "restore.facts.missing": "Sales and changes made after this will be missing.",
+  "restore.facts.date_unknown": "Unknown",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "More about this backup",
   "restore.facts.key_note":
@@ -222,6 +223,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_node_key": "Clave maestra",
   "restore.preview_node": "Servidor",
   "restore.facts.missing": "Faltarán las ventas y los cambios posteriores.",
+  "restore.facts.date_unknown": "Desconocida",
   "restore.facts.mode": "Modo",
   "restore.facts.more": "Más sobre esta copia",
   "restore.facts.key_note":
@@ -427,6 +429,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
   "restore.facts.missing": "Hi faltaran les vendes i els canvis posteriors.",
+  "restore.facts.date_unknown": "Desconeguda",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "Més sobre aquesta còpia",
   "restore.facts.key_note":

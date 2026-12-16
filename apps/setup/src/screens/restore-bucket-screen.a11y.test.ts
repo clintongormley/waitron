@@ -1,7 +1,17 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  checkPreview,
+  cleanupWidgets,
+  enterBucket,
+  expectNoA11yViolations,
+  fakeFileRestoreApi,
+  mountWidget,
+  REVIEWED_BUCKET,
+} from "../widgets/test-helpers.js";
 import "./restore-bucket-screen.js";
 import type { SetupRestoreBucketScreen } from "./restore-bucket-screen.js";
+
+const LAST_WRITE = "2026-09-23T11:58:00.000Z";
 
 afterEach(cleanupWidgets);
 
@@ -26,44 +36,61 @@ describe.each(["light", "dark"] as const)(
       await expectNoA11yViolations(host);
     });
 
-    it("has no violations with the fields marked and the message above Restore", async () => {
+    it("has no violations with the fields marked and the message above Review backup", async () => {
       const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
         "setup-restore-bucket-screen",
-        {
-          liveUnknown: true,
-          venue: { legalName: "Waitron SL", taxId: "89890001K", venueName: "Local" },
-        },
+        {},
         theme,
       );
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
       await el.updateComplete;
       expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       await expectNoA11yViolations(host);
     });
 
-    it("has no violations while asking about a live old server", async () => {
-      const { host } = await mountWidget<SetupRestoreBucketScreen>(
-        "setup-restore-bucket-screen",
-        { liveSince: "2026-09-23T11:58:00.000Z" },
-        theme,
-      );
-      await expectNoA11yViolations(host);
-    });
+    it.each([
+      [
+        "seen writing",
+        { code: "restore.stream_source_live", params: { lastChangeAt: LAST_WRITE } },
+      ],
+      ["not checked", { code: "restore.stream_source_unchecked", params: { reason: "bucket" } }],
+    ])(
+      "has no violations while Review asks about an old box %s, unanswered included",
+      async (_, refusal) => {
+        const { api, previewBucketRestore } = fakeFileRestoreApi();
+        previewBucketRestore.mockRejectedValueOnce(refusal);
+        const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
+          "setup-restore-bucket-screen",
+          { api },
+          theme,
+        );
+        enterBucket(el);
+        await el.updateComplete;
+        const review = () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!;
+        review().click();
+        await vi.waitFor(() =>
+          expect(el.shadowRoot!.querySelector("[data-test=old-box-gone]")).not.toBeNull(),
+        );
+        await expectNoA11yViolations(host);
+        review().click();
+        await el.updateComplete;
+        expect(await bottomOf(el)).toBe("1 field is not valid.");
+        await expectNoA11yViolations(host);
+      },
+    );
 
-    it("has no violations while asking the owner to confirm the venue", async () => {
-      const { host } = await mountWidget<SetupRestoreBucketScreen>(
-        "setup-restore-bucket-screen",
-        { venue: { legalName: "Waitron SL", taxId: "89890001K", venueName: "Local" } },
-        theme,
-      );
-      await expectNoA11yViolations(host);
-    });
-
-    it("has no violations with the server's refusal under a tick box", async () => {
+    it("has no violations with the server's refusal under the old-box tick", async () => {
       const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
         "setup-restore-bucket-screen",
         {
-          liveSince: "2026-09-23T11:58:00.000Z",
+          request: {
+            bucket: REVIEWED_BUCKET.bucket,
+            masterKey: REVIEWED_BUCKET.masterKey,
+            selectedSourceId: REVIEWED_BUCKET.selectedSourceId,
+            oldBoxGone: true,
+            venueConfirmed: null,
+          },
+          answered: { liveSince: LAST_WRITE, liveUnknown: false },
           errorMessage: "Your answer about the old box was not accepted.",
           invalidField: "oldBoxGone",
         },
@@ -75,21 +102,28 @@ describe.each(["light", "dark"] as const)(
       await expectNoA11yViolations(host);
     });
 
-    it("has no violations with the server's refusal under the venue tick box", async () => {
-      const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
-        "setup-restore-bucket-screen",
-        {
-          venue: { legalName: "Waitron SL", taxId: "89890001K", venueName: "Local" },
-          errorMessage: "The confirmation that this is your business was not accepted.",
-          invalidField: "venueConfirmed",
-        },
-        theme,
-      );
-      expect(el.shadowRoot!.querySelector("#venue-confirmed-error")!.textContent).toBe(
-        "The confirmation that this is your business was not accepted.",
-      );
-      await expectNoA11yViolations(host);
-    });
+    it.each([
+      ["check page", {}, true],
+      ["page for a copy that cannot be restored", { nodeRecoveryKeyName: null }, false],
+    ])(
+      "has no violations on the %s Review opens in its place",
+      async (_, overrides, restorable) => {
+        const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
+          "setup-restore-bucket-screen",
+          { api: fakeFileRestoreApi({ preview: checkPreview(overrides) }).api },
+          theme,
+        );
+        enterBucket(el);
+        await el.updateComplete;
+        el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+        const copy = el.shadowRoot!.querySelector("setup-recovery-copy")!;
+        const check = () => copy.shadowRoot!.querySelector("setup-restore-check");
+        await vi.waitFor(() => expect(check()).not.toBeNull());
+        await check()!.updateComplete;
+        expect(check()!.shadowRoot!.querySelector("[data-test=restore]") !== null).toBe(restorable);
+        await expectNoA11yViolations(host);
+      },
+    );
 
     it("has no violations with a server error shown", async () => {
       const { el, host } = await mountWidget<SetupRestoreBucketScreen>(

@@ -6,6 +6,7 @@ import { LeaveController, applyTokens } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
   SetupApi,
+  type BucketCopy,
   type RecoveryBackupPreview,
   type DriveBackupFile,
   type DriveBackupList,
@@ -457,7 +458,7 @@ export function fakeRecoveryBox(
 }
 
 /**
- * A `SetupApi` whose backup-file restore requests answer as a box would: Review with `preview`,
+ * A `SetupApi` whose backup-file and location restore requests answer as a box would: Review with `preview`,
  * staging with an id named after the event, a clear old-box check, and the clock steps of
  * `fakeRecoveryBox(answers)`.
  */
@@ -468,6 +469,9 @@ export function fakeFileRestoreApi(
   const preview = options.preview ?? RESTORABLE_PREVIEW;
   const spies = {
     previewRestore: vi.fn<(file: DriveFileChoice, masterKey: string) => Promise<unknown>>(
+      async () => structuredClone(preview),
+    ),
+    previewBucketRestore: vi.fn<(source: BucketCopy, oldBoxGone: boolean) => Promise<unknown>>(
       async () => structuredClone(preview),
     ),
     stageRecovery: vi.fn<
@@ -525,9 +529,13 @@ async function focusSettled(): Promise<void> {
     await new Promise((resolve) => requestAnimationFrame(resolve));
 }
 
-/** Presses Restore, and expects the cursor on `input` with its whole tick row in view. */
-export async function expectRestoreReveals(screen: HTMLElement, input: HTMLElement): Promise<void> {
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+/** Presses Restore, or `button`, and expects the cursor on `input` with its whole tick row in view. */
+export async function expectRestoreReveals(
+  screen: HTMLElement,
+  input: HTMLElement,
+  button = "restore",
+): Promise<void> {
+  screen.shadowRoot!.querySelector<HTMLElement>(`[data-test=${button}]`)!.click();
   await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
   await focusSettled();
   const row = input.closest("li")!;

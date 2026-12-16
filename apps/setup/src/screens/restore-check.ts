@@ -144,6 +144,8 @@ export class SetupRestoreCheck extends LitElement {
   ) => Promise<void>;
   /** When the old box last wrote to its backup location, from the box's refusal. */
   @property() liveSince?: string;
+  /** When the old box last wrote to the location, as the box said on refusing this backup. */
+  @property() lastWriteAt?: string;
   /** Whether the old box still writes could not be checked. */
   @property({ type: Boolean }) liveUnknown = false;
   /** A refused request came back: the person had ticked all three. */
@@ -450,13 +452,20 @@ export class SetupRestoreCheck extends LitElement {
       </fieldset>`;
   }
 
+  #facts(preview: RecoveryBackupPreview, lossLine: boolean): TemplateResult {
+    return restoreFacts(preview, {
+      lossLine,
+      ...(this.source === "location" ? { location: { lastWriteAt: this.lastWriteAt } } : {}),
+    });
+  }
+
   #cannotRestore(preview: RecoveryBackupPreview): TemplateResult {
     const reason =
       preview.fiscalSelection && !preview.nodeRecoveryKeyName
         ? "restore.preview_no_master_key"
         : "restore.cannot.reason";
     return html`<h1 tabindex="-1">${t("restore.cannot.heading")}</h1>
-      ${restoreFacts(preview, { lossLine: false })}
+      ${this.#facts(preview, false)}
       <div class="cannot-foot">
         ${redLine(t(reason), { test: "cannot-reason" })}
         <wt-form-actions>
@@ -471,7 +480,7 @@ export class SetupRestoreCheck extends LitElement {
     return html`<h1 tabindex="-1">${t("restore.wait.heading")}</h1>
       ${entry}
       <p>${t("provisioning.keep_open")}</p>
-      ${restoreFacts(preview, { lossLine: false })}
+      ${this.#facts(preview, false)}
       <wt-form-actions>
         <wt-button
           variant="ghost"
@@ -499,8 +508,8 @@ export class SetupRestoreCheck extends LitElement {
     );
     return html`<h1 tabindex="-1">${t("restore.review.heading")}</h1>
       <p>${t("restore.review.replaces")}</p>
-      ${restoreFacts(preview, { lossLine: true })} ${restoreMore(preview, this.#evidence)}
-      ${this.#otherKeyField()} ${this.#ticks()}
+      ${this.#facts(preview, true)} ${restoreMore(preview, this.#evidence)} ${this.#otherKeyField()}
+      ${this.#ticks()}
       ${oldBoxQuestion({
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
         liveUnknown: this.#askingOldBox && this.liveUnknown,

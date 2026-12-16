@@ -9,10 +9,19 @@ import { modePill } from "../mode-pill.js";
 
 export function restoreFacts(
   preview: RecoveryBackupPreview,
-  options: { lossLine: boolean },
+  options: {
+    lossLine: boolean;
+    /**
+     * A backup location's copy, with the old box's last write as the box gave it when it refused.
+     * Its `createdAt` can be older than the last sale, so it never stands in for the last write.
+     */
+    location?: { lastWriteAt?: string };
+  },
 ): TemplateResult {
-  const made = preview.locationWrittenAt || preview.createdAt;
-  const madeShown = localTime(made, "absolute");
+  const made =
+    preview.locationWrittenAt ||
+    (options.location === undefined ? preview.createdAt : options.location.lastWriteAt);
+  const madeShown = made ? localTime(made, "absolute") : null;
   return html`<dl class="details">
     ${detailRow(t("restore.preview_venue"), html`<strong>${preview.venueName}</strong>`)}
     ${detailRow(
@@ -22,7 +31,7 @@ export function restoreFacts(
     ${detailRow(
       t("restore.preview_date"),
       madeShown === null
-        ? made || "—"
+        ? made || (options.location === undefined ? "—" : t("restore.facts.date_unknown"))
         : html`<time datetime=${made}>${madeShown}</time>${
               options.lossLine
                 ? html`<span class="loss">${t("restore.facts.missing")}</span>`

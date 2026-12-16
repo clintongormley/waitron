@@ -22,7 +22,7 @@ import type { SetupRestoreBucketScreen } from "./screens/restore-bucket-screen.j
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
 import type { SetupDoneScreen } from "./screens/done-screen.js";
 import type { SetupReviewScreen } from "./screens/review-screen.js";
-import type { BucketRestoreRequestDetail } from "./events.js";
+import type { BucketRestoreRequestDetail, BucketRestoreRequested } from "./events.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { shellEn, shellEs } from "./i18n/strings/shell.js";
 import { wizardApi } from "../test/first-setup-browser.js";
@@ -178,7 +178,11 @@ function restoreRequest(
   );
 }
 
-function bucketRequest(el: SetupApp, request: Partial<BucketRestoreRequestDetail> = {}): void {
+function bucketRequest(
+  el: SetupApp,
+  request: Partial<BucketRestoreRequestDetail> = {},
+  answered?: BucketRestoreRequested["answered"],
+): void {
   wizard(el).dispatchEvent(
     new CustomEvent("bucket-restore-requested", {
       detail: {
@@ -189,6 +193,7 @@ function bucketRequest(el: SetupApp, request: Partial<BucketRestoreRequestDetail
           ...REVIEWED_CREDENTIALS,
           ...request,
         },
+        ...(answered === undefined ? {} : { answered }),
       },
       bubbles: true,
       composed: true,
@@ -3886,7 +3891,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       await pressedAway(
         el,
         "restore-bucket",
-        "restore",
+        "review",
         "The copy could not be downloaded from the backup location.",
         "No se ha podido descargar la copia de la ubicación de la copia de seguridad.",
       );
@@ -4581,28 +4586,30 @@ describe("restore from my bucket", () => {
     );
   });
 
-  // #646: the shell hands the restored copy's names to the screen for confirmation.
-  it("returns to the bucket screen showing whose copy it is when the venue is unconfirmed", async () => {
-    const screen = await refusedWith({
-      code: "restore.stream_venue_unconfirmed",
-      params: VENUE,
-      status: 409,
-    });
-    expect(screen.venue).toEqual(VENUE);
-    expect(screen.errorMessage).toBeUndefined();
-  });
-
-  // An empty tax id never counts as confirmed, so offering to confirm it would loop for ever.
-  it("says a copy that names no tax id cannot be restored, and offers no confirmation", async () => {
-    const screen = await refusedWith({
-      code: "restore.stream_venue_unconfirmed",
-      params: { ...VENUE, taxId: "" },
-      status: 409,
-    });
-    expect(screen.venue).toBeUndefined();
-    expect(screen.errorMessage).toBe(
+  it.each([
+    [
+      "names another business than the one reviewed, so it changed since",
+      VENUE,
+      "The continuous copy changed after review.",
+    ],
+    [
+      "names no tax id",
+      { ...VENUE, taxId: "" },
       "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
-    );
+    ],
+    [
+      "comes with no tax id",
+      {},
+      "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
+    ],
+  ])("refuses an unconfirmed copy that %s, and draws no confirmation", async (_, params, words) => {
+    const screen = await refusedWith({
+      code: "restore.stream_venue_unconfirmed",
+      params,
+      status: 409,
+    });
+    expect(await bottomOf(screen)).toBe(words);
+    expect(screen.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
   });
 
   it.each([[{ reason: "clock" }], [{ reason: "bucket" }]])(
@@ -4713,11 +4720,6 @@ describe("restore from my bucket", () => {
       {},
       "This backup has no active administrator with a password.",
     ],
-    [
-      "restore.successor_unconfirmed",
-      { successorNodeId: null },
-      "The replacement box is not confirmed as switched off for good.",
-    ],
   ])("explains %s (%o) and stays on the bucket screen", async (code, params, message) => {
     const screen = await refusedWith({ code, params, status: 400 });
     expect(screen.errorMessage).toBe(message);
@@ -4727,7 +4729,7 @@ describe("restore from my bucket", () => {
     } else {
       expect(messageUnder(screen, field)).toBe(message);
       expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
-      const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
+      const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
         disabled: boolean;
       };
       expect(button.disabled).toBe(false);
@@ -4756,55 +4758,45 @@ describe("restore from my bucket", () => {
     }
   });
 
-  it.each([
-    [
-      "oldBoxGone",
-      {
-        code: "restore.stream_source_live",
-        params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
-        status: 409,
-      },
-      "old-box-gone",
+  const answered = { liveSince: "2026-09-23T11:58:00.000Z", liveUnknown: false };
+  const OLD_BOX_REFUSED = {
+    code: "setup.request_invalid",
+    params: { field: "oldBoxGone" },
+    status: 400,
+  };
+  async function oldBoxAnswerRefused() {
+    const el = await mountSetupApp(
+      stubApi({ restoreFromBucket: vi.fn().mockRejectedValue(OLD_BOX_REFUSED) }),
+    );
+    bucketRequest(el, { oldBoxGone: true }, answered);
+    await flush(el);
+    await flush(el);
+    const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
+    await screen.updateComplete;
+    return screen;
+  }
+
+  it("explains the refused oldBoxGone answer under its tick box when the request check names that field", async () => {
+    const screen = await oldBoxAnswerRefused();
+    const input = screen.shadowRoot!.querySelector("[data-test=old-box-gone]")!;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
       "Your answer about the old box was not accepted.",
-    ],
-    [
-      "venueConfirmed",
-      { code: "restore.stream_venue_unconfirmed", params: VENUE, status: 409 },
-      "venue-confirmed",
-      "The confirmation that this is your business was not accepted.",
-    ],
-  ])(
-    "explains the refused %s answer under its tick box when the request check names that field",
-    async (field, question, box, message) => {
-      const restoreFromBucket = vi
-        .fn()
-        .mockRejectedValueOnce(question)
-        .mockRejectedValueOnce({ code: "setup.request_invalid", params: { field }, status: 400 });
-      const el = await mountSetupApp(stubApi({ restoreFromBucket }));
-      bucketRequest(el);
-      await flush(el);
-      bucketRequest(el);
-      await flush(el);
-      await flush(el);
-      const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
-      await screen.updateComplete;
-      const input = screen.shadowRoot!.querySelector(`[data-test=${box}]`)!;
-      expect(input.getAttribute("aria-invalid")).toBe("true");
-      expect(screen.shadowRoot!.querySelector(`#${box}-error`)!.textContent).toBe(message);
-      expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
-      const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
-        disabled: boolean;
-      };
-      expect(button.disabled).toBe(false);
-      await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
-    },
-  );
+    );
+    expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
+    const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
+      disabled: boolean;
+    };
+    expect(button.disabled).toBe(false);
+    await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
+  });
 
   it.each([
     ["oldBoxGone", "Your answer about the old box was not accepted."],
-    ["venueConfirmed", "The confirmation that this is your business was not accepted."],
+    // The location page shows no field for the tax number it sends.
+    ["venueConfirmed", "The box rejected the details."],
   ])(
-    "explains the refused %s answer above Restore when its tick box is absent",
+    "explains the refused %s answer above Review backup when no tick box is there for it",
     async (field, message) => {
       const screen = await refusedWith({
         code: "setup.request_invalid",
@@ -4817,39 +4809,13 @@ describe("restore from my bucket", () => {
     },
   );
 
-  it.each([
-    [
-      "oldBoxGone",
-      {
-        code: "restore.stream_source_live",
-        params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
-        status: 409,
-      },
-      "old-box-gone",
-    ],
-    [
-      "venueConfirmed",
-      { code: "restore.stream_venue_unconfirmed", params: VENUE, status: 409 },
-      "venue-confirmed",
-    ],
-  ])("drops the %s tick box's refusal once the owner changes it", async (field, question, box) => {
-    const restoreFromBucket = vi
-      .fn()
-      .mockRejectedValueOnce(question)
-      .mockRejectedValueOnce({ code: "setup.request_invalid", params: { field }, status: 400 });
-    const el = await mountSetupApp(stubApi({ restoreFromBucket }));
-    bucketRequest(el);
-    await flush(el);
-    bucketRequest(el);
-    await flush(el);
-    await flush(el);
-    const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
-    await screen.updateComplete;
-    const input = screen.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${box}]`)!;
+  it("drops the oldBoxGone tick box's refusal once the owner changes it", async () => {
+    const screen = await oldBoxAnswerRefused();
+    const input = screen.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
     expect(input.getAttribute("aria-invalid")).toBe("true");
     input.click();
     await screen.updateComplete;
-    expect(screen.shadowRoot!.querySelector(`#${box}-error`)).toBeNull();
+    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")).toBeNull();
     expect(input.getAttribute("aria-invalid")).toBe(null);
   });
 
@@ -4899,39 +4865,46 @@ describe("restore from my bucket", () => {
   });
 
   // An answer the server asked for belongs to the kit it checked; another copy is another copy.
-  it("drops the old-server time and the venue it held for another copy", async () => {
+  it("drops the old-server time it held for another copy, and for an answer given before Review", async () => {
+    const live = {
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
+      status: 409,
+    };
+    const full = { code: "restore.stream_disk_full", status: 507 };
     const restoreFromBucket = vi
       .fn()
-      .mockRejectedValueOnce({
-        code: "restore.stream_source_live",
-        params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
-        status: 409,
-      })
-      .mockRejectedValueOnce({
-        code: "restore.stream_venue_unconfirmed",
-        params: VENUE,
-        status: 409,
-      })
-      .mockRejectedValueOnce({ code: "restore.stream_disk_full", status: 507 });
+      .mockRejectedValueOnce(live)
+      .mockRejectedValueOnce(full)
+      .mockRejectedValueOnce(full)
+      .mockRejectedValueOnce(live)
+      .mockRejectedValueOnce(full)
+      .mockRejectedValueOnce(live);
     const el = await mountSetupApp(stubApi({ restoreFromBucket }));
+    const asked = async () => {
+      await flush(el);
+      const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
+      return {
+        liveSince: screen.liveSince,
+        liveUnknown: screen.liveUnknown,
+        answered: screen.answered,
+      };
+    };
+    const none = { liveSince: undefined, liveUnknown: false, answered: undefined };
+    const since = { ...none, liveSince: "2026-09-23T11:58:00.000Z" };
     bucketRequest(el, { selectedSourceId: "first" });
-    await flush(el);
+    expect(await asked()).toEqual(since);
+    // Same copy: the question is kept, so the check page asks it again.
     bucketRequest(el, { selectedSourceId: "first", oldBoxGone: true });
-    await flush(el);
-    let screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
-    // Same copy: the answered question is kept, so the next send still carries the answer.
-    expect({ liveSince: screen.liveSince, venue: screen.venue }).toEqual({
-      liveSince: "2026-09-23T11:58:00.000Z",
-      venue: VENUE,
-    });
+    expect(await asked()).toEqual(since);
     bucketRequest(el, { selectedSourceId: "second" });
-    await flush(el);
-    screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
-    expect({
-      liveSince: screen.liveSince,
-      liveUnknown: screen.liveUnknown,
-      venue: screen.venue,
-    }).toEqual({ liveSince: undefined, liveUnknown: false, venue: undefined });
+    expect(await asked()).toEqual(none);
+    bucketRequest(el, { selectedSourceId: "second" });
+    expect(await asked()).toEqual(since);
+    bucketRequest(el, { selectedSourceId: "second", oldBoxGone: true }, answered);
+    expect(await asked()).toEqual({ ...none, answered });
+    bucketRequest(el, { selectedSourceId: "second", oldBoxGone: true }, answered);
+    expect(await asked()).toEqual(since);
   });
 
   it.each([
@@ -4973,7 +4946,7 @@ describe("restore from my bucket", () => {
       status: 409,
     });
     const el = await mountSetupApp(stubApi({ restoreFromBucket }));
-    bucketRequest(el);
+    bucketRequest(el, {}, answered);
     await flush(el);
     await flush(el);
     goto(el, "role");
@@ -4994,10 +4967,11 @@ describe("restore from my bucket", () => {
     goto(el, "restore-bucket");
     await flush(el);
     const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
-    expect({ venue: screen.venue, request: screen.request }).toEqual({
-      venue: undefined,
-      request: undefined,
-    });
+    expect({
+      answered: screen.answered,
+      errorMessage: screen.errorMessage,
+      request: screen.request,
+    }).toEqual({ answered: undefined, errorMessage: undefined, request: undefined });
   });
 });
 
@@ -7043,17 +7017,17 @@ describe("a recovery request refused because another setup holds the server", ()
     proceed().click();
   }
 
-  /** The backup file's check page, drawn once Review backup answers. */
+  /** A backup file's or location's check page, drawn once Review backup answers. */
   const checkOf = (copy: LitElement) =>
     copy.shadowRoot!.querySelector<LitElement>("setup-restore-check");
 
   /**
-   * Starts a recovery until the `refused` request: a backup file presses Review backup, then
-   * Restore backup on its check page; the other pages press Review backup, then fill the fiscal
-   * form and press Proceed.
+   * Starts a recovery until the `refused` request: a backup file or location presses Review backup,
+   * then Restore backup on its check page; Cloud presses Review backup, then fills the fiscal form
+   * and presses Proceed.
    */
   async function pressUntil(source: Source, host: HTMLElement, copy: LitElement, refused: Refused) {
-    if (source === "archive") {
+    if (source !== "cloud") {
       if (refused === "preview")
         host.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
       else await confirmCheckPage(host);
@@ -7063,8 +7037,8 @@ describe("a recovery request refused because another setup holds the server", ()
     if (refused !== "preview") await fillRecoveryHour(copy);
   }
 
-  /** Confirms a backup file's check page and returns the fiscal module's entry it waits on. */
-  async function fileEntry(host: HTMLElement, copy: LitElement) {
+  /** Confirms a backup file's or location's check page and returns the fiscal module's entry it waits on. */
+  async function checkEntry(host: HTMLElement, copy: LitElement) {
     await confirmCheckPage(host);
     await vi.waitFor(() =>
       expect(checkOf(copy)?.shadowRoot!.querySelector("vf-recovery-hour")).toBeTruthy(),
@@ -7075,7 +7049,7 @@ describe("a recovery request refused because another setup holds the server", ()
   }
 
   it("keeps the existing fiscal restore step when changing from Catalan to Valencian", async () => {
-    const { copy } = await recoveryApp("bucket", "preparation");
+    const { copy } = await recoveryApp("cloud", "preparation");
     const previous = currentLocale();
     try {
       setLocale("ca-ES");
@@ -7098,7 +7072,7 @@ describe("a recovery request refused because another setup holds the server", ()
     }
   });
 
-  it.each(["bucket", "cloud"] as const)(
+  it.each(["cloud"] as const)(
     "reports only marked fiscal recovery fields in the %s Restore footer",
     async (source) => {
       const { host, copy } = await recoveryApp(source, "preparation");
@@ -7131,13 +7105,13 @@ describe("a recovery request refused because another setup holds the server", ()
         hostnameUrl: "https://waitron.local",
         ipUrls,
       });
-      // The file's entry starts preparing at once; an answer that never comes keeps it on screen.
+      // The check page's entry starts preparing at once; an answer that never comes keeps it on screen.
       const { host, copy } = await recoveryApp(source, "preparation", undefined, {
         getDiscovery,
-        ...(source === "archive" ? { prepareRecovery: vi.fn(() => new Promise(() => {})) } : {}),
+        ...(source !== "cloud" ? { prepareRecovery: vi.fn(() => new Promise(() => {})) } : {}),
       });
-      if (source === "archive") {
-        expect((await fileEntry(host, copy)).context.boxAddress).toBe(address);
+      if (source !== "cloud") {
+        expect((await checkEntry(host, copy)).context.boxAddress).toBe(address);
         return;
       }
       copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
@@ -7209,50 +7183,45 @@ describe("a recovery request refused because another setup holds the server", ()
     copy
       .shadowRoot!.querySelector<LitElement>("setup-recovery-allocation")!
       .shadowRoot!.querySelector<LitElement>("vf-recovery-hour")!;
-  it("a filing backup's archive restore asks for the master key once, on the page before, and the check page sends that key as nodeRecoverySecret", async () => {
-    const prepareRecovery = vi.fn().mockRejectedValue({ code: "server.internal" });
-    const { host, copy } = await recoveryApp("archive", "preparation", "server.internal", {
-      prepareRecovery,
-    });
-    await typeMasterKey(host, MASTER_KEY.replaceAll(" ", "").toLowerCase());
-    await (host as unknown as LitElement).updateComplete;
-    await copy.updateComplete;
-    expect(keyFields(host.shadowRoot!)).toEqual([
-      host.shadowRoot!.querySelector("[data-test=master-key]"),
-    ]);
-    const entry = await fileEntry(host, copy);
-    await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
-    expect(entry.shadowRoot!.querySelectorAll("wt-master-key-input")).toHaveLength(0);
-    expect(keyFields(host.shadowRoot!)).toEqual([]);
-    for (const [, request] of prepareRecovery.mock.calls)
-      expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
-  });
-  it.each(["bucket", "cloud"] as const)(
-    "a filing backup's %s restore asks for the master key once, and the fiscal form sends that key as nodeRecoverySecret",
+  it.each(["archive", "bucket"] as const)(
+    "a filing backup's %s restore asks for the master key once, on the page before, and the check page sends that key as nodeRecoverySecret",
     async (source) => {
       const prepareRecovery = vi.fn().mockRejectedValue({ code: "server.internal" });
       const { host, copy } = await recoveryApp(source, "preparation", "server.internal", {
         prepareRecovery,
       });
-      if (source !== "cloud") {
-        await typeMasterKey(host, MASTER_KEY.replaceAll(" ", "").toLowerCase());
-        await (host as unknown as LitElement).updateComplete;
-        await copy.updateComplete;
-      }
-      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-      await fillRecoveryHour(copy);
-      await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
-      const entryFields = fiscalEntry(copy).shadowRoot!.querySelectorAll("wt-master-key-input");
-      expect(entryFields).toHaveLength(0);
+      await typeMasterKey(host, MASTER_KEY.replaceAll(" ", "").toLowerCase());
+      await (host as unknown as LitElement).updateComplete;
+      await copy.updateComplete;
       expect(keyFields(host.shadowRoot!)).toEqual([
         host.shadowRoot!.querySelector("[data-test=master-key]"),
       ]);
-      for (const [preparedSource, request] of prepareRecovery.mock.calls) {
-        if (source === "cloud") expect(preparedSource).toMatchObject({ masterKey: MASTER_KEY });
+      const entry = await checkEntry(host, copy);
+      await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
+      expect(entry.shadowRoot!.querySelectorAll("wt-master-key-input")).toHaveLength(0);
+      expect(keyFields(host.shadowRoot!)).toEqual([]);
+      for (const [, request] of prepareRecovery.mock.calls)
         expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
-      }
     },
   );
+  it("a filing backup's cloud restore asks for the master key once, and the fiscal form sends that key as nodeRecoverySecret", async () => {
+    const prepareRecovery = vi.fn().mockRejectedValue({ code: "server.internal" });
+    const { host, copy } = await recoveryApp("cloud", "preparation", "server.internal", {
+      prepareRecovery,
+    });
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await fillRecoveryHour(copy);
+    await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
+    const entryFields = fiscalEntry(copy).shadowRoot!.querySelectorAll("wt-master-key-input");
+    expect(entryFields).toHaveLength(0);
+    expect(keyFields(host.shadowRoot!)).toEqual([
+      host.shadowRoot!.querySelector("[data-test=master-key]"),
+    ]);
+    for (const [preparedSource, request] of prepareRecovery.mock.calls) {
+      expect(preparedSource).toMatchObject({ masterKey: MASTER_KEY });
+      expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
+    }
+  });
   it.each([
     [
       "en-GB",
@@ -7480,7 +7449,7 @@ describe("a recovery request refused because another setup holds the server", ()
   );
 });
 
-it.each(["setup-restore-bucket-screen", "setup-cloud-restore-screen"])(
+it.each(["setup-cloud-restore-screen"])(
   "%s warns that restoring replaces the server's existing database",
   async (tag) => {
     setLocale("en-GB");

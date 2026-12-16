@@ -24,6 +24,15 @@ const saved = {
   taxpayer: { legalName: "Saved venue", taxId: "89890001K" },
   venueName: "Saved venue",
 };
+const restorable = {
+  ...saved,
+  fiscalSelection: {
+    module: "fiscal-verifactu",
+    country: "ES",
+    fiscalTerritory: "common",
+    timeZone: "Europe/Madrid",
+  },
+};
 const approved = {
   requestId: "current-request",
   code: "12345678",
@@ -40,8 +49,23 @@ const approved = {
 type Screen = SetupRestoreBucketScreen | SetupCloudRestoreScreen;
 const child = (screen: Screen) =>
   screen.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
+/** Presses Review backup: the location page's own button, or the one in Cloud's copy. */
 const click = (screen: Screen) =>
-  child(screen).shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  (
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]") ??
+    child(screen).shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!
+  ).click();
+const checkPage = (screen: Screen) =>
+  child(screen).shadowRoot!.querySelector<LitElement>("setup-restore-check");
+/** What the review drew: in Cloud's copy, or on the location's check page. */
+const shown = (screen: Screen) =>
+  `${child(screen).shadowRoot!.textContent} ${checkPage(screen)?.shadowRoot!.textContent ?? ""}`;
+async function backFromCheckPage(screen: Screen) {
+  checkPage(screen)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+  await vi.waitFor(() =>
+    expect(screen.shadowRoot!.querySelector("[data-test=review]")).not.toBeNull(),
+  );
+}
 async function folder(screen: Screen, text = "private-folder") {
   enterBucket(screen, { ...REVIEWED_BUCKET.bucket, prefix: text });
   await screen.updateComplete;
@@ -72,57 +96,48 @@ afterEach(() => {
   setLocale("en-GB");
 });
 it.each(["bucket", "cloud"])(
-  "shows the %s copy's date and key name before restore",
+  "shows the %s copy's venue and key name before restore",
   async (kind) => {
     const transport = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => {
       void _url;
       void _init;
-      return Response.json({
-        ...saved,
-        fiscalSelection: {
-          module: "fiscal-verifactu",
-          country: "ES",
-          fiscalTerritory: "common",
-          timeZone: "Europe/Madrid",
-        },
-      });
+      return Response.json(restorable);
     });
     const { el } = await mount(kind, transport);
     click(el);
-    await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
-    expect(child(el).shadowRoot!.textContent).toContain(localTime(saved.createdAt, "absolute"));
-    expect(child(el).shadowRoot!.textContent).toContain("Saved venue");
-    expect(child(el).shadowRoot!.textContent).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
+    await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
+    // A location's copy has no date for the newest change it holds unless the box's answer gives
+    // one, and the day its folder was started is never shown instead.
+    if (kind === "cloud") expect(shown(el)).toContain(localTime(saved.createdAt, "absolute"));
+    else {
+      expect(shown(el)).toContain("Unknown");
+      expect(shown(el)).not.toContain(localTime(saved.createdAt, "absolute"));
+      expect(shown(el)).not.toContain("2026");
+    }
+    expect(shown(el)).toContain("Saved venue");
+    expect(shown(el)).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
     expect(transport.mock.calls.map(([url]) => String(url))).toEqual([
       kind === "bucket" ? "/setup-api/restore-bucket/preview" : "/setup-api/cloud-recovery/preview",
     ]);
   },
 );
-it.each(["bucket", "cloud"])(
-  "refuses a %s copy that holds no master key beside its review button",
-  async (kind) => {
-    const { el } = await mount(kind, async () =>
-      Response.json({
-        ...saved,
-        nodeRecoveryKeyName: null,
-        fiscalSelection: {
-          module: "fiscal-verifactu",
-          country: "ES",
-          fiscalTerritory: "common",
-          timeZone: "Europe/Madrid",
-        },
-      }),
-    );
-    click(el);
-    await vi.waitFor(() =>
-      expect(child(el).shadowRoot!.textContent).toContain(
-        "This backup holds no master key, so it cannot be restored.",
-      ),
-    );
-    expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
-    expect(child(el).shadowRoot!.querySelector("setup-restore-check")).toBeNull();
-  },
-);
+it.each(["bucket", "cloud"])("refuses a %s copy that holds no master key", async (kind) => {
+  const { el } = await mount(kind, async () =>
+    Response.json({
+      ...restorable,
+      nodeRecoveryKeyName: null,
+    }),
+  );
+  click(el);
+  await vi.waitFor(() =>
+    expect(shown(el)).toContain("This backup holds no master key, so it cannot be restored."),
+  );
+  expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
+  // A location's refusal takes the page's place; Cloud's stays beside its review button.
+  expect(checkPage(el) !== null).toBe(kind === "bucket");
+  expect(checkPage(el)?.shadowRoot!.querySelector("[data-test=restore]") ?? null).toBeNull();
+  expect(checkPage(el)?.shadowRoot!.querySelector("input[type=checkbox]") ?? null).toBeNull();
+});
 it.each(["bucket-folder", "cloud-point", "cloud-request"])(
   "drops a late preview when %s changes",
   async (changed) => {
@@ -149,13 +164,14 @@ it.each(["bucket-folder", "cloud-point", "cloud-request"])(
       };
     await el.updateComplete;
     await child(el).updateComplete;
-    const response = Response.json(saved);
+    const response = Response.json(kind === "bucket" ? restorable : saved);
     const read = vi.spyOn(response, "text");
     complete(response);
     await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
     await read.mock.results[0]!.value;
     await child(el).updateComplete;
-    expect(child(el).shadowRoot!.textContent).not.toContain("Amber Hill");
+    expect(checkPage(el)).toBeNull();
+    expect(shown(el)).not.toContain("Amber Hill");
   },
 );
 it("asks the bucket's old-box question after a live-source preview refusal, then reviews the confirmed source", async () => {
@@ -172,7 +188,7 @@ it("asks the bucket's old-box question after a live-source preview refusal, then
         { status: 409 },
       ),
     )
-    .mockImplementation(async () => Response.json(saved));
+    .mockImplementation(async () => Response.json(restorable));
   const { el } = await mount("bucket", transport);
   click(el);
   await vi.waitFor(() =>
@@ -184,12 +200,13 @@ it("asks the bucket's old-box question after a live-source preview refusal, then
   await el.updateComplete;
   await child(el).updateComplete;
   click(el);
-  await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
+  await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
   expect(JSON.parse(transport.mock.calls[1]![1].body)).toEqual({
     bucket: { ...REVIEWED_BUCKET.bucket, prefix: "private-folder" },
     masterKey: REVIEWED_BUCKET.masterKey,
     oldBoxGone: true,
   });
+  await backFromCheckPage(el);
   await folder(el, "other-folder");
   expect(el.shadowRoot!.querySelector("[data-test=old-box-gone]")).toBeNull();
 });
@@ -213,7 +230,7 @@ it("explains when review needs an exact folder and reviews a selected copy", asy
         { status: 409 },
       ),
     )
-    .mockImplementation(async () => Response.json(saved));
+    .mockImplementation(async () => Response.json(restorable));
   const { el } = await mount("bucket", transport);
   click(el);
   const folderRefusal = () =>
@@ -246,7 +263,7 @@ it("explains when review needs an exact folder and reviews a selected copy", asy
   await el.updateComplete;
   await child(el).updateComplete;
   click(el);
-  await vi.waitFor(() => expect(child(el).shadowRoot!.textContent).toContain("Amber Hill"));
+  await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
   expect(JSON.parse(transport.mock.calls[2]![1].body)).toMatchObject({
     bucket: { prefix: "restaurant/old-box" },
     masterKey: REVIEWED_BUCKET.masterKey,
@@ -266,12 +283,13 @@ it.each(["bucket", "cloud"])("discards the %s preview after leaving", async (kin
   click(el);
   await vi.waitFor(() => expect(transport).toHaveBeenCalledOnce());
   host.remove();
-  const response = Response.json(saved);
+  const response = Response.json(kind === "bucket" ? restorable : saved);
   const read = vi.spyOn(response, "text");
   complete(response);
   await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
   await read.mock.results[0]!.value;
   await panel.updateComplete;
+  expect(checkPage(el)).toBeNull();
   expect(panel.shadowRoot!.textContent).not.toContain("Amber Hill");
 });
 

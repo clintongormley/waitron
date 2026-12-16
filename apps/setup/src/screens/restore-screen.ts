@@ -9,7 +9,6 @@ import {
   leaveCoordinatorFor,
   type DraftScope,
   type MasterKeyChangeDetail,
-  type WtMasterKeyInput,
 } from "@waitron/ui";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
@@ -33,8 +32,8 @@ import {
 import type { DriveFileChange } from "../widgets/drive-backups.js";
 import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
-import type { SetupRecoveryCopy } from "./recovery-copy.js";
 import "./recovery-copy.js";
+import { RestoreReturn } from "./restore-return.js";
 
 interface RestoreForm {
   file?: DriveFileChoice;
@@ -82,16 +81,15 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) request?: KeptRestoreRequest;
   @state() private file?: DriveFileChoice;
   @state() private masterKey = "";
-  /** As `setup-recovery-copy` last announced: the check page shows in place of this page while set. */
-  @state() private preview?: RecoveryBackupPreview;
-  @state() private reviewing = false;
   @state() private previewRefusal?: RestoreField;
   /** The master key Review's refusal named, when the typed one did not open the file. */
   @state() private previewKeyName?: string;
-  /** Set while the check page is the one a refused send came back to, until the person leaves it. */
-  @state() private returned = false;
 
   private readonly feedback = new FormFeedback(this);
+  readonly #return = new RestoreReturn(this, {
+    masterKey: () => this.masterKey,
+    review: (copy) => void copy.review(),
+  });
   readonly #listDrives = () => this.api.listRestoreDrives();
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
@@ -140,25 +138,17 @@ export class SetupRestoreScreen extends LitElement {
     if (changed.has("request") && this.request !== undefined) {
       this.file = this.request.file;
       this.masterKey = this.request.masterKey;
-      this.returned = this.#reviewsAgain;
+      this.#return.arrive(this.#reviewsAgain);
       this.#scope?.changed();
     }
   }
 
-  override updated(changed: PropertyValues<this> & Map<PropertyKey, unknown>): void {
+  override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
-    const key = this.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input");
-    // The field empties itself when the check page takes its place; Back shows it again.
-    const backFromCheck =
-      changed.has("preview") && this.preview === undefined && changed.get("preview") !== undefined;
-    if (key && ((changed.has("request") && this.request !== undefined) || backFromCheck))
-      key.fill(this.masterKey);
-    if (backFromCheck) void this.#focusReview();
-    if (changed.has("request") && this.returned) void this.#reviewAgain();
     // On the way back to the check page that page places the focus, not a field marked here.
     if (
       changed.has("invalidField") &&
-      !this.returned &&
+      !this.#return.returned &&
       this.#refusalUnder(this.#shownRefusal) !== undefined
     ) {
       void focusFirstInvalid(this.shadowRoot!);
@@ -179,7 +169,7 @@ export class SetupRestoreScreen extends LitElement {
 
   #edited(field: RestoreField): void {
     this.#scope?.changed();
-    this.returned = false;
+    this.#return.edited();
     if (field === this.invalidField) this.feedback.dismiss("field");
     this.previewRefusal = undefined;
   }
@@ -226,14 +216,6 @@ export class SetupRestoreScreen extends LitElement {
     return undefined;
   }
 
-  async #focusReview(): Promise<void> {
-    const review = this.shadowRoot!.querySelector<
-      HTMLElement & { updateComplete: Promise<unknown> }
-    >("[data-test=review]");
-    await review?.updateComplete;
-    review?.focus();
-  }
-
   /** A refused send that names neither the file nor the key goes back to the check page. */
   get #reviewsAgain(): boolean {
     return (
@@ -243,17 +225,6 @@ export class SetupRestoreScreen extends LitElement {
     );
   }
 
-  async #reviewAgain(): Promise<void> {
-    const copy = this.#copy;
-    // The copy forgets a review started before it takes the file and key.
-    await copy?.updateComplete;
-    void copy?.review();
-  }
-
-  get #copy(): SetupRecoveryCopy | null {
-    return this.shadowRoot!.querySelector<SetupRecoveryCopy>("setup-recovery-copy");
-  }
-
   #review(): void {
     this.feedback.press("refusal");
     this.previewRefusal = undefined;
@@ -261,17 +232,18 @@ export class SetupRestoreScreen extends LitElement {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
-    void this.#copy?.review();
+    void this.#return.copy?.review();
   }
 
   #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
-    const file = this.file;
-    if (file === undefined || this.preview === undefined) return;
+    const { file } = this;
+    const { preview } = this.#return;
+    if (file === undefined || preview === undefined) return;
     dispatchRestoreRequested(this, {
       ...credentials,
       file,
       masterKey: this.masterKey,
-      selectedSourceId: this.preview.sourceId,
+      selectedSourceId: preview.sourceId,
       oldBoxGone,
     });
   }
@@ -293,9 +265,10 @@ export class SetupRestoreScreen extends LitElement {
         : undefined,
       refused,
     );
+    const refusal = refused === "file" || refused === "masterKey" ? null : (shownRefusal ?? null);
     const bottom = bottomMessage(
-      refused === "file" || refused === "masterKey" ? null : (shownRefusal ?? null),
-      this.#copy?.reviewRefusal || null,
+      refusal,
+      this.#return.reviewRefusal(refusal),
       invalidFieldsMessage([fileError, keyError].filter(Boolean).length),
     );
     const pageBefore = html`
@@ -333,8 +306,7 @@ export class SetupRestoreScreen extends LitElement {
         .error=${keyError ?? ""}
         @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
           event.stopPropagation();
-          // Emptied as the check page takes its place; the key stays for Back and Restore.
-          if (!(event.target as Element).isConnected && this.isConnected) return;
+          if (this.#return.emptiedByCheckPage(event)) return;
           this.masterKey = event.detail.masterKey ?? "";
           this.#edited("masterKey");
         }}
@@ -351,18 +323,18 @@ export class SetupRestoreScreen extends LitElement {
           variant="primary"
           data-test="review"
           ?disabled=${this.feedback.attempted && (this.file === undefined || this.masterKey === "")}
-          ?loading=${this.reviewing}
+          ?loading=${this.#return.reviewing}
           @click=${() => this.#review()}
           >${t("restore.preview_action")}</wt-button
         >
       </wt-form-actions>
     `;
     return html`
-      ${this.preview === undefined ? pageBefore : nothing}
+      ${this.#return.preview === undefined ? pageBefore : nothing}
       <setup-recovery-copy
         .checkStep=${true}
-        .kept=${this.returned}
-        .errorMessage=${this.returned ? this.errorMessage : undefined}
+        .kept=${this.#return.returned}
+        .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
         .liveSince=${this.liveSince}
         .liveUnknown=${this.liveUnknown}
@@ -371,13 +343,7 @@ export class SetupRestoreScreen extends LitElement {
         .refusedSourceId=${this.request?.selectedSourceId}
         @recovery-preview=${(
           event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
-        ) => {
-          event.stopPropagation();
-          if (this.preview !== undefined && event.detail.preview === undefined)
-            this.returned = false;
-          this.preview = event.detail.preview;
-          this.reviewing = event.detail.reviewing;
-        }}
+        ) => this.#return.announced(event)}
         @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
           event.stopPropagation();
           this.#confirmed(event.detail);

@@ -60,13 +60,16 @@ export function keyNamedInRefusal(
   return keyName === undefined ? undefined : () => masterKeyFieldWords().wrongKey(keyName);
 }
 
+export interface OldBoxLive {
+  liveSince: string | undefined;
+  liveUnknown: boolean;
+}
+
 /**
  * The box's answer that the old box may still write to the backup's location: when it last wrote,
  * or that it could not tell. Undefined for any other refusal.
  */
-export function oldBoxLiveAnswer(
-  error: unknown,
-): { liveSince: string | undefined; liveUnknown: boolean } | undefined {
+export function oldBoxLiveAnswer(error: unknown): OldBoxLive | undefined {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
   if (code === "restore.stream_source_live" && typeof params?.lastChangeAt === "string")
     return { liveSince: params.lastChangeAt, liveUnknown: false };

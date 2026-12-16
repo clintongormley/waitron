@@ -4,10 +4,11 @@ import type { LitElement } from "lit";
 import type { LeaveController, WtButton, WtChoiceRow, WtMasterKeyInput } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
+import type { SetupRestoreBucketScreen } from "./screens/restore-bucket-screen.js";
 import type { SetupRestoreCheck } from "./screens/restore-check.js";
 import type { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
-import { setLocale, t as say } from "./i18n/t.js";
+import { localTime, setLocale, t as say } from "./i18n/t.js";
 import { masterKeyFieldWords } from "./i18n/master-key-words.js";
 import { catalogues } from "./i18n/strings.js";
 import { shellEn } from "./i18n/strings/shell.js";
@@ -31,12 +32,14 @@ import {
   DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
   RESTORABLE_PREVIEW,
+  REVIEWED_BUCKET,
   REVIEWED_CREDENTIALS,
   chooseDriveFile,
   cleanupWidgets,
   confirmCheckPage,
   coveredFrom,
   driveChoice,
+  enterBucket,
   fakeDriveList,
   fakeFileRestoreApi,
   mountWidget,
@@ -612,8 +615,9 @@ const checkTicks = (check: SetupRestoreCheck) =>
   ["newer", "off", "alone"].map(
     (id) => check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.checked,
   );
-async function checkBottom(check: SetupRestoreCheck): Promise<string> {
-  const actions = check.shadowRoot!.querySelector<LitElement>("wt-form-actions")!;
+const checkBottom = (check: SetupRestoreCheck) => pageBottom(check);
+async function pageBottom(page: LitElement): Promise<string> {
+  const actions = page.shadowRoot!.querySelector<LitElement>("wt-form-actions")!;
   await actions.updateComplete;
   return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
 }
@@ -1102,4 +1106,276 @@ it("a wrong master key returns to the page before with the field marked", async 
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(checkPage(app)).toBeNull();
   expect(api.previewRestore).toHaveBeenCalledOnce();
+});
+
+/** The shell on the backup location's page, filled in, its requests answered by the fake box. */
+async function mountLocationRestore() {
+  const box = fakeFileRestoreApi();
+  const api = Object.assign(box.api, {
+    firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
+    firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
+    getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),
+    getStatus: vi.fn().mockResolvedValue({ environment: "preproduction", needs: ["venue"] }),
+    restoreFromBucket: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
+  });
+  const { el: app } = await mountWidget<SetupApp>("setup-app", { api });
+  await vi.waitFor(() => expect((app as unknown as { screen: string }).screen).toBe("mode"));
+  Object.assign(app, { screen: "restore-bucket" });
+  await app.updateComplete;
+  const form = locationScreen(app)!;
+  await form.updateComplete;
+  enterBucket(form);
+  await form.updateComplete;
+  return { app, form, api };
+}
+const locationScreen = (app: SetupApp) =>
+  app.shadowRoot!.querySelector<SetupRestoreBucketScreen>("setup-restore-bucket-screen");
+const locationCheck = (app: SetupApp) =>
+  locationScreen(app)
+    ?.shadowRoot!.querySelector("setup-recovery-copy")
+    ?.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check") ?? null;
+/** The check page a refused send came back to, once drawn in a new screen. */
+async function returnedLocationCheck(
+  app: SetupApp,
+  form: SetupRestoreBucketScreen,
+): Promise<SetupRestoreCheck> {
+  await expect.poll(() => locationCheck(app) !== null && locationScreen(app) !== form).toBe(true);
+  const check = locationCheck(app)!;
+  await check.updateComplete;
+  return check;
+}
+const inPage = <T extends HTMLElement>(check: SetupRestoreCheck, name: string) =>
+  check.shadowRoot!.querySelector<T>(`[data-test=${name}]`);
+const bucketSends = (api: { restoreFromBucket: ReturnType<typeof vi.fn> }) =>
+  api.restoreFromBucket.mock.calls.map(
+    ([body]) =>
+      body as {
+        oldBoxGone: boolean;
+        venueConfirmed: string;
+        nodeRecoverySecret: string;
+        recoveryContext: { oldBoxGone: boolean; successorGone?: boolean };
+        recoveryOperation: { binding: { eventId: string } };
+      },
+  );
+
+it.each([
+  [
+    "the old box wrote meanwhile",
+    {
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: new Date(2026, 9, 18, 12, 41).toISOString() },
+    },
+  ],
+  [
+    "whether the old box writes could not be checked",
+    { code: "restore.stream_source_unchecked", params: { reason: "clock" } },
+  ],
+])(
+  "a location send refused because %s returns to the check page with the question",
+  async (_, refusal) => {
+    const { app, form, api } = await mountLocationRestore();
+    api.restoreFromBucket.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    const check = await returnedLocationCheck(app, form);
+    expect(checkTicks(check)).toEqual([true, true, true]);
+    const heading = inPage(check, "old-box-heading");
+    expect(heading).not.toBeNull();
+    await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(check.shadowRoot!.activeElement).toBe(heading);
+    // The second Review only skips its own check; the restore's answer is still the person's.
+    expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true]);
+    expect(inPage<HTMLInputElement>(check, "old-box-gone")!.checked).toBe(false);
+    const made = check.shadowRoot!.querySelector("dl.details")!.textContent;
+    expect(made).toContain(
+      refusal.code === "restore.stream_source_live"
+        ? localTime(new Date(2026, 9, 18, 12, 41).toISOString(), "absolute")
+        : "Unknown",
+    );
+    inPage(check, "restore")!.click();
+    await check.updateComplete;
+    expect(await checkBottom(check)).toBe("1 field is not valid.");
+    expect(api.restoreFromBucket).toHaveBeenCalledOnce();
+
+    inPage(check, "old-box-gone")!.click();
+    await check.updateComplete;
+    inPage(check, "restore")!.click();
+    await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
+    const [first, second] = bucketSends(api);
+    expect([first!.oldBoxGone, second!.oldBoxGone]).toEqual([false, true]);
+    expect([first!.recoveryContext.oldBoxGone, second!.recoveryContext.oldBoxGone]).toEqual([
+      true,
+      true,
+    ]);
+    expect(second!.recoveryOperation.binding.eventId).not.toBe(
+      first!.recoveryOperation.binding.eventId,
+    );
+  },
+);
+
+it("a location send refused because a replacement was not confirmed off returns to the check page with its question", async () => {
+  const { app, form, api } = await mountLocationRestore();
+  api.restoreFromBucket.mockRejectedValueOnce({
+    code: "restore.successor_unconfirmed",
+    params: { successorNodeId: null },
+  });
+  await confirmCheckPage(form);
+  api.previewBucketRestore.mockImplementation(async () =>
+    structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
+  );
+  const check = await returnedLocationCheck(app, form);
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(await checkBottom(check)).toBe(
+    "The replacement box is not confirmed as switched off for good.",
+  );
+  await expect.poll(() => check.shadowRoot!.activeElement).toBe(inPage(check, "successor-heading"));
+  expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
+  inPage(check, "successor-gone")!.click();
+  await check.updateComplete;
+  inPage(check, "restore")!.click();
+  await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
+  expect(bucketSends(api)[1]!.recoveryContext.successorGone).toBe(true);
+  expect(bucketSends(api)[1]!.oldBoxGone).toBe(false);
+});
+
+it.each([
+  { code: "sif.allocation_invalid", params: { reason: "clock_stale" } },
+  { code: "setup.request_invalid", params: { field: "recoveryOperation" } },
+])("a location send refused with %o returns to the check page with its words", async (refusal) => {
+  const { app, form, api } = await mountLocationRestore();
+  api.restoreFromBucket.mockRejectedValueOnce(refusal);
+  await confirmCheckPage(form);
+  const check = await returnedLocationCheck(app, form);
+  expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(inPage(check, "old-box-heading")).toBeNull();
+  inPage(check, "restore")!.click();
+  await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
+});
+
+it.each([
+  [
+    { code: "promotion.break_glass_invalid", params: { keyName: NAMED_KEY } },
+    () => masterKeyFieldWords().wrongKey(NAMED_KEY),
+  ],
+  [
+    { code: "setup.request_invalid", params: { field: "nodeRecoverySecret" } },
+    () => say("restore.check.master_key"),
+  ],
+])(
+  "a location send refused with %o returns to the check page asking for the other key",
+  async (refusal, line) => {
+    const { app, form, api } = await mountLocationRestore();
+    api.restoreFromBucket.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    const check = await returnedLocationCheck(app, form);
+    const field = inPage<LitElement & { error: string }>(check, "other-key")!;
+    expect(plain(field.error)).toBe(line());
+    expect(await checkBottom(check)).toBe("1 field is not valid.");
+    expect(checkTicks(check)).toEqual([true, true, true]);
+    await expect.poll(() => check.shadowRoot!.activeElement).toBe(field);
+    const key = encodeMasterKeyCode(new Uint8Array(16).fill(5));
+    await typeMasterKey(check, key);
+    await check.updateComplete;
+    inPage(check, "restore")!.click();
+    await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
+    expect(bucketSends(api)[1]).toMatchObject({
+      masterKey: REVIEWED_BUCKET.masterKey,
+      nodeRecoverySecret: key,
+    });
+  },
+);
+
+it("a location send refused because the old box wrote, its copy then another, opens that copy with no ticks", async () => {
+  const { app, form, api } = await mountLocationRestore();
+  api.restoreFromBucket.mockRejectedValueOnce({
+    code: "restore.stream_source_live",
+    params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
+  });
+  await confirmCheckPage(form);
+  api.previewBucketRestore.mockImplementation(async () =>
+    structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
+  );
+  const check = await returnedLocationCheck(app, form);
+  expect(checkTicks(check)).toEqual([false, false, false]);
+  expect(inPage(check, "old-box-heading")).toBeNull();
+  expect(await checkBottom(check)).toBe("The continuous copy changed after review.");
+});
+
+it.each([
+  [
+    "names no tax id",
+    { code: "restore.stream_venue_unconfirmed", params: { taxId: "" } },
+    "shell.bucket.venue_unconfirmed",
+  ],
+  [
+    "gives no tax id",
+    { code: "restore.stream_venue_unconfirmed", params: {} },
+    "shell.bucket.venue_unconfirmed",
+  ],
+  [
+    "now names another business",
+    {
+      code: "restore.stream_venue_unconfirmed",
+      params: { taxId: "B12345674", legalName: "Casa Delgado S.L.", venueName: "Casa Delgado" },
+    },
+    "shell.bucket.copy_changed",
+  ],
+  ["changed after Review", { code: "restore.copy_changed" }, "shell.bucket.copy_changed"],
+  ["is gone", { code: "restore.stream_pointer_missing" }, "shell.bucket.pointer_missing"],
+] as const)(
+  "a location copy that %s is refused on the page before, which reviews nothing by itself",
+  async (_, refusal, key) => {
+    const { app, form, api } = await mountLocationRestore();
+    api.restoreFromBucket.mockRejectedValueOnce(refusal);
+    await confirmCheckPage(form);
+    await expect
+      .poll(() => locationScreen(app) !== null && locationScreen(app) !== form)
+      .toBe(true);
+    const returned = locationScreen(app)!;
+    await returned.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(locationCheck(app)).toBeNull();
+    expect(api.previewBucketRestore).toHaveBeenCalledOnce();
+    expect(await pageBottom(returned)).toBe(shellEn[key]);
+    expect(returned.shadowRoot!.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
+    expect(bucketSends(api)[0]!.venueConfirmed).toBe(RESTORABLE_PREVIEW.taxpayer.taxId);
+  },
+);
+
+it("a location send refusing the master key that opened the copy marks it on the page before", async () => {
+  const { app, form, api } = await mountLocationRestore();
+  api.restoreFromBucket.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
+  await confirmCheckPage(form);
+  await expect.poll(() => locationScreen(app) !== null && locationScreen(app) !== form).toBe(true);
+  const returned = locationScreen(app)!;
+  await returned.updateComplete;
+  expect(
+    returned.shadowRoot!.querySelector<WtMasterKeyInput>("[data-test=master-key]")!.error,
+  ).toBe(say("restore.check.master_key"));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(locationCheck(app)).toBeNull();
+  expect(api.previewBucketRestore).toHaveBeenCalledOnce();
+});
+
+it("an old-box answer given before Review outlives a send refused for another reason", async () => {
+  const { app, form, api } = await mountLocationRestore();
+  api.previewBucketRestore.mockRejectedValueOnce({
+    code: "restore.stream_source_live",
+    params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
+  });
+  form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+  const question = () => form.shadowRoot!.querySelector<HTMLElement>("[data-test=old-box-gone]");
+  await expect.poll(question).not.toBeNull();
+  question()!.click();
+  await form.updateComplete;
+  api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+  await confirmCheckPage(form);
+  const check = await returnedLocationCheck(app, form);
+  expect(inPage(check, "old-box-heading")).toBeNull();
+  inPage(check, "restore")!.click();
+  await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
+  expect(bucketSends(api).map(({ oldBoxGone }) => oldBoxGone)).toEqual([true, true]);
+  for (const [body] of api.restoreFromBucket.mock.calls)
+    expect(body).not.toHaveProperty("answered");
 });
