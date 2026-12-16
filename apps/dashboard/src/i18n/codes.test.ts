@@ -1666,3 +1666,11 @@ describe("refusedPermission", () => {
     expect(refusedPermission(null)).toBe(undefined);
   });
 });
+
+it.each(["device.join_mismatch", "join_request.not_found"])(
+  "ends every language's %s sentence with a full stop",
+  (code) => {
+    for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])
+      expect(codeMessage(code, locale), locale).toMatch(/\.$/);
+  },
+);

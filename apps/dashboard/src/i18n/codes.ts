@@ -1443,20 +1443,20 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese dispositivo xa non existe.",
   },
   "device.join_mismatch": {
-    en: "That number did not match, so the request was refused — the device has to ask again",
-    es: "Ese número no coincide, así que se rechazó la solicitud. El dispositivo debe solicitarlo de nuevo",
+    en: "That number did not match, so the request was refused — the device has to ask again.",
+    es: "Ese número no coincide, así que se rechazó la solicitud. El dispositivo debe solicitarlo de nuevo.",
     "ca-ES":
-      "El número no coincideix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
+      "El número no coincideix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar.",
     "ca-ES-valencia":
-      "El número no coincidix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
+      "El número no coincidix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar.",
     "gl-ES": "O número non coincidiu e rexeitouse a solicitude.",
   },
   "join_request.not_found": {
-    en: "That request is no longer waiting",
-    es: "Esa solicitud ya no está esperando",
-    "ca-ES": "Aquesta sol·licitud ja no està pendent",
-    "ca-ES-valencia": "Esta sol·licitud ja no està pendent",
-    "gl-ES": "Esa solicitude xa non está pendente",
+    en: "That request is no longer waiting.",
+    es: "Esa solicitud ya no está esperando.",
+    "ca-ES": "Aquesta sol·licitud ja no està pendent.",
+    "ca-ES-valencia": "Esta sol·licitud ja no està pendent.",
+    "gl-ES": "Esa solicitude xa non está pendente.",
   },
   "device.pairing_hold_lapsed": {
     en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again.",
