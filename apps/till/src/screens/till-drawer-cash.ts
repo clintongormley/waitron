@@ -24,7 +24,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import {
-  NARROW_LANDSCAPE_PHONE,
+  SMALL_LANDSCAPE_PHONE,
   amountEntry,
   centeredAmountColumnStyles,
   centeredAmountEntryStyles,
@@ -103,7 +103,7 @@ export class TillDrawerCash extends LitElement {
         }
       }
 
-      @media ${unsafeCSS(NARROW_LANDSCAPE_PHONE)} {
+      @media ${unsafeCSS(SMALL_LANDSCAPE_PHONE)} {
         .movement {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           flex: 2;
@@ -334,7 +334,7 @@ export class TillDrawerCash extends LitElement {
               void this.#save();
             }}
           >
-            <div class="cash" data-words-above>
+            <div class="cash" data-words-above="small">
               <div class="words">
                 <div class="movement" role="group" aria-label=${t("drawer_entry.direction")}>
                   <wt-choice-tile

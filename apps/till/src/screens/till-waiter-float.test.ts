@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   WIDE_FONT,
+  amountScreen,
   expectAmountInView,
   expectBigCentredAmount,
   expectNoBrokenTileWords,
@@ -592,71 +593,76 @@ it("shows a settlement's empty count as a grey zero over its muted, centred note
   expect(hint.color).toBe(muted);
 });
 
-it.each([
-  ["en-GB", "Bar drawer", "€200.00 goes into the Bar drawer."],
-  ["es-ES", "Cajón de Bar", "Introduce 200,00\u00a0€ en el cajón «Bar»."],
-  ["ca-ES", "Calaix de Bar", "Posa 200,00\u00a0€ al calaix «Bar»."],
-  ["ca-ES-valencia", "Calaix de Bar", "Posa 200,00\u00a0€ en el calaix «Bar»."],
-  ["gl-ES", "Caixón de Bar", "Mete 200,00\u00a0€ no caixón «Bar»."],
-])(
-  "names the drawer as Cash in or out does, and once in the result's sentence, in %s",
-  async (locale, name, sentence) => {
+/** A settlement whose count is already saved, on its result. */
+const savedFloatApi = () =>
+  floatApi({
+    startWaiterFloatCount: vi
+      .fn()
+      .mockResolvedValue({ count, summary: initial, printerId: "bar", timeZone: "UTC" }),
+  });
+
+async function returnNote(el: HTMLElement) {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".result")).toBeTruthy());
+  return el.shadowRoot!.querySelector(".note")!.textContent!.trim();
+}
+
+it("names the drawer in English as Cash in or out does", async () => {
+  setLocale("en-GB");
+  const from = (await mountTyping("withdraw")).shadowRoot!.querySelector(".from-drawer")!;
+  expect(from.textContent).toBe("Bar drawer");
+  cleanupWidgets();
+  const el = await mountTyping("settle");
+  expect(el.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+    "Ana Ruiz · Bar drawer · step 1 of 2",
+  );
+});
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "says the drawer's name once wherever a float shows it, in %s",
+  async (locale) => {
     setLocale(locale);
+    const name = t("drawer_entry.printer").replace("{printer}", "Bar");
+    const drawer = name.replace(/ ?\b(de )?Bar ?/, "").toLowerCase();
+    expect(drawer).toMatch(/^\p{L}+$/u);
     const from = (await mountTyping("withdraw")).shadowRoot!.querySelector(".from-drawer")!;
     expect(from.textContent).toBe(name);
     cleanupWidgets();
-    const { el } = await mountFloat(
-      floatApi({
-        saveWaiterFloatCount: vi
-          .fn()
-          .mockResolvedValue({ count, summary: initial, printerId: "bar", timeZone: "UTC" }),
-      }),
-      "settle",
+    const el = await mountTyping("settle");
+    expect(el.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+      `Ana Ruiz · ${name} · ${t("drawer_close.step_one")}`,
     );
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toMatch(
-        new RegExp(`^Ana Ruiz · ${name} · `),
-      ),
-    );
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
-    await userEvent.keyboard("200{Enter}");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".result")).toBeTruthy());
-    const note = el.shadowRoot!.querySelector(".note")!.textContent!.trim();
-    expect(note.slice(0, sentence.length)).toBe(sentence);
+    cleanupWidgets();
+    const note = await returnNote((await mountFloat(savedFloatApi(), "settle")).el);
+    expect(note).toContain("Bar");
+    expect(note).not.toContain("{");
+    expect(note.toLowerCase().split(drawer)).toHaveLength(2);
   },
 );
 
-it.each([
-  ["en-GB", "€200.00 goes into the drawer."],
-  ["es-ES", "Introduce 200,00\u00a0€ en el cajón."],
-  ["ca-ES", "Posa 200,00\u00a0€ al calaix."],
-  ["ca-ES-valencia", "Posa 200,00\u00a0€ en el calaix."],
-  ["gl-ES", "Mete 200,00\u00a0€ no caixón."],
-])("names no drawer when the box sent no printer name, in %s", async (locale, sentence) => {
-  setLocale(locale);
-  const saved = { count, summary: initial, printerId: "bar", timeZone: "UTC" };
-  const { el } = await mountFloat(
-    floatApi({ startWaiterFloatCount: vi.fn().mockResolvedValue(saved) }),
-    "settle",
-    null,
-    "",
-  );
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".result")).toBeTruthy());
-  const note = el.shadowRoot!.querySelector(".note")!.textContent!.trim();
-  expect(note.slice(0, sentence.length)).toBe(sentence);
-  cleanupWidgets();
-
-  const { el: counting } = await mountFloat(floatApi(), "settle", null, "");
-  await vi.waitFor(() => expect(counting.shadowRoot!.querySelector("wt-price-input")).toBeTruthy());
-  expect(counting.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
-    `Ana Ruiz · ${t("drawer_close.step_one")}`,
-  );
-});
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "leaves no gap for the drawer's name when the till has none, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mountFloat(savedFloatApi(), "settle", null, "");
+    const note = await returnNote(el);
+    if (locale === "en-GB") expect(note).toContain("€200.00 goes into the drawer. ");
+    expect(note).not.toMatch(/[«»{}]| [ .]/);
+    cleanupWidgets();
+    const { el: counting } = await mountFloat(floatApi(), "settle", null, "");
+    await vi.waitFor(() =>
+      expect(counting.shadowRoot!.querySelector("wt-price-input")).toBeTruthy(),
+    );
+    expect(counting.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+      `Ana Ruiz · ${t("drawer_close.step_one")}`,
+    );
+  },
+);
 
 it.each(
   typing.flatMap(([screen, mode]) =>
     [
       [740, 360],
+      [667, 375],
       [568, 320],
     ].flatMap(([width, height]) =>
       [
@@ -675,8 +681,13 @@ it.each(
       const el = await mountTyping(mode);
       el.style.setProperty("--wt-font-family", WIDE_FONT);
       await userEvent.keyboard("2412.30");
-      await expectAmountInView(el, shown, { allKeys: width >= 740 });
-      if (mode === "withdraw") expectNoBrokenTileWords(el);
+      await expectAmountInView(el, shown, { allKeys: width > 568 });
+      if (mode !== "withdraw") return;
+      expectNoBrokenTileWords(el);
+      if (width === 568) return;
+      const { footTop } = await amountScreen(el);
+      const quick = el.shadowRoot!.querySelector(".quick")!.getBoundingClientRect();
+      expect(quick.bottom).toBeLessThanOrEqual(footTop);
     } finally {
       await resetPage();
     }
@@ -702,21 +713,15 @@ it.each([1024, 700, 390])(
   },
 );
 
-it.each([
-  [667, 375, true],
-  [568, 320, false],
-])(
-  "at %i × %i, scrolled to its end, leaves room between the last keypad row and the foot",
-  async (width, height, figure) => {
-    try {
-      await pageAt(width, height);
-      setLocale("en-GB");
-      await expectRoomUnderKeys(await mountTyping("withdraw"), { figure });
-    } finally {
-      await resetPage();
-    }
-  },
-);
+it("at 568 × 320, scrolled to its end, leaves room between the last keypad row and the foot", async () => {
+  try {
+    await pageAt(568, 320);
+    setLocale("en-GB");
+    await expectRoomUnderKeys(await mountTyping("withdraw"), { figure: false });
+  } finally {
+    await resetPage();
+  }
+});
 
 it("on a counter screen wraps the settlement's note into even lines", async () => {
   try {

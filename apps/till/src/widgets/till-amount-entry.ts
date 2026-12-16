@@ -214,13 +214,18 @@ export function sidewaysAmountEntryStyles(layout: string, entry: string) {
 /** A phone on its side where a layout's `data-words-above` applies. */
 export const NARROW_LANDSCAPE_PHONE = `${LANDSCAPE_PHONE} and (max-width: 739.98px)`;
 
+const SMALL_LANDSCAPE_WIDTH = 660;
+/** A phone on its side where a layout's `data-words-above="small"` applies. */
+export const SMALL_LANDSCAPE_PHONE = `${LANDSCAPE_PHONE} and (max-width: ${SMALL_LANDSCAPE_WIDTH - 0.02}px)`;
+
 /** For a screen that is a centred {@link amountEntry} and a few words. `layout` is the only child of
  * the screen's scrolling column and holds one element of words, then `entry`, which holds one element
  * of lines (the label, the field and what goes under it) and then the keypad. Upright, `entry` is a
  * centred column as wide as the keypad, under the words, with the keypad at its foot. On a phone held
  * sideways the words, the lines and the keypad stand side by side; a `layout` with
  * `data-words-above`, for words that need more than a narrow column, puts them above the other two on
- * a {@link NARROW_LANDSCAPE_PHONE}. Add it after the screen's own rules for that column. */
+ * a {@link NARROW_LANDSCAPE_PHONE}, or with the value `small` only on a {@link SMALL_LANDSCAPE_PHONE}.
+ * Add it after the screen's own rules for that column. */
 export function centeredAmountColumnStyles(layout: string, entry: string) {
   const outer = unsafeCSS(layout);
   const inner = unsafeCSS(entry);
@@ -278,8 +283,24 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
       }
     }
 
+    @media ${unsafeCSS(`${LANDSCAPE_PHONE} and (min-width: ${SMALL_LANDSCAPE_WIDTH}px)`)} {
+      ${outer}[data-words-above="small"] {
+        --wt-amount-entry-field-column: clamp(
+          calc(5 * var(--wt-tap-min)),
+          calc(100vw - 9.1 * var(--wt-tap-min)),
+          calc(7 * var(--wt-tap-min))
+        );
+      }
+    }
+
     @media ${unsafeCSS(NARROW_LANDSCAPE_PHONE)} {
-      ${outer}[data-words-above] {
+      ${outer}[data-words-above]:not([data-words-above="small"]) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media ${unsafeCSS(SMALL_LANDSCAPE_PHONE)} {
+      ${outer}[data-words-above="small"] {
         grid-template-columns: minmax(0, 1fr);
       }
     }

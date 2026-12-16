@@ -24,6 +24,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { clockTime, countText, currentLocale, named, t } from "../i18n/t.js";
 import {
   NARROW_LANDSCAPE_PHONE,
+  SMALL_LANDSCAPE_PHONE,
   amountEntry,
   centeredAmountColumnStyles,
   centeredAmountEntryStyles,
@@ -110,6 +111,11 @@ export class TillWaiterFloat extends LitElement {
       }
       ${centeredAmountColumnStyles(".typing", ".amount-entry")}
       @media ${unsafeCSS(NARROW_LANDSCAPE_PHONE)} {
+        .quick wt-choice-tile::part(button) {
+          padding-inline: var(--wt-space-1);
+        }
+      }
+      @media ${unsafeCSS(SMALL_LANDSCAPE_PHONE)} {
         .words {
           display: flex;
           align-items: center;
@@ -120,9 +126,6 @@ export class TillWaiterFloat extends LitElement {
         }
         .words wt-card {
           flex: 1;
-        }
-        .quick wt-choice-tile::part(button) {
-          padding-inline: var(--wt-space-1);
         }
         .typing .note {
           padding-inline: var(--wt-space-1);
@@ -330,7 +333,7 @@ export class TillWaiterFloat extends LitElement {
       keydown: (event) => submitOnEnter(event, this.renderRoot.querySelector("[data-float-save]")),
       enter: () => void this.#save(),
     });
-    return html`<div class="typing" ?data-words-above=${withdrawal}>
+    return html`<div class="typing" data-words-above=${withdrawal ? "small" : nothing}>
       ${
         withdrawal
           ? html`<div class="words">

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   WIDE_FONT,
+  amountScreen,
   expectAmountInView,
   expectBigCentredAmount,
   expectNoBrokenTileWords,
@@ -454,6 +455,7 @@ it.each([
 it.each(
   [
     [740, 360],
+    [667, 375],
     [568, 320],
   ].flatMap(([width, height]) =>
     [
@@ -475,30 +477,30 @@ it.each(
       el.style.setProperty("--wt-font-family", WIDE_FONT);
       await choose(el, 1);
       await userEvent.keyboard("2412.30");
-      await expectAmountInView(el, shown, { allKeys: width >= 740 });
+      await expectAmountInView(el, shown, { allKeys: width > 568 });
       expectNoBrokenTileWords(el);
+      if (width === 568) return;
+      const { footTop } = await amountScreen(el);
+      for (const part of ["wt-choice-tile:last-child", "[name=reason]"]) {
+        const box = el.shadowRoot!.querySelector(part)!.getBoundingClientRect();
+        expect(box.bottom, part).toBeLessThanOrEqual(footTop);
+      }
     } finally {
       await resetPage();
     }
   },
 );
 
-it.each([
-  [667, 375, true],
-  [568, 320, false],
-])(
-  "at %i × %i, scrolled to its end, leaves room between the last keypad row and the foot",
-  async (width, height, figure) => {
-    try {
-      await pageAt(width, height);
-      setLocale("en-GB");
-      const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
-        "till-drawer-cash",
-        { api: { saveDrawerEntry: vi.fn() }, printerId: "bar", opensDrawer: true },
-      );
-      await expectRoomUnderKeys(el, { figure });
-    } finally {
-      await resetPage();
-    }
-  },
-);
+it("at 568 × 320, scrolled to its end, leaves room between the last keypad row and the foot", async () => {
+  try {
+    await pageAt(568, 320);
+    setLocale("en-GB");
+    const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+      "till-drawer-cash",
+      { api: { saveDrawerEntry: vi.fn() }, printerId: "bar", opensDrawer: true },
+    );
+    await expectRoomUnderKeys(el, { figure: false });
+  } finally {
+    await resetPage();
+  }
+});
