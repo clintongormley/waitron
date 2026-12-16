@@ -2369,8 +2369,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Find a bill receipt and Give back plan](../superpowers/plans/2026-12-15-f-split-found-opening.md),
 [bill payment results plan](../superpowers/plans/2026-12-15-f-split-till-62.md),
 [bill refunds plan](../superpowers/plans/2026-12-16-f-split-till-63.md),
-[whole table payments plan](../superpowers/plans/2026-12-16-f-split-till-64.md), and
-[box connection plan](../superpowers/plans/2026-12-16-f-split-till-65.md).
+[whole table payments plan](../superpowers/plans/2026-12-16-f-split-till-64.md),
+[box connection plan](../superpowers/plans/2026-12-16-f-split-till-65.md), and
+[Pay checks plan](../superpowers/plans/2026-12-16-f-split-till-66.md).
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
 The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines. The

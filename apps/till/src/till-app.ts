@@ -1,3 +1,4 @@
+import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { BillPaymentResults } from "./state/bill-payment-results.js";
 import { FoundBillOpening, type GivingBack } from "./screens/found-bill-opening.js";
 import { TillTableReads } from "./state/till-table-reads.js";
@@ -220,7 +221,6 @@ import {
   READER_REFUSED_BEFORE_LOOKUP,
   NOT_CHARGED_OUTCOMES,
   stoppedOnReader,
-  TYPED_FIELDS,
   type ReadBills,
   basketPayload,
 } from "./till-app-helpers.js";
@@ -276,8 +276,7 @@ import { TableTip } from "./state/agreed-tip.js";
 import { TillCounterPlacement } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
-import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
-import { changedRefusal } from "./state/presented-tender.js";
+import type { PresentedPayDetail } from "./widgets/presented-pay-dialog.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import * as tillStorage from "./state/local-storage.js";
@@ -332,29 +331,17 @@ import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
 import { owedChangedRefusal, owedChangedWords } from "./state/counter-owed.js";
 import {
   billPaymentsBannerOutstanding,
-  counterItemsEditFor,
   itemsBarredReason,
-  itemsRefusal,
-  previewEdit,
-  previewPayment,
   takePayment,
   withItems,
   withoutItemsInvoice,
 } from "./state/pay-for-items.js";
 import {
-  afterChangedBill,
   counterZeroPay,
   counterZeroTender,
-  readCashQuote,
-  readTablePayQuote,
-  unreadQuote,
-  replaceAllocation,
-  sameAllocation,
-  tablePayContext,
   quietPayOf,
   type BillPaying,
   type PayingOrder,
-  type TablePayQuote,
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
 import { guestBills, pastGuestBill } from "./state/guest-bill.js";
@@ -456,7 +443,6 @@ import type {
   DeadEndAnswer,
 } from "./api/drafts-api.js";
 import type {
-  AllocationPreview,
   BillBalance,
   BillParty,
   BillPaymentView,
@@ -2910,7 +2896,7 @@ export class TillApp extends LitElement {
     const paying = this.billPaying;
     if (
       paying?.refusal != null &&
-      paying.refusal === this.#unsentSaid &&
+      paying.refusal === this.#paymentChecks.unsentSaid &&
       !this.#unsentOnScreen(paying.billId)
     )
       this.billPaying = { ...paying, refusal: null };
@@ -4873,7 +4859,9 @@ export class TillApp extends LitElement {
     offerSlip: (billId, paymentId) =>
       (this.foundSlip = paymentId === undefined ? null : { billId, paymentId }),
     readerNotHeld: (billId) =>
-      this.updateComplete.then(() => this.#onReaderNotHeld("till-presented-pay-dialog", billId)),
+      this.updateComplete.then(() =>
+        this.#paymentChecks.onReaderNotHeld("till-presented-pay-dialog", billId),
+      ),
     reopen: (billId) => {
       this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
       return this.#onFindBillOpen(billId);
@@ -5368,7 +5356,7 @@ export class TillApp extends LitElement {
         .amount=${open.amount}
         .asked=${open.asked}
         .preview=${open.preview}
-        .quoteContext=${quiet ? this.#billPayQuoteContext(open) : ""}
+        .quoteContext=${quiet ? this.#paymentChecks.billPayQuoteContext(open) : ""}
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
@@ -5459,16 +5447,16 @@ export class TillApp extends LitElement {
           void this.#equipmentFlow.onPayEquipmentPick(event.detail)}
         @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
         @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
-        @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#onBillPayPreview(event.detail)}
-        @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#onBillPayQuote(event.detail)}
-        @bill-pay-quote-stale=${() => (this.#quoteRead = undefined)}
+        @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#paymentChecks.onBillPayPreview(event.detail)}
+        @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#paymentChecks.onBillPayQuote(event.detail)}
+        @bill-pay-quote-stale=${() => (this.#paymentChecks.quoteRead = undefined)}
         .readerStop=${stop?.status ?? null}
         .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
         .readerStopRefusal=${stop?.refusal ?? null}
         @bill-pay-stop=${() => void this.#onBillPayStop()}
         @bill-pay-confirm=${(event: Event) => void this.#onBillPayConfirm(event)}
-        @bill-pay-reader-missing=${() => this.#onBillPayReaderMissing(open)}
-        @bill-pay-edit=${() => this.#onBillPayEdit()}
+        @bill-pay-reader-missing=${() => this.#paymentChecks.onBillPayReaderMissing(open)}
+        @bill-pay-edit=${() => this.#paymentChecks.onBillPayEdit()}
         @bill-pay-deferred=${() => this.#deferredClose.openFromBillPay()}
         @bill-pay-close=${() => {
           if (this.billPaying !== null) this.#navigation.dismissPay(this.billPaying.surface);
@@ -6771,6 +6759,33 @@ export class TillApp extends LitElement {
   }
 
   readonly #billActionHost = this.#createBillActionHost(this);
+
+  readonly #paymentChecks = this.#createPaymentChecks(this);
+  #createPaymentChecks(app: TillApp) {
+    return new BillPaymentChecks(this.#billActionHost, this.#foundBillPayHost, {
+      get handheldMode() {
+        return app.handheldMode;
+      },
+      get draftSync() {
+        return app.#draftSync;
+      },
+      store: app.#store,
+      unansweredPayments: app.#unansweredPayments,
+      unknownCardOutcome: app.#unknownCardOutcome,
+      equipmentFlow: app.#equipmentFlow,
+      payResults: app.#payResults,
+      counterExpectedEdit: app.#counterExpectedEdit.bind(app),
+      billRevisions: app.#billRevisions.bind(app),
+      unsentOnScreen: app.#unsentOnScreen.bind(app),
+      saidInDialog: app.#saidInDialog.bind(app),
+      hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),
+      closeBillPaying: app.#closeBillPaying.bind(app),
+      rereadPayingOrder: app.#rereadPayingOrder.bind(app),
+      dropChangedChoice: app.#dropChangedChoice.bind(app),
+      paymentBillLabel: app.#paymentBillLabel.bind(app),
+      refreshOpenPayLines: app.#refreshOpenPayLines.bind(app),
+    });
+  }
 
   readonly #wholePay = this.#createWholePay(this);
 
@@ -8337,188 +8352,11 @@ export class TillApp extends LitElement {
     return billHasUnsent(draft, this.#tableDraftFlow.otherDrafts(draft));
   }
 
-  /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment
-   * starts from the dialog then, as none does from the screen's quiet Pay, however long the
-   * dialog has been open. Answering a payment already sent is not new. */
-  #refusedUnsent(open: BillPaying): boolean {
-    if (open.surface !== "table" || !this.#unsentOnScreen(open.billId)) return false;
-    const refusal = refusalOf({ code: "bill.unsent_dishes", billId: open.billId }, false);
-    refusal.billLabel = this.#paymentBillLabel(open.billId);
-    this.#unsentSaid = refusal;
-    this.billPaying = { ...open, refusal, busy: false };
-    return true;
-  }
-
-  #unsentSaid?: PayRefusal;
-
   #saidInDialog(): PayRefusal | null {
     const error = this.errorKey ?? this.#printBill.errorShown();
     if (error === undefined) return null;
     const said = errorText(error, this.tableMenus, this.tables);
     return typeof said === "string" ? { code: "draft_unsaved", text: said } : null;
-  }
-
-  #billPayEdit(open: BillPaying) {
-    return open.found !== undefined
-      ? open.found.expectedEdit
-      : open.surface === "counter"
-        ? this.#counterExpectedEdit(open.billId)
-        : this.#draftSync?.expectedEditFor(open.billId);
-  }
-
-  #billPayQuoteContext(open: BillPaying): string {
-    const edit = this.#billPayEdit(open);
-    if (open.surface === "table")
-      return tablePayContext(open, edit, this.#billRevisions(), this.#unsentOnScreen(open.billId), {
-        invoiceType: this.partyBills.find((bill) => bill.workingOrderId === open.billId)
-          ?.invoiceType,
-      });
-    if (!quietPayOf(open) || open.visit !== this.#operatorSession) return "";
-    if (open.found !== undefined) return tablePayContext(open, edit, {}, false);
-    if (this.#hasLeftCounterOrder(open.billId, open.visit)) return "";
-    return tablePayContext(open, edit, {}, false, {
-      counterVisit: [open.visit, this.#store.loadGeneration, this.#store.revision],
-    });
-  }
-
-  #quoteRead?: TablePayQuoteRequest;
-  async #onBillPayQuote(request: TablePayQuoteRequest): Promise<void> {
-    const open = this.billPaying;
-    if (
-      open === null ||
-      open.busy ||
-      request.context === "" ||
-      request.context !== this.#billPayQuoteContext(open) ||
-      (open.refusal?.code === "draft_unsaved"
-        ? open.surface === "table" && this.#unsentOnScreen(open.billId)
-        : this.#refusedUnsent(open))
-    )
-      return;
-    const api = this.api;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    this.#quoteRead = request;
-    const cash = request.asked.pay.method === "cash";
-    if (cash && open.surface === "table" && !(await this.#tableDraftFlow.flush())) {
-      const now = this.#billPayingNow(open.id);
-      if (now !== null && this.#quoteRead === request)
-        this.billPaying = { ...now, quote: unreadQuote(request), refusal: this.#saidInDialog() };
-      return;
-    }
-    const current = (now: BillPaying | null): now is BillPaying =>
-      now !== null &&
-      !now.busy &&
-      this.api === api &&
-      this.#operatorSession === session &&
-      this.#orderVisit === visit &&
-      this.#quoteRead === request &&
-      this.#billPayQuoteContext(now) === request.context;
-    const args = [
-      api,
-      open.billId,
-      request,
-      this.#billPayEdit(open),
-      this.#billRevisions(),
-      open.surface,
-      () => current(this.#billPayingNow(open.id)),
-    ] as const;
-    const { quote, error } = cash
-      ? await readCashQuote(...args)
-      : { quote: await readTablePayQuote(...args), error: undefined };
-    const now = this.#billPayingNow(open.id);
-    if (!current(now)) return;
-    if (error === undefined) {
-      if (!(await this.#checkDiscounts(now, quote.refusal))) this.billPaying = { ...now, quote };
-      return;
-    }
-    this.billPaying = { ...now, quote };
-    await this.#onBillPayRefused(now.id, error, request.asked, "preview");
-  }
-
-  /** A refusal because discounts on the bill no longer apply closes Pay for their question. */
-  #checkDiscounts(open: BillPaying, refusal: unknown): Promise<true> | false {
-    return this.#billDiscounts.ask(refusal, {
-      counter: open.surface === "counter",
-      close: () => this.#closeBillPaying(),
-      reread: () => this.#rereadPayingOrder(open),
-    });
-  }
-
-  async #onBillPayPreview(asked: PayRequest, quote?: TablePayQuote): Promise<void> {
-    const open = this.billPaying;
-    if (open === null || open.busy) return;
-    const pending = this.#unansweredPayments.get(open.billId);
-    if (pending?.unconfirmed === true) {
-      this.billPaying = {
-        ...open,
-        ...pending.shown,
-        refusal: pending.pendingRefusal ?? { code: "network" },
-      };
-      return;
-    }
-    if (this.#refusedUnsent(open)) return;
-    this.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
-    try {
-      // A dialog reopened on a held payment was opened without saving the New order.
-      if (open.surface === "table" && !(await this.#tableDraftFlow.flush())) {
-        const now = this.#billPayingNow(open.id);
-        if (now !== null) this.billPaying = { ...now, busy: false, refusal: this.#saidInDialog() };
-        return;
-      }
-      const { expectedEdit, readCounterEdit } = previewEdit(
-        this.#billPayEdit(open),
-        open,
-        asked.choice,
-      );
-      const counterContext =
-        open.surface === "counter" && quietPayOf(open)
-          ? this.#billPayQuoteContext(open)
-          : undefined;
-      const api = this.api;
-      const session = this.#operatorSession;
-      const visit = this.#orderVisit;
-      const sync = this.#draftSync;
-      const current = () =>
-        this.api === api &&
-        this.#operatorSession === session &&
-        this.#billPayingNow(open.id) !== null &&
-        (open.surface === "counter"
-          ? counterContext === undefined ||
-            (counterContext !== "" && counterContext === this.#billPayQuoteContext(open))
-          : this.#orderVisit === visit &&
-            this.#draftSync === sync &&
-            this.#billChoiceCurrent(expectedEdit!));
-      if (!(await this.#askStoredDeadEnds(open.billId, { api, expectedEdit, current }))) {
-        const now = this.#billPayingNow(open.id);
-        if (now !== null) this.billPaying = { ...now, busy: false };
-        return;
-      }
-      const paidEdit = readCounterEdit ? await counterItemsEditFor(api, open.billId) : expectedEdit;
-      if ((readCounterEdit || counterContext !== undefined) && !current()) {
-        const now = this.#billPayingNow(open.id);
-        if (now !== null) this.billPaying = { ...now, busy: false };
-        return;
-      }
-      const preview = await previewPayment(api, open.billId, asked, paidEdit);
-      const now = this.#billPayingNow(open.id);
-      if (now === null) return;
-      const busy = quote !== undefined;
-      if (
-        ((quote !== undefined || counterContext !== undefined) && !current()) ||
-        (quote !== undefined && quote.request.context !== this.#billPayQuoteContext(now))
-      )
-        this.billPaying = { ...now, busy: false };
-      else if (quote !== undefined && !sameAllocation(quote, preview))
-        this.billPaying = {
-          ...now,
-          quote: replaceAllocation(quote, preview),
-          refusal: changedRefusal(asked.card?.entry === "manual"),
-          busy: false,
-        };
-      else this.billPaying = { ...now, asked, preview, expectedEdit: paidEdit, busy };
-    } catch (error) {
-      await this.#onBillPayRefused(open.id, error, asked, "preview");
-    }
   }
 
   #onBillPayStop(): void {
@@ -8535,8 +8373,12 @@ export class TillApp extends LitElement {
     const { readerId, quote, manualCard, simulationOutcome, ...detail }: BillPayConfirmDetail =
       (event as CustomEvent<BillPayConfirmDetail | null>).detail ?? {};
     if (quote !== undefined) {
-      if (open.quote !== quote || quote.request.context !== this.#billPayQuoteContext(open)) return;
-      await this.#onBillPayPreview(quote.request.asked, quote);
+      if (
+        open.quote !== quote ||
+        quote.request.context !== this.#paymentChecks.billPayQuoteContext(open)
+      )
+        return;
+      await this.#paymentChecks.onBillPayPreview(quote.request.asked, quote);
       const checked = this.#billPayingNow(open.id);
       if (checked?.asked !== quote.request.asked || checked.preview === null) return;
       open = checked;
@@ -8591,7 +8433,7 @@ export class TillApp extends LitElement {
               expectedEdit: open.expectedEdit,
             }),
           };
-    if (previous?.unconfirmed !== true && this.#refusedUnsent(open)) return;
+    if (previous?.unconfirmed !== true && this.#paymentChecks.refusedUnsent(open)) return;
     this.#paymentsStarted++;
     this.#payItems.close();
     this.#payOwn.close();
@@ -8685,7 +8527,7 @@ export class TillApp extends LitElement {
           READER_REFUSED_BEFORE_LOOKUP.has((error as { code?: unknown } | null)?.code);
         if (card && (noAnswer || previous?.unconfirmed === true)) markUnknown(refusedCause(error));
         settle(error);
-        await this.#onBillPayRefused(
+        await this.#paymentChecks.onBillPayRefused(
           open.id,
           notChecked ? { code: "not_checked" } : error,
           original,
@@ -8740,126 +8582,6 @@ export class TillApp extends LitElement {
     if (open.surface === "counter")
       await this.#refreshAfterWrite("held", "refresh.held_after_sale");
     this.#rereadWaitingFor(open);
-  }
-
-  async #onBillPayRefused(
-    id: number,
-    error: unknown,
-    asked: PayRequest,
-    stage: "preview" | "take",
-  ): Promise<void> {
-    const now = this.#billPayingNow(id);
-    if (now === null) return;
-    this.#dropChangedChoice(now.billId, error);
-    const retained = stage === "take" ? this.#unansweredPayments.get(now.billId) : undefined;
-    const unconfirmed = retained?.unconfirmed === true;
-    if (!unconfirmed && (await this.#checkDiscounts(now, error))) return;
-    const surface = now.found === undefined ? now.surface : "found";
-    if (!unconfirmed && this.#copiedBills.refused(error, now.billId, surface))
-      return this.#closeBillPaying();
-    const refusal =
-      (unconfirmed ? retained.pendingRefusal : undefined) ?? refusalOf(error, stage === "take");
-    if (
-      unconfirmed &&
-      refusal.code !== "storage.disk_full" &&
-      refusal.code !== "sale.charged_not_recorded"
-    )
-      refusal.code = "network";
-    if (asked.pay.method === "card" && asked.card?.entry === "manual") refusal.manualCard = true;
-    if (refusal.unsent !== undefined)
-      refusal.billLabel = this.#paymentBillLabel(refusal.unsent.billId);
-    const { preview } = error as { preview?: unknown };
-    // A send that may have been recorded arrives here as `not_checked`, so this is a first send.
-    // The refusal shows in the device sheet, which a till's Pay draws only on its quiet view.
-    const readerLost =
-      stage === "take" &&
-      (this.handheldMode || quietPayOf(now)) &&
-      refusal.code === "reader.not_held";
-    if (unconfirmed || refusal.code === "network") {
-      this.billPaying = { ...now, refusal, busy: false };
-    } else if (refusal.code === "bill.allocation_changed" && preview !== undefined) {
-      this.billPaying = afterChangedBill(
-        now,
-        asked,
-        preview as AllocationPreview,
-        refusal.manualCard === true,
-      );
-    } else {
-      this.billPaying = {
-        ...now,
-        asked: null,
-        preview: null,
-        refusal: readerLost ? null : itemsRefusal(refusal, asked.choice),
-        busy: false,
-      };
-    }
-    if (refusal.field === "otherCardMachineId" && !unconfirmed)
-      this.#noteSetupRevision(undefined, true);
-    const equipmentRead = readerLost
-      ? this.#onReaderNotHeld("till-bill-pay-dialog", now.billId)
-      : undefined;
-    if (
-      stage === "preview" &&
-      refusal.code === "management.request_invalid" &&
-      TYPED_FIELDS.has(refusal.field ?? "")
-    )
-      return;
-    const balance = await this.#payResults.rereadBillPaying(id, now.billId);
-    await this.#rereadPayingOrder(now, balance);
-    await equipmentRead;
-  }
-
-  /** A card refused `reader.not_held` on its first send, or not sent for want of a ready reader:
-   * that attempt charged no card, so the reader field can say so, unless an earlier card on the
-   * bill has an unknown outcome. The row opens at once, and the equipment is read again, bounded,
-   * for the reader the device now has (design default 19). */
-  async #onReaderNotHeld(
-    sheet: "till-bill-pay-dialog" | "till-presented-pay-dialog",
-    billId: string,
-    unsent = false,
-  ): Promise<void> {
-    const unknown = this.#unknownCardOutcome.has(billId);
-    this.#equipmentFlow.setPayEquipmentError(
-      "card_terminal",
-      t(
-        unsent
-          ? unknown
-            ? "bill_pay.reader_not_shown_unknown"
-            : "bill_pay.reader_not_shown"
-          : unknown
-            ? "bill_pay.reader_not_held_unknown"
-            : "bill_pay.reader_not_held",
-      ),
-    );
-    // Opened now, not on the re-read's answer, which may never come.
-    this.shadowRoot!.querySelector<TillBillPayDialog | TillPresentedPayDialog>(
-      sheet,
-    )?.openEquipmentRow();
-    await this.#equipmentFlow.readEquipmentBounded();
-  }
-
-  /** Pay with the sheet sent nothing, for want of a ready reader: it goes back to the view that
-   * draws the sheet, as a send refused `reader.not_held` does. */
-  #onBillPayReaderMissing(open: BillPaying): void {
-    const now = this.#billPayingNow(open.id);
-    if (now === null || now.busy) return;
-    this.billPaying = { ...now, asked: null, preview: null, refusal: null, taken: null };
-    void this.#onReaderNotHeld("till-bill-pay-dialog", now.billId, true);
-  }
-
-  #onBillPayEdit(): void {
-    const open = this.billPaying!;
-    const pending = this.#unansweredPayments.get(open.billId);
-    if (pending?.unconfirmed === true) {
-      this.billPaying = {
-        ...open,
-        ...pending.shown,
-        refusal: pending.pendingRefusal ?? { code: "network" },
-      };
-      return;
-    }
-    this.billPaying = { ...this.billPaying!, asked: null, preview: null, refusal: null };
-    if (open.billId === this.activeTabId) this.#refreshOpenPayLines(open.billId);
   }
 
   #canLoadFoundCounterBill(): boolean {
