@@ -28,8 +28,7 @@ export class RetryFocus implements ReactiveController {
   hostUpdate(): void {
     const focused = deepActiveElement();
     const button = this.#button();
-    this.#owed =
-      (button !== undefined && composedContains(button, focused)) || (this.#owed && focusLost());
+    this.#owed = (button !== undefined && composedContains(button, focused)) || this.#owed;
   }
 
   hostUpdated(): void {
