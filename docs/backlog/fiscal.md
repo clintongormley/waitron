@@ -1792,8 +1792,9 @@ check against a second clock, and dropped the installation code from the sheet; 
 - **A845 (#1895), owner decision 2026-10-17: cancelling an invoiced bill checks the permission first**, as
   the drawer, refund and unpaid-departure routes do: "not permitted" (with the PIN checked and
   counted) comes before any payment refusal.
-  Close without paying checks this on a card at the reader and on a payment on account
-  (`apps/server/src/cancel-invoiced-order.test.ts` and `close-without-paying-cancel.test.ts`).
+  Close without paying checks this when a card is at the reader, a payment on account is held
+  or a card refund is in progress (`apps/server/src/cancel-invoiced-order.test.ts`,
+  `close-without-paying-cancel.test.ts` and `close-without-paying-waiting.test.ts`).
 
 - **A741, owner decision 2026-10-15: one large-bill limit of €3,000** (#1774). A sale of exactly
   €3,000.00 is accepted and one of €3,000.01 refused (`simplifiedInvoiceLimit`,
