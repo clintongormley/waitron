@@ -290,6 +290,7 @@ export function secondCardPay(
   equipment: TemplateResult,
   payments: TemplateResult | typeof nothing,
   question: TemplateResult,
+  message: TemplateResult,
   back: () => void,
   cash: QuietTenderAction,
 ): TemplateResult {
@@ -303,7 +304,7 @@ export function secondCardPay(
     amount: charged ? formatMoney(charged, currentLocale()) : undefined,
     body: html`${payments}`,
     actions: html`${question}
-    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash, message: footLine(cash.unavailable ?? "") }) : nothing}`,
+    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash, message }) : nothing}`,
   });
 }
 

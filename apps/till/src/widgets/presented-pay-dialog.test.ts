@@ -459,6 +459,19 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
   });
 
+  it("takes no cash once a reader card on the bill got no answer while Cash was open", async () => {
+    const el = await mount();
+    await pick(el, "cash");
+    await type(el, "tendered", "70");
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    el.readerUnanswered = true;
+    await el.updateComplete;
+
+    await pressCashFoot(el);
+
+    expect(paid).toEqual([]);
+  });
+
   it("takes exactly the bill in cash", async () => {
     const el = await mount({ capabilities: ["hand-keyed-card-payment"] });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");

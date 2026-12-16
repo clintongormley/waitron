@@ -683,8 +683,8 @@ the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for th
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
 When a card is still in progress, use [`secondCardPay()`](../../apps/till/src/widgets/quiet-pay.ts)
-for Table Pay's second-card question. Pass the header and tender settings, quoted charge, device sheet, payment list and
-`secondCardQuestion()` with its Back and Take another actions. The caller handles navigation
+for Table Pay's second-card question. Pass the header and tender settings, quoted charge, device sheet, payment list, the red line
+for the foot and `secondCardQuestion()` with its Back and Take another actions. The caller handles navigation
 and Cash where offered. Only **Take another** submits the card.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`

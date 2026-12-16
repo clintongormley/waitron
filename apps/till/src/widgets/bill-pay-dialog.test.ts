@@ -1921,6 +1921,93 @@ describe("till-bill-pay-dialog: while a reader card on the bill has no answer", 
     return el;
   };
 
+  it("a refusal that arrives on the question before a second card stays in its foot, and a tap on greyed Cash adds what failed and sends nothing", async () => {
+    const el = await askedWith({ quiet: true }, "[data-quiet-pay-card]");
+    const sent = [capture(el, "bill-pay-preview"), capture(el, "bill-pay-confirm")];
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    const refused = actions(el).error;
+    expect(refused).toBe(t("bill_pay.card_declined"));
+
+    await click(el, "[data-quiet-pay-cash]");
+
+    expect(actions(el).error).toBe(`${refused} ${said()}`);
+    expect(sent).toEqual([[], []]);
+  });
+
+  it.each([
+    ["", null],
+    [", after a decline", { code: "declined" }],
+  ])(
+    "in the form, Take another after the reader is gone sends nothing, goes back to the greyed ways and says what failed%s",
+    async (_, refusal) => {
+      const el = await askedWith({}, "[data-pay-continue]");
+      const sent = [capture(el, "bill-pay-preview"), capture(el, "bill-pay-confirm")];
+      el.cardReader = "none";
+      el.refusal = refusal;
+      await el.updateComplete;
+
+      await click(el, "[data-pay-card-ask-take]");
+
+      expect(root(el).querySelector("[data-pay-card-ask]")).toBeNull();
+      expect(methods(el).map(([, shown]) => shown)).not.toContain("on");
+      expect(actions(el).error).toBe(
+        [refusal && t("bill_pay.card_declined"), said()].filter(Boolean).join(" "),
+      );
+      expect(sent).toEqual([[], []]);
+    },
+  );
+
+  it.each(["cash", "manual"])(
+    "in the form, confirming %s after a reader card on the bill got no answer takes nothing and asks to go back",
+    async (method) => {
+      const el = await mount({ ...limited, readerUnanswered: false });
+      await pick(el, "method", method);
+      if (method === "cash") await type(el, "tendered", "120");
+      await previewed(el, {
+        ...cashPreview("120.00", "0.00"),
+        ...(method === "cash" ? {} : { change: null, charged: "120.00" }),
+      });
+      const confirmed = capture(el, "bill-pay-confirm");
+      const edited = capture(el, "bill-pay-edit");
+      el.readerUnanswered = true;
+      await el.updateComplete;
+
+      await click(el, "[data-pay-confirm]");
+
+      expect(confirmed).toEqual([]);
+      expect(edited).toHaveLength(1);
+    },
+  );
+
+  it("in the form, Check again still resends a hand-keyed card after a reader card on the bill got no answer", async () => {
+    const el = await mount({ ...limited, readerUnanswered: false });
+    await pick(el, "method", "manual");
+    await previewed(el, { ...cashPreview("120.00", "0.00"), change: null, charged: "120.00" });
+    el.confirmationLocked = true;
+    el.readerUnanswered = true;
+    await el.updateComplete;
+    const confirmed = capture(el, "bill-pay-confirm");
+
+    await click(el, "[data-pay-confirm]");
+
+    expect(confirmed).toHaveLength(1);
+  });
+
+  it("in the form on a till with no reader, Continue pressed as the reader card goes unanswered, before the form greys, sends nothing", async () => {
+    const el = await mount({ ...limited, readerUnanswered: false, cardReader: "none" });
+    await type(el, "tendered", "120");
+    const sent = [capture(el, "bill-pay-preview"), capture(el, "bill-pay-confirm")];
+    const proceed = button(el, "[data-pay-continue]");
+    expect(proceed.disabled).toBe(false);
+
+    el.readerUnanswered = true;
+    proceed.click();
+    await el.updateComplete;
+
+    expect(sent).toEqual([[], []]);
+  });
+
   const answersOf = (el: TillBillPayDialog) =>
     ["[data-pay-card-ask-back]", "[data-pay-card-ask-take]"].map((answer) =>
       root(el).querySelector<HTMLElement>(answer)!,

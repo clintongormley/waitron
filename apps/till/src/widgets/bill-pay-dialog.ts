@@ -280,7 +280,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private picks = new Map<number, number>();
   @state() private typedAmountValue = "";
   @state() private people = "";
-  /** The way staff chose or the form starts on; `method` is what it takes. */
   @state() private chosenMethod: Method = "cash";
   @state() private tendered = "";
   @state() private cashTyped = false;
@@ -987,6 +986,8 @@ export class TillBillPayDialog extends LitElement {
   #send(): void {
     const secondReader = this.askingSecondCard && this.#splitsOnScreen && this.method === "card";
     this.#retireSecondCard();
+    if (!this.confirmationLocked && ways.barred(this, this.method))
+      return void (this.tappedOver = this.#shownRefusal);
     if (secondReader && this.#lacksShownReader(true)) return;
     this.#cashPressed = this.#opening && this.#cashTakes();
     if (this.#opening && (!this.quietEntry || this.#cashPressed || this.#beforeManual)) {
@@ -1276,6 +1277,7 @@ export class TillBillPayDialog extends LitElement {
         devices(),
         this.#payments(),
         this.#secondCard(),
+        this.#footLine(this.#bottom(this.#messages.bottom() || this.#late)),
         () => this.#requestClose(),
         { run: () => this.#quietMethod("cash"), ...unavailableWhile(this.readerUnanswered) },
       );
@@ -2390,6 +2392,8 @@ export class TillBillPayDialog extends LitElement {
   ): Promise<void> {
     if (!this.isConnected || !this.#active || this.busy) return;
     const onReader = asked.card?.entry === "reader";
+    if (this.readerUnanswered && !onReader && !this.confirmationLocked)
+      return void (this.preview && this.#backFromChild("confirm"));
     if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
     if (this.#beforeManual && this.#ownReceiptAsked(preview) && this.ownReceipt === null) return;
     if (
