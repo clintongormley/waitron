@@ -2045,7 +2045,10 @@ pass the number of late cards for the collapsed strip. The horizontal bar is at 
 default tap size, with a 19 px name in sentence case, the neutral `wt-lozenge` for the count and a
 muted chevron at the trailing edge. At the default text size, the count's numerals are 17 px. A
 collapsed column stays a horizontal bar in the Pass list and folds to a vertical strip where
-columns sit side by side.
+columns sit side by side. The strip shows the chevron, name and pill in that order. Overview
+uses up to 250 px at the default size and keeps 176 px on a tablet with a 944 px board.
+Use `heldPart(count)` above held cards grouped under other cards. It draws a muted, bold
+16 px heading in sentence case at the default size.
 
 On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles. It uses
 `--wt-font-size-kitchen-dish` for the wrapping name and `--wt-font-size-kitchen-detail` for

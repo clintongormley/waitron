@@ -15,6 +15,7 @@ import {
   type BoardMeasure,
   CARD_COLUMN_TEXT_WIDTHS,
   OVERVIEW_COLUMN_REMS,
+  OVERVIEW_MIN_REMS,
 } from "../state/kitchen-board-fit.js";
 import type { ColumnKey } from "../state/kitchen-columns.js";
 import type { OverviewRow } from "../state/kitchen-overview.js";
@@ -303,12 +304,31 @@ export const kitchenBoardStyles = css`
     min-width: 0;
   }
 
+  .kanban {
+    container: kitchen-columns / inline-size;
+  }
+
   .kanban .column {
-    flex: 1 1 ${unsafeCSS(`${OVERVIEW_COLUMN_REMS}rem`)};
+    flex: 1 0 calc(${unsafeCSS(CARD_COLUMN_TEXT_WIDTHS)} * var(--wt-font-size-md));
   }
 
   .kanban .column-overview {
-    flex-grow: 0;
+    container: kitchen-overview / inline-size;
+    flex-basis: ${unsafeCSS(`${OVERVIEW_MIN_REMS}rem`)};
+    max-width: ${unsafeCSS(`${OVERVIEW_COLUMN_REMS}rem`)};
+  }
+
+  @container kitchen-columns (inline-size <= 64rem) {
+    .kanban .column-overview {
+      flex-grow: 0;
+    }
+  }
+
+  @container kitchen-overview (inline-size < 13rem) {
+    .column-overview:not(.collapsed) .column-toggle {
+      gap: var(--wt-space-1);
+      padding-inline: var(--wt-space-1);
+    }
   }
 
   .kanban .column.collapsed {
@@ -409,10 +429,6 @@ export const kitchenBoardStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .column-separator {
-    display: none;
-  }
-
   .kanban .collapsed .column-toggle {
     gap: var(--wt-space-1);
     padding: var(--wt-space-2) 0;
@@ -424,20 +440,15 @@ export const kitchenBoardStyles = css`
     margin-inline-start: 0;
   }
 
-  .kanban .collapsed .column-separator {
-    display: inline;
-  }
-
   .collapsed .column-toggle[data-late] {
     box-shadow: inset 0 var(--wt-space-1) 0 var(--wt-color-danger);
   }
 
   .held-part {
     margin: var(--wt-space-3) 0 var(--wt-space-1);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-medium);
+    font-size: calc(var(--wt-font-size-md) * 16 / 14);
+    font-weight: var(--wt-font-weight-kitchen-dish);
     color: var(--wt-color-text-muted);
-    text-transform: uppercase;
   }
 `;
 
@@ -505,10 +516,7 @@ export function columnHeading(
       @click=${onToggle}
     >
       <span class="column-title">${title}</span>
-      ${collapsed ? html`<span class="column-separator" aria-hidden="true">·</span> ` : nothing}<wt-lozenge
-        class="column-count"
-        data-column-count
-        aria-hidden=${late > 0 ? "true" : nothing}
+      <wt-lozenge class="column-count" data-column-count aria-hidden=${late > 0 ? "true" : nothing}
         >${count}</wt-lozenge
       >${lateWords(count, late)}<wt-icon
         class="column-chevron"

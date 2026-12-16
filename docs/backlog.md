@@ -455,7 +455,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A2008. Kitchen boards that read from across the kitchen (owner, 2026-12-11).** Visible forward
   buttons and whole-card Undo, held cards showing the
-  table's allergies, station tabs or station-tagged merged cards, a per-device text size, and the
+  table's allergies, station tabs or station-tagged merged cards, larger Overview rows (§3.8),
+  a per-device text size, and the
   dashboard's Pass switch reworded. The Station order changes notice still needs the shared notice
   style. Approved drawings.
   [Spec](superpowers/specs/2026-12-11-a2008-kitchen-boards-design.md)
