@@ -301,17 +301,19 @@ export class PeriodsList extends LitElement {
     const painted = this.painted?.get(row.id);
     if (!painted) return nothing;
     if (painted.seasons.length || painted.specialDays.length) return "—";
-    if (this.paintedInError) return nothing;
-    const season = this.currentSeason();
-    return html`<span part="muted">${t("period.no_hours")}</span>${
-        !this.readOnly && season
-          ? html` <a
-              part="set-hours"
-              href=${this.periodHoursHref(season.id, row.departmentId, row.id)}
-              >${t("period.set_hours")}</a
-            >`
-          : nothing
-      }`;
+    const season = this.readOnly ? undefined : this.currentSeason();
+    if (this.paintedInError && !season) return nothing;
+    return html`${
+      this.paintedInError ? nothing : html`<span part="muted">${t("period.no_hours")}</span>`
+    }${
+      season
+        ? html` <a
+            part="set-hours"
+            href=${this.periodHoursHref(season.id, row.departmentId, row.id)}
+            >${t("period.set_hours")}</a
+          >`
+        : nothing
+    }`;
   }
   private paintedInCell(row: ListedPeriod, phone = false) {
     const painted = this.painted?.get(row.id);

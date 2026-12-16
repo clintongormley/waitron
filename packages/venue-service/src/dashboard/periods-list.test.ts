@@ -1232,7 +1232,8 @@ it.each([1280, 390])(
         shown().includes(words),
       );
     const forPeriods = ["No periods"];
-    const forPainted = ["No hours yet.", "Set hours", ...(phone ? [] : ["Nowhere yet"])];
+    const link = ["Set hours"];
+    const forPainted = ["No hours yet.", ...link, ...(phone ? [] : ["Nowhere yet"])];
     const readThings = () => {
       for (const words of ["Restaurant", "Lunch", "Christmas set menu", "Bar", "Lunch menu"])
         expect(shown()).toContain(words);
@@ -1255,7 +1256,7 @@ it.each([1280, 390])(
     await expect
       .poll(() => failedWords(el))
       .toEqual(["Where periods are painted could not be loaded."]);
-    await expect.poll(absences).toEqual(forPeriods);
+    await expect.poll(absences).toEqual([...forPeriods, ...link]);
     readThings();
 
     down.painted = false;
@@ -1263,6 +1264,92 @@ it.each([1280, 390])(
     await expect.poll(() => failedWords(el)).toEqual([]);
     await expect.poll(absences).toEqual([...forPeriods, ...forPainted]);
     readThings();
+  },
+);
+
+it.each([1280, 390])(
+  "at %i px, keeps the keyboard on Set hours while where periods are painted cannot be read",
+  async (width) => {
+    await page.viewport(width, 900);
+    let down = false;
+    const el = await mount(
+      answering(withWinterHours, () => {
+        if (down) throw new Error("down");
+        return paintedIn();
+      }),
+    );
+    const grid = await loaded(el);
+    const phone = width === 390;
+    await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(phone);
+    const box = () => cell(grid, "period:p2", phone ? "period" : "hours")!;
+    const setHours = () => box().querySelector<HTMLAnchorElement>("[part=set-hours]");
+    await expect.poll(setHours).not.toBeNull();
+    const link = setHours()!;
+    const href = link.getAttribute("href");
+    const words = () =>
+      (phone ? box().querySelector<HTMLElement>("[part=phone-hours]") : box())?.innerText.trim();
+    expect(words()).toBe("No hours yet. Set hours");
+    const start = box().querySelector("[part~=muted]")!.getBoundingClientRect().left;
+    expect(link.getBoundingClientRect().left).toBeGreaterThan(start);
+    link.focus();
+
+    down = true;
+    el.api.rereadWatches();
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["Where periods are painted could not be loaded."]);
+    await expect.poll(() => words() ?? "").not.toContain("No hours yet.");
+    expect(deepActiveElement()).toBe(link);
+    expect(setHours()).toBe(link);
+    expect(words()).toBe("Set hours");
+    expect(link.getAttribute("href")).toBe(href);
+    expect(link.getBoundingClientRect().left).toBeCloseTo(start, 1);
+
+    down = false;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual([]);
+    await expect.poll(words).toBe("No hours yet. Set hours");
+    expect(setHours()).toBe(link);
+    expect(deepActiveElement()).toBe(link);
+  },
+);
+
+it.each([
+  { width: 1280, without: "permission to edit" },
+  { width: 390, without: "permission to edit" },
+  { width: 1280, without: "a season" },
+  { width: 390, without: "a season" },
+])(
+  "at $width px without $without, a period's missing hours leave nothing while painting cannot be read",
+  async ({ width, without }) => {
+    await page.viewport(width, 900);
+    let down = false;
+    const el = await mount(
+      answering(
+        () =>
+          without === "a season" ? { ...model(), seasons: [], currentSeasonId: null } : model(),
+        () => {
+          if (down) throw new Error("down");
+          return [{ periodId: "p2", seasons: [], specialDays: [] }];
+        },
+      ),
+      without === "permission to edit",
+    );
+    const grid = await loaded(el);
+    const phone = width === 390;
+    await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(phone);
+    const box = () => cell(grid, "period:p2", phone ? "period" : "hours")!;
+    await expect.poll(() => box().innerText).toContain("No hours yet.");
+    expect(box().innerText).not.toContain("Set hours");
+
+    down = true;
+    el.api.rereadWatches();
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["Where periods are painted could not be loaded."]);
+    await expect.poll(() => box().innerText).not.toContain("No hours yet.");
+    if (phone) expect(box().querySelector("[part=phone-hours]")).toBeNull();
+    else expect(box().innerText.trim()).toBe("");
   },
 );
 
