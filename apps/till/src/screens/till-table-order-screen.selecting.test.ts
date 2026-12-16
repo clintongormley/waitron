@@ -1018,6 +1018,9 @@ it("sent selection counts both parts of a partly served dish and drops vanished 
   (await sentDetailsButton(el.shadowRoot!.querySelector("till-sent-orders")!, "l-coffee")).click();
   await el.updateComplete;
   expect(status(el)).toBe("5 selected");
+  const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
+  await panel.updateComplete;
+  expect(panel.shadowRoot!.querySelector("[data-sent-dish-sheet][data-open]")).toBeNull();
   el.currentOrders = { ...el.currentOrders!, groups: [], revision: 8 };
   await el.updateComplete;
   expect(status(el)).toBe("1 selected");
@@ -1026,7 +1029,7 @@ it("sent selection counts both parts of a partly served dish and drops vanished 
   expect(header(el).open).toBe(false);
 });
 
-it.each(["cancel", "escape", "bill", "settled", "visit", "party"])(
+it.each(["cancel", "escape", "bill", "settled", "visit", "party", "another party"])(
   "%s clears sent selection alongside new dishes",
   async (end) => {
     const { el } = await open();
@@ -1041,6 +1044,7 @@ it.each(["cancel", "escape", "bill", "settled", "visit", "party"])(
     }
     if (end === "bill") el.orderId = "other";
     if (end === "visit") el.serviceVisit++;
+    if (end === "another party") el.party = { ...switcherParty, id: "another" };
     if (end === "party") el.party = null;
     if (end === "settled") el.bills = [partyBill("wo-4", 1, "0.00", { status: "settled" })];
     await el.updateComplete;
@@ -1088,7 +1092,7 @@ it.each(["en", "es"] as const)(
     await el.updateComplete;
     await userEvent.click(q(el, "[data-selected-station]"));
     expect(el.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
-      t("table.part_served", locale).replace("{n}", "3"),
+      t("table.several_served", locale).replace("{n}", "3"),
     );
   },
 );
@@ -1114,7 +1118,22 @@ it("keeps the selection when Escape belongs to a dialog", async () => {
   const dialog = document.createElement("dialog");
   el.shadowRoot!.append(dialog);
   dialog.showModal();
+  expect(el.shadowRoot!.activeElement).toBe(dialog);
   await userEvent.keyboard("{Escape}");
   expect(status(el)).toBe("4 selected");
   expect(dialog.open).toBe(false);
+});
+
+it("keeps Serve all Undo above the full-width Station action", async () => {
+  const { el } = await open();
+  const undo = document.createElement("button");
+  undo.slot = "served-undo";
+  undo.textContent = "Undo";
+  el.append(undo);
+  el.servedUndoPending = true;
+  await startSent(el);
+  const station = q(el, "[data-selected-station]").getBoundingClientRect();
+  expect.soft(station.width).toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
+  expect(undo.checkVisibility()).toBe(true);
+  expect(undo.getBoundingClientRect().bottom).toBeLessThanOrEqual(station.top);
 });

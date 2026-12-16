@@ -145,7 +145,7 @@ export function sentRow(view: SentRowView): TemplateResult {
     row.state === "served"
       ? html`<wt-icon
           name="check"
-          size=${selecting ? "lg" : "sm"}
+          size=${folded ? "sm" : "lg"}
           class="served-mark"
           aria-hidden="true"
         ></wt-icon>`
@@ -153,7 +153,7 @@ export function sentRow(view: SentRowView): TemplateResult {
   const contents = html`${cells(dish, row.quantity, view.marks, more, folded ? null : dish.note)}<span
       class="row-price"
       ?data-in-menu=${view.inMenu}
-      >${view.price}${selecting ? nothing : servedMark}</span
+      >${view.price}${folded ? servedMark : nothing}</span
     >`;
   return html`<li
     class=${view.portion === undefined ? "sent-row" : "sent-row sent-portion"}
@@ -204,7 +204,7 @@ export function sentRow(view: SentRowView): TemplateResult {
         }
       </button>`,
     )}
-    ${selecting ? servedMark : nothing} ${view.under ?? nothing} ${view.end ?? nothing}
+    ${folded ? nothing : servedMark} ${view.under ?? nothing} ${view.end ?? nothing}
     ${open ? html`<span data-row-clear aria-hidden="true"></span>` : nothing}
   </li>`;
 }

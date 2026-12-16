@@ -583,7 +583,7 @@ it("moves a mixed selection together including the portion already at the destin
   moveDishStation.mockRejectedValueOnce({ code: "ticket.already_started" });
   await userEvent.click(stationRow(el, "bar"));
   await flush(el);
-  expect(stationSheet(el)!.message).toBe(t("move_station.refused.ticket.already_started"));
+  expect(stationSheet(el)!.message).toBe(t("move_station.order_refused.ticket.already_started"));
   expect(screen.sentSelection.count).toBe(2);
   await userEvent.click(stationRow(el, "bar"));
   await flush(el);
@@ -617,6 +617,7 @@ it("marks a shared station for 100 portions, retains ticks on dismissal and expl
   await flush(el);
   expect(stationSheet(el)).toBeNull();
   expect(screen.sentSelection.count).toBe(100);
+  expect(screen.shadowRoot!.activeElement).toBe(station());
   screen.sentSelection.toggle(["wine-100"]);
   await flush(el);
   await userEvent.click(station());
@@ -636,6 +637,7 @@ it("counts the dishes already started or ready and names a single dish when the 
       kitchen: { stationId: "bar", movable: false, state: "ready", firedAt: fired },
     }),
     row("c", "Tea", "1.000", { lineNo: 3, kitchen: null }),
+    row("d", "Water", "1.000", { lineNo: 4 }),
   ];
   const { el, screen } = await tableWithSentWine({
     readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, ungrouped: dishes }),
@@ -651,5 +653,19 @@ it("counts the dishes already started or ready and names a single dish when the 
   expect(await explain(["a", "b"])).toContain("The kitchen has started 3 of these dishes.");
   expect(await explain(["b"])).toContain("The kitchen has started Soup.");
   screen.sentSelection.toggle(["a"]);
-  expect(await explain(["c"])).toContain(t("move_station.refused.ticket.not_sent"));
+  expect(await explain(["c"])).toContain("No station makes Tea.");
+  expect(await explain(["d"])).toContain("No station makes 2 of these dishes.");
+});
+
+it("shows app refusals in the sent selection foot", async () => {
+  const markServed = vi.fn().mockRejectedValue({ code: "server.internal" });
+  const { el, screen } = await tableWithSentWine({ markServed });
+  screen.sentSelection.toggle(["line-1"]);
+  await flush(el);
+  await userEvent.click(panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-serve-all]")!);
+  expect(markServed).toHaveBeenCalledOnce();
+  await flush(el);
+  expect(
+    screen.shadowRoot!.querySelector("[data-selection-foot] [role=alert]")?.textContent,
+  ).toContain(t("table.error"));
 });

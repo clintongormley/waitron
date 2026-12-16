@@ -354,6 +354,8 @@ export const galicianOrderEntry = {
   "table.change_kitchen_can": "A cociña pode cambialo",
   "table.station_too_many": "Demasiados pratos para mover",
   "table.some_dishes": "{n} destes pratos",
+  "table.several_served": "Xa se serviron {n} destes pratos.",
+  "table.no_station": "Ningunha estación prepara {dish}.",
   "table.change_kitchen_started": "A cociña xa empezou a preparar {dish}.",
   "table.change_not_saved": "Non se gardou o teu cambio en {line} de {table}. {reason}",
   "table.change_not_saved_no_table": "Non se gardou o teu cambio en {line}. {reason}",

@@ -26,7 +26,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     heading=${t("table.move_station_heading")}
     back-label=${open.selection ? "" : open.name}
     ?busy=${open.busy}
-    message=${open.refusal === null ? "" : moveRefusalText(open.refusal, false, open.stationName ?? "")}
+    message=${open.refusal === null ? "" : moveRefusalText(open.refusal, Boolean(open.selection && (open.lineIds?.length ?? 0) > 1), open.stationName ?? "")}
     message-tone="danger"
     @wt-step-sheet-back=${view.back}
     @wt-step-sheet-dismiss=${view.dismiss}
@@ -65,7 +65,12 @@ export function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): Temp
     stations: step.stations,
     choose: step.choose,
     ...(open.selection
-      ? orderStep(root, step, () => {})
+      ? orderStep(root, step, () => {
+          root
+            .querySelector("till-table-order-screen")
+            ?.shadowRoot?.querySelector<HTMLElement>("[data-selected-station]")
+            ?.focus();
+        })
       : sentDishStep(root, open.lineId, {
           showing: step.showing,
           close: step.close,

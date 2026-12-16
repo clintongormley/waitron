@@ -58,6 +58,7 @@ import {
   sentCourseBox,
   courseDishCount,
   courseKey,
+  coursePicked,
   doneCourses,
 } from "./sent-course-sections.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -117,7 +118,6 @@ export class TillSentOrders extends LitElement {
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ type: Boolean }) hasDraft = false;
   @property({ attribute: false }) now?: number;
-  /** What an open row's More sheet holds, given the row and its drawn price. */
   @property({ attribute: false }) sheetFor?: (
     row: SentRow,
     price: string,
@@ -698,6 +698,7 @@ export class TillSentOrders extends LitElement {
       event.preventDefault();
       this.#releasePointer();
     } else if (this.sentPicks?.size) {
+      event.preventDefault();
       this.#releasePointer();
       if (!this.busy && row.state !== "cancelled_charged")
         this.toggleSent?.(row.slices.map((slice) => slice.row.lineId));
@@ -766,7 +767,7 @@ export class TillSentOrders extends LitElement {
     fireInReminder: boolean,
     completed?: string,
   ): TemplateResult {
-    const id = section.group?.id ?? "";
+    const id = courseKey(section);
     const held = isHeld(section);
     const label = held && fireInReminder ? t("table.group_held_badge") : undefined;
     const released = servable(section.rows);
@@ -774,7 +775,9 @@ export class TillSentOrders extends LitElement {
     const opening = this.#opening;
     const unfoldedRows = this.#unfoldedRows();
     const expanded =
-      completed === undefined ? (this.#courseOpen.get(id) ?? !this.hasDraft) : undefined;
+      completed === undefined
+        ? coursePicked(section, this.sentPicks) || (this.#courseOpen.get(id) ?? !this.hasDraft)
+        : undefined;
     const title =
       completed === undefined
         ? this.#title(section)

@@ -303,7 +303,9 @@ it("holding one unfolded burger ticks only it, then a tap ticks its neighbour wi
     el.shadowRoot!.querySelector("[data-sent-select=burger-1]")?.getAttribute("aria-checked"),
   ).toBe("false");
   expect(portions(el)[1]!.hasAttribute("data-ticked")).toBe(true);
-  await tapPortion(el, 2);
+  await userEvent.click(portions(el)[2]!.querySelector<HTMLElement>("[data-sent-row]")!);
+  await el.updateComplete;
+  expect(find(el, "[data-sent-dish-sheet][data-open]")).toBeNull();
   expect(ticks).toEqual([["burger-2"], ["burger-3"]]);
   expect(opens).toEqual([]);
   expect(portions(el)).toHaveLength(3);

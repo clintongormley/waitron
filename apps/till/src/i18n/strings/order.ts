@@ -373,6 +373,8 @@ export const catalanOrderEntry = {
   "table.change_kitchen_can": "La cuina ho pot canviar",
   "table.station_too_many": "Massa plats per moure",
   "table.some_dishes": "{n} d’aquests plats",
+  "table.several_served": "Ja s’han servit {n} d’aquests plats.",
+  "table.no_station": "Cap estació prepara {dish}.",
   "table.change_kitchen_started": "La cuina ja ha començat a preparar {dish}.",
   "table.change_not_saved": "No s’ha desat el canvi a {line} de la taula {table}. {reason}",
   "table.change_not_saved_no_table": "No s’ha desat el canvi a {line}. {reason}",

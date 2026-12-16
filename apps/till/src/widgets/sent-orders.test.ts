@@ -1690,6 +1690,9 @@ it("puts a course already served when the bill opens straight into Done", async 
     now: Date.parse(servedAt) - 30_000,
   });
   expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
+  el.sentPicks = new Set(["Beer"]);
+  await el.updateComplete;
+  expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
 });
 
 it("moves fired ages on their own clocks, redrawing the list only while a Ready age shows", async () => {
@@ -1808,7 +1811,9 @@ it("shows identical portions in separate served and active rows, and serves only
   expect(shownLines(el, "data-served-line")).toEqual([["burger-1", "1", "Burger", "€9.50"]]);
   const served = find(el, "[data-served-line] [data-sent-row]");
   expect(served.querySelector(".row-more")).toBeNull();
-  expect(served.querySelector('wt-icon[name="check"]')).not.toBeNull();
+  expect(find(el, '[data-served-line=burger-1] > wt-icon[name="check"]').checkVisibility()).toBe(
+    true,
+  );
   await expect.element(page.elementLocator(served)).toHaveAccessibleName(/Served/);
   expect(getComputedStyle(find(el, "[data-fired-line] .row-name")).color).not.toBe(
     getComputedStyle(find(el, "[data-served-line] .row-name")).color,
@@ -2129,6 +2134,9 @@ it("offers keyboard selection for a sent dish and a mixed course", async () => {
   await el.updateComplete;
   expect(course.checked).toBe(true);
   expect(course.indeterminate).toBe(false);
+  el.hasDraft = true;
+  await el.updateComplete;
+  expect(beer.checkVisibility()).toBe(true);
 });
 
 it("keeps a ticked course out of Done past the undo window until unticked", async () => {
@@ -2161,7 +2169,7 @@ it("keeps a ticked course out of Done past the undo window until unticked", asyn
   expect(find(el, "[data-done]")).not.toBeNull();
 });
 
-it("keeps the served tick beyond the price and the course in capitals while selecting", async () => {
+it.each([true, false])("keeps capitals and end ticks (selecting %s)", async (selecting) => {
   const el = await mount(
     current(
       [],
@@ -2181,7 +2189,7 @@ it("keeps the served tick beyond the price and the course in capitals while sele
         ),
       ],
     ),
-    { sentPicks: new Set(["Beer"]), toggleSent: () => {} },
+    { sentPicks: new Set(selecting ? ["Beer"] : []), toggleSent: () => {} },
   );
   expect(getComputedStyle(find(el, ".section-title")).textTransform).toBe("uppercase");
   const tick = find(el, "[data-served-line=Water] > .served-mark");

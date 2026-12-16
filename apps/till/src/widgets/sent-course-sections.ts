@@ -33,6 +33,7 @@ export class CourseCompletion {
     sections: readonly SentSection[] | null,
     picks?: ReadonlySet<string>,
   ): void {
+    const previous = opening === this.#opening ? this.active : [];
     this.active = [];
     this.done = [];
     this.next = Infinity;
@@ -54,7 +55,7 @@ export class CourseCompletion {
         this.#readyAt?.get(key) ?? (this.#readyAt === undefined ? now : now + UNDO_MS);
       deadlines.set(key, readyAt);
       if (readyAt <= now) {
-        if (picks?.size && courseIds(section).some((id) => picks.has(id)))
+        if (coursePicked(section, picks) && previous.some((old) => courseKey(old) === key))
           this.active.push(section);
         else this.done.push({ section, servedAt: at });
       } else {
@@ -145,6 +146,10 @@ export function sentCourseBox(
     busy,
     () => toggleSent(ids),
   );
+}
+
+export function coursePicked(section: SentSection, picks?: ReadonlySet<string>) {
+  return Boolean(picks?.size && courseIds(section).some((id) => picks.has(id)));
 }
 
 function courseIds(section: SentSection) {

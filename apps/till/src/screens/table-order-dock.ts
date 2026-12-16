@@ -101,27 +101,28 @@ export class TableOrderDock {
   };
 
   render(draft: WorkingOrderStore | null) {
-    if (this.screen.sentSelection.active)
-      return { docked: true, foot: this.screen.sentSelection.foot() };
+    const sent = this.screen.sentSelection.active;
     const paid = paidTableFoot(this.screen, draft);
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
     const hasFoot = balanceAtFoot || paid !== undefined;
-    const docked = hasFoot || this.screen.servedUndoPending;
+    const docked = sent || hasFoot || this.screen.servedUndoPending;
     const sendHelp = draft !== null && !this.screen.tablePayFirst && draft.lineCount > 0;
     return {
       docked,
       foot: html`
         <slot name="served-undo"></slot>
         ${this.options.dishes().undoBar("order")}
-        ${balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
+        ${!sent && balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
         ${
-          !hasFoot
-            ? nothing
-            : this.options.dragging()
-              ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
-              : draft !== null && this.options.selecting()
-                ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
-                : this.#foot(draft, sendHelp, paid)
+          sent
+            ? this.screen.sentSelection.foot()
+            : !hasFoot
+              ? nothing
+              : this.options.dragging()
+                ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
+                : draft !== null && this.options.selecting()
+                  ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
+                  : this.#foot(draft, sendHelp, paid)
         }
       `,
     };

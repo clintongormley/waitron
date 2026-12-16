@@ -74,6 +74,7 @@ export class SentSelecting implements ReactiveController {
       );
     };
     return html`<wt-foot-button-bar class="foot-bar" data-selection-foot layout="row">
+      ${this.host.footRefusals}
       ${this.#explain && refusal ? formMessage(refusal, "message") : nothing}
       <wt-button
         data-selected-station
@@ -91,22 +92,17 @@ export class SentSelecting implements ReactiveController {
     if (!blocked.length) return "";
     const served = blocked.filter((s) => s.kind === "served");
     const started = blocked.filter((s) => s.row.kitchen && isStarted(s.row.kitchen));
-    const affected = served.length ? served : started;
-    if (!affected.length) {
-      if (blocked.some((s) => !s.row.kitchen)) return t("move_station.refused.ticket.not_sent");
-      if (blocked.some((s) => s.row.kitchen?.movable === false))
-        return t("move_station.refused.ticket.made_here");
-      return t("table.error");
-    }
+    const affected = served.length
+      ? served
+      : started.length
+        ? started
+        : blocked.filter((s) => !s.row.kitchen || !s.row.kitchen.movable);
+    if (!affected.length) return t("table.error");
     const names = new Set(affected.map((s) => s.row.name));
     const n = String(affected.reduce((total, s) => total + portions(s), 0));
-    if (served.length && names.size > 1) return fill(t("table.part_served"), { n });
-    const dish =
-      names.size === 1
-        ? affected[0]!.row.name
-        : fill(t("table.some_dishes"), {
-            n,
-          });
+    if (served.length && names.size > 1) return fill(t("table.several_served"), { n });
+    const dish = names.size === 1 ? affected[0]!.row.name : fill(t("table.some_dishes"), { n });
+    if (!served.length && !started.length) return fill(t("table.no_station"), { dish });
     return sentDishRefusalText({
       key: served.length ? "table.change_dish_served_void" : "table.change_kitchen_started",
       dish,
