@@ -140,21 +140,19 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     const { el } = await mount(answering([transactionRow()]), language);
     await ready(el);
     const today = formatRelativeDay(0, language);
-    const todayInSentence = today.toLocaleLowerCase(language);
     expect(topBar(el).heading).toBe(t("find_bill.open", language));
     expect(topBar(el).heading).not.toBe(t("find_bill.open", "en-GB"));
     if (language === "ca-ES-valencia") {
       expect(topBar(el).heading).not.toBe(t("find_bill.open", "ca-ES"));
     }
-    expect(topBar(el).subtitle).toBe(t("find_page.paid_today", language));
-    expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
+    expect(topBar(el).subtitle).toBe("");
+    expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(today);
     const dates = await openSheet(el, "days");
     const todayRow = dates.querySelector('[data-choice="today"]')!;
     expect(rowLabel(todayRow)).toBe(today);
     await userEvent.click(todayRow);
     await pick(el, "kind", "corrective");
-    expect(topBar(el).subtitle).toBe(t("find_page.issued_today", language));
-    expect(topBar(el).subtitle.endsWith(todayInSentence)).toBe(true);
+    expect(topBar(el).subtitle).toBe("");
   },
 );
 
@@ -316,16 +314,16 @@ it("counts a search only once its own answer arrives, never while it waits or af
   });
   const { el } = await mount(source);
   await ready(el);
-  expect(topBar(el).subtitle).toBe("Paid today");
+  expect(topBar(el).subtitle).toBe("");
   await type(el, "fish");
   await el.updateComplete;
-  expect(topBar(el).subtitle).toBe("Paid today");
+  expect(topBar(el).subtitle).toBe("");
   await vi.waitFor(() => expect(waiting).toHaveLength(1));
   await el.updateComplete;
-  expect(topBar(el).subtitle).toBe("Paid today");
+  expect(topBar(el).subtitle).toBe("");
   waiting[0]!.resolve(json({ error: { code: "server.internal" } }, 500));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
-  expect(topBar(el).subtitle).toBe("Paid today");
+  expect(topBar(el).subtitle).toBe("");
   await userEvent.click(
     el.shadowRoot!.querySelector<HTMLElement>("[data-list-error] [data-first-read-retry]")!,
   );
@@ -347,7 +345,7 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
     el.shadowRoot!.querySelector("wt-full-screen-panel > [slot='header'] wt-top-bar"),
   ).not.toBeNull();
   expect(topBar(el).heading).toBe("Find a bill or receipt");
-  expect(topBar(el).subtitle).toBe("Paid today");
+  expect(topBar(el).subtitle).toBe("");
   const field = searchField(el);
   expect(field.getAttribute("variant")).toBe("outlined");
   expect(field.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
@@ -474,13 +472,13 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
-it("a list of corrections or credits says Issued for its period; the unfiltered list says Paid", async () => {
+it("shows Issued for a custom period and leaves Today on the date button", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
   await pick(el, "kind", "corrective");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   await ready(el);
-  expect(topBar(el).subtitle).toBe("Issued today");
+  expect(topBar(el).subtitle).toBe("");
   await choose(el, "custom");
   await el.updateComplete;
   for (const [name, value] of [
@@ -496,21 +494,21 @@ it("a list of corrections or credits says Issued for its period; the unfiltered 
     expect(topBar(el).subtitle).toBe("Issued 25\u00a0– 26\u00a0Oct\u00a02026"),
   );
   await choose(el, "today");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Issued today"));
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(""));
   await pick(el, "kind", "any");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Paid today"));
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(""));
 });
 it.each([
-  ["en-GB", "Refunded today", "Refunded 25\u00a0– 26\u00a0Oct\u00a02026"],
-  ["es-ES", "Devueltas hoy", "Devueltas 25\u201326\u00a0oct\u00a02026"],
-] as const)("in %s, a list of refunds says %s for its period", async (language, today, range) => {
+  ["en-GB", "Refunded 25\u00a0– 26\u00a0Oct\u00a02026"],
+  ["es-ES", "Devueltas 25\u201326\u00a0oct\u00a02026"],
+] as const)("in %s, refunds show only a custom period under the title", async (language, range) => {
   const { el, fetcher } = await mount();
   setLocale(language);
   await ready(el);
   await pick(el, "kind", "refund");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   await ready(el);
-  expect(topBar(el).subtitle).toBe(today);
+  expect(topBar(el).subtitle).toBe("");
   await choose(el, "custom");
   await el.updateComplete;
   for (const [name, value] of [
@@ -1501,7 +1499,7 @@ it("hides the refunds under way and the owed bills while a search is typed", asy
   await type(el, "");
   await el.updateComplete;
   expect(sections()).toHaveLength(3);
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("Paid today"));
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(""));
 });
 it("Show more appends the next page once, leaving out a sale it already shows", async () => {
   const first = Array.from({ length: 50 }, (_, index) =>
@@ -1903,7 +1901,7 @@ it("readAgain keeps the rows, count, search and place in the list until every pa
   ]);
 });
 it.each([
-  { failedPage: 0, pageName: "the first page", retained: [], subtitle: "Paid today" },
+  { failedPage: 0, pageName: "the first page", retained: [], subtitle: "" },
   { failedPage: 1, pageName: "a later page", retained: ["sale-1", "sale-2"], subtitle: "6 found" },
 ])(
   "readAgain failing on $pageName shows only what it read, with Try again",

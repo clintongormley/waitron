@@ -657,16 +657,8 @@ drawn (Recommended)" (`~/waitron-campaign-shared/mockups/2026-12-09-calmer-phone
 and Paid keep their approved layout. The [plan](../superpowers/plans/2026-12-12-a1975-calmer-phone-till.md)
 cuts the work into pull requests. Every point below is the owner's unless marked as the critique's.
 
-- **No table-shortcut band.** The "✎ 4" shortcut leaves Find a bill's bottom bar ("it doesn't really
-  fit") and the floor. A table with any unsent order carries the unsent mark on the table
-  itself, in its own zone, so the plan keeps its full height (owner chose this over a labelled band
-  or no mark), except while somebody has that order open (owner, 9 December 21:50: "any unsent order,
-  but not while somebody has that order open"). A forgotten table with unsent dishes shows both
-  marks; today the red hides the pencil. The band also carries the way back to a bill left part-way through
-  (`apps/till/src/state/bar-tables.ts`): keep that working.
-- **Floor list:** drop the "JOBS" heading when nothing is above it
-  (`apps/till/src/screens/floor-job-list.ts`). An age over an hour stays as it is, "21 h 7 min ago" (owner, 9 December
-  21:50, "No, keep how long ago"); Late, Forgotten and Check the table say "21 h 7 min" (A1974).
+- **Orders in progress.** Hide the pencil while somebody has the order open (owner, 9 December
+  21:50, "any unsent order, but not while somebody has that order open"). See PR 4 in the plan.
 - **Order screen:** Make "sends now ⇄" plain grey, drop "+ No course" and show "€14.30" in place of
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
