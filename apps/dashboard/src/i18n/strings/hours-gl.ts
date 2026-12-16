@@ -116,7 +116,6 @@ export const galicianHours = {
   "approvals.approve": "Aproba",
   "approvals.reject": "Rexeita",
   "planned.title": galicianSignInAndShell["nav.planned_actual"],
-  "planned.week": "Semana",
   "planned.person": "Persoa",
   "planned.day": "Día",
   "planned.planned": "Previsto",

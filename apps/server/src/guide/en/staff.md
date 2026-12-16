@@ -365,7 +365,8 @@ times** or **My hours** on the till, or in the dashboard’s **My hours**.
 
 ## Compare planned and worked time {#planned-actual}
 
-Open **Planned vs actual** under **Team** and choose a date in **Week**. Select a column heading to
+Open **Planned vs actual** under **Team**. Use the arrows to move one week at a time
+and **Today** to return to this week. Select a column heading to
 sort the rows. Use **Customise columns** to reorder the columns or hide **Flags**.
 
 ## Approve finished days {#approve-hours}

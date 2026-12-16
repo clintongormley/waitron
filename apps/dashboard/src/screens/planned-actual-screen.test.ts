@@ -1,3 +1,4 @@
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +10,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { PersonSummary, PlannedVsActualRow } from "../api/staff-api.js";
 import { PlannedActualScreen } from "./planned-actual-screen.js";
 import { MS_PER_DAY, mondayOf, today } from "../date-utils.js";
-import type { WtInput } from "@waitron/ui";
+import { formatDateRange } from "@waitron/shared";
 
 useLocale("es-ES");
 
@@ -57,11 +58,10 @@ function reportRoot(el: PlannedActualScreen): ShadowRoot {
   return el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
 }
 
-/** Sends the week field's `wt-change`, as a date the operator finished typing does. */
-function chooseWeek(week: HTMLElement, value: string): void {
-  week.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-  );
+function step(el: PlannedActualScreen, direction: "previous" | "next" | "today"): void {
+  const button = el.shadowRoot!.querySelector<HTMLElement>(`[data-step=${direction}]`);
+  expect(button).not.toBeNull();
+  button!.click();
 }
 
 describe("planned-actual-screen", () => {
@@ -153,16 +153,26 @@ describe("planned-actual-screen", () => {
     expect(headings.slice(2).join()).not.toContain("(min)");
   });
 
-  it("passes a Monday..Monday+7 half-open window (from = Monday, to = from + 7 days)", async () => {
-    const api = stubApi();
-    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
-      api,
-    });
-    await flush(el);
-    const week = el.shadowRoot!.querySelector<WtInput>("[data-test=week-picker]")!;
-    chooseWeek(week, "2026-04-08"); // a Wednesday → Monday 2026-04-06, to 2026-04-13
-    await flush(el);
-    expect(api.getPlannedVsActual).toHaveBeenLastCalledWith("2026-04-06", "2026-04-13");
+  it("reloads Monday to Monday on each step and shows Monday through Sunday", async () => {
+    vi.setSystemTime(new Date("2027-01-06T12:00:00Z"));
+    try {
+      const api = stubApi();
+      const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+        api,
+      });
+      await flush(el);
+      step(el, "previous");
+      await flush(el);
+      expect(api.getPlannedVsActual).toHaveBeenLastCalledWith("2026-12-28", "2027-01-04");
+      expect(el.shadowRoot!.querySelector("[aria-live=polite]")!.textContent).toBe(
+        formatDateRange("2026-12-28", "2027-01-03", "es-ES"),
+      );
+      step(el, "next");
+      await flush(el);
+      expect(api.getPlannedVsActual).toHaveBeenLastCalledWith("2027-01-04", "2027-01-11");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows the empty prompt when the week has no rows", async () => {
@@ -249,33 +259,26 @@ describe("planned-actual-screen", () => {
     expect(text).toContain("ghost"); // raw id shown when the person is not in the staff list
   });
 
-  it("ignores a cleared week input (Invalid Date) without reloading", async () => {
-    const api = stubApi();
-    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
-      api,
-    });
-    await flush(el);
-    expect(api.getPlannedVsActual).toHaveBeenCalledTimes(1);
-    const week = el.shadowRoot!.querySelector<WtInput>("[data-test=week-picker]")!;
-    chooseWeek(week, "");
-    await flush(el);
-    expect(api.getPlannedVsActual).toHaveBeenCalledTimes(1);
-  });
-
-  it("surfaces a rejected week change as the error banner", async () => {
+  it("hides the old week while the next loads and shows only the error if it fails", async () => {
+    const next = deferred<PlannedVsActualRow[]>();
     const api = stubApi({
-      getPlannedVsActual: vi
-        .fn()
-        .mockResolvedValueOnce(rows) // initial connect load succeeds
-        .mockRejectedValue({ code: "convenio.not_found" }), // the week-change load rejects
+      getPlannedVsActual: vi.fn().mockResolvedValueOnce(rows).mockReturnValueOnce(next.promise),
     });
     const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
       api,
     });
     await flush(el);
-    const week = el.shadowRoot!.querySelector<WtInput>("[data-test=week-picker]")!;
-    chooseWeek(week, "2026-04-08");
+    expect(reportRoot(el).textContent).toContain("Ana");
+    step(el, "next");
     await flush(el);
+    const report = () => el.shadowRoot!.querySelector("wt-data-table, [data-test=empty]");
+    expect.soft(report()).toBeNull();
+    next.reject({ code: "convenio.not_found" });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
+      codeMessage("convenio.not_found"),
+    );
+    expect(report()).toBeNull();
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("convenio.not_found");
   });
 
@@ -304,35 +307,27 @@ it("refreshes displayed rows when their data changes elsewhere", async () => {
   expect(api.getPlannedVsActual).toHaveBeenCalledTimes(2);
 });
 
-describe("planned-actual-screen week field", () => {
-  it("picks the week from a labelled date field showing the Monday, and a picked day loads its week", async () => {
-    const api = stubApi();
-    const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
-      api,
-    });
-    await flush(el);
-    const week = el.shadowRoot!.querySelector("wt-input[data-test=week-picker]") as HTMLElement & {
-      type: string;
-      label: string;
-      name: string;
-      value: string;
-    };
-    expect(week.type).toBe("date");
-    expect(week.name).toBe("week");
-    expect(week.label).toBe(t("planned.week"));
-    expect(new Date(`${week.value}T00:00:00Z`).getUTCDay()).toBe(1);
-    week.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "2026-04-08" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await flush(el);
-    expect(api.getPlannedVsActual).toHaveBeenLastCalledWith("2026-04-06", "2026-04-13");
+describe("planned-actual-screen week stepper", () => {
+  it("returns to the current week with Today", async () => {
+    vi.setSystemTime(new Date("2026-04-08T12:00:00Z"));
+    try {
+      const api = stubApi();
+      const { el } = await mountWidget<PlannedActualScreen>("dashboard-planned-actual-screen", {
+        api,
+      });
+      await flush(el);
+      step(el, "next");
+      await flush(el);
+      step(el, "today");
+      await flush(el);
+      expect(api.getPlannedVsActual).toHaveBeenCalledTimes(3);
+      expect(api.getPlannedVsActual).toHaveBeenLastCalledWith("2026-04-06", "2026-04-13");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("keeps the week field at its own width on a wide screen", async () => {
+  it("keeps the labelled week stepper at its own width on a wide screen", async () => {
     const [width, height] = [window.innerWidth, window.innerHeight];
     await page.viewport(1280, 800);
     try {
@@ -340,7 +335,9 @@ describe("planned-actual-screen week field", () => {
         api: stubApi(),
       });
       await flush(el);
-      const week = el.shadowRoot!.querySelector("wt-input[data-test=week-picker]")!;
+      const week = el.shadowRoot!.querySelector("[data-test=week-picker]")!;
+      expect(week.getAttribute("role")).toBe("group");
+      expect(week.getAttribute("aria-label")).toBe(t("hours.window"));
       expect(week.getBoundingClientRect().width).toBeLessThan(el.getBoundingClientRect().width / 2);
     } finally {
       await page.viewport(width, height);
