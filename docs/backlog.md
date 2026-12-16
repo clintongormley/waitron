@@ -1268,6 +1268,8 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 For package distribution and the four-minute target, use the
 [CI job layout](developers/ci-and-gates.md#ci-job-layout-and-scheduling) and the
 [duration-table refresh instructions](developers/ci-and-gates.md#package-duration-tables).
+[A2079](backlog/ci.md#ci-incidents-to-watch) still needs the Till drafts split, the UI canvas
+diagnosis and a full run on main to verify both jobs.
 The [A1740 plan](superpowers/plans/2026-12-01-a1740-typecheck-split.md#one-pull-request) records
 the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
