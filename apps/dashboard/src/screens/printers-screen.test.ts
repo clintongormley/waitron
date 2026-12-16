@@ -5098,6 +5098,9 @@ it("shows a failed agent rename and lets Cancel discard the draft", async () => 
   );
 });
 
+const previewDialog = (el: PrintersScreen) =>
+  q(el, "dashboard-print-job-preview") as HTMLElementTagNameMap["dashboard-print-job-preview"];
+
 it("opens the selected job preview and closes it", async () => {
   const api = stubApi();
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
@@ -5213,7 +5216,11 @@ it.each([false, true])(
     await vi.waitFor(() =>
       expect(text(el, "[data-test=preview-status]")).toBe(jobStatusName("printing")),
     );
-    expect(text(el, "[data-test=preview-error]")).toBe(codeMessage("server.internal"));
+    const panel = q(el, "[data-test=preview-error] [data-first-read-failed]");
+    expect(panel?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      t("printers.preview_failed"),
+    );
+    expect(panel?.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(q(el, "dashboard-print-job-preview")!.shadowRoot!.querySelector(".paper")).toBeNull();
     next!.click();
     await flush(el);
@@ -5295,7 +5302,7 @@ it("shows a late reprint refusal inside the preview after stepping to another jo
   expect(await formMessageOf(actions)).toBeNull();
 });
 
-it("reports a failed job preview request", async () => {
+it("opens the preview with the panel when the first View fails for an unknown reason", async () => {
   const api = stubApi({
     getPrintJobPreview: vi.fn().mockRejectedValue({ code: "server.internal" }),
   });
@@ -5303,7 +5310,71 @@ it("reports a failed job preview request", async () => {
   await flush(el);
   q(el, "[data-test=view-job-j1]")!.click();
   await flush(el);
-  expect(text(el, "[role=alert]")).toContain(codeMessage("server.internal", "es-ES"));
+  expect(previewDialog(el).open).toBe(true);
+  expect(text(el, "[data-test=preview-error] [data-first-read-failed] [role=alert]")).toBe(
+    t("printers.preview_failed", "es-ES"),
+  );
+  expect(el.shadowRoot!.querySelector("p.error[role=alert]")).toBeNull();
+});
+
+it("opens the preview with the panel when the first View cannot reach the box, and Try again draws the printout", async () => {
+  const api = stubApi();
+  vi.mocked(api.getPrintJobPreview).mockRejectedValueOnce({ code: "connection.failed" });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  const preview = previewDialog(el);
+  expect(preview.open).toBe(true);
+  expect(q(el, "[data-test=preview-error] [data-stage=unreachable]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("p.error[role=alert]")).toBeNull();
+  q(el, "[data-test=preview-error] [data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await flush(el);
+  expect(vi.mocked(api.getPrintJobPreview).mock.calls).toEqual([["j1"], ["j1"]]);
+  expect(preview.shadowRoot!.querySelector(".paper")).not.toBeNull();
+  expect(q(el, "[data-test=preview-error]")).toBeNull();
+  expect(preview.next).toBe(true);
+});
+
+it("keeps the window shut and shows the page's line when the first View is refused for its own reason", async () => {
+  const api = stubApi({
+    getPrintJobPreview: vi.fn().mockRejectedValue({ code: "printer.not_visible" }),
+  });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  expect(previewDialog(el).open).toBe(false);
+  expect(el.shadowRoot!.querySelector("p.error[role=alert]")?.textContent).toContain(
+    codeMessage("printer.not_visible", "es-ES"),
+  );
+});
+
+it("moves focus to the preview's heading once Try again has read the printout", async () => {
+  const api = stubApi();
+  const getPreview = vi.mocked(api.getPrintJobPreview);
+  const sample = await getPreview("sample");
+  getPreview
+    .mockClear()
+    .mockResolvedValueOnce(sample)
+    .mockRejectedValueOnce({ code: "server.internal" });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  q(el, "[data-test=preview-next]")!.click();
+  await flush(el);
+  q(el, "[data-test=preview-error] [data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await flush(el);
+  expect(getPreview.mock.calls).toEqual([["j1"], ["j2"], ["j2"]]);
+  const preview = previewDialog(el);
+  expect(preview.shadowRoot!.querySelector(".paper")).not.toBeNull();
+  const modal = preview.shadowRoot!.querySelector("wt-modal")!;
+  await vi.waitFor(() =>
+    expect(modal.shadowRoot!.activeElement).toBe(modal.shadowRoot!.querySelector("h2")),
+  );
 });
 
 it("guards repeated Add presses while pending, allows Test Print, and permits retry after failure", async () => {

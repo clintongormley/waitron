@@ -1407,7 +1407,7 @@ export const en = {
   "printers.preview_title": "Print job preview",
   "printers.preview_previous": "Previous print job",
   "printers.preview_next": "Next print job",
-  "printers.preview_loading": "Loading printout…",
+  "printers.preview_failed": "The printout could not be loaded.",
   "printers.preview_queued_at": "Queued · {time}",
   "printers.preview_delivered_at": "Delivered · {time}",
   "printers.preview_reprint_refused":
@@ -6826,7 +6826,7 @@ export const es: Record<StringKey, string> = {
   "printers.preview_title": "Vista previa de impresión",
   "printers.preview_previous": "Trabajo anterior",
   "printers.preview_next": "Trabajo siguiente",
-  "printers.preview_loading": "Cargando impresión…",
+  "printers.preview_failed": "No se pudo cargar la impresión.",
   "printers.preview_queued_at": "En cola · {time}",
   "printers.preview_delivered_at": "Entregado · {time}",
   "printers.preview_reprint_refused":

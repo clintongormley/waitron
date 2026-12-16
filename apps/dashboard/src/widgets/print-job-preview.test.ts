@@ -261,8 +261,53 @@ describe("print job preview", () => {
       open: true,
       preview: { ...preview, text: "", qrData: [], blocks: [] },
     });
-    expect(el.shadowRoot!.textContent).toContain(t("printers.preview_empty"));
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-test=preview-empty] .empty-read-message")
+        ?.textContent?.trim(),
+    ).toBe(t("printers.preview_empty"));
     expect(el.shadowRoot!.querySelector("pre")).toBeNull();
+  });
+
+  it("draws grey shapes while the printout loads, and no words", async () => {
+    const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+      open: true,
+      loading: true,
+    });
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("[data-test=preview-loading] wt-placeholder"),
+      ).not.toBeNull(),
+    );
+    const said = [...el.shadowRoot!.querySelectorAll("[role=status]")];
+    expect(said.map((status) => status.textContent!.trim())).toEqual([""]);
+  });
+
+  it("draws a failed printout read as the shared panel, and Try again calls the read", async () => {
+    const retry = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+      open: true,
+      failure: { error: { code: "server.internal" } },
+      retry,
+    });
+    const panel = el.shadowRoot!.querySelector(
+      "[data-test=preview-error] [data-first-read-failed]",
+    );
+    expect(panel?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      t("printers.preview_failed"),
+    );
+    panel!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the box cannot be reached", async () => {
+    const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+      open: true,
+      failure: { error: { code: "connection.failed" } },
+    });
+    expect(
+      el.shadowRoot!.querySelector("[data-test=preview-error] [data-stage=unreachable]"),
+    ).not.toBeNull();
   });
 
   it("starts closed without a selected preview", async () => {

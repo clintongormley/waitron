@@ -209,7 +209,7 @@ export const catalanPrinters = {
   "printers.preview_title": "Vista prèvia del treball d’impressió",
   "printers.preview_previous": "Treball d’impressió anterior",
   "printers.preview_next": "Treball d’impressió següent",
-  "printers.preview_loading": "Carregant el document…",
+  "printers.preview_failed": "No s’ha pogut carregar el document.",
   "printers.preview_queued_at": "A la cua · {time}",
   "printers.preview_delivered_at": "Enviat · {time}",
   "printers.preview_reprint_refused":

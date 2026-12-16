@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, registerIcons } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { columnsFor } from "@waitron/printing/src/layout.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -9,6 +10,8 @@ import "@waitron/ui/src/components/wt-icon-button.js";
 import type { A4PrintJobPreview, PrintJobPreview, PrintJobRow } from "../api/printing-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { jobStatusName } from "../i18n/domain.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import { relativeTime } from "./relative-time.js";
 import { printJobLabel } from "./print-job-label.js";
 import { jobErrorMessage, jobStatus, jobStatusTone, jobWaitMessage } from "./printer-job-status.js";
@@ -28,6 +31,9 @@ export class PrintJobPreviewDialog extends LitElement {
     baseStyles,
     paperStyles,
     invoicePreviewPageStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -82,9 +88,6 @@ export class PrintJobPreviewDialog extends LitElement {
       .invoice-page {
         max-inline-size: none;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .qr-data {
         overflow-wrap: anywhere;
       }
@@ -92,6 +95,7 @@ export class PrintJobPreviewDialog extends LitElement {
   ];
 
   readonly #paper = new PrintPaper();
+  readonly #printoutRead = new FirstListRead(this, () => this.open && this.loading);
 
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) preview: PrintJobPreview | A4PrintJobPreview | null = null;
@@ -99,7 +103,8 @@ export class PrintJobPreviewDialog extends LitElement {
   @property({ attribute: false }) job: PrintJobRow | null = null;
   @property() printerName = "";
   @property({ type: Boolean }) loading = false;
-  @property() error: string | null = null;
+  @property({ attribute: false }) failure: { error: unknown } | null = null;
+  @property({ attribute: false }) retry?: () => Promise<unknown>;
   @property({ attribute: false }) reprintError: { queuedAt: string; code: string } | null = null;
   @property({ type: Boolean }) previous = false;
   @property({ type: Boolean }) next = false;
@@ -210,8 +215,14 @@ export class PrintJobPreviewDialog extends LitElement {
       >
         ${this.job ? this.#summary(this.job) : nothing}
         <slot></slot>
-        ${this.loading ? html`<p role="status">${t("printers.preview_loading")}</p>` : nothing}
-        ${this.error ? html`<p class="error" role="alert" data-test="preview-error">${codeMessage(this.error)}</p>` : nothing}
+        ${this.loading ? this.#printoutRead.render("preview-loading") : nothing}
+        ${
+          this.failure
+            ? html`<div data-test="preview-error">
+                ${dashboardReadNotice(this.failure.error, this.retry, t("printers.preview_failed"))}
+              </div>`
+            : nothing
+        }
         ${
           preview?.kind === "a4"
             ? html`<div
@@ -246,7 +257,7 @@ export class PrintJobPreviewDialog extends LitElement {
                         <p class="qr-data">${data}</p>
                       </section>`,
                   )}
-                  ${preview.blocks.length === 0 && preview.qrData.length === 0 ? html`<p>${t("printers.preview_empty")}</p>` : nothing}
+                  ${preview.blocks.length === 0 && preview.qrData.length === 0 ? html`<div data-test="preview-empty">${emptyReadMessage(t("printers.preview_empty"))}</div>` : nothing}
                 `
               : nothing
         }

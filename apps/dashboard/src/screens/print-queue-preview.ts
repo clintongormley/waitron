@@ -1,3 +1,4 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { html, nothing } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { PrintJobRow } from "../api/printing-api.js";
@@ -17,7 +18,7 @@ export class PrintQueuePreview {
   job: PrintJobRow | null = null;
   paper: Paper | null = null;
   loading = false;
-  error: string | null = null;
+  failure: { error: unknown } | null = null;
   reprintError: HTMLElementTagNameMap["dashboard-print-job-preview"]["reprintError"] = null;
 
   constructor(private readonly changed: () => void) {}
@@ -28,7 +29,7 @@ export class PrintQueuePreview {
 
   close(): void {
     ++this.#read;
-    this.job = this.paper = this.error = this.reprintError = null;
+    this.job = this.paper = this.failure = this.reprintError = null;
     this.loading = false;
     this.changed();
   }
@@ -47,7 +48,7 @@ export class PrintQueuePreview {
     const read = ++this.#read;
     if (openingOrder === undefined) {
       this.job = job;
-      this.paper = this.error = this.reprintError = null;
+      this.paper = this.failure = this.reprintError = null;
       this.loading = true;
       this.changed();
     }
@@ -61,8 +62,12 @@ export class PrintQueuePreview {
       this.paper = paper;
     } catch (error) {
       if (read !== this.#read) return;
-      if (openingOrder !== undefined) throw error;
-      this.error = codeOf(error);
+      if (openingOrder !== undefined) {
+        if (!isUnreachableReadError(error) && codeOf(error) !== "server.internal") throw error;
+        this.#order = openingOrder;
+        this.job = job;
+      }
+      this.failure = { error };
     } finally {
       if (read === this.#read) {
         this.loading = false;
@@ -88,7 +93,8 @@ export class PrintQueuePreview {
       .job=${job}
       .printerName=${printerName}
       .loading=${this.loading}
-      .error=${this.error}
+      .failure=${this.failure}
+      .retry=${job === null ? undefined : () => this.show(job, api)}
       .reprintError=${this.reprintError}
       .previous=${previous !== undefined}
       .next=${next !== undefined}
