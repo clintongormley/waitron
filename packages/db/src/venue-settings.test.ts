@@ -52,9 +52,16 @@ describe("the venue document", () => {
       ok: false,
       field: "preparation",
     });
-    expect(api.isPreparationSource(source)).toBe(true);
+    expect(api.isPreparationSource({ ...saved, nodeId: "invalid" }, true)).toBe(false);
+    for (const entry of [
+      menu,
+      { ...menu, online: false, address: null },
+      { ...menu, online: false, published: false },
+    ])
+      expect(api.isPreparationSource({ ...source, menus: [entry] })).toBe(true);
     for (const invalid of [
       { ...source, origin: "http://cloud.example.test" },
+      { ...source, origin: source.origin + "/" },
       { ...source, code: "secret" },
       { ...source, menus: [menu, { ...menu, address: "dinner" }] },
       { ...source, menus: [menu, { ...menu, id: randomUUID() }] },

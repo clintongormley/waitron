@@ -459,7 +459,7 @@ describe("configuration export API", () => {
       prepare: boolean,
       state: "active" | "revoked",
       origin = cloudOrigin,
-      mode?: "demo" | "production",
+      mode?: "demo" | "production" | "offline",
     ) {
       const response = await app({
         prepare,
@@ -469,7 +469,7 @@ describe("configuration export API", () => {
           environment: mode === "production" ? "production" : "test",
           demo: mode === "demo" ? true : undefined,
           code: "private-code",
-          remoteAccessEnabled: true,
+          remoteAccessEnabled: mode !== "offline",
           registration: {
             venueId,
             installationId,
@@ -495,6 +495,8 @@ describe("configuration export API", () => {
         "a strong passphrase",
       );
     }
+    const offline = await download(true, "active", cloudOrigin, "offline");
+    expect(offline.preparation).toMatchObject({ cloudBackups: false, remoteAccess: false });
     const ring = loadKeyRing({
       WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64"),
       WAITRON_CREDENTIALS_KEY_VERSION: "1",
