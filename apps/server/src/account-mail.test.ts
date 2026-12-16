@@ -397,6 +397,9 @@ describe("account mail owner", () => {
       await suite.db.run(
         sql`update persons set password_hash=${hashPassword("correct horse")} where id=${personId}`,
       );
+      await suite.db.run(
+        sql`update persons set locale=${transport === "cloud" ? "es-ES" : "en-GB"} where id=${personId}`,
+      );
       const session = await withTransaction(suite.db, (tx) =>
         startManagementSession(tx, { method: "password", personId }),
       );
@@ -407,7 +410,6 @@ describe("account mail owner", () => {
             managementSessionId: session.token,
             displayName: "Recipient",
             email,
-            locale: transport === "cloud" ? "es-ES" : "en-GB",
             keyRing,
             queueEmailChange: true,
           }),

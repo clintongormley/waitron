@@ -884,7 +884,7 @@ it("lets a manager open their own hours from the account menu", async () => {
   const link = await openMyHours(el);
   await expect.poll(() => location.pathname).toBe("/my-hours");
   await expect.poll(() => requests).toContain("/management-api/me/attendance/hours?kind=week");
-  expect(link.getAttribute("aria-current")).toBe("page");
+  expect(link.shadowRoot!.querySelector("a")!.getAttribute("aria-current")).toBe("page");
   const panel = el.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
   expect(panel.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("My hours");
   expect(panel.shadowRoot!.querySelector("wt-tabs")).toBeNull();

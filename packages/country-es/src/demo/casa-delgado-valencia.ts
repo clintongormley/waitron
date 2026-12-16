@@ -208,8 +208,6 @@ export const CASA_DELGADO_VALENCIA = {
   staff: [
     {
       displayName: "Vicent Ferrer",
-      firstNames: "Vicent",
-      lastNames: "Ferrer",
       role: "manager",
       jobRoles: ["Waiter", "Manager on duty"],
       email: "manager@demo.waitron.local",
@@ -217,8 +215,6 @@ export const CASA_DELGADO_VALENCIA = {
     },
     {
       displayName: "Amparo Soler",
-      firstNames: "Amparo",
-      lastNames: "Soler",
       role: "supervisor",
       jobRoles: ["Waiter"],
       email: "amparo@demo.waitron.local",
@@ -226,8 +222,6 @@ export const CASA_DELGADO_VALENCIA = {
     },
     {
       displayName: "Neus Martí",
-      firstNames: "Neus",
-      lastNames: "Martí",
       role: "staff",
       jobRoles: ["Waiter"],
       email: "neus@demo.waitron.local",
@@ -235,8 +229,6 @@ export const CASA_DELGADO_VALENCIA = {
     },
     {
       displayName: "Pau Sanchis",
-      firstNames: "Pau",
-      lastNames: "Sanchis",
       role: "staff",
       jobRoles: ["Kitchen"],
       email: "pau@demo.waitron.local",
@@ -244,8 +236,6 @@ export const CASA_DELGADO_VALENCIA = {
     },
     {
       displayName: "Clara Peris",
-      firstNames: "Clara",
-      lastNames: "Peris",
       role: "staff",
       jobRoles: ["Kitchen"],
       email: "clara@demo.waitron.local",

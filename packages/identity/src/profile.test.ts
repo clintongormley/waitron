@@ -134,7 +134,6 @@ describe("your profile", () => {
       lastNames: " Lovelace ",
       telephone: " +44 20 7946 0958 ",
       email: f.email,
-      locale: "en-GB",
     };
     await withTransaction(suite.db, (tx) =>
       saveOwnProfile(tx, { ...f, ...details, keyRing: TOTP_KEY_RING }),
@@ -188,7 +187,7 @@ describe("your profile", () => {
       telephone: "+44 20 7946 0958",
       email: f.email,
       pendingEmail: "changed@example.com",
-      locale: "en-GB",
+      locale: null,
     });
     await expect(
       withTransaction(suite.db, (tx) =>
@@ -226,7 +225,6 @@ describe("your profile", () => {
           ...f,
           displayName: "Queued profile",
           email: "new@example.com",
-          locale: "en-GB",
           keyRing: TOTP_KEY_RING,
           queueEmailChange,
         }),
@@ -252,13 +250,11 @@ describe("your profile", () => {
       lastNames: "Lovelace",
       telephone: null,
       email: f.email,
-      locale: "en-GB",
     };
     for (const [patch, code] of [
       [{ displayName: " " }, "profile.invalid"],
       [{ email: "bad" }, "person.email_invalid"],
       [{ telephone: "12345" }, "person.telephone_invalid"],
-      [{ locale: "xx" }, "locale.unsupported"],
       [{ email: "taken@example.com" }, "person.email_taken"],
     ] as const) {
       await expect(
@@ -286,7 +282,6 @@ describe("your profile", () => {
       lastNames: "Lovelace",
       telephone: null,
       email: f.email,
-      locale: "en-GB",
     };
     for (const [patch, field] of [
       [{ displayName: "  " }, "displayName"],
@@ -309,7 +304,6 @@ describe("your profile", () => {
       firstNames: "Ada",
       lastNames: "Lovelace",
       email: f.email,
-      locale: "en-GB",
     };
     await withTransaction(suite.db, (tx) =>
       saveOwnProfile(tx, { ...base, telephone: "  +34 600 000 000  ", keyRing: TOTP_KEY_RING }),
@@ -350,7 +344,6 @@ describe("your profile", () => {
           ...f,
           displayName: " already here ",
           email: f.email,
-          locale: "en-GB",
           keyRing: TOTP_KEY_RING,
         }),
       ),
@@ -726,7 +719,6 @@ describe("your profile", () => {
             ...f,
             displayName: "Name",
             email: contested,
-            locale: "en-GB",
             keyRing: TOTP_KEY_RING,
           }),
         ),
@@ -744,7 +736,6 @@ describe("your profile", () => {
     const details = {
       ...f,
       displayName: "Name",
-      locale: "en-GB",
     };
     await withTransaction(suite.db, (tx) =>
       saveOwnProfile(tx, {

@@ -836,7 +836,7 @@ trusts the box keep native details.
 What each element sends, and what its code does not show at a glance:
 
 - `wt-button`: `aria-label`, `aria-description`, `aria-haspopup`, `aria-expanded` and `aria-invalid`
-  are forwarded to the inner `<button>`. Native `click`.
+  are forwarded to the inner `<button>`. With `href`, the inner link receives `aria-label` and `aria-current`. Native `click`.
 - `wt-icon-button`: `.pressed` is a property only: omit it for an action, set `false` or `true` for a
   toggle; the consumer sets it.
 - `wt-card`: `cardFrameStyles` and `cardRaisedStyles` export its frame for a component drawn as a

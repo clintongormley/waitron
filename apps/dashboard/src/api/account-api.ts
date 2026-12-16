@@ -46,7 +46,6 @@ export interface ProfileDetails extends ProfileCredentials {
   lastNames: string;
   telephone: string | null;
   email: string;
-  locale: string;
 }
 
 export type PasskeyOptions = Record<string, unknown>;

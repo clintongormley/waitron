@@ -4,7 +4,7 @@ export const profileScreenStyles = css`
   :host {
     display: block;
   }
-  wt-modal[data-details]::part(dialog) {
+  wt-modal[block-start]::part(dialog) {
     height: fit-content;
   }
   section {

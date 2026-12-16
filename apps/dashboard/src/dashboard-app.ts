@@ -3435,6 +3435,7 @@ export class DashboardApp extends LitElement {
       <wt-modal
         size="standard"
         class="account-settings"
+        block-start="40"
         heading=${t("profile.title")}
         .open=${this.profileOpen}
         .beforeClose=${this.#beforeProfileClose}

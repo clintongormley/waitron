@@ -21,6 +21,7 @@ export const galicianProfile = {
   "person.last_names": "Apelido ou apelidos",
   "person.pin": "PIN",
   "person.telephone": "Teléfono",
+  "staff.field_telephone": "Teléfono",
   "profile.details": "Os teus datos",
   "profile.security": "Inicio de sesión",
   "profile.missing": "Falta",

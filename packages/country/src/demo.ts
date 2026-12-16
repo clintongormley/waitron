@@ -213,8 +213,6 @@ export interface CountryDemoPlacement {
 export interface CountryDemoPerson {
   readonly jobRoles: readonly string[];
   readonly displayName: string;
-  readonly firstNames: string;
-  readonly lastNames: string;
   readonly role: string;
   readonly email: string;
   readonly dashboardLogin: boolean;

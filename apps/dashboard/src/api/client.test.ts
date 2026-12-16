@@ -274,7 +274,6 @@ describe("DashboardApi", () => {
       lastNames: "Rivera",
       telephone: null,
       email: "alex@example.com",
-      locale: "en-GB",
     };
     await api.saveProfile(details);
     await api.changePassword({ password: "replacement" });

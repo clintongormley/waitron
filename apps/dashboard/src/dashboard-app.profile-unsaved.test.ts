@@ -126,6 +126,7 @@ it("uses the account menu name for the window behind Edit", async () => {
   const { outer, inner } = await mount();
   for (const modal of [outer, inner]) {
     const dialog = modal.shadowRoot!.querySelector("dialog")!;
+    expect(dialog.getBoundingClientRect().top).toBe(40);
     expect(dialog.computedStyleMap().get("height")?.toString()).toBe("fit-content");
   }
   expect(outer.heading).toBe(t("action.account_settings"));
@@ -278,7 +279,6 @@ it("a successful child write commits before a refused refresh, then outer close 
     lastNames: "Lovelace",
     telephone: "123456",
     email: "ada@example.com",
-    locale: "en-GB",
   });
   expect(unload()).toBe(false);
   close(m, "footer");
@@ -361,7 +361,6 @@ it("a save invalidates an older outer Discard without closing the saved profile"
     lastNames: "Lovelace",
     telephone: "123456",
     email: "ada@example.com",
-    locale: "en-GB",
   });
   expect(m.outer.open).toBe(true);
   expect(m.screen.isConnected).toBe(true);

@@ -80,13 +80,6 @@ function apiStub(overrides: Record<string, unknown> = {}) {
         },
       ],
     }),
-    getLocales: vi.fn().mockResolvedValue({
-      locales: [
-        { code: "en-GB", label: "English" },
-        { code: "es-ES", label: "Español" },
-      ],
-      venueDefault: "en-GB",
-    }),
     getGoogleConfig: vi.fn().mockResolvedValue({
       configured: true,
       privacyNoticeUrl: "https://restaurant.example/privacy",
@@ -293,7 +286,7 @@ describe("your profile", () => {
     const profile = await apiStub().getProfile();
     const { el } = await mount({
       getProfile: vi.fn().mockResolvedValue({ ...profile, firstNames: null }),
-      getLocales: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      getGoogleConfig: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
     expect((el as unknown as { error: string }).error).toBe(codeMessage("connection.failed"));
@@ -514,20 +507,19 @@ describe("your profile", () => {
   });
 
   it.each([true, false])(
-    "omits unconfigured Google and shows authenticator status (enabled %s)",
+    "keeps Remove only for linked Google accounts and shows authenticator status (enabled %s)",
     async (enabled) => {
       const { el } = await mount({
-        getProfile: vi
-          .fn()
-          .mockResolvedValue({
-            ...(await apiStub().getProfile()),
-            hasGoogle: enabled,
-            hasTotp: enabled,
-          }),
+        getProfile: vi.fn().mockResolvedValue({
+          ...(await apiStub().getProfile()),
+          hasGoogle: enabled,
+          hasTotp: enabled,
+        }),
         getGoogleConfig: vi.fn().mockResolvedValue({ configured: false }),
       });
       const signIn = el.shadowRoot!.querySelector('[slot="security"]')!;
-      expect(signIn.textContent).not.toContain(t("profile.google_login"));
+      expect(signIn.querySelector("[data-test=setup-google]")).toBeNull();
+      expect(!!signIn.querySelector("[data-test=unlink-google]")).toBe(enabled);
       const action = signIn.querySelector(
         enabled ? "[data-test=recovery-codes]" : "[data-test=setup-authenticator]",
       )!;
@@ -569,7 +561,6 @@ describe("your profile", () => {
       lastNames: "Rivera",
       telephone: "+34 600 000 000",
       email: "alex@example.com",
-      locale: "en-GB",
     });
   });
   it("holds the phone field to the same width as the inputs above it in the edit modal on a wide window", async () => {
@@ -812,7 +803,7 @@ describe("your profile", () => {
           input(el, "displayName", "Saved name");
         }
         if (change === "auxiliary failure")
-          api.getLocales.mockRejectedValue({ code: "connection.failed" });
+          api.getGoogleConfig.mockRejectedValue({ code: "connection.failed" });
         const updated = new Promise<void>((resolve) =>
           el.addEventListener("profile-updated", () => resolve(), { once: true }),
         );
@@ -1145,7 +1136,7 @@ it("fills in the details of a screen opened while the server could not be reache
   const api = Object.assign(
     apiStub({
       getProfile: vi.fn().mockRejectedValueOnce(down).mockImplementation(stub.getProfile),
-      getLocales: vi.fn().mockRejectedValueOnce(down).mockImplementation(stub.getLocales),
+      getGoogleConfig: vi.fn().mockRejectedValueOnce(down).mockImplementation(stub.getGoogleConfig),
     }),
     { liveData },
   );
@@ -1212,32 +1203,10 @@ describe("your profile — validation, refusals and the remaining actions", () =
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
   });
 
-  it("does not take the venue language when it arrives after the screen was removed", async () => {
-    let answer!: (value: unknown) => void;
-    const { el } = await mount({
-      getLocales: vi.fn().mockReturnValue(
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-      ),
-    });
-    el.remove();
-    answer({ locales: [{ code: "en-GB", label: "English" }], venueDefault: "en-GB" });
-    await flush(el);
-    expect((el as unknown as { venueLocale: string }).venueLocale).toBe("");
-  });
-
   it("keeps language out of details and Edit even without a saved language", async () => {
     const profile = await baseProfile({ lastNames: null, email: null, locale: null });
     const { el } = await mount({
       getProfile: vi.fn().mockResolvedValue(profile),
-      getLocales: vi.fn().mockResolvedValue({
-        locales: [
-          { code: "en-GB", label: "English" },
-          { code: "es-ES", label: "Español" },
-        ],
-        venueDefault: "es-ES",
-      }),
     });
     const values = [...el.shadowRoot!.querySelectorAll(".row")].map((row) => [
       row.querySelector(".field-label")!.textContent,
@@ -1732,18 +1701,6 @@ describe("your profile — field errors and request refusals", () => {
     await flush(el);
     expect(field(el, "setupCode").error).toBe("");
     expect(await bottomOf(el)).toBe("");
-  });
-
-  it("reports a refused saved language on the form, leaving Save working", async () => {
-    const { el, host } = await mount({
-      saveProfile: vi.fn().mockRejectedValue({ code: "locale.unsupported" }),
-    });
-    await editDetails(el);
-    input(el, "telephone", "+34 600 000 001");
-    await click(el, "save");
-    expect(await bottomOf(el)).toBe(codeMessage("locale.unsupported"));
-    expect(await nativeSaveDisabled(el)).toBe(false);
-    await expectNoA11yViolations(host);
   });
 
   it("keeps an unchanged incomplete profile quiet and disabled", async () => {

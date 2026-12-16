@@ -79,7 +79,6 @@ describe("your profile", () => {
         lastNames: "Owner",
         telephone: "+34 600 000 000",
         email: "profile@example.com",
-        locale: "en-GB",
       }),
     });
     expect(saved.status).toBe(200);

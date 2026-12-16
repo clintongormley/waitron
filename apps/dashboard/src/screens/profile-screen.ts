@@ -125,7 +125,6 @@ export class ProfileScreen extends LitElement {
   @state() private emailStatus: "sent" | "captured" | "unconfigured" | null = null;
   @state() private saved = false;
   @state() private busy = false;
-  private venueLocale = "";
   private removingId = "";
   @state() private totpSetup: { enrollmentId: string; secret: string; uri: string } | null = null;
   @state() private totpQr = "";
@@ -232,9 +231,6 @@ export class ProfileScreen extends LitElement {
       this.#queries.watch("getGoogleConfig", [], (value) => {
         this.googleConfigured = value.configured;
         this.privacyNoticeUrl = value.privacyNoticeUrl ?? "";
-      }),
-      this.#queries.watch("getLocales", [], (locales) => {
-        this.venueLocale = locales.venueDefault;
       }),
     ]);
     return applied;
@@ -484,7 +480,6 @@ export class ProfileScreen extends LitElement {
           lastNames: f.lastNames.trim(),
           telephone: f.telephone.trim() || null,
           email: f.email.trim(),
-          locale: this.profile!.locale ?? this.venueLocale,
           ...credentials,
         });
       else if (this.mode === "password")
@@ -899,7 +894,7 @@ export class ProfileScreen extends LitElement {
           </div>
           ${this.#startError("totp")}
           ${
-            this.googleConfigured
+            this.googleConfigured || p.hasGoogle
               ? html`
                   <div class="action-row">
                     <div class="text">
@@ -1006,7 +1001,7 @@ export class ProfileScreen extends LitElement {
     this.#fieldErrors = form.fields;
     return html`
       <wt-modal
-        ?data-details=${this.mode === "details"}
+        block-start=${this.mode === "details" ? "40" : nothing}
         size=${this.mode === "details" || this.mode === "totp" ? "standard" : "compact"}
         heading=${this.#modalHeading()}
         .open=${this.mode !== "view" && this.mode !== "remove"}

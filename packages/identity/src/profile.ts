@@ -15,7 +15,7 @@ import {
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { and, eq, gt, isNull, lte, ne } from "drizzle-orm";
-import { AppError, assertSupportedLocale } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import { checkedPersonTelephone } from "./person-telephone.js";
 import { foldForUniqueness } from "./fold.js";
 import { confirmEmailChangeByCode, queueAccountMail } from "./account-action.js";
@@ -317,7 +317,6 @@ export async function saveOwnProfile(
       lastNames?: string;
       telephone?: string | null;
       email: string;
-      locale: string;
       queueEmailChange: boolean;
     },
 ): Promise<{ queued: boolean } | null> {
@@ -332,7 +331,6 @@ export async function saveOwnProfile(
     throw new AppError("profile.invalid", { field: "lastNames" });
   const telephone = await checkedPersonTelephone(tx, input.telephone, person.telephone);
   const email = normalizeAndValidateEmail(input.email);
-  const locale = assertSupportedLocale(input.locale);
   const changedEmail = email !== person.email;
   if (changedEmail) await verifyCurrent(tx, person, input);
   await assertDisplayNameAvailable(tx, displayName, person.id);
@@ -351,7 +349,6 @@ export async function saveOwnProfile(
           // would be read by the index as a request nobody made.
           pendingEmail: changedEmail ? email : null,
           pendingEmailFolded: changedEmail ? foldForUniqueness(email) : null,
-          locale,
         }),
       )
       .where(eq(persons.id, person.id));

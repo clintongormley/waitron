@@ -241,7 +241,6 @@ it("an edited detail is ready and sends the stored fields beside it", async () =
     lastNames: "Rivera",
     telephone: "+34 600 000 001",
     email: "alex@example.com",
-    locale: "es-ES",
   });
 });
 

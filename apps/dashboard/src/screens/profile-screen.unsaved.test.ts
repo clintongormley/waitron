@@ -238,7 +238,6 @@ it("commits a submitted profile before refresh refuses, without losing newer del
     lastNames: "Lovelace",
     telephone: null,
     email: "ada@example.com",
-    locale: "en-GB",
   });
   expect(value(mounted.screen, "displayName")).toBe("Ada C");
   change(mounted.screen, "displayName", "Ada B");

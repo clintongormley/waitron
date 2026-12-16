@@ -44,8 +44,6 @@ export async function seedStaff(
       .values(
         withFoldedPersonKeys({
           displayName: person.displayName,
-          firstNames: person.firstNames,
-          lastNames: person.lastNames,
           pinHash,
           passwordHash,
           email: person.email,

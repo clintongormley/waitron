@@ -25,7 +25,11 @@ import { catalanBackups, valencianBackups } from "./strings/backups.js";
 import { catalanDevices, valencianDevices } from "./strings/devices.js";
 import { catalanPrinters, valencianPrinters } from "./strings/printers.js";
 import { catalanServers, valencianServers } from "./strings/servers.js";
-import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in-shell.js";
+import {
+  catalanProfile,
+  catalanSignInAndShell,
+  valencianSignInAndShell,
+} from "./strings/sign-in-shell.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianOrders } from "./strings/orders-gl.js";
 import { galicianOverview } from "./strings/overview-gl.js";
@@ -10961,6 +10965,7 @@ export const regionalDashboardCatalogues = {
   },
   "ca-ES": {
     ...catalanSignInAndShell,
+    ...catalanProfile,
     ...catalanUsersAndAccessRoles,
     ...catalanServers,
     ...catalanBackups,
