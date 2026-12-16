@@ -650,7 +650,7 @@ function noCompletedOriginal(tx: Transaction) {
 
 /**
  * The sales whose current attempt could be one this source raises for, which
- * {@link undeliveredInvoice} decides, less the receipts {@link neitherVoidedNorReissued} excludes.
+ * {@link readUndeliveredInvoices} decides, less the receipts {@link neitherVoidedNorReissued} excludes.
  */
 async function undeliveredCandidates(tx: Transaction) {
   const invoice = {
@@ -676,7 +676,11 @@ async function undeliveredCandidates(tx: Transaction) {
           inArray(invoiceDeliveries.status, ["failed", "unknown"]),
           and(eq(invoiceDeliveries.status, "queued"), eq(invoiceDeliveries.medium, "a4")),
           and(eq(invoiceDeliveries.status, "sending"), isNotNull(printJobs.printerHold)),
-          and(eq(invoiceDeliveries.status, "queued"), eq(printers.active, false)),
+          and(
+            eq(invoiceDeliveries.status, "queued"),
+            eq(printers.active, false),
+            eq(sales.replacesOriginal, true),
+          ),
         ),
         or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(tx, sales.id)),
         noCompletedOriginal(tx),
@@ -696,7 +700,11 @@ async function undeliveredCandidates(tx: Transaction) {
         isReceiptPrinter(),
         or(
           eq(printJobs.status, "failed"),
-          and(eq(printJobs.status, "queued"), eq(printers.active, false)),
+          and(
+            eq(printJobs.status, "queued"),
+            eq(printers.active, false),
+            eq(sales.replacesOriginal, true),
+          ),
         ),
         eq(printJobs.kind, "document"),
         eq(printJobs.receiptCopy, false),
@@ -732,10 +740,12 @@ export async function readUndeliveredInvoices(
     includeSimplifiedEmail: true,
   });
   const context = await readUndeliveredContext(tx, ids, testPages);
-  const switchedOff = await tx
-    .select({ id: printers.id })
-    .from(printers)
-    .where(and(isReceiptPrinter(), eq(printers.active, false)));
+  const switchedOff = candidates.some((sale) => sale.replacesOriginal)
+    ? await tx
+        .select({ id: printers.id })
+        .from(printers)
+        .where(and(isReceiptPrinter(), eq(printers.active, false)))
+    : [];
   return candidates.flatMap((sale) => {
     const status = statuses.get(sale.id)!;
     const { current, originalPrinterId } = status;

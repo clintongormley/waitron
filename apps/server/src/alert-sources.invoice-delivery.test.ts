@@ -983,6 +983,34 @@ describe("invoiceDeliveryAlertSource's database reads", () => {
     expect(five.raised).toBe(5);
     expect(five.queries).toBe(one.queries);
   });
+
+  it.each(["tracked", "untracked"] as const)(
+    "reads no more for an ordinary full invoice whose %s print waits on a switched-off printer than for none",
+    async (print) => {
+      const v = await venue();
+      const none = await countedAlerts();
+      const { saleId } = await invoice(v);
+      if (print === "tracked") await attempt(v, saleId, "receipt", "queued");
+      else await receiptJob(saleId);
+      await suite.db.update(printers).set({ active: false });
+
+      expect(await countedAlerts()).toEqual(none);
+    },
+  );
+
+  it("reads the switched-off printers only when a replacement may be owed", async () => {
+    const v = await venue();
+    const { saleId } = await invoice(v);
+    await attempt(v, saleId, "receipt", "failed");
+    const ordinary = await countedAlerts();
+    expect(ordinary.raised).toBe(1);
+
+    const replacementId = await withTransaction(suite.db, (tx) =>
+      insertCorrective(tx, brandSaleId(saleId), { replaces: true }),
+    );
+    await attempt(v, replacementId, "receipt", "failed");
+    expect(await countedAlerts()).toEqual({ queries: ordinary.queries + 1, raised: 2 });
+  });
 });
 
 describe("invoiceDeliveryAlertSource, while an office printer holds a job", () => {

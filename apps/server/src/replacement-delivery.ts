@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, ne, not, or, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isReceiptPrinter,
@@ -118,7 +118,8 @@ export async function sendFiledReplacement(
 }
 
 /** `"email"` unless the email this box sent it by has failed; `"print"` while any original of it is
- * printing or once one printed, whoever asked for it, an office print unless it failed. */
+ * printing or once one printed, or a copy {@link noCompletedPrint} counts, whoever asked for it, an
+ * office print unless it failed. */
 export async function readSentReplacement(
   tx: Transaction,
   saleId: string,
@@ -142,10 +143,22 @@ export async function readSentReplacement(
   if (sent.some(({ medium }) => medium === "email")) return "email";
   if (sent.length > 0) return "print";
   const [print] = await tx
-    .select({ id: printJobs.id })
-    .from(printJobs)
-    .where(originalPrintDoneOrTrying(saleId))
-    .limit(1);
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.id, saleId),
+        or(
+          exists(
+            tx
+              .select({ one: sql`1` })
+              .from(printJobs)
+              .where(originalPrintDoneOrTrying(saleId)),
+          ),
+          not(noCompletedPrint(tx)),
+        ),
+      ),
+    );
   return print === undefined ? null : "print";
 }
 

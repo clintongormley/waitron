@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
@@ -156,22 +156,7 @@ async function receipt() {
 }
 
 /** Prints `saleId`'s original on the till's receipt printer. */
-async function printOriginal(saleId: string) {
-  const [device] = await venue.db
-    .select({ printerId: devices.receiptPrinterId })
-    .from(devices)
-    .where(eq(devices.id, venue.deviceId));
-  const job = await inTx(venue, (tx) =>
-    enqueuePrintJob(tx, device!.printerId!, new Uint8Array([27, 64]), null, {
-      saleId,
-      receiptCopy: false,
-    }),
-  );
-  await venue.db
-    .update(printJobs)
-    .set({ status: "done", attempts: 1 })
-    .where(eq(printJobs.id, job.jobId));
-}
+const printOriginal = async (saleId: string) => printJob(saleId, await tillPrinter(), "done");
 
 /** What the dashboard's undelivered-invoice alert says of `saleId`, if it lists it. */
 async function alertOf(saleId: string) {
@@ -278,7 +263,7 @@ async function printJob(
   if (status !== "queued")
     await venue.db
       .update(printJobs)
-      .set({ status, attempts: MAX_DELIVERY_ATTEMPTS })
+      .set({ status, attempts: status === "failed" ? MAX_DELIVERY_ATTEMPTS : 1 })
       .where(eq(printJobs.id, job.jobId));
 }
 
@@ -818,6 +803,28 @@ describe("whether a receipt's replacement is printed or emailed", () => {
     });
     expect(await again("done", 1)).toEqual(printedOn(x));
   });
+
+  it("answers a repeated request that it printed, and lists it no longer, once a copy prints after its own print gave up", async () => {
+    const saleId = await receipt();
+    const [x, y] = [await newPrinter(), await newPrinter()];
+    await printJob(saleId, x, "done");
+    const record = await refused(saleId);
+    const actionKey = randomUUID();
+    const first = await putRight(record, mailWorks, actionKey);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.saleId, first.saleId));
+    await printJob(first.saleId, y, "queued", true);
+    const again = async () => wentOut(await putRight(record, mailWorks, actionKey));
+    const withCopy = { ...printedOn(x), on: [x, `copy:${y}`] };
+    expect(await again()).toEqual({ ...withCopy, sent: null, listed: true });
+    await venue.db
+      .update(printJobs)
+      .set({ status: "done", attempts: 1 })
+      .where(and(eq(printJobs.saleId, first.saleId), eq(printJobs.receiptCopy, true)));
+    expect(await again()).toEqual(withCopy);
+  });
 });
 
 describe("a printed full invoice's replacement", () => {
@@ -950,5 +957,17 @@ describe("a printed full invoice's replacement", () => {
     expect(first.sent).toBeNull();
     await printJob(first.saleId, await newPrinter(), "done");
     expect((await putRight(record, mailWorks, actionKey)).sent).toBe("print");
+  });
+
+  it("answers a repeated request that nothing was sent, and still lists it, when only a copy has printed", async () => {
+    const record = await refused(await fullInvoice());
+    const actionKey = randomUUID();
+    const first = await putRight(record, mailWorks, actionKey);
+    const x = await newPrinter();
+    await printJob(first.saleId, x, "done", true);
+    expect(await wentOut(await putRight(record, mailWorks, actionKey))).toEqual({
+      ...listed,
+      on: [`copy:${x}`],
+    });
   });
 });
