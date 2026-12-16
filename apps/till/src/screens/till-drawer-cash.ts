@@ -161,7 +161,7 @@ export class TillDrawerCash extends LitElement {
               ? "drawer_entry.reopen"
               : code === "submission.id_reused"
                 ? "drawer_entry.reused"
-                : "drawer_entry.failed",
+                : "drawer_close.failed",
         ),
       };
     }

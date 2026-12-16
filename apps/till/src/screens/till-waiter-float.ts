@@ -261,7 +261,7 @@ export class TillWaiterFloat extends LitElement {
         : code === "drawer.assignment_changed" || code === "drawer.no_printer"
           ? t("waiter_float.reopen")
           : code === undefined
-            ? t("waiter_float.unavailable")
+            ? t("drawer_close.failed")
             : codeMessage(code, currentLocale(), refusal);
     } finally {
       this.busy = false;

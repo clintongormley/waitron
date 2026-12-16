@@ -4,7 +4,7 @@ import { deferred } from "../../test/clock-app.js";
 import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { TillApi } from "../api/client.js";
 import { en, es } from "../i18n/strings.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 
 const previousLocale = currentLocale();
@@ -182,7 +182,7 @@ it("marks the reason after an invalid Save and uses the same submission on a ret
   await userEvent.click(action(el, "save"));
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent?.trim())
-    .toBe("Could not save the cash entry.");
+    .toBe("Request unsuccessful, please try again.");
   expect(action(el, "save").disabled).toBe(false);
   expect(reportedSaved).not.toHaveBeenCalled();
   const closed = new Promise<Event>((resolve) =>
@@ -313,7 +313,7 @@ it.each([
   ["drawer.assignment_changed", "drawer_entry.reopen"],
   ["drawer.no_printer", "drawer_entry.reopen"],
   ["submission.id_reused", "drawer_entry.reused"],
-  ["drawer.entry_invalid_field", "drawer_entry.failed"],
+  ["drawer.entry_invalid_field", "drawer_close.failed"],
 ] as const)(
   "explains a %s refusal naming neither field with %s and offers no Log out",
   async (code, message) => {
@@ -344,9 +344,21 @@ it("offers Log out after a permission refusal, and drops it once a retry fails o
     document.removeEventListener("logout", loggedOut);
   }
   await userEvent.click(action(el, "save"));
-  await expect.poll(() => feedback(el)).toContain(en["drawer_entry.failed"]);
+  await expect.poll(() => feedback(el)).toContain(en["drawer_close.failed"]);
   expect(logout(el)).toBeUndefined();
 });
+
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "says only that the request failed when the cause is unknown, in %s",
+  async (locale) => {
+    const el = await mountFilled(
+      vi.fn<TillApi["saveDrawerEntry"]>().mockRejectedValue(new Error("offline")),
+    );
+    setLocale(locale);
+    await userEvent.click(action(el, "save"));
+    await expect.poll(() => feedback(el)).toBe(t("first_read.failed", locale));
+  },
+);
 
 it("saves on Enter in the reason and on the keyboard's Enter at the pad", async () => {
   const saveDrawerEntry = vi

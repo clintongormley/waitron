@@ -52,7 +52,6 @@ export const catalanHoursAndDrawer = {
   "drawer_entry.add_amount": "Afegeix {amount}",
   "drawer_entry.take_amount": "Retira {amount}",
   "drawer_entry.opens_drawer": " · s’obre el calaix",
-  "drawer_entry.failed": "No s’ha pogut desar el moviment d’efectiu.",
   "drawer_entry.reopen": "El calaix ha canviat.",
   "drawer_entry.reused": "Aquest moviment ja s’ha enviat amb altres dades.",
   "drawer_entry.permission":
@@ -122,7 +121,6 @@ export const catalanHoursAndDrawer = {
   "waiter_float.finished_short": "Fons liquidat. Falten {amount}.",
   "waiter_float.finished_over": "Fons liquidat. Sobren {amount}.",
   "waiter_float.opening": "S’està obrint el calaix…",
-  "waiter_float.unavailable": "No s’ha pogut carregar o desar el teu fons de canvi.",
   "waiter_float.read_failed": "No s’ha pogut carregar el teu fons de canvi.",
   "waiter_float.reopen": "El calaix ha canviat.",
 } satisfies Partial<Record<StringKey, string>>;
@@ -149,7 +147,6 @@ export const valencianHoursAndDrawer = {
   "drawer_entry.save": "Guarda",
   "drawer_entry.add_amount": "Afig {amount}",
   "drawer_entry.opens_drawer": " · s’obri el calaix",
-  "drawer_entry.failed": "No s’ha pogut guardar el moviment d’efectiu.",
   "drawer_entry.reused": "Este moviment ja s’ha enviat amb altres dades.",
   "drawer_entry.permission":
     "Per a registrar moviments en este calaix cal el permís «Obre els calaixos de la caixa».",
@@ -179,7 +176,6 @@ export const valencianHoursAndDrawer = {
   "waiter_float.return_note":
     "Posa {amount} en el calaix «{printer}». La diferència queda registrada a nom teu.",
   "waiter_float.finished_even": "Fons liquidat. El recompte coincidix.",
-  "waiter_float.unavailable": "No s’ha pogut carregar o guardar el teu fons de canvi.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const galicianHoursAndDrawer = {
@@ -233,7 +229,6 @@ export const galicianHoursAndDrawer = {
   "drawer_entry.add_amount": "Engade {amount}",
   "drawer_entry.take_amount": "Retira {amount}",
   "drawer_entry.opens_drawer": " · ábrese o caixón",
-  "drawer_entry.failed": "Non se puido gardar o movemento de efectivo.",
   "drawer_entry.reopen": "O caixón cambiou.",
   "drawer_entry.reused": "Este movemento xa se enviou con outros datos.",
   "drawer_entry.permission":
@@ -303,7 +298,6 @@ export const galicianHoursAndDrawer = {
   "waiter_float.finished_short": "Fondo liquidado. Faltan {amount}.",
   "waiter_float.finished_over": "Fondo liquidado. Sobran {amount}.",
   "waiter_float.opening": "Abrindo o caixón…",
-  "waiter_float.unavailable": "Non se puido cargar ou gardar o teu fondo de cambio.",
   "waiter_float.read_failed": "Non se puido cargar o teu fondo de cambio.",
   "waiter_float.reopen": "O caixón cambiou.",
 } satisfies Partial<Record<StringKey, string>>;
