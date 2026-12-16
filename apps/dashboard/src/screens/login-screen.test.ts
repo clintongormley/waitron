@@ -4035,6 +4035,25 @@ describe("login-screen: the sign-in card", () => {
   );
 
   it.each([1280, 390])(
+    "keeps the whole of Log in clear of Send a new temporary password, 4 px under it (%ipx)",
+    async (width) => {
+      await page.viewport(width, 900);
+      const el = await mountOn(openPassword);
+      click(el, "reset-by-email");
+      await flush(el);
+      const submit = el.shadowRoot!.querySelector("[data-test=submit]")!;
+      const resend = el.shadowRoot!.querySelector("[data-test=resend-reset]")!;
+      const button = submit.getBoundingClientRect();
+      const middle = button.left + button.width / 2;
+      for (const y of [button.top + 1, button.bottom - 4, button.bottom - 1])
+        expect(el.shadowRoot!.elementFromPoint(middle, y)).toBe(submit);
+      const link = resend.getBoundingClientRect();
+      expect(link.top - button.bottom).toBeCloseTo(4, 0);
+      expect(link.width).toBeCloseTo(button.width, 0);
+    },
+  );
+
+  it.each([1280, 390])(
     "on the code step, puts the code switch under the field at the right, Back at the bottom left and Log in at the bottom right (%ipx)",
     async (width) => {
       await page.viewport(width, 900);
