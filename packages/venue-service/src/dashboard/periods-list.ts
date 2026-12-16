@@ -458,7 +458,10 @@ export class PeriodsList extends LitElement {
   override render() {
     const model = this.model;
     const failure = this.#failure();
-    const listFailure = this.address === null ? failure : undefined;
+    // The table draws the panel only in place of periods never read; elsewhere the panel stands in
+    // the page, clear of the rows.
+    const inTable = !model && this.readError !== undefined;
+    const pagePanel = inTable ? nothing : this.#renderFailure(failure);
     const season = this.currentSeason();
     const groups = (model?.departments ?? [])
       .filter((department) => department.active)
@@ -591,16 +594,17 @@ export class PeriodsList extends LitElement {
               >`
         }
       </div>
-      ${this.address === null ? nothing : this.#renderFailure(failure)}
+      ${this.address === null ? nothing : pagePanel}
       <div class="periods" ?hidden=${this.address !== null}>
         <p class="intro">
           ${t("period.intro")} ${t("period.calendar_before")}<a href=${hoursPath()}
             >${t("period.calendar_link")}</a
           >${t("period.calendar_after")}
         </p>
+        ${this.address === null ? pagePanel : nothing}
         ${
           model && rows.length === 0
-            ? html`${this.#renderLinkRefusal()} ${this.#renderFailure(listFailure)}
+            ? html`${this.#renderLinkRefusal()}
               ${
                 this.readError
                   ? nothing
@@ -626,8 +630,8 @@ export class PeriodsList extends LitElement {
                 .columns=${columns}
                 .phoneRow=${(row: PeriodRow) => this.phoneRow(row)}
                 .rows=${rows}
-                .loading=${!model && !failure}
-                .readError=${listFailure && { ...listFailure, retry: this.#reread }}
+                .loading=${!model && !inTable}
+                .readError=${inTable ? { ...failure!, retry: this.#reread } : undefined}
                 .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
                 .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
                 hide-tree-spacer

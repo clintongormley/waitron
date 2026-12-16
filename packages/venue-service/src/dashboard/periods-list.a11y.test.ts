@@ -148,9 +148,9 @@ async function mount(state: string, theme: "light" | "dark", inWindow = false) {
     );
   } else wrapper.append(screen);
   const failed = () =>
-    screen
-      .shadowRoot!.querySelector("wt-data-table")
-      ?.shadowRoot!.querySelector("[data-first-read-failed]") ?? null;
+    [screen.shadowRoot!, screen.shadowRoot!.querySelector("wt-data-table")?.shadowRoot]
+      .map((root) => root?.querySelector("[data-first-read-failed]"))
+      .find((panel) => panel) ?? null;
   const done = {
     "load-failed": failed,
     "painted-in-failed": failed,

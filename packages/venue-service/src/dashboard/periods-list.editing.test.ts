@@ -16,8 +16,6 @@ const hosts: HTMLElement[] = [];
 beforeEach(async () => {
   await page.viewport(1280, 900);
   setLocale("en");
-  // A back step the previous case asked for lands late, and nothing says whether one is pending.
-  await new Promise((resolve) => setTimeout(resolve, 50));
   history.replaceState({}, "", "/periods");
 });
 afterEach(() => {
@@ -363,6 +361,8 @@ it("updates the existing period and preserves every other submitted value", asyn
     },
   ]);
   await expect.poll(() => dialogOf(el)).toBeNull();
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 it("keeps a field refusal under the name and permits retry", async () => {
@@ -453,6 +453,7 @@ it.each(["p1", undefined])(
     expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       dialog.getBoundingClientRect().top,
     );
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
     expect(table(el)!.readError).toBeUndefined();
     expect(dialogOf(el)).toBe(dialog);
     down = false;
@@ -523,12 +524,15 @@ it("blocks duplicate pending writes and read-only submissions", async () => {
   expect(writes).toBe(1);
   resolve();
   await expect.poll(() => dialogOf(el)).toBeNull();
+  await expect.poll(() => location.pathname).toBe("/periods");
   const next = await edit(el, "p1");
   await change(next, "name", "Supper");
   el.readOnly = true;
   submit(next);
   await el.updateComplete;
   expect(writes).toBe(1);
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 it("ignores a late refused save after the screen disconnects", async () => {
@@ -747,6 +751,8 @@ it("sends a colour-only edit through the real period client and closes before a 
     ]);
   await expect.poll(() => dialogOf(el)).toBeNull();
   await expect.poll(() => reads).toBe(2);
+  // The back step lands late, and must not land in the next case.
+  await expect.poll(() => location.pathname).toBe("/periods");
 });
 
 it("Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {

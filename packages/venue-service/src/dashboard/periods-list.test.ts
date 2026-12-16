@@ -18,6 +18,7 @@ import { VENUE_SERVICE_STRINGS } from "./strings.js";
 const hosts: HTMLElement[] = [];
 beforeEach(async () => {
   setLocale("en");
+  history.replaceState({}, "", "/periods");
   await page.viewport(1280, 900);
 });
 afterEach(() => {
@@ -861,7 +862,8 @@ it("shows one panel when where periods are painted cannot be read, and Try again
   await expect
     .poll(() => failedWords(el))
     .toEqual(["Where periods are painted could not be loaded."]);
-  expect(grid.readError!.message).toBe(VENUE_SERVICE_STRINGS.en["period.painted_in_error"]);
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(el.shadowRoot);
+  expect(grid.readError).toBeUndefined();
   tryAgain(el).click();
   await expect.poll(() => failedWords(el)).toEqual([]);
   expect(reads).toBe(2);
@@ -1235,12 +1237,100 @@ it("says when the floor plan sets cannot be read", async () => {
   await loaded(el);
   await expect.poll(() => failedWords(el)).toEqual(["Floor plans could not be loaded."]);
   const grid = table(el)!;
-  expect(failedPanels(el)[0]!.getRootNode()).toBe(grid.shadowRoot);
+  expect(failedPanels(el)[0]!.getRootNode()).toBe(el.shadowRoot);
   expect(keys(grid)).toHaveLength(5);
-  expect(Number(getComputedStyle(grid.shadowRoot!.querySelector("tbody")!).opacity)).toBeLessThan(
-    1,
-  );
+  expect(getComputedStyle(grid.shadowRoot!.querySelector("tbody")!).opacity).toBe("1");
 });
+
+it.each([
+  [390, "two departments"],
+  [1280, "two departments"],
+  [390, "one period"],
+  [1280, "one period"],
+] as const)(
+  "at %i px with %s, the panel sits above the table and leaves the first period usable",
+  async (width, venue) => {
+    await page.viewport(width, 900);
+    const data = model();
+    if (venue === "one period") data.departments = data.departments.slice(2);
+    const first = venue === "one period" ? "p3" : "p1";
+    let down = false;
+    const el = await mount(
+      answering(() => {
+        if (down) throw new Error("down");
+        return data;
+      }),
+    );
+    const grid = await loaded(el);
+    down = true;
+    el.api.rereadWatches();
+    await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+    await grid.updateComplete;
+    const root = grid.shadowRoot!;
+    expect(root.querySelector("tbody")!.checkVisibility()).toBe(true);
+    expect(failedPanels(el)[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      grid.getBoundingClientRect().top,
+    );
+    expect(getComputedStyle(root.querySelector("tbody")!).opacity).toBe("1");
+    const row = root.querySelector(`tr[data-row-key="period:${first}"]`)!;
+    const atCentre = (target: Element) => {
+      const box = target.getBoundingClientRect();
+      return root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const menu = row.querySelector("wt-row-actions")!;
+    expect(atCentre(menu.shadowRoot!.querySelector("button")!)).toBe(menu);
+    const link = row.querySelector<HTMLElement>("a.row-activate")!;
+    expect(atCentre(link)?.closest("tr")).toBe(row);
+    await userEvent.click(link);
+    await expect.poll(() => dialogOf(el)?.period?.id).toBe(first);
+  },
+);
+
+it.each(["arrive", "fail"])(
+  "another failed read leaves the grey shapes until the periods %s",
+  async (outcome) => {
+    let answer!: (data: OpeningHoursModel) => void;
+    let fail!: (error: unknown) => void;
+    const el = await mount(
+      answering(
+        () =>
+          new Promise((resolve, reject) => {
+            answer = resolve;
+            fail = reject;
+          }),
+        () => Promise.reject(new Error("down")),
+      ),
+    );
+    await expect
+      .poll(() => failedWords(el))
+      .toEqual(["Where periods are painted could not be loaded."]);
+    const grid = table(el)!;
+    expect(grid.loading).toBe(true);
+    await expect
+      .poll(() => grid.shadowRoot!.querySelectorAll("wt-placeholder").length)
+      .toBeGreaterThan(0);
+    const panelAbove = () => {
+      const [panel, ...others] = failedPanels(el);
+      expect(others).toEqual([]);
+      expect(panel!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        grid.getBoundingClientRect().top,
+      );
+    };
+    panelAbove();
+    if (outcome === "arrive") {
+      answer(model());
+      await loaded(el);
+      await grid.updateComplete;
+      expect(failedWords(el)).toEqual(["Where periods are painted could not be loaded."]);
+      panelAbove();
+    } else {
+      fail(new Error("down"));
+      await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
+      expect(failedPanels(el)[0]!.getRootNode()).toBe(grid.shadowRoot);
+      expect(grid.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+    }
+  },
+);
 
 it("shows a fixed default by name and a missing plan ID as a dash", async () => {
   const read = () => {
