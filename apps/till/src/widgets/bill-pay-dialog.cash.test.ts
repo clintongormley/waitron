@@ -35,6 +35,7 @@ import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { refusalOf } from "../state/bill-payment.js";
 import {
   cashFootButtonTops,
+  deepActive,
   expectCashRoomGivenUp,
   pressCashFoot,
   pressCashKeys,
@@ -374,10 +375,43 @@ it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => 
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
   expect(foot(el).disabled).toBe(false);
   expect(text(foot(el))).toBe(t("bill_pay.take"));
+  expect(cashField(el).required).toBe(true);
+  const top = keyBoxes(el)[0]!.top;
   foot(el).click();
   await el.updateComplete;
   expect(cashField(el).error).toBe(t("amount.required"));
+  await expect.poll(deepActive).toBe(cashField(el).shadowRoot!.querySelector("input"));
+  expect(keyBoxes(el)[0]!.top).toBe(top);
   expect(foot(el).disabled).toBe(true);
+});
+
+it("keeps a failed Cash press separate from Pay and the next Cash visit", async () => {
+  const el = await mount({ tipsEnabled: true, fixedReader: { name: "Reader 1" } });
+  await openCash(el, reads(el));
+  await pressCashFoot(el);
+  expect(foot(el).disabled).toBe(true);
+  el.leavePayChild("cash");
+  await el.updateComplete;
+  find(el, "[data-quiet-pay-tip]")!.click();
+  await el.updateComplete;
+  const field = find<HTMLElementTagNameMap["wt-price-input"]>(
+    el,
+    'wt-price-input[name="cardTip"]',
+  )!;
+  const tip = field.shadowRoot!.querySelector("input")!;
+  tip.value = "1.234";
+  tip.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(field.error).toBe("");
+  const card = find<HTMLElementTagNameMap["wt-button"]>(el, "[data-quiet-pay-card]")!;
+  expect(card.disabled).toBe(false);
+  card.click();
+  await el.updateComplete;
+  expect(card.disabled).toBe(true);
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+  expect(foot(el).disabled).toBe(false);
+  expect(cashField(el).error).toBe("");
 });
 
 it("leaves a tip typed for the card on Pay out of Cash", async () => {

@@ -65,6 +65,19 @@ async function withCash(typed: string): Promise<CashPayHost> {
 describe("CashPayHost's check of the cash chosen", () => {
   afterEach(cleanupWidgets);
 
+  it("starts fresh after closing Cash with a failed press", async () => {
+    const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
+    el.cash.open(undefined);
+    await el.updateComplete;
+    await pressCashFoot(el);
+    expect(cashFoot(el).disabled).toBe(true);
+    el.cash.close();
+    el.cash.open(undefined);
+    await el.updateComplete;
+    expect(cashFoot(el).disabled).toBe(false);
+    expect(cashField(el)!.error).toBe("");
+  });
+
   it.each([
     ["", "amount.required"],
     ["1.234", "bill_pay.tendered_invalid"],
@@ -88,19 +101,16 @@ describe("CashPayHost's check of the cash chosen", () => {
   });
 
   it.each([
-    ["", "80.52", { short: false, change: null, error: "", ready: false }, null],
-    ["0", "80.52", { short: false, change: null, error: "", ready: false }, null],
-    ["50", "80.52", { short: true, change: null, error: "short", ready: false }, null],
-    ["80.52", "80.52", { short: false, change: "0.00", error: "", ready: true }, "80.52"],
-    ["90", "80.52", { short: false, change: "9.48", error: "", ready: true }, "90"],
-    ["90,5", "80.52", { short: false, change: "9.98", error: "", ready: true }, "90.5"],
-    ["90", null, { short: false, change: null, error: "", ready: true }, "90"],
+    ["", "80.52", { short: false, change: null, ready: false }, null],
+    ["0", "80.52", { short: false, change: null, ready: false }, null],
+    ["50", "80.52", { short: true, change: null, ready: false }, null],
+    ["80.52", "80.52", { short: false, change: "0.00", ready: true }, "80.52"],
+    ["90", "80.52", { short: false, change: "9.48", ready: true }, "90"],
+    ["90,5", "80.52", { short: false, change: "9.98", ready: true }, "90.5"],
+    ["90", null, { short: false, change: null, ready: true }, "90"],
   ] as const)("%j handed over against %j due", async (typed, due, expected, sent) => {
     const cash = await withCash(typed);
-    expect(cash.check(due)).toEqual({
-      ...expected,
-      error: expected.error === "short" ? t("bill_pay.tendered_short") : "",
-    });
+    expect(cash.check(due)).toEqual(expected);
     expect(cash.toSend(due)).toBe(sent);
   });
 
@@ -124,7 +134,8 @@ describe("CashPayHost's check of the cash chosen", () => {
         .toBe("Canvi per tornar");
       expect(el.shadowRoot!.querySelector("wt-choice-tile")?.label).toBe("Exacte");
       await typeCash(el, "50");
-      expect(el.cash.check("80.52").error).toBe("L’import no arriba al total del pagament.");
+      await pressCashFoot(el);
+      expect(cashField(el)!.error).toBe("L’import no arriba al total del pagament.");
     } finally {
       setLocale(previous);
     }
@@ -146,7 +157,8 @@ describe("CashPayHost's check of the cash chosen", () => {
         t("bill_pay.tendered"),
       );
       await typeCash(el, "50");
-      expect(el.cash.check("80.52").error).toBe(t("bill_pay.tendered_short"));
+      await pressCashFoot(el);
+      expect(cashField(el)!.error).toBe(t("bill_pay.tendered_short"));
     } finally {
       setLocale(previous);
     }
@@ -157,7 +169,6 @@ describe("CashPayHost's check of the cash chosen", () => {
     expect(cash.check("80.52", false)).toEqual({
       short: false,
       change: "9.48",
-      error: "",
       ready: false,
     });
   });

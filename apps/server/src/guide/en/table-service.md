@@ -1758,8 +1758,6 @@ you took, such as **Took €90.00 · give €9.48**: that one press takes the pa
 change to the guest; Cash never asks about a tip. A tip the guest leaves in cash goes in the tip
 jar, not in the drawer: a tip put in the drawer shows as a difference when you close it. If the bill
 changed meanwhile, the screen shows the new amounts and takes nothing; check them and press again.
-If you press **Take payment** with the amount blank or too low, the till shows the reason under
-the field. The button stays grey until you enter or choose enough cash.
 If a confirmation opens, use **Back** to return to **Cash**. From
 **Cash**, **Back**, your browser's Back or Escape returns at once, without asking, to the dish
 review, **Pay** or the same guest's share, wherever you chose the method, and takes nothing. From

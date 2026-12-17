@@ -545,11 +545,8 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #cashCheck() {
-    const { error, ready, change } = this.#cash.check(
-      this.amount,
-      this.takesCash && !this.#held("cash"),
-    );
-    return { error, ready, change: ready ? change : null };
+    const { ready, change } = this.#cash.check(this.amount, this.takesCash && !this.#held("cash"));
+    return { ready, change: ready ? change : null };
   }
 
   /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */

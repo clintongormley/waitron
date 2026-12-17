@@ -434,6 +434,8 @@ export function cashPay(screen: CashScreen): TemplateResult {
     value: typed ? screen.tendered : "",
     padValue: screen.typed ? screen.tendered : "",
     error: tiled ? "" : error,
+    required: true,
+    reserveError: t("bill_pay.tendered_short"),
     compact: screen.compactKeys,
     active: !tiled && !screen.busy,
     disabled: screen.busy,
@@ -559,15 +561,12 @@ export class CashPayHost {
     return this.#tendered;
   }
 
-  /** The cash chosen against `due`, for the screen: its change, the error when it is short, and
-   * whether the host, by its own `takes`, can send it now. */
   check(
     due: string | null,
     takes = true,
-  ): { short: boolean; change: string | null; error: string; ready: boolean } {
+  ): { short: boolean; change: string | null; ready: boolean } {
     const { valid, short, change } = cashCheck(this.#tendered, due);
-    const error = short ? t("bill_pay.tendered_short") : "";
-    return { short, change, error, ready: valid && !short && takes };
+    return { short, change, ready: valid && !short && takes };
   }
 
   /** The cash to send, checked at the press; null when there is none, or not enough. */

@@ -1860,9 +1860,7 @@ lo que has recibido, como **Recibido 90,00 € · cambio 9,48 €**: esa sola pu
 Devuelve todo ese cambio al cliente; Efectivo nunca pregunta por la propina. La propina que el
 cliente deje en efectivo va al bote de propinas, no al cajón: una propina que metas en el cajón
 aparece como diferencia al cerrarlo. Si la cuenta ha cambiado entretanto, la pantalla muestra los
-nuevos importes y no cobra nada; revísalos y vuelve a pulsar. Si pulsas **Cobrar** sin indicar el importe o con
-un importe insuficiente, verás el motivo debajo del campo. El botón queda en gris hasta que
-escribas o elijas un importe suficiente. Si se abre una confirmación, pulsa
+nuevos importes y no cobra nada; revísalos y vuelve a pulsar. Si se abre una confirmación, pulsa
 **Atrás** para volver a **Efectivo**. Desde **Efectivo**, **Atrás**, el botón
 Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisión de los platos, a
 **Cobrar** o a la parte del mismo comensal, según dónde elegiste el método, y no cobran nada. Desde

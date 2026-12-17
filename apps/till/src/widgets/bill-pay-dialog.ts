@@ -1858,6 +1858,7 @@ export class TillBillPayDialog extends LitElement {
       return;
     }
     if (phase === "cash") {
+      this.#feedback.attempted = false;
       this.#cash?.dispose();
       this.#cash = undefined;
       this.tendered = "";
@@ -1902,9 +1903,6 @@ export class TillBillPayDialog extends LitElement {
     ];
   }
 
-  /** Every figure is the box's. A read refused for anything but short cash, or one that failed
-   * without an answer, leaves Continue to ask again: a request's refusal never disables the action
-   * by itself. */
   #cashPay(): TemplateResult {
     const quote = this.#openingQuote();
     const short = cashShort(quote?.refusal);
