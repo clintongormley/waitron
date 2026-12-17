@@ -250,7 +250,15 @@ describe("moving new dishes", () => {
     },
   );
 
-  it("chooses two of three new dishes and offers only bills at this table", async () => {
+  function reloadSaved(draftStore: DraftStore) {
+    const saved = draftStore.lines.map((line, i) => {
+      line.draftLineId = String(i);
+      return { ...line };
+    });
+    draftStore.loadFrom("draft", saved);
+  }
+
+  it("chooses two of three new dishes and offers bills then another table", async () => {
     const { el, draftStore, subtitle } = await dish("3", {
       extras: [{ listId: "fruit", productId: "lime", quantity: 1, name: "Lime", price: "0.00" }],
       optionSnapshots: chilled,
@@ -262,6 +270,7 @@ describe("moving new dishes", () => {
       "wo-3",
       "wo-4",
       "new",
+      "table",
     ]);
     await changeCount(el, "draft", -1);
     await userEvent.click(destination(el, "wo-1"));
@@ -269,15 +278,37 @@ describe("moving new dishes", () => {
     await userEvent.click(confirm(el));
     expect(draftStore.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
     expect(sent).toMatchObject([{ toBillId: "wo-1", draftLines: draftStore.lines.slice(0, 2) }]);
-    const saved = draftStore.lines.map((line, i) => {
-      line.draftLineId = String(i);
-      return { ...line };
-    });
-    draftStore.loadFrom("draft", saved);
+    reloadSaved(draftStore);
     await expect.poll(() => panel(el)).toBeNull();
     (sent[0] as { review: () => void }).review();
     await el.updateComplete;
     expect(pressed(el)).toEqual(["wo-1"]);
+    expect(quantity(el, "draft").value).toBe(2);
+  });
+
+  it("keeps two of three new dishes through Back and asks for a fresh table on Review", async () => {
+    const { el, draftStore } = await dish("3");
+    const root = el.shadowRoot!;
+    await changeCount(el, "draft", -1);
+    expect(destination(el, "table")).not.toBeNull();
+    await userEvent.click(destination(el, "table"));
+    await userEvent.click(panelBackButton(root.querySelector<HTMLElement>("[data-action-back]")!));
+    expect(quantity(el, "draft").value).toBe(2);
+    const opened = capture(el, "table-relocation-open");
+    const sent = capture(el, "move-dishes");
+    await userEvent.click(destination(el, "table"));
+    await userEvent.click(root.querySelector<HTMLElement>('[data-target="other"]')!);
+    expect(sent).toHaveLength(0);
+    await userEvent.click(confirm(el));
+    expect(sent).toMatchObject([
+      { toTableId: "other", toBillId: null, draftLines: draftStore.lines.slice(0, 2) },
+    ]);
+    expect((sent[0] as { prompt: object }).prompt).toBe((opened[0] as { prompt: object }).prompt);
+    await expect.poll(() => panel(el)).toBeNull();
+    reloadSaved(draftStore);
+    (sent[0] as { review: () => void }).review();
+    await el.updateComplete;
+    expect(pressed(el)).toEqual([]);
     expect(quantity(el, "draft").value).toBe(2);
   });
 
