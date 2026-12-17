@@ -453,6 +453,14 @@ async function enqueueKitchenAllergyUpdates(
         : (after.get(row.id) ?? null);
     if (fingerprint({ block: current }) === fingerprint({ block })) continue;
     await VENUE_SERVICE.setTicketAllergyCurrent(tx, row.id, block);
+    if (
+      current &&
+      block &&
+      "forTable" in current &&
+      "forTable" in block &&
+      fingerprint({ guests: current.guests }) === fingerprint({ guests: block.guests })
+    )
+      continue;
     const remaining = Math.min(
       row.firedQuantity ?? row.quantity,
       serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,

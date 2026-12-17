@@ -23,7 +23,7 @@ export const kitchenAllergyStyles = css`
     color: var(--wt-color-text);
   }
   .kitchen-allergy-guest {
-    margin-inline-start: 14px;
+    margin-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
   }
   .kitchen-allergy-clash {
     font-size: calc(var(--wt-font-size-md) * 16 / 14);

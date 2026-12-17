@@ -1,3 +1,4 @@
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { moveBill, moveSettledBillToCounter } from "./move-bill.js";
 import { copyAllergyWorkingTicks, resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
@@ -328,7 +329,9 @@ describe("A669 notices", () => {
         .from(printJobs)
         .orderBy(sql`${printJobs}.rowid`);
       const moved = printedLines(jobs.at(-1)!.payload).join(" ");
+      expect(moved).toContain(kitchenTicketWords(v.cfg.locale).moved);
       expect(moved).toContain("May");
+      expect(jobs).toHaveLength(3);
       expect(moved).not.toContain(KITCHEN_ALLERGY_WORDS.es.tableHeading);
       expect((await copies(p))!.currentBlock).toEqual({
         forTable: false,
