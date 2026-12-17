@@ -216,7 +216,7 @@ find roles by place. To change where a role works, select its row and choose **E
 **Only in these places**. If you limit the role, select at least one department or prep station.
 In Calendar, those are the places where you can paint staffing for it.
 
-If the list of roles, people or places fails to load, select **Try again**. You keep the changes you’ve made in the open role.
+If the list of roles, people or places fails to load, select **Try again**.
 
 To open a role in a new tab, Ctrl-click its row or **Edit…** link (Cmd-click on a Mac).
 

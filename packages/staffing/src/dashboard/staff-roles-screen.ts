@@ -547,7 +547,7 @@ export class StaffRolesScreen extends LitElement {
         .loading=${staffRoles === undefined && this.loadError === undefined}
         .loadingMessage=${t("staffing.role.loading")}
         .readError=${staffRoles === undefined ? visible : undefined}
-        .emptyMessage=${t("staffing.role.empty")}
+        .emptyMessage=${staffRoles ? t("staffing.role.empty") : ""}
         >${this.#savedLinkRefusal.render(
           this.savedLinkProblem,
           t("staffing.role.close_notice"),

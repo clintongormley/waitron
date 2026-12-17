@@ -234,7 +234,7 @@ En **Roles de personal**, **Trabaja en** muestra dónde se usa cada rol. Abre
 elige **En todas partes** o **Solo en estos sitios**. Si limitas el rol, selecciona al menos un
 departamento o puesto de preparación. En el Calendario podrás pintar personal para ese rol en esos sitios.
 
-Si no se carga la lista de roles, personas o sitios, pulsa **Reintentar**. Se conservan los cambios que hayas hecho en el rol abierto.
+Si no se carga la lista de roles, personas o sitios, pulsa **Reintentar**.
 
 Para abrir un rol en otra pestaña, haz Ctrl-clic en su fila o en el enlace **Editar…** (Cmd-clic en Mac).
 

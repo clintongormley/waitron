@@ -776,6 +776,18 @@ describe("the staff roles page", () => {
     expect(table()!.shadowRoot!.textContent).toContain("No staff roles yet.");
   });
 
+  it("does not claim the list is empty when Add takes over its failed first read", async () => {
+    await mount(
+      fakeRequest(() => [], {
+        [`GET ${BASE}`]: () => Promise.reject({ code: "connection.failed" }),
+      }),
+    );
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=new-staff-role]")!);
+    expect(dialog().shadowRoot!.querySelector("[data-first-read-retry]")).toBeTruthy();
+    expect(table()!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    expect(table()!.shadowRoot!.textContent).not.toContain("No staff roles yet.");
+  });
+
   it("says why the staff roles could not be loaded, and clears it once a read answers", async () => {
     let fail = true;
     const request = fakeRequest(() => [waiter], {

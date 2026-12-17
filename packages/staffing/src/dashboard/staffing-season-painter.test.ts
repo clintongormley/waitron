@@ -690,7 +690,7 @@ it("says it is loading, then why the season could not be read", async () => {
   const { painter } = await mount({
     read: () => new Promise((_, reject) => (fail = reject)),
   });
-  expect.soft(frame(painter).heading).toBe("Standard week");
+  expect(frame(painter).heading).toBe("Standard week");
   await expect.poll(() => byTest(painter, "loading")?.querySelector("wt-placeholder")).toBeTruthy();
   expect(grid(painter)).toBeNull();
   const top = byTest(painter, "loading")!.getBoundingClientRect().top;
