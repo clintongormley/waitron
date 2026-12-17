@@ -164,8 +164,8 @@ export const kitchenCardStyles = [
     ${forgottenFlashStyles}
 
     .ticket-head {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: flex;
+      flex-wrap: wrap;
       gap: var(--wt-space-1) var(--wt-space-2);
       align-items: start;
       color: var(--wt-color-text);
@@ -192,25 +192,12 @@ export const kitchenCardStyles = [
     }
 
     .ticket-title {
-      font-size: calc(var(--wt-font-size-md) * 30 / 14);
-      font-weight: var(--wt-font-weight-kitchen-allergy);
-      line-height: 1.15;
-    }
-
-    .ticket-head:has(.counter) {
-      display: flex;
-      flex-wrap: wrap;
-    }
-    .ticket-head:has(.counter) .ticket-title {
       flex: 1 1 min-content;
       overflow-wrap: break-word;
       min-width: 0;
-    }
-    .ticket-head:has(.counter) .age {
-      margin-inline-start: auto;
-    }
-    .ticket-head:has(.counter) .ticket-meta {
-      flex-basis: 100%;
+      font-size: calc(var(--wt-font-size-md) * 30 / 14);
+      font-weight: var(--wt-font-weight-kitchen-allergy);
+      line-height: 1.15;
     }
 
     .course-name {
@@ -219,7 +206,7 @@ export const kitchenCardStyles = [
     }
 
     .ticket-meta {
-      grid-column: 1 / -1;
+      flex-basis: 100%;
       column-gap: var(--wt-space-4);
       color: var(--wt-color-text-muted);
       font-size: calc(var(--wt-font-size-md) * 16 / 14);
@@ -254,7 +241,7 @@ export const kitchenCardStyles = [
     }
 
     .age {
-      grid-column: 2;
+      margin-inline-start: auto;
       border-radius: var(--wt-radius-md);
       padding: var(--wt-space-1) var(--wt-space-3);
       line-height: 1.4;

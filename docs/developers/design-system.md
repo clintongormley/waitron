@@ -2168,7 +2168,7 @@ options. For a single row or an opened portion, draw the note on its own line wi
 Use `kitchenCard` from `apps/till/src/widgets/kitchen-card.ts` with `kitchenCardStyles`.
 Give it the card’s bills, band and age timestamp, its content and any actions. A Station card
 can also take a heading action. The template pairs each joined bill’s place and numbers, draws
-its whole border and duration label, and adds a divider when an action is present. On a narrow Counter card, the age can wrap below the place name.
+its whole border and duration label, and adds a divider when an action is present. On a narrow kitchen card, the age can wrap below the place name. Use `kitchenNoteLine(note, classes)` from `row-text.ts` for the marked note under a dish or guest warning.
 On Merged, give the card `station` (the name) and `stationColour` for a tag before the order number.
 Pass the name and colour maps keyed by station ID to `overviewList`. It draws a labelled dot for
 each ID in the row’s `stationIds`. A missing colour uses a muted dot and a neutral tag.

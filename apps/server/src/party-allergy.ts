@@ -409,6 +409,7 @@ export async function readAllergySendView(
 
 export interface ResolvedAllergyTarget {
   ref: AllergyLineRef;
+  submitting?: true;
   draftLineId: string | null;
   workingLineId: string | null;
 }
@@ -547,6 +548,8 @@ async function writeAllergyPatch(
     if (!record(tick)) invalid(field("line"));
     const target = targets.get(refKey(tick.line, field("line")));
     if (target === undefined) invalid(field("line"));
+    if (target.draftLineId !== null && !target.submitting && tick.acceptedClashes !== undefined)
+      invalid(field("acceptedClashes"));
     const storedKey =
       target.draftLineId === null
         ? `working:${target.workingLineId!}`

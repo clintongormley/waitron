@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allergyClashes } from "./allergen-map.js";
+import { allergyClashes, canonicalAllergens } from "./allergen-map.js";
 
 describe("A669 clash codes", () => {
   it("intersects codes in stable order without treating different kinds as an exemption", () => {
@@ -23,4 +23,14 @@ describe("A669 clash codes", () => {
     expect(allergyClashes({ eggs: {} }, avoids)).toEqual({ eggs: {} });
     expect(allergyClashes({ fish: {} }, avoids)).toEqual({ fish: {} });
   });
+});
+
+it("orders codes and merges kinds across the dish and its extras", () => {
+  const allergens = canonicalAllergens([
+    { nuts: { kinds: ["walnuts"] }, milk: {} },
+    null,
+    { nuts: { kinds: ["almonds", "walnuts"] } },
+  ]);
+  expect(Object.keys(allergens)).toEqual(["milk", "nuts"]);
+  expect(allergens.nuts).toEqual({ kinds: ["almonds", "walnuts"] });
 });

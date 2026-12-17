@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, or, sql } from "drizzle-orm";
 import {
   menuVersions,
   partyTables,
@@ -8,6 +8,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { linesReadingChange, type LiveDeclarationChange } from "@waitron/menu";
+import { onUncollectedBill } from "./kitchen-ticket-state.js";
 import { inIds } from "./in-ids.js";
 import { refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
 import { publishedLineColumns } from "./line-nutrition.js";
@@ -32,7 +33,10 @@ export async function refreshCorrectedKitchenLines(
     .innerJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .where(
       and(
-        sql`${workingOrders.partyId} in ${openParties}`,
+        or(
+          sql`${workingOrders.partyId} in ${openParties}`,
+          and(isNull(workingOrders.partyId), onUncollectedBill()),
+        ),
         or(isNotNull(ticketItems.allergyCurrent), eq(ticketItems.allergyFrozen, false)),
       ),
     );

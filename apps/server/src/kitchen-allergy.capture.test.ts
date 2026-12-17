@@ -1,3 +1,4 @@
+import { cancelLine } from "./testing/cancel-line.js";
 import { moveBill } from "./move-bill.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
@@ -1012,6 +1013,22 @@ describe("A669 capture", () => {
         .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
         .where(eq(workingOrderLines.workingOrderId, p.tabId)),
     ).toEqual([{ madeHere: true }]);
+  });
+
+  it("clears the confirmation when an extra is cancelled separately", async () => {
+    const extra = await extraFixture(true);
+    const p = await party();
+    const ask = await command(p);
+    addExtra(ask, extra);
+    ask.allergy!.ticks[0]!.acceptedClashes = extraBlock.clashes;
+    await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
+    const confirmation = async () =>
+      (await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId))).ticks[0]!
+        .acceptedClashes;
+    expect(await confirmation()).toEqual(extraBlock.clashes);
+    await inTx(v, (tx) => cancelLine(tx, v.cfg, p.tabId, 2));
+    expect(await confirmation()).toBeUndefined();
+    expect(copies(p.tabId)[0]!.current?.sentAnyway).toBeUndefined();
   });
 
   it("excludes an extra removed before the first fire from the copied clashes", async () => {

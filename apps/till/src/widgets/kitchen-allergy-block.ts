@@ -1,5 +1,4 @@
-import { kitchenNoteText } from "./row-text.js";
-import { kitchenNoteIcon } from "./kitchen-note-icon.js";
+import { kitchenNoteLine } from "./row-text.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { KitchenAllergyBlock } from "@waitron/module";
 import { allergenLabel, conjunctionList } from "@waitron/shared";
@@ -73,7 +72,7 @@ export function kitchenAllergyBlock(
   return html`<span class="kitchen-allergy" data-kitchen-allergy>
     <span>${fill(t("allergy.for_guest", language), { who: block.who })}</span>
     <span>${list}</span>
-    ${block.note ? html`<span class="kitchen-allergy-note line-note" data-note>${kitchenNoteIcon}${kitchenNoteText(block.note)}</span>` : nothing}
+    ${block.note ? kitchenNoteLine(block.note, "kitchen-allergy-note line-note") : nothing}
     ${block.sentAnyway ? html`<span class="kitchen-allergy-clash">${t("kitchen_allergy.clash", language)}</span>` : nothing}
   </span>`;
 }

@@ -239,6 +239,11 @@ describe("A669 boards station", () => {
     });
     const changed = el.shadowRoot!.querySelector('[data-notice="allergy-changed"]')!;
     const removed = el.shadowRoot!.querySelector('[data-notice="allergy-removed"]')!;
+    expect(changed.querySelectorAll("[data-note] > svg")).toHaveLength(2);
+    expect(changed.textContent).toContain("Dish's own note");
+    expect(changed.textContent!.indexOf("Dish's own note")).toBeLessThan(
+      changed.textContent!.indexOf(correctedBlock.who),
+    );
     expect(changed.textContent).toContain("Allergy changed");
     expect(changed.textContent).toContain(correctedBlock.who);
     expect(changed.textContent).not.toContain(allergyBlock.who);

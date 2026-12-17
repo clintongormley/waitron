@@ -26,9 +26,8 @@ import type { ColumnKey } from "../state/kitchen-columns.js";
 import type { OverviewRow } from "../state/kitchen-overview.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { type dishLineParts, kitchenExtraLabel, quantityText } from "./dish-format.js";
-import { kitchenNoteText, quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
+import { kitchenNoteLine, quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
 import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
-import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { optionAnswers } from "./option-snapshot.js";
 
@@ -607,7 +606,7 @@ export function dishNote(item: DishLines, prefix: string): TemplateResult | type
   const note = item.note ?? null;
   if (note === null || note === "") return nothing;
   return html`<span class="${prefix}-customisation" data-item-customisation=${item.id}>
-    <span class="${prefix}-note" data-note>${kitchenNoteIcon}${kitchenNoteText(note)}</span>
+    ${kitchenNoteLine(note, `${prefix}-note`)}
   </span>`;
 }
 

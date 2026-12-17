@@ -1209,6 +1209,7 @@ describe("A931 a clash carried by an extra", () => {
     expect(results).toHaveLength(0);
     await click(el, "[data-primary]");
     expect(results).toHaveLength(0);
+    expect(clash(el)).toMatchObject({ section: true, primary: "Send anyway" });
     await click(el, "[data-primary]");
     expect(results[0]!.patch.ticks).toEqual([
       {
