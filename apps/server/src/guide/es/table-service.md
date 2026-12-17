@@ -951,8 +951,8 @@ no aparece, salvo para una mesa o un pedido del Mostrador que pidió durante un 
 siguen en la lista, por ejemplo «Almuerzo, hasta las 16:00», solo con los platos cuyas estaciones aún
 admiten pedidos, aunque no haya ningún periodo en curso. Desplázate más allá del primer bloque para encontrar **Accesos directos** o **Carta
 completa**, según cuál venga después. La misma carta empieza en el mismo orden en todos los dispositivos TPV.
-Toca un botón con una carpeta para abrir esa sección. Un intervalo de precios indica cuánto
-cuestan las variantes. Toca el producto para elegir una y ver su precio.
+Toca un botón con una carpeta para abrir esa sección. Si ves un intervalo de precios bajo el
+nombre de un plato, toca el plato para elegir una variante y ver su precio.
 
 ## Buscar platos en la carta {#till-menu}
 

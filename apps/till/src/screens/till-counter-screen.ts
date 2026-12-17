@@ -304,7 +304,6 @@ export class TillCounterScreen extends LitElement {
       mergeUnitDishes: true,
       mergeableIds,
       wrapDishNames: true,
-      besideOrder: this.wide,
     });
   }
 

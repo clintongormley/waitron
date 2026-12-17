@@ -115,7 +115,6 @@ export class TableOrderMenuPane {
       countWords: "unsent",
       mergeUnitDishes: false,
       wrapDishNames: false,
-      besideOrder: false,
     });
   }
 

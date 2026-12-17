@@ -346,7 +346,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
   it("hangs a tile's count into the 12 px margin and shows a counted Croquettes whole, in a phone's font", async () => {
     const face = await loadPhoneFont();
     try {
-      const { el, host } = await inShell([pork, dish("bravas", "Bravas"), croquettes]);
+      const { el, host } = await inShell([pork, dish("burger", "Hamburguesa"), croquettes]);
       host.style.setProperty("--wt-font-family", PHONE_FONT);
       placeGlyphsFractionally(browser(el).shadowRoot!);
       await tap(el, croquettes.name);
@@ -357,6 +357,9 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       const tile = [...inner.querySelectorAll<HTMLElement>("wt-button.tile")].find(
         (each) => each.querySelector(".name")!.textContent === croquettes.name,
       )!;
+      const burger = inner.querySelectorAll<HTMLElement>('[data-kind="product"] .name')[1]!;
+      expect(burger.textContent).toBe("Hamburguesa");
+      expect(burger.scrollWidth).toBeLessThanOrEqual(burger.clientWidth);
       expect(browser(el).mergeUnitDishes).toBe(false);
       expect(tile.querySelector(".in-order-words")!.textContent!.trim()).toBe(", 2 unsent");
       const name = tile.querySelector<HTMLElement>(".name")!;

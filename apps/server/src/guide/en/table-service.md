@@ -899,8 +899,8 @@ or Counter order that ordered during a period that has ended: that period's menu
 16:00", with only the dishes whose stations still take orders, even when no period is on. Scroll
 past the first block to find **Shortcuts** or **Full menu**, whichever follows. The same menu starts in
 the same order on every POS device.
-Tap a tile with a folder to open that section. A price range shows what the different variants
-cost. Tap the product to choose one and see its price.
+Tap a tile with a folder to open that section. If you see a price range under a dish's
+name, tap the dish to choose a variant and see its price.
 
 ## Find dishes on the menu {#till-menu}
 

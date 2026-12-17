@@ -23,6 +23,7 @@ import {
   textRects,
   expectNoA11yViolations,
 } from "../widgets/test-helpers.js";
+import { WINDOW_BUTTON_FONT_SIZE } from "../window-button-size.js";
 import "./till-counter-screen.js";
 import "../widgets/till-shell.js";
 import "../widgets/notice-strip.js";
@@ -130,6 +131,7 @@ async function mountCounter(
     selectedMenuId: "drinks",
     makeAtStations: stations,
   });
+  el.style.setProperty("--wt-font-size-till-action", WINDOW_BUTTON_FONT_SIZE);
   return el;
 }
 
@@ -237,21 +239,16 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
   }
 });
 
-/** Beside the order a counted name is an uncounted one's size, as on the table's menu; in the
- * narrow Counter's Menu sheet, smaller. */
-const COUNTED_NAME_SIZE: Record<"beside" | "sheet", Record<number, string>> = {
-  beside: { 100: "14px", 130: "18px" },
-  sheet: { 100: "12px", 130: "16px" },
-};
+type MenuLayout = "wide" | "compact" | "sheet";
 
 /** A 130% case must draw scaled text. */
-function expectDrawnAt(el: HTMLElement, scale: number, where: "beside" | "sheet" = "beside"): void {
+function expectDrawnAt(el: HTMLElement, scale: number): void {
   const name = inShadow(
     el.shadowRoot!.querySelector("till-menu-browser"),
     '[data-kind="product"][data-in-order] .name',
   );
   expect(getComputedStyle(name).fontSize, `counted name at ${scale}%`).toBe(
-    COUNTED_NAME_SIZE[where][scale],
+    scale === 130 ? "20.5px" : "16px",
   );
 }
 
@@ -290,7 +287,7 @@ it.each([100, 130])(
   async (scale) => {
     const el = await mountCounter(390, 844, "15", scale);
     await document.fonts.ready;
-    expectDrawnAt(el, scale, "sheet");
+    expectDrawnAt(el, scale);
     expect(box(el, "till-basket").width).toBeGreaterThan(300);
     expect(box(el, "till-menu-browser").width).toBe(0);
     expect(await placement(el)).toEqual(allWhole);
@@ -319,7 +316,8 @@ async function mountLongNames(
   width: number,
   height: number,
   lang: string,
-  scale = 130,
+  scale: number,
+  layout: MenuLayout,
 ): Promise<HTMLElement> {
   setContentLanguages({ defaultLanguage: lang, languages: [lang] });
   await pageAt(width, height, scale);
@@ -335,6 +333,7 @@ async function mountLongNames(
     selectedMenuId: "drinks",
     makeAtStations: stations,
   });
+  el.style.setProperty("--wt-font-size-till-action", WINDOW_BUTTON_FONT_SIZE);
   const noBreak = new CSSStyleSheet();
   noBreak.replaceSync(".name, .product-name { overflow-wrap: normal !important; }");
   for (const tag of ["till-menu-browser", "till-basket"]) {
@@ -342,7 +341,8 @@ async function mountLongNames(
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, noBreak];
   }
   await inPhoneFont(el);
-  if (el.wide) {
+  expect(el.wide).toBe(layout !== "sheet");
+  if (layout !== "sheet") {
     expectDrawnAt(el, scale);
     return el;
   }
@@ -352,7 +352,7 @@ async function mountLongNames(
   await el.shadowRoot!.querySelector("till-menu-browser")!.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => requestAnimationFrame(resolve));
-  expectDrawnAt(el, scale, "sheet");
+  expectDrawnAt(el, scale);
   return el;
 }
 
@@ -421,18 +421,18 @@ function brokenWords(names: DrawnName[]): string[] {
   });
 }
 
-it.each([
-  [1280, 800, 130],
-  [1024, 768, 130],
-  [800, 1280, 130],
-  [844, 390, 100],
-  [844, 390, 130],
-  [700, 1000, 130],
-  [390, 844, 130],
+it.each<[number, number, number, MenuLayout]>([
+  [1280, 800, 130, "wide"],
+  [1024, 768, 130, "wide"],
+  [800, 1280, 130, "compact"],
+  [844, 390, 100, "compact"],
+  [844, 390, 130, "compact"],
+  [700, 1000, 130, "sheet"],
+  [390, 844, 130, "sheet"],
 ])(
   "at %ix%i and %i%, long names under Spanish stay inside their boxes, a bill line breaking a word only with a hyphen and a tile never",
-  async (width, height, scale) => {
-    const el = await mountLongNames(width, height, "es", scale);
+  async (width, height, scale, layout) => {
+    const el = await mountLongNames(width, height, "es", scale, layout);
     const names = drawnNames(el);
     expect(names.length, "tiles and bill lines drawn").toBe(LONG_NAMES.length + 3);
     const over = overflows(names);
@@ -451,7 +451,7 @@ it.each([
 );
 
 it("the same names under English stay inside their boxes too, no tile breaking a word", async () => {
-  const el = await mountLongNames(1280, 800, "en");
+  const el = await mountLongNames(1280, 800, "en", 130, "wide");
   const names = drawnNames(el);
   expect(names.length, "tiles and bill lines drawn").toBe(LONG_NAMES.length + 3);
   expect(overflows(names), navigator.userAgent).toEqual([]);
@@ -493,6 +493,7 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
 });
 
 const countedDishSizes = [
+  [1024, 768],
   [390, 844],
   [800, 1280],
   [844, 390],
