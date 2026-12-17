@@ -58,8 +58,10 @@ export const sentOrdersStyles = [
       color: var(--wt-color-text-muted);
       font-weight: var(--wt-font-weight-medium);
     }
-    wt-course-heading:has([data-course-alert]) {
+    wt-course-heading {
       margin-inline: calc(-1 * var(--sent-row-bleed, 0px));
+    }
+    wt-course-heading:has([data-course-alert]) {
       background: var(--wt-color-tab-warning-tint);
       --wait-ink: var(--wt-color-warning);
     }

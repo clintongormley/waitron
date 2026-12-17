@@ -2264,6 +2264,9 @@ it("shows Late then Forgotten on the folded course and clears it with the wait",
   el.snapshot = { ...el.snapshot!, current: data };
   await el.updateComplete;
   expect(title()).not.toMatch(/Forgotten|Late/);
+  expect(find(el, "wt-course-heading").getBoundingClientRect().width).toBe(
+    el.getBoundingClientRect().width + 64,
+  );
 });
 
 it("keeps Forgotten beside Waiting for payment on a mixed pay-first round", async () => {
