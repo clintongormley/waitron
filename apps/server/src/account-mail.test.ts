@@ -327,7 +327,7 @@ describe("account mail owner", () => {
     ]);
     expect(connections).toEqual([]);
   });
-  it("waits for unreadable Cloud authority without issuing a token or using SMTP", async () => {
+  it("waits for unreadable Cloud authority without issuing a code or using SMTP", async () => {
     await queue();
     deps.resolveAccountRelay = async () => {
       throw new Error("unavailable");

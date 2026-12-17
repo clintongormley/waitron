@@ -63,7 +63,6 @@ async function seedFull(db: Database, who: string, year: number): Promise<Seeded
     recoveryHashes: [1, 2, 3, 4, 5].map((n) => hash64(s(`recovery-${n}`))),
     deviceTokens: [hash64(s("device-session-token")), hash64(s("device-session-token-two"))],
     dashboardTokens: [hash64(s("dashboard-token-open")), hash64(s("dashboard-token-ended"))],
-    actionTokens: ["invitation", "reset", "change"].map((p) => hash64(s(`action-token-${p}`))),
     actionCodes: ["invitation", "reset", "change"].map((p) => hash64(s(`action-code-${p}`))),
     enrollmentCiphertexts: [s("enrollment-ciphertext-one"), s("enrollment-ciphertext-two")],
     challenges: [
@@ -203,7 +202,6 @@ async function seedFull(db: Database, who: string, year: number): Promise<Seeded
     {
       personId,
       purpose: "email_change",
-      tokenHash: secrets.actionTokens[2]!,
       codeHash: secrets.actionCodes[2]!,
       codeExpiresAt: t(28),
       codeAttempts: 3,
@@ -214,7 +212,6 @@ async function seedFull(db: Database, who: string, year: number): Promise<Seeded
     {
       personId,
       purpose: "invitation",
-      tokenHash: secrets.actionTokens[0]!,
       codeHash: secrets.actionCodes[0]!,
       codeExpiresAt: t(22),
       codeAttempts: 1,
@@ -225,7 +222,6 @@ async function seedFull(db: Database, who: string, year: number): Promise<Seeded
     {
       personId,
       purpose: "password_reset",
-      tokenHash: secrets.actionTokens[1]!,
       codeHash: secrets.actionCodes[1]!,
       codeExpiresAt: t(25),
       codeAttempts: 2,

@@ -157,7 +157,6 @@ export function mountManagementAccountRoutes(
   app.post("/management-api/account-actions/complete", (c) =>
     run(c, log, async () => {
       const body = await readJsonBody<{
-        token?: unknown;
         purpose?: unknown;
         password?: unknown;
         pin?: unknown;
@@ -166,13 +165,11 @@ export function mountManagementAccountRoutes(
       }>(c);
       const { purpose, email, code, password, pin } = body;
       if (
-        body.token !== undefined ||
         typeof email !== "string" ||
         typeof code !== "string" ||
         typeof password !== "string" ||
         (purpose !== "password_reset" && (purpose !== "invitation" || typeof pin !== "string"))
       ) {
-        completionRateLimiter.check(typeof body.token === "string" ? body.token : "invalid-token");
         throw new AppError("account_action.invalid", {});
       }
 

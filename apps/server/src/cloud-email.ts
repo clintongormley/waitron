@@ -334,7 +334,6 @@ export interface CloudAccountEmail extends CloudEmailDetails {
   class: "invitation" | "password_reset" | "email_change";
   purpose?: "pin_recovery";
   recipient: string;
-  token?: string;
   code?: string;
   codeExpiresAt?: string;
 }

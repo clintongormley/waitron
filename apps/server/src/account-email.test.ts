@@ -52,6 +52,7 @@ describe("account email", () => {
       displayName: "Bea",
       actionUrl: "https://dashboard.example.test/",
       code: "012345",
+      codeExpiresAt: "2026-09-09T12:00:00.000Z",
       expiresAt: "2026-09-09T12:00:00.000Z",
       locale: "en-GB",
     });
@@ -85,6 +86,7 @@ describe("account email", () => {
       displayName: "Bea",
       actionUrl: "https://dashboard.example.test/",
       code: "012345",
+      codeExpiresAt: "2026-09-09T12:00:00.000Z",
       expiresAt: "2026-09-09T12:00:00.000Z",
       locale: "en-GB",
     });
@@ -116,22 +118,6 @@ describe("account email", () => {
         text: expect.stringContaining("Enter it in Password at https://dashboard.example.test/."),
       }),
     );
-  });
-
-  it("refuses to compose a password reset email without a code", () => {
-    expect(() =>
-      composeAccountEmail(
-        {
-          purpose: "password_reset",
-          email: "bea@example.test",
-          displayName: "Bea",
-          actionUrl: "https://dashboard.example.test/account",
-          expiresAt: "2026-09-08T12:30:00.000Z",
-          locale: "en-GB",
-        },
-        { timeZone: "UTC" },
-      ),
-    ).toThrow("Missing password reset code");
   });
 
   it.each([
@@ -184,6 +170,7 @@ describe("account email", () => {
         displayName: "Bea",
         actionUrl: "https://dashboard.example.test/",
         code: "123456",
+        codeExpiresAt: "2026-09-08T12:10:00.000Z",
         expiresAt: "2026-09-08T12:10:00.000Z",
         locale,
       },
@@ -233,6 +220,7 @@ describe("account email", () => {
       displayName: "Bea",
       actionUrl: "https://dashboard.example.test/",
       code: "012345",
+      codeExpiresAt: "2026-09-09T12:00:00.000Z",
       expiresAt: "2026-09-09T12:00:00.000Z",
       locale: "es-ES",
     });
@@ -280,6 +268,7 @@ it("preserves a structured sender name in the account envelope", async () => {
     displayName: "Admin",
     actionUrl: "https://venue.example.test/",
     code: "012345",
+    codeExpiresAt: "2026-10-23T12:00:00Z",
     expiresAt: "2026-10-23T12:00:00Z",
     locale: "en-GB",
   });
@@ -293,6 +282,7 @@ describe("invitation roles", () => {
     displayName: "Anna",
     actionUrl: "https://dashboard.example.test/",
     code: "012345",
+    codeExpiresAt: "2026-09-09T12:00:00.000Z",
     expiresAt: "2026-09-09T12:00:00.000Z",
   };
   const roles = [

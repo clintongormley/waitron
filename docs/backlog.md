@@ -764,10 +764,6 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 ### Users, sign-in and the dashboard shell
 
-- **A2010. One account section on every device, so staff never need the dashboard (owner,
-  2026-12-11).** Retire the token column and the issuer's no-code branch.
-  [Spec](superpowers/specs/2026-12-11-a2010-account-section-design.md)
-
 - **A1089: account-access recovery needs an authenticated decision when no offered sign-in works.**
   The passkey refusal offers retry, password entry and an emailed password reset. These do not
   reactivate a disabled account or replace unavailable email delivery. Design a recovery choice

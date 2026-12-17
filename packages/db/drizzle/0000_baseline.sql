@@ -2034,22 +2034,19 @@ CREATE TABLE `account_actions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`person_id` text NOT NULL,
 	`purpose` text NOT NULL,
-	`token_hash` text NOT NULL,
-	`code_hash` text,
-	`code_expires_at` text,
+	`code_hash` text NOT NULL,
+	`code_expires_at` text NOT NULL,
 	`code_attempts` integer DEFAULT 0 NOT NULL,
 	`created_at` text NOT NULL,
 	`expires_at` text NOT NULL,
 	`used_at` text,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "account_actions_purpose_ck" CHECK("account_actions"."purpose" in ('invitation', 'password_reset', 'email_change', 'pin_recovery')),
-	CONSTRAINT "account_actions_token_hash_ck" CHECK(length("account_actions"."token_hash") = 64),
-	CONSTRAINT "account_actions_code_hash_ck" CHECK("account_actions"."code_hash" is null or length("account_actions"."code_hash") = 64),
+	CONSTRAINT "account_actions_code_hash_ck" CHECK(length("account_actions"."code_hash") = 64),
 	CONSTRAINT "account_actions_code_attempts_ck" CHECK("account_actions"."code_attempts" >= 0),
 	CONSTRAINT "account_actions_expiry_ck" CHECK("account_actions"."expires_at" > "account_actions"."created_at")
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `account_actions_token_hash_uq` ON `account_actions` (`token_hash`);--> statement-breakpoint
 CREATE INDEX `account_actions_person_idx` ON `account_actions` (`person_id`,`purpose`);--> statement-breakpoint
 CREATE TABLE `dashboard_sessions` (
 	`id` text PRIMARY KEY NOT NULL,

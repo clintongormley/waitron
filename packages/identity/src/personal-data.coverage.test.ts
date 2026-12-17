@@ -68,7 +68,7 @@ const CLASSIFIED: Record<string, { readonly in: string[]; readonly out: string[]
   },
   account_actions: {
     in: ["purpose", "created_at", "expires_at", "used_at", "code_expires_at", "code_attempts"],
-    out: ["id", "person_id", "token_hash", "code_hash"],
+    out: ["id", "person_id", "code_hash"],
   },
   sign_in_challenges: {
     in: ["created_at", "expires_at"],
