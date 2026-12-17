@@ -189,11 +189,11 @@ it("explains why restore is held when all recovery fields are filled before the 
   expect(prepare).not.toHaveBeenCalled();
 });
 
-it("decodes the printed key and sends independent recovery declarations before selecting", async () => {
-  const { el, prepare } = await mount();
+it("sends the reviewed key and both declarations before selecting automatically", async () => {
+  const { el, prepare } = await mountRestore();
   expect(el.shadowRoot!.querySelector("wt-textarea")).toBeNull();
   expect(el.readCredentials()).toBeNull();
-  await ready(el);
+  await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(3));
   const requests = prepare.mock.calls.map(([r]) => r as unknown as Record<string, unknown>);
   expect(requests[0]).toEqual({
     binding,
@@ -222,7 +222,7 @@ it("decodes the printed key and sends independent recovery declarations before s
     action: "select",
     comparisonId: "comparison",
   });
-  expect(el.shadowRoot!.textContent).toContain("0CSQW");
+  expect(el.shadowRoot!.textContent).not.toContain("0CSQW");
   expect(el.shadowRoot!.textContent).not.toContain(MASTER_KEY);
 });
 it.each([
@@ -448,25 +448,15 @@ it("while Proceed's request is sent, Proceed stays on screen in its own colour, 
   expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
   expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
 });
-it("once the series are made, the page's one button is gone", async () => {
-  const { el } = await mount();
-  await ready(el);
+it("asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock", async () => {
+  const { el } = await mountRestore();
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
-});
-it("asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock", async () => {
-  const { el } = await mount();
-  await ready(el);
   expect(el.shadowRoot!.querySelectorAll('input[type="radio"]')).toHaveLength(0);
   expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
   expect(el.shadowRoot!.querySelector('[name="recovery-clock-confirmed"]')).toBeNull();
   expect(text(el)).not.toContain("UTC hour");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector("[data-test=selected-hour], [data-test=confirm-time]"),
-    ).not.toBeNull(),
-  );
   expect(el.shadowRoot!.querySelector("[data-test=confirm-time]")).toBeNull();
 });
 it("keeps the server's wait", async () => {
@@ -480,8 +470,7 @@ it("keeps the server's wait", async () => {
       remainingMs: 1_800_000,
     };
   });
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(remaining(el)).toBe("30:00"));
   expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
     action: "select",
@@ -619,8 +608,7 @@ it("does not accept selected material for a different operation", async () => {
     if (action === "compare-clocks") return { id: "comparison", clock };
     return { ...selected, binding: { ...binding, sourceId: "another-copy" } };
   });
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
@@ -639,8 +627,7 @@ it.each([
   const { prepare } = scripted([
     { ...selected, input: { allocation: { ...selected.input.allocation, series: [entry] } } },
   ]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
