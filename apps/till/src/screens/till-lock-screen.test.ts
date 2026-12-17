@@ -1079,8 +1079,8 @@ describe("till-lock-screen", () => {
     expect(status?.textContent?.trim()).toBeTruthy();
   });
 
-  it("shows unpaired staff as full-width rows under the pick heading", async () => {
-    await pageAt(390, 844);
+  it.each([390, 1024])("lines unpaired staff up with the heading at %i px", async (width) => {
+    await pageAt(width, 844);
     onTestFinished(resetPage);
     const api = stubApi();
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
@@ -1089,7 +1089,11 @@ describe("till-lock-screen", () => {
     const rows = el.shadowRoot!.querySelectorAll("wt-menu-row[data-person]");
     expect(rows).toHaveLength(2);
     expect(Array.from(rows, (row) => row.getAttribute("label"))).toEqual(["Ana", "Ben"]);
-    expect(rows[0]!.getBoundingClientRect().width).toBeCloseTo(390, 0);
+    if (width === 390) expect(rows[0]!.getBoundingClientRect().width).toBeCloseTo(390, 0);
+    await document.fonts.ready;
+    const left = rows[0]!.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect().left;
+    expect(left).toBeCloseTo(query(el, "h1")!.getBoundingClientRect().left, 0);
+    expect(left - rows[0]!.getBoundingClientRect().left).toBeCloseTo(16, 0);
     expect(getComputedStyle(rows[0]!.shadowRoot!.querySelector("button")!).fontSize).toBe("14px");
     await page.getByRole("button", { name: "Ben" }).click();
     expect(query(el, ".pin-heading")!.textContent).toBe("Ben");

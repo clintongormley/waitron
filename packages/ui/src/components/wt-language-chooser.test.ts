@@ -1059,8 +1059,12 @@ describe('wt-language-chooser layout="group"', () => {
 
   it("draws both choices in bold words in the segmented layout", async () => {
     const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
+    el.style.setProperty("--wt-menu-row-label-size", "14px");
     el.layout = "segmented";
     await el.updateComplete;
+    expect(getComputedStyle(el.shadowRoot!.querySelector(".choice-group-label")!).fontSize).toBe(
+      "14px",
+    );
     const bold = getComputedStyle(host).getPropertyValue("--wt-font-weight-bold").trim();
     expect(choicesOf(el).map((choice) => getComputedStyle(choice).fontWeight)).toEqual([
       bold,

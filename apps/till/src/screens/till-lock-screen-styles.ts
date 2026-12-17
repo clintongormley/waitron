@@ -274,7 +274,8 @@ export const tillLockScreenStyles = css`
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     --wt-menu-row-label-size: var(--wt-font-size-md);
     --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
-    --wt-menu-row-padding-start: var(--wt-space-5);
+    --wt-menu-row-padding-start: var(--wt-space-4);
+    margin-inline: calc(-1 * var(--wt-space-4));
     overflow-wrap: anywhere;
   }
 

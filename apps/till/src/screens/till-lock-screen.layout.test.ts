@@ -37,6 +37,36 @@ afterEach(async () => {
 const PHONE = 390;
 const SIDE = 16;
 
+it.each([390, 1024])("keeps Spanish sign-in actions readable at %i px", async (width) => {
+  setLocale("es-ES");
+  await pageAt(width, 844);
+  const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+    deviceId: "paired-till",
+    api: {
+      listStaff: async () => [
+        { personId: "p1", displayName: "Marta Ruiz" },
+        { personId: "p2", displayName: "Maria Jose Fernandez-Castellanos" },
+      ],
+    } as unknown as TillApi,
+  });
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-person]")).not.toBeNull();
+  await userEvent.click(el.shadowRoot!.querySelector("[data-person]")!);
+  await document.fonts.ready;
+  for (const selector of [".cancel", ".submit"]) {
+    const range = document.createRange();
+    range.selectNodeContents(el.shadowRoot!.querySelector(selector)!);
+    expect(range.getClientRects().length).toBe(1);
+  }
+  await userEvent.click(el.shadowRoot!.querySelector(".cancel")!);
+  await userEvent.click(el.shadowRoot!.querySelector("[data-person=p2]")!);
+  const submit = el.shadowRoot!.querySelector(".submit")!;
+  const label = document.createRange();
+  label.selectNodeContents(submit);
+  expect(
+    submit.getBoundingClientRect().width - label.getBoundingClientRect().width,
+  ).toBeGreaterThanOrEqual(16);
+});
+
 it.each([
   ["the venue logo", true, "en-GB", "Alex"],
   ["Choose another device", false, "en-GB", "Alex"],

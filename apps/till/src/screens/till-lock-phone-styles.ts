@@ -80,10 +80,6 @@ export const tillLockPhoneStyles = css`
       max-width: none;
     }
 
-    .roster.names {
-      margin-inline: calc(-1 * var(--wt-space-4));
-    }
-
     /* The page pads a phone less than the till keeps its text from the edge. */
     .language-corner,
     [data-mode],
@@ -102,7 +98,10 @@ export const tillLockActionStyles = css`
   }
 
   .actions wt-button {
-    flex: 1;
+    flex: auto;
+  }
+
+  .actions .cancel {
     min-inline-size: 0;
   }
 
