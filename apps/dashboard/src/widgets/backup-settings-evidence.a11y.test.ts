@@ -54,7 +54,7 @@ const ANSWERS: Record<string, () => Promise<BackupSettingsEvidence>> = {
 /** The selector that shows each state has finished drawing. */
 const READY: Record<string, string> = {
   reading: "[data-test=loading]",
-  refused: "[data-test=evidence-refused]",
+  refused: "[data-test=admin-sign-in]",
   failed: "[data-first-read-failed]",
 };
 

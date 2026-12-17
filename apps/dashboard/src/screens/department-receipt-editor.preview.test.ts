@@ -88,6 +88,18 @@ it("keeps the last paper when the newest preview refuses, then recovers without 
   api.putDepartmentReceipt.mockRejectedValueOnce({ code: "server.internal" });
   await userEvent.click(page.elementLocator(receiptSave(el)));
   await expect.poll(() => receiptRoot(el).querySelector("wt-form-actions")!.error).not.toBe("");
+  const root = receiptRoot(el);
+  const savedError = root.querySelector("wt-form-actions")!.error;
+  const failedDraft = api.previewReceiptDraft.mock.lastCall;
+  api.previewReceiptDraft.mockResolvedValueOnce(preview("Retried"));
+  const retry = root.querySelector<HTMLElement>(".preview [data-first-read-retry]");
+  expect(retry).not.toBeNull();
+  retry!.click();
+  await expect.poll(() => root.querySelector(".paper")?.textContent).toContain("Retried");
+  expect(api.previewReceiptDraft.mock.lastCall).toEqual(failedDraft);
+  expect(root.querySelector("wt-form-actions")!.error).toBe(savedError);
+  expect(api.putDepartmentReceipt).toHaveBeenCalledOnce();
+  expect(root.querySelector(".preview [data-first-read-failed]")).toBeNull();
   await editReceipt(el, "footerMessage-es-ES", "Again");
   await expect.poll(() => receiptRoot(el).querySelector(".preview [role=alert]")).toBeNull();
 });
@@ -277,7 +289,7 @@ it("renders chosen paper dimensions and preserves the old paper after a width re
   api.previewReceiptDraft.mockRejectedValue({ code: "management.failed" });
   await chooseOption(width, "80mm");
   await expect
-    .poll(() => receiptRoot(el).querySelector(".preview [role=alert]")?.textContent)
+    .poll(() => receiptRoot(el).querySelector(".preview [role=alert]")?.textContent?.trim())
     .toBe(t("receipts.preview_error"));
   expect(width.value).toBe("80mm");
   expect(receiptRoot(el).querySelector<HTMLElement>(".paper")!.style.width).toBe("30ch");

@@ -175,9 +175,6 @@ export class StreamSettingsPanel extends LitElement {
       .status-action {
         margin-block-start: var(--wt-space-2);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .passed {
         color: var(--wt-color-text);
       }
@@ -512,7 +509,7 @@ export class StreamSettingsPanel extends LitElement {
         <h2 id="stream-title">${t("stream.title")}</h2>
         <p class="hint">${t("stream.explanation")}</p>
         ${s === undefined ? nothing : this.#renderBody(s, refusal)}
-        ${refusal && !s?.isPrimary ? html`<p class="error" role="alert">${refusal}</p>` : nothing}
+        ${!s?.isPrimary ? formMessage(refusal) : nothing}
         ${
           this.readFailure === null
             ? nothing
@@ -524,9 +521,9 @@ export class StreamSettingsPanel extends LitElement {
                     () => this.retryRead(),
                     t("stream.settings_load_error"),
                   )
-              : html`<p class="error" role="alert" data-test="read-failure">
-                  ${this.#failureText(failureOf(this.readFailure.error))}
-                </p>`
+              : html`<div data-test="read-failure">
+                  ${formMessage(this.#failureText(failureOf(this.readFailure.error)))}
+                </div>`
         }
       </section>
     `;

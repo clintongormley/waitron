@@ -369,7 +369,8 @@ async function flush(el: BackupScreen): Promise<void> {
 }
 
 const q = (el: BackupScreen, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
-const alertText = (el: BackupScreen) => q(el, "[role=alert]:not([data-test])")?.textContent;
+const alertText = (el: BackupScreen) =>
+  q(el, "[role=alert]:not([data-test=reload-failed] *)")?.textContent;
 const archiveAlertText = (el: BackupScreen) =>
   el
     .shadowRoot!.querySelector("[data-test=apply-actions], [data-test=settings-actions]")
@@ -509,7 +510,7 @@ describe("backup-screen", () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       readStateCopy(currentLocale()).unreachable,
     );
-    expect(q(el, "[data-local-error]")).toBeNull();
+    expect(q(el, "[data-error]")).toBeNull();
     expect(q(el, "[data-test=apply]")).toBeNull();
     const panel = q(el, "dashboard-stream-settings") as StreamSettingsPanel;
     expect(panel).not.toBeNull();
@@ -1138,7 +1139,7 @@ describe("the status watcher's read alerts", () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       t("backup.status_load_error"),
     );
-    expect(q(el, "[data-local-error]")).toBeNull();
+    expect(q(el, "[data-error]")).toBeNull();
     q(el, "[data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
     expect(getBackupStatus).toHaveBeenCalledTimes(2);
@@ -1284,9 +1285,10 @@ describe("the status watcher's read alerts", () => {
       expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
       q(el, "[data-test=run-now]")!.click();
       await vi.waitFor(() =>
-        expect(q(el, "[data-local-error]")?.textContent).toBe(
-          codeMessage("backup.run_in_progress"),
-        ),
+        expect(
+          q(el, "[data-test=run-now]")?.previousElementSibling?.closest("[data-error]")
+            ?.textContent,
+        ).toBe(codeMessage("backup.run_in_progress")),
       );
       await flush(el);
       expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
@@ -1302,7 +1304,9 @@ describe("the status watcher's read alerts", () => {
       await flush(el);
       expect(reads()).toEqual([status, settings + 1, pack + 1]);
       expect(failedPanels(el)).toEqual([]);
-      expect(q(el, "[data-local-error]")?.textContent).toBe(codeMessage("backup.run_in_progress"));
+      expect(
+        q(el, "[data-test=run-now]")?.previousElementSibling?.closest("[data-error]")?.textContent,
+      ).toBe(codeMessage("backup.run_in_progress"));
     });
 
     it("names the status as not loaded, never as the box out of reach, when the box answered its read with a failure", async () => {

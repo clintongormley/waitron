@@ -393,7 +393,7 @@ it("a refused read shows why, offers administrator sign-in and Stop, and shows n
     apiAnswering(() => Promise.reject({ code: "authorization.not_permitted", status: 403 })),
   );
   await expect.poll(() => button(el, "admin-sign-in")).not.toBeNull();
-  expect(text(q(el, "[data-test=evidence-refused]"))).toBe(
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
     words(en, "backup_evidence.not_permitted"),
   );
   expect(text(button(el, "admin-sign-in"))).toBe(en["staff.sign_in_as_admin"]);

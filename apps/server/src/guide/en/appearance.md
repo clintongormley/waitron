@@ -193,6 +193,8 @@ rather than one that may be the wrong one.
 
 In a department’s **Receipts** preview, fixed receipt words follow the selected receipt language. The language of your dashboard controls does not change those words.
 
+If the preview fails, choose **Try again** to see your draft without saving it. The paper stays on the last successful preview until the new one loads.
+
 If you add a foreign phone number on **Receipts**, start with `+` and its country code,
 for example `+44 7700 900123`.
 
