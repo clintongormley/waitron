@@ -1347,6 +1347,12 @@ describe("the status watcher's read alerts", () => {
       );
       await flush(el);
       expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      const run = q(el, "[data-test=run-now]")!;
+      const line = run.previousElementSibling!.getBoundingClientRect();
+      expect(line.top - q(el, "[data-test=status]")!.getBoundingClientRect().bottom).toBeCloseTo(
+        16,
+      );
+      expect(run.getBoundingClientRect().top - line.bottom).toBeCloseTo(12);
       const reads = () =>
         [api.getBackupStatus, getStreamSettings, getRecoveryPackStatus].map(
           (read) => vi.mocked(read).mock.calls.length,
@@ -2937,6 +2943,10 @@ it("offers one administrator sign-in for permission refusals", async () => {
   await flush(el);
   const buttons = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=backup-admin-sign-in]");
   expect(buttons).toHaveLength(1);
+  expect(q(el, ".form-message")).toBeNull();
+  expect(
+    q(el, "dashboard-stream-settings")!.shadowRoot!.querySelector(".form-message")?.textContent,
+  ).toBe(codeMessage("authorization.not_permitted"));
   expect(buttons[0]!.textContent!.trim()).toBe(t("staff.sign_in_as_admin"));
   const heard = vi.fn();
   document.body.addEventListener("admin-sign-in", heard);

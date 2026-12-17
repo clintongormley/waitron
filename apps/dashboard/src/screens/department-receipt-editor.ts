@@ -1,3 +1,4 @@
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
@@ -94,6 +95,9 @@ export class DepartmentReceiptEditor extends LitElement {
         flex: 0 1 auto;
         max-width: 100%;
         overflow: auto;
+      }
+      .preview .read-kept {
+        contain: inline-size;
       }
       h3,
       p {
@@ -893,8 +897,18 @@ export class DepartmentReceiptEditor extends LitElement {
                     ></wt-combobox>`
                   : nothing
               }
-              ${this.previewError ? dashboardReadNotice(this.previewError.error, () => this.#drawPreview(this.#previewGeneration), t("receipts.preview_error")) : nothing}
-              ${this.preview ? this.#paper.render(this.preview.preview, marks) : nothing}
+              ${keptRead(
+                this.previewError
+                  ? dashboardReadNotice(
+                      this.previewError.error,
+                      () => this.#drawPreview(this.#previewGeneration),
+                      t("home.preview_error"),
+                      false,
+                      !this.preview,
+                    )
+                  : nothing,
+                this.preview ? this.#paper.render(this.preview.preview, marks) : nothing,
+              )}
               ${paperStrut(columnsFor("80mm"))}
             </section>
           </div>`

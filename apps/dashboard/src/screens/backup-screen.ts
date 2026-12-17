@@ -192,6 +192,13 @@ export class BackupScreen extends LitElement {
         display: grid;
         gap: var(--wt-space-1);
       }
+      .status:has(+ .form-message, + [data-test="reload-failed"]) {
+        margin-block-end: 0;
+      }
+      .card > .form-message,
+      [data-test="reload-failed"] > .form-message {
+        --wt-form-message-margin: var(--wt-space-1) 0 0;
+      }
       .status dt {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -283,7 +290,6 @@ export class BackupScreen extends LitElement {
     stream: () => this.renderRoot.querySelector("dashboard-stream-settings")?.retryRead(),
   });
 
-  // The configure and settings forms share this draft: only ONE of them renders at a time.
   @state() private cloudOn = false;
   @state() private cloudRefused: "cloud" | "schedule" | null = null;
   @state() private folderOn = true;
@@ -347,7 +353,6 @@ export class BackupScreen extends LitElement {
     return { mode: this.editSettings ? "settings" : "configure", ...this.#fields() };
   }
 
-  /** Backups that are on and not being edited show no form, so there is no draft to keep. */
   get #formShown(): boolean {
     return this.editSettings || this.configureAfterApply || !this.status?.enabled;
   }
@@ -567,7 +572,6 @@ export class BackupScreen extends LitElement {
     return this.submitting || this.#destinationHeld || this.#policyHeld;
   }
 
-  /** Marks the form as submitted; `false` when a field fails the form's own check. */
   #checkForm(): boolean {
     this.#feedback.press();
     this.retentionRefused = false;
@@ -763,7 +767,6 @@ export class BackupScreen extends LitElement {
     }
   }
 
-  /** Fills the turn-on form from the switched-off stored settings, unless the form holds a change. */
   async #openStoredOff(afterTurnOff: boolean): Promise<void> {
     const generation = this.#generation;
     const s = this.status;
@@ -793,8 +796,6 @@ export class BackupScreen extends LitElement {
     if (keepHiddenFolder && hidden !== null && !this.folderOn) this.folder = hidden;
   }
 
-  /** A write's answer is the box's state after it; a status read begun before it is taken may be
-   * older, so it is dropped. */
   #takeWriteAnswer(status: BackupStatusView): void {
     this.#writeAnswers++;
     this.#packSettingsChanged();
@@ -806,7 +807,6 @@ export class BackupScreen extends LitElement {
     this.renderRoot.querySelector("dashboard-recovery-pack-card")?.reload();
   }
 
-  /** Takes back an armed turn-off, except while the turn-off's own request is out. */
   #disarmTurnOff(): void {
     if (!this.submitting) this.turnOffArmed = false;
   }
@@ -990,12 +990,13 @@ export class BackupScreen extends LitElement {
             ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
           </div>`
         : nothing;
-    const feedback = alertKey
-      ? html`
-          ${formMessage(codeMessage(alertKey))}
-          ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
-        `
-      : nothing;
+    const feedback =
+      alertKey && !(alertKey === "authorization.not_permitted" && this.streamPermissionRefused)
+        ? html`
+            ${formMessage(codeMessage(alertKey))}
+            ${alertKey === "authorization.not_permitted" && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
+          `
+        : nothing;
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
@@ -1285,7 +1286,6 @@ export class BackupScreen extends LitElement {
     `;
   }
 
-  /** One destination's own result: another destination's success is never shown as this one's. */
   #renderOutcome(r: BackupDestinationStatus | undefined): TemplateResult {
     if (r?.readErrorCode)
       return html`<span class="line stale"
