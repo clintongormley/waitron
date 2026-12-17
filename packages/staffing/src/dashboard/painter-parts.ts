@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html } from "lit";
 import { codeMessage, codeOf, t as catalogueText } from "@waitron/dashboard-kit";
 import { conjunctionList } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -85,12 +85,8 @@ export const painterStyles = css`
       text-align: start;
     }
   }
-  .message {
-    margin: var(--wt-space-3) 0;
-    color: var(--wt-color-text-muted);
-  }
-  .message[role="alert"] {
-    color: var(--wt-color-danger);
+  .read-error {
+    margin-bottom: var(--wt-space-3);
   }
   staffing-grid {
     container-type: size;
@@ -174,7 +170,6 @@ export interface PaintRowOptions {
   noRolesHere: boolean;
   /** Read when How many changes or is left, so its handlers never see a stale number. */
   headcount: () => number;
-  rolesError: string | undefined;
   choose: (staffRoleId: string) => void;
   setHeadcount: (headcount: number) => void;
   newStaffRole: () => void;
@@ -182,7 +177,7 @@ export interface PaintRowOptions {
 
 /** The staff role chips, Add staff role and How many, in the frame's `row` slot. */
 export function paintRow(options: PaintRowOptions) {
-  const { staffRoles, chosen, headcount, rolesError } = options;
+  const { staffRoles, chosen, headcount } = options;
   return sharedPaintRow({
     slot: "row",
     pots: staffRoles.map((role) => ({ ...role, testId: `staff-role-${role.id}` })),
@@ -225,11 +220,6 @@ export function paintRow(options: PaintRowOptions) {
         }</span
       >
       <span class="hint" data-test="guide-hint">${options.guideText}</span>
-      ${
-        rolesError
-          ? html`<p class="message" role="alert" data-test="roles-error">${rolesError}</p>`
-          : nothing
-      }
     `,
   });
 }

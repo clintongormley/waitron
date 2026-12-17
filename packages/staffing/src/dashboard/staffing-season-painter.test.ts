@@ -877,15 +877,22 @@ it("says the save went through but the staffing could not be read again, until a
   await paint(painter, "3", [dinner]);
   saveButton(painter).click();
   await settle(painter);
-  expect(frame(painter).refusal).toMatch(/^Saved; could not refresh: /);
+  expect(byTest(painter, "refresh-error")!.textContent).toContain(
+    "Saved. Could not refresh the staffing.",
+  );
   await paint(painter, "4", [{ ...dinner, startsAt: "05:00", endsAt: "07:00" }]);
-  expect(frame(painter).refusal).toContain("Saved; could not refresh:");
+  expect(byTest(painter, "refresh-error")!.textContent).toContain(
+    "Saved. Could not refresh the staffing.",
+  );
   expect(saveButton(painter).disabled).toBe(true);
   await paint(painter, "4", [dinner]);
-  expect(frame(painter).refusal).toMatch(/^Saved; could not refresh: /);
+  expect(byTest(painter, "refresh-error")!.textContent).toContain(
+    "Saved. Could not refresh the staffing.",
+  );
   saveButton(painter).click();
   await settle(painter);
   expect(reads).toBe(3);
+  expect(byTest(painter, "refresh-error")).toBeNull();
   expect(frame(painter).refusal).toBe("");
 });
 
@@ -926,6 +933,7 @@ it("says the venue has no departments or prep stations, and draws no grid to pai
   const { painter } = await mount({
     read: async () => ({ ...seasonStaffing(), areas: [], guides: {} }),
   });
+  expect(byTest(painter, "no-areas")!.querySelector("wt-card .empty-read-message")).toBeTruthy();
   expect(byTest(painter, "no-areas")!.textContent).toContain("no departments or prep stations");
   expect(grid(painter)).toBeNull();
   expect(picker(painter)).toBeNull();
@@ -1229,4 +1237,32 @@ it("reads the staff roles again when a role changes, not when a person does", as
   liveData.invalidate([{ type: "staff_roles" }]);
   await vi.waitFor(() => expect(roleReads()).toHaveLength(2));
   liveData.clear();
+});
+
+it("retries only the failed refresh and keeps the next edit without saving again", async () => {
+  let reads = 0;
+  const save = vi.fn(async () => {});
+  const { painter, request } = await mount({
+    save,
+    read: async (id) => {
+      if (++reads === 2) throw { code: "server.internal" };
+      return seasonStaffing(id);
+    },
+  });
+  await paint(painter, "3", [dinner]);
+  saveButton(painter).click();
+  await settle(painter);
+  await paint(painter, "4", [dinner]);
+  const retry = root(painter).querySelector<HTMLElement>("[data-first-read-retry]")!;
+  expect(retry).toBeTruthy();
+  retry.click();
+  await settle(painter);
+  expect(reads).toBe(3);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(
+    request.mock.calls.filter(([url]) => url.split("?")[0]!.endsWith("/staff-roles")),
+  ).toHaveLength(1);
+  expect(grid(painter).days.get("4")).toEqual([dinner]);
+  expect(saveButton(painter).disabled).toBe(false);
+  expect(byTest(painter, "refresh-error")).toBeNull();
 });

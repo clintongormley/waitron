@@ -1,8 +1,9 @@
+import "@waitron/ui/src/components/wt-card.js";
 import { compareNamedLabels } from "@waitron/shared";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
-  firstReadNoticeBaseStyles,
+  firstReadNoticeStyles,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -10,8 +11,8 @@ import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import {
   QueryController,
-  codeMessage,
-  codeOf,
+  panelReadFailure,
+  readFailure,
   currentLocale,
   type CalendarViewHost,
 } from "@waitron/dashboard-kit";
@@ -21,12 +22,13 @@ import {
   type DraftScope,
   type LeaveCoordinator,
 } from "@waitron/ui";
-import { painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { RetryFocus, painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
 import { areaKey, roleWorksIn, type AreaRef } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { columnErrorsKeeper, guidesKeeper, staffRoleDialog } from "./painter-parts.js";
-import { t, tf } from "./strings.js";
+import { t } from "./strings.js";
 
 interface Refused {
   message: string;
@@ -40,7 +42,14 @@ export abstract class StaffingPainterBase<
   D extends Map<string, unknown>,
   E,
 > extends LitElement {
-  static readonly loadingStyles = firstReadNoticeBaseStyles;
+  static readonly loadingStyles = [firstReadNoticeStyles, emptyReadMessageStyles];
+
+  constructor() {
+    super();
+    new RetryFocus(this, async () =>
+      this.renderRoot.querySelector("painter-frame")?.shadowRoot?.querySelector("h2"),
+    );
+  }
   @state() private firstRead: FirstReadView = "quiet";
   #stopFirstRead?: () => void;
 
@@ -66,19 +75,17 @@ export abstract class StaffingPainterBase<
   }
 
   @state() protected read?: R;
-  @state() protected loadError?: string;
+  @state() private loadError?: ReturnType<typeof readFailure>;
   @state() protected draft: D = new Map() as D;
   @state() protected shown = "";
   @state() protected chosen?: string;
   @state() protected headcount = 1;
   @state() protected staffRoles: StaffRole[] = [];
-  @state() protected rolesError?: string;
+  @state() private rolesError?: ReturnType<typeof readFailure>;
   @state() protected saving = false;
   @state() protected refused?: Refused;
   /** Edits a re-read dropped because their area is gone. */
   @state() protected notice = "";
-  /** Why the read after a successful save failed; cleared only by a read that succeeds. */
-  @state() protected refreshError = "";
   @state() protected dialogOpen = false;
   protected baseline: D = new Map() as D;
   protected readFor?: string;
@@ -107,7 +114,7 @@ export abstract class StaffingPainterBase<
     this,
     () => this.api.liveData,
     (error) => {
-      this.rolesError = tf("staffing.role.load_error", { reason: codeMessage(codeOf(error)) });
+      this.rolesError = readFailure(error, t("staffing.painter.roles_error"));
     },
   );
 
@@ -126,21 +133,10 @@ export abstract class StaffingPainterBase<
   }
 
   protected override willUpdate(): void {
-    if (this.identity && this.identity !== this.readFor) this.load();
+    if (this.identity && this.identity !== this.readFor) void this.load();
     if (this.api && !this.watchingRoles) {
       this.watchingRoles = true;
-      this.api
-        .watchStaffRoles(
-          this.#roles,
-          (staffRoles) => {
-            this.staffRoles = [...staffRoles].sort(compareNamedLabels);
-            this.rolesError = undefined;
-          },
-          "painter-staff-roles",
-        )
-        .catch(() => {
-          // The controller's error callback has already said why.
-        });
+      void this.#loadRoles();
     }
     if (this.isConnected && !this.scope) {
       const { scope, coordinator } = draftScopeFor(this, {
@@ -161,13 +157,27 @@ export abstract class StaffingPainterBase<
     }
   }
 
-  /** `afterSave` keeps the draft and takes the answer in with `take`. */
-  protected load(afterSave = false): void {
+  #loadRoles() {
+    return this.api
+      .watchStaffRoles(
+        this.#roles,
+        (staffRoles) => {
+          this.staffRoles = [...staffRoles].sort(compareNamedLabels);
+          this.rolesError = undefined;
+        },
+        "painter-staff-roles",
+      )
+      .catch(() => {
+        // The controller's error callback has already said why.
+      });
+  }
+
+  private load() {
     const id = this.identity;
     const token = (this.latestRead = {});
     this.#stopFirstRead?.();
     this.firstRead = "quiet";
-    if (!afterSave) {
+    if (this.readFor !== id) {
       this.#stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage));
       this.generation = {};
       this.readFor = id;
@@ -175,31 +185,47 @@ export abstract class StaffingPainterBase<
       this.loadError = undefined;
       this.refused = undefined;
       this.notice = "";
-      this.refreshError = "";
       this.saving = false;
       this.draft = new Map() as D;
       this.commitBaseline(new Map() as D);
     }
-    this.readData(id).then(
+    return this.readData(id).then(
       (read) => {
         if (token !== this.latestRead) return;
         this.#stopFirstRead?.();
         const previous = this.read;
         this.read = read;
-        this.refreshError = "";
+        this.loadError = undefined;
         this.take(this.seed(read), previous);
       },
       (error: unknown) => {
         if (token !== this.latestRead) return;
         this.#stopFirstRead?.();
-        const reason = codeMessage(codeOf(error));
-        if (afterSave) this.refreshError = tf("staffing.painter.refresh_error", { reason });
-        else this.loadError = tf("staffing.painter.load_error", { reason });
+        this.loadError = readFailure(
+          error,
+          t(this.read ? "staffing.painter.refresh_error" : "staffing.painter.load_error"),
+        );
       },
     );
   }
 
+  protected failurePanel() {
+    const failure = panelReadFailure(this.loadError, this.rolesError);
+    if (!failure) return nothing;
+    const source =
+      failure === this.rolesError ? "roles-error" : this.read ? "refresh-error" : "load-error";
+    return html`<div slot="row" class="read-error" data-test=${source}>
+      ${firstReadNotice(
+        failure.unreachable ? "unreachable" : { failed: failure.message },
+        { ...readStateCopy(currentLocale()), connectionDetail: failure.message },
+        () => Promise.all([this.loadError && this.load(), this.rolesError && this.#loadRoles()]),
+        true,
+      )}
+    </div>`;
+  }
+
   protected loadingFeedback() {
+    if (this.loadError) return nothing;
     return this.firstRead === "quiet"
       ? nothing
       : html`<div class="first-content-read" data-test="loading">
@@ -248,7 +274,7 @@ export abstract class StaffingPainterBase<
     if (generation !== this.generation) return;
     this.saving = false;
     this.commitBaseline(this.savedBaseline(edits));
-    this.load(true);
+    void this.load();
   }
 
   protected rolesIn(area: AreaRef | undefined): StaffRole[] {

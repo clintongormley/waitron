@@ -528,6 +528,8 @@ the list’s `FirstListRead.view` leaves `quiet`. For `workforce-hours-view`, se
 Set `--wt-period-title-font-size` on `.fixed-title` if the title and its placeholder need to scale
 together at a smaller width.
 
+For a heading inside a painter frame, pass `RetryFocus` from `@waitron/venue-service/dashboard/painter-parts` the host and an async callback that finds the heading in the frame’s shadow root.
+
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
 first read's slot. With retained content, draw `keptRead(notice, content)`: it floats the notice over

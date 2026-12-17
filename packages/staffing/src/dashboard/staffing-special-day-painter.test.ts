@@ -630,11 +630,14 @@ it("says the save went through but the staffing could not be read again, until a
   expect(byTest(painter, "load-error")).toBeNull();
   expect(grid(painter).days.get("day")).toEqual([dinner]);
   expect(saveButton(painter).disabled).toBe(true);
-  expect(frame(painter).refusal).toMatch(/^Saved; could not refresh: /);
+  expect(byTest(painter, "refresh-error")!.textContent).toContain(
+    "Saved. Could not refresh the staffing.",
+  );
   await paint(painter, "eve", []);
   saveButton(painter).click();
   await settle(painter);
   expect(count).toBe(3);
+  expect(byTest(painter, "refresh-error")).toBeNull();
   expect(frame(painter).refusal).toBe("");
 });
 
@@ -705,6 +708,7 @@ it("says the venue has no departments or prep stations, and draws no grid to pai
     read: async () => ({ ...specialDayStaffing(), areas: [], guides: {} }),
   });
   expect(frame(painter).heading).toBe("Christmas: special day, 24–⁠25 Dec");
+  expect(byTest(painter, "no-areas")!.querySelector("wt-card .empty-read-message")).toBeTruthy();
   expect(byTest(painter, "no-areas")!.textContent).toContain("no departments or prep stations");
   expect(grid(painter)).toBeNull();
   expect(picker(painter)).toBeNull();
@@ -785,7 +789,10 @@ it("says the special day has no dates, and draws no grid to paint", async () => 
     }),
   });
   expect(frame(painter).heading).toBe("Christmas: special day");
-  expect(byTest(painter, "no-dates")!.textContent).toBe("This special day has no dates yet.");
+  expect(byTest(painter, "no-dates")!.querySelector("wt-card .empty-read-message")).toBeTruthy();
+  expect(byTest(painter, "no-dates")!.querySelector(".empty-read-message")!.textContent).toBe(
+    "This special day has no dates yet.",
+  );
   expect(grid(painter)).toBeNull();
   expect(picker(painter)).toBeNull();
   expect(byTest(painter, "paint-row")).toBeNull();
@@ -801,7 +808,7 @@ it("says in Spanish that the special day has no dates", async () => {
     }),
   });
   // Read from the menu: its word for dates is on the English-only list.
-  const text = byTest(painter, "no-dates")!.textContent;
+  const text = byTest(painter, "no-dates")!.querySelector(".empty-read-message")!.textContent;
   expect(text).toBe(STAFFING_STRINGS.es["staffing.painter.no_dates"]);
   expect(text).not.toBe(STAFFING_STRINGS.en["staffing.painter.no_dates"]);
 });
@@ -1209,4 +1216,43 @@ it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Can
   } finally {
     await page.viewport(old[0]!, old[1]!);
   }
+});
+
+it("retries both failures together then only the remaining roles read, returning focus to the heading", async () => {
+  let roles = 0,
+    grids = 0;
+  const { painter, request } = await mount({
+    read: async () => {
+      if (++grids === 1) throw { code: "server.internal" };
+      return specialDayStaffing();
+    },
+    staffRoles: async () => {
+      if (++roles === 1) throw { code: "connection.failed" };
+      if (roles === 2) throw { code: "server.internal" };
+      return STAFF_ROLES;
+    },
+  });
+  const panels = () => root(painter).querySelectorAll("[data-first-read-failed]");
+  const retry = () => root(painter).querySelector<HTMLElement>("[data-first-read-retry]")!;
+  expect(panels()).toHaveLength(1);
+  expect(panels()[0]!.textContent).toContain("Can't reach the box.");
+  retry().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => root(painter).activeElement).toBe(retry());
+  expect(panels()[0]!.textContent).toContain("Could not load the staff roles.");
+  expect(grid(painter)).toBeTruthy();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => frame(painter).shadowRoot!.activeElement?.localName).toBe("h2");
+  expect(panels()).toHaveLength(0);
+  expect(reads(request)).toHaveLength(2);
+  expect(roles).toBe(3);
+});
+
+it("keeps keyboard focus on Try again if staffing alone fails again", async () => {
+  const { painter } = await mount({ read: () => Promise.reject({ code: "server.internal" }) });
+  const retry = () => root(painter).querySelector<HTMLElement>("[data-first-read-retry]")!;
+  retry().focus();
+  await userEvent.keyboard("{Enter}");
+  await settle(painter);
+  expect(root(painter).activeElement === retry()).toBe(true);
 });
