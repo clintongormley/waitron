@@ -1,5 +1,5 @@
 import { css, unsafeCSS } from "lit";
-import { baseStyles, choicesBesideClose, formMessageStyles } from "@waitron/ui";
+import { baseStyles, choicesBesideClose } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import {
@@ -127,7 +127,6 @@ export const tillAppSheets = [
   floorToastStyles,
   ...refusalBoxStyles,
   baseStyles,
-  formMessageStyles,
   css`
     [data-move-station-sheet] > .form-message {
       padding-inline: var(--wt-menu-row-padding-start);

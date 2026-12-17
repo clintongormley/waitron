@@ -470,7 +470,7 @@ export const dishSheetStyles = css`
     ${menuSheetBackIconStyles}
   }
   ${formMessageStyles}
-  .form-message {
+  [data-sent-dish-sheet] > .form-message {
     padding-inline: var(--wt-menu-row-padding-start);
     margin-block-end: 0;
   }

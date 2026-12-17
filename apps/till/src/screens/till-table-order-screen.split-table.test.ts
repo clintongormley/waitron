@@ -1538,6 +1538,8 @@ describe("A803 split: reopening with a refusal", () => {
     const bar = split(el).closest("wt-foot-button-bar")!;
     const foot = bar.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
     expect(line.top, "the line under the foot's top line").toBeGreaterThan(foot.top);
+    const sign = refusalLine(el)!.querySelector("[data-danger-icon]")!;
+    expect(sign.getBoundingClientRect().left).toBe(split(el).getBoundingClientRect().left);
     expect(split(el).getBoundingClientRect().top - line.bottom).toBe(12);
   });
 

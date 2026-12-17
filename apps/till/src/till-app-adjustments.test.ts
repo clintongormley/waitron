@@ -367,7 +367,7 @@ async function tapSheet(el: TillApp, selector: string): Promise<void> {
 }
 /** The refusal the Discount sheet shows above its rows. */
 const sheetMessage = (el: TillApp) =>
-  sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.getAttribute("message") ?? "";
+  sheetRefusal(sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!);
 const confirmSheet = (el: TillApp) => inSheet(el, "[data-discount-confirm]")!;
 
 async function openTable4(el: TillApp, locale?: string): Promise<TillTableOrderScreen> {

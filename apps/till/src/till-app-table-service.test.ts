@@ -1055,9 +1055,7 @@ it("keeps the move dialog open with a raced start refusal and rereads the lines"
   await flush(el);
   const dialog = stationSheet(el)!;
   expect(dialog).not.toBeNull();
-  expect(dialog.shadowRoot!.querySelector("[role='alert']")?.textContent).toContain(
-    "se queda donde está",
-  );
+  expect(sheetRefusal(dialog)).toContain("se queda donde está");
   expect(getTabLines.mock.calls.length).toBeGreaterThan(readsBefore);
 });
 
