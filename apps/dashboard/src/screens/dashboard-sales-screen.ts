@@ -95,6 +95,9 @@ export class SalesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text-muted);
       }
+      .read-kept {
+        --wt-floating-refusal-offset: calc(var(--wt-space-4) + 1lh + var(--wt-space-2));
+      }
       .pickers {
         margin-bottom: var(--wt-space-4);
       }
