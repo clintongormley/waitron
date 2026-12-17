@@ -273,13 +273,15 @@ export function reasonTable({
               </tbody>
             </table>
           </div>`
-        : emptyReadMessage(t(searching ? "adjustments.no_matches" : "adjustments.empty"))
+        : html`<div class="table-wrap">
+            ${emptyReadMessage(t(searching ? "adjustments.no_matches" : "adjustments.empty"))}
+          </div>`
     }
     ${
-      rows.length || searching
+      rows.length && !searching
         ? html`<p class="hint">
-            ${t(searching ? "adjustments.order_note_searching" : "adjustments.order_note")}
-            ${searching ? nothing : t(discount ? "adjustments.discount_rule" : "adjustments.void_rule")}
+            ${t("adjustments.order_note")}
+            ${t(discount ? "adjustments.discount_rule" : "adjustments.void_rule")}
           </p>`
         : nothing
     }

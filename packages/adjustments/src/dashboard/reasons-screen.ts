@@ -1071,6 +1071,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #limitSection() {
+    if (!this.settings && this.limitLoadError) return nothing;
     return html`<section class="limit" data-test="limit" aria-labelledby="limit-heading">
       <h2 id="limit-heading">${t("adjustments.limit.heading")}</h2>
       <p class="hint">${t("adjustments.limit.intro")}</p>
@@ -1449,7 +1450,7 @@ export class AdjustmentReasonsScreen extends LitElement {
       <p class="intro">${t("adjustments.intro")}</p>
       ${alert ? html`<p class="alert" role="alert" data-test="page-alert">${alert}</p>` : nothing}
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => Promise.all([this.loadError && this.#load(true), this.limitLoadError && this.#loadSettings(true)]), true) : nothing}
-      <div class="toolbar">${this.#renderSearch()}</div>
+      ${!this.reasons && this.loadError ? nothing : html`<div class="toolbar">${this.#renderSearch()}</div>`}
       ${
         this.reasons
           ? html`<div class="reason-lists">
@@ -1470,7 +1471,9 @@ export class AdjustmentReasonsScreen extends LitElement {
                 }),
               )}
             </div>`
-          : this.#listRead.render("loading", !this.limitLoadError)
+          : this.loadError
+            ? nothing
+            : this.#listRead.render("loading", !this.limitLoadError)
       }
       ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;
   }

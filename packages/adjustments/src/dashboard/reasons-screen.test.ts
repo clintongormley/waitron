@@ -479,7 +479,7 @@ describe("the reasons list", () => {
     const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue([entryError]) }));
     expect(table(el, "comp")).toBeNull();
     const section = el.shadowRoot!.querySelector('[data-kind="comp"]')!;
-    expect(text(section.querySelector(".empty-read-message")!)).toBe("No reasons yet.");
+    expect(text(section.querySelector(".table-wrap .empty-read-message")!)).toBe("No reasons yet.");
     expect(el.shadowRoot!.querySelector(".toolbar wt-button")).toBeNull();
     await press(el, "add-void");
     expect(modal(el)!.getAttribute("heading")).toBe("Add cancel reason");
@@ -766,7 +766,7 @@ describe("the reasons list", () => {
 
     await type(el, "search", "compl");
     expect(rowKeys(el)).toEqual(["k", "c"]);
-    expect(hint()).toBe("Clear the search to change the order.");
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
 
     await type(el, "search", "griev");
     expect(rowKeys(el)).toEqual(["c"]);
@@ -776,10 +776,10 @@ describe("the reasons list", () => {
 
     await type(el, "search", "zzz");
     expect(rowKeys(el)).toEqual([]);
-    expect(text(el.shadowRoot!.querySelector(".empty-read-message")!)).toBe(
+    expect(text(el.shadowRoot!.querySelector(".table-wrap .empty-read-message")!)).toBe(
       "Nothing matches your search.",
     );
-    expect(hint()).toBe("Clear the search to change the order.");
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
 
     await type(el, "search", "");
     expect(rowKeys(el)).toEqual(["k", "e", "c", "b"]);
@@ -791,16 +791,14 @@ describe("the reasons list", () => {
     );
   });
 
-  it("says the searching note in Spanish", async () => {
+  it("says when no reasons match in Spanish", async () => {
     setLocale("es");
     const el = await mount(fakeApi());
     expect(field(el, "search").getAttribute("label")).toBe(ES["adjustments.search"]);
     await type(el, "search", "compl");
-    expect(text(el.shadowRoot!.querySelector("p.hint")!)).toBe(
-      ES["adjustments.order_note_searching"],
-    );
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
     await type(el, "search", "zzz");
-    expect(text(el.shadowRoot!.querySelector(".empty-read-message")!)).toBe(
+    expect(text(el.shadowRoot!.querySelector(".table-wrap .empty-read-message")!)).toBe(
       ES["adjustments.no_matches"],
     );
   });
@@ -880,7 +878,7 @@ describe("the reasons list", () => {
         await vi.advanceTimersByTimeAsync(6000);
         const root = (await mounting).shadowRoot!;
         expect(root.querySelectorAll(".read-list-shapes")).toHaveLength(1);
-        expect(root.querySelector("[data-first-read-failed]")).not.toBeNull();
+        expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
         expect(root.querySelector('[data-stage="waiting"]')).toBeNull();
       } finally {
         vi.useRealTimers();
@@ -899,6 +897,7 @@ describe("the reasons list", () => {
     const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]")!;
     expect(root.querySelectorAll("[data-first-read-failed].inline")).toHaveLength(1);
     expect(root.textContent).toContain("Can't reach the box.");
+    expect(root.querySelector(".toolbar, .limit")).toBeNull();
     retry().focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => root.textContent).toContain(t("adjustments.limit.load_error"));
@@ -1214,7 +1213,7 @@ describe("setting the order", () => {
     expect(alert(el)).toBe("");
   });
 
-  it("disables the grips while searching, and says how to reorder", async () => {
+  it("disables the grips and hides reorder instructions while searching", async () => {
     const el = await mount(orderedApi());
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
@@ -1224,7 +1223,7 @@ describe("setting the order", () => {
     await type(el, "search", "o");
     expect(grips(el).length).toBeGreaterThan(0);
     expect(grips(el).every((button) => button.disabled)).toBe(true);
-    expect(hint(el)).toBe("Clear the search to change the order.");
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
 
     await type(el, "search", "   ");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
