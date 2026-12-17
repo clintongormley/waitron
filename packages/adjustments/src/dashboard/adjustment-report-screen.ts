@@ -297,14 +297,14 @@ export class AdjustmentReportScreen extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.loadError = readFailure(error, t("adjustment_report.load_error"));
+      this.loadError = readFailure(error, t("adjustment_report.load_error"), "");
     },
   );
   readonly #entryQueries = new QueryController(
     this,
     () => this.api.liveData,
     (error) => {
-      this.entriesError = readFailure(error, t("adjustment_report.entries.error"));
+      this.entriesError = readFailure(error, t("adjustment_report.entries.error"), "");
     },
   );
 
@@ -391,7 +391,8 @@ export class AdjustmentReportScreen extends LitElement {
     this.#stopFirstRead?.();
     this.firstRead = "quiet";
     this.report = undefined;
-    this.loadError = this.entriesError = undefined;
+    this.loadError = undefined;
+    if (!this.from || !this.to || this.#backwards()) this.entriesError = undefined;
     const range = this.#range();
     if (this.#rangeChosen && !range) {
       this.#reports.release("report");

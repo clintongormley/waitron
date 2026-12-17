@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LiveData, setLocale, tableNoMatches } from "@waitron/dashboard-kit";
+import { LiveData, registerCodeMessages, setLocale, tableNoMatches } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import { applyTokens } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
@@ -18,6 +18,10 @@ import {
   samEntry,
   SAM,
 } from "../../test/report-fixtures.js";
+
+registerCodeMessages({
+  "authorization.not_permitted": { en: "Permission denied.", es: "Permission denied." },
+});
 
 const hosts: HTMLElement[] = [];
 beforeEach(() => {
@@ -804,7 +808,7 @@ describe("the range", () => {
     const getReport = vi
       .fn()
       .mockImplementationOnce((range?: Range) => Promise.resolve(answer(fixtureReport, range)))
-      .mockRejectedValue({ code: "management.forbidden" });
+      .mockRejectedValue({ code: "authorization.not_permitted" });
     const el = await mount(fakeApi({ getReport }));
     await pick(el, "from", "2026-09-28");
     const alert = el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!;
@@ -1009,9 +1013,21 @@ describe("the drill-down", () => {
     expect(part(el, "entries")).not.toBeNull();
   });
 
-  it("names a refused list and retries it alone without claiming it is empty", async () => {
+  it("keeps a failed list’s retry when the report reconnects on the same day", async () => {
     const api = fakeApi();
     api.listEntries.mockRejectedValueOnce({ status: 500 });
+    const el = await mount(api);
+    await open(el, ALEX);
+    const host = el.parentElement!;
+    el.remove();
+    host.appendChild(el);
+    await settle(el);
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+  });
+
+  it("names a refused list and retries it alone without claiming it is empty", async () => {
+    const api = fakeApi();
+    api.listEntries.mockRejectedValueOnce({ code: "authorization.not_permitted" });
     const el = await mount(api);
     await open(el, ALEX);
     const root = el.shadowRoot!;
@@ -1338,7 +1354,7 @@ describe("more of a long list", () => {
       await userEvent.keyboard("{Enter}");
       await expect.poll(() => root.activeElement).toBe(part(el, "heading"));
       expect(retry()).toBeNull();
-      expect(api.getReport).toHaveBeenCalledTimes(3);
+      expect(api.getReport.mock.calls).toEqual([[undefined], [undefined], [undefined]]);
       expect(api.listEntries.mock.calls).toEqual([
         [...EVERYONE],
         [...EVERYONE, { after: "c1" }],
