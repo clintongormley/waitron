@@ -676,7 +676,8 @@ think: less is more". Approved drawings and every decision are in the spec
 - **One check at Send** in place of two dialogs.
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
-- **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
+- **Faults (§8.3):** check counts, totals, set-menu prices, dish order after Send, the kitchen-closed
+  list, course names, elapsed times and the bill name on the menu sheet.
 
 ## A1988. The Counter on the new order column
 

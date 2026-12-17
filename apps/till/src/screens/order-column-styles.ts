@@ -106,13 +106,6 @@ export const orderColumnStyles = css`
     position: static;
     margin: 0;
   }
-  .columns .head-actions {
-    --order-status-notice-start: auto;
-    --order-status-notice-end: calc(var(--order-dock-height, 0px) + var(--wt-space-2));
-    --order-status-notice-width: max-content;
-    --order-status-notice-max: calc(var(--order-column-width) - 3 * var(--wt-tap-min));
-    --order-status-notice-side: var(--wt-space-3);
-  }
 
   .columns .screen-head {
     grid-row: 2;
@@ -120,10 +113,6 @@ export const orderColumnStyles = css`
     gap: var(--wt-space-2);
     padding: calc(var(--wt-space-1) * 1.5) ${WIDE_ORDER_INLINE} var(--wt-space-2);
     border-block-end: 1px solid var(--wt-color-border);
-  }
-
-  .columns .head-actions {
-    display: contents;
   }
 
   /* A guest's note can run to 2,000 characters; past a few lines it scrolls in its own box, so
@@ -151,7 +140,7 @@ export const orderColumnStyles = css`
     grid-row: 3;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 ${WIDE_ORDER_INLINE} var(--wt-space-2);
+    padding: 0 ${WIDE_ORDER_INLINE} calc(var(--wt-space-2) + var(--order-scroll-room, 0px));
   }
 
   /* The dock is under the pane, not over it, so a line revealed at the pane's foot keeps a space
@@ -176,6 +165,10 @@ export const orderColumnStyles = css`
   .columns .draft-pane till-sent-orders::part(held-reminder) {
     --sent-reminder-bleed: ${WIDE_ORDER_INLINE};
     margin-inline: calc(-1 * var(--sent-reminder-bleed));
+  }
+
+  .columns[data-keyboard-band] till-table-status {
+    display: none;
   }
 
   .columns .order-dock {

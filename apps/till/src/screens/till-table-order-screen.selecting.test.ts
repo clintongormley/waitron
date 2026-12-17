@@ -120,7 +120,7 @@ it("a 500 ms hold on a new row selects it: one selected, ticked and light blue, 
     colourOf(el, "--wt-color-surface-lifted"),
   );
   expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
-  expect(el.shadowRoot!.querySelector(".head-actions")).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-table-status")).toBeNull();
   expect(el.shadowRoot!.querySelector("till-table-warning-band")).toBeNull();
   const at = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   pointer(window, "pointermove", at);
@@ -186,7 +186,7 @@ it("the order's head gives way to the header, and the allergy heading and bill-g
   expect(header(el).open).toBe(true);
   expect(status(el)).toBe("1 selected");
   expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
-  expect(el.shadowRoot!.querySelector(".head-actions")).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-table-status")).toBeNull();
   scrollAreaOf(el).scrollTop = 0;
   const allergy = q(el, "[data-allergy-heading]");
   const gone = q(el, "[data-bill-gone]");

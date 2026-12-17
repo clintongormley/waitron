@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
@@ -99,6 +100,7 @@ async function openStationSheet(el: TillApp) {
   return stationSheet(el)!;
 }
 
+usePressClock();
 beforeEach(() => page.viewport(1280, 900));
 
 afterEach(async () => {
@@ -572,6 +574,7 @@ it("moves a mixed selection together including the portion already at the destin
   }
   const station = screen.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]");
   expect(station).not.toBeNull();
+  pastEarlyPress();
   await userEvent.click(station!);
   await flush(el);
   const sheet = stationSheet(el)!;
@@ -611,6 +614,7 @@ it("marks a shared station for 100 portions, retains ticks on dismissal and expl
   screen.sentSelection.toggle(dishes.slice(0, 100).map((d) => d.lineId));
   await flush(el);
   const station = () => screen.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]")!;
+  pastEarlyPress();
   await userEvent.click(station());
   await flush(el);
   expect(stationRow(el, "kitchen").current).toBe(true);
@@ -675,6 +679,7 @@ it("counts the dishes already started or ready and names a single dish when the 
   const explain = async (ids: string[]) => {
     screen.sentSelection.toggle(ids);
     await flush(el);
+    pastEarlyPress();
     await userEvent.click(
       screen.shadowRoot!.querySelector<HTMLElement>("[data-selected-station]")!,
     );

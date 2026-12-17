@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { daily } from "../../test/set-menu-widgets.js";
@@ -68,6 +69,7 @@ import {
   tap,
 } from "./till-table-order-screen.test-helpers.js";
 
+usePressClock();
 beforeEach(async () => {
   setLocale("en");
   await page.viewport(390, 844);
@@ -173,6 +175,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const foot = el.shadowRoot!.querySelector("[data-menu-foot]")!.shadowRoot!;
     for (let time = 0; time < 2; time++) {
       foot.querySelector("button")!.focus();
+      pastEarlyPress();
       await showView(el, "order");
       expect(transitionsOf(sheet(el)!)).toMatchObject([
         { property: "translate", path: ["none", "0px calc(100% + 32px)"], easing: "ease-in" },
@@ -188,6 +191,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       await ended(el);
       expect(sheet(el)!.checkVisibility()).toBe(false);
       expect(veil().checkVisibility()).toBe(false);
+      pastEarlyPress();
       await showView(el, "menu");
       expect(transitionsOf(sheet(el)!)).toMatchObject([
         { property: "translate", path: ["0px 100%", "none"], easing: "ease-out" },
@@ -207,6 +211,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     el.style.setProperty("--wt-duration-move", "9s");
     await showView(el, "order");
     await frames(2);
+    pastEarlyPress();
     await showView(el, "menu");
     await ended(el);
     expect(sheet(el)!.checkVisibility()).toBe(true);
@@ -447,7 +452,8 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(notice.closest("[inert]")).toBeNull();
     expect(covers(notice, hitAt(notice))).toBe(true);
     const root = el.shadowRoot!;
-    for (const part of ["[data-order-top-bar]", ".head-actions", "[data-party-menu]"]) {
+    expect(root.querySelector("till-table-status")!.closest("[inert]")).not.toBeNull();
+    for (const part of ["[data-order-top-bar]", "[data-party-menu]"]) {
       const found = root.querySelector<HTMLElement>(part)!;
       expect(found.closest("[inert]"), part).not.toBeNull();
       expect(covers(sheet(el)!, hitAt(found)), part).toBe(true);
@@ -494,14 +500,17 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const heading = el.shadowRoot!.querySelector<HTMLElement>("#draft-title")!;
     expect(el.shadowRoot!.activeElement).toBe(heading);
 
+    pastEarlyPress();
     await showView(el, "menu");
     expect(el.shadowRoot!.activeElement).toBe(sheet(el));
+    pastEarlyPress();
     await showView(el, "order");
     expect(el.shadowRoot!.activeElement).toBe(heading);
 
     await userEvent.tab();
     const menuButton = el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')!;
     menuButton.shadowRoot!.querySelector("button")!.focus();
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     const panel = sheet(el)!;
@@ -511,6 +520,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(panel.getAttribute("role")).toBe("region");
     expect(sheet(el)!.getAttribute("aria-label")).toBe("Menu");
 
+    pastEarlyPress();
     await showView(el, "order");
     expect(el.shadowRoot!.activeElement).toBe(heading);
   });
@@ -596,6 +606,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
 
     await showView(el, "order", { scripted: true });
     expect(drill.scrollTop).toBe(0);
+    pastEarlyPress();
     await showView(el, "menu", { scripted: true });
     await resized(el);
 
@@ -864,6 +875,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     await userEvent.click(foot(el)!);
     await el.updateComplete;
     expect(seen).toHaveLength(0);
+    pastEarlyPress();
     await userEvent.click(
       el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
     );
@@ -1262,6 +1274,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     scrollToFirst(el);
     await widthTo(el, host, 390);
     expect(shownView(el)).toBe("order");
+    pastEarlyPress();
     await showView(el, "menu", { scripted: true });
     await resized(el);
     firstAt(el, 0, rowHeight(el));
@@ -1269,6 +1282,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
 
   it("the column goes at once, not as a sheet, when the screen narrows to Order", async () => {
     const { el, host } = await longMenu();
+    pastEarlyPress();
     await showView(el, "order", { scripted: true });
     await ended(el);
     await widthTo(el, host, 1280);

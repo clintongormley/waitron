@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { clockTime } from "../i18n/t.js";
 import { deriveOptionSelections } from "../state/held-options.js";
 import {
@@ -322,6 +323,7 @@ async function voidControl(el: TillTableOrderScreen, lineNo: number) {
   return sentIn(el, "[data-sent-line-void]");
 }
 
+usePressClock();
 afterEach(cleanupWidgets);
 
 const draftAction = (el: TillTableOrderScreen, kind: string) =>
@@ -362,6 +364,7 @@ async function submitDraft(
   }
   let captured: CustomEvent | undefined;
   el.addEventListener("submit-draft", (event) => (captured = event as CustomEvent), { once: true });
+  pastEarlyPress();
   draftAction(el, kind)!.click();
   await el.updateComplete;
   return captured;
@@ -598,7 +601,7 @@ describe("till-table-order-screen", () => {
       lines: [unserved, servedLine],
       currentOrders: sentRows([unserved, servedLine]),
     });
-    expect(el.shadowRoot!.querySelector(".head-actions .badge, .drawer-handle")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-order-top-bar] .badge, .drawer-handle")).toBeNull();
     expect(await sentRowsShown(el)).toEqual([
       { fired: "line-1", served: null, words: "Café €1.50" },
       { fired: null, served: "line-2", words: "Café €1.50" },
@@ -1269,6 +1272,7 @@ describe("till-table-order-screen", () => {
         let sent = false;
         el.addEventListener("submit-draft", () => (sent = true));
         const places = grid(el).store.lines.map((line) => line.place);
+        pastEarlyPress();
         await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
         const dialog = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
           "[data-draft-move-sheet]",
@@ -1352,6 +1356,7 @@ describe("till-table-order-screen", () => {
       async function openMove(el: TillTableOrderScreen, name: string): Promise<void> {
         await toggle(el, name);
         await showView(el, "order", { scripted: true });
+        pastEarlyPress();
         await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
         expect(moveDialog(el).open).toBe(true);
       }
@@ -1526,6 +1531,7 @@ describe("till-table-order-screen", () => {
             );
           }),
         ).toEqual([]);
+        pastEarlyPress();
         await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
         await moveSheetShown(el.shadowRoot!);
         const options = moveDialog(el).querySelectorAll("[data-draft-move-to]");
@@ -1719,6 +1725,7 @@ describe("till-table-order-screen", () => {
       }
       await pressTick(control(el, `[data-draft-select="${index}"]`)!);
       await el.updateComplete;
+      pastEarlyPress();
       await userEvent.click(control(el, "[data-draft-move]")!);
       await el.updateComplete;
     }
@@ -3635,11 +3642,11 @@ describe("till-table-order-screen", () => {
       ...over,
     });
 
-    it("shows the table's status in its head actions", async () => {
+    it("shows the table's status above its foot actions", async () => {
       const p1 = { ...anaParty, id: "p1", tableIds: ["t4"] };
       const tables = [tableState({ id: "t4", state: "open-tab", condition: "held", party: p1 })];
       const { el } = await mount({ tables, party: p1 });
-      const actions = el.shadowRoot!.querySelector(".head-actions")!;
+      const actions = el.shadowRoot!.querySelector(".layout + div")!;
       const status = actions.querySelector<
         HTMLElement & { party: TableParty | null; tables: TableState[] }
       >("till-table-status");
@@ -5830,6 +5837,7 @@ describe("closed department ordering", () => {
       expect((await payUnsent())!.textContent).toContain(t("bill_pay.unsent"));
       draft.clear();
       await el.updateComplete;
+      pastEarlyPress();
       el.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
       expect(paid).toHaveBeenCalledOnce();
       el.shadowRoot!.querySelector<HTMLElement>("[data-move-split]")!.click();

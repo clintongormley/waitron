@@ -1,3 +1,4 @@
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import {
   current,
   currentGroup,
@@ -974,6 +975,7 @@ describe("till-app: sending the draft", () => {
     const screen = tableOrder(el)!.shadowRoot!;
     await showView(tableOrder(el)!, "order", { scripted: true });
     await flush(el);
+    pastEarlyPress();
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     await flush(el);
     const dialog = screen.querySelector<HTMLElement>("[data-draft-move-sheet]")!;
@@ -1071,6 +1073,7 @@ describe("till-app: sending the draft", () => {
     )!;
     expect(pay.textContent).toContain("Pay and send");
     api.getTabLines.mockClear();
+    pastEarlyPress();
     await userEvent.click(pay);
     const sheet = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
     await expect.poll(sheet, { timeout: 5000 }).not.toBeNull();
@@ -1959,6 +1962,7 @@ describe("till-app: how long a send may take", () => {
     ))
       row.click();
     await settle(el);
+    pastEarlyPress();
     tableOrder(el)!
       .shadowRoot!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!
       .click();

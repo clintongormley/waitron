@@ -76,7 +76,7 @@ export const orderLayoutStyles = css`
       --order-title-end: ${PHONE_ORDER_END};
     }
 
-    .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
+    .screen:not(.columns) :is(.allergy-heading, .draft-pane) {
       padding-inline: ${PHONE_ORDER_INLINE};
     }
 
