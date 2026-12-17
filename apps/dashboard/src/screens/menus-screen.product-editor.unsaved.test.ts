@@ -1,3 +1,4 @@
+import { LiveData } from "@waitron/dashboard-kit";
 import { LeaveController, registerIcons } from "@waitron/ui";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
@@ -230,6 +231,45 @@ it.each([
   expect(read).toHaveBeenCalledTimes(mode === "missing" || mode === "denied" ? 0 : 1);
 });
 
+it("keeps a copied photo link while retrying the editor read", async () => {
+  const read = vi
+    .fn<DashboardApi["getProductEditor"]>()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue(menuProductEditorValue);
+  const menu = await openMenu({ getProductEditor: read }, "light", photoAddress);
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  expect.soft(location.pathname).toBe(photoAddress);
+  expect
+    .soft(menu.root.querySelector("[data-first-read-failed]")?.textContent)
+    .toContain(t("extras.new_product_load"));
+  await userEvent.click(retry);
+  await expect.poll(() => menu.editor()?.open && menu.editor()?.initialField).toBe("image");
+  expect(location.pathname).toBe(photoAddress);
+});
+
+it("retries the tree and product together after one outage", async () => {
+  const liveData = new LiveData();
+  const getMenuRead = vi.fn(menuProductApi().getMenuRead!);
+  const offline = { code: "connection.failed" };
+  const menu = await openMenu({
+    liveData,
+    getMenuRead,
+    listExtraLists: vi.fn().mockRejectedValueOnce(offline).mockResolvedValue([]),
+  });
+  await menu.rowAction('[data-test="edit-product-m-burger"]');
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  getMenuRead.mockRejectedValueOnce(offline);
+  liveData.refresh();
+  await expect.poll(() => getMenuRead.mock.calls.length).toBe(2);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(retry.elements()).toHaveLength(1);
+  await userEvent.click(retry);
+  await expect.poll(() => menu.editor()?.open).toBe(true);
+  await expect.poll(() => getMenuRead).toHaveBeenCalledTimes(3);
+});
+
 it("pushes the product address only after a successful read", async () => {
   const read = vi.fn<DashboardApi["getProductEditor"]>();
   read
@@ -238,9 +278,7 @@ it("pushes the product address only after a successful read", async () => {
   const menu = await openMenu({ getProductEditor: read });
   const push = vi.spyOn(history, "pushState");
   await menu.rowAction('[data-test="edit-product-m-burger"]');
-  await expect
-    .element(page.getByText(codeMessage("connection.failed"), { exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByText("Can't reach the box.", { exact: true })).toBeVisible();
   expect(push).not.toHaveBeenCalled();
   await menu.open();
   await expect.poll(() => location.pathname).toBe(productAddress);
@@ -534,17 +572,24 @@ it.each(["add", "remove", "select"] as const)(
   },
 );
 
-it("leaves the tree available and reports an editor lookup refusal", async () => {
-  const menu = await openMenu({
-    listExtraLists: async () => {
-      throw { code: "connection.failed" };
-    },
-  });
+it("keeps the tree available and retries a failed product lookup under the heading", async () => {
+  const listExtraLists = vi
+    .fn<DashboardApi["listExtraLists"]>()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue([]);
+  const menu = await openMenu({ listExtraLists });
   await menu.rowAction('[data-test="edit-product-m-burger"]');
-  await expect
-    .poll(() => menu.root.querySelector('[data-test="structure-write-error"]')?.textContent?.trim())
-    .toBe(codeMessage("connection.failed"));
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  expect(menu.root.querySelector(".heading + [data-first-read-failed]")?.textContent).toContain(
+    "Can't reach the box.",
+  );
   expect(menu.editor()?.open ?? false).toBe(false);
+  expect(menu.row()).toBeTruthy();
+  await userEvent.click(retry);
+  await expect.poll(() => menu.editor()?.open).toBe(true);
+  expect(listExtraLists).toHaveBeenCalledTimes(2);
+  expect(menu.root.querySelector("[data-first-read-failed]")).toBeNull();
 });
 
 it("passes the menus lookups into the editor and can create a related unit", async () => {
@@ -637,7 +682,12 @@ it.each(["saved", "other menu", "Home page"] as const)(
     } else {
       await expect
         .poll(
-          () => menu.root.querySelector('[data-test="member-error"]')?.textContent?.trim() ?? "",
+          () =>
+            menu.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+              home
+                ? '[slot="home"] .list-refusal wt-banner'
+                : '[slot="structure"] .list-refusal wt-banner',
+            )?.message ?? "",
         )
         .toContain("Burger");
     }
@@ -648,7 +698,7 @@ it.each(["saved", "other menu", "Home page"] as const)(
       window.dispatchEvent(new PopStateEvent("popstate"));
       await expect.poll(menu.row).toBeTruthy();
       await menu.open();
-      expect(menu.root.querySelector('[data-test="member-error"]')).toBeNull();
+      expect(menu.root.querySelector(".list-refusal wt-banner")).toBeNull();
     }
   },
 );
@@ -720,7 +770,7 @@ it("clears a post-save read failure when the product list retry succeeds", async
   await expect
     .poll(() => menu.table()?.querySelector('[data-test="name"]')?.textContent?.trim())
     .toBe("Double burger");
-  expect(menu.root.querySelector('[data-test="structure-write-error"]')).toBeNull();
+  expect(menu.root.querySelector('[slot="row-refusal"] wt-banner')).toBeNull();
 });
 
 it("returns from Add category to Category, then back to the same Structure row", async () => {

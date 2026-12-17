@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -139,7 +140,11 @@ const targetOf = (key: string) => key.slice(0, key.lastIndexOf("/"));
 /** @fires wt-menu-patched - `detail` is the `MenuPatchResult`, after a patch is put live. */
 @customElement("dashboard-menu-patch-dialog")
 export class MenuPatchDialog extends LitElement {
-  static override styles = [menuPatchDialogStyles, dashboardReadNoticeStyles];
+  static override styles = [
+    menuPatchDialogStyles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
+  ];
 
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
@@ -1016,10 +1021,7 @@ export class MenuPatchDialog extends LitElement {
   }
 
   #renderBody(): TemplateResult | typeof nothing {
-    if (this.notPublished)
-      return html`<p class="error" data-local-error data-test="read-error">
-        ${codeMessage("menu_patch.not_published")}
-      </p>`;
+    if (this.notPublished) return emptyReadMessage(codeMessage("menu_patch.not_published"));
     if (this.readError !== null)
       return html`<div data-test="read-error">
         ${dashboardReadNotice(this.readError.error, () => this.#load(this.menuId), t("menus.structure_error"))}

@@ -512,9 +512,14 @@ it("keeps a dish whose removal is refused and says why", async () => {
   const reads = api.readSetMenu.mock.calls.length;
   await page.getByRole("button", { name: "Actions for Hake" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect
-    .element(page.getByRole("alert"))
-    .toHaveTextContent("That set menu could not be found.");
+  const error = page.getByRole("alert");
+  await expect.element(error).toBeVisible();
+  expect(
+    error.element().matches('[slot="row-refusal"] wt-banner[variant="floating-dismissible"]'),
+  ).toBe(true);
+  expect((error.element() as HTMLElementTagNameMap["wt-banner"]).message).toBe(
+    "That set menu could not be found.",
+  );
   await expect.element(page.getByRole("region", { name: "No course" })).toBeVisible();
   expect(api.readSetMenu).toHaveBeenCalledTimes(reads);
 });

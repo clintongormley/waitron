@@ -46,6 +46,7 @@ interface Effects {
   categories?(): CategorySummary[];
   settings?(): MenuSettingsAnswer | null;
   languages(): ContentLanguages | null;
+  failedEdit?(failure: { error: unknown; retry: () => void } | null): void;
   showError(message: string | null): void;
   showAddressError?(code: string): void;
   reportRefusal?(name: string, error: unknown): void;
@@ -79,7 +80,14 @@ export class MenuStructureProductEditor {
       canReadCourses: effects.canReadCourses,
       choices: () => this.#choices(),
       clearError: () => effects.showError(null),
-      readError: (error) => effects.showError(codeMessage(codeOf(error))),
+      readError: (error) => {
+        const target = this.#target;
+        if (target && this.#dialog.reading && effects.failedEdit) {
+          const fromAddress = this.#linked !== null;
+          this.#target = null;
+          effects.failedEdit({ error, retry: () => this.open(target, fromAddress) });
+        } else effects.showError(codeMessage(codeOf(error)));
+      },
       unavailableFromAddress: effects.showAddressError,
       draftParent: effects.draftParent,
       opened: (id, field) => {
@@ -176,6 +184,7 @@ export class MenuStructureProductEditor {
   }
 
   open(target: StructureProductEdit, fromAddress = false): void {
+    this.effects.failedEdit?.(null);
     this.#target = target;
     this.#returning = false;
     const linked = this.#linked;
@@ -206,6 +215,7 @@ export class MenuStructureProductEditor {
     }
     if (next === null) {
       this.#linked = null;
+      this.effects.failedEdit?.(null);
       if (this.#dialog.open || this.#dialog.reading) {
         this.#target = null;
         this.#returning = true;
@@ -244,6 +254,7 @@ export class MenuStructureProductEditor {
   }
 
   close(clearAddress = true): void {
+    this.effects.failedEdit?.(null);
     this.#target = null;
     this.#returning = false;
     if (this.#dialog.active) this.#dialog.close();

@@ -4255,7 +4255,6 @@ export const en = {
   "menus.set_menu_dish_by_measure": "{name} is now sold by weight or measure.",
   "menu_preview.set_menu_problem_count_one": "{name} has 1 problem",
   "menu_preview.set_menu_problem_count": "{name} has {count} problems",
-  "menu_preview.set_menu_problems_in_editor": "Open its editor to see what to fix.",
   "menus.name_required": "Enter a name for the menu.",
   "menus.set_menu_name_required": "Enter a name for the set menu.",
   "menus.set_menu_name_taken": "Another menu or set menu already has this name.",
@@ -4685,6 +4684,7 @@ export const en = {
   "menu_preview.includers_note":
     "include this menu. They keep their live version until each of them is published.",
   "menu_preview.published": "{menu} version {number} is now live.",
+  "menu_preview.failed_late": "{menu} was not published. {reason}",
   "menu_preview.failed_kept":
     "{menu} was not published: version {number} is still live. Your changes are still saved. {reason}",
   "menu_preview.failed":
@@ -9729,7 +9729,6 @@ export const es: Record<StringKey, string> = {
   "menus.set_menu_dish_by_measure": "{name} ahora se vende al peso o por medida.",
   "menu_preview.set_menu_problem_count_one": "{name} tiene 1 problema",
   "menu_preview.set_menu_problem_count": "{name} tiene {count} problemas",
-  "menu_preview.set_menu_problems_in_editor": "Abre su editor para ver qué debes corregir.",
   "menus.name_required": "Introduce un nombre para la carta.",
   "menus.set_menu_name_required": "Introduce un nombre para el menú.",
   "menus.set_menu_name_taken": "Otra carta u otro menú ya tiene este nombre.",
@@ -10170,6 +10169,7 @@ export const es: Record<StringKey, string> = {
   "menu_preview.includers_note":
     "incluyen esta carta. Mantienen su versión publicada hasta que se publique cada una.",
   "menu_preview.published": "La versión {number} de {menu} ya está publicada.",
+  "menu_preview.failed_late": "No se ha publicado {menu}. {reason}",
   "menu_preview.failed_kept":
     "No se ha publicado {menu}: la versión {number} sigue publicada. Tus cambios siguen guardados. {reason}",
   "menu_preview.failed":

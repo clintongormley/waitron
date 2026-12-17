@@ -6,6 +6,7 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   rowActionTail,
+  ListRefusalActions,
   baseStyles,
   belongsToComposition,
   draftScopeFor,
@@ -49,6 +50,7 @@ const sameSurcharge = (a: string | null, b: string | null) =>
 export class SetMenuDishes extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     titleRowStyles,
     css`
@@ -79,6 +81,9 @@ export class SetMenuDishes extends LitElement {
   @state() private refusals = new Map<string, PriceRefusal>();
   @state() private savingPrices = false;
   @state() private actionError = "";
+  readonly #refusals = new ListRefusalActions(this, "wt-data-table", () => {
+    this.actionError = "";
+  });
   @state() private loadError: { error: unknown } | null = null;
   @state() private dialog: "add" | "copy" | Dish | null = null;
 
@@ -262,6 +267,7 @@ export class SetMenuDishes extends LitElement {
     );
   }
 
+  #removedId?: string;
   #remove(dish: Dish): void {
     this.#writes.run(this.details.id, async () => {
       this.actionError = "";
@@ -275,6 +281,7 @@ export class SetMenuDishes extends LitElement {
         );
         if (member) await this.api.removeSectionMember(rootSectionId, member.id);
       } catch (error) {
+        this.#removedId = dish.menuItemId;
         this.actionError = codeMessage(codeOf(error));
         return;
       }
@@ -385,7 +392,8 @@ export class SetMenuDishes extends LitElement {
       .rowClick=${(dish: Dish) => this.#openProduct(dish)}
       .rowLinkDraggable=${false}
       .rowClickLabel=${(dish: Dish) => dish.name}
-    ></wt-data-table>`;
+      >${rows.some((dish) => dish.menuItemId === this.#removedId) ? this.#refusals.render(this.actionError, t("action.close"), "row-refusal") : nothing}</wt-data-table
+    >`;
   }
 
   #dialog() {
@@ -465,7 +473,6 @@ export class SetMenuDishes extends LitElement {
           )}
         `,
       )}
-      ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}
       ${
         this.loadError
           ? dashboardReadNotice(

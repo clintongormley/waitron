@@ -194,15 +194,5 @@ export const menuPatchDialogStyles = [
       padding-inline-start: var(--wt-space-5);
       list-style: disc;
     }
-    .error[data-local-error] {
-      contain: none;
-      overflow-wrap: inherit;
-      font-size: inherit;
-      display: grid;
-      justify-items: start;
-      gap: var(--wt-space-3);
-      margin: 0;
-      color: var(--wt-color-danger);
-    }
   `,
 ];

@@ -31,7 +31,6 @@ export const catalanMenuEditor = {
 
   "menu_preview.set_menu_problem_count_one": "{name} té 1 problema",
   "menu_preview.set_menu_problem_count": "{name} té {count} problemes",
-  "menu_preview.set_menu_problems_in_editor": "Els detalls dels problemes són a l’editor.",
   "menu_preview.group_added": "Afegits",
   "menu_preview.group_removed": "Retirats",
   "menu_preview.pane_label": "Previsualització",
@@ -122,6 +121,7 @@ export const catalanMenuEditor = {
   "menu_preview.includers_note":
     "inclouen aquesta carta. Cadascuna manté la versió actual fins que es publiqui.",
   "menu_preview.published": "Ja s’ha publicat la versió {number} de {menu}.",
+  "menu_preview.failed_late": "No s’ha pogut publicar {menu}. {reason}",
   "menu_preview.failed_kept":
     "No s’ha pogut publicar {menu}. La versió {number} continua publicada i els canvis segueixen desats. {reason}",
   "menu_preview.failed": "No s’ha pogut publicar {menu}. Els canvis segueixen desats. {reason}",
@@ -272,7 +272,6 @@ export const valencianMenuEditor = {
   "home.results": "Resultats de la busca",
   "home.no_results": "Cap producte coincidix amb la busca",
   "home.breadcrumb": "Ubicació en la previsualització",
-  "menu_preview.set_menu_problems_in_editor": "Els detalls dels problemes estan en l’editor.",
   "menu_preview.changed_in_products": "canviat en Productes",
   "menu_preview.changed_in_modifiers": "canviat en Extres",
   "menu_preview.override_set": "{name}: preu fixat en esta carta",
@@ -288,6 +287,7 @@ export const valencianMenuEditor = {
     "Els canvis d’al·lèrgens o dietes de {names} encara no estan en la carta publicada.",
   "menu_preview.extra_portion_precision":
     "La porció guardada de {product} en {list} és de {amount} i supera els {precision} decimals de la unitat.",
+  "menu_preview.failed_late": "No s’ha pogut publicar {menu}. {reason}",
   "menu_preview.failed_kept":
     "No s’ha pogut publicar {menu}. La versió {number} continua publicada i els canvis seguixen guardats. {reason}",
   "menu_preview.failed": "No s’ha pogut publicar {menu}. Els canvis seguixen guardats. {reason}",

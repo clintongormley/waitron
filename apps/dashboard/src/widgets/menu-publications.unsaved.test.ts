@@ -618,8 +618,8 @@ for (const p of SCHEDULE_PATHS) {
 }
 
 const lateRefusal = (panel: Panel) =>
-  panel.shadowRoot!.querySelector<HTMLElement>('[data-test="late-refusal"]');
-const lateText = (panel: Panel) => lateRefusal(panel)?.textContent?.trim();
+  panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner");
+const lateText = (panel: Panel) => lateRefusal(panel)?.message;
 const LATE_WORDS = "An earlier schedule change may not have gone through.";
 const footerMessage = (dialog: Dialog) =>
   dialog.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!.error;

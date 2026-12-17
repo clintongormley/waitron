@@ -8,6 +8,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { formatVenueZone, isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  ListRefusalActions,
   baseStyles,
   bottomMessage,
   ChangeObserver,
@@ -183,6 +184,7 @@ function repeatedTime(params: Record<string, unknown>): RepeatedTime | null {
 export class MenuPublicationsPanel extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     publishWarningStyles,
     css`
@@ -219,10 +221,6 @@ export class MenuPublicationsPanel extends LitElement {
         display: block;
         margin-bottom: var(--wt-space-4);
       }
-      .late-refusal {
-        margin: 0;
-        color: var(--wt-color-danger);
-      }
     `,
   ];
 
@@ -258,6 +256,9 @@ export class MenuPublicationsPanel extends LitElement {
   @state() private scheduleRefusal: ScheduleRefusal | null = null;
   /** A write that failed once its window had gone: nothing else would say so. */
   @state() private lateRefusal = false;
+  readonly #refusals = new ListRefusalActions(this, ".content", () => {
+    this.lateRefusal = false;
+  });
 
   #watching: string | null = null;
   /** The menu last followed: unlike the watch, it survives a removal from the page. */
@@ -913,13 +914,7 @@ export class MenuPublicationsPanel extends LitElement {
         : null;
     return html`<div class="content">
         <slot name="publish-note"></slot>
-        ${
-          this.lateRefusal
-            ? html`<p class="late-refusal" role="alert" data-test="late-refusal">
-                ${t("menu_publications.late_refusal")}
-              </p>`
-            : nothing
-        }
+        ${this.#refusals.render(this.lateRefusal ? t("menu_publications.late_refusal") : null, t("action.close"))}
         <slot></slot>
         ${
           answer === null || queued.length === 0
