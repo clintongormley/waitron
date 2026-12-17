@@ -1,3 +1,5 @@
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { NO_ORDER_WARN_MINUTES, QUIET_WARN_MINUTES } from "@waitron/shared";
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { currentLocale, invalidFieldsMessage } from "@waitron/dashboard-kit";
@@ -6,6 +8,7 @@ import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   FormFeedback,
   bottomMessage,
   draftScopeFor,
@@ -187,6 +190,8 @@ const settingsEqual = (a: DepartmentDraft, b: DepartmentDraft) =>
 export class DepartmentSettings extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -197,6 +202,13 @@ export class DepartmentSettings extends LitElement {
         display: grid;
         gap: var(--wt-space-5);
         max-width: var(--wt-form-max-width);
+      }
+      /* The tab panel supplies the first 12px of the gap above the footer. */
+      .form:has(> wt-form-actions) {
+        row-gap: var(--wt-space-1);
+      }
+      .form > wt-form-actions {
+        --wt-form-message-margin: 0 0 var(--wt-space-3);
       }
       .form.wide {
         max-width: none;
@@ -269,10 +281,6 @@ export class DepartmentSettings extends LitElement {
       }
       input {
         accent-color: var(--wt-color-primary);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
       }
       .readonly,
       .hint {
@@ -1142,9 +1150,14 @@ export class DepartmentSettings extends LitElement {
                   <h3>${t("venue.tab_transfers")}</h3>
                   ${
                     this.transferFailure
-                      ? html`<p class="error" data-test="transfers-load-error" role="alert">
-                          ${this.transferFailure}
-                        </p>`
+                      ? html`<div data-test="transfers-load-error">
+                          ${firstReadNotice(
+                            { failed: this.transferFailure },
+                            readStateCopy(currentLocale()),
+                            () => this.loadTransfers(row.id, this.transferGeneration),
+                            true,
+                          )}
+                        </div>`
                       : draft.transfers
                         ? html` <fieldset ?disabled=${disabled}>
                               <legend>${t("venue.transfer_destinations")}</legend>

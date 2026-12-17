@@ -225,9 +225,7 @@ it("shows a refusal beside its field and keeps retry available", async () => {
   }) as DashboardRequest);
   await change({ paidWhen: "ticket_then_pay" });
   button("save-editor").click();
-  await expect
-    .poll(() => fields().errors.paidWhen)
-    .toBe("This value was not accepted. Change it and save again.");
+  await expect.poll(() => fields().errors.paidWhen).toBe("This value was not accepted.");
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   expect(button("save-editor").disabled).toBe(false);
   await change({ paidWhen: "prepay" });
@@ -254,9 +252,7 @@ it("a refused setting focuses its native control", async () => {
   }) as DashboardRequest);
   await change({ paidWhen: "ticket_then_pay" });
   button("save-editor").click();
-  await expect
-    .poll(() => fields().errors.paidWhen)
-    .toBe("This value was not accepted. Change it and save again.");
+  await expect.poll(() => fields().errors.paidWhen).toBe("This value was not accepted.");
   const combo =
     fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       "[name=paidWhen]",
@@ -321,7 +317,7 @@ it.each([
     }) as DashboardRequest);
     await change({ orderStart: "counter" });
     button("save-editor").click();
-    const message = "This value was not accepted. Change it and save again.";
+    const message = "This value was not accepted.";
     await expect.poll(() => fields().errors[refused]).toBe(message);
     await fields().updateComplete;
     await chooseOption(

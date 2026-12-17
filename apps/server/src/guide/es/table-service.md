@@ -1378,6 +1378,9 @@ Para rechazar el traspaso, elige **Rechazar traspaso**, introduce el
 
 Si **Traspasos entre departamentos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.
 
+Si la pestaña **Traslados** del panel no puede cargar los ajustes de un departamento, pulsa
+**Reintentar** en esa pestaña. Conservas los cambios de las demás pestañas.
+
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 
 Donde la comida para llevar paga otro IVA, la pestaña **Servicio** de un departamento en el panel

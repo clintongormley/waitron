@@ -243,9 +243,7 @@ it.each(["zone.name_taken", "management.request_invalid", "server.internal"])(
       .poll(() => [name.error, fields.errors.paidWhen ?? "", actions.error])
       .toEqual([
         code === "zone.name_taken" ? "A zone with this name already exists." : "",
-        code === "management.request_invalid"
-          ? "This value was not accepted. Change it and save again."
-          : "",
+        code === "management.request_invalid" ? "This value was not accepted." : "",
         code === "server.internal" ? "The change could not be saved." : "",
       ]);
     expect(modal.open).toBe(true);

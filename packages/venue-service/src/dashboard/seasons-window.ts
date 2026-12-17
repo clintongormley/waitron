@@ -5,6 +5,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   draftScopeFor,
   FormFeedback,
   saveActionState,
@@ -73,6 +74,7 @@ const errorFieldOf = (field: RowField): SeasonRefusedField =>
 export class SeasonsWindow extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     seasonTintStyles,
     css`
       :host {
@@ -118,10 +120,6 @@ export class SeasonsWindow extends LitElement {
       }
       .start wt-combobox {
         min-inline-size: calc(3 * var(--wt-tap-min));
-      }
-      .error {
-        color: var(--wt-color-danger);
-        margin: 0;
       }
     `,
   ];

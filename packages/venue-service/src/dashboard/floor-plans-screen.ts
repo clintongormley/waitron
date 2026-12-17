@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -86,6 +87,7 @@ const swatchColours = unsafeCSS(
 @customElement("dashboard-floor-plans-screen")
 export class FloorPlansScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     firstReadNoticeStyles,
@@ -144,7 +146,18 @@ export class FloorPlansScreen extends LitElement {
         border-radius: var(--wt-radius-lg);
       }
       .grid {
+        container-type: inline-size;
         overflow-x: auto;
+      }
+      tbody th:has(.list-refusal) {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 4;
+      }
+      tbody .list-refusal {
+        position: absolute;
+        inset-block-start: var(--wt-space-1);
+        inline-size: 100cqi;
       }
       table {
         width: 100%;
@@ -320,7 +333,16 @@ export class FloorPlansScreen extends LitElement {
   @state() private confirmingDefault?: SetTarget;
   @state() private defaultError = "";
   @state() private deleting?: Deletion;
-  @state() private actionError = "";
+  @state() private actionError?: { departmentId: string; message: string };
+  // The heading wrapper comes first for Close focus. Its siblings carry the list actions.
+  readonly #refusals = new ListRefusalActions(this, "section:has(.list-refusal) > *", () => {
+    this.actionError = undefined;
+  });
+  private refusal(department: Department, slot?: string) {
+    return this.actionError?.departmentId === department.id
+      ? this.#refusals.render(this.actionError.message, t("venue.close_notice"), slot)
+      : nothing;
+  }
   private detach?: () => void;
 
   override connectedCallback() {
@@ -440,7 +462,9 @@ export class FloorPlansScreen extends LitElement {
         </thead>
         <tbody>
           <tr>
-            <th scope="row" class="summary-label">${t("period.title")}</th>
+            <th scope="row" class="summary-label">
+              ${this.refusal(department)}${t("period.title")}
+            </th>
             ${repeat(
               sets,
               (set) => set.id,
@@ -526,7 +550,8 @@ export class FloorPlansScreen extends LitElement {
         else location.assign(href);
       }}
       .rowClickLabel=${({ set, zone }: SetRow) => (zone ? this.zoneLinkLabel(department, set, zone) : "")}
-    ></wt-data-table>`;
+      >${this.refusal(department, "row-refusal")}</wt-data-table
+    >`;
   }
 
   private department(department: Department) {
@@ -628,7 +653,7 @@ export class FloorPlansScreen extends LitElement {
       return;
     const live = this.liveSet(this.model, target);
     if (!live || live.set.isDefault) return;
-    this.actionError = "";
+    this.#refusals.clear();
     if (live.department.sets.some(({ usedBy }) => usedBy.some((period) => period.followsDefault))) {
       this.defaultError = "";
       this.confirmingDefault = target;
@@ -649,7 +674,7 @@ export class FloorPlansScreen extends LitElement {
         refusalOf(error).code === "floor_plan_set.not_found"
           ? t("floor_plans.set_gone")
           : t("menu.save_error");
-      if (!confirmed) this.actionError = message;
+      if (!confirmed) this.actionError = { departmentId: target.departmentId, message };
       else if (this.confirmingDefault === target) this.defaultError = message;
       return;
     } finally {
@@ -693,7 +718,7 @@ export class FloorPlansScreen extends LitElement {
       this.confirmingDefault
     )
       return;
-    this.actionError = "";
+    this.#refusals.clear();
     const deletion: Deletion = { departmentId, setId, generation: 0, readError: "", busy: false };
     this.deleting = deletion;
     void this.readImpact(deletion);
@@ -786,7 +811,7 @@ export class FloorPlansScreen extends LitElement {
       this.confirmingDefault
     )
       return;
-    this.actionError = "";
+    this.#refusals.clear();
     this.editing = { mode, set, department };
   }
 
@@ -881,7 +906,6 @@ export class FloorPlansScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.actionError ? html`<p role="alert" data-test="action-error">${this.actionError}</p>` : nothing}
       ${
         model && this.#layout.narrow !== undefined
           ? model.departments.length

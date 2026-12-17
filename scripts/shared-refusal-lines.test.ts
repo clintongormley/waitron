@@ -53,10 +53,6 @@ const existing: Readonly<Record<string, number>> = {
   "packages/staffing/src/dashboard/open-slots-menu.ts": 1,
   "packages/staffing/src/dashboard/rota-view.ts": 1,
   "packages/staffing/src/dashboard/slot-picker.ts": 1,
-  "packages/venue-service/src/dashboard/department-settings.ts": 1,
-  "packages/venue-service/src/dashboard/prep-stations-screen.ts": 1,
-  "packages/venue-service/src/dashboard/seasons-window.ts": 1,
-  "packages/venue-service/src/dashboard/service-settings-fields.ts": 1,
   "packages/venue-service/src/dashboard/special-day-painter.ts": 1,
 };
 const selectorLine = /^[ \t]*(?=[.#[\]\w*:~+>&])([.#[\]\w*:~+>&, \t-]+?)(\{|,[ \t]*$)/;
