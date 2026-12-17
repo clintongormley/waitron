@@ -140,7 +140,8 @@ export class TillKitchenDeviceHeader extends LitElement {
       }
       till-lock-screen {
         --wt-page-padding: 0px;
-        block-size: min(80dvh, 42rem);
+        max-block-size: 80dvh;
+        overflow: auto;
       }
       .choices {
         padding: var(--wt-space-2);

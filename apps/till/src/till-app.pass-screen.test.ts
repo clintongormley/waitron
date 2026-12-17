@@ -609,8 +609,24 @@ describe("A773 pass screen: app", () => {
       await userEvent.click(you!.shadowRoot!.querySelector("button")!);
       const click = (name: string) =>
         page.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
-      await click(person.displayName);
       const lock = deviceHeader(el)!.shadowRoot!.querySelector("till-lock-screen")!;
+      await vi.waitFor(() =>
+        expect(lock.shadowRoot!.querySelector(".visit-roster wt-menu-row")).toBeTruthy(),
+      );
+      expect.soft(lock.getBoundingClientRect().height).toBeLessThan(400);
+      expect.soft(lock.shadowRoot!.querySelector("wt-top-bar")).toBeNull();
+      expect
+        .soft(lock.shadowRoot!.querySelector("wt-form-actions wt-button")?.textContent?.trim())
+        .toBe(es["action.cancel"]);
+      await click(person.displayName);
+      const rect = (selector: string) =>
+        lock.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+      expect.soft(rect(".pad-wrap").top - rect(".pin-dots").bottom).toBeLessThan(48);
+      expect
+        .soft(
+          parseFloat(getComputedStyle(lock.shadowRoot!.querySelector(".pin-heading")!).fontSize),
+        )
+        .toBeGreaterThanOrEqual(20);
       const pad = lock.shadowRoot!.querySelector("till-numeric-pad")!;
       for (const key of "0123") {
         pad.shadowRoot!.querySelector<HTMLElement>('[data-key="' + key + '"]')!.click();
@@ -626,6 +642,15 @@ describe("A773 pass screen: app", () => {
       expect(
         visit.querySelector("wt-menu-row")?.getBoundingClientRect().height,
       ).toBeGreaterThanOrEqual(58);
+      expect
+        .soft(visit.querySelector("[data-visit-done]")?.getAttribute("variant"))
+        .toBe("secondary");
+      expect(
+        visit.querySelector("[data-visit-done]")!.getBoundingClientRect().top,
+      ).toBeGreaterThanOrEqual(visit.querySelector("main")!.getBoundingClientRect().bottom);
+      const label = visit.querySelector("wt-menu-row")!.shadowRoot!.querySelector("[part=label]")!;
+      expect.soft(parseFloat(getComputedStyle(label).fontSize)).toBeGreaterThanOrEqual(17);
+      expect.soft(Number(getComputedStyle(label).fontWeight)).toBeGreaterThanOrEqual(600);
       expect(heading()).toBe(original);
       expect(currentLocale()).toBe("es-ES");
       await click("My hours");

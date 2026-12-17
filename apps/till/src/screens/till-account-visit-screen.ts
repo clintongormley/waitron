@@ -66,6 +66,7 @@ export class TillAccountVisit extends LitElement {
       wt-full-screen-panel::part(body) {
         grid-row: 2;
       }
+      wt-form-actions[slot="footer"],
       wt-foot-button-bar {
         grid-row: 3;
         --wt-foot-padding-bottom: calc(var(--wt-space-1) + env(safe-area-inset-bottom, 0px));
@@ -114,6 +115,17 @@ export class TillAccountVisit extends LitElement {
       }
       :host([kitchen]) {
         --wt-menu-row-height: 3.625rem;
+        --wt-menu-row-label-size: var(--wt-font-size-lg);
+      }
+      :host([kitchen]) wt-full-screen-panel {
+        background: var(--wt-color-surface);
+      }
+      :host([kitchen]) main {
+        inline-size: 100%;
+        margin-block-start: 0;
+      }
+      :host([kitchen]) wt-menu-row::part(label) {
+        font-weight: var(--wt-font-weight-bold);
       }
       :host([kitchen]) wt-menu-row {
         --wt-tap-min: var(--wt-menu-row-height);
@@ -302,13 +314,19 @@ export class TillAccountVisit extends LitElement {
     return html`<wt-full-screen-panel>
       ${content}
       ${
-        footer
-          ? html`<wt-foot-button-bar slot="footer">
-              <wt-button slot="link" data-visit-done variant="ghost" @click=${() => this.done()}
+        footer && this.kitchen
+          ? html`<wt-form-actions slot="footer">
+              <wt-button data-visit-done variant="secondary" @click=${() => this.done()}
                 >${t("login.visit_done")}</wt-button
               >
-            </wt-foot-button-bar>`
-          : nothing
+            </wt-form-actions>`
+          : footer
+            ? html`<wt-foot-button-bar slot="footer">
+                <wt-button slot="link" data-visit-done variant="ghost" @click=${() => this.done()}
+                  >${t("login.visit_done")}</wt-button
+                >
+              </wt-foot-button-bar>`
+            : nothing
       }
     </wt-full-screen-panel>`;
   }

@@ -558,6 +558,7 @@ export class TillLockScreen extends LitElement {
     if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
     if (this.finding && !this.selected && !this.#kitchen())
       return visitPicker({
+        kitchen: !!this.closeKitchenVisit,
         staff: this.visitStaff,
         read: this.visitStaffRead,
         query: this.visitSearch,
@@ -567,7 +568,9 @@ export class TillLockScreen extends LitElement {
         retry: () => this.#findYourself(),
       });
     if (this.closeKitchenVisit && this.selected)
-      return html`<div class="screen pin-screen">${this.#renderPin(this.selected)}</div>`;
+      return html`<div class="screen pin-screen kitchen-pin">
+        ${this.#renderPin(this.selected)}
+      </div>`;
     const pinScreen = this.selected !== undefined && !this.#kitchen();
     const noBox = this.#noBoxCausedFailure()
       ? serverConnectionNotice(true, undefined, {
