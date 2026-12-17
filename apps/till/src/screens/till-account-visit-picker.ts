@@ -28,7 +28,7 @@ export const visitPickerStyles = css`
   }
   .find-yourself[data-kitchen] h1 {
     margin: 0;
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-kitchen-dish);
   }
   .find-yourself[data-kitchen] :is(wt-input, .visit-roster) {
     inline-size: 100%;
@@ -148,7 +148,9 @@ export function visitPicker(options: {
     ${
       options.kitchen
         ? html`<wt-form-actions slot="footer">
-            <wt-button variant="secondary" @click=${options.back}>${t("action.cancel")}</wt-button>
+            <wt-button slot="cancel" variant="secondary" @click=${options.back}
+              >${t("action.cancel")}</wt-button
+            >
           </wt-form-actions>`
         : nothing
     }

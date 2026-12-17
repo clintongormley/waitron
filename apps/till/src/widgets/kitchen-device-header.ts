@@ -73,6 +73,10 @@ export class TillKitchenDeviceHeader extends LitElement {
         display: block;
         margin-block-end: var(--wt-space-1);
       }
+      till-lock-screen {
+        --wt-color-surface: var(--wt-dialog-surface);
+        --wt-color-bg: var(--wt-dialog-surface);
+      }
       header {
         display: grid;
         grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) repeat(3, auto);
@@ -249,13 +253,14 @@ export class TillKitchenDeviceHeader extends LitElement {
       ${
         this.board.controls.account && !this.board.viewOnly
           ? html`<wt-menu-row
-              action
-              chevron
-              data-kitchen-you
-              label=${t("floor.menu_you")}
-              description=${t("visit.kitchen")}
-              @click=${() => (this.visiting = true)}
-            ></wt-menu-row>`
+                action
+                chevron
+                data-kitchen-you
+                label=${t("floor.menu_you")}
+                description=${t("visit.kitchen")}
+                @click=${() => (this.visiting = true)}
+              ></wt-menu-row>
+              <hr />`
           : nothing
       }
       <wt-menu-row

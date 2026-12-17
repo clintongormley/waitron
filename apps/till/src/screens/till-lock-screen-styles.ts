@@ -116,7 +116,10 @@ export const tillLockScreenStyles = css`
   }
 
   .kitchen-pin .pin-heading {
-    font-size: var(--wt-font-size-xl);
+    font-size: var(--wt-font-size-kitchen-dish);
+  }
+  .kitchen-pin .pin-dots {
+    margin-block-end: var(--wt-space-6);
   }
   .kitchen-pin .pin-notices:not([role]) {
     display: none;

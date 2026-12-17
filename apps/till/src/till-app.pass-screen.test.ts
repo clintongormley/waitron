@@ -605,7 +605,9 @@ describe("A773 pass screen: app", () => {
       }
       const you = menu.querySelector("[data-kitchen-you]");
       expect(you).toHaveProperty("label", es["floor.menu_you"]);
-      expect(you!.nextElementSibling).toBe(language);
+      expect.soft(you!.nextElementSibling?.localName).toBe("hr");
+      expect.soft(you!.nextElementSibling?.nextElementSibling).toBe(language);
+      el.parentElement!.setAttribute("data-theme", "dark");
       await userEvent.click(you!.shadowRoot!.querySelector("button")!);
       const click = (name: string) =>
         page.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
@@ -618,15 +620,25 @@ describe("A773 pass screen: app", () => {
       expect
         .soft(lock.shadowRoot!.querySelector("wt-form-actions wt-button")?.textContent?.trim())
         .toBe(es["action.cancel"]);
+      const dialog = lock.closest("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      const surface = getComputedStyle(dialog).backgroundColor;
+      const picker = lock.shadowRoot!.querySelector(".find-yourself")!;
+      expect.soft(getComputedStyle(picker).backgroundColor).toBe(surface);
+      const title = picker.querySelector("h1")!;
+      expect.soft(parseFloat(getComputedStyle(title).fontSize)).toBeGreaterThanOrEqual(26);
+      expect
+        .soft(picker.querySelector("wt-button")!.getBoundingClientRect().left)
+        .toBeCloseTo(title.getBoundingClientRect().left, 0);
       await click(person.displayName);
       const rect = (selector: string) =>
         lock.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+      expect.soft(rect(".pad-wrap").top - rect(".pin-dots").bottom).toBeGreaterThanOrEqual(24);
       expect.soft(rect(".pad-wrap").top - rect(".pin-dots").bottom).toBeLessThan(48);
       expect
         .soft(
           parseFloat(getComputedStyle(lock.shadowRoot!.querySelector(".pin-heading")!).fontSize),
         )
-        .toBeGreaterThanOrEqual(20);
+        .toBeGreaterThanOrEqual(26);
       const pad = lock.shadowRoot!.querySelector("till-numeric-pad")!;
       for (const key of "0123") {
         pad.shadowRoot!.querySelector<HTMLElement>('[data-key="' + key + '"]')!.click();
@@ -660,6 +672,9 @@ describe("A773 pass screen: app", () => {
             ?.heading,
         ).toBe("My hours"),
       );
+      const hours = visit.querySelector("till-hours-screen")!.shadowRoot!;
+      await vi.waitFor(() => expect(hours.querySelector(".content")).toBeTruthy());
+      expect.soft(getComputedStyle(hours.querySelector(".content")!).backgroundColor).toBe(surface);
       await click("Back");
       if (changePin) {
         await click("Change PIN");
