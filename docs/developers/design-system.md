@@ -551,11 +551,6 @@ For one panel covering several reads, pass each `readFailure` result or `undefin
 failure, or `undefined` if none failed. Retry every failed read.
 `dashboardReadNotice` draws the in-page panel unless its `inline` argument is `false`.
 Draw a floating one through `keptRead`.
-
-On My hours, use the `read-error` slot of `workforce-hours-view` for the inline panel.
-Pass `retryRead` to `workforce-hours-day-dialog` and `workforce-attendance-questions` to
-return the Dashboard read promise for keyboard focus. Without that callback, the panel
-dispatches `retry-attendance`.
 `isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.
 Pass the name of the failed read as its failure sentence. The retry callback receives the click
 event. Set the notice's `retrying` argument
@@ -567,6 +562,13 @@ an eligible request or dispute as a link. A plain click on either still emits `h
 that supplies the address opens the editor and handles its history. On the dashboard, give the
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
 above the first group’s rows.
+
+On My hours, use the `read-error` slot of `workforce-hours-view` for the inline panel.
+Pass the failure chosen by `panelReadFailure` directly to `firstReadNotice`.
+Pass `retryRead` to `workforce-hours-day-dialog` and `workforce-attendance-questions` to
+return the Dashboard read promise for keyboard focus. Without that callback, the panel
+dispatches `retry-attendance`.
+
 On Dashboard **To approve**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
 picker’s `openDay` callback. The browser handles opening the link in another tab.

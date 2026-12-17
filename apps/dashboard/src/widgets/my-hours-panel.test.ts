@@ -1513,12 +1513,14 @@ it("keeps questions in their window and retries only their failed read", async (
 
 it("retries the day needed for a question without sending an answer", async () => {
   let failed = true;
-  const { el, paths, sent } = await mount({
+  const reply = deferred<AttendanceDayView>();
+  const { el, paths, sent, liveData } = await mount({
+    live: true,
     fetch: async (url) => {
       if (url.endsWith("/inbox")) return inbox();
       if (url.includes("/day?")) {
         if (failed) throw { status: 500 };
-        return day();
+        return reply.promise;
       }
       return hoursView({ selection: { kind: "week" } });
     },
@@ -1531,9 +1533,24 @@ it("retries the day needed for a question without sending an answer", async () =
   paths.length = 0;
   failed = false;
   await retry.click();
+  await expect.element(retry).toBeDisabled();
+  reply.resolve(day());
   await expect
     .poll(() => el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")?.open)
     .toBe(true);
   expect(paths).toEqual(["/management-api/me/attendance/day?date=2026-01-05"]);
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await page.elementLocator(editor).getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => editor.open).toBe(false);
+  failed = true;
+  liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.element(retry).toBeVisible();
+  paths.length = 0;
+  await retry.click();
+  await expect.poll(() => paths.filter((p) => p.includes("/day?")).length).toBe(1);
+  failed = false;
+  await retry.click();
+  await expect.element(retry).not.toBeInTheDocument();
+  expect(editor.open).toBe(false);
   expect(sent).toEqual([]);
 });

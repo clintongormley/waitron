@@ -193,7 +193,9 @@ export class MyHoursPanel extends LitElement {
       day && dashboardReadError(day.error, hoursText(currentLocale(), "hours.day_load_failed")),
       inbox && dashboardReadError(inbox.error, t("attendance.questions_load_failed")),
       hours && dashboardReadError(hours.error, t("attendance.own_hours_load_failed")),
-      this.exportError ? dashboardReadError(this.exportError.error) : undefined,
+      this.exportError
+        ? dashboardReadError(this.exportError.error, t("attendance_export.options_load_failed"))
+        : undefined,
     );
   }
   #release(slot: "inbox" | "hours" | "day"): void {
@@ -398,6 +400,10 @@ export class MyHoursPanel extends LitElement {
         if (value.personId !== person || value.date !== date)
           throw new TypeError("Own day mismatch");
         this.day = value;
+        if (this.#retryQuestion)
+          this.#retryQuestion = async () => {
+            await this.#readDay(date);
+          };
       });
       return this.day !== null;
     } catch {
@@ -530,8 +536,14 @@ export class MyHoursPanel extends LitElement {
         if (generation === this.#generation && !this.exportOptions) await this.#loadExportOptions();
       }
     });
-    if (generation === this.#generation && this.questionsOpen && this.#readErrors.has("day"))
-      await this.#retryQuestion?.();
+    if (generation === this.#generation && this.questionsOpen && this.#readErrors.has("day")) {
+      this.dayReading = true;
+      try {
+        await this.#retryQuestion?.();
+      } finally {
+        if (generation === this.#generation) this.dayReading = false;
+      }
+    }
   }
   #questionStrip(prompts: AttendanceInbox["prompts"]) {
     const locale = currentLocale();
@@ -580,7 +592,7 @@ export class MyHoursPanel extends LitElement {
               .locale=${locale}
               .inbox=${this.inbox}
               .reading=${this.reading}
-              .busy=${this.#commands.busy || this.editorOpen}
+              .busy=${this.#commands.busy || this.dayReading || this.editorOpen}
               .blocked=${this.#commands.pending}
               .error=${this.#commands.actionError || (this.#commands.uncertain ? t("attendance.uncertain") : this.#commands.retry ? t("attendance.retry_response_message") : "")}
               .canRetry=${this.#commands.retry}

@@ -22,6 +22,7 @@ export const galicianHours = {
   "attendance_export.invalid_choice": "Escolle unha das opcións dispoñibles.",
   "attendance_export.unavailable":
     "A exportación do rexistro da xornada laboral non está dispoñible neste local.",
+  "attendance_export.options_load_failed": "Non se puideron cargar as opcións de exportación.",
   "attendance_export.retry_options": "Volve cargar as opcións de exportación",
   "hours.tab": "Horas",
   "hours.refresh": "Actualiza",

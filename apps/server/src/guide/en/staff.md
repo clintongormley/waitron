@@ -356,7 +356,7 @@ Use the arrows beside the period to see earlier or later dates, and **Today** to
 week or month.
 Select a day to review it, then choose **Close** to return to the period.
 If **Export working-time record** is available, you can start an export with the period you’re viewing.
-If your hours or questions fail to load, select **Try again** in the open window or on the page. You can still see the questions you already had.
+If your hours or questions fail to load, select **Try again** in the open window or on the page.
 
 On the till or dashboard, choose **Fix my hours** on the day with a wrong or missing time. The window
 shows that day's times: change any that are wrong and fill in any you missed. If you forgot to end a
