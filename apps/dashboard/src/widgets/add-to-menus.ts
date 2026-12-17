@@ -1,3 +1,4 @@
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -74,6 +75,7 @@ export function placementMenus(
 export class AddToMenus extends LitElement {
   static override styles = [
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     fieldFeedbackStyles,
     css`
@@ -129,14 +131,7 @@ export class AddToMenus extends LitElement {
       .notice {
         color: var(--wt-color-text-muted);
       }
-      .error[data-local-error] {
-        contain: none;
-        overflow-wrap: inherit;
-        font-size: inherit;
-        margin: 0 0 var(--wt-space-3);
-        color: var(--wt-color-danger);
-      }
-      .error[data-local-error] ul {
+      .failed-places {
         margin-block-start: var(--wt-space-2);
         padding-inline-start: var(--wt-space-5);
         list-style: disc;
@@ -154,7 +149,8 @@ export class AddToMenus extends LitElement {
   @property() productName = "";
   /** Null while the menus are loading. */
   @property({ attribute: false }) menus: PlacementMenu[] | null = null;
-  @property({ attribute: false }) loadError: string | null = null;
+  @property({ attribute: false }) loadError: { error: unknown } | null = null;
+  @property({ attribute: false }) retryLoad?: () => Promise<void>;
   @property({ attribute: false }) failures: PlacementFailure[] = [];
   @state() private selected: ReadonlySet<string> = new Set();
   readonly #feedback = new FormFeedback(this);
@@ -325,21 +321,19 @@ export class AddToMenus extends LitElement {
 
   #failures() {
     if (!this.failures.length) return nothing;
-    return html`<div class="error" data-local-error role="alert" data-test="placement-error">
-      <p>${fill("add_to_menus.failed", { name: this.productName })}</p>
-      <ul>
-        ${this.failures.map(
-          ({ sectionId, reason }) => html`<li>${this.#placeName(sectionId)}: ${reason}</li>`,
-        )}
-      </ul>
-    </div>`;
+    return html`<ul class="failed-places" data-test="placement-error">
+      ${this.failures.map(
+        ({ sectionId, reason }) => html`<li>${this.#placeName(sectionId)}: ${reason}</li>`,
+      )}
+    </ul>`;
   }
 
   #body() {
     if (this.loadError !== null)
-      return html`<p class="error" data-local-error role="alert" data-test="load-error">
-        ${fill("add_to_menus.load_error", { name: this.productName })} ${this.loadError}
-      </p>`;
+      return html`<div data-test="load-error">
+        <p>${fill("add_to_menus.load_error", { name: this.productName })}</p>
+        ${dashboardReadNotice(this.loadError.error, this.retryLoad)}
+      </div>`;
     if (this.menus === null) return this.#firstRead.render();
     return html`${this.#failures()}
       <p>${fill("add_to_menus.intro", { name: this.productName })}</p>
@@ -383,7 +377,9 @@ export class AddToMenus extends LitElement {
       }}
     >
       ${this.open ? this.#body() : nothing}
-      <wt-form-actions slot="footer"
+      <wt-form-actions
+        slot="footer"
+        .error=${this.failures.length ? fill("add_to_menus.failed", { name: this.productName }) : ""}
         ><wt-button
           slot="cancel"
           variant="secondary"

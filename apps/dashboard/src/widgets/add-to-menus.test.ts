@@ -370,8 +370,10 @@ describe("dashboard-add-to-menus", () => {
     ];
     await el.updateComplete;
     const alert = button(el, "placement-error")!;
-    expect(alert.getAttribute("role")).toBe("alert");
-    expect(alert.textContent).toContain(t("add_to_menus.failed").replace("{name}", "Croquette"));
+    expect(alert.hasAttribute("role")).toBe(false);
+    expect(root(el).querySelector("wt-form-actions")!.error).toBe(
+      t("add_to_menus.failed").replace("{name}", "Croquette"),
+    );
     expect(alert.textContent).toContain("Drinks");
     expect(alert.textContent).toContain("The server could not do that.");
     expect(alert.textContent).toContain(
@@ -405,14 +407,14 @@ describe("dashboard-add-to-menus", () => {
       expect(button(el, "loading")?.querySelector("wt-placeholder")).toBeTruthy(),
     );
     expect(button(el, "add-to-menus")).toBeNull();
-    el.loadError = "The server could not do that.";
+    el.loadError = { error: { code: "server.internal" } };
     await el.updateComplete;
     const alert = button(el, "load-error")!;
-    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
     expect(alert.textContent).toContain(
       t("add_to_menus.load_error").replace("{name}", "Croquette"),
     );
-    expect(alert.textContent).toContain("The server could not do that.");
+    expect(alert.textContent).toContain("Request unsuccessful, please try again.");
     expect(button(el, "add-to-menus")).toBeNull();
     expect(button(el, "skip")!.textContent!.trim()).toBe(t("action.close"));
   });
@@ -551,13 +553,15 @@ describe("names holding replacement patterns", () => {
     el.failures = [{ sectionId: "root-dinner", reason: "Try again." }];
     await el.updateComplete;
     const alert = button(el, "placement-error")!.textContent!;
-    expect(alert).toContain("Croquette $& is saved, but it could not be added to these places:");
+    expect(root(el).querySelector("wt-form-actions")!.error).toBe(
+      "Croquette $& is saved, but it could not be added to these places:",
+    );
     expect(alert).toContain("Top level of Dinner $& Menu: Try again.");
   });
 
   it("names the product as written when the menus could not be loaded", async () => {
     const el = await mount({ productName: "Croquette $&", menus: null });
-    el.loadError = "Try again.";
+    el.loadError = { error: { code: "server.internal" } };
     await el.updateComplete;
     expect(button(el, "load-error")!.textContent).toContain(
       "Croquette $& is saved, but your menus could not be loaded",

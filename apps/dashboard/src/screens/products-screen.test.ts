@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LeaveController, NavigationGuard } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { dashboardQuery } from "../api/live-queries.js";
@@ -4612,7 +4613,9 @@ describe("menu-screen", () => {
       expect(api.updateProductEditor).not.toHaveBeenCalled();
       expect(step(el).open).toBe(true);
       const alert = control(el, "placement-error");
-      expect(alert.textContent).toContain(t("add_to_menus.failed").replace("{name}", "Croquettes"));
+      expect(step(el).shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+        t("add_to_menus.failed").replace("{name}", "Croquettes"),
+      );
       expect(alert.textContent).toContain("Drinks list");
       expect(alert.textContent).not.toContain("Beer list");
       expect(alert.textContent).toContain(codeMessage("server.internal"));
@@ -4670,14 +4673,20 @@ describe("menu-screen", () => {
     });
 
     it("reports menus that fail to load as a load failure, with the product still saved", async () => {
-      const api = stubApi({
-        getMenuStructures: vi.fn().mockRejectedValue({ code: "server.internal" }),
-      });
+      const api = Object.assign(stubApi(), { liveData: new LiveData() });
+      vi.mocked(api.getMenuStructures).mockRejectedValueOnce({ code: "server.internal" });
       const el = await create(api);
       expect(editor(el).open).toBe(false);
       expect(step(el).open).toBe(true);
       expect(control(el, "load-error").textContent).toContain(codeMessage("server.internal"));
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+      const retry = control(el, "load-error").querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(retry).not.toBeNull();
+      retry!.click();
+      await vi.waitFor(() => expect(place(el, "cat-a", "root-a")).not.toBeNull());
+      expect(api.getMenuStructures).toHaveBeenCalledTimes(2);
+      expect(api.createProductEditor).toHaveBeenCalledOnce();
+      expect(api.addSectionProducts).not.toHaveBeenCalled();
     });
 
     it("offers the menus once the server answers again after they failed to load", async () => {
@@ -4687,8 +4696,15 @@ describe("menu-screen", () => {
       );
       const el = await create(api);
       await vi.waitFor(() =>
-        expect(control(el, "load-error").textContent).toContain(codeMessage("connection.failed")),
+        expect(control(el, "load-error").textContent).toContain(
+          readStateCopy(currentLocale()).unreachable,
+        ),
       );
+      vi.mocked(api.getMenuStructures).mockRejectedValueOnce({ code: "connection.failed" });
+      api.liveData.refresh();
+      await vi.waitFor(() => expect(api.getMenuStructures).toHaveBeenCalledTimes(2));
+      await flush(el);
+      expect(control(el, "load-error")).not.toBeNull();
       vi.mocked(api.getMenuStructures).mockResolvedValue(
         menus.map((menu) => ({ menu, structure: structures[menu.id]! })),
       );

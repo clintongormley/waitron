@@ -41,7 +41,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/units-screen.ts": 1,
   "apps/dashboard/src/screens/venue-defaults-panel.ts": 1,
   "apps/dashboard/src/screens/venue-privacy-panel.ts": 1,
-  "apps/dashboard/src/widgets/add-to-menus.ts": 2,
   "apps/dashboard/src/widgets/alerts-bell.ts": 1,
   "apps/dashboard/src/widgets/backup-settings-evidence.ts": 1,
   "apps/dashboard/src/widgets/drawer-close-history.ts": 1,

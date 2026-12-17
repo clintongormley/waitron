@@ -106,7 +106,7 @@ export class ProductsScreen extends LitElement {
   /** The product just created, while the Add to menus step that follows its create is open. */
   @state() private placing: { id: string; name: string } | null = null;
   @state() private placementMenus: PlacementMenu[] | null = null;
-  @state() private placementLoadError: string | null = null;
+  @state() private placementLoadError: { error: unknown } | null = null;
   @state() private placementFailures: PlacementFailure[] = [];
   @state() private placementBusy = false;
   #restoreAddFocus: (() => void) | null = null;
@@ -156,8 +156,8 @@ export class ProductsScreen extends LitElement {
     this,
     () => this.api,
     () => undefined,
-    (error) => {
-      if (this.placementLoadError === codeMessage(codeOf(error))) this.placementLoadError = null;
+    () => {
+      this.placementLoadError = null;
     },
   );
   readonly #url = new UrlStateController(
@@ -502,7 +502,7 @@ export class ProductsScreen extends LitElement {
           );
       });
     } catch (error) {
-      if (this.placing === placing) this.placementLoadError = codeMessage(codeOf(error));
+      if (this.placing === placing) this.placementLoadError = { error };
     }
   }
 
@@ -652,6 +652,9 @@ export class ProductsScreen extends LitElement {
         productName=${this.placing?.name ?? ""}
         .menus=${this.placementMenus}
         .loadError=${this.placementLoadError}
+        .retryLoad=${async () => {
+          if (this.placing) await this.#openPlacement(this.placing);
+        }}
         .failures=${this.placementFailures}
         @wt-submit=${(event: CustomEvent<{ sectionIds: string[] }>) => void this.#place(event)}
         @wt-cancel=${(event: Event) => {
