@@ -123,6 +123,16 @@ export const tillLockActionStyles = css`
     }
   }
 
+  /* Reserve the spinner and gap so a name cannot wrap and move the keys during sign-in. */
+  .actions .submit:not([loading])::part(button) {
+    padding-inline: calc(var(--wt-space-1) + (var(--wt-font-size-lg) + var(--wt-space-1)) / 2);
+  }
+
+  .actions .submit[loading]::part(button) {
+    gap: var(--wt-space-1);
+    padding-inline: var(--wt-space-1);
+  }
+
   .recovery-link,
   .recovery-initials {
     align-self: center;

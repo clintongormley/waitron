@@ -37,7 +37,7 @@ async function mount(
   const { el: app } = await mountWidget<LoginLeaveApp>("login-leave-test-app", { api }, theme);
   const screen = app.shadowRoot!.querySelector("till-lock-screen")!;
   await expect.poll(() => screen.shadowRoot!.querySelector("[data-person]")).not.toBeNull();
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
+  screen.shadowRoot!.querySelector("[data-person]")!.shadowRoot!.querySelector("button")!.click();
   await screen.updateComplete;
   return { app, screen, login };
 }
@@ -69,7 +69,7 @@ it("Cancel with typed PIN digits leaves PIN mode at once without asking and neve
   expect(screen.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
   await settle(app);
   expect(asked(app)).toBe(false);
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
+  screen.shadowRoot!.querySelector("[data-person]")!.shadowRoot!.querySelector("button")!.click();
   await screen.updateComplete;
   expect(screen.shadowRoot!.querySelectorAll("[data-pin-dot]")).toHaveLength(0);
   expect(unload()).toBe(false);
@@ -157,7 +157,7 @@ it("a departed login reply cannot sign in the reconnected screen", async () => {
   screen.remove();
   app.shadowRoot!.prepend(screen);
   await expect.poll(() => screen.shadowRoot!.querySelector("[data-person]")).not.toBeNull();
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-person]")!.click();
+  screen.shadowRoot!.querySelector("[data-person]")!.shadowRoot!.querySelector("button")!.click();
   await screen.updateComplete;
   await digit(screen, "2");
   resolve({ personId: "ana", permissions: [] as string[], locale: null });

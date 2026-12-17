@@ -48,6 +48,7 @@ it.each([
   const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
     deviceId: "paired-till",
     api: {
+      login: () => new Promise<never>(() => {}),
       listStaff: async () => [
         { personId: "p1", displayName: "Marta Ruiz" },
         { personId: "p2", displayName: "Maria Jose Fernandez-Castellanos" },
@@ -71,6 +72,10 @@ it.each([
   expect(
     submit.getBoundingClientRect().width - label.getBoundingClientRect().width,
   ).toBeGreaterThanOrEqual(16);
+  const restingWidth = submit.getBoundingClientRect().width;
+  await userEvent.keyboard("1234{Enter}");
+  await expect.poll(() => submit.hasAttribute("loading")).toBe(true);
+  expect(submit.getBoundingClientRect().width).toBe(restingWidth);
 });
 
 it.each([

@@ -65,7 +65,7 @@ async function choosePerson(el: TillLockScreen | TillSupervisorOverrideDialog): 
   if (el instanceof TillSupervisorOverrideDialog) await chooseApprover(el, "ana");
   else {
     await expect.poll(() => el.shadowRoot!.querySelector("[data-person=ana]")).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-person=ana]")!.click();
+    el.shadowRoot!.querySelector("[data-person=ana]")!.shadowRoot!.querySelector("button")!.click();
     await el.updateComplete;
   }
   clicks = 0;
