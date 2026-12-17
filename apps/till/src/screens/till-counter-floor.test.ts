@@ -102,7 +102,8 @@ it("shows a part-paid parked bill and its balance without the collection name", 
     sentAt: null,
     readyAt: null,
     label: "Alex",
-    parkedAt: new Date(Date.now() - 360000).toISOString(),
+    items: [{ ...ready.items[0]!, name: "Roast chicken with potatoes and seasonal vegetables" }],
+    parkedAt: new Date(Date.now() - 83 * 60000).toISOString(),
     parkedBy: "Morgan Catherine Williams",
   };
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
@@ -118,7 +119,11 @@ it("shows a part-paid parked bill and its balance without the collection name", 
   expect(row!.textContent).not.toContain("Alex");
   const detail = row!.querySelector<HTMLElement>(".state")!;
   expect(detail.textContent).toContain(parked.parkedBy);
-  expect(detail.textContent).toContain("6 min");
+  expect(detail.textContent).toContain("1 h 23 min");
+  const dishes = detail.querySelector<HTMLElement>(".parked-dishes")!;
+  expect(dishes.clientWidth).toBeLessThan(dishes.nextElementSibling!.clientWidth);
+  const line = detail.querySelector<HTMLElement>(".parked-detail")!;
+  expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
   expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
 });
 

@@ -98,8 +98,9 @@ describe.each(["light", "dark"] as const)("Parked orders a11y (%s theme)", (them
       theme,
     );
     expect(
-      el.shadowRoot!.querySelector("till-held-orders")!.shadowRoot!.querySelector(".number .was"),
-    ).not.toBeNull();
+      el.shadowRoot!.querySelector("till-held-orders")!.shadowRoot!.querySelector(".number .was")
+        ?.textContent,
+    ).toBe("(was 40)");
     await expectNoA11yViolations(host);
   });
 
