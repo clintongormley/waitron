@@ -417,7 +417,7 @@ describe("Save sends only the paint the draft changed", () => {
     });
   });
 
-  it("drops the edits of a zone deleted while its paint was unsaved, says so beside Save, and sends none of them", async () => {
+  it("drops the edits of a zone deleted while its paint was unsaved, says so in the header, and sends none of them", async () => {
     const { painter, writes } = await mount();
     await pick(painter, "zone:z2");
     await drag(painter, DEC_14, at("21:00"), at("22:00"));
@@ -460,7 +460,7 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     ]);
   }
 
-  it("drops the edits of a department made inactive, says so beside Save, and sends none of them", async () => {
+  it("drops the edits of a department made inactive, says so in the header, and sends none of them", async () => {
     const { painter, writes } = await mount();
     await paintOldBar(painter);
     await pick(painter, "d1");

@@ -99,8 +99,6 @@ export const painterStyles = css`
 
 const listOf = (names: readonly string[]) => conjunctionList(names, formatLocale());
 
-/** What a painter says beside Save when a re-read dropped edits: the areas, then the dates, that
- *  are gone. Empty when it dropped none. */
 export function droppedNotice(areas: readonly string[], dates: readonly string[] = []): string {
   return [
     areas.length

@@ -288,7 +288,6 @@ export class RotaView extends LitElement {
   @state() private warnings?: { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
   @state() private warningsError = "";
   @state() private swapNotice: number | undefined;
-  @state() private changingError = "";
   @state() private publishing = false;
   @state() private publishError = "";
   @state() narrow = false;
@@ -323,7 +322,6 @@ export class RotaView extends LitElement {
   });
   readonly #refusals = new ListRefusalActions(this, ".head", () => {
     this.actionError = "";
-    this.changingError = "";
   });
   #placeNotice() {
     const notice =
@@ -448,7 +446,6 @@ export class RotaView extends LitElement {
       this.warningsError = "";
       this.publishing = false;
       this.swapNotice = undefined;
-      this.changingError = "";
       this.publishError = "";
       this.#warningQueries.release("rota-warnings");
       this.picked = undefined;
@@ -670,7 +667,7 @@ export class RotaView extends LitElement {
     const generation = this.#generation;
     if (this.busy || !this.canWrite || this.read?.version?.status !== "published") return;
     this.busy = true;
-    this.changingError = "";
+    this.actionError = "";
     try {
       const result = await this.api.changeRotaWeek(this.week);
       if (generation !== this.#generation) return;
@@ -678,7 +675,7 @@ export class RotaView extends LitElement {
       this.#watch();
     } catch (e) {
       if (generation === this.#generation)
-        this.changingError = tf("staffing.rota.change_error", { reason: codeMessage(codeOf(e)) });
+        this.actionError = tf("staffing.rota.change_error", { reason: codeMessage(codeOf(e)) });
     } finally {
       if (generation === this.#generation) this.busy = false;
     }
@@ -878,6 +875,7 @@ export class RotaView extends LitElement {
     </div>`;
   }
   readonly #editShift = (e: CustomEvent<{ shiftId: string }>) => {
+    this.actionError = "";
     const show = this.#showOf(this.read!);
     if (this.openShift)
       this.openShift(e.detail.shiftId, this.week, show.kind === "area" ? show.key : EVERYONE);
@@ -994,7 +992,7 @@ export class RotaView extends LitElement {
       ${this.swapNotice ? html`<p class="swap" role="status" data-test="swap-notice">${tf(this.swapNotice === 1 ? "staffing.rota.open_swap_one" : "staffing.rota.open_swaps", { count: String(this.swapNotice) })}</p>` : nothing}
       ${this.warningsError ? html`<p role="alert">${this.warningsError}</p>` : nothing}
       ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${this.loadError}</p>` : nothing}
-      ${this.#refusals.render(this.changingError || (this.#pick() ? "" : this.actionError), t("staffing.role.close_notice"))}
+      ${this.#refusals.render(this.#pick() ? "" : this.actionError, t("staffing.role.close_notice"))}
       ${
         read && setup
           ? rotaSetupSteps(read, setup, {

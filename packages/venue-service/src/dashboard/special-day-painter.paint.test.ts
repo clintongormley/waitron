@@ -217,6 +217,7 @@ describe("the season under the paint", () => {
 
   it("says so when the season cannot be read, and still paints", async () => {
     const { painter } = await mountFailing();
+    expect(getComputedStyle(part(painter, "season-error")!).marginTop).toBe("0px");
     expect(part(painter, "season-error")!.textContent!.trim()).toBe(
       "The season's hours could not be loaded.",
     );
@@ -1177,6 +1178,7 @@ describe("a period deleted with a replacement before the stored day is read agai
       expect(reads()).toBe(1);
       saveButton(painter).click();
       await expect.poll(() => frame(painter).refusal).toBe(t("menu.save_error"));
+      expect(frame(painter).notice).toBe("");
       await settle(painter);
       expect(reads()).toBe(2);
       expect(writes).toEqual([]);

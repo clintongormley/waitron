@@ -379,3 +379,19 @@ it.each([
     );
   },
 );
+
+it("replaces a missing shift notice when Change week fails", async () => {
+  const { screen } = await mount(shiftWeek + "everyone/shift/missing", managers, (date) => {
+    const read = rotaWeek(date);
+    read.version = { id: "pub", status: "published", changedSincePublished: false };
+    return read;
+  });
+  const previous = () => screen.shadowRoot!.querySelector("wt-banner");
+  await expect.poll(previous).toBeTruthy();
+  const view = week(screen)!;
+  await userEvent.click(view.shadowRoot!.querySelector<HTMLElement>("[data-test=change-week]")!);
+  await expect
+    .poll(() => view.shadowRoot!.querySelector("wt-banner")?.message)
+    .toContain("Could not change this week");
+  expect(previous()).toBeNull();
+});

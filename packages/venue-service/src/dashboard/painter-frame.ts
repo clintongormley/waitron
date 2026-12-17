@@ -189,7 +189,8 @@ export class PainterFrame extends LitElement {
       .footer .form-message {
         --wt-form-message-margin: 0 0 var(--wt-space-1);
       }
-      [role="status"] {
+      .notice {
+        color: var(--wt-color-danger);
         margin: var(--wt-space-2) 0 0;
         overflow-wrap: anywhere;
       }
@@ -330,7 +331,7 @@ export class PainterFrame extends LitElement {
             <slot class="summary" name="summary"></slot>${footer ? nothing : coverage}
           </div>
           <slot name="hint"></slot>
-          ${this.notice ? html`<p role="status">${this.notice}</p>` : nothing}
+          ${this.notice ? html`<p class="notice" role="alert">${this.notice}</p>` : nothing}
           ${footer ? nothing : formMessage(this.refusal)}
         </header>
         <div class="row"><slot name="row"></slot></div>

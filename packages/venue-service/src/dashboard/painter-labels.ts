@@ -40,8 +40,6 @@ export function removedPeriods(previous: Model, model: Model): Set<string> {
   }
   return removed;
 }
-/** What a painter says beside Save when a refresh dropped edits: of the departments and zones
- *  `gone`, by name, and of those under the `inactive` departments. Empty when it dropped none. */
 export function droppedNotice(gone: readonly string[], inactive: ReadonlySet<string>): string {
   return [
     gone.length

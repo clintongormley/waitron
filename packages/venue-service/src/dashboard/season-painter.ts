@@ -215,7 +215,6 @@ export class SeasonPainter extends LitElement {
   /** The weeks a save sent, taken in only from a model read after `barrier` (`ModelWatches.reread`)
    *  and while no save is in flight. */
   private confirming?: { sent: Draft; barrier: number };
-  /** Edits a refresh dropped because what they belonged to is gone; shown beside Save. */
   @state() private notice = "";
   @state() private refused?: Refused;
   @state() private saving = false;

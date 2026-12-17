@@ -726,7 +726,7 @@ it("‹ and › are disabled when the venue has one season", async () => {
     expect((chip(painter, test) as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
 });
 
-it("a refresh that removes the open season drops its edits, says so beside Save and moves to the season shown", async () => {
+it("a refresh that removes the open season drops its edits, says so in the header and moves to the season shown", async () => {
   const { painter } = await mount();
   await drag(painter, "3", 7 * 60, 9 * 60);
   expect(frame(painter).dirty).toBe(true);

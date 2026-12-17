@@ -718,7 +718,7 @@ it("says the venue has no departments or prep stations, and draws no grid to pai
   expect(byTest(painter, "paint-row")).toBeNull();
 });
 
-it("drops the edits of an area a re-read no longer has, and says so beside Save", async () => {
+it("drops the edits of an area a re-read no longer has, and says so in the header", async () => {
   const { read, held } = heldRereads();
   const { painter } = await mount({ read });
   await paint(painter, "day", [dinner]);
@@ -739,7 +739,7 @@ it("drops the edits of an area a re-read no longer has, and says so beside Save"
   expect(frame(painter).refusal).toBe("");
 });
 
-it("drops an edit on a date a re-read no longer has, and names the date beside Save", async () => {
+it("drops an edit on a date a re-read no longer has, and names the date in the header", async () => {
   const { read, held } = heldRereads();
   const { painter } = await mount({ read });
   await paint(painter, "day", [dinner]);

@@ -231,7 +231,7 @@ describe("a stored special day", () => {
     expect(frame(painter).heading).toBe("Fair week: special day, 20 Apr");
   });
 
-  it("a read that fails says so beside Save and offers nothing to save", async () => {
+  it("a read that fails says so in the header and offers nothing to save", async () => {
     const { painter } = await mount({ specialDayId: "gone" });
     expect(frame(painter).notice).toBe("This special day could not be loaded.");
     expect(saveButton(painter).disabled).toBe(true);
@@ -720,7 +720,7 @@ describe("opened on a public holiday", () => {
     ]);
   });
 
-  it("a read of the offered day that fails says so beside Save", async () => {
+  it("a read of the offered day that fails says so in the header", async () => {
     const { painter, events, lists } = await mount({
       specialDayId: null,
       date: "2026-12-25",
