@@ -36,8 +36,7 @@ export const dishChoiceGroupStyles = css`
   .choice-group[aria-invalid] .choice-tiles {
     padding-inline: 0;
   }
-  .choice-group[aria-invalid] .choice-heading,
-  .choice-group .error {
+  .choice-group[aria-invalid] .choice-text {
     padding-inline: calc(var(--dish-options-text-inset) - var(--dish-options-inset));
   }
   .choice-heading {
@@ -192,7 +191,7 @@ function renderGroup(
     aria-description=${min ? t("form.required") : nothing}
     ${groupError(errorId)}
   >
-    <div class="choice-heading" aria-hidden="true">
+    <div class="choice-heading choice-text" aria-hidden="true">
       <span
         ><span class="choice-heading-name">${name}</span
         >${min ? html`<span class="required">*</span>` : nothing}</span
@@ -200,7 +199,7 @@ function renderGroup(
       <span class="choice-heading-rule">${rule}</span>
     </div>
     <div class="choice-tiles">${choices}</div>
-    ${errorId ? html`<p class="error" id=${errorId}>${fill(t(source.kind === "extras" && source.maxPicks !== 1 ? "modifier.choose_minimum" : "modifier.choose_one"), { name, n: String(min) })}</p>` : nothing}
+    ${errorId ? html`<p class="error choice-text" id=${errorId}>${fill(t(source.kind === "extras" && source.maxPicks !== 1 ? "modifier.choose_minimum" : "modifier.choose_one"), { name, n: String(min) })}</p>` : nothing}
   </div>`;
 }
 
