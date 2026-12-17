@@ -270,7 +270,15 @@ describe("identity offline backup owner", () => {
     damage(`update sign_in_challenges set encrypted_secret='${value}' where kind='totp_enrolment'`);
     expect(await run()).toEqual(verdict("invalid"));
   });
+  it("accepts an imported staff PIN alongside a real password hash", async () => {
+    damage(`update persons set pin_hash='disabled-import:${second}' where id='${second}'`);
+    expect(await run()).toEqual(passed);
+  });
   it.each([
+    ["persons", "pin_hash='disabled-import:broken'"],
+    ["persons", `pin_hash='disabled-import:${second.replace("-4000-", "-5000-")}'`],
+    ["persons", `pin_hash='disabled-import:${second}x'`],
+    ["persons", `password_hash='disabled-import:${second}'`],
     ["persons", "pin_hash='plaintext'"],
     ["persons", "password_hash='scrypt$00$00'"],
     ["persons", "password_hash='scrypt$" + "gg".repeat(16) + "$" + "a".repeat(64) + "'"],
