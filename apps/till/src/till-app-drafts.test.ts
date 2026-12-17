@@ -696,6 +696,13 @@ describe("till-app: a table's draft is kept on the server", () => {
     return el;
   }
 
+  it("names the destination table that needs moving", async () => {
+    const el = await moveToSeven(
+      vi.fn().mockRejectedValue({ code: "table.needs_moving", tableId: "t7", status: 409 }),
+    );
+    await expect.poll(() => banner(el)?.textContent).toContain("7 needs moving.");
+  });
+
   it("names the changed destination after an unsent table move is refused", async () => {
     const el = await moveToSeven(
       vi.fn().mockRejectedValue({
