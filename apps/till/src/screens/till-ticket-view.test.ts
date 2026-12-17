@@ -972,6 +972,8 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     el.invoicePrinterValue = "p2";
     el.invoicePrinterError = "Could not save";
     await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBeFalsy();
+    expect(el.shadowRoot!.querySelector(".form-message")?.textContent).toContain("Could not save");
     pick("p2");
     expect(picks).toHaveBeenCalledTimes(2);
   });
@@ -1577,6 +1579,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       deliveriesReadFailed: true,
     });
     const section = button(el, "original-delivery")!;
+    expect(button(el, "delivery-refused")!.closest(".form-message")).not.toBeNull();
     expect(section.querySelector("[data-test=delivery-refused]")!.textContent!.trim()).toBe(
       "This invoice is already waiting for delivery.",
     );

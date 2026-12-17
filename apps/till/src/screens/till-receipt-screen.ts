@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
@@ -44,6 +45,13 @@ export function printStatusShown(
   );
 }
 
+export function deliveryRefusalLine(refusal?: { code?: string }) {
+  if (!refusal) return nothing;
+  const words =
+    refusal.code === undefined ? t("invoice.delivery_error") : codeMessage(refusal.code);
+  return formMessage(html`<span data-test="delivery-refused">${words}</span>`);
+}
+
 export function renderReceiptScreen(parts: {
   heading: string;
   found: string;
@@ -61,8 +69,8 @@ export function renderReceiptScreen(parts: {
       .backLabel=${parts.backLabel}
       @wt-back=${parts.back}
     ></wt-top-bar>
-    <div class="receipt-body"><slot></slot>${parts.body}</div>
-    <wt-foot-button-bar slot="footer">${parts.foot}</wt-foot-button-bar>
+    <div class="receipt-body">${parts.body}</div>
+    <wt-foot-button-bar slot="footer"><slot slot="message"></slot>${parts.foot}</wt-foot-button-bar>
   </wt-full-screen-panel>`;
 }
 
@@ -211,10 +219,10 @@ export const receiptScreenStyles = css`
     max-inline-size: none;
   }
 
-  .receipt-body ::slotted(.page-notice) {
+  wt-foot-button-bar ::slotted(.page-notice) {
     max-inline-size: var(--wt-till-ticket-column-width);
     margin-inline: auto;
-    --wt-form-message-margin: 0 0 var(--wt-space-3);
+    --wt-form-message-margin: 0 0 var(--wt-space-1);
   }
 
   .receipt-body {

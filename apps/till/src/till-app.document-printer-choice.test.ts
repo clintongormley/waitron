@@ -559,6 +559,10 @@ it.each(["en-GB", "es-ES"])(
     expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       top.getBoundingClientRect().bottom,
     );
+    const bar = ticket(el).shadowRoot!.querySelector("wt-foot-button-bar")!;
+    expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      bar.getBoundingClientRect().top,
+    );
     const reads = vi.mocked(api.getTransactionReceiptPrint).mock.calls.length;
     await press(el, "retry-receipt");
     expect(api.retryTransactionReceipt).toHaveBeenCalledWith("sale-history");

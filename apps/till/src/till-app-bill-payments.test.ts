@@ -9279,6 +9279,36 @@ describe("till-app: giving back a bill payment", () => {
     last4: null,
   });
 
+  it("retries a refused acknowledgment print without refunding twice", async () => {
+    const refund = refundOf();
+    const refundBillPayment = vi.fn().mockResolvedValue(givenBack(cashPaid, refund));
+    const reprintTenderRefund = vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue(undefined);
+    const el = await askRefund(
+      {
+        refundBillPayment,
+        getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgmentOf(refund)),
+        reprintTenderRefund,
+      },
+      cashPaid,
+    );
+    await press(el, '[data-payment-refund-ack="r-1"]');
+    const root = () => el.shadowRoot!.querySelector("till-refund-acknowledgment")?.shadowRoot;
+    const print = () => root()?.querySelector<HTMLElement>("[data-refund-reprint]");
+    await expect.poll(print).toBeTruthy();
+    print()!.click();
+    await expect
+      .poll(() => root()?.querySelector(".form-message")?.textContent)
+      .toContain(t("refund_ack.print_failed"));
+    print()!.click();
+    await expect.poll(print).toBeNull();
+    expect(root()!.querySelector(".form-message")).toBeNull();
+    expect(reprintTenderRefund).toHaveBeenCalledTimes(2);
+    expect(refundBillPayment).toHaveBeenCalledOnce();
+  });
+
   it("opens the completed payment refund's acknowledgment and prints it once on request", async () => {
     const refund = refundOf();
     const refundBillPayment = vi.fn().mockResolvedValue(givenBack(cashPaid, refund));

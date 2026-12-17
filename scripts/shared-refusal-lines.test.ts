@@ -98,13 +98,11 @@ test("new refusal lines use the shared form message", () => {
       if (/\btone:\s*"error"|<wt-toast\b[^>]*\btone="error"/.test(source))
         failures.push(`${path}: use a refusal line or box instead of an error toast`);
       if (
-        /\/(pay-equipment|card-waiting|bill-payments-list|page-toasts|bill-pay-dialog|presented-pay-dialog|other-card-pay|device-sheet|amount-pay|cash-pay|part-paid|share-paid)\.ts$/.test(
+        /\/(pay-equipment|card-waiting|bill-payments-list|page-toasts|bill-pay-dialog|presented-pay-dialog|other-card-pay|device-sheet|amount-pay|cash-pay|part-paid|share-paid|items-paid|till-ticket-view|till-bill-refund|till-refund-acknowledgment)\.ts$/.test(
           path,
         )
       ) {
-        const actions = source
-          .replace('role="alert" data-pay-card-ask', "")
-          .replace('<p role="alert">${t("payment_slip.capture_failed")}</p>', "");
+        const actions = source.replace('role="alert" data-pay-card-ask', "");
         if (/role="alert"|\.(?:refusal|alert)\s*\{|\.pay-notice\[role=/.test(actions))
           failures.push(`${path}: local payment refusal`);
       }

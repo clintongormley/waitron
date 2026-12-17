@@ -204,6 +204,38 @@ it.each([
   expect(el.shadowRoot!.querySelector('[data-test="refresh-receipt"]')).toBeNull();
 });
 
+it("keeps the hand-over refusal out of the dish summary's muted text", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: invoiceOf("12.00"),
+      paid: { amount: "12.00", method: "card", change: null, tip: "0.00" },
+      counterPaid: {
+        number: 12,
+        sourceNumber: undefined,
+        collected: false,
+        waitingForHandOver: true,
+        handOverError: "waiting.hand_over_error",
+        handOver: () => {},
+        retry: () => {},
+        items: {
+          amount: "12.00",
+          dishes: [{ name: "Lunch", quantity: "1", lineNo: 1 }],
+          tip: "0.00",
+        },
+        remaining: { due: null, lines: [] },
+      },
+    },
+  );
+  const row = el.shadowRoot!.querySelector("[data-paid-hand-over]")!;
+  const line = row.querySelector(".form-message")!;
+  expect(getComputedStyle(line).fontSize).toBe("16px");
+  expect(
+    row.querySelector("wt-button")!.getBoundingClientRect().top -
+      line.getBoundingClientRect().bottom,
+  ).toBe(12);
+});
+
 it("separates the reader warning from a drawer refusal in the receipt window", async () => {
   const { el } = await mountWidget<TillSettlementDocumentDialog>(
     "till-settlement-document-dialog",
@@ -213,6 +245,7 @@ it("separates the reader warning from a drawer refusal in the receipt window", a
       actionError: t("drawer.error"),
     },
   );
+  expect(el.shadowRoot!.querySelector("wt-dialog[form-width]")).not.toBeNull();
   const lines = el.shadowRoot!.querySelectorAll("[slot=footer] .form-message");
   expect(Array.from(lines, (line) => line.textContent?.trim())).toEqual([
     t("drawer.error"),

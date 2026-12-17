@@ -422,7 +422,8 @@ when your device has a payment slip printer. A reader set to print its own slip 
 A slip shows the payment and how it was made. For a separate card machine, it includes the machine
 name and any operation number you supplied.
 
-If your print request fails, you can press **Print payment slip** again. To replace a slip that
+If the red line says the slip could not print, press **Print payment slip** again.
+This retries only the print request. To replace a slip that
 already printed, use **Reprint** in
 [Print queue](printers.md#print-queue).
 

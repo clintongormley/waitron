@@ -3,7 +3,7 @@ import type { FoundBillError } from "../state/found-bill-pay.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
-import { baseStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, formMessageStyles, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -48,6 +48,7 @@ export class TillFindBillDialog extends LitElement {
     baseStyles,
     tablePickerStyles,
     paymentSlipStyles,
+    formMessageStyles,
     css`
       .body {
         display: flex;
@@ -64,6 +65,9 @@ export class TillFindBillDialog extends LitElement {
       }
       wt-dialog[data-behind-pay]::part(dialog) {
         opacity: 0;
+      }
+      .body > .form-message {
+        margin: 0 0 calc(-1 * var(--wt-space-1));
       }
       .summary {
         display: flex;

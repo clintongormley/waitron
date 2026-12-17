@@ -612,6 +612,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return html`<wt-dialog
       ${trackDialog()}
       open
+      form-width
       .heading=${t("settlement.document")}
       @wt-close=${(event: Event) => {
         event.stopPropagation();

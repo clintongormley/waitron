@@ -610,16 +610,12 @@ export function paymentSlipButton(action: PaymentSlipAction | undefined) {
   if (action === undefined) return nothing;
   if (action.state === "queued" || action.state === "reader")
     return paymentSlipAnswer(action.state);
-  return html`<wt-button
+  return html` ${action.state === "failed" ? formMessage(t("payment_slip.capture_failed")) : nothing}
+    <wt-button
       data-print-payment-slip
       variant="secondary"
       .loading=${action.state === "sending"}
       @click=${action.print}
       >${t("payment_slip.request")}</wt-button
-    >
-    ${
-      action.state === "failed"
-        ? html`<p role="alert">${t("payment_slip.capture_failed")}</p>`
-        : nothing
-    }`;
+    >`;
 }

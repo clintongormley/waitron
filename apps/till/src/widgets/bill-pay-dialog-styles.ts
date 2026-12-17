@@ -236,6 +236,10 @@ export const billPayDialogStyles = css`
     color: var(--wt-color-success);
   }
 
+  .taken-block .form-message {
+    margin: var(--wt-space-3) 0 var(--wt-space-2);
+  }
+
   .taken-block p {
     margin: 0;
     overflow-wrap: anywhere;

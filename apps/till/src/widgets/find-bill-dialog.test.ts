@@ -98,6 +98,26 @@ describe("Find a bill", () => {
     await vi.waitFor(() => expect(closed).toEqual([{ deferred: true }]));
   });
 
+  it("keeps the slip retry below its refusal and clears the line when sent", async () => {
+    const el = await mount();
+    const print = vi.fn();
+    el.paymentSlip = { print, state: "failed" };
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const button = root.querySelector<HTMLElement>("[data-print-payment-slip]")!;
+    expect(button.previousElementSibling?.matches(".form-message")).toBe(true);
+    expect(button.previousElementSibling?.textContent).toContain(t("payment_slip.capture_failed"));
+    expect(
+      button.getBoundingClientRect().top -
+        button.previousElementSibling!.getBoundingClientRect().bottom,
+    ).toBe(12);
+    button.click();
+    expect(print).toHaveBeenCalledOnce();
+    el.paymentSlip = { print, state: "queued" };
+    await el.updateComplete;
+    expect(root.querySelector(".form-message, [data-print-payment-slip]")).toBeNull();
+  });
+
   it("draws a refusal as the red line below the summary and the slip button with no action rows, and above the foot's buttons, marking no room", async () => {
     const plain = await mount();
     plain.paymentSlip = { print: () => {} };
