@@ -1,0 +1,553 @@
+# Estat del servidor
+
+A **Estat del servidor** pots veure d’una ullada com van les vendes, els enviaments a Hisenda,
+la còpia contínua, les impressores, els lectors de targetes, el rellotge i l’espai al disc.
+Ací pots alliberar espai si el disc s’omple. Quan un avís ho demana, un responsable o un
+administrador pot reiniciar Waitron des d’ací. Per a llegir el registre, obri **Diagnòstics**.
+
+## Com obrir la pàgina {#open}
+
+Obri **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Només veuràs la pàgina
+si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
+però les actualitzacions automàtiques no compten com a activitat i la sessió pot caducar.
+
+Si el servidor només conserva una còpia de lectura d’un altre servidor, no pots prémer
+**Allibera**. A **Espai al disc** veuràs el motiu.
+
+Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada amb el signe
+d’exclamació de la barra superior (**Informa d’un problema**). També ho pots fer abans d’iniciar
+la sessió. Si no veus el botó, obri el tauler per HTTPS.
+
+Durant la configuració, tria **Informa d’un problema** a la capçalera. Pots conservar l’informe
+encara que el servidor no responga o la pàgina oberta perda la connexió.
+
+Si veus **Envia a Waitron Cloud**, revisa l’annex abans d’enviar-lo. Inclou els codis d’error,
+la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud l’ha
+rebut o si ho tornarà a provar. Si hi afiges una descripció, queda al servidor perquè la
+revise un administrador. Si ets administrador, pots enviar directament la teua descripció.
+
+Per a conservar el fitxer, descriu què ha passat, revisa la previsualització i tria **Descarrega
+l’informe**. El fitxer conté la descripció i l’activitat recent del navegador. Evita incloure-hi
+contrasenyes, dades de pagament o informació personal.
+
+## Com llegir el registre del servidor {#diagnostics}
+
+Obri **Sistema → Diagnòstics**. D’entrada veuràs els avisos i els errors en el fus horari
+del local. La data davant de l’hora et permet distingir els dies anteriors. Busca per
+esdeveniment, detall o identificador de sol·licitud. Pots ometre els accents o escriure només
+una part de l’identificador.
+
+Per a reproduir un problema, tria **Activa el registre detallat**. Just després de reproduir-lo,
+tria **Tots els nivells (últims 5 minuts)**.
+
+Si ets administrador, llig les descripcions del personal a **Descripcions de problemes
+pendents de revisió**. Tria **Envia la descripció** per a compartir-la amb Waitron Cloud o
+**Descarta la descripció** per a eliminar-la del servidor. Amb **Actualitza les descripcions**
+pots veure si n’hi ha de noves.
+
+## Què indica cada fila {#rows}
+
+Cada fila té un punt de color.
+
+- **Verd** indica que tot va bé.
+- **Ambre** indica que cal parar-hi atenció, però tot continua funcionant.
+- **Roig** indica que hi ha alguna cosa que no es pot guardar o cobrar. Pot ser que el disc
+  siga ple, que la data no permeta registrar vendes o que els cobraments esperen la confirmació
+  de l’hora. En tots tres casos, **Vendes** també es posa en roig.
+
+Cada fila mostra els avisos corresponents. A **Còpia contínua**, **Servidor de reserva**,
+**Impressores** i **Lectors de targetes**, si tens accés a la pàgina, hi trobaràs un botó per
+obrir-la, com ara **Ves a Còpies de seguretat**. Els avisos amb pàgina pròpia també tenen un
+botó per a obrir-la. Sota les files, al costat de **Mostra tots els avisos**, veuràs quants
+avisos queden fora de les files.
+
+A **Hisenda**, tria **cas** quan aparega en una incidència o al resum d’un sol cas obert.
+El cas s’obri sobre [Enviament fiscal](fiscal-filing.md#cases). Per a obrir-lo en una pestanya
+nova, fes clic amb Ctrl o Cmd o utilitza el menú de l’enllaç del navegador. Quan el motiu o el
+resum afecta diversos registres, **Ves a Enviament fiscal** obri la llista.
+
+Quan tot va bé, veuràs estes dades.
+
+- **Vendes** indica **Es registren amb normalitat** i l’hora de l’**Última venda**.
+- **Hisenda** indica **S’envien amb normalitat** i l’última vegada que Hisenda va acceptar
+  registres. És l’hora del servidor en començar aquell enviament. Si el servidor no envia
+  registres a Hisenda, ho veuràs ací.
+- **Còpia contínua** indica **Al dia** i l’hora de l’**Últim enviament confirmat**. Si no hi ha
+  cap còpia, hi diu **Sense configurar**. Si va endarrerida, veuràs els minuts de retard.
+  Si es para, llig el motiu i obri [Còpies de seguretat](backups.md#bucket-copy) per a veure
+  què pots fer.
+- **Servidor de reserva** substituïx **Còpia contínua** quan el principal envia la còpia a un
+  servidor de reserva aparellat. Veuràs el retard en segons i quan ha aplicat l’última actualització.
+  Si hi diu **Actualització pendent** o **S’està reconstruint la còpia**, deixa els dos servidors
+  encesos. **No se sap si la còpia està al dia** indica que el principal no pot confirmar el
+  progrés.
+  Comprova la parella a **Servidors**. Abans del traspàs es posa al dia la còpia del servidor de
+  reserva. La campana avisa si hi ha més d’un minut de canvis pendents o si fa dos minuts que el
+  principal no hi pot contactar.
+- **Impressores** indica **No s’ha detectat cap problema** i els noms de les impressores
+  configurades.
+- **Lectors de targetes** indica **No s’ha detectat cap problema** i els noms dels lectors
+  configurats.
+  Si el proveïdor indica que un lector no té connexió, ací en veuràs el nom. Amb la campana o
+  la pàgina oberta, el servidor consulta el proveïdor com a màxim una vegada cada cinc minuts.
+  L’avís pot arribar amb uns minuts de retard. Si els pagaments amb targeta estan desactivats,
+  la fila no apareix.
+- **Rellotge** indica **Correcte** i quan s’ha comparat per última vegada amb l’hora d’Hisenda.
+  Si el servidor de reserva marca una altra hora, o si un dispositiu discrepa quan el servidor
+  no està sincronitzat per internet, compara els dos rellotges abans de decidir quin cal corregir.
+  Si encara no hi ha cap comparació útil, per exemple just després d’arrencar, hi diu
+  **Encara no s’ha comparat amb l’hora d’Hisenda**.
+- **Espai al disc** mostra l’espai lliure i el total, i quant ocupen la base de dades, les còpies
+  locals, els registres d’activitat i la resta del disc. La resta inclou uns 8 MB de reserva
+  per a poder arrencar amb el disc ple i eliminar fitxers innecessaris. Si els ha usat per
+  arrencar, les caixes queden parades fins que hi ha uns 24 MB lliures i el servidor torna a
+  reservar els 8 MB.
+
+Consulta **Última actualització oferta** per a saber quan ha acabat l’intent i si el servidor ha
+instal·lat la versió oferta o ha tornat a l’anterior. Si reps un correu que t’avisa que s’ha
+tornat a la versió anterior, obri **Sistema → Estat del servidor** i comprova esta fila.
+
+Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna
+a provar a soles o n’hi ha algun de parat. **Pendents d’enviar des de** indica quan es va
+crear el més antic.
+
+Si no s’han pogut carregar els avisos, les files continuen visibles i poden semblar correctes
+encara que hi haja problemes. Tria **Torna-ho a provar**. Si alguna comprovació ha fallat,
+la pàgina t’avisa que hi pot faltar algun problema.
+
+## Horari nocturn de les actualitzacions {#automatic-upgrades}
+
+A **Sistema → Estat del servidor**, tria **Actualitzacions automàtiques**. Introduïx l’hora
+d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 60 minuts entre
+les dos hores. Pots acabar després de mitjanit. De moment, a la nit només es comprova si hi ha
+actualitzacions disponibles.
+
+Per a suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació
+automàtica**
+i tria **Guarda**. Per a ometre la instal·lació de les actualitzacions ofertes, deixa les dos hores
+en blanc i guarda els canvis. **Cancel·la** conserva la configuració anterior.
+
+## Comprova la xarxa {#network}
+
+Quan el servidor pot informar de la connexió, **Xarxa** mostra la connexió per cable i la seua
+adreça, el nom de la Wi-Fi actual i el de la Wi-Fi guardada. Tria **Busca xarxes Wi-Fi**,
+selecciona la xarxa, introduïx la contrasenya i prem **Connecta**. Les xarxes amb un tipus
+de seguretat no admès apareixen a la llista, però no les pots seleccionar.
+
+En canviar de Wi-Fi pots perdre la connexió amb la pàgina. Si no tens connexió per cable,
+tingues a mà un cable de xarxa o la pantalla del servidor per a tornar-t’hi a connectar.
+Introduïx contrasenyes només a l’adreça HTTPS del tauler del mateix servidor.
+
+Per a eliminar la xarxa, tria **Oblida la Wi-Fi guardada** i comprova el nom a la finestra de
+confirmació. **Para** conserva la xarxa. **Oblida la Wi-Fi guardada** demana al servidor que
+l’elimine. Per a tornar-la a utilitzar, busca-la i torna a introduir la contrasenya.
+
+Si el servidor accepta la sol·licitud, vol dir que li ha arribat. **Últim canvi** indica què
+ha passat amb la connexió activa. La còpia per a l’arrencada es mostra a part. Si està pendent
+o ha fallat, pot ser que no tingues Wi-Fi a la pròxima arrencada.
+
+La informació s’actualitza aproximadament cada minut i el resultat pot trigar un parell de
+minuts a aparèixer. Si no saps com ha acabat la sol·licitud, consulta **Últim canvi** abans
+de repetir-la. Si no s’ha pogut carregar la xarxa, tria **Torna-ho a provar**. Si falta la
+targeta, torna a obrir **Estat del servidor** per a consultar-ho de nou.
+
+## Torna a enviar els registres pendents {#retry-now}
+
+Si el servidor envia registres a Hisenda, a la fila **Hisenda** veuràs **Torna-ho a provar ara**.
+Després d’un enviament fallit, el servidor fa una pausa abans de tornar-ho a provar. Amb el botó
+pots saltar-te la pausa mentres hi haja registres pendents d’enviar.
+
+La fila indica quants registres es tornaran a intentar enviar. Hisenda demana un interval entre
+enviaments. Els registres esperen fins al pròxim enviament permès, llevat que hi haja un lot
+complet de 1.000 registres, que es pot enviar de seguida. Si el servidor encara no pot contactar
+amb Hisenda, tornen a quedar pendents.
+
+Sense el certificat d’Hisenda, el servidor no envia res. El botó queda desactivat i la fila
+n’explica el motiu. Instal·la el certificat a **Ajustos del local → Negoci**. El servidor ho
+torna a provar en un màxim de cinc minuts. Després podràs prémer el botó si queden registres
+pendents.
+
+Si Hisenda rebutja diversos registres seguits pel mateix motiu, **Torna-ho a provar ara** no
+allibera els registres parats. El servidor torna a provar d’enviar el primer cada hora.
+L’avís de la campana explica per què s’han parat.
+
+## Conflicte d’identitat de facturació {#invoice-conflict}
+
+Si el servidor deixa d’emetre factures perquè la seua identitat entra en conflicte amb una
+resposta d’enviament o una consulta a l’AEAT, mantín desconnectat qualsevol servidor antic
+o copiat. Canviar la identitat no impedix que un altre servidor continue venent.
+
+Obri `/recovery/fiscal-conflict` en este servidor per HTTPS. Necessites la clau mestra actual
+del local encara que hages iniciat la sessió al tauler. Escriu-la a **Clau mestra**, prem
+**Tria el PDF del paquet de recuperació** i selecciona el paquet que la conté, o llig el
+codi QR de la clau amb **Escaneja el paquet de recuperació**.
+
+Prem **Comprova el conflicte** per a veure la factura i la identitat afectades. Confirma que
+has desconnectat el servidor antic o la còpia i que ningú més recupera la identitat.
+Tria **Compara els rellotges**. Si el servidor no pot comprovar l’hora per internet, veuràs
+l’hora del servidor i la del dispositiu. Comprova que les dos siguen correctes i prem
+**Confirma l’hora**.
+
+Si no hi ha cap minut disponible, espera que acabe el compte enrere. La pàgina ho comprova
+cada cinc segons. Quan acabe, torna a comparar els rellotges. Si el servidor encara no pot
+comprovar l’hora per internet, torna a prémer **Confirma l’hora** quan t’ho demane.
+
+Revisa la identitat seleccionada i prem **Canvia la identitat**. El compte enrere no fa mai
+el canvi per tu. Es conserven les comandes, els pagaments i l’historial. Els resultats dels
+enviaments i els casos existents no canvien. Una factura trobada a la consulta pot faltar
+a l’historial del servidor.
+
+Si es perd la resposta, la pàgina comprova el resultat del mateix intent. Si no hi ha
+confirmació, no dones per fet que la identitat ha canviat. Prem **Comprova el conflicte** amb
+la clau actual. Només quan la pàgina t’ho oferisca, tria **Comença un altre intent**, torna
+a introduir la clau i compara els rellotges de nou.
+
+**Para** esborra la clau introduïda i les confirmacions i para les comprovacions de la
+pàgina. No desfà un canvi ja aplicat al servidor. Si has parat el procés durant l’enviament,
+torna a obrir la pàgina i comprova el resultat.
+
+## Com alliberar espai al servidor {#free-space}
+
+A **Espai al disc**, el botó **Allibera** indica quant espai pots recuperar abans de prémer-lo,
+per exemple **Allibera 120 MB**. Quan gairebé no queda res per a eliminar, hi diu **No hi ha res
+per a alliberar** i no el pots prémer.
+
+**Allibera** només elimina fitxers que el servidor ja no necessita.
+
+- Informes d’error de fa més d’una setmana.
+- Fitxers del registre d’activitat anteriors als dos més recents.
+- Restes de còpies de seguretat interrompudes.
+
+Conserva les vendes, la configuració i les còpies de seguretat. Quan acaba, veuràs quant espai
+ha alliberat. Mentres hi ha una còpia en curs, **Allibera** deixa intacta la carpeta de treball,
+incloses les restes de còpies interrompudes. La pàgina indica que no compta estos fitxers.
+
+A **Espai al disc** pots veure què omple el disc. A **Còpies de seguretat** pots triar quants
+arxius vols conservar. Per a deixar-ho com estava, ix sense canviar res. Conserva la base de
+dades, la clau de xifratge i les còpies guardades.
+
+Abans de fer una còpia, si falta espai, el servidor pot eliminar les còpies més antigues del
+disc. Conserva sempre l’última de cada carpeta, les anteriors a l’última restauració o configuració
+des de zero i les de fora del servidor. Si encara falta espai, no fa la còpia i la campana
+indica quant espai necessita.
+
+Amb les còpies activades, quan queden menys d’uns 2 GB lliures, el servidor també elimina les
+còpies més antigues amb els mateixos límits fins que queden uns 2,5 GB lliures. Si arrenca amb
+el disc ple, pot fer el mateix per a poder arrencar. Quan ja funciona, t’avisa amb la campana i
+per [correu electrònic](box-status.md#emails), com en els altres casos.
+
+La data de cada còpia depèn del rellotge del servidor. Quan el servidor
+[ajusta el seu rellotge](box-status.md#clock-own-device), durant tants dies com es conserven
+les còpies, protegix també les més recents d’abans del canvi. En conserva tantes com de les
+altres, a més de les habituals. Quan cal fer espai, elimina les anteriors al canvi en últim lloc.
+Això només s’aplica als canvis que fa el servidor mateix, no als que fa el servici d’hora.
+
+Des d’esta pàgina no pots eliminar altres fitxers ni traslladar les dades a un disc més gran.
+
+Si la campana indica que no s’ha fet una còpia, obri **Estat del servidor** i comprova **Espai
+al disc**. Prem **Allibera** si està disponible o ix sense prémer-lo per a deixar els fitxers
+com estan. Alliberar espai no inicia cap còpia. Si no n’hi ha prou, conserva la base de dades,
+la clau de xifratge i les còpies guardades.
+
+## Quan el servidor es queda sense espai {#out-of-space}
+
+Quan el disc està ple, les caixes avisen que Waitron no pot funcionar. A **Estat del servidor**,
+les files **Vendes** i **Espai al disc** es posen en roig.
+
+A la finestra roja del tauler, tria **Obri Estat del servidor**. Si veus **Inicia la sessió
+com a responsable**, prem el botó per a identificar-te. Durant la parada també pots obrir
+**Comprova els pagaments amb targeta** des del menú després d’obrir **Estat del servidor**.
+
+Prem **Allibera**. Quan hi torna a haver prou espai, les caixes poden tornar a guardar les dades
+sense reiniciar res. La pàgina i la campana del mateix tauler tornen a consultar el servidor
+de seguida. En un altre ordinador, la campana oberta s’actualitza en un minut aproximadament.
+
+Si encara falta espai, seguix la indicació que hi ha al peu de la pàgina.
+
+Si reps un avís d’espai en configurar la connexió segura, allibera espai primer. Torna a
+comprovar l’espai amb el botó de la pàgina i seguix les instruccions de connexió.
+Si tornes a instal·lar el servidor, comences de zero i perds el contingut llevat que restaures
+una còpia de seguretat.
+
+## Com reiniciar el servidor {#restart}
+
+**Reinicia el servidor** torna a engegar Waitron sense apagar el servidor. Totes les caixes
+deixen de vendre fins que Waitron torna a funcionar. Per això, la pàgina et demana confirmació.
+Tria **Reinicia** per a continuar o **Para** per a deixar-ho com està. Fes-ho quan t’ho indique
+un avís. La pàgina s’actualitza a soles quan torna el servidor.
+
+Els responsables i els administradors poden reiniciar el servidor.
+
+Si arriba una comanda o un pagament mentres Waitron es tanca durant una actualització nocturna
+supervisada, deixa temps perquè es torne a obrir amb la versió anterior.
+
+## Ajusta el rellotge des del teu dispositiu {#clock-own-device}
+
+Amb el permís **Gestiona els servidors**, que els administradors tenen per defecte, pots ajustar
+el rellotge des del teu dispositiu o autoritzar l’ajust en una caixa. Mentres l’arrencada espera
+la confirmació de l’hora, el personal també la pot confirmar des d’una caixa.
+
+Si el rellotge marca una data anterior al 28 d’octubre de 2024, les caixes mostren
+**No es poden registrar vendes perquè l’hora del servidor és incorrecta**. La campana també ho
+indica
+amb la data que marca el servidor. En este cas cal corregir l’hora abans de poder confirmar-la.
+
+Si funciona el [servici d’hora](box-status.md#clock-service), ajusta el rellotge quan contacta
+amb un servidor d’hora per internet. Fins aleshores, o si el servici no funciona, tria
+**Comprova-ho amb l’hora d’este dispositiu** a **Rellotge** o ajusta l’hora des d’una caixa
+durant [l’arrencada](box-status.md#clock-at-start).
+
+Si no tens el permís **Gestiona els servidors**, tria **Inicia la sessió com a administrador**.
+Primer es tancarà la sessió actual. La finestra de comprovació mostra l’hora del servidor i
+la del dispositiu.
+
+- Si la diferència supera un minut i el servidor pot ajustar el rellotge, et pregunta si vols
+  utilitzar l’hora del dispositiu. Prem **Usa esta hora**. El servidor adopta l’hora
+  del dispositiu i es reprenen els cobraments. Veuràs **S’ha posat en hora el rellotge del
+  servidor.**
+  El servidor només pot fer este ajust quan no està sincronitzat per internet.
+- En cas contrari, la finestra diu **El servidor no ha pogut comprovar que la diferència amb el
+  rellotge d’este
+  dispositiu siga d’un minut com a màxim.** i només oferix **Tanca**. El temps que triga a
+  arribar la resposta pot fer que això
+  passe fins i tot si falta poc per al minut. Si els cobraments
+  [esperen la confirmació de l’hora](box-status.md#clock-waiting) i el component que consulta
+  l’hora d’internet no respon, la finestra indica que no es pot corregir l’hora fins que responga.
+
+Ajustar el rellotge pot tancar la sessió del tauler. Si s’avança o s’endarrerix més de mitja
+hora, es tanquen totes les sessions actives del tauler. La finestra afegeix **Torna a iniciar
+sessió per a continuar.** Un avanç més menut reduïx en la mateixa mesura el temps que pot passar
+una sessió sense activitat. Si s’endarrerix mitja hora o menys, les sessions continuen obertes.
+Els dispositius del punt de venda mantenen la sessió.
+
+Si el servidor rebutja l’ajust, veuràs el motiu sobre els botons.
+Per exemple, si el servici que ajusta el rellotge no respon, veuràs este missatge.
+
+**Este servidor no pot ajustar el seu rellotge perquè el servici que ho fa no respon. Si té
+connexió a internet, pot ser que el servici d’hora encara corregisca el rellotge tot sol.**
+
+Si l’hora ha canviat durant la comprovació o encara no s’ha acabat de guardar l’últim canvi, tanca
+la finestra
+i torna a comprovar-la.
+
+Comprova abans l’hora del mòbil o l’ordinador. El servidor es fia del teu dispositiu.
+Per això el servidor rebutja l’ajust des de la seua pantalla i hi veuràs **Esta pantalla és del
+mateix servidor i mostra l’hora del seu propi rellotge.**
+
+Cada vegada que el servidor ajusta el rellotge, la campana indica l’hora anterior, la nova i
+la diferència, per exemple un avanç de dos dies i tres hores. El servidor envia un
+[correu electrònic](box-status.md#emails) a qui gestiona el sistema. Si no pot confirmar el
+canvi, l’avís mostra l’hora abans i després de l’intent. Si no pot guardar el canvi de seguida,
+per exemple perquè el disc està ple, i es reinicia abans de poder-lo guardar, no hi haurà avís
+ni correu per aquell canvi.
+
+## Just després d’arrencar {#clock-at-start}
+
+Si el servidor no pot confirmar l’hora a soles en arrencar, una persona del local pot ajustar-la
+o confirmar-la des d’una caixa sense esperar un administrador. També compta com a arrencada
+un reinici després d’un tall de llum, una actualització, **Reinicia el servidor** o un reinici
+manual.
+
+Ací l’arrencada dura fins que el rellotge deixa de bloquejar els cobraments. Al cap de mig
+minut aproximadament, si el servidor no ha pogut confirmar l’hora a soles, veuràs **Comprova
+l’hora** al final de la línia roja del rellotge als dispositius del punt de venda amb una
+sessió oberta, fora de les pàgines de fitxatge i assistència.
+
+Si la data és anterior al 28 d’octubre de 2024 o el servidor no envia registres a Hisenda,
+el botó apareix a la pròxima comprovació, en uns 15 segons. Qualsevol membre del personal amb
+la sessió oberta el pot prémer. La [guia d’avisos del punt de venda](till-notices.md#notices)
+explica la finestra i els botons.
+
+La caixa envia la seua hora. Si la diferència supera un minut, **Este dispositiu** ajusta
+el rellotge del servidor amb l’hora de la caixa. **El servidor** conserva l’hora del servidor
+siga quina siga la de la caixa si espera confirmació i la data no és anterior al 28 d’octubre
+de 2024. En els altres casos, **El servidor** demana que corregisques l’hora de la caixa.
+Si la diferència no supera un minut, **Sí** conserva l’hora del servidor.
+
+Quan s’ajusta el rellotge, la campana i el correu indiquen qui ho ha fet i des de quina caixa.
+Les lectures d’altres dispositius no impedixen utilitzar l’hora de la caixa.
+
+Quan el rellotge ja permet cobrar, s’acaba l’arrencada. Una vegada internet ha confirmat l’hora,
+el personal ja no la pot ajustar des d’una caixa fins que el servidor torne a esperar perquè
+el rellotge ha fet un salt o Hisenda ha rebutjat una venda amb data futura.
+
+## Quan els cobraments esperen la confirmació de l’hora {#clock-waiting}
+
+Després d’arrencar, el servidor no accepta cobraments fins que es confirma l’hora. Les comandes
+continuen arribant a l’estació. A **Rellotge** veuràs **El servidor espera que es connecten
+dispositius
+i que coincidisquen amb la seua hora**, amb la data i l’hora del servidor. La campana també
+t’avisa.
+
+Si el rellotge s’avança o s’endarrerix més d’un minut de colp sense sincronització per internet,
+el servidor també espera. La fila comença amb **L’hora del servidor ha canviat de colp**.
+L’hora es confirma de la mateixa manera.
+
+Si Hisenda rebutja una venda amb data futura sense que el servidor estiga sincronitzat per
+internet, la fila comença amb **Hisenda ha rebutjat una venda amb data futura**. En este cas,
+encara que els dispositius coincidisquen, cal confirmar o corregir l’hora ací o amb
+**Comprova l’hora** en una caixa.
+
+Tampoc n’hi ha prou que coincidisquen els dispositius quan veus **El nou productor del programari
+necessita una instal·lació fiscal nova**. Confirma o corregeix l’hora de la mateixa manera.
+
+El servidor confirma l’hora a soles quan el [servici d’hora](box-status.md#clock-service) contacta
+amb un servidor d’hora per internet. Excepte en cas de venda rebutjada o instal·lació fiscal
+nova, també la confirma quan dos dispositius del punt de venda connectats coincidixen amb
+el servidor, fins i tot a la pantalla d’inici de sessió.
+
+Amb **Gestiona els servidors** pots confirmar l’hora abans des d’ací.
+
+- Si la data i l’hora de **Rellotge** són correctes, prem **La data i l’hora són correctes**.
+- O prem **Comprova-ho amb l’hora d’este dispositiu**. Si la diferència no supera un minut,
+  es confirma l’hora del servidor. Si és més gran i el servidor pot ajustar el rellotge,
+  **Usa esta hora** adopta l’hora del dispositiu i la confirma.
+
+Si el component que consulta l’hora d’internet no respon, **Rellotge** ho indica. El servidor
+espera a cada arrencada. Pots confirmar l’hora, però no la pots corregir fins que responga.
+
+## El servici d’hora del servidor {#clock-service}
+
+El servici d’hora manté el rellotge en hora per internet. Si el servidor pot consultar el servici,
+a **Rellotge** veuràs **Sincronitzat per internet** quan funciona i ha contactat amb un servidor
+d’hora. Altrament hi diu **Sense sincronització per internet**. Si no el pot consultar, per exemple
+en un portàtil, no veuràs cap dels dos missatges.
+
+Quan el servici no manté el rellotge en hora, qui pot gestionar el sistema rep un avís només
+a la campana, sense correu. L’avís explica el motiu.
+
+- El servici està desactivat i res no manté el rellotge en hora.
+- El servici està activat però no funciona i res no manté el rellotge en hora.
+- El servici no ha contactat amb cap servidor d’hora i el rellotge es pot desviar. Comprova
+  la connexió a internet del servidor.
+- El component que permet consultar o controlar el servici no respon. Amb connexió a internet,
+  el servici encara pot mantenir el rellotge en hora a soles. Només veuràs este avís al servidor
+  d’un local en producció. En un portàtil o un servidor de proves no apareix.
+
+Mentres el component que ajusta el rellotge no respon, només pots confirmar una hora ja correcta.
+
+## Com es compara l’hora dels dispositius {#clock-witnesses}
+
+Per a saber si el rellotge va bé, el servidor el compara amb altres rellotges. Els dispositius
+del punt de venda envien l’hora aproximadament cada 15 segons amb la sessió oberta o a la
+pantalla d’inici de sessió. Un dispositiu que funciona al mateix servidor no compta. Els que
+compartixen una adreça de xarxa compten com un de sol. Les pantalles d’estació no envien l’hora.
+
+Quan està sincronitzat per internet, el servidor es fia del seu rellotge. Si un dispositiu
+amb la sessió oberta se n’allunya més d’un minut, mostra **L’hora d’este dispositiu és
+incorrecta**.
+La campana no avisa dels rellotges dels dispositius.
+
+Sense sincronització, si dos dispositius o més coincidixen entre ells i diferixen més d’un
+minut del servidor, la campana avisa qui pot gestionar el sistema. Per exemple, si dos dispositius
+marquen les 21:40 i el servidor marca les 21:10, veuràs les dos lectures a l’avís. Comprova la
+data i l’hora a **Estat del servidor**. El personal de les caixes no veu este avís.
+
+Els dispositius mai no ajusten el rellotge del servidor pel seu compte.
+
+## Correus sobre el servidor {#emails}
+
+Si pots gestionar el sistema i tens una adreça electrònica, el servidor t’envia un correu en
+estos casos.
+
+- Queden uns 2 GB lliures o menys després d’eliminar les còpies antigues que pot eliminar.
+- El disc està ple i no es pot guardar res.
+- El rellotge marca una data anterior al 28 d’octubre de 2024 i no es poden registrar vendes.
+- El servidor ha ajustat el rellotge o ho ha intentat sense poder confirmar el canvi.
+- Ha eliminat còpies antigues per a fer espai.
+- No s’ha fet una còpia per falta d’espai.
+
+Cada persona rep un correu per problema en la seua llengua o, si no n’ha triat cap, en la del
+local. Si falta connexió a internet o el servidor de correu rebutja l’enviament, per exemple
+per una contrasenya incorrecta, el servidor ho torna a provar al cap d’un minut. Després espera
+cada vegada més entre intents durant un màxim d’un dia. Si es resol el problema de connexió
+o configuració dins d’este termini, podràs rebre el correu.
+
+Si es talla la connexió després d’haver lliurat el missatge al servidor de correu, Waitron no
+pot saber si ha sortit i no el torna a enviar. Si abans es resol el problema que ha motivat
+l’avís, per exemple si s’ajusta el rellotge, deixa de provar-ho. En el cas de les còpies
+eliminades, continua mentres l’avís estiga obert a la campana, com a màxim un dia.
+
+Amb el disc ple no es pot guardar el correu que n’avisa. El servidor l’envia de seguida i ho
+torna a provar cada minut mentres el disc està ple. Els altres correus esperen que hi haja espai.
+Si només n’alliberes una part i encara en queda poc, qui no haja rebut l’avís de disc ple
+rebrà el de poc espai. Si reinicies el servidor mentres persisteix el problema de disc, còpia
+o rellotge, pots tornar a rebre el mateix correu.
+
+En preparar un servidor de proves sense servidor de correu propi, activa el correu de Cloud
+per a rebre avisos de poc espai, còpies, actualitzacions que han tornat a la versió anterior i
+correccions de l’hora. Per a rebre els de disc ple o rellotge inutilitzable, configura el teu
+servidor a **Sistema → Correu electrònic**.
+
+Cada ajust del rellotge té el seu correu. Si se’n fa un altre en menys d’un minut, el primer
+avís queda resolt. Una vegada resolt, si el servidor de correu rebutja definitivament l’adreça
+d’un responsable, no es torna a intentar l’enviament a aquella persona. Si el servidor es
+reinicia durant el minut abans que el correu entre a la cua, es perd el correu. L’avís queda
+a **Avisos**, a la pestanya **Resolts**.
+
+Amb una data anterior al 28 d’octubre de 2024, el servidor normalment no pot enviar el correu
+perquè no pot comprovar el certificat del servidor de correu.
+
+## Quan l’import de la targeta no coincideix {#card-amount-mismatch}
+
+Abans de cobrar res més, compara els dos imports de l’avís, el que ha demanat Waitron i el que
+ha comunicat el proveïdor de la targeta. Comprova el càrrec al tauler del proveïdor.
+
+## Com apagar este servidor {#shutdown}
+
+Si el servidor principal funciona sol i Cloud està desactivat, pots apagar-lo quan tens les
+còpies activades i almenys una destinació guardada. Si tens una clau de còpia numerada i cap
+configuració de còpies guardada, pots descarregar la còpia.
+
+Obri **Estat del servidor** i tria **Apaga este servidor**. Introduïx la contrasenya
+d’administrador quan te la demane. Si no en tens, definix-ne una abans a **Configuració del
+compte**.
+Demana a les persones de la llista que registren la sortida abans de continuar.
+
+El paquet de recuperació conté la clau mestra que necessitaràs per a restaurar les dades.
+Si tens el permís **Gestiona el sistema**, pots imprimir-ne una altra còpia. Tria **Imprimix
+el paquet de recuperació** i introduïx la clau mestra.
+
+Si el principal té un servidor de reserva incorporat, tria **Traspassa al servidor de reserva**
+per a obrir **Servidors** i traspassar-li el servici. Si tries **Comprova i apaga**, les vendes
+queden en pausa fins que tornes a engegar el principal i un administrador el torne a obrir.
+
+Deixa els dos servidors encesos mentres Waitron comprova la còpia final i envia l’última
+actualització al de reserva. Si la comprovació queda en pausa, llig el motiu i tria
+**Torna a comprovar**. Amb el principal apagat, el de reserva pot avisar que no hi pot contactar.
+
+Waitron posa la faena en pausa, guarda una còpia completa a cada destinació guardada i comprova
+cada còpia. Si no tens cap destinació guardada, tria **Descarrega la còpia comprovada**.
+Si la descàrrega s’encalla, torna a prémer **Descarrega la còpia comprovada**.
+
+Comprova el nom i la mida del fitxer a Descàrregues. Conserva el fitxer i la clau mestra junts
+en un lloc accessible des del pròxim servidor. Confirma-ho amb **He guardat la còpia**.
+
+Després de la comprovació, Waitron demana al servidor que s’apague. La pàgina pot perdre la
+connexió. Si veus **Ja es pot apagar** o el servidor continua encés després de la petició,
+apaga’l manualment.
+
+Si falla la comprovació, llig el motiu. Tria **Torna a fer la còpia** per a fer-ne una de nova
+o **Cancel·la i reprén la faena** per a mantenir el servidor obert. Tria **Apaga igualment**
+només si l’has d’apagar abans de tenir una còpia comprovada. Espera que acabe l’apagada.
+Si més endavant restaures les dades, pot ser que necessites una còpia anterior.
+
+Si **Estat del servidor** indica una destinació, comprova la carpeta o l’emmagatzematge fora
+del servidor. Si fallen diversos enviaments, veuràs la primera destinació que ha fallat segons
+l’ordre de **Còpies de seguretat**. Obri **Còpies de seguretat** per a veure el resultat de
+cadascun.
+
+Si tens una còpia contínua a la ubicació de la còpia de seguretat, deixa el servidor encés fins
+que Waitron confirme que l’última actualització hi ha arribat. Si la comprovació queda en pausa,
+comprova la connexió amb la ubicació de la còpia de seguretat i tria **Torna a comprovar** per
+continuar amb la mateixa còpia.
+
+Si has de reiniciar la còpia contínua o canviar-ne la configuració, tria **Cancel·la i reprén
+la faena**, obri **Còpies de seguretat** i resol el problema abans de tornar a intentar l’apagada.
+
+Si s’esgota el temps per a enviar la còpia completa fora del servidor, tria **Continua esperant**
+per seguir amb la mateixa còpia. Si l’opció caduca, torna a fer la comprovació per a obtenir
+una còpia nova. Deixa el servidor encés durant la comprovació.
+
+Quan torne a arrencar, inicia la sessió per HTTPS i tria **Continua venent en este servidor**
+per a tornar-lo a obrir. Si un altre servidor ha assumit el servici, tria **Mantín-lo parat**.
