@@ -18,7 +18,12 @@ import {
 } from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { en, es, type StringKey } from "../i18n/strings.js";
-import { canRestore, createRecoveryEntry, recoveryBinding } from "./recovery-entry.js";
+import {
+  canRestore,
+  createRecoveryEntry,
+  recoveryBinding,
+  recoveryEvidence,
+} from "./recovery-entry.js";
 import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
@@ -495,16 +500,131 @@ it("reads this browser's invoices once per backup, not at every change", async (
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+const [{ observationKey, observation, deviceInvoices }] = Object.values(
+  import.meta.glob<{
+    observationKey: string;
+    observation: { invoiceNumber: string };
+    deviceInvoices: (page: SetupRestoreCheck) => Promise<HTMLElement | null>;
+  }>("../../../../packages/fiscal-verifactu/src/testing/recovery-hour-fixtures.ts", {
+    eager: true,
+  }),
+);
+
+it("draws the same invoice details in the review as on their own", async () => {
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  try {
+    const { el } = await mount();
+    const inside = (await deviceInvoices(el))!;
+    const alone = recoveryEvidence(preview())!;
+    el.parentElement!.append(alone);
+    await (alone as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    const drawn = (section: Element) =>
+      ["section", "h4", "p", "dl", "dt", "dd"].map((tag) => {
+        const style = getComputedStyle(
+          section.matches(tag) ? section : section.querySelector(tag)!,
+        );
+        return [
+          tag,
+          style.display,
+          style.rowGap,
+          style.marginBlockStart,
+          style.marginBlockEnd,
+          style.marginInlineStart,
+          style.color,
+          style.fontFamily,
+          style.fontSize,
+          style.fontWeight,
+          style.overflowWrap,
+        ];
+      });
+    expect(drawn(alone.shadowRoot!.querySelector("[data-test=device-invoices]")!)).toEqual(
+      drawn(inside),
+    );
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+});
+
+it("drops the device's invoices when the backup's taxpayer or environment changes", async () => {
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  try {
+    const { el } = await mount();
+    expect(await deviceInvoices(el)).not.toBeNull();
+    el.preview = preview({ taxpayer: { ...preview().taxpayer, taxId: "OTHER" } });
+    await el.updateComplete;
+    expect(q(el, "vf-device-invoices")).toBeNull();
+    el.preview = preview({ environment: "preproduction" });
+    await el.updateComplete;
+    expect(q(el, "vf-device-invoices")).toBeNull();
+    el.preview = preview();
+    await el.updateComplete;
+    expect((await deviceInvoices(el))!.textContent).toContain(observation.invoiceNumber);
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+});
+
+it("keeps the invoice list through a countdown without rereading it on each tick", async () => {
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  try {
+    fakeClock();
+    const { el } = await mount({ prepare: fakeBox([84_000, "selected"]) });
+    await tickAll(el);
+    await press(el, "restore");
+    await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:24"));
+    const read = vi.spyOn(Storage.prototype, "length", "get");
+    vi.advanceTimersByTime(2_000);
+    expect(await timerOf(el)).toBe("1:22");
+    expect(read).not.toHaveBeenCalled();
+    await press(el, "cancel");
+    expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+});
+
+it.each(["missing", "corrupt", "blocked", "available"])(
+  "restores with %s invoice storage without using invoices as authority",
+  async (kind) => {
+    if (kind === "corrupt") localStorage.setItem(observationKey, "{");
+    if (kind === "blocked")
+      vi.spyOn(Storage.prototype, "length", "get").mockImplementation(() => {
+        throw new Error("site data unavailable");
+      });
+    if (kind === "available") localStorage.setItem(observationKey, JSON.stringify(observation));
+    try {
+      const prepare = fakeBox();
+      const { el } = await mount({ prepare });
+      if (kind === "available")
+        expect((await deviceInvoices(el))?.textContent).toContain("A-0CNNY/9007199254740993");
+      else expect(q(el, "vf-device-invoices")).toBeNull();
+      const confirmed = confirmations(el);
+      await tickAll(el);
+      await press(el, "restore");
+      await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+      expect(confirmed[0]!.credentials).toEqual({
+        recoveryOperation: {
+          binding: prepare.mock.calls[0]![0].binding,
+          input: {
+            allocation: {
+              installationIdentity: "0CRHE",
+              series: [{ code: "A-0CRHE", purpose: "standard" }],
+            },
+          },
+        },
+        nodeRecoverySecret: "the page's master key",
+        recoveryContext: { selectedSourceId: SOURCE_ID, oldBoxGone: true, soleRecovery: true },
+      });
+      expect(JSON.stringify(prepare.mock.calls)).not.toContain("9007199254740993");
+      if (kind === "available")
+        expect(localStorage.getItem(observationKey)).toBe(JSON.stringify(observation));
+    } finally {
+      localStorage.removeItem(observationKey);
+    }
+  },
+);
+
 it("lists an invoice another tab of this browser kept after the review opened", async () => {
-  const [{ observationKey, observation, deviceInvoices }] = Object.values(
-    import.meta.glob<{
-      observationKey: string;
-      observation: { invoiceNumber: string };
-      deviceInvoices: (page: SetupRestoreCheck) => Promise<HTMLElement | null>;
-    }>("../../../../packages/fiscal-verifactu/src/testing/recovery-hour-fixtures.ts", {
-      eager: true,
-    }),
-  );
   const { el } = await mount();
   const parent = el.parentNode!;
   tick(el, "off").click();
