@@ -157,8 +157,7 @@ export class FloorPlansScreen extends LitElement {
       tbody .list-refusal {
         position: absolute;
         inset-block-start: var(--wt-space-1);
-        inset-inline-start: var(--wt-space-5);
-        inline-size: calc(100cqi - 2 * var(--wt-space-5));
+        inline-size: 100cqi;
       }
       table {
         width: 100%;

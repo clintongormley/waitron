@@ -588,8 +588,8 @@ it("saves immediately and reports a refusal on the page when no period follows",
   expect(section(root, "Bar").querySelector("wt-banner")).toBeNull();
   expect(rowOffset()).toBe(top);
   const boxBounds = body.querySelector("wt-banner")!.getBoundingClientRect();
-  expect(boxBounds.left - body.getBoundingClientRect().left).toBeGreaterThanOrEqual(12);
-  expect(body.getBoundingClientRect().right - boxBounds.right).toBeGreaterThanOrEqual(12);
+  expect(boxBounds.left).toBeCloseTo(body.getBoundingClientRect().left, 0);
+  expect(boxBounds.right).toBeCloseTo(body.getBoundingClientRect().right, 0);
   expect(body.querySelector("wt-banner")!.getBoundingClientRect().top).toBeCloseTo(
     body.getBoundingClientRect().top + 4,
     0,
