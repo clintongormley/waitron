@@ -1,6 +1,9 @@
 import { css } from "lit";
 
 export const deviceProfilesScreenStyles = css`
+  .list-heading + [data-first-read-failed] {
+    margin-block-end: var(--wt-space-3);
+  }
   :host {
     display: block;
     container-type: inline-size;
@@ -80,14 +83,6 @@ export const deviceProfilesScreenStyles = css`
   }
   wt-form-actions {
     margin-top: var(--wt-space-4);
-  }
-  .error[data-local-error] {
-    contain: none;
-    overflow-wrap: inherit;
-    font-size: inherit;
-    margin: revert;
-    color: var(--wt-color-danger);
-    margin-top: var(--wt-space-3);
   }
   .kitchen-screen-settings {
     display: flex;

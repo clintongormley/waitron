@@ -6,6 +6,12 @@ export const galicianDevices = {
   "devices.title": galicianSignInAndShell["nav.devices"],
   "devices.load_failed": "Non se puideron cargar os dispositivos.",
   "devices.numbers_load_failed": "Non se puideron cargar os números.",
+  "devices.stations_load_failed": "Non se puideron cargar as estacións.",
+  "device_profiles.screens_load_failed": "Non se puideron cargar as pantallas de cociña.",
+  "device_profiles.roles_load_failed": "Non se puideron cargar os roles do persoal.",
+  "device_profiles.scope_load_failed":
+    "Non se puideron cargar os nomes dos departamentos e das zonas.",
+  "devices.pairing_load_failed": "Non se puido cargar o estado de vinculación.",
   "devices.no_devices": "Aínda non hai dispositivos.",
   "devices.last_seen_never": "Nunca",
   "devices.row_no_printer": "sen impresora",
@@ -182,6 +188,7 @@ export const galicianDevices = {
   "device_profiles.capability.run-the-pass": "Leva o pase",
   "device_profiles.capability.close-deferred": "Pecha contas como pagamentos aprazados",
   "device_profiles.load_failed": "Non se puideron cargar os perfís de dispositivo.",
+  "device_profiles.edit_load_failed": "Non se puido abrir o perfil de dispositivo.",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Que pantalla amosa",
   "device_profiles.kitchen_hint.station":

@@ -2,6 +2,9 @@ import { css } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
 
 export const devicesScreenStyles = css`
+  .heading + [data-first-read-failed] {
+    margin-block-end: var(--wt-space-3);
+  }
   :host {
     display: block;
   }
@@ -79,14 +82,6 @@ export const devicesScreenStyles = css`
   .hint {
     margin: 0 0 var(--wt-space-3);
     color: var(--wt-color-text-muted);
-  }
-  .error[data-local-error] {
-    contain: none;
-    overflow-wrap: inherit;
-    font-size: inherit;
-    margin: revert;
-    color: var(--wt-color-danger);
-    margin-top: var(--wt-space-3);
   }
   .toggles {
     display: flex;

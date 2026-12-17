@@ -494,7 +494,10 @@ describe("device-profiles-screen list mode", () => {
     expect(scope).not.toContain("Restaurant");
     expect(scope).not.toContain("Dining room");
     expect(scope).toBe(t("device_profiles.scope_unavailable"));
-    expect(inScreenOrRow(el, '[role="alert"]')).not.toBeNull();
+    const notice = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+    expect(getComputedStyle(notice).marginBlockEnd).toBe("12px");
+    expect(notice.textContent).toContain(t("device_profiles.scope_load_failed"));
+    expect(el.shadowRoot!.querySelector("[data-stage=failed]")).not.toBeNull();
     await profileAction(el, "edit-p1");
     await flush(el);
     expect(el.shadowRoot!.querySelector('[data-test="editor-form"]')).not.toBeNull();
@@ -1308,14 +1311,132 @@ describe("device-profiles-screen editor form", () => {
     expect(input.value).toBe("5");
   });
 
-  it("Edit shows the error banner and stays in list mode when getDeviceProfile fails", async () => {
+  it("names the printer read when the rows loaded", async () => {
+    const api = stubApi({ listPrinters: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+    const el = await mount(api);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-stage=failed]")!.textContent).toContain(
+      t("equipment.printers_load_failed"),
+    );
+  });
+
+  it.each([
+    ["listStations", "devices.stations_load_failed"],
+    ["listJobRoles", "device_profiles.roles_load_failed"],
+    ["listProfileKitchenScreens", "device_profiles.screens_load_failed"],
+  ] as const)("names the failed %s on the profile list", async (read, subject) => {
+    const el = await mount(
+      stubApi({ [read]: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+    );
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")!.textContent).toContain(
+      t(subject),
+    );
+  });
+
+  it("retries a failed Edit for the selected profile without reloading the list", async () => {
+    const api = stubApi({
+      listStations: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue([]),
+      getDeviceProfile: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(profiles[1]),
+    });
+    const el = await mount(api);
+    await profileAction(el, "edit-p2");
+    await flush(el);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    expect(el.shadowRoot!.querySelector("[data-stage=failed]")!.textContent).toContain(
+      t("device_profiles.edit_load_failed"),
+    );
+    await table.updateComplete;
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull(),
+    );
+    expect(api.getDeviceProfile).toHaveBeenNthCalledWith(2, "p2");
+    expect(api.listDeviceProfiles).toHaveBeenCalledOnce();
+  });
+
+  it("retries failed scope and station reads together over the profile rows", async () => {
+    const outage = { code: "connection.failed" };
+    const api = stubApi({
+      background: stubApi({
+        getProfileScopeChoices: vi
+          .fn()
+          .mockRejectedValueOnce(outage)
+          .mockResolvedValue(scopeChoices),
+      }),
+      listStations: vi.fn().mockRejectedValueOnce(outage).mockResolvedValue([]),
+    });
+    const el = await mount(api);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    expect(el.shadowRoot!.querySelector("[data-stage=unreachable]") !== null).toBe(true);
+    await table.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull(),
+    );
+    expect(api.background!.getProfileScopeChoices).toHaveBeenCalledTimes(2);
+    expect(api.listStations).toHaveBeenCalledOnce();
+    expect(api.background!.listStations).toHaveBeenCalledOnce();
+    expect(api.background!.listDeviceProfiles).not.toHaveBeenCalled();
+    expect(api.listDeviceProfiles).toHaveBeenCalledOnce();
+  });
+
+  it.each(["device_profile.not_found", "authorization.not_permitted"])(
+    "refuses Edit without a retry for %s",
+    async (code) => {
+      const el = await mount(stubApi({ getDeviceProfile: vi.fn().mockRejectedValue({ code }) }));
+      await profileAction(el, "edit-p1");
+      await flush(el);
+      expect(
+        el.shadowRoot!.querySelector("wt-data-table")?.querySelector("wt-banner")?.message,
+      ).toBe(codeMessage(code));
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    },
+  );
+
+  it.each(["server.internal", "connection.failed"])(
+    "a list retry repeats Edit only for a shared outage (%s)",
+    async (code) => {
+      const api = Object.assign(
+        stubApi({
+          getDeviceProfile: vi.fn().mockRejectedValueOnce({ code }).mockResolvedValue(profiles[0]),
+        }),
+        { liveData: new LiveData() },
+      );
+      const el = await mount(api);
+      await profileAction(el, "edit-p1");
+      await flush(el);
+      vi.mocked(api.listDeviceProfiles).mockRejectedValueOnce({ code: "connection.failed" });
+      api.liveData.refresh();
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
+      await table.readError!.retry();
+      await flush(el);
+      if (code === "connection.failed") {
+        expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
+        return;
+      }
+      expect(api.getDeviceProfile).toHaveBeenCalledOnce();
+      expect(el.shadowRoot!.querySelector("[data-stage=failed]")).not.toBeNull();
+    },
+  );
+
+  it("Edit shows the read notice and stays in list mode when getDeviceProfile fails", async () => {
     const api = stubApi({
       getDeviceProfile: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     const el = await mount(api);
     await profileAction(el, "edit-p1");
     await flush(el);
-    expect(inScreenOrRow(el, "[role=alert]")).toBeTruthy();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")!.textContent).toContain(
+      t("device_profiles.edit_load_failed"),
+    );
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
     expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeTruthy();
   });
@@ -4548,9 +4669,7 @@ describe("the printer lists while the venue's printers are not read", () => {
         stubApi({ listPrinters: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
       );
       await vi.waitFor(() =>
-        expect(inScreenOrRow(el, "[role=alert]")?.textContent?.trim()).toBe(
-          codeMessage("connection.failed"),
-        ),
+        expect(el.shadowRoot!.querySelector("[data-stage=unreachable]") !== null).toBe(true),
       );
       if (open === "create") await openNewProfile(el);
       else await profileAction(el, open);
@@ -4589,9 +4708,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     const el = await mount(stubApi({ listPrinters, liveData } as Partial<DashboardApi>));
     liveData.refresh();
     await vi.waitFor(() =>
-      expect(inScreenOrRow(el, "[role=alert]")?.textContent?.trim()).toBe(
-        codeMessage("connection.failed"),
-      ),
+      expect(el.shadowRoot!.querySelector("[data-stage=unreachable]") !== null).toBe(true),
     );
     await openNewProfile(el);
     await flush(el);
@@ -4613,13 +4730,13 @@ describe("the printer lists while the venue's printers are not read", () => {
         deleteDeviceProfile: vi.fn().mockRejectedValue({ code: "device_profile.not_found" }),
       } as Partial<DashboardApi>),
     );
-    const alert = () => inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
+    const unreachable = () => el.shadowRoot!.querySelector("[data-stage=unreachable]") !== null;
     await profileAction(el, "delete-p1");
     await userEvent.click(deleteConfirm(el));
     const refusal = page.getByRole("dialog").getByText(codeMessage("device_profile.not_found"));
     await expect.element(refusal).toBeVisible();
     liveData.refresh();
-    await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(unreachable()).toBe(true));
     expect(listPrinters).toHaveBeenCalledTimes(2);
     await expect.element(refusal).toBeVisible();
     const confirmation = el.shadowRoot!.querySelector("wt-delete-dialog")!;
@@ -4670,14 +4787,14 @@ describe("the printer lists while the venue's printers are not read", () => {
     const el = await mount(
       stubApi({ listPrinters: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
     );
-    const alert = () => inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
-    await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
+    const unreachable = () => el.shadowRoot!.querySelector("[data-stage=unreachable]") !== null;
+    await vi.waitFor(() => expect(unreachable()).toBe(true));
     await openNewProfile(el);
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
-    expect(alert()).toBe(codeMessage("connection.failed"));
+    expect(unreachable()).toBe(true);
   });
 });
 
@@ -5170,7 +5287,9 @@ describe("a device profile's address", () => {
       getDeviceProfile: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     const el = await mount(api);
-    await vi.waitFor(() => expect(inScreenOrRow(el, "[role=alert]")).toBeTruthy());
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy(),
+    );
     expect(api.getDeviceProfile).toHaveBeenCalledWith("p1");
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
     expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeTruthy();

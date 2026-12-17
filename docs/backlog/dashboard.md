@@ -7,8 +7,7 @@ their full text.
 
 Move the remaining local lines in Dashboard, Till, Setup and
 other staff surfaces onto shared feedback. In Dashboard, the remaining work includes
-feature-package forms, painters, and list and page actions. Decide placement for the Devices and
-Device profiles page errors. The menu-preview Publish refusal belongs with the Menus page header
+feature-package forms, painters, and list and page actions. The menu-preview Publish refusal belongs with the Menus page header
 actions. Review the Backups page alert and reload notice, the receipt preview error, Menu patch's failed read,
 and Add to menus' failed read and structured placement result at their own surfaces. Check Split
 joined’s field styles after

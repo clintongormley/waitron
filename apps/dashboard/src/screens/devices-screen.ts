@@ -2341,23 +2341,32 @@ export class DevicesScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const printers =
+      this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
+    const profiles = this.#queries.failure("listDeviceProfiles");
+    const numbers = this.#queries.failure("joinRequests");
+    const pairing = this.#queries.failure("pairingMode");
+    const related = this.#queries.failing("listDevices")
+      ? undefined
+      : (printers ?? profiles ?? numbers ?? pairing ?? this.#queries.failure("listStations"));
+    const subject = printers
+      ? "equipment.printers_load_failed"
+      : profiles
+        ? "device_profiles.load_failed"
+        : numbers
+          ? "devices.numbers_load_failed"
+          : pairing
+            ? "devices.pairing_load_failed"
+            : "devices.stations_load_failed";
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("devices.title")}</h1>
         ${this.#renderAddButton()}
       </div>
 
+      ${related ? dashboardReadNotice(related.error, () => this.#readAll(true), t(subject)) : nothing}
       <section data-test="devices-panel">${this.#renderDevicesTable()}</section>
 
-      ${
-        this.errorKey &&
-        !this.#listRefusal &&
-        !(this.#readErrorShown && this.#queries.failing("listDevices"))
-          ? html`<p class="error" data-local-error role="alert" data-test="page-error">
-              ${codeMessage(this.errorKey)}
-            </p>`
-          : nothing
-      }
       ${this.#renderAddDialog()} ${this.#renderJoinedDialog()} ${this.#renderPairDialog()}
       ${this.#renderEditDialog()}
       ${this.#deleteDialog.render("delete-device-dialog", this.#deleteDialogCopy())}
