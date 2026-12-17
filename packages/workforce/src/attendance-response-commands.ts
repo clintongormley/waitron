@@ -26,7 +26,11 @@ import {
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
-import { attendanceEditDateInRange, effectiveClockEntries } from "./attendance-day-edit.js";
+import {
+  attendanceEditDateInRange,
+  effectiveClockEntries,
+  keepsRequestedArrival,
+} from "./attendance-day-edit.js";
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
@@ -72,7 +76,11 @@ async function canonicalQuestion(tx: Transaction, id: string) {
     if (visited.has(id)) invalid("question_cycle");
     visited.add(id);
     const [row] = await tx
-      .select({ question: attendanceQuestions, businessDay: attendanceDays.businessDay })
+      .select({
+        question: attendanceQuestions,
+        businessDay: attendanceDays.businessDay,
+        startAt: attendanceDays.startAt,
+      })
       .from(attendanceQuestions)
       .innerJoin(attendanceDays, eq(attendanceDays.id, attendanceQuestions.attendanceDayId))
       .where(eq(attendanceQuestions.id, id));
@@ -262,6 +270,7 @@ export async function executeAttendanceCommand(
       invalid("target_scope");
   }
   let reviewedEntries: string[] | undefined;
+  let replacedChanges: AttendanceChange[] | undefined;
   let dayAfter: string | undefined;
   if (date !== undefined) {
     const end = nextDate(date);
@@ -287,6 +296,7 @@ export async function executeAttendanceCommand(
         replacedDate !== date
       )
         throw new AppError("correction.not_pending", { correctionId: payload.replaces });
+      replacedChanges = replaced.changes;
       if (replaced.direction === "worker_request") {
         const targets = new Set(payload.changes.map(targetOf));
         if (replaced.changes.some((change) => !targets.has(targetOf(change))))
@@ -327,6 +337,11 @@ export async function executeAttendanceCommand(
       if (date && card?.kind === "rota-shift" && missingKinds.length === 1)
         pendingTime = answer.pendingTime;
     }
+    const rotaArrival =
+      card?.kind === "rota-shift" &&
+      missingKinds?.includes("in") &&
+      payload.changes.filter(({ target }) => "missingKind" in target && target.missingKind === "in")
+        .length === 1;
     for (const change of payload.changes) {
       const editedDate =
         date && entryDate({ eventAt: change.at, offsetMinutes: change.offsetMinutes });
@@ -344,7 +359,19 @@ export async function executeAttendanceCommand(
           invalid("question_target");
       } else {
         const kind = change.target.missingKind;
-        if (editedDate && !attendanceEditDateInRange(editedDate, date, dayAfter, kind === "in"))
+        if (
+          editedDate &&
+          !attendanceEditDateInRange(
+            editedDate,
+            date,
+            dayAfter,
+            kind === "in",
+            rotaArrival && asked && Date.parse(change.at) >= Date.parse(asked.startAt)
+              ? asked.businessDay
+              : undefined,
+          ) &&
+          !keepsRequestedArrival(change, replacedChanges)
+        )
           invalid("target_scope");
         if (
           question &&

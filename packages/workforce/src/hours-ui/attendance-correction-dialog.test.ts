@@ -121,7 +121,7 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await edit("attendanceTime7", "16:00");
   expect(error("attendanceTime6").error).toBe("This shift overlaps another shift.");
   await edit("attendanceDate6", "2026-01-06");
-  expect(error("attendanceDate6").error).toBe("Use the work date for a new clock-in.");
+  expect(error("attendanceDate6").error).toBe("This clock-in isn't on the work date.");
   await edit("attendanceDate6", "2026-01-05");
   await edit("attendanceTime6", "21:00");
   await edit("attendanceTime7", "00:45");
@@ -129,7 +129,7 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await edit("attendanceDate7", "2026-01-05");
   expect(error("attendanceTime7").error).toContain("The end must be after the start");
   await edit("attendanceDate7", "2026-01-07");
-  expect(error("attendanceDate7").error).toBe("Use the work date or the following date.");
+  expect(error("attendanceDate7").error).toBe("This time isn't on the work date or the day after.");
   expect(sent).toEqual([]);
   await edit("attendanceDate7", "2026-01-06");
   await userEvent.click(save(el));
@@ -383,6 +383,30 @@ it("shows every time of a full day with its breaks and sends only the changed br
   await userEvent.click(save(el));
   expect(sent.map((event) => event.detail.changes)).toEqual([
     [{ target: { entryId: "break_end" }, at: "2026-01-05T10:25:00.000Z", offsetMinutes: 60 }],
+  ]);
+});
+
+it("lets Change keep the requested previous evening when editing the finish", async () => {
+  const view = dayWithShifts();
+  view.record.sessions = [];
+  view.record.entries = [];
+  const item = dayRequest({
+    changes: [
+      { target: { missingKind: "in" }, at: "2026-01-04T22:50:00.000Z", offsetMinutes: 60 },
+      { target: { missingKind: "out" }, at: "2026-01-05T02:00:00.000Z", offsetMinutes: 60 },
+    ],
+  });
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
+  const sent = watch(el);
+  await fill(el, "attendanceReason", "Later finish");
+  await fill(el, "attendanceTime1", "03:30");
+  expect(el.shadowRoot!.querySelector(".spoken-total")?.textContent).toBe(
+    "Worked would be 3 hours and 40 minutes.",
+  );
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.changes).toEqual([
+    item.changes[0],
+    { ...item.changes[1], at: "2026-01-05T02:30:00.000Z" },
   ]);
 });
 

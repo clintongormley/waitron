@@ -653,7 +653,7 @@ it("groups a day into shifts and sends two breaks with an added overnight shift"
   change(end!, "16:00");
   await vi.waitFor(() => expect(start!.error).toBe("This shift overlaps another shift."));
   change(startDate!, "2026-10-14");
-  await vi.waitFor(() => expect(startDate!.error).toBe("Use the work date for a new clock-in."));
+  await vi.waitFor(() => expect(startDate!.error).toBe("This clock-in isn't on the work date."));
   change(startDate!, "2026-10-13");
   change(start!, "21:00");
   change(end!, "00:45");
@@ -664,7 +664,9 @@ it("groups a day into shifts and sends two breaks with an added overnight shift"
   change(endDate!, "2026-10-13");
   await vi.waitFor(() => expect(end!.error).toBe("The end must be after the start."));
   change(endDate!, "2026-10-15");
-  await vi.waitFor(() => expect(endDate!.error).toBe("Use the work date or the following date."));
+  await vi.waitFor(() =>
+    expect(endDate!.error).toBe("This time isn't on the work date or the day after."),
+  );
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
   change(endDate!, "2026-10-14");
   await expect.element(send).toBeEnabled();

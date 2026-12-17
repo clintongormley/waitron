@@ -17,6 +17,7 @@ import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitr
 import { formatBusinessDate, formatDuration } from "@waitron/shared";
 import {
   attendanceEditDateInRange,
+  keepsRequestedArrival,
   dayEditorRows,
   previewDayMinutes,
 } from "../attendance-day-edit.js";
@@ -323,16 +324,17 @@ export class AttendanceCorrectionDialog extends LitElement {
     rows.forEach((row, index) => {
       if (!counted.includes(row)) return;
       const newClockIn = row.kind === "in" && "missingKind" in row.target;
-      if (errors[index]!.date || attendanceEditDateInRange(row.date, date, tomorrow, newClockIn))
+      const rotaDay = this.workerDay ? this.rotaShift?.businessDay : undefined;
+      if (
+        errors[index]!.date ||
+        attendanceEditDateInRange(row.date, date, tomorrow, newClockIn, rotaDay) ||
+        keepsRequestedArrival(changes?.[counted.indexOf(row)], this.managerDay?.item?.changes)
+      )
         return;
       // Fix my hours has no date field, so it says what failed rather than which date to enter.
       if (newClockIn) {
         errors[index]!.date = this.#t(
-          this.managerDay
-            ? "hours.new_shift_date"
-            : row.date < date
-              ? "hours.before_work_date"
-              : "hours.new_shift_after_midnight",
+          this.managerDay ? "hours.new_shift_date" : "hours.new_shift_after_midnight",
         );
       } else if (row.date !== recordedDate(view, row.target)) {
         errors[index]!.date = this.#t(
