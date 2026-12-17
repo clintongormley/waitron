@@ -103,6 +103,7 @@ export class AttendanceQuestions extends LitElement {
   /** Answer later is under way: the card stays as it is, with Answer later loading. */
   @property({ type: Boolean }) leaving = false;
   @property() error = "";
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ attribute: false }) readError?: { message: string; unreachable: boolean };
 
   #moved = new MovedItems();
@@ -169,7 +170,7 @@ export class AttendanceQuestions extends LitElement {
             </header>`
       }
       ${this.error ? html`<p role="status">${this.error}</p>` : this.reading && !this.leaving ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
-      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), () => this.#emit(null, "retry-attendance"), true, this.busy || this.reading) : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.retryRead ?? (() => this.#emit(null, "retry-attendance")), true, this.busy || this.reading) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt))}
     </div>`;
     return html`

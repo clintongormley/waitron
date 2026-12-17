@@ -463,6 +463,7 @@ export class HoursView extends LitElement {
                 )
               : nothing
         }
+        <slot name="read-error"></slot>
         ${
           view
             ? html`<wt-amount-block>

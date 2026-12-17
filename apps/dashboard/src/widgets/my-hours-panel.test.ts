@@ -922,7 +922,11 @@ it("recovers a lost POST by receipt, closes the editor before a failed refresh a
       false,
     ),
   );
-  expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull();
+  expect(
+    el
+      .shadowRoot!.querySelector("workforce-hours-day-dialog")!
+      .shadowRoot!.querySelector("[data-first-read-failed] [data-first-read-retry]"),
+  ).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-action-error]")).toBeNull();
 });
 it("keeps the exact UUID/payload/revision after a known absent receipt", async () => {
@@ -1415,6 +1419,14 @@ it("a successful summary read does not clear an inbox read failure", async () =>
         ?.textContent?.trim(),
     )
     .toBe("Can't reach the box.");
+  const panel = el.shadowRoot!.querySelector("[data-read-error]")!.getBoundingClientRect();
+  const view = hoursRoot(el);
+  expect(panel.top).toBeGreaterThanOrEqual(
+    view.querySelector(".window")!.getBoundingClientRect().bottom,
+  );
+  expect(panel.bottom).toBeLessThanOrEqual(
+    view.querySelector("wt-amount-block")!.getBoundingClientRect().top,
+  );
   await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-step="next"]')!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.date).toBe(
@@ -1422,4 +1434,106 @@ it("a successful summary read does not clear an inbox read failure", async () =>
     ),
   );
   expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull();
+});
+
+it("retries the open day and failed inbox together without rereading the week", async () => {
+  let offline = false;
+  const { el, paths, liveData } = await mount({
+    live: true,
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) {
+        if (offline) throw { code: "connection.timed_out" };
+        return inbox();
+      }
+      if (url.includes("/day?")) {
+        if (offline) throw { status: 500 };
+        return day();
+      }
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  offline = true;
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-day="2026-01-05"]')!);
+  const root = el.shadowRoot!;
+  const detail = root.querySelector("workforce-hours-day-dialog")!.shadowRoot!;
+  await expect.poll(() => detail.querySelector("[role=alert]")?.textContent).toContain("day");
+  liveData!.invalidate([{ type: "attendance_questions" }]);
+  await expect
+    .poll(() => detail.querySelector("[role=alert]")?.textContent)
+    .toContain("Can't reach");
+  expect(root.querySelector("[data-read-error]")).toBeNull();
+  offline = false;
+  paths.length = 0;
+  detail.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(() => detail.querySelector("wt-dialog")!.shadowRoot!.activeElement?.localName)
+    .toBe("h2");
+  await expect.poll(() => detail.querySelector("[data-effective]")).toBeTruthy();
+  expect(paths.sort()).toEqual([
+    "/management-api/me/attendance/day?date=2026-01-05",
+    "/management-api/me/attendance/inbox",
+  ]);
+});
+
+it("keeps questions in their window and retries only their failed read", async () => {
+  let offline = false;
+  const { el, paths, liveData } = await mount({
+    live: true,
+    fetch: async (url) => {
+      if (!url.endsWith("/inbox")) return hoursView({ selection: { kind: "week" } });
+      if (offline) throw { code: "connection.timed_out" };
+      return inbox();
+    },
+  });
+  await ready(el);
+  await openQuestions(el);
+  const root = el.shadowRoot!;
+  const questions = root.querySelector("workforce-attendance-questions")!.shadowRoot!;
+  offline = true;
+  liveData!.invalidate([{ type: "attendance_questions" }]);
+  await expect.poll(() => questions.querySelector("[data-first-read-retry]")).toBeTruthy();
+  expect(root.querySelector("[data-read-error]")).toBeNull();
+  expect(questions.querySelector("article")).not.toBeNull();
+  paths.length = 0;
+  offline = false;
+  questions.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(
+      () =>
+        root.querySelector("wt-dialog[data-questions-dialog]")!.shadowRoot!.activeElement
+          ?.localName,
+    )
+    .toBe("h2");
+  await expect.poll(() => questions.querySelector("[role=alert]")).toBeNull();
+  expect(paths).toEqual(["/management-api/me/attendance/inbox"]);
+});
+
+it("retries the day needed for a question without sending an answer", async () => {
+  let failed = true;
+  const { el, paths, sent } = await mount({
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (url.includes("/day?")) {
+        if (failed) throw { status: 500 };
+        return day();
+      }
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "edit");
+  const questions = el.shadowRoot!.querySelector("workforce-attendance-questions")!;
+  const retry = page.elementLocator(questions).getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  paths.length = 0;
+  failed = false;
+  await retry.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")?.open)
+    .toBe(true);
+  expect(paths).toEqual(["/management-api/me/attendance/day?date=2026-01-05"]);
+  expect(sent).toEqual([]);
 });

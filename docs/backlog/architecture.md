@@ -56,7 +56,7 @@ need the shared failed-load panel, and the sign-in's session check keeps its own
 After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
 again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
 wherever Try again's handler returns the read. Retries that only send an event still drop focus to
-the page body: Hours, attendance questions, attendance corrections, Hours
+the page body: Hours, the till’s attendance questions, attendance corrections, Hours
 approvals, the menu preview, the till's Hours, Clock in, device zones and the lock screen's kitchen
 read, and the reasons list when refunding a bill. So do Menus' publish-status table and the till
 account's clock, whose Try again does not hand back the read.

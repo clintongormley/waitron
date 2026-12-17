@@ -327,7 +327,9 @@ Use the existing hint for the name of the guest who already has the dish.
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies
-its locale, owns its reads and handles the selected period or day.
+its locale, owns its reads and handles the selected period or day. The Dashboard puts its
+failure panel in the `read-error` slot below the period controls. When a day or Check your times
+is open, that window shows the panel instead.
 The dashboard uses `showPeriodPlaceholder` in My hours. Hours and My hours draw the same
 `periodTitlePlaceholder` in the [period stepper](../../packages/ui/src/period-stepper.ts).
 

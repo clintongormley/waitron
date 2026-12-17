@@ -29,6 +29,30 @@ function button(el: HoursDayDialog, selector: string) {
 }
 
 describe("chosen-day attendance detail", () => {
+  it("centres the empty day only after the Dashboard receives a day without times", async () => {
+    const { el } = await mount({ dashboard: true, view: null });
+    const root = el.shadowRoot!;
+    vi.useFakeTimers();
+    el.reading = true;
+    await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(root.querySelector(".read-list-shapes wt-placeholder")).not.toBeNull();
+    expect(root.querySelector(".empty-read-message")).toBeNull();
+    el.reading = false;
+    el.error = "Day unavailable";
+    await el.updateComplete;
+    expect(root.querySelector(".empty-read-message")).toBeNull();
+    const empty = hoursDay();
+    empty.record.entries = [];
+    empty.record.sessions = [];
+    el.error = "";
+    el.view = empty;
+    await el.updateComplete;
+    const message = root.querySelector(".empty-read-message")!;
+    expect(message.textContent).toBe("No recorded times on this date.");
+    expect(getComputedStyle(message).textAlign).toBe("center");
+  });
+
   it("puts the day read and its retry in the shared panel", async () => {
     const { el } = await mount({ view: null, error: "The day could not be loaded." });
     const reads = watch(el, "retry-attendance");
