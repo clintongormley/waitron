@@ -123,7 +123,6 @@ export class UnitsScreen extends LitElement {
     `,
   ];
 
-  @property({ type: Boolean }) canEditProducts = false;
   @property({ attribute: false }) api!: DashboardApi;
   // The screen observes navigation while the shell owns its history across remounts.
   @property({ attribute: false }) address = new UnitsAddress(
@@ -601,25 +600,14 @@ export class UnitsScreen extends LitElement {
     }
   }
 
-  #productColumnsMemo?: {
-    locale: string;
-    canEdit: boolean;
-    columns: DataTableColumn<ProductUsingUnit>[];
-  };
+  #productColumnsMemo?: { locale: string; columns: DataTableColumn<ProductUsingUnit>[] };
 
-  /** Keep the array while language and access are unchanged, so a typed search does not make the table
+  /** The same array while the language is unchanged, so a typed search does not make the table
    * fold every row again. */
   #productColumns(): DataTableColumn<ProductUsingUnit>[] {
     const locale = currentLocale();
-    if (
-      this.#productColumnsMemo?.locale !== locale ||
-      this.#productColumnsMemo.canEdit !== this.canEditProducts
-    )
-      this.#productColumnsMemo = {
-        locale,
-        canEdit: this.canEditProducts,
-        columns: this.#buildProductColumns(),
-      };
+    if (this.#productColumnsMemo?.locale !== locale)
+      this.#productColumnsMemo = { locale, columns: this.#buildProductColumns() };
     return this.#productColumnsMemo.columns;
   }
 
@@ -638,7 +626,7 @@ export class UnitsScreen extends LitElement {
         cell: productStatus,
         sortValue: (product) => (product.active ? 1 : 0),
       },
-      ...(this.canEditProducts ? [rowLinkColumn<ProductUsingUnit>(t("action.edit"))] : []),
+      rowLinkColumn(t("action.edit")),
     ];
   }
 
@@ -896,8 +884,8 @@ export class UnitsScreen extends LitElement {
           .columns=${this.#productColumns()}
           .phoneRow=${productPhoneRow}
           .rowKey=${productKey}
-          .rowHref=${this.canEditProducts ? (product: ProductUsingUnit) => productAddress(product.id) : undefined}
-          .rowClick=${this.canEditProducts ? (product: ProductUsingUnit) => requestProductEdit(this, product.id) : undefined}
+          .rowHref=${(product: ProductUsingUnit) => productAddress(product.id)}
+          .rowClick=${(product: ProductUsingUnit) => requestProductEdit(this, product.id)}
           .rowClickLabel=${(product: ProductUsingUnit) => `${t("action.edit")}: ${product.name}`}
           .selectable=${this.selectingProducts && !this.busy}
           .selected=${this.selectedProducts}

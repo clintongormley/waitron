@@ -3617,7 +3617,6 @@ export class DashboardApp extends LitElement {
         ></dashboard-products-screen>`;
       case "units":
         return html`<dashboard-units-screen
-          .canEditProducts=${this.#canOpenScreen("products")}
           .api=${this.api}
           .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;

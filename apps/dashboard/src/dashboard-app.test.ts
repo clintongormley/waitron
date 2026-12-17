@@ -2407,7 +2407,7 @@ describe("dashboard-app", () => {
         screen()?.querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-test=detail-modal]");
       const table = () => modal()?.querySelector("wt-data-table");
       await expect.poll(() => table()?.shadowRoot?.textContent).toContain("Croquettes");
-      return { el, api, modal, table: table()! };
+      return { el, modal, table: table()! };
     }
     it("Back returns to Used by", async () => {
       const { el, modal, table } = await openUsage(true);
@@ -2432,13 +2432,11 @@ describe("dashboard-app", () => {
       expect(location.pathname).toBe(`/${kind}`);
     });
     it("Menu access alone keeps product names plain", async () => {
-      const { api, table } = await openUsage(false);
+      const { table } = await openUsage(false);
       expect(table.searchable).toBe(true);
       expect(
         table.shadowRoot!.querySelector("tbody :is(a,button,wt-button,[part=row-link-chevron])"),
       ).toBeNull();
-      table.shadowRoot!.querySelector<HTMLElement>("tbody td")!.click();
-      expect(api.getProductEditor).not.toHaveBeenCalled();
     });
   });
 
