@@ -1455,6 +1455,11 @@ nothing served and no payment on account, the till offers **Cancel and refund** 
 bill with no receipt that holds money, then opens the refund window, or with several payments the
 list of them._
 
+_2026-12-17 (A1986): On a cancelled bill the till includes the remaining tip in the refund
+amount. The bill switcher shows that amount only for the selected bill. The refund result
+appears in the next window or payments list. After the last refund it stays on screen until
+dismissed. A printed cancelled bill offers neither Reopen bill nor Close without paying._
+
 ### W41s-11: the guide is the recovery procedure, and the old box is kept off by hand after a restore (watcher, 2026-11-14)
 
 The recovery guide's **After a recovery** section (`apps/server/src/guide/en/backup-recovery.md`,

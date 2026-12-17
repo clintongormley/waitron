@@ -1304,7 +1304,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
       "splitTable",
     ],
   ] as const)(
-    "a refused %s shows table.error and re-reads neither the tab nor the floor",
+    "a refused %s shows its refusal and re-reads neither the tab nor the floor",
     async (type, detail, method) => {
       const { el } = await mountApp({
         [method]: vi.fn().mockRejectedValue({
@@ -1318,7 +1318,11 @@ describe("till-app table ordering: refused and failed table actions", () => {
       emit(screen, type, detail);
       await flush(el);
 
-      expect(banner(el)!.textContent).toContain(t("table.error"));
+      const words = banner(el)!.textContent!;
+      if (method === "mergeBills") {
+        expect(words).toContain(codeMessage("tab.not_open"));
+        expect(words).not.toContain(t("table.error"));
+      } else expect(words).toContain(t("table.error"));
       expect(api.getTablesState).toHaveBeenCalledTimes(floorReads);
       expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);
       expect(tableOrder(el)).not.toBeNull();

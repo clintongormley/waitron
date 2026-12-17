@@ -96,6 +96,7 @@ export class TableOrderTopBar {
       this.options.pay().payQuoteOut(draft) ||
       (this.options.pay().billHasUnsent() && overpaidOf(this.options.shownBill() ?? null) !== null);
     return billSwitcher({
+      balance: this.options.pay().balanceShown(),
       party: this.options.host.party,
       tables: this.options.host.tables,
       bills: this.options.host.bills,

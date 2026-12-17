@@ -1866,7 +1866,14 @@ describe("Table and bill actions", () => {
 
         const { items } = billActionsOf(el);
         expect(items).toEqual(expect.arrayContaining(["New bill", "Name this bill"]));
-        for (const row of ["Full invoice", "Move dishes", "Merge bills", "Move this bill"])
+        for (const row of [
+          "Full invoice",
+          "Move dishes",
+          "Merge bills",
+          "Move this bill",
+          "Reopen bill",
+          "Close without paying",
+        ])
           expect(items).not.toContain(row);
         expect(partyMenu(el).querySelector("[data-open-table-menu]")).not.toBeNull();
       },

@@ -1,3 +1,4 @@
+import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -77,6 +78,7 @@ export class TillBillRefundDialog extends LitElement {
   static override styles = [
     typedAmountEntryStyles,
     baseStyles,
+    paymentTakenStyles,
     choiceStackStyles,
     firstReadNoticeStyles,
     cashPayoutStyles,
@@ -193,6 +195,7 @@ export class TillBillRefundDialog extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) previous: RefundNotice | null = null;
   @property({ attribute: false }) panelInset = 0;
 
   /** The payment given back from; the dialog is opened only with one. */
@@ -565,6 +568,7 @@ export class TillBillRefundDialog extends LitElement {
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
+        ${refundNotice(this.previous)}
         ${this.overpaid ? this.#payments(this.overpaid.payments) : this.#summary(this.payment)}
         ${step.fields}
       </div>

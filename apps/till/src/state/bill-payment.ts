@@ -86,6 +86,10 @@ export function moneyPlus(a: string, b: string): Decimal {
   return toScale(addDecimal(decimal(a), decimal(b)), MONEY_SCALE);
 }
 
+export function cancelledRefundAmount(balance: BillBalance | null): Decimal | undefined {
+  return balance?.cancelled ? moneyPlus(balance.received, balance.tips) : undefined;
+}
+
 /** How it is paid. `addedTip` is what a card is charged above what is due; cash carries no tip. */
 export type PayMethod =
   { method: "cash"; tendered: string } | { method: "card"; addedTip?: string };

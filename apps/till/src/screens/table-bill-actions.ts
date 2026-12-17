@@ -455,14 +455,14 @@ export class TableBillActions {
   }
 
   /** `service_zone.mode_incompatible`'s own words are about a table; between two bills it means
-   * the two are served in different ways. `draft.out_of_date` and `draft.taken_over` show their own
-   * words. */
+   * the two are served in different ways. */
   async #onBillPairRefusal(error: unknown, cause: "move" | "merge" = "move"): Promise<void> {
     const code = (error as { code?: string } | undefined)?.code;
     if (code === "service_zone.mode_incompatible")
       this.host.errorKey = "table.bills_served_differently";
     else if (code === "draft.out_of_date" || code === "draft.taken_over")
       this.host.errorKey = { code };
+    else if (cause === "merge" && code === "tab.not_open") this.host.errorKey = { code };
     else if (isBillMoneyRefusal(error)) await this.#onBillMoneyRefusal(error, cause);
     else await this.host.onTableRefusal(error);
   }

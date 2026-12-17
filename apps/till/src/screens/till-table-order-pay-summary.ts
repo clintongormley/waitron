@@ -11,7 +11,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { billGross } from "../state/adjust-target.js";
-import { itemsPayLines } from "../state/bill-payment.js";
+import { cancelledRefundAmount, itemsPayLines } from "../state/bill-payment.js";
 import {
   billLabel,
   canCloseRefundedZeroBill,
@@ -261,7 +261,10 @@ export class TableOrderPaySummary {
   }
 
   #overpaidHere(): string | null {
-    return overpaidOf(this.balanceShown() ?? this.options.shownBill ?? null);
+    const balance = this.balanceShown();
+    const refund = cancelledRefundAmount(balance);
+    if (refund !== undefined && compareDecimal(refund, decimal("0")) > 0) return refund;
+    return overpaidOf(balance ?? this.options.shownBill ?? null);
   }
 
   #draftBillTotal(

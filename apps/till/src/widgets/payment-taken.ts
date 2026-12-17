@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
@@ -153,6 +153,13 @@ function takenText(taken: PayTaken, itemsWaiting: boolean): string {
     ? t("bill_pay.taken")
     : t("bill_pay.taken_change").replace("{amount}", () => money(taken.change!));
 }
+
+export const paymentTakenStyles = css`
+  .taken {
+    font-weight: var(--wt-font-weight-bold);
+    overflow-wrap: anywhere;
+  }
+`;
 
 export function refundNotice(refunded: RefundNotice | null): TemplateResult | typeof nothing {
   return refunded === null

@@ -12,7 +12,7 @@ import {
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { refundableOf } from "../state/bill-payment.js";
+import { cancelledRefundAmount, refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
@@ -108,7 +108,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : html`<p role="status" data-refund-outcome>${notice.refundOutcome}</p>`;
   if (balance === null) return outcome;
   const pending = !isZeroDecimal(decimal(balance.reserved));
-  const paid = !isZeroDecimal(decimal(balance.received));
+  const full = cancelledRefundAmount(balance);
+  const paid = !isZeroDecimal(decimal(full ?? balance.received));
   const hasRefund = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "completed"),
   );
@@ -137,6 +138,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
+  const shownExcess = pending ? null : (full ?? excess);
   const refundPending = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "pending"),
   );
@@ -157,14 +159,14 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     compareDecimal(tip, decimal(excess)) === 0 &&
     first !== undefined &&
     refundSuggested(balance, first) === excess;
-  return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
+  return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
-      ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), balance.received)}</div>` : nothing}
+      ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), full ?? balance.received)}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t("bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
-        excess !== null
-          ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), excess)}</div>`
+        shownExcess !== null
+          ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
           : difference > 0
             ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
             : nothing
@@ -177,6 +179,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
             first === undefined
               ? nothing
               : overpaidActions(excess, {
+                  displayAmount: full,
                   busy: notice.busy || refundPending,
                   onGiveBack: notice.onGiveBack,
                   onKeepAsTip: notice.onKeepAsTip,
@@ -221,12 +224,13 @@ export function overpaidActions(
   excess: string,
   actions: {
     busy: boolean;
+    displayAmount?: string;
     onGiveBack?: (excess: string) => void;
     onKeepAsTip?: (excess: string, tip: string) => void;
     tip?: string;
   },
 ): TemplateResult {
-  const amount = formatMoney(decimal(excess), currentLocale());
+  const amount = formatMoney(decimal(actions.displayAmount ?? excess), currentLocale());
   const { onKeepAsTip, tip } = actions;
   return html`<div class="bill-money-actions">
     ${
@@ -332,9 +336,6 @@ export const billMoneyNoticeStyles = css`
       minmax(min(100%, var(--wt-till-settlement-action-min-width)), 1fr)
     );
     grid-auto-rows: 1fr;
-  }
-
-  .bill-order-totals [data-view-payments] {
     margin-block-start: var(--wt-space-2);
   }
 

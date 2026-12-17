@@ -1834,9 +1834,7 @@ export class TillApp extends LitElement {
     return this.#tableReads.linesRead?.failed ? "failed" : "ready";
   }
   readonly #guestBill = guestBills();
-  /** The order groups of {@link orderParty}, read with {@link tabLines}; empty with no party. */
   @state() private tabGroups: OrderGroup[] = [];
-  /** The kitchen tickets of {@link orderParty} that have not printed, read with {@link tabGroups}. */
   @state() private printProblems: PrintProblem[] = [];
   /** {@link orderParty}'s Current orders, read with {@link tabGroups}; null with no party, or when
    * the read failed. */
@@ -2028,11 +2026,9 @@ export class TillApp extends LitElement {
     if (closedTag && !remembered) return false;
     this.errorKey = undefined;
   });
-  /** What a complete submission of a draft did, said once the till is back on the floor. */
+  @state() private refundedBillId?: string;
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
-  /** The device's equipment as the server last said; `null` until it has been read, while the pay
-   * screens offer the reader the boot read named. */
   @state() private deviceEquipment: DeviceEquipment | null = null;
   @state() private staffNotices: readonly StaffNotice[] = [];
   @state() private checkTimeOffered = false;
@@ -5672,6 +5668,7 @@ export class TillApp extends LitElement {
     payResults: this.#payResults,
     tableOpener: this.#tableOpener,
     billRefunding: () => this.billRefunding,
+    refundedBillId: () => this.refundedBillId,
     billPaymentHeld: (id) => this.#billPaymentHeld(id),
     setBillGone: (value) => (this.billGone = value),
     setBillBalance: (value) => (this.billBalance = value),
@@ -6124,7 +6121,8 @@ export class TillApp extends LitElement {
       : undefined;
   }
 
-  #sayDone(words: string): void {
+  #sayDone(words: string, refundedBillId?: string): void {
+    this.refundedBillId = refundedBillId;
     this.submittedNotice = words;
     this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
   }
@@ -6349,6 +6347,7 @@ export class TillApp extends LitElement {
       set billBalance(value: BillBalance) {
         app.billBalance = value;
       },
+      sayRefunded: app.#sayDone.bind(app),
       set refundedOn(value: BillRefundOutcome | undefined) {
         app.refundedOn = value;
       },
@@ -9398,6 +9397,7 @@ export class TillApp extends LitElement {
           captureWarning: this.captureWarning,
           closeCaptureWarning: () => (this.captureWarning = null),
           submittedNotice: this.submittedNotice,
+          keepNotice: this.refundedBillId !== undefined,
           served,
           closeSubmittedNotice: () => (this.submittedNotice = null),
           makeNow: this.#makeNow,

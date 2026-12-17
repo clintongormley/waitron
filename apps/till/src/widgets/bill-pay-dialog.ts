@@ -29,7 +29,7 @@ import {
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "../state/table-pay-quote.js";
-import type { PaymentSlipAction } from "./pay-equipment.js";
+import type { PaymentSlipAction, PayNotice } from "./pay-equipment.js";
 import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
   lateCardRefusal,
@@ -110,7 +110,6 @@ import {
   type SentCard,
   type SimulationOutcome,
 } from "./card-waiting.js";
-import type { PayNotice } from "./pay-equipment.js";
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { PEOPLE, SplitOpening, focusPayWay, splitEquallyScreen } from "./split-equally-pay.js";
@@ -2034,6 +2033,7 @@ export class TillBillPayDialog extends LitElement {
     return paymentsList({
       balance: this.balance,
       showHeading: !this.paymentsOnly,
+      refunded: this.paymentsOnly ? this.refunded : null,
       busy: this.busy,
       emit: (type, detail) => this.#emit(type, detail),
     });

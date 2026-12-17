@@ -122,7 +122,7 @@ export class TableOrderBillDocuments {
         this.options.fromMenu,
         this.options.discountSetMenu,
       ),
-      reopen,
+      live ? reopen : nothing,
       closable
         ? billActionRow(
             "table.action_close_bill",
@@ -133,7 +133,7 @@ export class TableOrderBillDocuments {
             { action: "close-bill", direct: true, disabled: host.busy },
           )
         : nothing,
-      this.closeWithoutPaying(shown),
+      live ? this.closeWithoutPaying(shown) : nothing,
     ];
     return billActions(
       shown,
@@ -141,6 +141,7 @@ export class TableOrderBillDocuments {
       rows,
       () => this.options.placeOrderPanels(),
       this.options.pay.payAmount(this.options.draftStore),
+      this.options.pay.balanceShown(),
     );
   }
 

@@ -1,3 +1,4 @@
+import { paymentTakenStyles } from "./payment-taken.js";
 import { css } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
@@ -101,8 +102,7 @@ export const billPayDialogStyles = css`
     contain: inline-size;
   }
 
-  .scope,
-  .taken {
+  .scope {
     font-weight: var(--wt-font-weight-bold);
     overflow-wrap: anywhere;
   }
@@ -262,6 +262,7 @@ export const billPayDialogStyleSheets = [
   payNoticeStyles,
   paymentSlipStyles,
   cardWaitingStyles,
+  paymentTakenStyles,
   billPayDialogStyles,
   dockedPayPanelStyles,
   sharePaidStyles,

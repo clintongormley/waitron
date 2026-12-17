@@ -1,3 +1,4 @@
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -425,6 +426,15 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, billId))
       .orderBy(workingOrderLines.lineNo);
+
+  it("printed cancellation refuses reopen", async () => {
+    const { bill, saleId } = await waiting({ amount: "5.00" });
+    expect(await reopenInPlace(venue, bill.tabId)).toMatchObject({
+      status: 409,
+      json: { code: "bill.closed_at_zero" },
+    });
+    await expectWaiting(bill, saleId);
+  });
 
   it("no round sent to it", async () => {
     const { bill, before } = await unprinted({ amount: "5.00" });

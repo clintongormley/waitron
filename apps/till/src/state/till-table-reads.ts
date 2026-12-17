@@ -47,6 +47,7 @@ interface ReadHost {
   payResults: Pick<BillPaymentResults, "pendingReread" | "nextTick" | "showBillPayingBalance">;
   tableOpener: Pick<TillTableOpening, "writeTableAddress">;
   billRefunding(): BillRefunding | null;
+  refundedBillId(): string | undefined;
   billPaymentHeld(id: string): boolean;
   setBillGone(value: BillNotice | null): void;
   setBillBalance(value: BillBalance | null): void;
@@ -639,7 +640,11 @@ export class TillTableReads {
         (bill) => bill.workingOrderId === gone && bill.billNumber !== null,
       );
       const shown = paidAfterSplit ? undefined : bills.find((bill) => bill.workingOrderId === next);
-      this.host.setBillGone(noticeAfterGone(reopened, gone, bills, was, shown));
+      this.host.setBillGone(
+        gone === this.host.refundedBillId()
+          ? null
+          : noticeAfterGone(reopened, gone, bills, was, shown),
+      );
       if (sync !== undefined && sync.billId === gone) {
         this.host.tableDraftFlow.drop();
         this.leftBillDrafts.set(

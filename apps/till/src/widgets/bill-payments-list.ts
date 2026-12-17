@@ -16,6 +16,7 @@ export interface PaymentsListHost {
   readonly balance: BillBalance | null;
   readonly busy: boolean;
   readonly showHeading: boolean;
+  readonly refunded: TillBillPayDialog["refunded"];
   emit(type: string, detail: unknown): void;
 }
 
@@ -139,6 +140,7 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     data-pay-payments
     aria-labelledby=${host.showHeading ? "payments-heading" : nothing}
   >
+    ${balance.cancelled ? refundNotice(host.refunded) : nothing}
     ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}
     ${choosingRefund && balance.cancelled !== true ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
     <ol>

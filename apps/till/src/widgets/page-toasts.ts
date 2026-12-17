@@ -10,6 +10,7 @@ import "@waitron/ui/src/components/wt-toast.js";
 export interface PageToastsView {
   captureWarning: CaptureWarning | null;
   closeCaptureWarning: () => void;
+  keepNotice: boolean;
   submittedNotice: string | null;
   served: object | null;
   closeSubmittedNotice: () => void;
@@ -60,6 +61,7 @@ export function pageToasts(view: PageToastsView): TemplateResult {
     <wt-toast
       class="submitted-toast"
       data-submitted-toast
+      .duration=${view.keepNotice ? 0 : 8000}
       tone="info"
       .open=${view.submittedNotice !== null && view.served === null}
       .message=${view.submittedNotice ?? ""}

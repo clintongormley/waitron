@@ -719,7 +719,6 @@ describe("a bill cancelled while it holds money", () => {
     });
   }
 
-  /** Gives the open refund window's payment back for "Charged twice", on its card terminal. */
   async function giveBack(el: TillApp): Promise<void> {
     const combo = inRefund(
       el,
@@ -736,9 +735,10 @@ describe("a bill cancelled while it holds money", () => {
       }),
     );
     await flush(el);
+    const card = refundDialog(el)!.payment.method === "card";
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
-    inRefund(el, "[data-refund-terminal-done]")!.click();
+    if (card) inRefund(el, "[data-refund-terminal-done]")!.click();
     await flush(el);
   }
 
@@ -761,7 +761,10 @@ describe("a bill cancelled while it holds money", () => {
     ]);
   });
 
-  describe("with two payments", () => {
+  const cash = paymentOf({ applied: "8.00", tendered: "8.00", refundNeeds: tipped.refundNeeds });
+  const cashRefund = { ...appliedBack, appliedAmount: "8.00" };
+
+  describe("refunds after cancellation", () => {
     const second = { ...tipped, id: "pay-2", submissionId: "sub-2", applied: "10.00", tip: "0.00" };
     const secondBack = { ...appliedBack, id: "r-2", paymentId: "pay-2", appliedAmount: "10.00" };
     const firstBack = { ...appliedBack, tipAmount: "2.00" };
@@ -829,6 +832,66 @@ describe("a bill cancelled while it holds money", () => {
         expect(refundDialog(el)?.payment?.id).toBe("pay-2");
       },
     );
+
+    it.each([0, 1, 2])("cash first with %i payments left", async (count) => {
+      const cards = [second, { ...second, id: "pay-3", submissionId: "sub-3" }].slice(0, count);
+      const paid = (8 + count * 10).toFixed(2);
+      const left = (count * 10).toFixed(2);
+      const balance = unprinted(
+        waiting(cash, { received: paid, overpaid: paid, tips: "0.00", payments: [cash, ...cards] }),
+      );
+      const after: BillBalance = {
+        ...balance,
+        received: left,
+        overpaid: left,
+        payments: [{ ...cash, refunds: [cashRefund] }, ...cards],
+      };
+      if (!count) {
+        after.status = "abandoned";
+        delete after.cancelled;
+      }
+      const api = cancelApi({ ...heldView, receipt: null, paid }, balanceOf(), balance);
+      const { el } = await openClose(api);
+      await press(el);
+      if (count) {
+        inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+        await flush(el, 5);
+      }
+      vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
+        refund: cashRefund,
+        balance: after,
+      });
+      if (!count)
+        vi.mocked(api.getPartyBills).mockResolvedValue([
+          billOf({ status: "abandoned" }),
+          billOf({ workingOrderId: "wo-5", billNumber: 2, total: "0.00", outstanding: "0.00" }),
+        ]);
+      await giveBack(el);
+      await flush(el, 5);
+      expect(refundsSent(api)).toHaveLength(1);
+      const message = "Refunded: €8.00. Hand it over in cash.";
+      if (count) expect(toast(el)!.duration).not.toBe(0);
+      if (count === 0) {
+        await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+        expect(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]")).toBeNull();
+        expect(toast(el)).toMatchObject({ open: true, message, duration: 0 });
+        emit(toast(el)!, "wt-close");
+        await flush(el);
+        expect(toast(el)!.open).toBe(false);
+      } else if (count === 1) {
+        expect(refundDialog(el)?.payment.id).toBe("pay-2");
+        const result = inRefund(el, "[data-pay-refunded]")!;
+        expect(text(result)).toBe(message);
+        const style = getComputedStyle(result);
+        expect(style.fontWeight).toBe(style.getPropertyValue("--wt-font-weight-bold").trim());
+        emit(refundDialog(el)!, "bill-refund-close");
+        await flush(el, 5);
+        expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
+      } else {
+        expect(refundDialog(el)).toBeNull();
+        expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(message);
+      }
+    });
 
     async function cancelBoth(last: BillBalance = noneLeft) {
       const api = cancelApi({ ...heldView, paid: "30.00" }, balanceOf({ status: "placed" }), both);
@@ -1072,15 +1135,74 @@ describe("a bill cancelled while it holds money", () => {
     },
   );
 
+  it("Back then Refund keeps the tip separate from the bill amount", async () => {
+    const card = { ...tipped, applied: "6.00", tip: "1.00" };
+    const balance = waiting(card, { received: "6.00", overpaid: "6.00", tips: "1.00" });
+    const api = cancelApi({ ...heldView, paid: "6.00" }, balanceOf({ status: "placed" }), balance);
+    const { el } = await openClose(api);
+    await press(el);
+    emit(refundDialog(el)!, "bill-refund-close");
+    await flush(el, 5);
+    const button = tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!;
+    const requested = vi.fn();
+    tableOrder(el).addEventListener("table-give-back", requested);
+    expect(text(button)).toBe("Refund €7.00");
+    button.click();
+    await flush(el, 5);
+    await giveBack(el);
+    expect(requested.mock.calls[0]![0].detail).toEqual({ excess: "6.00" });
+    expect(refundsSent(api)).toMatchObject([{ appliedAmount: "6.00", tipAmount: "1.00" }]);
+  });
+
+  it("an ordinary bill's payments list does not repeat the cash instruction", async () => {
+    const paid = balanceOf({
+      total: "0.00",
+      received: "8.00",
+      outstanding: "-8.00",
+      overpaid: "8.00",
+      payments: [cash],
+    });
+    const api = cancelApi(heldView, paid, paid);
+    vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
+      refund: cashRefund,
+      balance: balanceOf({
+        status: "settled",
+        total: "0.00",
+        outstanding: "0.00",
+        payments: [{ ...cash, refunds: [cashRefund] }],
+      }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    emit(tableOrder(el), "table-give-back", { excess: null });
+    await flush(el, 5);
+    inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+    await flush(el, 5);
+    await giveBack(el);
+    await flush(el, 5);
+    expect(refundsSent(api)).toHaveLength(1);
+    expect(toast(el)!.duration).not.toBe(0);
+    expect(inDialog(el, "[data-pay-payments]")).not.toBeNull();
+    expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
+  });
+
   it("offers a payment whose tip alone is left from Pay's payments, and gives the tip back", async () => {
     const left = waiting(
       { ...tipped, refunds: [appliedBack] },
       { received: "0.00", overpaid: "0.00" },
     );
     const api = cancelApi(heldView, left, left);
+    const { status, cancelled, total, outstanding } = left;
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      billOf({ status, cancelled, total, outstanding, hasPayments: true }),
+    ]);
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await openTable(el);
-    emit(tableOrder(el), "table-give-back", { excess: null });
+    const order = tableOrder(el).shadowRoot!;
+    expect(text(order.querySelector("[data-bill-totals] [data-last] dt"))).toBe("Overpaid");
+    expect(text(order.querySelector("[data-bill-totals] [data-last] dd"))).toBe("€2.00");
+    expect(order.querySelector("[data-pay-sheet]")).toBeNull();
+    order.querySelector<HTMLElement>("[data-view-payments]")!.click();
     await flush(el, 5);
     inDialog(el, '[data-payment-refund="pay-1"]')!.click();
     await flush(el, 5);
@@ -1314,6 +1436,14 @@ describe("a bill cancelled while it holds money", () => {
       await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
       await expect.poll(() => tableOrder(el).draftStore).not.toBeNull();
       expect(draftTakes(el)).toEqual({ editsLocked: false, dishes: 1 });
+      expect(toast(el)).toMatchObject({
+        open: true,
+        duration: 0,
+        message: t("bill_refund.done_terminal").replace(
+          "{amount}",
+          formatMoney("22.00", currentLocale()),
+        ),
+      });
     });
 
     it("takes a dish on the table's other bill before its own balance is read", async () => {
