@@ -147,6 +147,10 @@ async function mount(a: PrepStationsApi, theme?: "light" | "dark"): Promise<Prep
   await el.updateComplete;
   return el;
 }
+const stationBanner = (el: PrepStationsScreen) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    'prep-station-table [slot="row-refusal"] wt-banner',
+  );
 async function settle(el: PrepStationsScreen) {
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
@@ -537,11 +541,7 @@ it.each([
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("prep-station-editor")).toBeNull(),
       );
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-          'prep-station-table [slot="row-refusal"] wt-banner',
-        )?.message,
-      ).toBe("This station could not be found.");
+      expect(stationBanner(el)?.message).toBe("This station is no longer available.");
       expect(el.shadowRoot!.textContent).not.toContain("station.not_found");
       expect(a.updateStation).toHaveBeenCalledTimes(1);
       expect(view.stations[0]!.showsRestOfOrder).toBe(false);
@@ -1565,10 +1565,8 @@ it("reports rejected station actions without exposing a code", async () => {
   await settle(el);
   q(el, '[data-test="delete-confirm"]')!.click();
   await settle(el);
-  const box = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-    'prep-station-table [slot="row-refusal"] wt-banner',
-  )!;
-  expect(box.message).toBe("This station could not be found.");
+  const box = stationBanner(el)!;
+  expect(box.message).toBe("This station is no longer available.");
   box.dispatchEvent(new CustomEvent("wt-close"));
   await settle(el);
   expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
@@ -3434,11 +3432,7 @@ it("a missing station closes its printer editor without changing the saved membe
   await pickPrinters(el, ["next"]);
   editorSave(el).click();
   await vi.waitFor(() => expect(stationEditor(el)).toBeNull());
-  expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      'prep-station-table [slot="row-refusal"] wt-banner',
-    )?.message,
-  ).toBe("This station could not be found.");
+  expect(stationBanner(el)?.message).toBe("This station is no longer available.");
   expect(el.shadowRoot!.textContent).not.toContain("station.not_found");
   expect(a.updateStation).toHaveBeenCalledExactlyOnceWith("bar", { printerIds: ["next"] });
   await vi.waitFor(() => expect(a.load).toHaveBeenCalledTimes(2));

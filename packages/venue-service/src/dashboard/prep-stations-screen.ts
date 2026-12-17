@@ -845,7 +845,7 @@ export class PrepStationsScreen extends LitElement {
       if (edit.station.id && codeOf(error) === "station.not_found") {
         this.#stationGone(edit.station.id);
         this.stationEditBusy = false;
-        this.stationFailure = t("prep.station_not_found");
+        this.stationFailure = t("prep.station_link_unavailable");
         void this.#load({ coverage: true });
         return;
       }
@@ -1085,7 +1085,7 @@ export class PrepStationsScreen extends LitElement {
         return;
       if (codeOf(error) === "station.not_found") {
         this.#stationGone(id);
-        this.stationFailure = t("prep.station_not_found");
+        this.stationFailure = t("prep.station_link_unavailable");
         void this.#load({ coverage: true });
       } else {
         this.stationAction = {

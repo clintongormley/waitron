@@ -284,9 +284,7 @@ it("keeps a refusal usable and puts only a shown field refusal beside it", async
   const { el } = await mount(dialogs[0]!, request);
   await change(el, "name", "Brunch");
   save(el).click();
-  await expect
-    .poll(() => field(el, "name").error)
-    .toBe("This value was not accepted. Change it and save again.");
+  await expect.poll(() => field(el, "name").error).toBe("This value was not accepted.");
   expect(save(el).disabled).toBe(false);
   expect(await bottom(el)).toBe("");
   save(el).click();
@@ -332,8 +330,8 @@ it.each(["department", "zone"] as const)(
 );
 
 it.each([
-  ["management.request_invalid", "This value was not accepted. Change it and save again."],
-  ["department.not_found", "This value was not accepted. Change it and save again."],
+  ["management.request_invalid", "This value was not accepted."],
+  ["department.not_found", "This value was not accepted."],
   [
     "zone.counter_has_tables",
     "Terrace has tables, and Counter service needs a zone without tables.",
@@ -621,9 +619,7 @@ it.each([
   const destination = field(el, "departmentId") as unknown as HTMLElementTagNameMap["wt-combobox"];
   await chooseOption(destination, "d2");
   save(el).click();
-  await expect
-    .poll(() => destination.error)
-    .toBe("This value was not accepted. Change it and save again.");
+  await expect.poll(() => destination.error).toBe("This value was not accepted.");
   expect(await bottom(el)).toBe("");
   expect(save(el).disabled).toBe(false);
   expect(el.shadowRoot!.querySelector("wt-modal")).not.toBeNull();

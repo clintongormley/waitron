@@ -157,7 +157,8 @@ export class FloorPlansScreen extends LitElement {
       tbody .list-refusal {
         position: absolute;
         inset-block-start: var(--wt-space-1);
-        inline-size: 100cqi;
+        inset-inline-start: var(--wt-space-5);
+        inline-size: calc(100cqi - 2 * var(--wt-space-5));
       }
       table {
         width: 100%;
@@ -334,7 +335,7 @@ export class FloorPlansScreen extends LitElement {
   @state() private defaultError = "";
   @state() private deleting?: Deletion;
   @state() private actionError?: { departmentId: string; message: string };
-  // The heading comes first for Close focus. Its siblings carry the list actions.
+  // The heading wrapper comes first for Close focus. Its siblings carry the list actions.
   readonly #refusals = new ListRefusalActions(this, "section:has(.list-refusal) > *", () => {
     this.actionError = undefined;
   });

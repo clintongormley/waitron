@@ -203,6 +203,13 @@ export class DepartmentSettings extends LitElement {
         gap: var(--wt-space-5);
         max-width: var(--wt-form-max-width);
       }
+      /* The tab panel supplies the first 12px of the gap above the footer. */
+      .form:has(> wt-form-actions) {
+        row-gap: var(--wt-space-1);
+      }
+      .form > wt-form-actions {
+        --wt-form-message-margin: 0 0 var(--wt-space-3);
+      }
       .form.wide {
         max-width: none;
       }

@@ -536,7 +536,7 @@ it.each([
             name as "orderStart"
           ]
         : field(el, name).getAttribute("error");
-  expect(error).toContain("This value was not accepted. Change it and save again.");
+  expect(error).toContain("This value was not accepted.");
   expect(save(el).disabled).toBe(false);
 });
 it("clears destination refusal on checkbox change and keeps profile choices", async () => {
@@ -1077,7 +1077,7 @@ it.each([
     await change(el, "name", "Revised");
     save(el).click();
     const service = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-    const message = "This value was not accepted. Change it and save again.";
+    const message = "This value was not accepted.";
     await expect.poll(() => service.errors[refused]).toBe(message);
     await service.updateComplete;
     await chooseOption(
@@ -1190,9 +1190,7 @@ it("a native trading-name refusal survives a name edit and clears on its own inp
   await userEvent.fill(page.elementLocator(native), "Casa revised");
   await el.updateComplete;
   save(el).click();
-  await expect
-    .poll(() => trading.error)
-    .toBe("This value was not accepted. Change it and save again.");
+  await expect.poll(() => trading.error).toBe("This value was not accepted.");
   await trading.updateComplete;
   expect(native.getAttribute("aria-invalid")).toBe("true");
   await expect.poll(() => trading.shadowRoot!.activeElement).toBe(native);
@@ -1200,7 +1198,7 @@ it("a native trading-name refusal survives a name edit and clears on its own inp
   expect(native.value).toBe("Casa revised");
   expect(save(el).disabled).toBe(false);
   await change(el, "name", "Restaurant revised");
-  expect(trading.error).toBe("This value was not accepted. Change it and save again.");
+  expect(trading.error).toBe("This value was not accepted.");
   expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   await userEvent.fill(page.elementLocator(native), "Casa corrected");
   await el.updateComplete;
@@ -1628,10 +1626,14 @@ it("a refusal naming the switch, sent while Details shows, brings back Tables an
   const control = needsClearing(el);
   expect(shownPanel(el).contains(control)).toBe(true);
   expect(control.getAttribute("aria-invalid")).toBe("true");
-  expect(control.description).toContain("This value was not accepted. Change it and save again.");
+  const message = await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
+  expect(
+    message!.getBoundingClientRect().top - shownPanel(el).getBoundingClientRect().bottom,
+  ).toBeCloseTo(16, 0);
+  expect(control.description).toContain("This value was not accepted.");
   expect(
     shownPanel(el).querySelector("[data-field-error=needsClearing]")!.textContent!.trim(),
-  ).toBe("This value was not accepted. Change it and save again.");
+  ).toBe("This value was not accepted.");
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(control);
   expect(control.shadowRoot!.activeElement).toBe(
     control.shadowRoot!.querySelector("input[role=switch]"),
@@ -1753,7 +1755,7 @@ it("reads the late-send switch in Spanish", async () => {
     es["venue.late_send_needs_manager_hint"],
   );
 });
-const REFUSED = "This value was not accepted. Change it and save again.";
+const REFUSED = "This value was not accepted.";
 it("hides each switch's visible hint from screen readers, which hear it as the switch's description", async () => {
   const { el } = await mount();
   await selectDepartmentTab(el, "tables");
@@ -1887,7 +1889,7 @@ it.each(["dining", "diningStartsAs"] as const)(
     await expect.poll(() => diningBox(el, "dining")).not.toBeNull();
     await chooseDining(el, "dining", "till_choice");
     save(el).click();
-    const message = "This value was not accepted. Change it and save again.";
+    const message = "This value was not accepted.";
     await expect.poll(() => diningBox(el, field)?.error).toBe(message);
     expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   },
