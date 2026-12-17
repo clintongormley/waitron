@@ -157,6 +157,7 @@ export function customItemTile(host: EventTarget): TemplateResult {
 
 export const compactDishNameStyles: CSSResult = css`
   :host([wrap-dish-names]) [data-kind="product"] .name {
+    /* Leave room for the ellipsis while keeping Hamburguesa whole on a 1280 px Counter. */
     --name-ellipsis-room: var(--wt-space-1);
   }
 

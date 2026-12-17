@@ -324,7 +324,8 @@ async function mountLongNames(
   width: number,
   height: number,
   lang: string,
-  scale = 130,
+  scale: number,
+  layout: keyof typeof COUNTED_NAME_SIZE,
 ): Promise<HTMLElement> {
   setContentLanguages({ defaultLanguage: lang, languages: [lang] });
   await pageAt(width, height, scale);
@@ -348,8 +349,9 @@ async function mountLongNames(
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, noBreak];
   }
   await inPhoneFont(el);
-  if (el.wide) {
-    expectDrawnAt(el, scale, width >= 1024 ? "wide" : "compact");
+  expect(el.wide).toBe(layout !== "sheet");
+  if (layout !== "sheet") {
+    expectDrawnAt(el, scale, layout);
     return el;
   }
   await userEvent.click(
@@ -427,18 +429,18 @@ function brokenWords(names: DrawnName[]): string[] {
   });
 }
 
-it.each([
-  [1280, 800, 130],
-  [1024, 768, 130],
-  [800, 1280, 130],
-  [844, 390, 100],
-  [844, 390, 130],
-  [700, 1000, 130],
-  [390, 844, 130],
+it.each<[number, number, number, keyof typeof COUNTED_NAME_SIZE]>([
+  [1280, 800, 130, "wide"],
+  [1024, 768, 130, "wide"],
+  [800, 1280, 130, "compact"],
+  [844, 390, 100, "compact"],
+  [844, 390, 130, "compact"],
+  [700, 1000, 130, "sheet"],
+  [390, 844, 130, "sheet"],
 ])(
   "at %ix%i and %i%, long names under Spanish stay inside their boxes, a bill line breaking a word only with a hyphen and a tile never",
-  async (width, height, scale) => {
-    const el = await mountLongNames(width, height, "es", scale);
+  async (width, height, scale, layout) => {
+    const el = await mountLongNames(width, height, "es", scale, layout);
     const names = drawnNames(el);
     expect(names.length, "tiles and bill lines drawn").toBe(LONG_NAMES.length + 3);
     const over = overflows(names);
@@ -457,7 +459,7 @@ it.each([
 );
 
 it("the same names under English stay inside their boxes too, no tile breaking a word", async () => {
-  const el = await mountLongNames(1280, 800, "en");
+  const el = await mountLongNames(1280, 800, "en", 130, "wide");
   const names = drawnNames(el);
   expect(names.length, "tiles and bill lines drawn").toBe(LONG_NAMES.length + 3);
   expect(overflows(names), navigator.userAgent).toEqual([]);
