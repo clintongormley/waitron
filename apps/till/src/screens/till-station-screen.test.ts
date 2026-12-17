@@ -5214,6 +5214,30 @@ describe("operator station-today controls", () => {
     };
     return { ...backend, el, host, control, line, pickBar };
   }
+  it("keeps both station messages visible when a bump and reopening fail", async () => {
+    await page.viewport(390, 844);
+    const { el, api, control, pickBar } = await mountToday(true);
+    await pickBar();
+    vi.spyOn(api, "advanceTicketItem").mockRejectedValue({ code: "storage.disk_full" });
+    vi.spyOn(api, "setStationToday").mockRejectedValue({ code: "server.internal" });
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-ticket-item", {
+        detail: { itemId: "ti-2", stationId: "st-2", to: "ready" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    control()!.shadowRoot!.querySelector<HTMLElement>("[data-action]")!.click();
+    await flush(el);
+    const board = el.shadowRoot!.querySelector("[data-refusal=bumpErrorCode]")!;
+    const opening = control()!.shadowRoot!.querySelector("wt-banner")!;
+    expect(opening.textContent).toContain(codeMessage("server.internal"));
+    expect(board.textContent).toContain(codeMessage("storage.disk_full"));
+    expect(opening.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      board.getBoundingClientRect().top - 8,
+    );
+  });
   it("shows the selected station status above its queue", async () => {
     const { el, control, line } = await mountToday();
     expect(line()).toBe("Default station.");

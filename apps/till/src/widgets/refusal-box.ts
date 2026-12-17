@@ -95,7 +95,7 @@ export const localRefusalStyles = [
 export const localRefusals = (...messages: (TemplateResult | typeof nothing)[]) =>
   messages.every((message) => message === nothing)
     ? nothing
-    : html`<div data-local-refusals data-refusal-stack>${messages}</div>`;
+    : html`<div part="local-refusals" data-local-refusals data-refusal-stack>${messages}</div>`;
 
 export const refusalBoxStyles = [
   refusalStackStyles,

@@ -124,7 +124,7 @@ function operatorActions({ shell, emit }: ShellMenus): TemplateResult {
     shell.clockAvailable
       ? html`${
           shell.clockError && !shell.clockMessageClosed
-            ? html`<div class="clock-message">
+            ? html`<div class="clock-message" data-keep-open>
                 ${refusalBox(
                   {
                     said: shell.clockError,

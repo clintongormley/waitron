@@ -154,10 +154,14 @@ describe("the Point of Sale shell", () => {
       more.querySelector(".logout")!.getBoundingClientRect().top,
     );
     expect(more.querySelector("[data-clock-state]")).toBeNull();
-    message.dispatchEvent(new CustomEvent("wt-close"));
+    const close = message
+      .shadowRoot!.querySelector("wt-icon-button")!
+      .shadowRoot!.querySelector("button")!;
+    await userEvent.click(close);
     await el.updateComplete;
     expect(message.isConnected).toBe(false);
     expect(retry.isConnected).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(retry);
   });
   it("omits the language chooser when loadLocales is not supplied (no throw-on-open surface)", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
