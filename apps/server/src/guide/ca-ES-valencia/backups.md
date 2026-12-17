@@ -1,0 +1,59 @@
+# Còpies de seguretat
+
+A **Còpies de seguretat**, al tauler, tria on vols guardar les còpies i prepara el que necessitaràs si falla el servidor. Guarda’n una fora del servidor. Així, si perds el servidor, encara tindràs una còpia.
+
+## Paquet de recuperació {#recovery-pack}
+
+Tria **Imprimix el paquet de recuperació**, escriu la clau mestra, torna a triar **Imprimix el paquet de recuperació** i inicia la sessió quan se’t demane. Tria **Descarrega el PDF** o **Obri per a imprimir**. Guarda el paquet sota clau, fora del servidor.
+
+Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tindre accés, tria **Crea una clau mestra nova**. Descarrega o imprimix el paquet nou i tria **Continua**. Conserva tots els paquets anteriors mentre tingues alguna còpia que puga necessitar una d’estes claus.
+
+Revisa esta targeta després d’obrir l’inici d’emergència a Cloud o de crear una clau mestra nova. Seguix les instruccions de la targeta per imprimir un paquet nou i conservar els paquets anteriors que t’indique. Si has perdut el paquet o algú l’ha pogut veure sense permís, consulta [Pèrdues habituals](data-protection.md#breach-losses). Per a l’inici d’emergència, consulta [Comprova l’inici d’emergència a Cloud](servers.md#cloud-emergency).
+
+## Comprova una còpia de seguretat {#check-a-backup}
+
+Abans que falle el servidor, comprova que tens la clau que necessites. A la targeta **Paquet de recuperació**, tria **Comprova una còpia de seguretat**, escriu la clau mestra i tria **Comprova la còpia**. El servidor comprova la còpia programada més recent de la carpeta o de l’emmagatzematge fora del servidor que has configurat. La targeta mostra la data de l’última comprovació satisfactòria i la clau que vas utilitzar.
+
+Si la còpia necessita una clau anterior, utilitza el paquet amb la clau que indica el missatge. Si no s’han pogut desxifrar els secrets de la còpia, tria **Crea una clau mestra nova** i repetix la comprovació després de la pròxima còpia, o tria **Informa d’un problema**.
+
+## Exporta la configuració {#configuration-export}
+
+Per aprofitar la configuració en un local nou, escriu i confirma una contrasenya d’exportació de 12 caràcters com a mínim. Tria **Descarrega la configuració**. Guarda el fitxer i la contrasenya en un lloc segur. Per recuperar este local a partir d’una còpia, seguix els passos de [Recupera el local des d’una còpia de seguretat](backup-recovery.md#source).
+
+Si utilitzes el mode de preparació amb una connexió activa a Cloud, només pots exportar la configuració si cada carta publicada coincidix amb l’esborrany. Obri **Revisa i publica** per a vore els canvis. Pots publicar-los o modificar l’esborrany perquè coincidisca amb la carta publicada.
+
+## Còpies de seguretat programades {#archives}
+
+Si tries **Una carpeta d’este servidor**, escriu el camí complet. La carpeta de l’exemple, `/var/lib/waitron/backups`, és al mateix servidor. Si falla el disc, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per tindre una còpia en un altre lloc.
+
+Per a **Emmagatzematge compatible amb S3**, ompli «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del proveïdor. Si cal, ompli **Adreça (deixa-la en blanc per a Amazon S3)** o **Carpeta (opcional)**. Pots triar només l’emmagatzematge o combinar-lo amb la carpeta del servidor.
+
+Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màxima poden tindre. Si preferixes que el servidor trie l’hora, mantén l’opció **Deixa que ho decidisca el servidor (després del tancament i dels informes del dia)**. Després tria **Activa les còpies**.
+
+Si no s’ha pogut carregar la configuració guardada i veus **Activa les còpies**, torna a triar esta opció per tornar-ho a provar.
+
+Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Tria **Cada dia** perquè Cloud puga rebre les còpies segons l’horari del local. Waitron Cloud decidix quan caduquen les còpies antigues que conserva.
+
+Una vegada activades les còpies, tria **Canvia la destinació o la programació** per ajustar-les i després **Guarda els canvis**. Comprova el dia i l’hora de l’última còpia de cada destinació i resol els errors que hi apareguen.
+
+Si Cloud deixa d’estar disponible, obri **Canvia la destinació o la programació** i tria **Trau Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i guarda els canvis.
+
+## Conserva les claus {#keys}
+
+La clau mestra de la primera pàgina del paquet de recuperació obri els fitxers de còpia de seguretat i les còpies contínues i n’autoritza la restauració. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.
+
+Per canviar la clau de les còpies, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** i escriu la clau mestra. Les còpies noves utilitzaran la clau de les còpies següent, que un servidor que hages eliminat no pot llegir.
+
+Conserva les claus i els paquets anteriors de les còpies que encara tens. Consulta [Demostra que tens accés a la còpia triada](backup-recovery.md#proof) per saber què necessites per restaurar-la.
+
+## Còpia contínua a la teua ubicació de la còpia de seguretat {#bucket-copy}
+
+La demostració no oferix esta còpia.
+
+A **Còpia contínua a la teua ubicació de la còpia de seguretat**, escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Guarda i activa**. Consulta **Última còpia confirmada** i **Canvis que encara no estan en la ubicació de la còpia de seguretat** per saber fins a quin punt està al dia la còpia.
+
+Tria **Canvia la ubicació de la còpia de seguretat** per actualitzar la connexió. Per restaurar la còpia en un altre servidor, consulta [Tria la còpia](backup-recovery.md#source).
+
+Si la còpia s’atura, llig el motiu al costat de **Còpia contínua**. Si veus **Torna a iniciar la còpia**, tria esta opció per tornar-ho a provar amb la configuració guardada. Si la carpeta conté una còpia que Waitron no pot utilitzar, tria una carpeta sense utilitzar a **Canvia la ubicació de la còpia de seguretat**.
+
+Si la ubicació de la còpia de seguretat indica que un altre servidor podria estar escrivint la còpia, utilitza **Canvia la ubicació de la còpia de seguretat** només si saps del cert que este servidor dona servici al local. Si indica que un altre servidor podria haver assumit la còpia, reiniciar este servidor no farà que es reprenga. Tria una carpeta nova només si saps del cert que este servidor dona servici al local. Apaga este servidor si un altre ja l’ha substituït.
