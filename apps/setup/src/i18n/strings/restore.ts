@@ -1,25 +1,8 @@
 // The restore, restore-bucket, cloud-restore, live-source, configuration-preview and fiscal-test screens.
 
 export const restoreEn = {
-  "restore.allocation_heading": "Recovery allocation",
-  "restore.allocation_intro":
-    "Use the current outside recovery record. An old pack cannot replace it.",
-  "restore.allocation_record": "Recovery record",
-  "restore.allocation_placeholder": "Paste the recovery record from your custodian or phone.",
   "restore.allocation_invalid": "The box could not make the new invoice numbers.",
-  "restore.allocation_record_invalid":
-    "The recovery record for the selected backup was not accepted.",
   "restore.allocation_key_missing": "Enter the selected backup’s master key.",
-  "restore.allocation_isolated": "The old machine is offline and no other recovery is running.",
-  "restore.allocation_isolation_missing": "Confirm that this is the only recovery.",
-  "restore.allocation_retained": "I have kept this request with the outside recovery records.",
-  "restore.allocation_retention_missing":
-    "Keep the request with the outside recovery records before continuing.",
-  "restore.allocation_clear": "Clear recovery details",
-  "restore.allocation_review": "Keep this recovery request",
-  "restore.allocation_request_warning":
-    "This request does not confirm activation. Keep the resulting outside incident record too.",
-  "restore.allocation_download": "Save request",
 
   "restore.preview_action": "Review backup",
   "restore.preview_business": "Business",
@@ -101,16 +84,8 @@ export const restoreEn = {
   "restore_bucket.folder_required":
     "The box could not identify the backup without its exact folder.",
   "restore_bucket.check.bucket": "The backup location details are incomplete or invalid.",
-  "restore_bucket.acknowledge": "I confirm no other running box has newer restaurant data.",
-  "restore_bucket.acknowledge_missing": "Confirm that no other running box has newer data.",
-  "restore_bucket.venue_owner": "The copy in the backup location belongs to",
-  "restore_bucket.venue_details": "(tax id {taxId}), venue {venue}.",
-  "restore_bucket.venue_confirm": "This is my business. Restore it onto this box.",
-  "restore_bucket.venue_missing": "Confirm that this is your business.",
   "restore_bucket.check.old_box": "Your answer about the old box was not accepted.",
-  "restore_bucket.check.venue": "The confirmation that this is your business was not accepted.",
   "restore_bucket.back": "Back",
-  "restore_bucket.submit": "Restore from my backup location",
 
   "cloud_restore.heading": "Restore from Waitron Cloud",
   "cloud_restore.intro": "Use a verified snapshot of your venue.",
@@ -189,27 +164,8 @@ export const restoreEn = {
 } as const;
 
 export const restoreEs: Record<keyof typeof restoreEn, string> = {
-  "restore.allocation_heading": "Asignación de recuperación",
-  "restore.allocation_intro":
-    "Usa el registro externo actual de recuperación. Un paquete antiguo no lo sustituye.",
-  "restore.allocation_record": "Registro de recuperación",
-  "restore.allocation_placeholder": "Pega el registro de recuperación de tu custodio o teléfono.",
   "restore.allocation_invalid": "El servidor no ha podido crear los números de factura nuevos.",
-  "restore.allocation_record_invalid":
-    "No se ha aceptado el registro de recuperación de la copia de seguridad seleccionada.",
   "restore.allocation_key_missing": "Introduce la clave maestra de la copia elegida.",
-  "restore.allocation_isolated":
-    "El servidor anterior está desconectado y no hay otra recuperación en curso.",
-  "restore.allocation_isolation_missing": "Confirma que esta es la única recuperación.",
-  "restore.allocation_retained":
-    "He guardado esta solicitud con los registros externos de recuperación.",
-  "restore.allocation_retention_missing":
-    "Guarda la solicitud con los registros externos de recuperación antes de continuar.",
-  "restore.allocation_clear": "Borrar datos de recuperación",
-  "restore.allocation_review": "Guarda esta solicitud de recuperación",
-  "restore.allocation_request_warning":
-    "Esta solicitud no confirma la activación. Guarda también el registro externo del resultado.",
-  "restore.allocation_download": "Guardar solicitud",
 
   "restore.preview_action": "Revisar copia",
   "restore.preview_business": "Empresa",
@@ -297,18 +253,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "El servidor no pudo identificar la copia de seguridad sin su carpeta exacta.",
   "restore_bucket.check.bucket":
     "Los datos de la ubicación de la copia de seguridad están incompletos o no son válidos.",
-  "restore_bucket.acknowledge":
-    "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
-  "restore_bucket.acknowledge_missing":
-    "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
-  "restore_bucket.venue_owner": "La copia de la ubicación de la copia de seguridad pertenece a",
-  "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
-  "restore_bucket.venue_confirm": "Este es mi negocio. Restáuralo en este servidor.",
-  "restore_bucket.venue_missing": "Confirma que este es tu negocio.",
   "restore_bucket.check.old_box": "No se ha aceptado tu respuesta sobre el servidor anterior.",
-  "restore_bucket.check.venue": "No se ha aceptado la confirmación de que este es tu negocio.",
   "restore_bucket.back": "Volver",
-  "restore_bucket.submit": "Restaurar desde mi ubicación de la copia de seguridad",
 
   "cloud_restore.heading": "Restaurar desde Waitron Cloud",
   "cloud_restore.intro": "Usa una instantánea verificada de tu local.",
@@ -390,27 +336,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
 };
 
 export const restoreCa: Record<keyof typeof restoreEn, string> = {
-  "restore.allocation_heading": "Assignació de recuperació",
-  "restore.allocation_intro":
-    "Fes servir el registre extern de recuperació vigent. Un paquet antic no el pot substituir.",
-  "restore.allocation_record": "Registre de recuperació",
-  "restore.allocation_placeholder": "Enganxa el registre de recuperació del custodi o del mòbil.",
   "restore.allocation_invalid": "El servidor no ha pogut crear els números de factura nous.",
-  "restore.allocation_record_invalid":
-    "No s’ha acceptat el registre de recuperació de la còpia de seguretat seleccionada.",
   "restore.allocation_key_missing": "Introdueix la clau mestra de la còpia seleccionada.",
-  "restore.allocation_isolated":
-    "El servidor antic està desconnectat i no hi ha cap altra recuperació en curs.",
-  "restore.allocation_isolation_missing": "Confirma que aquesta és l’única recuperació en curs.",
-  "restore.allocation_retained":
-    "He guardat aquesta sol·licitud amb els registres externs de recuperació.",
-  "restore.allocation_retention_missing":
-    "Guarda la sol·licitud amb els registres externs de recuperació abans de continuar.",
-  "restore.allocation_clear": "Esborra les dades de recuperació",
-  "restore.allocation_review": "Guarda aquesta sol·licitud de recuperació",
-  "restore.allocation_request_warning":
-    "Aquesta sol·licitud no confirma l’activació. Guarda també el registre extern de la incidència que se’n generi.",
-  "restore.allocation_download": "Desa la sol·licitud",
 
   "restore.preview_action": "Revisa la còpia",
   "restore.preview_business": "Empresa",
@@ -496,18 +423,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "El servidor no ha pogut identificar la còpia de seguretat sense la seva carpeta exacta.",
   "restore_bucket.check.bucket":
     "Les dades de la ubicació de la còpia de seguretat són incompletes o no són vàlides.",
-  "restore_bucket.acknowledge":
-    "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
-  "restore_bucket.acknowledge_missing":
-    "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
-  "restore_bucket.venue_owner": "La còpia de la ubicació de la còpia de seguretat correspon a",
-  "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
-  "restore_bucket.venue_confirm": "Aquesta és la meva empresa. Restaura-la en aquest servidor.",
-  "restore_bucket.venue_missing": "Confirma que aquesta és la teva empresa.",
   "restore_bucket.check.old_box": "No s’ha acceptat la resposta sobre el servidor antic.",
-  "restore_bucket.check.venue": "No s’ha acceptat la confirmació que és la teva empresa.",
   "restore_bucket.back": "Enrere",
-  "restore_bucket.submit": "Restaura des de la meva ubicació de la còpia de seguretat",
 
   "cloud_restore.heading": "Restaura des de Waitron Cloud",
   "cloud_restore.intro": "Fes servir una instantània verificada del teu local.",
@@ -593,15 +510,7 @@ export const restoreValencia = {
   "restore.facts.more": "Més sobre esta còpia",
   "restore.facts.key_note":
     "El local restaurat fa servir esta clau mestra. Guarda-la amb el seu paquet de recuperació.",
-  "restore.allocation_placeholder": "Apega el registre de recuperació del custodi o del mòbil.",
   "restore.allocation_key_missing": "Introduïx la clau mestra de la còpia seleccionada.",
-  "restore.allocation_isolation_missing": "Confirma que esta és l’única recuperació en curs.",
-  "restore.allocation_retained":
-    "He guardat esta sol·licitud amb els registres externs de recuperació.",
-  "restore.allocation_review": "Guarda esta sol·licitud de recuperació",
-  "restore.allocation_request_warning":
-    "Esta sol·licitud no confirma l’activació. Guarda també el registre extern de la incidència que se’n genere.",
-  "restore.allocation_download": "Guarda la sol·licitud",
   "restore.preview_no_master_key": "Esta còpia no conté cap clau mestra.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.backup_file_help":
@@ -618,13 +527,7 @@ export const restoreValencia = {
   "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "El servidor no ha pogut identificar la còpia de seguretat sense la seua carpeta exacta.",
-  "restore_bucket.acknowledge":
-    "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore_bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
-  "restore_bucket.submit": "Restaura des de la meua ubicació de la còpia de seguretat",
-  "restore_bucket.venue_confirm": "Esta és la meua empresa. Restaura-la en este servidor.",
-  "restore_bucket.venue_missing": "Confirma que esta és la teua empresa.",
-  "restore_bucket.check.venue": "No s’ha acceptat la confirmació que és la teua empresa.",
   "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
   "cloud_restore.open_cloud": "Obri Waitron Cloud",
   "cloud_restore.no_checked_copies":

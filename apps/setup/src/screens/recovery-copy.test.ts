@@ -2,8 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi, type RecoveryPreparationRequest } from "../api/client.js";
 import { localTime, setLocale, t } from "../i18n/t.js";
 import {
-  preparationRefusalOf,
-  reviewRefusalOf,
+  RESTORABLE_PREVIEW,
   DRIVE_BACKUP,
   OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
@@ -12,7 +11,7 @@ import {
   mountWidget,
 } from "../widgets/test-helpers.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
-import type { SetupRecoveryAllocation } from "./recovery-allocation.js";
+import type { SetupRestoreCheck } from "./restore-check.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -20,6 +19,7 @@ afterEach(() => {
 });
 
 const copy = {
+  fiscalSelection: RESTORABLE_PREVIEW.fiscalSelection,
   sourceId: "selected-copy",
   createdAt: "2026-10-01T08:00:00.000Z",
   environment: "preproduction",
@@ -28,6 +28,8 @@ const copy = {
   taxpayer: { legalName: "Saved venue", taxId: "89890001K" },
   venueName: "Saved venue",
 };
+const pageOf = (el: SetupRecoveryCopy) =>
+  el.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check")!.shadowRoot!;
 const stagedIds = [
   "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11",
   "6d2e7d54-5a72-4d5b-8f1c-1b9a3a9eab22",
@@ -74,12 +76,13 @@ async function mounted(
   el.file = driveChoice(DRIVE_BACKUP);
   el.masterKey = "archive-key";
   await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull(),
-  );
-  const prepare = () =>
-    el.shadowRoot!.querySelector<SetupRecoveryAllocation>("setup-recovery-allocation")!.prepare!;
+  await el.review();
+  await el.updateComplete;
+  const prepare = () => {
+    const check = el.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check");
+    expect(check).not.toBeNull();
+    return (input: RecoveryPreparationRequest) => check!.prepare!(input, () => true);
+  };
   return { el, calls, prepare };
 }
 const at = (calls: { path: string; init: RequestInit }[], path: string) =>
@@ -119,9 +122,9 @@ it("discards the staged copy when the chosen file changes, and stages the new on
   expect(
     JSON.parse(at(calls, "/setup-api/recovery/stage/discard")[0]!.init.body as string),
   ).toEqual({ stagedId: stagedIds[0] });
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await el.review();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).not.toBeNull(),
   );
   await prepare()(request("event-2"));
   expect(at(calls, "/setup-api/recovery/stage")).toHaveLength(2);
@@ -135,7 +138,7 @@ it("keeps the review and the staged copy when the same file is named again as a 
   await prepare()(request());
   el.file = driveChoice(DRIVE_BACKUP);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("setup-restore-check")).not.toBeNull();
   await prepare()({ ...request(), proposal: { action: "select", comparisonId: "c" } });
   expect(at(calls, "/setup-api/recovery/stage")).toHaveLength(1);
   expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(0);
@@ -146,7 +149,7 @@ it.each(["en-GB", "es-ES"])(
   async (locale) => {
     setLocale(locale);
     const { el } = await mounted();
-    const time = el.shadowRoot!.querySelector("[data-test=selected-copy] dl time")!;
+    const time = pageOf(el).querySelector("dl time")!;
     expect(time.getAttribute("datetime")).toBe(copy.createdAt);
     expect(time.textContent!.trim()).toBe(localTime(copy.createdAt, "absolute"));
     expect(time.textContent).not.toContain(copy.createdAt);
@@ -158,32 +161,22 @@ it("shows a backup date the formatter cannot read as the box sent it", async () 
   const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
   sources.file(el);
   await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await el.review();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).not.toBeNull(),
   );
-  const date = [...el.shadowRoot!.querySelectorAll("[data-test=selected-copy] dt")].find(
+  const date = [...pageOf(el).querySelectorAll("dt")].find(
     (term) => term.textContent!.trim() === t("restore.preview_date"),
   )!.nextElementSibling!;
   expect(date.textContent!.trim()).toBe("not a date");
   expect(date.querySelector("time")).toBeNull();
 });
 
-it("draws Review backup as an outlined button on its own, never in a button row", async () => {
-  const { el } = await mounted();
-  const review = el.shadowRoot!.querySelector("[data-test=preview]")!;
-  expect(review.getAttribute("variant")).toBe("secondary");
-  expect(review.closest("wt-form-actions")).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
-  const panel = el.shadowRoot!.querySelector("[data-test=selected-copy]")!;
-  expect(review.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-});
-
 it("changing only the drive of the chosen file discards the review", async () => {
   const { el } = await mounted();
   el.file = { ...driveChoice(DRIVE_BACKUP), drive: "sdc1" };
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
+  expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
 });
 
 it.each([
@@ -199,11 +192,11 @@ it.each([
   el.file = driveChoice(DRIVE_BACKUP);
   el.masterKey = "key";
   await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await el.review();
   // The page draws a file refusal under its file row; only words that differ show here too.
   await expect.poll(() => fields.at(-1)).toBe("file");
   await el.updateComplete;
-  expect(reviewRefusalOf(el)).toBe(words === undefined ? "" : t(words));
+  expect(el.reviewRefusal).toBe(words === undefined ? "" : t(words));
 });
 
 it("stages again after a refused staging request", async () => {
@@ -347,9 +340,9 @@ it("carries on with the new file when the box refuses to remove the old copy", a
     el.file = driveChoice(OLDER_DRIVE_BACKUP);
     await el.updateComplete;
     await vi.waitFor(() => expect(discarded(calls)).toEqual([stagedIds[0]]));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await el.review();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector("setup-restore-check")).not.toBeNull(),
     );
     await expect(prepare()(request("event-2"))).resolves.toEqual({ id: "challenge" });
     expect(sentIds(calls)).toEqual([stagedIds[0], stagedIds[1]]);
@@ -402,13 +395,14 @@ it("drops a bucket copy's clock answer that arrives after the folder changed", a
     bucket: REVIEWED_BUCKET.bucket,
     masterKey: REVIEWED_BUCKET.masterKey,
   });
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await el.review();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).not.toBeNull(),
   );
-  const pending = el.shadowRoot!.querySelector<SetupRecoveryAllocation>(
-    "setup-recovery-allocation",
-  )!.prepare!(request());
+  const pending = el.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check")!.prepare!(
+    request(),
+    () => true,
+  );
   await vi.waitFor(() => expect(sent).toContain("/setup-api/recovery/preparation"));
   el.bucket = { ...REVIEWED_BUCKET.bucket, prefix: "another-folder" };
   await el.updateComplete;
@@ -417,15 +411,12 @@ it("drops a bucket copy's clock answer that arrives after the folder changed", a
   expect(sent).not.toContain("/setup-api/recovery/stage");
 });
 
-it("Edit these details from the restore page goes back to choosing the backup and sends nothing", async () => {
+it("Back leaves the check page and sends nothing", async () => {
   const { el, calls } = await mounted();
   const sent = calls.length;
-  el.shadowRoot!.querySelector("setup-recovery-allocation")!.dispatchEvent(
-    new CustomEvent("recovery-edit-details", { bubbles: true, composed: true }),
-  );
+  pageOf(el).querySelector<HTMLElement>("[data-test=back]")!.click();
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=preview]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
   expect(calls).toHaveLength(sent);
 });
 it.each([
@@ -443,17 +434,17 @@ it.each([
     );
     await expect(prepare()(request())).rejects.toMatchObject({ code });
     await el.updateComplete;
-    expect(preparationRefusalOf(el)).toBe(words === undefined ? "" : t(words));
-    expect(reviewRefusalOf(el)).toBe("");
-    expect(fields).toEqual(["file"]);
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
+    expect(el.reviewRefusal).toBe(words === undefined ? "" : t(words));
+    expect(fields.at(-1)).toBe("file");
+    await el.review();
     await prepare()(request());
-    await el.updateComplete;
-    expect(preparationRefusalOf(el)).toBe("");
-    expect(fields).toEqual(["file", undefined]);
+    expect(el.reviewRefusal).toBe("");
+    expect(fields.at(-1)).toBeUndefined();
   },
 );
 
-it("explains an interrupted staging request and clears the message after retry", async () => {
+it("returns the staging interruption to the check page and allows retry", async () => {
   const { el, prepare } = await mounted((attempt) =>
     attempt === 0 ? new Response("Request Timeout", { status: 408 }) : undefined,
   );
@@ -461,48 +452,8 @@ it("explains an interrupted staging request and clears the message after retry",
     code: "restore.connection_interrupted",
   });
   await el.updateComplete;
-  expect(preparationRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
-  expect(reviewRefusalOf(el)).toBe("");
-  await prepare()(request());
-  await el.updateComplete;
-  expect(preparationRefusalOf(el)).toBe("");
-});
-
-it("draws a timed-out preparation request's message directly under the review panel", async () => {
-  const { el, prepare } = await mounted(() => new Response("Request Timeout", { status: 408 }));
-  await expect(prepare()(request())).rejects.toMatchObject({
-    code: "restore.connection_interrupted",
-  });
-  await el.updateComplete;
-  const root = el.shadowRoot!;
-  const panel = root.querySelector("[data-test=selected-copy]")!.getBoundingClientRect();
-  const lines = [...root.querySelectorAll(".form-message[data-error]")].filter(
-    (line) => line.textContent!.trim() !== "",
-  );
-  expect(lines.map((line) => line.textContent!.trim())).toEqual([
-    t("shell.restore.connection_interrupted"),
-  ]);
-  const line = lines[0]!.getBoundingClientRect();
-  expect(line.height).toBeGreaterThan(0);
-  expect(line.top).toBeGreaterThan(panel.bottom);
-  expect(line.top - panel.bottom).toBeLessThan(40);
-});
-
-it("draws Review backup's own refusal directly above the button, with no panel under it", async () => {
-  const api = new SetupApi("", async () =>
-    Response.json({ error: { code: "restore.connection_interrupted" } }, { status: 409 }),
-  );
-  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
-  el.file = driveChoice(DRIVE_BACKUP);
-  el.masterKey = "key";
-  await el.updateComplete;
-  const review = el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!;
-  review.click();
-  await expect.poll(() => reviewRefusalOf(el)).toBe(t("shell.restore.connection_interrupted"));
-  const line = review.previousElementSibling!.getBoundingClientRect();
-  expect(line.height).toBeGreaterThan(0);
-  expect(line.bottom).toBeLessThanOrEqual(review.getBoundingClientRect().top);
-  expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
+  expect(el.reviewRefusal).toBe("");
+  await expect(prepare()(request())).resolves.toEqual({ id: "challenge" });
 });
 
 it.each(["invalid", "unsupported"])(
@@ -518,15 +469,15 @@ it.each(["invalid", "unsupported"])(
     el.file = driveChoice(DRIVE_BACKUP);
     el.masterKey = "key";
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await el.review();
     await expect
-      .poll(() => reviewRefusalOf(el))
+      .poll(() => el.reviewRefusal)
       .toBe(
         reason === "unsupported"
           ? "This backup uses an unsupported format."
           : "The backup manifest is damaged or incomplete.",
       );
-    expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
   },
 );
 
@@ -581,9 +532,9 @@ it.each([
     const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
     choose(el);
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await expect.poll(() => reviewRefusalOf(el)).toBe(words);
-    expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
+    await el.review();
+    await expect.poll(() => el.reviewRefusal).toBe(words);
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
   },
 );
 
@@ -621,10 +572,10 @@ it.each([
     );
     sources[source](el);
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await el.review();
     await expect.poll(() => fields.at(-1)).toBe(field);
     await el.updateComplete;
-    expect(reviewRefusalOf(el)).toBe(line);
+    expect(el.reviewRefusal).toBe(line);
   },
 );
 
@@ -644,9 +595,9 @@ it("a Cloud review refused for its environment shows Cloud's sentence", async ()
   el.cloudPointId = "point";
   el.masterKey = REVIEWED_BUCKET.masterKey;
   await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await el.review();
   await expect
-    .poll(() => reviewRefusalOf(el))
+    .poll(() => el.reviewRefusal)
     .toBe("This backup is from a venue in a different mode.");
 });
 
@@ -664,14 +615,19 @@ it.each([
     const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
     sources[source](el);
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await el.review();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-copy]")).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector("setup-restore-check")).not.toBeNull(),
     );
-    const panel = el.shadowRoot!.querySelector("[data-test=selected-copy]")!;
-    expect(panel.querySelector("dl time")!.getAttribute("datetime")).toBe(
-      locationWrittenAt || copy.createdAt,
-    );
+    const panel = pageOf(el);
+    if (shown)
+      expect(panel.querySelector("dl time")!.getAttribute("datetime")).toBe(
+        locationWrittenAt || copy.createdAt,
+      );
+    else {
+      expect(panel.querySelector("dl time")).toBeNull();
+      expect(panel.textContent).toContain(t("restore.facts.may_be_missing"));
+    }
     expect(panel.textContent!.includes("Sales and changes made after this will be missing.")).toBe(
       shown,
     );

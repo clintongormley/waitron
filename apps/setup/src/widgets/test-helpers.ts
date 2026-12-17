@@ -264,33 +264,6 @@ export async function typeMasterKey(host: HTMLElement, text: string): Promise<vo
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
 }
 
-/**
- * Enters `record`, and `nodeKey` where the allocation asks for it, on a `setup-recovery-allocation`
- * and ticks both of its confirmations.
- */
-export async function enterRecoveryDetails(
-  entry: HTMLElement,
-  record: object = REVIEWED_CREDENTIALS.recoveryOperation,
-  nodeKey: string = REVIEWED_CREDENTIALS.nodeRecoverySecret,
-): Promise<void> {
-  const change = (field: string, value: string) =>
-    entry
-      .shadowRoot!.querySelector(`[data-test=${field}]`)!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
-  const tick = (field: string) => {
-    const input = entry.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${field}]`)!;
-    input.checked = true;
-    input.dispatchEvent(new Event("change"));
-  };
-  change("record", JSON.stringify(record));
-  // A file's master key normally also authorises, so no field asks for it there; a refusal for
-  // the authorisation brings the field back.
-  if (entry.shadowRoot!.querySelector("wt-master-key-input")) await typeMasterKey(entry, nodeKey);
-  tick("isolated");
-  tick("retained");
-  await (entry as Updating).updateComplete;
-}
-
 /** How many times `sentence` appears in the text drawn under `root`, shadow roots included. */
 export function timesShown(root: Node, sentence: string): number {
   const text = (node: Node): string =>
@@ -303,21 +276,6 @@ export function timesShown(root: Node, sentence: string): number {
             ...[...node.childNodes].map(text),
           ].join("\n");
   return text(root).split(sentence).length - 1;
-}
-
-/** The red line directly above Review backup, which holds only Review's own refusals; "" when none. */
-export function reviewRefusalOf(copy: HTMLElement): string {
-  const line = copy.shadowRoot!.querySelector("[data-test=preview]")!.previousElementSibling;
-  return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
-}
-
-/**
- * The red line directly under the review panel, which holds failures from preparing the restore;
- * "" when none or no panel shows.
- */
-export function preparationRefusalOf(copy: HTMLElement): string {
-  const line = copy.shadowRoot!.querySelector("[data-test=selected-copy]")?.nextElementSibling;
-  return line?.matches(".form-message[data-error]") ? line.textContent!.trim() : "";
 }
 
 /** `REVIEWED_PREVIEW` with the invoicing settings the check page needs to offer Restore backup. */
@@ -437,11 +395,15 @@ export async function confirmCheckPage(screen: HTMLElement): Promise<void> {
   const copy = screen.shadowRoot!.querySelector("setup-recovery-copy")!;
   const check = () => copy.shadowRoot!.querySelector<Updating>("setup-restore-check");
   await vi.waitFor(() => expect(check()).not.toBeNull());
-  await check()!.updateComplete;
+  await confirmRestore(check()!);
+}
+
+export async function confirmRestore(page: Updating): Promise<void> {
+  await page.updateComplete;
   for (const id of ["newer", "off", "alone"])
-    check()!.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
-  await check()!.updateComplete;
-  check()!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    page.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
+  await page.updateComplete;
+  page.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
 }
 
 /** A phone-sized window, `height` px tall, until the test ends. */

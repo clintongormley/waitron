@@ -32,7 +32,7 @@ import {
   type RecoveryBackupPreview,
   type RecoveryBucket,
 } from "../api/client.js";
-import type { RecoveryEntryField } from "./recovery-allocation.js";
+import type { RecoveryEntryField } from "./recovery-entry.js";
 import "./recovery-copy.js";
 import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { RestoreReturn } from "./restore-return.js";
@@ -84,11 +84,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     css`
       :host {
         display: block;
-      }
-      /* Draws nothing before Review and is the whole check page after it, so its gap would only
-         sit under the buttons. */
-      setup-recovery-copy {
-        margin-block: 0;
       }
     `,
   ];
@@ -453,7 +448,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     return html`
       ${this.#return.preview === undefined ? pageBefore : nothing}
       <setup-recovery-copy
-        .checkStep=${true}
         .kept=${this.#return.returned}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}

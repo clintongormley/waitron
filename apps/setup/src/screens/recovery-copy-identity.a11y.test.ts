@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { SetupApi } from "../api/client.js";
 import {
   DRIVE_BACKUP,
+  RESTORABLE_PREVIEW,
   cleanupWidgets,
   driveChoice,
   expectNoA11yViolations,
@@ -22,6 +23,7 @@ it.each(["light", "dark"] as const)(
     const previous = [window.innerWidth, window.innerHeight] as const;
     const saved = {
       sourceId: "selected-copy",
+      fiscalSelection: RESTORABLE_PREVIEW.fiscalSelection,
       createdAt: "2026-10-18T17:29:32.728Z",
       environment: "production",
       nodeId: "3262bf78-1d78-4b10-bae6-61fda564d5e8",
@@ -39,21 +41,22 @@ it.each(["light", "dark"] as const)(
         },
         theme,
       );
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-      await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("3262 BF78"));
+      void el.review();
+      const pageRoot = () => el.shadowRoot!.querySelector("setup-restore-check")?.shadowRoot;
+      await vi.waitFor(() => expect(pageRoot()?.textContent).toContain("3262 BF78"));
       for (const locale of ["en-GB", "es-ES"] as const) {
         setLocale(locale);
         await el.updateComplete;
         for (const width of [390, 1280]) {
           await page.viewport(width, 1100);
           expect(window.innerWidth).toBe(width);
-          const values = Array.from(el.shadowRoot!.querySelectorAll("dd"));
+          const values = Array.from(pageRoot()!.querySelectorAll("dd"));
           expect(values.map((value) => value.textContent)).toContain("3262 BF78");
           expect(values.map((value) => value.textContent)).toContain(
             `2026-10-18 · K7QF${t("restore.facts.key_note")}`,
           );
           expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-          expect(el.shadowRoot!.textContent).not.toContain(saved.nodeId);
+          expect(pageRoot()!.textContent).not.toContain(saved.nodeId);
           await expectNoA11yViolations(host);
           if (import.meta.env.VITE_A679_PDF_LOOK === "1")
             await page.screenshot({
