@@ -101,6 +101,10 @@ export const tillLockActionStyles = css`
     flex: auto;
   }
 
+  .actions .submit {
+    flex-shrink: 0;
+  }
+
   .actions .cancel {
     min-inline-size: 0;
   }

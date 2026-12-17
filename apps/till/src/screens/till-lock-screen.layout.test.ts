@@ -37,8 +37,13 @@ afterEach(async () => {
 const PHONE = 390;
 const SIDE = 16;
 
-it.each([390, 1024])("keeps Spanish sign-in actions readable at %i px", async (width) => {
-  setLocale("es-ES");
+it.each([
+  ["es-ES", 390],
+  ["es-ES", 1024],
+  ["en-GB", 390],
+  ["en-GB", 1024],
+] as const)("keeps %s sign-in actions readable at %i px", async (locale, width) => {
+  setLocale(locale);
   await pageAt(width, 844);
   const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
     deviceId: "paired-till",
@@ -62,6 +67,7 @@ it.each([390, 1024])("keeps Spanish sign-in actions readable at %i px", async (w
   const submit = el.shadowRoot!.querySelector(".submit")!;
   const label = document.createRange();
   label.selectNodeContents(submit);
+  expect(label.getClientRects().length).toBe(1);
   expect(
     submit.getBoundingClientRect().width - label.getBoundingClientRect().width,
   ).toBeGreaterThanOrEqual(16);
