@@ -333,6 +333,10 @@ export class ProductBrowser extends LitElement {
     (event) => event.type === "wt-selection-change" || event.type === "wt-row-actions-toggle",
   );
 
+  showPageRefusal(message: string | null): void {
+    this.actionError = message ? { message, announced: false } : null;
+  }
+
   get #actionNotice() {
     const nameError = this.nameError ? { message: this.nameError, announced: false } : null;
     if (this.view === "list") return this.actionError ?? nameError;
@@ -1039,7 +1043,7 @@ export class ProductBrowser extends LitElement {
     const actionNotice = this.operation || this.colorTarget ? null : this.#actionNotice;
     const batchFailed = batchNotice && ("error" in batchNotice || "refusalWords" in batchNotice);
     const failure = batchFailed ? batchNotice : this.#availability.refusal;
-    return html`${productBatchNotice(
+    return html`<slot name="toolbar-bottom"></slot>${productBatchNotice(
         batchFailed ? null : batchNotice,
         this.#dismissBatchNotice,
         this.#takeawayVatActions.noticeAction(batchNotice),

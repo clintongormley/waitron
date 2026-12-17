@@ -41,8 +41,10 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { dashboardQuery } from "../api/live-queries.js";
+import { dashboardQuery, type DashboardQueryName } from "../api/live-queries.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+
+type Choice = "unit" | "extras" | "options" | "courses";
 
 function restartSharedLanguagesRead(api: DashboardApi): Promise<void> {
   api.liveData?.invalidate(dashboardQuery(api, "getContentLanguages", []).dependencies);
@@ -62,9 +64,6 @@ export class ProductsScreen extends LitElement {
     css`
       :host {
         display: block;
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
     `,
   ];
@@ -92,10 +91,7 @@ export class ProductsScreen extends LitElement {
     return this.deleting || this.#editor.busy;
   }
   @state() private categoryId: string | null = null;
-  @state() private errorKey: string | null = null;
-  /** A read's recovery clears only a read's error. */
-  #readErrorShown = false;
-  @state() private refusalParams: unknown = null;
+  @state() private failedEdit: { error: unknown; retry: () => Promise<void> } | null = null;
   @state() private deleteOpen = false;
   @state() private deletingProduct: { id: string; name: string; isVariant: boolean } | null = null;
   @state() private deleteErrorKey: string | null = null;
@@ -118,11 +114,8 @@ export class ProductsScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => this.#showReadError(error),
-    () => {
-      if (this.#readErrorShown) this.#showError(null);
-      this.#resumeInitialLoad();
-    },
+    () => this.requestUpdate(),
+    this.#resumeInitialLoad,
   );
   readonly #categoriesQueries = new DashboardQueries(
     this,
@@ -170,6 +163,7 @@ export class ProductsScreen extends LitElement {
       const address = this.#history.accept(this.#editor.open);
       if (address === undefined) return;
       if (this.#editor.open || this.#editor.reading) this.#editor.close();
+      this.failedEdit = null;
       this.#linkedEditor = address;
       void this.#openLinkedEditor();
     },
@@ -188,10 +182,15 @@ export class ProductsScreen extends LitElement {
       action === "open" ? productAddress(id, this.categoryId) : null,
     canExport: () => this.canExport,
     choices: () => this.#editorChoices(),
-    clearError: () => this.#showError(null),
-    readError: (error) => this.#showReadError(error),
+    clearError: () => {
+      this.failedEdit = null;
+      this.#showError(null);
+    },
+    readError: (error, retry) => {
+      if (retry) this.failedEdit = { error, retry };
+      else if (this.failedChoice?.error !== error) this.#showError(codeOf(error));
+    },
     unavailableFromAddress: (code) => this.#linkedProductUnavailable(code),
-    refused: (error) => this.#showSaveRefusal(error),
     lateRefused: (_product, error) => this.#showSaveRefusal(error),
     opened: (productId, field) => this.#history.push({ productId, field }),
     closed: () => {
@@ -207,7 +206,13 @@ export class ProductsScreen extends LitElement {
       await this.updateComplete;
       if (current()) await this.#browser()?.showSavedProduct(refreshed ? saved.id : null, created);
     },
-    changeChoices: async (kind) => {
+    changeChoices: (kind) => this.#refreshChoice(kind),
+  });
+
+  @state() private failedChoice: { error: unknown; kind: Choice } | null = null;
+
+  async #refreshChoice(kind: Choice): Promise<void> {
+    try {
       if (kind === "unit") {
         const units = await this.api.background.listUnits();
         this.units = units;
@@ -221,12 +226,15 @@ export class ProductsScreen extends LitElement {
         const courses = await this.api.background.listCourses();
         this.courses = courses;
       }
-    },
-  });
+      if (this.failedChoice?.kind === kind) this.failedChoice = null;
+    } catch (error) {
+      this.failedChoice = { kind, error };
+      throw error;
+    }
+  }
 
   #showSaveRefusal(error: unknown): void {
-    this.#showError(codeOf(error));
-    this.refusalParams = (error as { params?: unknown }).params;
+    this.#showError(codeOf(error), (error as { params?: unknown }).params);
   }
 
   #editorChoices(): ProductEditorChoices {
@@ -253,27 +261,9 @@ export class ProductsScreen extends LitElement {
     this.#loading = true;
     try {
       await Promise.all([
-        this.#queries.watch("getMenuSettings", [], (value) => {
-          this.menuSettings = value;
-        }),
-        this.#queries.watch("getContentLanguages", [], (value) => {
-          this.contentLanguages = value;
-          setContentLanguages(value);
-        }),
+        ...this.#watchChoices("all"),
         this.#watchCategories(),
         this.#watchRouting(),
-        this.#queries.watch("listUnits", [], (value) => {
-          this.units = value;
-        }),
-        this.#queries.watch("listExtraLists", [], (value) => {
-          this.extraLists = value;
-        }),
-        this.#queries.watch("listOptionLists", [], (value) => {
-          this.optionLists = value;
-        }),
-        this.#queries.watch("listCourses", [], (value) => {
-          this.courses = value;
-        }),
         this.#watchProducts(),
       ]);
       this.productsLoaded = true;
@@ -284,6 +274,37 @@ export class ProductsScreen extends LitElement {
     } finally {
       this.#loading = false;
     }
+  }
+
+  #watchChoices(which: "all" | "failed") {
+    const wants = (name: DashboardQueryName) => which === "all" || this.#queries.failing(name);
+    return [
+      wants("getMenuSettings") &&
+        this.#queries.watch("getMenuSettings", [], (value) => {
+          this.menuSettings = value;
+        }),
+      wants("getContentLanguages") &&
+        this.#queries.watch("getContentLanguages", [], (value) => {
+          this.contentLanguages = value;
+          setContentLanguages(value);
+        }),
+      wants("listUnits") &&
+        this.#queries.watch("listUnits", [], (value) => {
+          this.units = value;
+        }),
+      wants("listExtraLists") &&
+        this.#queries.watch("listExtraLists", [], (value) => {
+          this.extraLists = value;
+        }),
+      wants("listOptionLists") &&
+        this.#queries.watch("listOptionLists", [], (value) => {
+          this.optionLists = value;
+        }),
+      wants("listCourses") &&
+        this.#queries.watch("listCourses", [], (value) => {
+          this.courses = value;
+        }),
+    ];
   }
 
   #watchCategories(): Promise<void> {
@@ -307,7 +328,7 @@ export class ProductsScreen extends LitElement {
     return this.productsLoaded ? null : this.initialLoadError;
   }
 
-  async #retryTable(retryRouting: boolean): Promise<void> {
+  async #retryTable(retryRouting: boolean, table: boolean, related: boolean): Promise<void> {
     if (this.retrying) return;
     this.retrying = retryRouting ? "with-routing" : "table";
     try {
@@ -316,10 +337,15 @@ export class ProductsScreen extends LitElement {
           await restartSharedLanguagesRead(this.api);
         await this.#load();
       } else {
+        if (related && this.#queries.failing("getContentLanguages"))
+          await restartSharedLanguagesRead(this.api);
         await Promise.allSettled([
-          this.#productsQueries.failing("listProducts") && this.#reloadProducts(),
-          this.#categoriesQueries.failing("listCategories") && this.#watchCategories(),
+          table && this.#productsQueries.failing("listProducts") && this.#reloadProducts(),
+          table && this.#categoriesQueries.failing("listCategories") && this.#watchCategories(),
           retryRouting && this.#watchRouting(),
+          ...(related ? this.#watchChoices("failed") : []),
+          related && this.failedEdit?.retry(),
+          related && this.failedChoice && this.#refreshChoice(this.failedChoice.kind),
         ]);
       }
     } finally {
@@ -327,15 +353,27 @@ export class ProductsScreen extends LitElement {
     }
   }
 
-  #showError(code: string | null, fromRead = false): void {
-    this.errorKey = code;
-    this.refusalParams = null;
-    this.#readErrorShown = fromRead;
+  #showError(code: string | null, params?: unknown): void {
+    this.#browser()?.showPageRefusal(code ? productSaveRefusalText(code, params) : null);
   }
 
-  /** A read's failure never replaces an action's message. */
-  #showReadError(error: unknown): void {
-    if (this.errorKey === null || this.#readErrorShown) this.#showError(codeOf(error), true);
+  #relatedFailure() {
+    if (!this.productsLoaded) return;
+    if (this.failedEdit)
+      return { error: this.failedEdit.error, subject: t("products.edit_load_error") };
+    for (const [name, key, kind] of [
+      ["getMenuSettings", "products.settings_load_error"],
+      ["getContentLanguages", "content_languages.load_error"],
+      ["listUnits", "units.load_error", "unit"],
+      ["listExtraLists", "extras.load_error", "extras"],
+      ["listOptionLists", "options.load_error", "options"],
+      ["listCourses", "courses.load_error", "courses"],
+    ] as const) {
+      if (kind && this.failedChoice?.kind === kind)
+        return { error: this.failedChoice.error, subject: t(key) };
+      const failure = this.#queries.failure(name);
+      if (failure) return { ...failure, subject: t(key) };
+    }
   }
 
   #watchProducts(): Promise<void> {
@@ -563,7 +601,9 @@ export class ProductsScreen extends LitElement {
       focus.host.hasAttribute("data-first-read-retry") &&
       (focus.host.closest('[data-test="routing-unavailable"]')
         ? this.routingError === null
-        : this.#tableReadError() === null);
+        : focus.host.getRootNode() === this.renderRoot && this.productsLoaded
+          ? !this.#relatedFailure()
+          : this.#tableReadError() === null);
     super.update(changed);
     if (leavingRetry) this.renderRoot.querySelector("h1")?.focus();
   }
@@ -571,18 +611,21 @@ export class ProductsScreen extends LitElement {
   override render() {
     const readError = this.#tableReadError();
     const tableHidden = !this.productsLoaded;
-    const retryTogether =
-      readError !== null &&
-      this.routingError !== null &&
-      isUnreachableReadError(readError.error) &&
-      isUnreachableReadError(this.routingError.error);
-    const retry = () => this.#retryTable(retryTogether);
+    const related = this.#relatedFailure();
+    const tableOffline = readError && isUnreachableReadError(readError.error);
+    const relatedOffline = related && isUnreachableReadError(related.error);
+    const routingOffline = this.routingError && isUnreachableReadError(this.routingError.error);
+    const retryTogether = routingOffline && (tableOffline || relatedOffline);
+    const retry = () =>
+      this.#retryTable(
+        !!(tableOffline && routingOffline),
+        true,
+        !!(tableOffline && relatedOffline),
+      );
     const locales = this.contentLanguages?.languages ?? [];
     const readyToAdd = this.productsLoaded && this.menuSettings !== null;
     const hasUnits = this.units.length > 0;
     const hasLanguages = locales.length > 0;
-    const error = this.productsLoaded || !this.#readErrorShown ? this.errorKey : null;
-    const errorText = error ? productSaveRefusalText(error, this.refusalParams) : "";
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("nav.products")}</h1>
@@ -642,8 +685,20 @@ export class ProductsScreen extends LitElement {
           event.stopPropagation();
           this.#openDelete(event.detail.productId);
         }}
-      ></dashboard-product-browser>
-      ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
+      >
+        <div slot="toolbar-bottom">
+          ${
+            related && !(tableOffline && relatedOffline)
+              ? dashboardReadNotice(
+                  related.error,
+                  () => this.#retryTable(!!(relatedOffline && routingOffline), false, true),
+                  related.subject,
+                  this.retrying !== null,
+                )
+              : nothing
+          }
+        </div>
+      </dashboard-product-browser>
       ${this.#editor.render(this.#editorChoices(), this.busy)}
       <dashboard-add-to-menus
         @wt-close=${() => this.#refocusAdd()}

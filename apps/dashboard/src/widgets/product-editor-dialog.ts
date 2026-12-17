@@ -62,9 +62,8 @@ interface Effects {
   /** Whether the person holds `report.export`. */
   canExport?(): boolean;
   clearError(): void;
-  readError(error: unknown): void;
+  readError(error: unknown, retry?: () => Promise<void>): void;
   unavailableFromAddress?(code: string): void;
-  refused?(error: unknown): void;
   opened?(id: string, field: string): void;
   closed?(alreadyClosed: boolean): void;
   afterClose?(): void;
@@ -163,12 +162,23 @@ export class ProductEditorDialog implements ReactiveController {
   async openExisting(
     productId: string,
     initialField = "",
-    options: { prepare?: (current: () => boolean) => Promise<void>; fromAddress?: boolean } = {},
+    options: {
+      prepare?: (current: () => boolean) => Promise<void>;
+      fromAddress?: boolean;
+      retry?: boolean;
+    } = {},
   ): Promise<void> {
-    if (!knowsEditorProduct(this.effects.choices().products, productId)) return;
+    if (!knowsEditorProduct(this.effects.choices().products, productId)) {
+      if (options.retry) {
+        this.effects.clearError();
+        if (options.fromAddress) this.effects.unavailableFromAddress?.("product.not_found");
+        else this.effects.readError({ code: "product.not_found" });
+      }
+      return;
+    }
     this.close();
     this.#initialField = initialField === "image" ? "image" : "";
-    this.effects.clearError();
+    if (!options.retry) this.effects.clearError();
     const generation = this.#editorGeneration;
     const current = () => generation === this.#editorGeneration;
     this.reading = true;
@@ -179,6 +189,7 @@ export class ProductEditorDialog implements ReactiveController {
         options.prepare?.(current),
       ]);
       if (!current()) return;
+      if (options.retry) this.effects.clearError();
       if (!value.active) {
         if (options.fromAddress) this.effects.unavailableFromAddress?.("product.deleted");
         return;
@@ -190,9 +201,18 @@ export class ProductEditorDialog implements ReactiveController {
       if (!current()) return;
       const code = codeOf(error);
       const status = (error as { status?: number } | null)?.status;
-      if (options.fromAddress && (code === "product.not_found" || status === 403))
-        this.effects.unavailableFromAddress?.(code);
-      else this.effects.readError(error);
+      if (
+        code === "product.not_found" ||
+        code === "authorization.not_permitted" ||
+        status === 403
+      ) {
+        this.effects.clearError();
+        if (options.fromAddress) this.effects.unavailableFromAddress?.(code);
+        else this.effects.readError(error);
+      } else
+        this.effects.readError(error, () =>
+          this.openExisting(productId, initialField, { ...options, retry: true }),
+        );
     } finally {
       if (current()) {
         this.reading = false;
@@ -233,12 +253,9 @@ export class ProductEditorDialog implements ReactiveController {
         )
           this.#editor()?.takeRateInForce(rate);
         if (Object.keys(this.#fieldErrors).length === 0) {
-          if (this.effects.refused && !EDITOR_REFUSALS.has(codeOf(error)))
-            this.effects.refused(error);
-          else
-            this.#fieldErrors = {
-              _form: productSaveRefusalText(codeOf(error), (error as { params?: unknown }).params),
-            };
+          this.#fieldErrors = {
+            _form: productSaveRefusalText(codeOf(error), (error as { params?: unknown }).params),
+          };
         }
         this.busy = false;
         this.host.requestUpdate();
@@ -636,10 +653,6 @@ const OWN_WORDS = new Set([
   "product.takeaway_vat_changed",
   "product.takeaway_vat_history",
 ]);
-
-/** Refusals naming no field that the editor shows above its Save even where the screen takes the
- * others. */
-const EDITOR_REFUSALS = new Set(["clock.unconfirmed"]);
 
 const TAKEAWAY_VAT_REFUSALS = new Set([
   "product.takeaway_vat_changed",
