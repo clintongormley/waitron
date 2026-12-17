@@ -3,7 +3,14 @@ import { LitElement, nothing } from "lit";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { CashPayHost, cashCheck } from "./cash-pay.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { typeCash } from "../../test/cash-pay.js";
+import {
+  cashField,
+  cashFoot,
+  cashTiles,
+  deepActive,
+  pressCashFoot,
+  typeCash,
+} from "../../test/cash-pay.js";
 
 describe("cashCheck", () => {
   it.each([
@@ -38,7 +45,7 @@ class CashHostTest extends LitElement {
           notices: [],
           recovery: nothing,
           busy: false,
-          ready: false,
+          ready: true,
           back() {},
           proceed() {},
         })
@@ -57,6 +64,28 @@ async function withCash(typed: string): Promise<CashPayHost> {
 
 describe("CashPayHost's check of the cash chosen", () => {
   afterEach(cleanupWidgets);
+
+  it.each([
+    ["", "amount.required"],
+    ["1.234", "bill_pay.tendered_invalid"],
+    ["50", "bill_pay.tendered_short"],
+  ] as const)("checks %j on the first press and accepts an exact tile", async (value, message) => {
+    const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
+    el.cash.open(undefined);
+    await el.updateComplete;
+    if (value) await typeCash(el, value);
+    expect(cashFoot(el).disabled).toBe(false);
+    expect(cashField(el)!.error).toBe("");
+    await pressCashFoot(el);
+    expect(cashField(el)!.error).toBe(t(message));
+    expect(cashFoot(el).disabled).toBe(true);
+    await expect.poll(deepActive).toBe(cashField(el)!.shadowRoot!.querySelector("input"));
+    cashTiles(el)[0]!.click();
+    await el.updateComplete;
+    expect(cashField(el)!.error).toBe("");
+    expect(cashFoot(el).disabled).toBe(false);
+    expect(el.cash.toSend("80.52")).toBe("80.52");
+  });
 
   it.each([
     ["", "80.52", { short: false, change: null, error: "", ready: false }, null],

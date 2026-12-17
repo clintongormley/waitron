@@ -32,7 +32,7 @@ export class TenderCash extends CashPayHost {
   }
 
   dialog(view: TenderCashView): TemplateResult {
-    const { change, error, ready } = this.check(view.due);
+    const { change } = this.check(view.due);
     const inset = this.#docked(() => view.insets?.() ?? { start: 0, end: 0 }).start;
     return html`<wt-dialog
       ${trackDialog()}
@@ -48,12 +48,12 @@ export class TenderCash extends CashPayHost {
         billName: view.billName,
         due: view.due,
         change,
-        error,
+        error: "",
         refusal: "",
         notices: [],
         recovery: nothing,
         busy: view.busy,
-        ready,
+        ready: true,
         unavailable: view.unavailable,
         backLabel: t("tab.counter"),
         back: view.back,

@@ -448,7 +448,6 @@ export class TillBillPayDialog extends LitElement {
     this.otherCardMachineId = value.otherCardMachineId;
     this.outside = value.outside;
     this.#feedback.attempted = false;
-    this.#feedback.editedTendered = false;
   }
 
   #syncDrafts(): void {
@@ -603,7 +602,6 @@ export class TillBillPayDialog extends LitElement {
       this.itemsReview = false;
       this.ownReceipt = this.amountStep === null ? null : false;
       this.#feedback.reset();
-      this.#feedback.editedTendered = false;
       this.selectedAmount = null;
     }
     if (!this.busy && this.asked === null && !this.confirmationLocked) {
@@ -816,7 +814,6 @@ export class TillBillPayDialog extends LitElement {
     this.outside = {};
     const refusalDismissed = this.#shownRefusal === null;
     this.#feedback.reset();
-    this.#feedback.editedTendered = false;
     this.selectedAmount = null;
     if (refusalDismissed) this.#feedback.dismiss("refusal");
   }
@@ -1719,6 +1716,7 @@ export class TillBillPayDialog extends LitElement {
       this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
       this.tendered = "";
       this.cashTyped = false;
+      this.#feedback.attempted = false;
       this.#methodBeforeCash = this.method;
     } else {
       this.#beforeManual = this.#draft();
@@ -1911,9 +1909,11 @@ export class TillBillPayDialog extends LitElement {
     const quote = this.#openingQuote();
     const short = cashShort(quote?.refusal);
     const failed = quote !== null && quote.preview === null && !short;
-    const ready = quote !== null && !short && !this.#heldForEquipment(false);
+    const ready =
+      (quote !== null || this.#ownErrors().has("tendered")) &&
+      this.takesCash &&
+      !this.#heldForEquipment(false);
     const errors = this.#messages.fieldErrors(new Map());
-    const error = short ? t("bill_pay.tendered_short") : (errors.get("tendered") ?? "");
     const read = (value: string, typed: boolean) => {
       if (
         !this.isConnected ||
@@ -1946,7 +1946,10 @@ export class TillBillPayDialog extends LitElement {
       tendered: this.tendered,
       typed: this.cashTyped,
       change: quote?.preview?.change ?? null,
-      error,
+      error: errors.get("tendered") ?? "",
+      short,
+      feedback: this.#feedback,
+      root: this.renderRoot,
       ...shown,
       compactKeys: this.#cashFit.compactKeys,
       crowded: this.#cashFit.crowded,
@@ -1956,9 +1959,7 @@ export class TillBillPayDialog extends LitElement {
       back: () => this.#backFromChild("cash"),
       choose: (amount) => read(amount, false),
       type: (value) => read(value, true),
-      proceed: () => {
-        if (ready) void this.#continue();
-      },
+      proceed: () => void this.#continue(),
     });
   }
 
@@ -2110,7 +2111,6 @@ export class TillBillPayDialog extends LitElement {
       select: (name) => (this.selectedAmount = name),
       change: (value) => {
         if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
-        if (name === "tendered") this.#feedback.editedTendered = true;
         set(value);
         this.#changedDraft();
         if (name !== "externalRef") this.#changed(name);

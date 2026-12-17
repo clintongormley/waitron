@@ -6,12 +6,8 @@ import { AmountFeedback } from "./till-amount-entry.js";
 import { PEOPLE } from "./split-equally-pay.js";
 
 export class PayFeedback extends AmountFeedback {
-  editedTendered = false;
-
   visible(errors: Map<Field, string>) {
-    if (!this.attempted)
-      for (const field of errors.keys())
-        if (field !== "tendered" || !this.editedTendered) errors.delete(field);
+    if (!this.attempted) errors.clear();
     return errors;
   }
 }

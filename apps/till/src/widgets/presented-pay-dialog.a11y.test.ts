@@ -1,3 +1,4 @@
+import { pressCashFoot } from "../../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -75,6 +76,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
       pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
       await el.updateComplete;
     }
+    await pressCashFoot(el);
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { error: string }>('[name="tendered"]')!.error,
     ).toBe(t("bill_pay.tendered_short"));

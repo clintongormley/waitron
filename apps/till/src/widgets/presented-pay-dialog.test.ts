@@ -403,7 +403,7 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     await pick(el, "cash");
 
     expect(text(cashFoot(el))).toBe("Cobrar");
-    expect(cashFoot(el).disabled).toBe(true);
+    expect(cashFoot(el).disabled).toBe(false);
     await pressCashFoot(el);
     expect(paid).toEqual([]);
 
@@ -1576,6 +1576,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       const el = await mount({ amount: "80.52" });
       await openCash(el);
       await pressCashKeys(el, ["5", "0"]);
+      await pressCashFoot(el);
       expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
       await settled(el);
       const without = keyBoxes(el).map((key) => key.toJSON());
@@ -1699,7 +1700,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     ]);
     expect(cashTiles(el).some((each) => each.selected)).toBe(false);
     expect(text(root(el).querySelector("[data-cash-change]"))).toBe(`${t("bill_pay.change")} –`);
-    expect(cashFoot(el).disabled).toBe(true);
+    expect(cashFoot(el).disabled).toBe(false);
     expect(root(el).querySelector('input[name="method"]')).toBeNull();
   });
 
@@ -1709,6 +1710,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     await openCash(el);
     await pressCashKeys(el, ["5", "0"]);
 
+    await pressCashFoot(el);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
     expect(
       root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!

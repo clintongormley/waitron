@@ -2223,6 +2223,11 @@ returned sentence both under the field and to disable the action. On an invalid 
 `refuse(root)` to show the error and focus the first invalid field. Reset on a new step or bill.
 Keep checks for busy equipment and permissions separate so they still block the first press.
 
+For Cash, pass the step’s feedback and render root to `cashPay`. Set `ready` for availability,
+including any pending quote. Pass a short quote as `short` and a field refusal from a payment
+request as `error`. `CashPayHost` supplies the feedback, root and local shortfall for screens
+that calculate change themselves.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
 muted line above the field, and add `centeredAmountEntryStyles`. Its box has no line inside it, and an error turns

@@ -9,7 +9,6 @@ import {
 } from "@waitron/shared";
 import {
   fieldFeedbackStyles,
-  formatDecimalInput,
   submitOnEnter,
   visuallyHiddenStyles,
   type DraftScope,
@@ -29,6 +28,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { footLine } from "./recovery-refusal.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import {
+  AmountFeedback,
   amountEntry,
   keypadAmountEntryStyles,
   sidewaysAmountEntryStyles,
@@ -382,6 +382,9 @@ export interface CashScreen {
   notices: (TemplateResult | typeof nothing)[];
   busy: boolean;
   ready: boolean;
+  feedback: AmountFeedback;
+  root: ParentNode;
+  short: boolean;
   /** Greys the take-cash button while it still answers a tap, so the host can say why. */
   unavailable?: boolean;
   /** The top bar's Back; Pay's name unless the host is another screen. */
@@ -407,15 +410,30 @@ export function cashPay(screen: CashScreen): TemplateResult {
   const tiled = !screen.typed && tiles.some(({ amount }) => amount === screen.tendered);
   // Cash no tile offers any longer, after the amount to pay moved, shows where typed cash does.
   const typed = screen.tendered !== "" && !tiled;
-  const invalidEntry = screen.typed && !cashTyped(formatDecimalInput(screen.tendered, "en"));
-  const error = screen.error || (invalidEntry ? t("bill_pay.tendered_invalid") : "");
-  const hasTileError = error !== "" && !typed;
+  const invalid = !cashCheck(screen.tendered, null).valid;
+  const message = invalid
+    ? t(screen.tendered.trim() ? "bill_pay.tendered_invalid" : "amount.required")
+    : screen.short
+      ? t("bill_pay.tendered_short")
+      : "";
+  const local = screen.feedback.error(message);
+  const error = screen.error || local;
+  const hasTileError = error !== "" && tiled;
+  const enabled = screen.ready && !screen.busy && !local;
+  const proceed = () => {
+    if (!enabled) return;
+    if (message) screen.feedback.refuse(screen.root);
+    else {
+      screen.feedback.press();
+      screen.proceed();
+    }
+  };
   const entry = amountEntry({
     name: "tendered",
     label: t("bill_pay.tendered"),
     value: typed ? screen.tendered : "",
     padValue: screen.typed ? screen.tendered : "",
-    error: typed ? error : "",
+    error: tiled ? "" : error,
     compact: screen.compactKeys,
     active: !tiled && !screen.busy,
     disabled: screen.busy,
@@ -434,7 +452,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
       const root = field.getRootNode() as ShadowRoot;
       submitOnEnter(event, root.querySelector("[data-pay-continue]"));
     },
-    enter: screen.proceed,
+    enter: proceed,
   });
   return html`<wt-full-screen-panel data-cash-pay .bodyLabel=${title}>
     <wt-top-bar
@@ -482,12 +500,12 @@ export function cashPay(screen: CashScreen): TemplateResult {
         ${footLine(screen.refusal, screen.recovery)}
         <wt-button
           data-pay-continue
-          variant=${screen.ready || screen.busy ? "primary" : "secondary"}
+          variant=${enabled || screen.busy ? "primary" : "secondary"}
           .loading=${screen.busy}
-          .disabled=${!screen.ready || screen.busy}
+          .disabled=${!enabled || screen.busy}
           .unavailable=${screen.unavailable === true}
-          @click=${screen.proceed}
-          >${footLabel(screen)}</wt-button
+          @click=${proceed}
+          >${message ? t("bill_pay.take") : footLabel(screen)}</wt-button
         >
       </wt-foot-button-bar>
     </div>
@@ -497,7 +515,15 @@ export function cashPay(screen: CashScreen): TemplateResult {
 /** What a host fills in for its Cash screen; the cash, its draft and the keypad's fit are kept here. */
 export type CashHostScreen = Omit<
   CashScreen,
-  "tendered" | "typed" | "compactKeys" | "crowded" | "choose" | "type"
+  | "feedback"
+  | "root"
+  | "short"
+  | "tendered"
+  | "typed"
+  | "compactKeys"
+  | "crowded"
+  | "choose"
+  | "type"
 > & {
   /** After the cash changes, for a host that clears a refusal naming it. */
   edited?: () => void;
@@ -508,6 +534,7 @@ export type CashHostScreen = Omit<
  * without scrolling to it, so a phone shows no keyboard of its own and Enter takes the cash only once
  * it is enough; closing it focuses the control that opened it, if the sheet still draws one. */
 export class CashPayHost {
+  readonly #feedback: AmountFeedback;
   #shown = false;
   #tendered = "";
   #typed = false;
@@ -519,6 +546,7 @@ export class CashPayHost {
 
   constructor(host: LitElement) {
     this.#host = host;
+    this.#feedback = new AmountFeedback(host);
     this.#fit = new PanelKeysFit(host, compactKeys(host), CASH_PANEL);
   }
 
@@ -574,6 +602,7 @@ export class CashPayHost {
     this.#tendered = "";
     this.#typed = false;
     this.#shown = false;
+    this.#feedback.reset();
     this.#opener = undefined;
     this.#host.requestUpdate();
     if (opener !== undefined) void focusIn(this.#host, opener);
@@ -608,6 +637,9 @@ export class CashPayHost {
     };
     return cashPay({
       ...shown,
+      feedback: this.#feedback,
+      root: this.#host.renderRoot,
+      short: this.check(screen.due).short,
       tendered: this.#tendered,
       typed: this.#typed,
       compactKeys: this.#fit.compactKeys,

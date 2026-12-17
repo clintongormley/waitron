@@ -560,6 +560,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       cash: shareOf3,
       refusal: { code: "management.request_invalid", field: "tendered" },
     });
+    await pressed(el, "[data-pay-continue]");
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
         'wt-price-input[name="tendered"]',
@@ -606,6 +607,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     }
     await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "20" });
     await answer({ cash: shareOf3, refusal: short });
+    await pressed(el, "[data-pay-continue]");
     expect(el.shadowRoot!.querySelector("[data-cash-pay] [data-cash-status]")).toBe(status);
     expect(status.textContent!.trim()).toBe(t("bill_pay.tendered_short"));
     expect(

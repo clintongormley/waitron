@@ -25,6 +25,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
+import { AmountFeedback } from "./till-amount-entry.js";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
@@ -32,7 +33,12 @@ import type { AllocationPreview } from "../api/payments-api.js";
 import type { PayRequest } from "./bill-pay-dialog.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { refusalOf } from "../state/bill-payment.js";
-import { cashFootButtonTops, expectCashRoomGivenUp, pressCashKeys } from "../../test/cash-pay.js";
+import {
+  cashFootButtonTops,
+  expectCashRoomGivenUp,
+  pressCashFoot,
+  pressCashKeys,
+} from "../../test/cash-pay.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -366,8 +372,12 @@ it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => 
   expect(chosen(el)).toEqual([]);
   expect(cashField(el).value).toBe("");
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
-  expect(foot(el).disabled).toBe(true);
+  expect(foot(el).disabled).toBe(false);
   expect(text(foot(el))).toBe(t("bill_pay.take"));
+  foot(el).click();
+  await el.updateComplete;
+  expect(cashField(el).error).toBe(t("amount.required"));
+  expect(foot(el).disabled).toBe(true);
 });
 
 it("leaves a tip typed for the card on Pay out of Cash", async () => {
@@ -437,6 +447,9 @@ it("says the cash is short once, under the field, with nothing above the foot, a
     cash: cardFigure("80.52"),
     refusal: { code: "management.request_invalid", field: "tendered" },
   });
+  expect(foot(el).disabled).toBe(false);
+  expect(cashField(el).error).toBe("");
+  await pressCashFoot(el);
 
   expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
   expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
@@ -505,6 +518,7 @@ it("keeps every key whole above the foot on a till while the cash is short", asy
     refusal: { code: "management.request_invalid", field: "tendered" },
   });
   await el.updateComplete;
+  await pressCashFoot(el);
 
   const footTop = find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
   const keys = [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")];
@@ -574,6 +588,7 @@ it("shows the new amount to pay when the bill grew under the chosen cash", async
   });
 
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("95.00"));
+  await pressCashFoot(el);
   expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
   expect(foot(el).disabled).toBe(true);
 });
@@ -661,7 +676,7 @@ it("types Spanish cash from a till's keyboard without marking an unfinished deci
   await el.updateComplete;
   expect(input.value).toBe("13,");
   expect(field.error).toBe("");
-  expect(foot(el).disabled).toBe(true);
+  expect(foot(el).disabled).toBe(false);
   await userEvent.keyboard("5");
   expect(input.value).toBe("13,5");
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "13.5" });
@@ -726,6 +741,7 @@ async function typeCash(el: TillBillPayDialog, short: boolean) {
         }
       : { preview: cashFigure("80.52", "19.48") },
   );
+  if (short) await pressCashFoot(el);
   if (short) expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
 }
 
@@ -1225,7 +1241,7 @@ it("opens Cash with nothing chosen after cash was chosen for another way to pay"
   expect(chosen(el)).toEqual([]);
   expect(cashField(el).value).toBe("");
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
-  expect(foot(el).disabled).toBe(true);
+  expect(foot(el).disabled).toBe(false);
 });
 
 it("shows what the bill holds reserved for cards in progress", async () => {
@@ -1332,6 +1348,7 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
     refusal: { code: "management.request_invalid", field: "tendered" } as const,
   };
   await answer(el, seen.at(-1)!, short);
+  await pressCashFoot(el);
   expectCashError(el);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
 
@@ -1375,6 +1392,9 @@ class CashPayAlone extends LitElement {
   override render() {
     const none = () => {};
     return cashPay({
+      feedback: new AmountFeedback(this),
+      root: this.renderRoot,
+      short: false,
       billName: "Bill 1",
       due: "80.52",
       tendered: "",
