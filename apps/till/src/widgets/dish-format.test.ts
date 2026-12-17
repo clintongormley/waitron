@@ -117,6 +117,10 @@ it.each([
   expect(storedExtraLabel({ name: "Olives", quantity: count }, "2.000")).toBe(want);
 });
 
+it("treats a saved extra with a null unit as a count", () => {
+  expect(storedExtraLabel({ name: "Olives", quantity: "1", unitName: null }, "3")).toBe("Olives");
+});
+
 it("uses the locale's decimal mark for the saved measure per dish", () => {
   setLocale("es-ES");
   expect(

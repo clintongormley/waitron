@@ -171,8 +171,8 @@ describe("editing held groups", () => {
 
     const { groups } = await groupsOf(s.partyId);
     const byId = new Map(groups.map((group) => [group.id, group]));
-    expect(byId.get(s.mains)!.summary).toBe("1 × Steak, 1 × Fish");
-    expect(byId.get(s.desserts)!.summary).toBe("1 × Steak, 2 × Flan");
+    expect(byId.get(s.mains)!.summary).toBe("Steak, Fish");
+    expect(byId.get(s.desserts)!.summary).toBe("Steak, Flan\u00a0×\u00a02");
     const steaks = (await linesOf(s.partyId)).filter((row) => row.productId === v.productId.steak);
     expect(steaks.map((row) => [row.groupId, row.quantity, row.creditedTo])).toEqual([
       [s.desserts, 1000, ALEX],
@@ -298,8 +298,8 @@ describe("editing held groups", () => {
 
     const { groups } = await groupsOf(s.partyId);
     expect(groups).toHaveLength(6);
-    expect(groups[5]).toMatchObject({ position: 6, state: "held", summary: "1 × Steak" });
-    expect(groups[3]).toMatchObject({ id: s.mains, summary: "1 × Steak, 1 × Fish" });
+    expect(groups[5]).toMatchObject({ position: 6, state: "held", summary: "Steak" });
+    expect(groups[3]).toMatchObject({ id: s.mains, summary: "Steak, Fish" });
   });
 
   it("split part of a held line into its own group: two rows in that group, quantities summing to the original", async () => {
@@ -324,7 +324,7 @@ describe("editing held groups", () => {
       id: s.mains,
       position: 4,
       state: "held",
-      summary: "2 × Steak, 1 × Fish",
+      summary: "Steak\u00a0×\u00a02, Fish",
     });
     const after = await eventsOf(s.partyId);
     expect(after.slice(events).map((event) => [event.groupId, event.kind])).toEqual([
@@ -823,7 +823,7 @@ describe("extras lines follow their dish", () => {
       groupId: groups[0]!.id,
       creditedTo: MIA,
     });
-    expect(groups[0]).toMatchObject({ lineIds: [dish!.id], summary: "1 × Steak" });
+    expect(groups[0]).toMatchObject({ lineIds: [dish!.id], summary: "Steak" });
   });
 
   it("puts each dish's extras in its own group when one submission carries two groups", async () => {
@@ -1325,7 +1325,7 @@ describe("edits inside groups (D19)", () => {
 
     const { groups } = await groupsOf(s.partyId);
     expect(groups).toHaveLength(6);
-    expect(groups[5]).toMatchObject({ position: 6, state: "fired", summary: "1 × Flan" });
+    expect(groups[5]).toMatchObject({ position: 6, state: "fired", summary: "Flan" });
     const [flan] = await linesIn(s.partyId, groups[5]!.id);
     expect(flan).toMatchObject({ creditedTo: MIA, sentAt: expect.any(String) });
     expect(await firedTicketLineIds(s.partyId)).toContain(flan!.id);
@@ -1366,8 +1366,8 @@ describe("edits inside groups (D19)", () => {
 
     const { groups } = await groupsOf(s.partyId);
     expect(groups.map((group) => [group.position, group.state, group.summary])).toEqual([
-      [1, "held", "1 × Water btl"],
-      [2, "held", "1 × Steak"],
+      [1, "held", "Water btl"],
+      [2, "held", "Steak"],
     ]);
     await fire(v, s.partyId, groups[1]!.id);
     const [steak] = await linesIn(s.partyId, groups[1]!.id);

@@ -404,7 +404,7 @@ it("groups All zones collection by station, most urgent first, without repeating
       (row) => row.dataset.jobTable,
     ),
   ).toEqual(["t4", "t9"]);
-  expect(barJobs.textContent).toContain("2 × Lager");
+  expect(barJobs.textContent).toContain("Lager\u00a0×\u00a02");
   expect(barJobs.querySelector('[data-job-table="t4"]')?.textContent).toContain("Comedor");
   expect(barJobs.querySelector('[data-job-table="t9"]')?.textContent).toContain("Terrace");
   expect(jobs.querySelector('[data-job-table="t8"]')).not.toBeNull();
@@ -484,8 +484,8 @@ it("keeps opening the table and collecting its dishes on separate keyboard targe
   });
   const opened = vi.fn();
   el.addEventListener("open-table", opened);
-  await expect.element(page.getByText("2 × Lager")).toBeVisible();
-  const row = page.getByRole("button", { name: /\b4\b.*2 × Lager/ });
+  await expect.element(page.getByText("Lager\u00a0×\u00a02")).toBeVisible();
+  const row = page.getByRole("button", { name: /\b4\b.*Lager × 2/ });
   expect(row.query()).not.toBeNull();
   (row.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
@@ -503,7 +503,7 @@ async function tableOnList() {
     useFloorFooter: true,
     now,
   });
-  const opener = page.getByRole("button", { name: /\b4\b.*2 × Lager/ });
+  const opener = page.getByRole("button", { name: /\b4\b.*Lager × 2/ });
   await expect.element(opener).toBeVisible();
   return { el, opener: opener.element() as HTMLButtonElement };
 }
@@ -1173,7 +1173,7 @@ it("names every ready dish with the same emphasis in the Floor jobs list", async
   });
   const detail = () =>
     el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail')?.textContent;
-  await expect.poll(detail).toBe("2 × Lager · 1 × Bravas · 3 × Olives");
+  await expect.poll(detail).toBe("Lager\u00a0×\u00a02 · Bravas · Olives\u00a0×\u00a03");
   expect(el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail strong')).toBeNull();
 });
 

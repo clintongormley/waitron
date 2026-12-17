@@ -1,5 +1,5 @@
 import type { OrderLine } from "../state/working-order.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
@@ -68,10 +68,10 @@ export function transferLocalCopy(
       ${copy.lines.map(
         (line) =>
           html`<li data-local-line>
-            ${quantityText(line.quantity)} × ${lineProductName(line.product)}
+            ${dishQuantityText(lineProductName(line.product), line.quantity)}
             ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<div>${answer}</div>`)}
-            ${(line.extras ?? []).map((extra) => html`<div>${extra.quantity} × ${extra.name}</div>`)}
-            ${(line.notOfferedExtras ?? []).map((extra) => html`<div>${extra.quantity} × ${extra.name}</div>`)}
+            ${(line.extras ?? []).map((extra) => html`<div>${dishQuantityText(extra.name, String(extra.quantity))}</div>`)}
+            ${(line.notOfferedExtras ?? []).map((extra) => html`<div>${dishQuantityText(extra.name, String(extra.quantity))}</div>`)}
             ${line.note ? html`<div>${line.note}</div>` : nothing}
           </li>`,
       )}
@@ -640,7 +640,7 @@ export class TillDepartmentTransfers extends LitElement {
               </h3>
               <h3>${t("department_transfer.lines")}</h3>
               <ul data-current-lines>
-                ${detail.lines.map((line) => html`<li><div class="description">${quantityText(line.quantity)} × ${staffPresentationName(line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
+                ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
               </ul>
               <h3>${t("department_transfer.work")}</h3>
               <ul data-current-work>

@@ -164,7 +164,7 @@ describe("charged cancellation read projections", () => {
   });
 
   it.each([
-    { cancelled: 2, summary: "1 × Pizza", hasLine: true },
+    { cancelled: 2, summary: "Pizza", hasLine: true },
     { cancelled: 3, summary: "", hasLine: false },
   ])(
     "summarises only active held work with $cancelled cancelled",
@@ -186,7 +186,7 @@ describe("charged cancellation read projections", () => {
     const lines = await inTx(venue, (tx) => readTabLines(tx, order.billId));
     for (const line of lines) expect(line).not.toHaveProperty("cancelledQuantity");
     expect((await inTx(venue, (tx) => listOrderGroups(tx, order.partyId))).groups).toMatchObject([
-      { summary: "3 × Pizza", lineIds: [order.parent.id] },
+      { summary: "Pizza\u00a0×\u00a03", lineIds: [order.parent.id] },
     ]);
   });
 
@@ -310,7 +310,7 @@ describe("charged cancellation read projections", () => {
       (await inTx(venue, (tx) => readReleaseReminders(tx, [order.partyId]))).get(order.partyId),
     ).toEqual(want);
     const groups = await inTx(venue, (tx) => listOrderGroups(tx, order.partyId));
-    expect(groups.groups[0]!.summary).toBe("1 × Salad");
+    expect(groups.groups[0]!.summary).toBe("Salad");
     expect(groups.groups[0]!.lineIds).toHaveLength(1);
     expect(groups.groups[0]!.lineIds).not.toContain(order.parent.id);
   });

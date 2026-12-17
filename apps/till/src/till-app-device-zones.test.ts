@@ -934,7 +934,14 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
       .element(page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }))
       .toBeVisible();
     await page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).click();
-    await expect.element(page.getByText("1 × Cake", { exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .getByText("Cake", { exact: true })
+          .elements()
+          .some((cake) => cake.closest("[data-preview-dish]") && cake.checkVisibility()),
+      )
+      .toBe(true);
     expect(page.getByText("Other counter pie").query()).toBeNull();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 

@@ -250,7 +250,7 @@ describe("POST /api/parties/:id/groups", () => {
           // Small beer ×2 is two portions, each its own line (A803).
           lineIds: [lines[0]!.id, lines[1]!.id],
           courseIds: [],
-          summary: "2 × Small beer",
+          summary: "Small beer\u00a0×\u00a02",
         },
         {
           id: lines[2]!.groupId,
@@ -262,7 +262,7 @@ describe("POST /api/parties/:id/groups", () => {
           remindAt: null,
           lineIds: [lines[2]!.id, lines[3]!.id],
           courseIds: [],
-          summary: "1 × Tarta, 1 × Croquettes",
+          summary: "Tarta, Croquettes",
         },
       ],
     });
@@ -873,7 +873,7 @@ describe("GET /api/parties/:id/groups", () => {
           remindAt: null,
           lineIds: [lines[0]!.id],
           courseIds: [],
-          summary: "1 × Small beer",
+          summary: "Small beer",
         },
         {
           id: party.cake.id,
@@ -885,7 +885,7 @@ describe("GET /api/parties/:id/groups", () => {
           remindAt: null,
           lineIds: [lines[1]!.id],
           courseIds: [],
-          summary: "1 × Tarta",
+          summary: "Tarta",
         },
         {
           id: party.croquettes.id,
@@ -897,7 +897,7 @@ describe("GET /api/parties/:id/groups", () => {
           remindAt: null,
           lineIds: [lines[2]!.id],
           courseIds: [],
-          summary: "1 × Croquettes",
+          summary: "Croquettes",
         },
       ],
       printProblems: [],

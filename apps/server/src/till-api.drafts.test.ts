@@ -1267,7 +1267,7 @@ describe("POST /api/parties/:id/drafts/:did/submit", () => {
     expect(first.json).toMatchObject({
       tabId: party.tabId,
       revision: party.revision + 1,
-      groups: [{ state: "fired", summary: "1 × Small beer" }],
+      groups: [{ state: "fired", summary: "Small beer" }],
       draft: { id: annas.id, revision: annas.revision + 1, lines: [annas.lines[1]] },
     });
     const before = await snapshot();
@@ -1299,7 +1299,7 @@ describe("POST /api/parties/:id/drafts/:did/submit", () => {
 
     expect(joined.status).toBe(200);
     expect(joined.json).toMatchObject({
-      groups: [{ id: heldAnswer.groups[0]!.id, summary: "1 × Tarta, 1 × Croquettes" }],
+      groups: [{ id: heldAnswer.groups[0]!.id, summary: "Tarta, Croquettes" }],
       draft: null,
     });
   });

@@ -33,7 +33,7 @@ import {
   type ApprovalAsked,
 } from "./approval-step.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
-import { quantityText, trimQuantity } from "./dish-format.js";
+import { dishQuantityText, quantityText, trimQuantity } from "./dish-format.js";
 import { voidReasons } from "./reason-picker.js";
 import {
   fewWordsStep,
@@ -378,9 +378,7 @@ export class TillCancelSheet extends LitElement {
                 description=${
                   free.length > 0
                     ? t("cancel_item.with_free").replace("{dishes}", () =>
-                        free
-                          .map((item) => `${quantityText(item.quantity)} × ${item.name}`)
-                          .join(", "),
+                        free.map((item) => dishQuantityText(item.name, item.quantity)).join(", "),
                       )
                     : answer.does === null
                       ? ""

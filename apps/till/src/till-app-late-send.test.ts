@@ -439,7 +439,7 @@ describe("a table's send from the marks", () => {
 
     await act(el, "send-all");
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.submitDraft).not.toHaveBeenCalled();
     expect(names()).toEqual(["Omelette", "Coffee"]);
   });
@@ -544,7 +544,7 @@ describe("a table's send from the marks", () => {
 
     expect(api.submitDraft).not.toHaveBeenCalled();
     // The window lists the dishes in the order they are sent, the Coffee first.
-    expect(windowDishes(el)).toEqual(["1 × Coffee", "1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Coffee", "Omelette"]);
     expect(windowOf(el)!.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(
       "Brunch and Breakfast have ended",
     );
@@ -611,7 +611,7 @@ describe("a table's send from the marks", () => {
 
     await act(el, "fire-selected");
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 });
@@ -669,7 +669,7 @@ describe("a table's send into a closed zone", () => {
     expect(submissions()[0]).not.toHaveProperty("lateSend");
     expect(heading(el)).toBe("Terrace closed at 22:00");
     expect(windowOf(el)!.shadowRoot!.textContent).toContain("Breakfast has ended");
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
 
     await choose(el, "data-late-agreed");
 
@@ -716,7 +716,7 @@ describe("a table's send into a closed zone", () => {
       heading: section.querySelector("h3")?.textContent?.trim(),
       dishes: [...section.querySelectorAll("li")].map((li) => li.textContent?.trim()),
     }));
-    expect(sections).toEqual([{ heading: "Kitchen closed at 14:45", dishes: ["1 × Omelette"] }]);
+    expect(sections).toEqual([{ heading: "Kitchen closed at 14:45", dishes: ["Omelette"] }]);
 
     await choose(el, "data-late-agreed");
 
@@ -766,7 +766,7 @@ describe("a table's send from the refusal", () => {
 
     await act(el, "send-all");
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(heading(el)).toBe("Breakfast has ended");
     expect(submissions()).toHaveLength(1);
     expect(submissions()[0]).not.toHaveProperty("lateSend");
@@ -795,7 +795,7 @@ describe("a table's send from the refusal", () => {
 
     await choose(el, "data-late-agreed");
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(heading(el)).toBe("Brunch has ended");
     await choose(el, "data-late-agreed");
     expect(submissions().map((each) => each.lateSend)).toEqual([
@@ -811,7 +811,7 @@ describe("a table's send from the refusal", () => {
     });
     expect(store.lines.map((line) => line.product.name)).toEqual(["Omelette", "Coffee"]);
     await act(el, "send-all");
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
 
     await choose(el, "data-late-remove");
 
@@ -855,7 +855,7 @@ describe("a table's send from the refusal", () => {
 
     await act(el, "send-all");
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     await choose(el, "data-late-agreed");
     expect(submissions().map((each) => each.lateSend)).toEqual([
       undefined,
@@ -952,7 +952,7 @@ describe("a table's send asking a station", () => {
     });
     await act(el, "send-all");
 
-    expect(windowDishes(el).sort()).toEqual(["1 × Coffee", "1 × Omelette"]);
+    expect(windowDishes(el).sort()).toEqual(["Coffee", "Omelette"]);
     expect(windowOf(el)!.shadowRoot!.querySelector("[data-late-rest]")).toBeNull();
   });
 });
@@ -981,7 +981,7 @@ describe("an allergy party's send refused for an ended period", () => {
 
     await vi.waitFor(() => expect(windowOf(el)).not.toBeNull());
     expect(allergyDialog(el)).toBeNull();
-    expect(windowDishes(el)).toEqual(["1 × Steak"]);
+    expect(windowDishes(el)).toEqual(["Steak"]);
     expect(heading(el)).toBe("Lunch has ended");
   });
 
@@ -2009,7 +2009,7 @@ describe("counter pay", () => {
     emit(counterScreen(el), "confirm-payment", CASH);
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.recordSale).not.toHaveBeenCalled();
   });
 
@@ -2038,7 +2038,7 @@ describe("counter pay", () => {
       emit(counterScreen(el), "confirm-payment", CASH);
       await flush(el, 6);
 
-      expect(windowDishes(el)).toEqual(["250 ml Juice"]);
+      expect(windowDishes(el)).toEqual(["Juice\u00a0250\u00a0ml"]);
     },
   );
 
@@ -2160,7 +2160,7 @@ describe("counter pay", () => {
     emit(counterScreen(el), "collect-card", {});
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.pay).not.toHaveBeenCalled();
 
     await choose(el, "data-late-agreed");
@@ -2179,7 +2179,7 @@ describe("counter pay", () => {
     emit(counterScreen(el), "collect-card", {});
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
 
     await choose(el, "data-late-agreed");
 
@@ -2193,7 +2193,7 @@ describe("counter pay", () => {
     emit(counterScreen(el), "confirm-payment", CASH);
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(lateSendOf(recordSale, 0)).toBeUndefined();
 
     await choose(el, "data-late-agreed");
@@ -2207,7 +2207,7 @@ describe("counter pay", () => {
     emit(counterScreen(el), "confirm-payment", CASH);
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
 
     await choose(el, "data-late-agreed");
 
@@ -2235,7 +2235,7 @@ describe("counter pay", () => {
     emit(counterScreen(el), "confirm-payment", CASH);
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(recordSale).toHaveBeenCalledOnce();
     expect(api.updateWorkingOrder).not.toHaveBeenCalled();
 
@@ -2269,7 +2269,7 @@ describe("counter pay", () => {
     emit(counterScreen(el), "confirm-payment", { method: "card", amount: "6.00" });
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.recordSale).not.toHaveBeenCalled();
 
     await choose(el, "data-late-agreed");
@@ -2358,7 +2358,7 @@ describe("counter pay", () => {
 
       emit(counterScreen(el), event, detail);
       await flush(el, 6);
-      expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+      expect(windowDishes(el)).toEqual(["Omelette"]);
       await choose(el, "data-late-agreed");
 
       expect(invoiceScreen(el)).toBeNull();
@@ -2432,7 +2432,7 @@ describe("counter pay of a partly paid order", () => {
     const { el, editor } = await payWithSavedGuest(true);
     expect(editor?.querySelector("wt-step-sheet")?.heading).toContain("May");
     expect([...editor!.querySelectorAll("wt-choice-tile")].map((dish) => dish.label)).toEqual([
-      "1 × Coffee",
+      "Coffee",
     ]);
     expect(editor?.querySelector("wt-step-sheet")?.backLabel).toBe("");
     await userEvent.click(editor!.querySelector("wt-choice-tile")!);
@@ -2447,7 +2447,7 @@ describe("counter pay of a partly paid order", () => {
 
   it("offers an unassigned parked dish to a saved guest", async () => {
     const { editor } = await payWithSavedGuest(false);
-    expect(editor?.querySelector("wt-choice-tile")?.label).toBe("1 × Omelette");
+    expect(editor?.querySelector("wt-choice-tile")?.label).toBe("Omelette");
     expect(editor?.querySelector("wt-step-sheet")?.heading).toContain("May");
   });
 
@@ -2522,7 +2522,7 @@ describe("counter pay of a partly paid order", () => {
     emit(counterScreen(el), "counter-bill-pay", {});
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.updateWorkingOrder).not.toHaveBeenCalled();
     expect(billPayDialog(el)).toBeNull();
 
@@ -2552,7 +2552,7 @@ describe("counter pay of a partly paid order", () => {
     emit(counterScreen(el), "counter-bill-pay", {});
     await flush(el, 6);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(errorLine(el)).toBe(notice);
     expect(billPayDialog(el)).toBeNull();
 
@@ -2938,7 +2938,7 @@ describe("counter place and park", () => {
     const el = await lateCounter(parking(), PLACE);
     await place(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
     expect(
       windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
@@ -2985,7 +2985,7 @@ describe("counter place and park", () => {
     const el = await lateCounter(parking(), { ...PLACE, products: ["Omelette"], held: true });
     await place(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     await confirmLateSheet(el);
 
     expect(savedLateSends()).toEqual([BREAKFAST_CONFIRMED]);
@@ -3000,7 +3000,7 @@ describe("counter place and park", () => {
     const el = await counterBasket(parking({ parkOrder }), PLACE);
     await place(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(api.placeOrder).not.toHaveBeenCalled();
 
     await choose(el, "data-late-agreed");
@@ -3125,7 +3125,7 @@ describe("counter place and park", () => {
     const el = await counterBasket(parking({ placeOrder }), { ...PLACE, products: [], held: true });
     await place(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(agreedText(el)).toBe("Station agreed — send");
     expect(removeText(el)).toBe("Don't send them");
 
@@ -3155,7 +3155,7 @@ describe("counter place and park", () => {
     expect(placeOrder).not.toHaveBeenCalled();
 
     await place(el);
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     await choose(el, "data-late-remove");
 
     expect(windowOf(el)).toBeNull();
@@ -3192,7 +3192,7 @@ describe("counter place and park", () => {
     const el = await lateCounter(parking());
     await park(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(agreedText(el)).toBe("Station agreed — save");
     expect(api.parkOrder).not.toHaveBeenCalled();
   });
@@ -3253,7 +3253,7 @@ describe("counter place and park", () => {
     const el = await counterBasket(parking({ parkOrder }));
     await park(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette"]);
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(agreedText(el)).toBe("Station agreed — save");
 
     await choose(el, "data-late-agreed");
@@ -3551,7 +3551,7 @@ describe("extras added to a sent dish after its period", () => {
 
     await addBacon(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette + Bacon"]);
+    expect(windowDishes(el)).toEqual(["Omelette + Bacon"]);
     expect(heading(el)).toBe("Breakfast has ended");
     expect(buttonText(el, "data-late-remove")).toBe("Don't add them");
     expect(buttonText(el, "data-late-agreed")).toBe("Station agreed — send");
@@ -3598,7 +3598,7 @@ describe("extras added to a sent dish after its period", () => {
     setLocale("es-ES");
     await addBacon(el);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette + Bacon"]);
+    expect(windowDishes(el)).toEqual(["Omelette + Bacon"]);
     expect(buttonText(el, "data-late-remove")).toBe("No añadirlos");
     expect(buttonText(el, "data-late-agreed")).toBe("La estación acepta — enviar");
   });
@@ -3647,7 +3647,7 @@ describe("extras added to a sent dish after its period", () => {
 
     await pickExtras(el, ["p-cheese", "p-bacon"]);
 
-    expect(windowDishes(el)).toEqual(["1 × Omelette + Bacon"]);
+    expect(windowDishes(el)).toEqual(["Omelette + Bacon"]);
   });
 
   it("takes back only the extra on Don't add them: the sent dish stays and nothing is sent again", async () => {

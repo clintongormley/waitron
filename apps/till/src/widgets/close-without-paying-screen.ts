@@ -17,10 +17,9 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { trackDialog } from "./track-dialog.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import { priceComingOff, priceWasStyles } from "./price-was.js";
-import { RowQuantities } from "./row-quantities.js";
-import { quantityCell, rowQuantity, rowTextStyles } from "./row-text.js";
+import { rowTextStyles } from "./row-text.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -145,7 +144,7 @@ export class TillCloseWithoutPaying extends LitElement {
 
       .dish {
         display: grid;
-        grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: baseline;
         padding: var(--wt-space-3) var(--wt-space-4);
       }
@@ -154,11 +153,6 @@ export class TillCloseWithoutPaying extends LitElement {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
       }
 
-      .dish > .row-qty {
-        ${quantityCell}
-      }
-
-      .coming-off .row-qty,
       .coming-off .row-name {
         font-weight: var(--wt-font-weight-normal);
         color: var(--wt-color-text-muted);
@@ -243,11 +237,6 @@ export class TillCloseWithoutPaying extends LitElement {
 
   @state() private active = true;
 
-  constructor() {
-    super();
-    new RowQuantities(this);
-  }
-
   #emit(type: "back" | "confirm"): void {
     this.dispatchEvent(new CustomEvent(type));
   }
@@ -301,8 +290,8 @@ export class TillCloseWithoutPaying extends LitElement {
           ? priceComingOff(decimal(priced), "row-price")
           : html`<span class="row-price">${money(priced)}</span>`;
     return html`<li class="dish" data-dish data-changed=${changed ? "" : nothing}>
-      ${rowQuantity(quantityText(dish.quantity), false)}<span class="row-text"
-        ><span class="row-name">${dish.name}</span></span
+      <span class="row-text"
+        ><span class="row-name">${dishQuantityText(dish.name, dish.quantity)}</span></span
       >${price}
     </li>`;
   }

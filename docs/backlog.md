@@ -494,9 +494,15 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 
 - **A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16).** Keep the amount
-  with the last word on the till, Dashboard, receipts and printed bills. Keep invoice and A4 quantity
+  with the last word on Order, Counter, Pay, Move, receipts and printed bills. Keep invoice and A4 quantity
   columns and kitchen amounts first. Add the sender to the sent dish’s sheet. Leave the order list unchanged.
   [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16) · [Plan](superpowers/plans/2026-12-16-a2086-dish-amount.md)
+
+- **Show weight units in short dish lists.** Without a unit, half a kilo reads `Fish × 0.5`
+  and one kilo reads `Fish`, just like one portion. Supply and show the dish’s unit in Fire,
+  Counter previews and folded summaries, floor jobs, transfers, allergy checks, blocked dishes,
+  Cancel, Finish table and Close without paying. The [order preview](../apps/server/src/order-preview.ts#L46)
+  supplies units for extras only. Keep the units already shown in Order details and the late-send window.
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Less text, smaller type, more space,
   and simpler order screens. See the detail for the remaining screen changes and the plan.

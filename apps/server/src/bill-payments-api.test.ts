@@ -2176,8 +2176,8 @@ describe("a held dish paid for on a bill of its own", () => {
         summary,
       })),
     ).toEqual([
-      { state: "fired", summary: "1 × Paella" },
-      { state: "held", summary: "1 × Cake" },
+      { state: "fired", summary: "Paella" },
+      { state: "held", summary: "Cake" },
     ]);
   });
 

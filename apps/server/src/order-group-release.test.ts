@@ -75,11 +75,11 @@ describe("the spec's example (§3, §12 item 3)", () => {
       [s.desserts, 5, "held"],
     ]);
     expect(groups.map((group) => group.summary)).toEqual([
-      "2 × Beer tap, 1 × Water btl",
-      "4 × Croquettes",
-      "4 × Octopus",
-      "2 × Steak, 1 × Fish",
-      "2 × Flan",
+      "Beer tap\u00a0×\u00a02, Water btl",
+      "Croquettes\u00a0×\u00a04",
+      "Octopus\u00a0×\u00a04",
+      "Steak\u00a0×\u00a02, Fish",
+      "Flan\u00a0×\u00a02",
     ]);
     // The two starter groups are two groups, and nothing about them names a course.
     expect(s.cold).not.toBe(s.warm);
@@ -181,7 +181,7 @@ describe("later additions (§12 item 4)", () => {
       s.desserts,
       result.groups[0]!.id,
     ]);
-    expect(groups[5]).toMatchObject({ position: 6, state: "fired", summary: "1 × Steak" });
+    expect(groups[5]).toMatchObject({ position: 6, state: "fired", summary: "Steak" });
   });
 
   it("joins a later Steak to the held mains, keeping its position and reminder", async () => {

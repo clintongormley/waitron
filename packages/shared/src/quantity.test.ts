@@ -55,3 +55,13 @@ it("leads a name with its amount, in the unit where there is one, through the pu
   expect(shared.quantityLead("")).toBe("");
   expect(shared.quantityLead("", "kg")).toBe("");
 });
+
+it("keeps the amount with the last word of the dish and omits only a single count or no amount", () => {
+  const label = shared.formatNameWithQuantity;
+  expect(label("2", "Green salad")).toBe("Green salad\u00a0×\u00a02");
+  expect(label("1", "Salad")).toBe("Salad");
+  expect(label("", "Salad")).toBe("Salad");
+  expect(label("1", "Fish", "kg")).toBe("Fish\u00a01\u00a0kg");
+  expect(label("0,5", "Fish", "kg")).toBe("Fish\u00a00,5\u00a0kg");
+  expect(label("-1", "Salad")).toBe("Salad\u00a0×\u00a0-1");
+});

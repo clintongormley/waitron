@@ -10,7 +10,7 @@ import {
   decimal,
   expandDietaryDeclarations,
   formatMoney,
-  formatQuantityName,
+  formatNameWithQuantity,
   formatRecentMinute,
   multiplyDecimal,
   negateDecimal,
@@ -61,7 +61,7 @@ const itemLabel = (line: OrderDetailDto["lines"][number]) => {
     currentLocale(),
     currentContentLanguages().defaultLanguage,
   );
-  return amount === "1" && unit === "" ? name : formatQuantityName(amount, name, unit);
+  return formatNameWithQuantity(amount, name, unit);
 };
 const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
   line.listUnitPrice !== null &&

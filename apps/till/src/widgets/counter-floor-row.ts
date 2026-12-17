@@ -1,11 +1,11 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { formatDayLength, formatMoney, formatQuantityName } from "@waitron/shared";
+import { formatDayLength, formatMoney } from "@waitron/shared";
 import { counterPreparationAlert } from "../state/counter-ready.js";
 import { latenessJob } from "../state/floor-look.js";
 import type { CounterPreparationTiming } from "../api/orders-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import { orderNumber } from "./order-number.js";
 
 type RowOrder = {
@@ -36,12 +36,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
   const { label, open, amount, outstanding, action, menu, preview, minutesSince, unpaid } = options;
   const dishes = preview?.expanded
     ? null
-    : order.items
-        .map(({ quantity, name }) => {
-          const count = quantityText(quantity);
-          return count === "1" ? name : formatQuantityName(count, name);
-        })
-        .join(", ");
+    : order.items.map(({ quantity, name }) => dishQuantityText(name, quantity)).join(", ");
   const minutes =
     minutesSince == null
       ? null

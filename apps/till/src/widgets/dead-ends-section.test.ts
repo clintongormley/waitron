@@ -49,7 +49,7 @@ it("shows each reason, closed option, required station, and removal events", asy
   });
   const root = host.shadowRoot!;
   const text = root.textContent!.replace(/\s+/g, " ");
-  expect(root.querySelector(".name")!.textContent).toBe("Beer ×2");
+  expect(root.querySelector(".name")!.textContent).toBe("Beer\u00a0×\u00a02");
   expect(text).toContain("Upstairs bar is closed, and no station can replace it.");
   expect(text).toContain("Upstairs bar is disabled, and no station can replace it.");
   const selects = root.querySelectorAll<WtCombobox>('wt-combobox[name="make-at"]');
@@ -70,7 +70,7 @@ it("says a disabled station is disabled in Spanish", async () => {
     answer: { ...answer, deadEnds: [{ ...answer.deadEnds[1]!, quantity: "0.500" }] },
     allowRemove: true,
   });
-  expect(host.shadowRoot!.querySelector(".name")!.textContent).toBe("Wine ×0,5");
+  expect(host.shadowRoot!.querySelector(".name")!.textContent).toBe("Wine\u00a0×\u00a00,5");
   expect(host.shadowRoot!.textContent!.replace(/\s+/g, " ")).toContain(
     "Upstairs bar está deshabilitada y ninguna estación puede sustituirla.",
   );

@@ -125,7 +125,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             ),
           );
           expect(el.shadowRoot!.querySelector("[data-current-lines]")?.textContent).toContain(
-            `${locale === "es-ES" ? "0,5" : "0.5"} × Soup / Sopa (Half)`,
+            `Soup / Sopa (Half)\u00a0×\u00a0${locale === "es-ES" ? "0,5" : "0.5"}`,
           );
           expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
             "Soup / Sopa (Half)",

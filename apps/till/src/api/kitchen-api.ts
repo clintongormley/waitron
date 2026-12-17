@@ -34,8 +34,8 @@ export interface GroupLine extends SaleLine {
   courseId?: string;
 }
 /** A party's group of lines as `GET /api/parties/:id/groups` reads it. `lineIds` are the group's dish
- * lines, on whichever of the party's bills they sit; `summary` names them by staff name, e.g.
- * "2 × Steak, 1 × Fish". A removed group is never listed. */
+ * lines, on whichever of the party's bills they sit; `summary` names them by staff name.
+ * A removed group is never listed. */
 export interface OrderGroup {
   id: string;
   position: number;

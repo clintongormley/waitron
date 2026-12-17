@@ -101,7 +101,7 @@ for (const width of [390, 1280])
         form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!.click();
         await vi.waitFor(() => {
           const dish = form.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]');
-          expect(dish?.label).toBe("1 × Roast vegetables");
+          expect(dish?.label).toBe("Roast vegetables");
           expect(dish!.getBoundingClientRect().width).toBeGreaterThan(0);
         });
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

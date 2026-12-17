@@ -5,6 +5,7 @@ import {
   addDecimal,
   compareDecimal,
   decimal,
+  formatNameWithQuantity,
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
@@ -391,7 +392,7 @@ export class TableOrderServiceDialogs {
     // The two reads can arrive separately; a stale row must not change what Fire confirms.
     if (
       tally(rowsOf)
-        .map(([name, quantity]) => `${quantity} × ${name}`)
+        .map(([name, quantity]) => formatNameWithQuantity(quantity, name))
         .join(", ") !== group.summary
     )
       return group.summary;
@@ -400,7 +401,9 @@ export class TableOrderServiceDialogs {
     const quantities = tally(rowsOf.filter(waitsForFire));
     if (quantities.length === 0) return group.summary;
     return quantities
-      .map(([name, quantity]) => `${formatDecimalInput(quantity, currentLocale())} × ${name}`)
+      .map(([name, quantity]) =>
+        formatNameWithQuantity(formatDecimalInput(quantity, currentLocale()), name),
+      )
       .join(", ");
   }
 

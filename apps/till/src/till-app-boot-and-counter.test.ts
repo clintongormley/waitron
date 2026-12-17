@@ -6178,9 +6178,11 @@ describe("department transfers across operator lifetimes", () => {
       expect(copy()?.textContent).toContain("Decaf");
       expect(copy()?.querySelectorAll("[data-local-line]")).toHaveLength(2);
       expect(copy()?.querySelector("[data-local-line]")?.textContent).toContain(
-        locale === "es-ES" ? "2,5 ×" : "2.5 ×",
+        locale === "es-ES" ? "Coffee beans\u00a0×\u00a02,5" : "Coffee beans\u00a0×\u00a02.5",
       );
-      expect(copy()?.querySelectorAll("[data-local-line]")[1]?.textContent).toContain("1");
+      const single = copy()?.querySelectorAll("[data-local-line]")[1]?.textContent;
+      expect(single).toContain(coffee.name);
+      expect(single).not.toContain("×");
       const native = copy()?.shadowRoot?.querySelector("dialog");
       expect(native?.open).toBe(true);
       await expectNoA11yViolations(copy()!);
