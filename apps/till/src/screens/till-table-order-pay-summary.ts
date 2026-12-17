@@ -133,7 +133,7 @@ export class TableOrderPaySummary {
   }
 
   /** `stopPropagation` keeps the inner `confirm-payment` from reaching the app's counter
-   * `#onConfirmPayment`, which would save and pay the counter basket instead of the tab. */
+   * `TillCounterTender.onConfirmPayment`, which would save and pay the counter basket instead of the tab. */
   #onTenderConfirm(event: Event): void {
     event.stopPropagation();
     const detail = (event as CustomEvent<ConfirmPaymentDetail>).detail;

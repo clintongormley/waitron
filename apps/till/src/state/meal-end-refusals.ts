@@ -2,7 +2,7 @@ import type { InvoiceFallback } from "../api/invoice-delivery-api.js";
 
 /**
  * Sale refusals a retry can never clear: the same basket meets the same refusal. `settlingErrorOf`,
- * `#onConfirmPayment` and `#collectCard` show `sale.refused`, because money may already have been
+ * `TillCounterTender.onConfirmPayment` and `TillCounterTender.#collectCard` show `sale.refused`, because money may already have been
  * taken; `TillCounterPlacement.place` and `seatingError` take no tender and show `place.refused`.
  * `mealEndError` shows `meal_end.cannot_file`, except for `sale.number_reused`, a clash saving the sale here rather
  * than anything the tax agency refused, or `meal_end.unconfirmed` while the bill is uncertain.

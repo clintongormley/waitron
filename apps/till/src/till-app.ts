@@ -43,7 +43,7 @@ import {
   zoneLoadError,
 } from "./state/refusal-errors.js";
 import { joinedAgreement, lateSendApprovalAsked, lateSendAsked } from "./state/late-send.js";
-import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
+import { isCustomItemRefusal } from "./state/custom-item-refusal.js";
 import * as customRates from "./state/custom-item-rates.js";
 import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
 import {
@@ -117,11 +117,7 @@ import {
   type PendingDiscountView,
 } from "@waitron/shared";
 import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
-import {
-  SENT_DISH_SAVE_REFUSALS,
-  stationNameOf,
-  type SentItemRefusal,
-} from "./i18n/sent-item-refusal.js";
+import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { TillBoxConnection } from "./till-box-connection.js";
 import { diag } from "./diagnostics.js";
@@ -148,27 +144,21 @@ import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
 import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
-import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
+
 import type {
   Adjusting,
   CancellingItem,
   FinishRefunds,
   FinishingTable,
 } from "./state/bill-windows.js";
-import {
-  isReaderRefusal,
-  saleRefusalOf,
-  seatingError,
-  settlingErrorOf,
-  unknownAfterRefusalBeforeRoute,
-} from "./state/sale-refusals.js";
+import { seatingError, unknownAfterRefusalBeforeRoute } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import { type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
 import type { MenuPick } from "./widgets/menu-browser.js";
-import { EditRefusalBand, heldRefusal } from "./state/held-refusal.js";
+import { EditRefusalBand } from "./state/held-refusal.js";
 import {
   type DraftSync,
   TABLE_REQUEST_LIMIT_MS,
@@ -227,11 +217,7 @@ import {
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
 import { paidDishes, readItemsSource } from "./state/items-paid.js";
-import {
-  settlementFlow,
-  settlementForPaidBill,
-  settlementForTicket,
-} from "./state/paid-settlement.js";
+import { settlementFlow, settlementForPaidBill } from "./state/paid-settlement.js";
 import "./screens/till-refund-acknowledgment.js";
 import "./screens/till-schedule-screen.js";
 import "./screens/till-floor-screen.js";
@@ -256,12 +242,16 @@ import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { CloseWithoutPaying, type CloseWithoutPayingHost } from "./screens/close-without-paying.js";
 import "./widgets/bill-pay-dialog.js";
 import { TableTip } from "./state/agreed-tip.js";
-import { TillCounterPlacement } from "./screens/till-counter-placement.js";
+import { TillCounterTender } from "./screens/till-counter-tender.js";
+import {
+  TillCounterPlacement,
+  type CounterPlacementOptions,
+} from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail } from "./widgets/presented-pay-dialog.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
-import * as nothingToPay from "./state/counter-nothing-to-pay.js";
+
 import * as tillStorage from "./state/local-storage.js";
 import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
 import * as parkInvoice from "./state/park-invoice-choice.js";
@@ -297,16 +287,13 @@ import { unansweredBillPayment } from "./state/unanswered-bill-payment.js";
 import {
   confirmationOf,
   isLatestSend,
-  isPaymentsReceived,
-  isPaymentInFlight,
-  isTakePaymentRefusal,
   payWindowRows,
   paymentAsk,
   paymentNotRecorded,
   submissionFor,
 } from "./state/bill-payment.js";
 import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
-import { owedChangedRefusal, owedChangedWords } from "./state/counter-owed.js";
+import { owedChangedWords } from "./state/counter-owed.js";
 import {
   billPaymentsBannerOutstanding,
   itemsBarredReason,
@@ -372,7 +359,7 @@ import type {
   TakeOverDraftDetail,
   TillTableOrderScreen,
 } from "./screens/till-table-order-screen.js";
-import { AFTER_SALE_READS, CounterListRefresh } from "./screens/counter-list-refresh.js";
+import { CounterListRefresh } from "./screens/counter-list-refresh.js";
 import { DifferentPeopleAsk } from "./screens/different-people-ask.js";
 import { renderMergeInvoiceQuestion } from "./screens/table-bill-confirmations.js";
 import {
@@ -384,7 +371,7 @@ import {
   storedInvoiceOf,
   counterPaymentWindow,
 } from "./state/bill-state.js";
-import { portionWireLines } from "./state/counter-portion-rows.js";
+
 import type { CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
 import type {
@@ -417,7 +404,7 @@ import type {
   DiningChoice,
   ZoneDining,
 } from "./api/menu-api.js";
-import type { CustomItemApproval, SaleLine } from "./api/order-types.js";
+
 import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
 import { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import {
@@ -433,7 +420,7 @@ import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
 import type { EquipmentCode } from "./state/equipment-nfc.js";
-import { isVersionRefusal } from "./state/menu-refresh.js";
+
 import {
   BillRefunds,
   refundFromRefusal,
@@ -462,12 +449,7 @@ import type {
 } from "./api/device-session-api.js";
 import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
-import {
-  tenderAgreement,
-  type CardOutcome,
-  type CollectCardDetail,
-  type ConfirmPaymentDetail,
-} from "./widgets/tender-pay.js";
+import { tenderAgreement, type CardOutcome, type CollectCardDetail } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import type {
   ActiveBillEditConflict,
@@ -2415,7 +2397,7 @@ export class TillApp extends LitElement {
   #cardAttemptsRunning = 0;
   /**
    * Single-flight guard: two chained fiscal records for one purchase cannot be repaired. Set
-   * synchronously before the first await of {@link TillApp.#onConfirmPayment}, so a second
+   * synchronously before the first await of {@link TillCounterTender.onConfirmPayment}, so a second
    * `confirm-payment` before the first settles is a no-op; disabling the button is only the visible
    * feedback.
    */
@@ -2438,7 +2420,7 @@ export class TillApp extends LitElement {
     setInvoiceChoice: (choice) => (this.invoiceChoice = choice),
     counterStoredInvoice: () => this.#counterStoredInvoice,
     setCounterStoredInvoice: (invoice) => (this.#counterStoredInvoice = invoice),
-    storedFullInvoice: (id) => this.#storedFullInvoice(id),
+    storedFullInvoice: (id) => this.#counterTender.storedFullInvoice(id),
     choiceCarried: (choice) => this.#overLimit.carried(choice),
     dropCounterChoice: (id) => this.#dropCounterChoice(id),
     hasLeftCounterOrder: (id, session) => this.#hasLeftCounterOrder(id, session),
@@ -3482,489 +3464,6 @@ export class TillApp extends LitElement {
     this.errorKey = { code: "menu.version_changed" };
   }
 
-  #nothingToPay(): nothingToPay.CounterNothingToPay {
-    const id = this.#store.id;
-    const session = this.#operatorSession;
-    return {
-      api: this.api,
-      placed: this.stage === "collect",
-      store: this.#store,
-      choice: this.invoiceChoice,
-      dropChoice: () => this.#dropCounterChoice(id),
-      storedFullInvoice: () => this.#storedFullInvoice(id) !== undefined,
-      stored: () => this.#counterStoredInvoice,
-      setStored: (stored) => (this.#counterStoredInvoice = stored),
-      hasLeft: () => this.#hasLeftCounterOrder(id, session),
-      expectedEdit: () => this.#counterExpectedEdit(id),
-      failed: () => (this.errorKey = "sale.error"),
-      reloadChangedOrder: () => this.#loading.reloadChangedOrder(id),
-    };
-  }
-
-  /** Refuses Pay, Send or Hold of a basket over the limit with no full invoice chosen or held by
-   * the box. For Send and Hold, `saving`, also none for a save of a saved order the box takes. */
-  #refuseOverLimit(saving = false): boolean {
-    const id = this.#store.id;
-    const refusal = parkInvoice.overLimitRefusal(
-      this.#simplifiedInvoiceLimit,
-      this.#store.expectedTotal,
-      this.fullInvoices,
-      this.invoiceChoice?.orderId === id ||
-        this.#storedFullInvoice(id) !== undefined ||
-        (saving && parkInvoice.savesWithoutRaise(this.#store)),
-    );
-    if (refusal !== undefined) this.errorKey = refusal;
-    return refusal !== undefined;
-  }
-
-  #storedFullInvoice(orderId: string) {
-    const stored = this.#counterStoredInvoice;
-    if (stored?.orderId !== orderId || stored.invoiceType !== "F1") return undefined;
-    return { delivery: stored.invoiceDelivery, recipient: stored.recipient ?? null };
-  }
-
-  /**
-   * Pays the basket: a prepay basket, or an open order at the order stage of a zone that sends to the
-   * kitchen without payment. The ticket's lines come from the server result, so a rejection leaves
-   * the basket untouched on the counter.
-   */
-  async #onConfirmPayment(
-    event: Event,
-    retried = false,
-    lateSend?: LateSend,
-    sourceForm?: HTMLElementTagNameMap["till-tender-pay"],
-    closedZoneId?: string,
-  ): Promise<void> {
-    // Single-flight (see `submitting`): set before the first await.
-    if (this.submitting || this.#refusePaidInPart()) return;
-    if (this.#refuseUnreadBasket(this.stage === "collect" && !this.#store.dirty)) return;
-    if (this.#store.lines.some((line) => line.blocked === "period_ended")) {
-      this.errorKey = "menu.last_orders_ended";
-      return;
-    }
-    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
-    if (this.#refuseOverLimit()) return;
-    const form =
-      sourceForm ??
-      (event
-        .composedPath()
-        .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
-        HTMLElementTagNameMap["till-tender-pay"] | undefined);
-    const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onConfirmPayment(event, false, joinedAgreement(lateSend, confirmed), form, zoneId);
-    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
-    if (
-      this.counterService?.zoneOpen !== false &&
-      this.#lateSend.askLateSendAtCounter(lateSend, retry)
-    )
-      return;
-    this.submitting = true;
-    this.sendingTender = (event as CustomEvent<ConfirmPaymentDetail>).detail.method;
-    this.#counterSends++;
-    const session = this.#operatorSession;
-    const tender = (event as CustomEvent<ConfirmPaymentDetail>).detail;
-    // The store's stable working-order id is the pay-idempotency key: a re-tap after a lost response
-    // replays against the same row rather than filing a second record.
-    const id = this.#store.id;
-    const basketVisit = this.#store.loadGeneration;
-    const lines = counterSaleLines(this.#store);
-    const basketLines = [...this.#store.lines];
-    const payload = this.#basketPayload();
-    this.errorKey = undefined;
-    let reachedFiscal = false;
-    let paidMeanwhile = false;
-    let refreshed: "adopted" | "confirming" | "failed" | undefined;
-    let recheck = false;
-    let inactiveChoice = false;
-    let paid = false;
-    const answers = this.#changedDish.taken();
-    const edit =
-      this.#store.persisted && this.#store.dirty
-        ? { revision: this.#store.revision, label: this.#store.label, ...answers }
-        : undefined;
-    try {
-      if (
-        !this.#store.persisted &&
-        this.#store.label &&
-        !(await this.#counterPlacement.parkForPayment(session, basketVisit, lateSend, closedZoneId))
-      )
-        return;
-      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
-      if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
-      if (session !== this.#operatorSession) return;
-      if (edit !== undefined) edit.revision = this.#store.revision;
-      reachedFiscal = true;
-      const invoice = this.invoiceChoice?.orderId === id ? this.invoiceChoice.invoice : undefined;
-      const language = this.#receiptLanguage.chosen(id);
-      const { customItemApproval } = this.#customItemApproval();
-      const trailing: [closedZoneId?: string, approval?: CustomItemApproval] =
-        customItemApproval !== undefined
-          ? [closedZoneId, customItemApproval]
-          : closedZoneId === undefined
-            ? []
-            : [closedZoneId];
-      const result = await this.api.recordSale(
-        basket,
-        tender,
-        id,
-        undefined,
-        invoice,
-        language,
-        this.#store.kitchenNote ?? undefined,
-        this.#counterExpectedEdit(id),
-        this.#store.dining,
-        payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
-        lateSend,
-        edit,
-        ...trailing,
-      );
-      this.#saleSendEnded(id);
-      if (session !== this.#operatorSession) return;
-      this.result = result;
-      if (this.#store.id === id && basketVisit === this.#store.loadGeneration)
-        this.#commitBasket(payload);
-      this.#showTicket(id, true, settlementForTicket("counter", result));
-      paid = true;
-    } catch (error) {
-      const unknown = reachedFiscal && this.#saleSendEnded(id, error);
-      if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
-      if (this.#askChangedDish(error, "pay", () => retry(lateSend))) return;
-      if (
-        tender.method === "card" &&
-        (error as { code?: string }).code === "bill.tip_not_allowed"
-      ) {
-        form?.restoreManualCard(tender);
-      }
-
-      if (
-        askCounterClosedZone(
-          error,
-          this.#lateSend.presentLateSend,
-          basketLines,
-          retry,
-          () =>
-            !this.#hasLeftCounterOrder(id, session) && basketVisit === this.#store.loadGeneration,
-        )
-      )
-        return;
-      const asked = lateSendAsked(error, basketLines);
-      const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
-      if (asked !== undefined) this.#lateSend.openCounterLateSend(asked, retry);
-      else if (approval !== undefined)
-        await this.#lateSend.askLateSendApproval(approval.lateSend, approval.pinError, retry);
-      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
-      else if (
-        !retried &&
-        ["station.no_replacement", "route.station_inactive"].includes(
-          (error as { code?: string }).code ?? "",
-        )
-      ) {
-        recheck = true;
-        inactiveChoice = (error as { code?: string }).code === "route.station_inactive";
-      } else if (
-        edit !== undefined &&
-        (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
-      ) {
-        return;
-      } else if (isVersionRefusal(error)) refreshed = await this.#menuOffers.refreshBasket();
-      else if (unknown) this.errorKey = "sale.unconfirmed";
-      else if (this.#dropChangedChoice(id, error)) {
-        this.errorKey = saleRefusalOf(error, { manualCard: tender.method === "card" }) ?? {
-          code: "invoice.choice_changed",
-        };
-        await this.#loading.reloadCounterOrder(id, session);
-      } else
-        this.errorKey =
-          saleRefusalOf(error, { manualCard: tender.method === "card" }) ??
-          (isPermanentSaleRefusal(error)
-            ? "sale.refused"
-            : reachedFiscal && isNetworkFailure(error)
-              ? "sale.unconfirmed"
-              : isTakePaymentRefusal(error)
-                ? "take_payment.not_permitted"
-                : counterError(error, "sale.error"));
-      paidMeanwhile = isPaymentsReceived(error);
-    } finally {
-      this.submitting = false;
-      this.sendingTender = null;
-    }
-    if (session !== this.#operatorSession) return;
-    if (paid) void this.#refreshListsAfterWrite(session, AFTER_SALE_READS);
-    if (paidMeanwhile) await this.#readHeldAfterPaidMeanwhile();
-    if (refreshed !== undefined)
-      await this.#afterVersionRefusal(refreshed, retried, () =>
-        this.#onConfirmPayment(event, true, lateSend, form, closedZoneId),
-      );
-    if (
-      recheck &&
-      (await this.#counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
-      session === this.#operatorSession
-    )
-      await this.#onConfirmPayment(event, true, lateSend, form, closedZoneId);
-  }
-
-  /** Another till took a payment on the basket's order first: the held orders are read again, so
-   * its pay card offers to take the rest as a bill payment. A failed read leaves the list. */
-  async #readHeldAfterPaidMeanwhile(): Promise<void> {
-    await this.#counterListRefresh.refreshHeldOrders().catch(() => undefined);
-  }
-
-  async #onCollectCard(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
-    if (this.submitting) return;
-    this.#cardAttemptsRunning++;
-    try {
-      await this.#collectCard(event, false, lateSend, closedZoneId);
-    } finally {
-      if (--this.#cardAttemptsRunning === 0) this.cardAttemptsOver++;
-    }
-  }
-
-  /**
-   * Like {@link TillApp.#onConfirmPayment}, sharing its `submitting` guard, but a decline, timeout or
-   * `network_unavailable` comes back as data, not a throw: nothing was filed, so it is recorded in
-   * {@link cardOutcome} and the basket stays, with no error banner.
-   */
-  async #collectCard(
-    event: Event,
-    retried: boolean,
-    lateSend?: LateSend,
-    closedZoneId?: string,
-  ): Promise<void> {
-    if (this.submitting || this.#refusePaidInPart()) return;
-    if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
-    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
-    const newOrder = !this.#store.persisted;
-    const placed = this.stage === "collect";
-    if (this.#refuseOverLimit()) return;
-    const choice =
-      !toF2 && this.invoiceChoice?.orderId === this.#store.id ? this.invoiceChoice : undefined;
-    if (placed && choice !== undefined && choice.saved !== true) {
-      this.errorKey = { code: "sale.full_invoice_unavailable" };
-      return;
-    }
-    const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onCollectCard(event, joinedAgreement(lateSend, confirmed), zoneId);
-    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
-    if (
-      this.counterService?.zoneOpen !== false &&
-      this.#lateSend.askLateSendAtCounter(lateSend, retry)
-    )
-      return;
-    this.submitting = true;
-    this.sendingTender = "card";
-    this.#counterSends++;
-    const session = this.#operatorSession;
-    const detail = (event as CustomEvent<CollectCardDetail>).detail;
-    const readerMakesSlip = this.#readerMakesSlip(detail.readerId);
-    const readerName = this.#readerName(detail.readerId);
-    const id = this.#store.id;
-    const basketVisit = this.#store.loadGeneration;
-    const lines = counterSaleLines(this.#store);
-    const basketLines = [...this.#store.lines];
-    const payload = this.#basketPayload();
-    this.errorKey = undefined;
-    this.#clearCardOutcome();
-    let reachedFiscal = false;
-    let paidMeanwhile = false;
-    let refreshed: "adopted" | "confirming" | "failed" | undefined;
-    let recheck = false;
-    let inactiveChoice = false;
-    let paid = false;
-    const answers = this.#changedDish.taken();
-    const edit =
-      this.#store.persisted && this.#store.dirty
-        ? { revision: this.#store.revision, label: this.#store.label, ...answers }
-        : undefined;
-    try {
-      if (
-        newOrder &&
-        this.#store.label &&
-        !(await this.#counterPlacement.parkForPayment(session, basketVisit, lateSend, closedZoneId))
-      )
-        return;
-      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
-      if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
-      if (session !== this.#operatorSession) return;
-      if (edit !== undefined) edit.revision = this.#store.revision;
-      reachedFiscal = true;
-      const language = this.#receiptLanguage.chosen(id);
-      const out = await this.#withReaderPayment(
-        true,
-        () =>
-          this.#payDirectReader(
-            {
-              expectedEdit: this.#counterExpectedEdit(id),
-              id,
-              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
-              lines: placed ? [] : basket,
-              ...(placed || edit === undefined ? {} : { edit }),
-              dining: this.#store.dining,
-              ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
-              ...(placed ? {} : choice?.invoice),
-              ...(language === undefined ? {} : { receiptLanguage: language }),
-              ...(detail.tip ? { tip: detail.tip } : {}),
-              ...(detail.simulationOutcome === undefined
-                ? {}
-                : { simulationOutcome: detail.simulationOutcome }),
-              // Omitted, the server uses the paying device's chosen reader, else its profile's default.
-              ...(detail.readerId === undefined ? {} : { readerId: detail.readerId }),
-              ...(lateSend === undefined ? {} : { lateSend }),
-              ...(closedZoneId === undefined ? {} : { closedZoneId }),
-              ...this.#customItemApproval(),
-            },
-            () => id === this.#store.id,
-          ),
-        id,
-      );
-      this.#saleSendEnded(id);
-      this.#heldForCardAnswer = undefined;
-      if (session !== this.#operatorSession) return;
-      if (out.outcome !== "captured" && out.outcome !== "partial") {
-        this.#cardOutcomes.set(id, { outcome: { ...out }, detail });
-        this.requestUpdate();
-      }
-      if (out.outcome !== "captured" && basketVisit !== this.#store.loadGeneration) return;
-      if (out.outcome === "partial") {
-        await this.#loading.reloadCounterOrder(id, session);
-        if (this.#hasLeftCounterOrder(id, session)) return;
-        const open = await this.#openBillPaying(
-          "contribution",
-          this.#counterPayLines(),
-          out.balance.outstanding,
-          { surface: "counter", billId: id, visit: session, startAtAmount: true },
-        );
-        if (!readerMakesSlip) this.#offerShortCaptureSlip(open, out.slipPaymentId);
-        return;
-      }
-      this.captureWarning = out.captureWarning ?? null;
-      if (out.outcome === "captured") {
-        this.result = out.ticket;
-        void this.#handOver.afterPayment(id);
-        if (this.#store.id === id && basketVisit === this.#store.loadGeneration)
-          this.#commitBasket(payload);
-        this.#showTicket(
-          id,
-          true,
-          settlementForTicket("counter", out.ticket, {
-            name: readerName,
-            printsSlip: readerMakesSlip,
-          }),
-        );
-        paid = true;
-      } else {
-        if (
-          edit !== undefined &&
-          !placed &&
-          out.outcome !== "timeout" &&
-          basketVisit === this.#store.loadGeneration
-        )
-          await this.#loading.reloadCounterOrder(id, session);
-        if (
-          newOrder &&
-          (await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader"))
-        ) {
-          this.#commitBasket(payload);
-          // As the server answers (`readOrderDinings`, `apps/server/src/order-dining.ts`): only a
-          // till-choice department switches, and a timeout leaves the payment attempt standing,
-          // which locks the way.
-          this.counterDiningChoice = {
-            orderId: id,
-            choice:
-              this.#store.diningStart?.policy !== "till_choice"
-                ? "none"
-                : out.outcome === "timeout"
-                  ? "locked"
-                  : "open",
-          };
-        }
-        // A timeout's resend is matched on the basket it sent, so its lines keep no ids until then.
-        if (out.outcome === "timeout") this.#holdForCardAnswer(id, session, basketVisit, payload);
-        else if (this.#store.persisted) await this.#readCustomLineIds(id, session);
-      }
-    } catch (error) {
-      const unknown = reachedFiscal && this.#saleSendEnded(id, error);
-      if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
-      if (this.#askChangedDish(error, "pay", () => retry(lateSend))) return;
-      const heldByCard = this.#store.editsHeldFor === "card_unanswered";
-      if (
-        askCounterClosedZone(
-          error,
-          this.#lateSend.presentLateSend,
-          basketLines,
-          retry,
-          () =>
-            !this.#hasLeftCounterOrder(id, session) && basketVisit === this.#store.loadGeneration,
-        )
-      )
-        return;
-      const asked = lateSendAsked(error, basketLines);
-      const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
-      if (asked !== undefined) this.#lateSend.openCounterLateSend(asked, retry);
-      else if (approval !== undefined)
-        await this.#lateSend.askLateSendApproval(approval.lateSend, approval.pinError, retry);
-      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
-      else if (
-        !retried &&
-        ["station.no_replacement", "route.station_inactive"].includes(
-          (error as { code?: string }).code ?? "",
-        )
-      ) {
-        recheck = true;
-        inactiveChoice = (error as { code?: string }).code === "route.station_inactive";
-      } else if (
-        edit !== undefined &&
-        (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
-      ) {
-        return;
-      } else if (isVersionRefusal(error) && !heldByCard)
-        refreshed = await this.#menuOffers.refreshBasket();
-      else if (unknown) this.errorKey = "sale.unconfirmed";
-      else if (this.#dropChangedChoice(id, error)) {
-        this.errorKey = { code: "invoice.choice_changed" };
-        await this.#loading.reloadCounterOrder(id, session);
-      } else
-        this.errorKey =
-          saleRefusalOf(error, { manualCard: false }) ??
-          (isPermanentSaleRefusal(error)
-            ? "sale.refused"
-            : reachedFiscal && isNetworkFailure(error)
-              ? "sale.unconfirmed"
-              : isReaderRefusal(error)
-                ? "card_reader.not_set_up"
-                : isTakePaymentRefusal(error)
-                  ? "take_payment.not_permitted"
-                  : isPaymentInFlight(error)
-                    ? "sale.payment_in_flight"
-                    : counterError(error, "sale.error"));
-      if (reachedFiscal && isNetworkFailure(error) && newOrder)
-        await this.#counterKitchenNote.adoptCreated(id, basketVisit, session, "reader-unconfirmed");
-      if (unknown) this.#holdForCardAnswer(id, session, basketVisit, payload);
-      // The first attempt is still pending at the box, so the hold waits for its answer.
-      else if (!(heldByCard && isPaymentInFlight(error))) {
-        this.#heldForCardAnswer = undefined;
-        if (heldByCard && reachedFiscal)
-          await this.#afterRefusedCardResend(id, session, edit?.revision);
-      }
-      paidMeanwhile = isPaymentsReceived(error);
-    } finally {
-      this.submitting = false;
-      this.sendingTender = null;
-    }
-    if (session !== this.#operatorSession) return;
-    if (paid) void this.#refreshListsAfterWrite(session, AFTER_SALE_READS);
-    if (paidMeanwhile) await this.#readHeldAfterPaidMeanwhile();
-    if (refreshed !== undefined)
-      await this.#afterVersionRefusal(refreshed, retried, () =>
-        this.#collectCard(event, true, lateSend, closedZoneId),
-      );
-    if (
-      recheck &&
-      (await this.#counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
-      session === this.#operatorSession
-    )
-      await this.#collectCard(event, true, lateSend, closedZoneId);
-  }
-
   readonly #counterBillBalance = new CounterBillBalanceRead(
     (billId, signal) => this.api.getBillBalance(billId, { signal }),
     () => this.requestUpdate(),
@@ -3979,30 +3478,6 @@ export class TillApp extends LitElement {
 
   #sayBillPayments(outstanding: string, reportOverpaid = false): void {
     this.errorKey = billPaymentsNotice(outstanding, reportOverpaid);
-  }
-
-  /** A held basket sends nothing until it is loaded again or cleared, or a refused retry finds its
-   * order's revision unchanged, except a placed order's payment and the identical retry of an
-   * unanswered card payment. */
-  #refuseUnreadBasket(collecting: boolean): boolean {
-    if (!this.#store.editsHeld || collecting) return false;
-    this.errorKey =
-      this.#canAddCounterRound() && this.#store.editsHeldFor === "unread"
-        ? "counter.round_reread_failed"
-        : heldRefusal(this.#store);
-    return true;
-  }
-
-  #refusePaidInPart(): boolean {
-    const held = this.#basketPaidInPart();
-    if (held !== undefined) this.#sayBillPayments(held.outstanding, true);
-    return held !== undefined;
-  }
-
-  /** For a park, save or payment of the basket; see {@link WorkingOrderStore.customItemApproval}. */
-  #customItemApproval(): { customItemApproval?: CustomItemApproval } {
-    const override = this.#store.customItemApproval;
-    return override === undefined ? {} : { customItemApproval: { override } };
   }
 
   /** A payment on `id` went out and staff may still need to see what became of it. */
@@ -4021,25 +3496,6 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  #onCheckBeforeTender(event: Event): void {
-    this.#counterPlacement.checkBeforeTender(
-      event,
-      () => this.#paymentsPaused(),
-      () =>
-        asksCustomItemPin(this.#store, this.permissions)
-          ? this.#askCustomItemApproval("custom_item.approval_at_pay")
-          : Promise.resolve(true),
-    );
-  }
-
-  /** Asks through the Counter's PIN dialog; false when the Counter is not on screen. */
-  #askCustomItemApproval(prompt: StringKey): Promise<boolean> {
-    const counter = this.renderRoot.querySelector("till-counter-screen");
-    if (counter !== null) return counter.askCustomItemApproval(prompt);
-    this.errorKey = "custom_item.approval_off_screen";
-    return Promise.resolve(false);
-  }
-
   /** A stored order's custom line with no id is read back. Unread, edits are held until the basket is
    * loaded again or cleared, so no save from it sends the line as new. */
   async #readCustomLineIds(id: string, session: number): Promise<boolean> {
@@ -4051,49 +3507,6 @@ export class TillApp extends LitElement {
     return read;
   }
 
-  /** A refused resend of a card-held basket. An edit it carried from `edited` was saved only if the
-   * order's revision moved; otherwise the box never held its lines, which stay as new. */
-  async #afterRefusedCardResend(
-    id: string,
-    session: number,
-    edited: number | undefined,
-  ): Promise<void> {
-    if (edited !== undefined) {
-      const visit = this.#store.loadGeneration;
-      let revision: number;
-      try {
-        revision = (await this.api.retrieveWorkingOrder(id)).revision;
-      } catch {
-        return this.#holdUnreadCustomLine(id, session, visit);
-      }
-      if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
-      if (revision === edited) return this.#store.endEditsHold();
-    }
-    await this.#readCustomLineIds(id, session);
-  }
-
-  /** A basket held while a reader payment of it has no answer, whose retry alone goes on as sent. */
-  #heldForCardAnswer?: { id: string; visit: number; payload: string };
-
-  /** While a reader payment of the basket has no answer its lines keep no ids, so a custom line
-   * holds the basket until it is loaded again or cleared, or a refused retry finds its order's
-   * revision unchanged (`#afterRefusedCardResend`); that payment's retry still goes. */
-  #holdForCardAnswer(id: string, session: number, visit: number, payload: string): void {
-    if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
-    if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
-    this.#store.holdEditsUntilLoad("card_unanswered");
-    this.#heldForCardAnswer = { id, visit, payload };
-  }
-
-  #retriesUnansweredCard(): boolean {
-    const held = this.#heldForCardAnswer;
-    return (
-      held?.id === this.#store.id &&
-      held.visit === this.#store.loadGeneration &&
-      held.payload === this.#basketPayload()
-    );
-  }
-
   /** For a basket whose lines were just stored and could not be read back: a custom line with no id
    * holds it until it is loaded again or cleared, so no save from it sends the line as new. */
   #holdUnreadCustomLine(id: string, session: number, visit: number): void {
@@ -4101,14 +3514,6 @@ export class TillApp extends LitElement {
     if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
     this.#store.holdEditsUntilLoad();
     this.errorKey = "held.reread_failed";
-  }
-
-  /** The approval held for the refused send is dropped; a right PIN sends it again. */
-  async #customItemPinAgain(retry: () => Promise<void>): Promise<void> {
-    const session = this.#operatorSession;
-    this.#store.customItemApproval = undefined;
-    if (!(await this.#askCustomItemApproval("custom_item.approval_refused"))) return;
-    if (session === this.#operatorSession) await retry();
   }
 
   readonly #partyKitchenNote = new PartyKitchenNote(this, {
@@ -4145,7 +3550,7 @@ export class TillApp extends LitElement {
   });
 
   readonly #counterRound = new CounterRound();
-  readonly #counterPlacement = new TillCounterPlacement({
+  readonly #placementOptions: CounterPlacementOptions = {
     store: this.#store,
     overLimit: this.#overLimit,
     counterKitchenNote: this.#counterKitchenNote,
@@ -4188,18 +3593,18 @@ export class TillApp extends LitElement {
     setCounterStoredInvoice: (invoice) => (this.#counterStoredInvoice = invoice),
     setReloadUnlock: (unlock) => (this.#endReloadLock = unlock),
     reloadChangedOrder: (...args) => this.#loading.reloadChangedOrder(...args),
-    refuseUnreadBasket: (collecting) => this.#refuseUnreadBasket(collecting),
+    refuseUnreadBasket: (collecting) => this.#counterTender.refuseUnreadBasket(collecting),
     basketPayload: () => this.#basketPayload(),
     saveInvoiceChoice: (...args) => this.#invoiceRecipient.saveChoice(...args),
     counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
-    customItemApproval: () => this.#customItemApproval(),
+    customItemApproval: () => this.#counterTender.customItemApproval(),
     commitBasket: (payload) => this.#commitBasket(payload),
     showTicket: (...args) => this.#showTicket(...args),
     recoverSettlingEdit: (...args) => this.#recoverSettlingEdit(...args),
     counterOffers: (...args) => this.#loading.counterOffers(...args),
     holdsMoney: (id) => this.#loading.holdsMoney(id),
     setSavedCounterFlow: (mode) => this.#setSavedCounterFlow(mode),
-    refuseOverLimit: (saving) => this.#refuseOverLimit(saving),
+    refuseOverLimit: (saving) => this.#counterTender.refuseOverLimit(saving),
     canAddCounterRound: () => this.#canAddCounterRound(),
     askLateSendAtCounter: (...args) => this.#lateSend.askLateSendAtCounter(...args),
     counterZone: () => this.counterServiceZoneId,
@@ -4214,12 +3619,48 @@ export class TillApp extends LitElement {
     openLateSend: (...args) => this.#lateSend.openLateSend(...args),
     openCounterLateSend: (...args) => this.#lateSend.openCounterLateSend(...args),
     askLateSendApproval: (...args) => this.#lateSend.askLateSendApproval(...args),
-    customItemPinAgain: (retry) => this.#customItemPinAgain(retry),
+    customItemPinAgain: (retry) => this.#counterTender.customItemPinAgain(retry),
     reloadCounterOrder: (...args) => this.#loading.reloadCounterOrder(...args),
     refreshListsAfterWrite: (...args) => this.#refreshListsAfterWrite(...args),
     afterVersionRefusal: (...args) => this.#afterVersionRefusal(...args),
     counterBillName: () => this.#counterBillName(),
     clearBasket: () => this.#clearBasket(),
+  };
+  readonly #counterPlacement = new TillCounterPlacement(this.#placementOptions);
+  readonly #counterTender = new TillCounterTender(this.#placementOptions, {
+    counterPlacement: this.#counterPlacement,
+    receiptLanguage: this.#receiptLanguage,
+    counterListRefresh: this.#counterListRefresh,
+    copiedBills: this.#copiedBills,
+    handOver: this.#handOver,
+    cardOutcomes: this.#cardOutcomes,
+    counterStoredInvoice: () => this.#counterStoredInvoice,
+    simplifiedInvoiceLimit: () => this.#simplifiedInvoiceLimit,
+    permissions: () => this.permissions,
+    renderRoot: () => this.renderRoot,
+    setSubmitting: (value) => (this.submitting = value),
+    setSendingTender: (value) => (this.sendingTender = value),
+    setCaptureWarning: (value) => (this.captureWarning = value),
+    startAttempt: () => this.#cardAttemptsRunning++,
+    endAttempt: () => {
+      if (--this.#cardAttemptsRunning === 0) this.cardAttemptsOver++;
+    },
+    requestUpdate: (...args) => this.requestUpdate(...args),
+    dropCounterChoice: (...args) => this.#dropCounterChoice(...args),
+    payInvoiceFacts: (...args) => this.#payInvoiceFacts(...args),
+    saleSendEnded: (...args) => this.#saleSendEnded(...args),
+    dropChangedChoice: (...args) => this.#dropChangedChoice(...args),
+    basketPaidInPart: (...args) => this.#basketPaidInPart(...args),
+    sayBillPayments: (...args) => this.#sayBillPayments(...args),
+    paymentsPaused: (...args) => this.#paymentsPaused(...args),
+    clearCardOutcome: (...args) => this.#clearCardOutcome(...args),
+    counterPayLines: (...args) => this.#counterPayLines(...args),
+    offerShortCaptureSlip: (...args) => this.#offerShortCaptureSlip(...args),
+    openBillPaying: (...args) => this.#openBillPaying(...args),
+    payDirectReader: (...args) => this.#payDirectReader(...args),
+    readerMakesSlip: (...args) => this.#readerMakesSlip(...args),
+    readerName: (...args) => this.#readerName(...args),
+    withReaderPayment: (reader, run, id) => this.#withReaderPayment(reader, run, id),
   });
 
   readonly #loading = new TillCounterOrderLoading({
@@ -4299,93 +3740,6 @@ export class TillApp extends LitElement {
       .some((node) => node instanceof HTMLElement && node.localName === "till-table-order-screen");
     if (table) void this.#partyKitchenNote.start(event.detail, editor);
     else void this.#counterKitchenNote.start(event.detail, editor);
-  }
-
-  async #counterPaymentLines(
-    lines: SaleLine[],
-    rows: readonly OrderLine[],
-    edited: boolean,
-    toF2: boolean,
-  ): Promise<SaleLine[] | undefined> {
-    if (!(await this.#counterKitchenNote.flush())) return undefined;
-    if (toF2 && !(await nothingToPay.saveReceiptForNothing(this.#nothingToPay()))) return undefined;
-    return edited ? lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire)) : lines;
-  }
-
-  async #reloadRefusedCounterPaymentEdit(
-    id: string,
-    error: unknown,
-    visit: number,
-  ): Promise<boolean> {
-    const code = (error as { code?: string }).code;
-    if (code === "working_order.not_open") {
-      const session = this.#operatorSession;
-      const current = () =>
-        session === this.#operatorSession && visit === this.#store.loadGeneration;
-      return (await this.#recoverSettlingEdit(id, error, "counter", current)) || !current();
-    }
-    const sentDish = code === undefined ? undefined : SENT_DISH_SAVE_REFUSALS.get(code);
-    if (code !== "working_order.out_of_date" && sentDish === undefined) return false;
-    await this.#loading.reloadChangedOrder(id, sentDish, stationNameOf(error));
-    return true;
-  }
-
-  /**
-   * Shares `submitting` with {@link TillApp.#onConfirmPayment}. Collect files the order's placed
-   * composition, never the local basket, so an edit made after placing does not reach the receipt.
-   */
-  async #onCollectOrder(event: Event): Promise<void> {
-    if (this.submitting) return;
-    const form = event
-      .composedPath()
-      .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
-      HTMLElementTagNameMap["till-tender-pay"] | undefined;
-    const id = this.#store.id;
-    const ours = () => this.#store.id === id;
-    const going = this.#copiedBills.goOn(id, "counter", ours);
-    if (going !== true && (!(await going) || this.submitting)) return;
-    this.submitting = true;
-    this.#counterSends++;
-    const session = this.#operatorSession;
-    const tender = (event as CustomEvent<ConfirmPaymentDetail>).detail;
-    this.sendingTender = tender.method;
-    this.errorKey = undefined;
-    let collected = false;
-    try {
-      const language = this.#receiptLanguage.chosen(id);
-      const shown = payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id);
-      const result = await this.api.collectOrder(id, tender, language, null, shown);
-      this.#saleSendEnded(id);
-      if (session !== this.#operatorSession) return;
-      this.result = result;
-      void this.#handOver.afterPayment(id);
-      this.#showTicket(id, true, settlementForTicket("counter", result));
-      collected = true;
-    } catch (error) {
-      // No preliminary save, so any network failure may have filed. Collect carries a tender, so a
-      // permanent refusal takes `sale.refused`.
-      const unknown = this.#saleSendEnded(id, error);
-      if (session !== this.#operatorSession) return;
-      if (!unknown && this.#copiedBills.refused(error, id, "counter")) return;
-      if (
-        tender.method === "card" &&
-        (error as { code?: string }).code === "bill.tip_not_allowed"
-      ) {
-        form?.restoreManualCard(tender);
-      }
-
-      this.errorKey = unknown
-        ? "sale.unconfirmed"
-        : (owedChangedRefusal(error, tender) ??
-          saleRefusalOf(error, { manualCard: tender.method === "card" }) ??
-          settlingErrorOf(error));
-      if (this.#dropChangedChoice(id, error)) await this.#loading.reloadCounterOrder(id, session);
-    } finally {
-      this.submitting = false;
-      this.sendingTender = null;
-    }
-    if (!collected || session !== this.#operatorSession) return;
-    void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_sale"]]);
   }
 
   readonly #opening = this.#createOpening(this);
@@ -7192,7 +6546,7 @@ export class TillApp extends LitElement {
       (this.#store.lines.length === 0 && this.#basketPaidInPart() === undefined)
     )
       return;
-    if (this.#refuseOverLimit()) return;
+    if (this.#counterTender.refuseOverLimit()) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCounterBillPay(event, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -7287,7 +6641,8 @@ export class TillApp extends LitElement {
             approval.pinError,
             retry,
           );
-        if (isCustomItemRefusal(error)) return void this.#customItemPinAgain(() => retry(lateSend));
+        if (isCustomItemRefusal(error))
+          return void this.#counterTender.customItemPinAgain(() => retry(lateSend));
         this.errorKey = counterError(error, "sale.error");
       }
       const code = (error as { code?: string }).code ?? "";
@@ -8859,7 +8214,7 @@ export class TillApp extends LitElement {
             this.#counterKitchenNote.close(event.detail.scopeKey, event.detail.visit);
           }
         }}
-        @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event, false, tenderAgreement(event))}
+        @confirm-payment=${(event: Event) => void this.#counterTender.onConfirmPayment(event, false, tenderAgreement(event))}
         @choose-invoice=${(event: Event) =>
           this.#invoiceRecipient.chooseCounter(
             event
@@ -8870,11 +8225,11 @@ export class TillApp extends LitElement {
               ),
           )}
         @choose-receipt-language=${() => this.#receiptLanguage.chooseCounter()}
-        @collect-card=${(event: Event) => void this.#onCollectCard(event, tenderAgreement(event))}
+        @collect-card=${(event: Event) => void this.#counterTender.onCollectCard(event, tenderAgreement(event))}
         @card-outcome-dismissed=${() => (this.dismissedCardOutcome = this.cardOutcome)}
-        @check-before-tender=${(event: Event) => this.#onCheckBeforeTender(event)}
+        @check-before-tender=${(event: Event) => this.#counterTender.onCheckBeforeTender(event)}
         @place-order=${() => void this.#counterPlacement.place()}
-        @collect-order=${(event: Event) => void this.#onCollectOrder(event)}
+        @collect-order=${(event: Event) => void this.#counterTender.onCollectOrder(event)}
         @paid-counter-receipt=${({ detail }: CustomEvent<{ id: string; saleId: string; current: () => boolean }>) => void this.#opening.openHistoricalReceipt({ saleId: detail.saleId, workingOrderId: detail.id, refundId: null, returnTo: "origin", giveBack: false }, detail.current)}
         @hand-over-order=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.order(detail.id)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
