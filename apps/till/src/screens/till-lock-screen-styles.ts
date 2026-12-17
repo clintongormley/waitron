@@ -10,13 +10,7 @@ export const tillLockScreenStyles = css`
     --pin-key-row-at-layout-height: var(--wt-till-keypad-row-height);
   }
 
-  /* Cap the login form and centre it — a wide till never stretches the roster or pad edge to edge. */
-  .screen {
-    inline-size: 100%;
-    max-width: var(--wt-till-form-column-width);
-    margin-inline: auto;
-  }
-
+  ${signInHeaderStyles}
   ${tillLockPhoneStyles}
 
   .pin-screen,
@@ -239,8 +233,6 @@ export const tillLockScreenStyles = css`
     grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
   }
 
-  ${signInHeaderStyles}
-
   [data-mode] {
     align-self: flex-end;
   }
@@ -254,10 +246,6 @@ export const tillLockScreenStyles = css`
     display: block;
     background: var(--wt-color-surface);
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-    --wt-menu-row-label-size: var(--wt-font-size-md);
-    --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
-    --wt-menu-row-padding-start: var(--wt-space-4);
-    margin-inline: calc(-1 * var(--wt-space-4));
     overflow-wrap: anywhere;
   }
 

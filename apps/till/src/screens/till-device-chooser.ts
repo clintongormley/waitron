@@ -21,17 +21,16 @@ export class TillDeviceChooser extends LitElement {
     css`
       :host {
         display: block;
+        padding-inline: var(--wt-space-4);
       }
 
       .screen {
         display: flex;
-        max-width: var(--wt-till-chooser-width);
-        margin-inline: auto;
         flex-direction: column;
       }
 
       .names-bar {
-        margin: var(--wt-space-3) var(--wt-space-4);
+        margin-block-start: var(--wt-space-3);
       }
 
       .heading {
@@ -45,24 +44,22 @@ export class TillDeviceChooser extends LitElement {
       }
 
       .hint {
-        margin: var(--wt-space-4);
+        margin-block: var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
 
       ul {
-        margin: 0;
+        margin-block: 0;
         padding: 0;
         list-style: none;
         background: var(--wt-color-surface);
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-        --wt-menu-row-label-size: var(--wt-font-size-md);
-        --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
         overflow-wrap: anywhere;
       }
 
       .setup {
         --wt-action-font-size: var(--wt-font-size-till-action);
-        padding: var(--wt-space-5) var(--wt-space-4);
+        padding-block: var(--wt-space-5);
       }
 
       wt-dialog {
@@ -83,6 +80,7 @@ export class TillDeviceChooser extends LitElement {
   /** Injectable so a test can assert the navigation without navigating the runner. */
   @property({ attribute: false }) navigate: (url: string) => void = (url) => location.assign(url);
 
+  @property({ attribute: false }) pickedLocale?: () => string | undefined;
   @property({ attribute: false }) list?: DevDeviceList;
   @state() private loadFailed = false;
   @state() private settingUp = false;
@@ -107,9 +105,9 @@ export class TillDeviceChooser extends LitElement {
     }
   }
 
-  #use(id: string): void {
+  #use(id: string, kind?: string): void {
     try {
-      setDevDeviceId(id);
+      setDevDeviceId(id, kind === "pos" ? this.pickedLocale?.() : undefined);
       this.navigate("/app/");
     } catch {
       this.loadFailed = true;
@@ -152,7 +150,7 @@ export class TillDeviceChooser extends LitElement {
       if (!group.length) return null;
       return html`<section>
         <h2>${deviceKindLabel(kind)}</h2>
-        <ul>
+        <ul class="roster names">
           ${group.map(
             ({ id, label }) =>
               html`<li>
@@ -162,7 +160,7 @@ export class TillDeviceChooser extends LitElement {
                   divider
                   data-use=${id}
                   label=${label}
-                  @click=${() => this.#use(id)}
+                  @click=${() => this.#use(id, kind)}
                 ></wt-menu-row>
               </li>`,
           )}

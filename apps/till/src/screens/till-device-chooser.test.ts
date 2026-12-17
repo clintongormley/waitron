@@ -67,6 +67,8 @@ describe("till-device-chooser", () => {
     });
     await flush(el);
     const root = el.shadowRoot!;
+    el.style.width = "1024px";
+    expect(root.querySelector("ul")!.getBoundingClientRect().width).toBe(416);
     const headings = () => [...root.querySelectorAll("h2")].map((h) => h.textContent);
     expect(headings()).toEqual(["Point of Sale", "Station screens"]);
     expect(
@@ -85,6 +87,10 @@ describe("till-device-chooser", () => {
   it("offers the sign-in menu without a switch to the current screen", async () => {
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", { api: stubApi() });
     const menu = el.shadowRoot!.querySelector("wt-row-actions");
+    await userEvent.click(menu!.shadowRoot!.querySelector("button")!);
+    const row = menu!.querySelector(".about")!;
+    expect.soft(row.getBoundingClientRect().height).toBe(48);
+    expect(getComputedStyle(row.shadowRoot!.querySelector("button")!).fontSize).toBe("14px");
     expect(menu?.querySelector("wt-language-chooser")).toBeTruthy();
     expect(menu!.querySelector("[data-switch-device]")).toBeNull();
     expect(getComputedStyle(el.shadowRoot!.querySelector("h1")!).fontSize).toBe("18px");

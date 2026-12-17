@@ -16,6 +16,23 @@ export const screenMenuIconStyles = css`
 
 export const signInHeaderStyles = css`
   ${screenMenuIconStyles}
+  .screen {
+    inline-size: 100%;
+    max-width: var(--wt-till-form-column-width);
+    margin-inline: auto;
+  }
+
+  .roster.names,
+  .names-bar wt-row-actions {
+    --wt-menu-row-label-size: var(--wt-font-size-md);
+    --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+  }
+
+  .roster.names {
+    --wt-menu-row-padding-start: var(--wt-space-4);
+    margin-inline: calc(-1 * var(--wt-space-4));
+  }
+
   .names-bar {
     display: flex;
     align-items: center;

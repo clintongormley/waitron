@@ -419,7 +419,7 @@ import type {
   KitchenScreenKind,
   ResolvedKitchenScreen,
 } from "./api/device-session-api.js";
-import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
+import { readDevDeviceId, clearDevDeviceId, takeDeviceLocale } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
 import { tenderAgreement, type CardOutcome, type CollectCardDetail } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
@@ -2940,6 +2940,13 @@ export class TillApp extends LitElement {
     this.devDevices = undefined;
     try {
       this.devTab = readDevDeviceId() !== null;
+      if (this.devTab) {
+        const picked = takeDeviceLocale();
+        if (picked && this.#preLoginChoice === undefined) {
+          this.#preLoginChoice = picked;
+          setLocale(picked);
+        }
+      }
     } catch {
       this.errorKey = "boot.error";
       return;
@@ -8325,6 +8332,7 @@ export class TillApp extends LitElement {
             ? html`<till-device-chooser
                 .api=${this.api}
                 .list=${this.devDevices}
+                .pickedLocale=${() => this.#preLoginChoice}
                 .venueDisplayName=${this.venueDisplayName}
               ></till-device-chooser>`
             : this.frontDoor === "enrol"
