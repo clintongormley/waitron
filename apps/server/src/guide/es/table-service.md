@@ -41,6 +41,9 @@ En **Cancelaciones y descuentos**, abre un motivo guardado en otra pestaña para
 sitio en la lista. Haz clic con el botón derecho en su nombre o en **Editar** y elige
 **Abrir enlace en una pestaña nueva**.
 
+Si no se cargan los motivos o el límite de descuento por cuenta, pulsa **Reintentar**.
+Se conservan los cambios que aún no hayas guardado en el límite.
+
 En **Cancelaciones y descuentos**, dentro de **Configuración del local**, elige **Siempre** en
 **Cuándo necesita aprobación** para que el personal que no puede aprobar descuentos necesite el
 PIN de una persona autorizada cada vez que use ese motivo. Los nuevos motivos de descuento empiezan en **Siempre**.

@@ -5,11 +5,15 @@ import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import {
   QueryController,
+  readFailure,
   codeMessage,
   codeOf,
   currentLocale,
   isUnreachableReadError,
 } from "@waitron/dashboard-kit";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   mainContentLanguages,
@@ -182,6 +186,9 @@ export class AdjustmentReasonsScreen extends LitElement {
     rowActivateStyles,
     reasonTableStyles,
     reasonsScreenBaseStyles,
+    FirstListRead.styles,
+    firstReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       .choice {
         display: flex;
@@ -284,7 +291,7 @@ export class AdjustmentReasonsScreen extends LitElement {
 
   @state() private reasons?: AdjustmentReason[];
   @state() private search = "";
-  @state() private loadError?: string;
+  @state() private loadError?: ReturnType<typeof readFailure>;
   @state() private actionError?: string;
   @state() private savedLinkUnavailable = false;
   readonly #savedLinkRefusal = new ListRefusalActions(this, "table", () => {
@@ -301,7 +308,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   @state() private editorError?: string;
   @state() private busy = false;
   @state() private settings?: AdjustmentSettings;
-  @state() private limitLoadError?: string;
+  @state() private limitLoadError?: ReturnType<typeof readFailure>;
   /** What the operator chose; undefined until they change a field, so a refresh shows the saved
    * limit without replacing a value being typed. */
   @state() private limitDraft?: LimitDraft;
@@ -400,16 +407,16 @@ export class AdjustmentReasonsScreen extends LitElement {
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
-    () => {
-      this.loadError = t("adjustments.load_error");
+    (error) => {
+      this.loadError = readFailure(error, t("adjustments.load_error"), "");
     },
   );
 
   readonly #settingsQueries = new QueryController(
     this,
     () => this.api.liveData,
-    () => {
-      this.limitLoadError = t("adjustments.limit.load_error");
+    (error) => {
+      this.limitLoadError = readFailure(error, t("adjustments.limit.load_error"), "");
     },
   );
 
@@ -519,8 +526,8 @@ export class AdjustmentReasonsScreen extends LitElement {
           this.limitLoadError = undefined;
         },
       );
-    } catch {
-      this.limitLoadError = t("adjustments.limit.load_error");
+    } catch (error) {
+      this.limitLoadError = readFailure(error, t("adjustments.limit.load_error"), "");
     }
   }
 
@@ -552,8 +559,8 @@ export class AdjustmentReasonsScreen extends LitElement {
           this.#restoreAddress();
         },
       );
-    } catch {
-      this.loadError = t("adjustments.load_error");
+    } catch (error) {
+      this.loadError = readFailure(error, t("adjustments.load_error"), "");
     }
   }
 
@@ -1068,12 +1075,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     return html`<section class="limit" data-test="limit" aria-labelledby="limit-heading">
       <h2 id="limit-heading">${t("adjustments.limit.heading")}</h2>
       <p class="hint">${t("adjustments.limit.intro")}</p>
-      ${
-        this.limitLoadError
-          ? html`<p class="alert" role="alert" data-test="limit-alert">${this.limitLoadError}</p>`
-          : nothing
-      }
-      ${this.settings ? this.#limitForm() : nothing}
+      ${this.settings ? this.#limitForm() : this.limitLoadError ? nothing : this.#limitRead.render("loading-limit", this.#listRead.view !== "waiting")}
     </section>`;
   }
 
@@ -1434,12 +1436,23 @@ export class AdjustmentReasonsScreen extends LitElement {
     this.#refusalResize.observe(lists);
   }
 
+  readonly #listRead = new FirstListRead(this, () => !this.reasons && !this.loadError, {
+    locale: currentLocale,
+  });
+  readonly #limitRead = new FirstListRead(this, () => !this.settings && !this.limitLoadError, {
+    locale: currentLocale,
+  });
+
   override render() {
     // A read's failure never replaces an action's; a read's recovery clears only its own.
-    const alert = this.actionError ?? this.loadError;
+    const alert = this.actionError;
+    const failure = this.limitLoadError?.unreachable
+      ? this.limitLoadError
+      : (this.loadError ?? this.limitLoadError);
     return html`<h1>${t("adjustments.title")}</h1>
       <p class="intro">${t("adjustments.intro")}</p>
       ${alert ? html`<p class="alert" role="alert" data-test="page-alert">${alert}</p>` : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => Promise.all([this.loadError && this.#load(), this.limitLoadError && this.#loadSettings()]), true) : nothing}
       <div class="toolbar">${this.#renderSearch()}</div>
       ${
         this.reasons
@@ -1461,7 +1474,9 @@ export class AdjustmentReasonsScreen extends LitElement {
                 }),
               )}
             </div>`
-          : nothing
+          : this.loadError
+            ? nothing
+            : this.#listRead.render()
       }
       ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;
   }

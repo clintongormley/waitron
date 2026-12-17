@@ -640,9 +640,9 @@ it("an accepted limit commits before a failed settings refresh", async () => {
   expect(observed).toEqual([false]);
   expect(api.saveSettings).toHaveBeenCalledWith(settings("12.50"));
   expect(value(screen, "maxBillComp")).toBe("12.50");
-  expect(screen.shadowRoot!.querySelector('[data-test="limit-alert"]')!.textContent).toContain(
-    "could not be loaded",
-  );
+  expect(
+    screen.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!.textContent,
+  ).toContain("Can't reach the box.");
   expect(unload()).toBe(false);
 });
 it("a refused settings write keeps the limit dirty", async () => {
