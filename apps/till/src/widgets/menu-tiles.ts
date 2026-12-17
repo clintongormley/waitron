@@ -156,6 +156,10 @@ export function customItemTile(host: EventTarget): TemplateResult {
 }
 
 export const compactDishNameStyles: CSSResult = css`
+  :host([wrap-dish-names]) [data-kind="product"] .name {
+    --name-ellipsis-room: var(--wt-space-1);
+  }
+
   @media ${unsafeCSS(PHONE_WIDTH)},
     ${unsafeCSS(LANDSCAPE_PHONE)},
     (orientation: portrait) and (width <= 900px) {

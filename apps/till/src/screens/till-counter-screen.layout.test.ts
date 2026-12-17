@@ -23,6 +23,7 @@ import {
   textRects,
   expectNoA11yViolations,
 } from "../widgets/test-helpers.js";
+import { WINDOW_BUTTON_FONT_SIZE } from "../window-button-size.js";
 import "./till-counter-screen.js";
 import "../widgets/till-shell.js";
 import "../widgets/notice-strip.js";
@@ -130,6 +131,7 @@ async function mountCounter(
     selectedMenuId: "drinks",
     makeAtStations: stations,
   });
+  el.style.setProperty("--wt-font-size-till-action", WINDOW_BUTTON_FONT_SIZE);
   return el;
 }
 
@@ -237,15 +239,18 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
   }
 });
 
-/** Beside the order a counted name is an uncounted one's size, as on the table's menu; in the
- * narrow Counter's Menu sheet, smaller. */
-const COUNTED_NAME_SIZE: Record<"beside" | "sheet", Record<number, string>> = {
-  beside: { 100: "14px", 130: "18px" },
+const COUNTED_NAME_SIZE: Record<"wide" | "compact" | "sheet", Record<number, string>> = {
+  wide: { 100: "16px", 130: "20.5px" },
+  compact: { 100: "14px", 130: "18px" },
   sheet: { 100: "12px", 130: "16px" },
 };
 
 /** A 130% case must draw scaled text. */
-function expectDrawnAt(el: HTMLElement, scale: number, where: "beside" | "sheet" = "beside"): void {
+function expectDrawnAt(
+  el: HTMLElement,
+  scale: number,
+  where: keyof typeof COUNTED_NAME_SIZE = "wide",
+): void {
   const name = inShadow(
     el.shadowRoot!.querySelector("till-menu-browser"),
     '[data-kind="product"][data-in-order] .name',
@@ -335,6 +340,7 @@ async function mountLongNames(
     selectedMenuId: "drinks",
     makeAtStations: stations,
   });
+  el.style.setProperty("--wt-font-size-till-action", WINDOW_BUTTON_FONT_SIZE);
   const noBreak = new CSSStyleSheet();
   noBreak.replaceSync(".name, .product-name { overflow-wrap: normal !important; }");
   for (const tag of ["till-menu-browser", "till-basket"]) {
@@ -343,7 +349,7 @@ async function mountLongNames(
   }
   await inPhoneFont(el);
   if (el.wide) {
-    expectDrawnAt(el, scale);
+    expectDrawnAt(el, scale, width >= 1024 ? "wide" : "compact");
     return el;
   }
   await userEvent.click(
