@@ -550,7 +550,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).**
-  Counter payment and reader retries now live in `apps/till/src/screens/till-counter-tender.ts`.
+  Counter tender and reader retries live in `till-counter-tender.ts`. Bill payment confirmation,
+  Stop and the result now share `bill-payment-results.ts`.
   The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 

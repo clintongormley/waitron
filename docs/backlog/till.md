@@ -2407,7 +2407,8 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [station choices and late orders plan](../superpowers/plans/2026-12-16-f-split-till-67.md), and
 [kitchen screens and table refreshes plan](../superpowers/plans/2026-12-17-f-split-till-68.md),
 [bill requests and table changes plan](../superpowers/plans/2026-12-17-f-split-till-69.md),
-[Counter payments and reader retry plan](../superpowers/plans/2026-12-17-f-split-till-70.md).
+[Counter payments and reader retry plan](../superpowers/plans/2026-12-17-f-split-till-70.md),
+[bill payment confirmation and results plan](../superpowers/plans/2026-12-17-f-split-till-71.md).
 
 The Floor map, today’s layout edits and the Table Order draft templates have their
 own files. Split a table and Move dishes each keep their selection, live re-reads and
@@ -2437,11 +2438,11 @@ Held and Waiting orders share one loader. Table and Counter dining changes share
 One reader refreshes the open table’s lines, groups and bills. Allergy refresh and draft Send
 recovery still fetch groups and current orders directly. The app still chooses the bill to show.
 Find a bill or receipt keeps receipt opening, Give back and the return to search together.
-Bill payment results now have their own file. The app still reads the settled receipt and shows Paid.
+Bill payment results now include Confirm, Stop, retries, reading the settled receipt and showing Paid.
 Bill refund approval, retries and acknowledgment now sit beside the refund window.
 Whole table payments and opening Pay from Find a bill share a file. The app still draws Pay.
 The [box connection](../superpowers/plans/2026-12-16-f-split-till-65.md) handles live updates, switching boxes and Reload.
-Pay’s amount checks, previews and refusals share a file. The app still sends and retries payments.
+Pay’s amount checks, previews and refusals share a file. The app still opens and closes Pay.
 
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
