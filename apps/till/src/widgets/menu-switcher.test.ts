@@ -178,7 +178,6 @@ describe("till-menu-switcher", () => {
     const [now, next] = [...el.shadowRoot!.querySelectorAll("dd")].map((value) =>
       value.getBoundingClientRect(),
     );
-    // The frame's 15 px text at its 1.35 line height (20.25), and 6 between the rows.
     expect(now!.height).toBeCloseTo(20.25, 1);
     expect(next!.top - now!.top).toBeCloseTo(26.25, 0);
     // Within a pixel: CI's fonts drew 130.5 where a Mac draws 131.
@@ -207,6 +206,10 @@ describe("till-menu-switcher", () => {
       ["Staff meals", "For staff", "false"],
     ]);
     const [ticked, other] = menuBoxRows(el);
+    expect(getComputedStyle(ticked!.querySelector("[data-menu-row-name]")!).fontSize).toBe("16px");
+    expect(getComputedStyle(ticked!.querySelector("[data-menu-audience]")!).fontSize).toBe("14px");
+    expect(getComputedStyle(el.shadowRoot!.querySelector(".when dt")!).fontSize).toBe("12px");
+    expect(getComputedStyle(el.shadowRoot!.querySelector(".when dd")!).fontSize).toBe("14px");
     expect(getComputedStyle(ticked!).backgroundColor).not.toBe(
       getComputedStyle(other!).backgroundColor,
     );

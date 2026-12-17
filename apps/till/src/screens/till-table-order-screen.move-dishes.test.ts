@@ -1197,7 +1197,7 @@ describe("on a phone with the order's foot held at the bottom", () => {
       const name = row.querySelector(".name")!;
       expect(name.getBoundingClientRect().left).toBe(16);
       expect(getComputedStyle(name)).toMatchObject({ fontSize: "16px", fontWeight: "500" });
-      expect(getComputedStyle(row.querySelector(".extra")!).fontSize).toBe("13px");
+      expect(getComputedStyle(row.querySelector(".extra")!).fontSize).toBe("14px");
       expect(getComputedStyle(confirm(el).shadowRoot!.querySelector("button")!).fontSize).toBe(
         "16px",
       );

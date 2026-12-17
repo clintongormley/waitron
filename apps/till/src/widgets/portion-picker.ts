@@ -102,7 +102,7 @@ export class TillPortionPicker extends LitElement {
         font-weight: var(--wt-font-weight-medium);
       }
       .quantity-row .extra {
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+        font-size: var(--wt-font-size-md);
       }
       .quantity-row .reason {
         grid-column: 1 / -1;

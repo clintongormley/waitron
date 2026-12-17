@@ -135,6 +135,7 @@ it("aligns the menu and dish names and indents its included plates on a phone", 
     expect(getComputedStyle(price).fontSize).toBe("15px");
     const options = name.querySelector(".more")!;
     expect(options.textContent).toBe("Chips");
+    expect(getComputedStyle(options).fontSize).toBe("14px");
     expect(getComputedStyle(options).fontWeight).toBe("400");
 
     const bill = el.bill!;

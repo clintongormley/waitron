@@ -1118,6 +1118,7 @@ it("uses only the supplied reminder to show due/snooze/fire above the affected c
   const el = await mount(data);
   const reminder = find(el, "[data-group-reminder]");
   expect(reminder.previousElementSibling).toBe(find(el, '[data-sent-section="starters"]'));
+  expect(getComputedStyle(reminder).fontSize).toBe("14px");
   expect(reminder.nextElementSibling).toBe(find(el, '[data-sent-section="g"]'));
   expect(root(el).querySelector('[data-group-fire="g"]')).toBeNull();
   const heading = find(

@@ -115,8 +115,8 @@ export class TillMenuSwitcher extends LitElement {
         align-items: baseline;
         margin: 0;
         padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4) var(--wt-space-3);
-        font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
-        line-height: 1.35;
+        font-size: var(--wt-font-size-md);
+        line-height: calc(20.25 / 14);
       }
       .when:focus-visible {
         outline: var(--wt-focus-ring);
@@ -125,7 +125,7 @@ export class TillMenuSwitcher extends LitElement {
       .when dt {
         padding-inline-end: var(--wt-space-2);
         color: var(--wt-color-text-muted);
-        font-size: calc(var(--wt-font-size-sm) + var(--wt-field-line-width));
+        font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
       }
       .when dd {
@@ -146,13 +146,13 @@ export class TillMenuSwitcher extends LitElement {
       }
       [data-menu-row-name] {
         display: block;
-        font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
+        font-size: var(--wt-font-size-till-action);
         font-weight: var(--wt-font-weight-bold);
       }
       [data-menu-audience] {
         display: block;
         color: var(--wt-color-text-muted);
-        font-size: calc(var(--wt-font-size-sm) + var(--wt-field-line-width));
+        font-size: var(--wt-font-size-md);
       }
     `,
   ];

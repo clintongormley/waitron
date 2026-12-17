@@ -96,7 +96,7 @@ export class TillSetMenuBillView extends LitElement {
       .more {
         display: block;
         font-weight: var(--wt-font-weight-normal);
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+        font-size: var(--wt-font-size-md);
       }
       .amount {
         grid-column: 4;

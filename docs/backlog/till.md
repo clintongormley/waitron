@@ -644,9 +644,6 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
   the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
-- **Type sizes.** Check the remaining 13 px text against the till scale in the floor zone mark,
-  station line, clock state, portion picker, paid items and set-menu bill. Check the menu switcher’s
-  list and the sent order reminder too.
 - **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two
   answers full width.
 - **Edges (critique):** the forgotten band is inset 8 px against the bill's 16; prices stop about

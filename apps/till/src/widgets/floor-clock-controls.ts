@@ -31,7 +31,7 @@ export const floorClockStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     color: var(--wt-color-text-muted);
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-size: var(--wt-font-size-md);
   }
 
   .clock-dot {

@@ -719,6 +719,10 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByRole("button", { name: "Start break" }), { timeout: 2000 })
       .toBeVisible();
+    const clockLine = query(el, "till-account-visit")!.shadowRoot!.querySelector(
+      "[data-clock-state]",
+    )!;
+    expect(getComputedStyle(clockLine).fontSize).toBe("14px");
     await page.getByRole("button", { name: "Phone", exact: true }).click({ timeout: 2000 });
     const phone = page.getByRole("textbox", { name: "Phone" });
     await phone.fill("12", { timeout: 2000 });

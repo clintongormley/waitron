@@ -95,16 +95,13 @@ export const itemsPaidStyles = css`
   .items-paid-remaining h2 {
     padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4)
       calc(var(--wt-space-2) - var(--wt-space-1) / 2);
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-size: var(--wt-font-size-md);
   }
   .items-paid-remaining wt-dish-pick-row::part(row) {
     grid-template-columns: var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
   }
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
-  }
-  [data-counter-paid] .items-paid-remaining h2 {
-    font-size: var(--wt-font-size-md);
   }
   [data-counter-paid] .items-paid-remaining wt-dish-pick-row::part(row) {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);

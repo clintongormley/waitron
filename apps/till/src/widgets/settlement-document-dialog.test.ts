@@ -1622,6 +1622,8 @@ it.each([
           canRetry: false,
         },
       });
+    const heading = row.closest(".items-paid-remaining")!.querySelector("h2")!;
+    expect(getComputedStyle(heading).fontSize).toBe("14px");
     const tap = slip.getBoundingClientRect();
     const rowText = ["#dish-quantity", "#dish-label", "#dish-amount"].map((part) =>
       textBox(row.shadowRoot!.querySelector(part)!),
