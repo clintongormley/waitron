@@ -236,8 +236,11 @@ export class RefusalBox implements ReactiveController {
     printBill: Pick<PrintBill, "errorShown" | "closeError">,
     error: CounterError | undefined,
   ): void {
-    if (this.#waiting) return;
-    if (printBill.errorShown() !== undefined) printBill.closeError();
+    const printError = printBill.errorShown();
+    const [visiblePrint, visibleApp] = this.#boxed;
+    if (printError !== undefined && (!this.#waiting || printError === visiblePrint))
+      printBill.closeError();
+    if (this.#waiting && error !== visibleApp) return;
     if (error !== undefined && error !== "boot.error" && !saysPaymentOutcome(error)) this.#clear();
   }
 

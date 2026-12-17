@@ -1028,6 +1028,19 @@ describe("A1976 a refusal around an open window", () => {
     },
   );
 
+  it("editing a dish ends the visible print refusal while a new refusal waits", async () => {
+    const { el, order } = await atOrder(WIDE);
+    await addDish(el, order);
+    Object.assign(el.api, { endMeal: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+    emit(order, "end-meal", { workingOrderId: "wo-4" });
+    await expect.poll(() => lines(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
+    await settings(el, true);
+    await refuse(el, "held.stale");
+    order.draftStore!.setLineExtras(0, { note: "no nuts" });
+    await settings(el, false);
+    await expect.poll(() => lines(el).map(words)).toEqual([t("held.stale")]);
+  });
+
   it("the same refusal raised again while the window is open appears on return", async () => {
     const { el } = await atOrder(WIDE);
     await refuse(el, "held.stale");

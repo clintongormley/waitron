@@ -680,6 +680,15 @@ describe("NFC throughout the till", () => {
         el.shadowRoot!.querySelector("[data-refusal-stack] wt-banner")?.textContent?.trim(),
       )
       .toBe(t("held.stale"));
+    const bar = el
+      .shadowRoot!.querySelector("till-counter-screen")!
+      .shadowRoot!.querySelector("till-counter-floor")!
+      .shadowRoot!.querySelector(".new-order")!;
+    const stack = el.shadowRoot!.querySelector("[data-refusal-stack]")!;
+    expect(bar.getBoundingClientRect().top - stack.getBoundingClientRect().bottom).toBeCloseTo(
+      8,
+      0,
+    );
   });
   it("a Waitron tag the Counter cannot use produces a floating refusal without a pick", async () => {
     const { el, requests } = await mountEquipmentApp();

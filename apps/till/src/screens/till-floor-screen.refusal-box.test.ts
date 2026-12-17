@@ -210,6 +210,9 @@ it("stacks an app refusal above the floor refusal and closes them independently"
   const messages = () =>
     [...stack.querySelectorAll("wt-banner")].map((box) => box.textContent!.trim());
   expect(messages()).toEqual([t("held.stale"), FIXED]);
+  expect(
+    footOf(controls).getBoundingClientRect().top - stack.getBoundingClientRect().bottom,
+  ).toBeCloseTo(8, 0);
   await userEvent.click(closeOf(floor));
   await flush(el);
   expect(messages()).toEqual([FIXED]);

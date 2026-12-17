@@ -73,6 +73,8 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
       order.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect().bottom,
     );
     expect(rect.bottom).toBeLessThan(innerHeight);
+    const screen = order.shadowRoot!.querySelector(".loading-screen")!;
+    expect(screen.getBoundingClientRect().bottom - rect.bottom).toBeCloseTo(8, 0);
   });
 
   it("leaves an open order's bar where it was when a refusal comes", async () => {
