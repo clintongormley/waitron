@@ -848,7 +848,6 @@ describe("till-modifier-picker", () => {
   it("refuses to confirm while a required list is unsatisfied (the guard)", async () => {
     const store = new WorkingOrderStore();
     const { el, picker } = await openPicker(sandwich, "Bocadillo", store);
-    // Force-click Add past its disabled state: nothing rings and the picker stays open.
     addButton(picker).click();
     await el.updateComplete;
     expect(store.lines).toHaveLength(0);
