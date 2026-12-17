@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
-  focusFirstInvalid,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -21,7 +20,7 @@ import { t } from "../i18n/t.js";
 import { percentText } from "../state/discount-check-words.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { trackDialog } from "./track-dialog.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import { AmountFeedback, amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 export interface CustomItemDetail {
   name: string;
@@ -123,7 +122,7 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) panelInset = 0;
 
   @state() private draft: Draft = { ...EMPTY };
-  @state() private attempted = false;
+  readonly #feedback = new AmountFeedback(this);
   @state() private active = true;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -209,13 +208,12 @@ export class TillCustomItemDialog extends LitElement {
     this.renderRoot.querySelector<HTMLElement>(".pad-wrap")!.focus();
   }
 
-  async #add(): Promise<void> {
+  #add(): void {
     if (!this.isConnected || !this.active || this.#noRates()) return;
     if (saveActionState(this.#scope).unchanged) return;
-    this.attempted = true;
+    this.#feedback.press();
     if (this.#nameError() !== "" || this.#priceError() !== "" || this.#rateError() !== "") {
-      await this.updateComplete;
-      await focusFirstInvalid(this.shadowRoot!);
+      void this.#feedback.focus(this.shadowRoot!);
       return;
     }
     const rate = this.#rateValue();
@@ -270,9 +268,9 @@ export class TillCustomItemDialog extends LitElement {
   }
 
   override render() {
-    const nameError = this.attempted ? this.#nameError() : "";
-    const priceError = this.attempted || this.draft.price !== "" ? this.#priceError() : "";
-    const rateError = this.attempted ? this.#rateError() : "";
+    const nameError = this.#feedback.attempted ? this.#nameError() : "";
+    const priceError = this.#feedback.error(this.#priceError());
+    const rateError = this.#feedback.attempted ? this.#rateError() : "";
     const marked = nameError !== "" || priceError !== "" || rateError !== "";
     const noRates = this.#noRates();
     const { unchanged } = saveActionState(this.#scope);
@@ -284,6 +282,7 @@ export class TillCustomItemDialog extends LitElement {
       required: true,
       value: this.draft.price,
       error: priceError,
+      reserveError: t("custom_item.price_invalid"),
       change: (event) => {
         event.stopPropagation();
         this.#change({ price: event.detail.value });
@@ -348,7 +347,7 @@ export class TillCustomItemDialog extends LitElement {
           data-custom-add
           variant=${unchanged || noRates ? "secondary" : "primary"}
           ?disabled=${unchanged || noRates || marked}
-          @click=${() => void this.#add()}
+          @click=${() => this.#add()}
         >
           ${t("action.add")}
         </wt-button>

@@ -44,6 +44,7 @@ export function renderPickerQuantity({
       padValue,
       required: true,
       compact: true,
+      reserveError: t("line.quantity_invalid"),
       error,
       change,
       enter: onEnter,

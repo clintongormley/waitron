@@ -378,6 +378,12 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     const input = () => amount().shadowRoot!.querySelector("input")!;
     tile.click();
     await panel.updateComplete;
+    expect(add()?.disabled).toBe(false);
+    expect(add()?.variant).toBe("primary");
+    expect(amount().error).toBe("");
+    add()!.click();
+    await panel.updateComplete;
+    expect(amount().error).toBe(t("line.quantity_invalid"));
     expect(add()?.disabled).toBe(true);
     expect(add()?.variant).toBe("secondary");
     expect(amount()?.label).toBe(product.name);
@@ -393,9 +399,10 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     await userEvent.fill(input(), "1000000000");
     expect(add()?.disabled).toBe(true);
     await userEvent.fill(input(), "0,");
-    expect(amount().error).toBe("");
+    expect(amount().error).toBe(t("line.quantity_invalid"));
     await userEvent.keyboard("125");
     expect(input().value).toBe("0,125");
+    expect(amount().error).toBe("");
     expect(getComputedStyle(input()).textAlign).toBe("end");
     input().dispatchEvent(
       new KeyboardEvent("keydown", {

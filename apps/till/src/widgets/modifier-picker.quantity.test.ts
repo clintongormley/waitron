@@ -283,7 +283,7 @@ describe("a weighed row's amount on the till keypad", () => {
     );
     return { el, sent };
   }
-  async function pressPad(el: TillModifierPicker, keys: string) {
+  async function pressPad(el: TillModifierPicker, keys: string | string[]) {
     for (const key of keys) {
       el.shadowRoot!.querySelector("till-numeric-pad")!
         .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
@@ -301,6 +301,7 @@ describe("a weighed row's amount on the till keypad", () => {
     onTestFinished(() => page.viewport(size.width, size.height));
     const { el } = await open();
     await pressPad(el, "1.2345");
+    await userEvent.click(save(el));
     await field(el).updateComplete;
     const shown = field(el).getBoundingClientRect();
     const pad = el.shadowRoot!.querySelector("till-numeric-pad")!.getBoundingClientRect();
@@ -330,14 +331,22 @@ describe("a weighed row's amount on the till keypad", () => {
     expect(sent[0]?.quantity).toBe("2.5");
   });
 
-  it("marks an amount finer than the unit allows as it is typed, with Save disabled", async () => {
+  it("marks an amount finer than the unit allows on Save, then allows a correction", async () => {
     const { el, sent } = await open();
     await pressPad(el, "1.2345");
+    expect(save(el).disabled).toBe(false);
+    expect(field(el).getAttribute("data-reserve-error")).toBe(t("line.quantity_invalid"));
+    expect(field(el).error).toBe("");
+    await userEvent.click(save(el));
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el));
     expect(field(el).error).toBe(t("line.quantity_invalid"));
     expect(save(el).disabled).toBe(true);
     save(el).click();
     await el.updateComplete;
     expect(sent).toEqual([]);
+    await pressPad(el, ["backspace"]);
+    expect(save(el).disabled).toBe(false);
+    expect(field(el).error).toBe("");
   });
 
   it("saves on the keypad's Enter", async () => {

@@ -332,7 +332,12 @@ describe("till-custom-item-dialog errors", () => {
     const { el, added } = await mountDialog();
     await typeName(el, "Cake");
     await pressPad(el, "1.234");
-    addButton(el).click();
+    expect(addButton(el).disabled).toBe(false);
+    expect(priceField(el).error).toBe("");
+    expect(priceField(el).getAttribute("data-reserve-error")).toBe(t("custom_item.price_invalid"));
+    await userEvent.click(addButton(el));
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(priceField(el));
+    expect(addButton(el).disabled).toBe(true);
     await el.updateComplete;
     expect(added).toEqual([]);
     expect(priceField(el).error).toBe(t("custom_item.price_invalid"));

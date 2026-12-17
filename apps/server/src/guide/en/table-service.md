@@ -89,6 +89,8 @@ on the menu. Enter its **Name** and **Price**, choose the station that makes it 
 **Nowhere**, then choose **Add**. On a takeaway order, also choose its **Takeaway VAT**. If you
 change the order to **Take away** afterwards, the till asks for it: straight away on a saved
 order, otherwise before it saves the order or takes payment.
+If the price is zero or has more than two decimals, **Add** shows the reason in red under
+**Price**. Correct the price to turn **Add** back on.
 
 After last orders, look for **Custom item** below **Nothing can be ordered now** while your zone is still open.
 
@@ -797,6 +799,9 @@ Each weighed dish goes on its own line and moves to another bill whole. For a me
 juice sold by the ml, tap the dish, type the amount into its field or use the till keypad,
 then choose **Add**. For example, 250 ml goes on one line. Before sending, tap its row and choose
 **Options** to edit the amount on the keypad. At a table, **Serve** in the sent row serves the whole amount.
+If the amount is zero or has too many decimals for the unit, **Add** or **Save** shows the reason
+in red under the amount. The button stays grey until you correct it. For whole millilitres, enter
+**250**, for example, without a decimal point.
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
 

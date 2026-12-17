@@ -174,6 +174,9 @@ describe("till-table-order-screen: the last-added bar", () => {
       .shadowRoot!.querySelector("wt-price-input")!
       .shadowRoot!.querySelector("input")!;
     await userEvent.fill(input, "1,000");
+    expect(add().disabled).toBe(false);
+    await userEvent.click(add());
+    expect(store(el).lines).toHaveLength(0);
     expect(add().disabled).toBe(true);
     await userEvent.fill(input, "250.5");
     expect(add().disabled).toBe(true);
