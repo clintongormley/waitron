@@ -1715,20 +1715,14 @@ it("a whole-day request with the shift's clock-in and clock-out answers a rota q
 });
 it("keeps a till-use card on its own date even with a night shift pair", async () => {
   const { questionId } = await tillUseDay();
-  await expect(
-    send(
-      await command({
-        action: "request",
-        questionId,
-        date: "2026-01-06",
-        reason: "Worked overnight",
-        changes: [
-          { target: { missingKind: "in" }, at: "2026-01-05T22:50:00Z", offsetMinutes: 60 },
-          { target: { missingKind: "out" }, at: "2026-01-06T02:00:00Z", offsetMinutes: 60 },
-        ],
-      }),
-    ),
-  ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "target_scope" } });
+  const value = await wholeDayRequest(questionId, [
+    { target: { missingKind: "in" }, at: "2026-01-04T22:50:00Z", offsetMinutes: 60 },
+    { target: { missingKind: "out" }, at: "2026-01-05T02:00:00Z", offsetMinutes: 60 },
+  ]);
+  await expect(send(value)).rejects.toMatchObject({
+    code: "correction.invalid",
+    params: { reason: "target_scope" },
+  });
 });
 
 it.each([
@@ -1773,23 +1767,26 @@ it.each([
     const value = await request(at);
     await send(value);
     if (minutes === "change") {
-      const propose = async (arrival: string) =>
-        send(
-          await dayEdit(
-            [
-              { target: { missingKind: "in" }, at: arrival, offsetMinutes: 60 },
-              { ...finish, at: "2026-01-06T02:30:00.000Z" },
-            ],
-            "Later finish",
-            { date: "2026-01-06", replaces: value.commandId },
-          ),
-          manager,
+      const scope = { date: "2026-01-06", replaces: value.commandId };
+      const propose = (arrival: string) =>
+        dayEdit(
+          [
+            { target: { missingKind: "in" }, at: arrival, offsetMinutes: 60 },
+            { ...finish, at: "2026-01-06T02:30:00.000Z" },
+          ],
+          "Later finish",
+          scope,
         );
-      await expect(propose("2026-01-05T22:49:00.000Z")).rejects.toMatchObject({
+      await expect(send(await propose("2026-01-05T22:49:00.000Z"), manager)).rejects.toMatchObject({
         code: "correction.invalid",
         params: { reason: "target_scope" },
       });
-      expect((await propose(at)).entryIds).toHaveLength(2);
+      const edit = await propose(at.replace(".000Z", "Z"));
+      expect((await send(edit, manager)).entryIds).toHaveLength(2);
+      await send(await command({ action: "accept", itemId: edit.commandId }));
+      const day = await workDay();
+      expect(day.record.sessions.map((s) => s.workedMinutes)).toEqual([220]);
+      expect(day.approval?.status).toBe("pending");
       return;
     }
     const requests = await readRecordedEntries(suite.db, { personId });
