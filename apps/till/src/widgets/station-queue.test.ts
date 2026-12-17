@@ -4333,9 +4333,9 @@ describe("the Overview column", () => {
   const sceneRows = [
     "Sirloin 1",
     "Burger 1",
-    "Spicy potatoes 3 +1",
-    "Pork shoulder 1 +2",
-    "Rib steak 0 +1",
+    "Spicy potatoes 3 1 held",
+    "Pork shoulder 1 2 held",
+    "Rib steak 0 1 held",
   ];
 
   const overview = (el: TillStationQueue) =>
@@ -4361,7 +4361,7 @@ describe("the Overview column", () => {
       ...extra,
     });
 
-  it("Overview lists each dish to make with how many, and the held after a +", async () => {
+  it("Overview lists each dish to make with how many, and the number held", async () => {
     const { el } = await mountBoard(scene());
     expect(overviewRows(el).map(drawnText)).toEqual(sceneRows);
   });
@@ -4380,6 +4380,54 @@ describe("the Overview column", () => {
     expect(pork.querySelector("[data-overview-held]")!.getAttribute("aria-hidden")).toBe("true");
     expect(pork.querySelector(".visually-hidden")!.textContent).toBe(", 2 held");
     expect(pork.textContent!.replace(/\s+/g, " ")).toContain(", 2 held");
+  });
+
+  it.each([176, 250])("fits the name and stacked counts in %i px", async (width) => {
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("es-ES");
+    const long = "Grilled vegetables with roasted peppers";
+    const { el } = await mountBoard([
+      ageBill(1, [named(long, 1), named("Tortilla", 1)]),
+      ageBill(2, [held(long), held("Tortilla", { quantity: "12.000" })]),
+    ]);
+    if (width === 176) el.style.width = "1148px";
+    await document.fonts.ready;
+    expect(overview(el).getBoundingClientRect().width).toBe(width);
+    for (const row of overviewRows(el)) {
+      const name = row.querySelector<HTMLElement>(".overview-name")!;
+      const making = row.querySelector<HTMLElement>("[data-overview-making]")!;
+      const waiting = row.querySelector<HTMLElement>("[data-overview-held]")!;
+      const label = t("station.overview_held").replace(
+        "{n}",
+        name.textContent === long ? "1" : "12",
+      );
+      expect.soft(waiting.textContent).toBe(label);
+      expect(waiting.getAttribute("aria-hidden")).toBe("true");
+      expect(row.querySelector(".visually-hidden")!.textContent).toBe(", " + label);
+      expect
+        .soft(
+          [name, making, waiting].map((part) => {
+            const style = getComputedStyle(part);
+            return [style.fontSize, style.fontWeight];
+          }),
+        )
+        .toEqual([
+          ["19px", "700"],
+          ["24px", "800"],
+          ["15px", "600"],
+        ]);
+      const lines = textRects(name);
+      if (name.textContent === long) expect(lines.length).toBeGreaterThan(1);
+      else expect(lines).toHaveLength(1);
+      const count = textRects(making)[0]!;
+      for (const line of lines) expect(line.right).toBeLessThanOrEqual(count.left - 12);
+      const heldLines = textRects(waiting);
+      expect(heldLines).toHaveLength(1);
+      expect(heldLines[0]!.top).toBeGreaterThanOrEqual(count.bottom);
+      expect(heldLines[0]!.right).toBeCloseTo(count.right, 0);
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    }
   });
 
   it("Overview collapses by its heading like any column", async () => {
@@ -5941,11 +5989,11 @@ describe("A773 held column", () => {
     },
   );
 
-  it("Overview counts a Requested dish after the +, as it counts a held one", async () => {
+  it("Overview counts a Requested dish as held", async () => {
     const { el } = await mountBoard([ageBill(1, [asked("asked-a", "Squid")])], APART);
     const row = shadow(el).querySelector<HTMLElement>("[data-overview-row]")!;
     expect(row.querySelector("[data-overview-making]")?.textContent?.trim() ?? "0").toBe("0");
-    expect(row.querySelector("[data-overview-held]")!.textContent!.trim()).toBe("+1");
+    expect(row.querySelector("[data-overview-held]")!.textContent!.trim()).toBe("1 held");
   });
 
   it("in Spanish, Held's heading and the Waiting for the pass note and marker read the menu", async () => {
@@ -6192,7 +6240,7 @@ describe("A773 held column", () => {
     expect(shadow(neither.el).querySelector('[data-card][data-order="2"]')).toBeNull();
     expect(ordersIn(neither.el, "waiting-only")).toEqual(["3"]);
     const held = shadow(neither.el).querySelector("[data-overview-row] [data-overview-held]");
-    expect(held?.textContent?.trim()).toBe("+3");
+    expect(held?.textContent?.trim()).toBe("3 held");
   });
 });
 

@@ -222,8 +222,8 @@ sits at the bottom of **Waiting**, under a **Held** heading that shows only whil
 if the screen shows the **Held** column, it sits there too.
 
 The first column, **Overview**, lists each dish waiting or being made with how many, so you can see
-at a glance how many of each to start. After a **+** it shows how many more are held
-(**Pork shoulder 1 +2**). Dishes with something to make come first, and the heading shows how many
+at a glance how many of each to start. Under the count you see how many more are held
+(**Pork shoulder 1** with **2 held** below). Dishes with something to make come first, and the heading shows how many
 of them there are. Overview is a column like the others: tap its heading to collapse it, and move or
 hide it in **Columns**.
 
@@ -303,7 +303,7 @@ card moves along them as its dishes do. A card whose dishes are all held sits at
 pass to fire them, in **In progress** while its dishes are at their stations, and in **Ready** once
 every dish is ready. **Overview** is hidden until you show it in **Columns**, and then comes first.
 It leaves out dimmed dishes and counts the rest as the station screen's does, with dishes held or
-waiting for the pass after the **+**.
+waiting for the pass shown under the count as **held**.
 
 Find the table’s [short name](table-service.md#short-names) at the top, such as **T4** or **T4+T5**
 for joined tables. Find the order number below it. On a card with several bills, each order

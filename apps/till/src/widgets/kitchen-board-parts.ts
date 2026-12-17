@@ -387,9 +387,15 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--wt-space-3);
     align-items: baseline;
-    gap: var(--wt-space-2);
+  }
+
+  .overview-row + .overview-row {
+    border-top: 1px solid var(--wt-color-border);
+    padding-top: var(--wt-space-1);
   }
 
   .overview-name .station-dot {
@@ -398,18 +404,33 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-name {
-    flex: 1;
-    min-width: 0;
+    grid-row: 1 / 3;
     overflow-wrap: anywhere;
+    font-size: var(--wt-font-size-kitchen-detail);
+    font-weight: var(--wt-font-weight-kitchen-dish);
   }
 
   .overview-making {
-    font-weight: var(--wt-font-weight-bold);
+    text-align: end;
+    font-size: var(--wt-font-size-kitchen-count);
+    font-weight: var(--wt-font-weight-kitchen-allergy);
   }
 
   .overview-held {
+    text-align: end;
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+    font-size: var(--wt-font-size-kitchen-note);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  @container kitchen-overview (inline-size < 13rem) {
+    .overview-name {
+      grid-row: 1;
+    }
+
+    .overview-held {
+      grid-column: 1 / -1;
+    }
   }
 
   .column-heading {
@@ -500,6 +521,12 @@ function dishCount(thousandths: number): string {
   return quantityText(thousandthsToDecimal(thousandths));
 }
 
+function heldCount(count: number) {
+  const label = t("station.overview_held").replace("{n}", dishCount(count));
+  return html`<span class="overview-held" data-overview-held aria-hidden="true">${label}</span
+    ><span class="visually-hidden">, ${label}</span>`;
+}
+
 export function overviewList(
   rows: readonly OverviewRow[],
   names?: ReadonlyMap<string, string>,
@@ -522,13 +549,7 @@ export function overviewList(
                   ></span>`;
             })}${row.name}</span
           ><span class="overview-making" data-overview-making>${dishCount(row.making)}</span>${
-            row.held > 0
-              ? html`<span class="overview-held" data-overview-held aria-hidden="true"
-                    >+${dishCount(row.held)}</span
-                  ><span class="visually-hidden"
-                    >, ${t("station.overview_held").replace("{n}", dishCount(row.held))}</span
-                  >`
-              : nothing
+            row.held > 0 ? heldCount(row.held) : nothing
           }
         </li>`,
     )}
