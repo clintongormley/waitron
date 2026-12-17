@@ -18,7 +18,7 @@ import type {
 } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
-import { codeMessage, isMoney } from "../i18n/codes.js";
+import { codeMessage, refusalForDisplay, isMoney } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import {
   counterCancelAmounts,
@@ -789,7 +789,6 @@ export class ItemCancellation {
     approverId?: string,
   ): Promise<void> {
     if (!this.itemCancellationShown(open)) return;
-    // A PIN refused on the stop's button asks again for the approvers the stop kept.
     const asked =
       open.approval ??
       (open.stop?.authorizers === undefined
@@ -819,10 +818,10 @@ export class ItemCancellation {
         ? "tab.cancel_context_changed"
         : "server.internal";
     const reason = refused?.reason;
-    const said =
-      code === "tab.free_item_with_dish"
-        ? codeMessage(code, undefined, { reason })
-        : codeMessage(outOfDate ? "working_order.out_of_date" : code);
+    const display = refusalForDisplay(code, stage === "approved");
+    const said = codeMessage(outOfDate ? "working_order.out_of_date" : display, undefined, {
+      reason,
+    });
     const checking = this.host.billDiscounts.ask(error, {
       counter: open.counter !== undefined,
       wording: checkWording("cancel"),

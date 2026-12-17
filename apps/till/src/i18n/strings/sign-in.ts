@@ -77,6 +77,7 @@ export const catalanSignInAndShell = {
   "visit.pin_changed": "PIN canviat",
   "mode.demo": "Demostració",
   "mode.prepare": "Preparació",
+  "override.not_permitted": "Aquesta persona no té permís per donar l’aprovació.",
   "override.error": "No s’ha pogut autoritzar.",
   "override.no_supervisors": "Aquí ningú no ho pot aprovar.",
   "override.pick_supervisor": "Tria qui ho aprova",
@@ -139,6 +140,7 @@ export const valencianSignInAndShell = {
   "login.logged_out_by_other":
     "S’ha tancat la teua sessió perquè algú altre ha iniciat sessió en este dispositiu.",
   "login.not_person": "No eres {name}?",
+  "override.not_permitted": "Esta persona no té permís per a donar l’aprovació.",
   "override.no_supervisors": "Ací ningú no ho pot aprovar.",
   "profile.payment_recovery":
     "No es pot canviar de perfil durant un cobrament amb targeta en este dispositiu.",
@@ -248,6 +250,7 @@ export const galicianSignInAndShell = {
   "login.throttled": "{n} s",
   "mode.demo": "Demostración",
   "mode.prepare": "Preparación",
+  "override.not_permitted": "Esta persoa non ten permiso para dar a aprobación.",
   "override.error": "Non se puido autorizar.",
   "override.no_supervisors": "Aquí ninguén pode aprobalo.",
   "override.pick_supervisor": "Escolle quen o aproba",

@@ -679,7 +679,7 @@ the same box above those buttons; on the till's PIN keypads a wrong PIN or two d
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
 - **The kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
-  stripe; and the new words for a missing permission, a wrong PIN and being logged out.
+  stripe.
 
 ## A1984. A quieter order screen on the phone
 

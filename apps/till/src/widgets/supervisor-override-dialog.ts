@@ -6,7 +6,6 @@ import type { PropertyValues } from "lit";
 import { baseStyles, formMessage, formMessageStyles, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import { t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import "./numeric-pad.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
@@ -81,7 +80,7 @@ export function pinRefusalKey(
 export function overrideErrorText(code: string): string {
   const pin = pinRefusalKey(code);
   if (pin !== null) return t(pin);
-  return code === "authorization.not_permitted" ? codeMessage(code) : t("override.error");
+  return code === "authorization.not_permitted" ? t("override.not_permitted") : t("override.error");
 }
 
 /**

@@ -1,3 +1,4 @@
+import { refusalForDisplay } from "../i18n/codes.js";
 import { nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { deepActiveElement, focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
@@ -655,7 +656,7 @@ export class TillAdjustments {
     this.host.adjusting = {
       ...now,
       reasons,
-      refusal,
+      refusal: refusalForDisplay(refusal, stage === "approved"),
       busy: false,
       preview: onField ? null : now.preview,
     };

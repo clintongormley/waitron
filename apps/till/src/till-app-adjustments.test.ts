@@ -1241,19 +1241,26 @@ describe("till-app: a refused adjustment", () => {
     expect(sheetMessage(el)).toBe(codeMessage("server.internal"));
   });
 
-  it("closes the approver prompt and shows another refusal above the action", async () => {
+  it.each([
+    [
+      { code: "authorization.not_permitted" },
+      "This person does not have permission to grant approval.",
+    ],
+    [
+      { code: "adjustment.approval_required", approval: "reason" },
+      codeMessage("adjustment.approval_required", "en"),
+    ],
+  ] as const)("closes approval and shows $code above the action", async (error, words) => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
-      applyAdjustment: vi
-        .fn()
-        .mockRejectedValue({ code: "adjustment.approval_required", approval: "reason" }),
+      applyAdjustment: vi.fn().mockRejectedValue(error),
     });
     const order = await openTable4(el);
     await previewComp(el, order);
     await press(el, confirmSheet(el));
     await pinPad(el, "7777");
     expect(approval(el)).toBeNull();
-    expect(sheetMessage(el)).toBe(codeMessage("adjustment.approval_required"));
+    expect(sheetMessage(el)).toBe(words);
   });
 
   // An approver's PIN check answers only `pin.invalid` or `pin.throttled`; the apply route's own
@@ -3524,6 +3531,23 @@ describe("till-app: service cancellation consent", () => {
     afterEach(() => {
       for (const key of Object.keys(localStorage))
         if (key.startsWith("waitron.tender-refund:")) localStorage.removeItem(key);
+    });
+
+    it("names the refused approver on Cancel item", async () => {
+      const { el } = await mountApp(
+        paidMethods({
+          cancelItem: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+          listRefundAuthorizers: vi
+            .fn()
+            .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+        }),
+      );
+      await openTable4(el);
+      await chooseRefund(el);
+      await pinPad(el, "7777");
+      expect(cancelDialog(el)?.refusal).toBe(
+        "This person does not have permission to grant approval.",
+      );
     });
 
     it("asks a refund authorizer from the main paid action and sends the PIN only with cancellation", async () => {

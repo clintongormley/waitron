@@ -1,3 +1,4 @@
+import { refusalForDisplay } from "../i18n/codes.js";
 import type { PrintBillHost } from "./print-bill.js";
 import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
 import type { TillNavigation } from "../till-navigation.js";
@@ -869,7 +870,11 @@ export class BillRefunds {
     } else {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
-      this.app.billRefunding = { ...now, refusal, busy: false };
+      this.app.billRefunding = {
+        ...now,
+        refusal: { ...refusal, code: refusalForDisplay(refusal.code, approverId !== undefined) },
+        busy: false,
+      };
     }
     const balance =
       open.payId === undefined

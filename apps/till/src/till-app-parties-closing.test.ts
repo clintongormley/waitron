@@ -1046,6 +1046,22 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(api.refundTransaction).not.toHaveBeenCalled();
   });
 
+  it("names the refused approver at Finish table", async () => {
+    const { el } = await mountFinish({
+      finishTable: vi
+        .fn()
+        .mockRejectedValueOnce(refusal())
+        .mockRejectedValue({ code: "authorization.not_permitted" }),
+    });
+    await openFinish(el);
+    await choose(el, true);
+    emit(approval(el)!, "override-confirm", { personId: "m1", pin: "7777" });
+    await flush(el, 8);
+    expect(finishDialog(el)!.refusal).toBe(
+      "This person does not have permission to grant approval.",
+    );
+  });
+
   it("keeps the chosen fields when approval is cancelled", async () => {
     const { el } = await mountFinish({
       finishTable: vi

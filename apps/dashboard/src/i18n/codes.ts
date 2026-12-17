@@ -861,11 +861,11 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Falta o nome ou a abreviatura da unidade no idioma principal.",
   },
   "management_session.required": {
-    en: "Please log in to continue",
-    es: "Inicia sesión para continuar",
-    "ca-ES": "Inicia la sessió per continuar",
-    "ca-ES-valencia": "Inicia la sessió per a continuar",
-    "gl-ES": "Inicia sesión para continuar",
+    en: "You are not logged in.",
+    es: "No has iniciado sesión.",
+    "ca-ES": "No has iniciat la sessió.",
+    "ca-ES-valencia": "No has iniciat la sessió.",
+    "gl-ES": "Non iniciaches sesión.",
   },
   "management_session.expired": {
     en: "Your session has expired.",

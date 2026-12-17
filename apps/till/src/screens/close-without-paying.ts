@@ -1,3 +1,4 @@
+import { refusalForDisplay } from "../i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -414,7 +415,12 @@ export class CloseWithoutPaying {
     if (this.#askedElsewhere(closing, error)) return;
     if (code === "bill.changed") return this.#reread(id);
     if (DRAFT_STALE.has(code)) return this.#reread(id, code);
-    this.#set(id, { approvers: undefined, approverError: null, refusal: code, busy: false });
+    this.#set(id, {
+      approvers: undefined,
+      approverError: null,
+      refusal: refusalForDisplay(code, approverId !== undefined),
+      busy: false,
+    });
     if (!this.host.hasLeftParty(closing.partyId, closing.composition.sent))
       await this.host.loadPartyBills();
   }

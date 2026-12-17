@@ -305,6 +305,19 @@ it("says the cancel notice in Spanish", async () => {
   expect(toast(el)!.message).toBe("4 · Cuenta 1 cancelada.");
 });
 
+it("names the refused approver on Close without paying", async () => {
+  const { el } = await openClose(
+    closeApi({
+      closeWithoutPaying: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+      readCloseWithoutPaying: vi.fn().mockResolvedValue({ ...unpaidView, needs: ["sale.void"] }),
+    }),
+  );
+  await press(el);
+  emit(approval(el)!, "override-confirm", { personId: "sup-1", pin: "7777" });
+  await flush(el, 6);
+  expect(footLine(el)).toBe("This person does not have permission to grant approval.");
+});
+
 it("keeps a wrong PIN in the approval sheet and sends nothing more", async () => {
   const closeWithoutPaying = vi.fn().mockRejectedValue({ code: "pin.invalid", status: 401 });
   const { el } = await openClose(

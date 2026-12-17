@@ -1290,13 +1290,13 @@ describe("a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(approval(el)!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
-    expect(shownRefusal(approval(el)!)).toBe(codeMessage("authorization.not_permitted"));
+    expect(shownRefusal(approval(el)!)).toBe(t("override.not_permitted"));
     expect(api.serviceDayAuthorizers).toHaveBeenCalledTimes(1);
     expect(submissions()).toHaveLength(2);
   });
 
   it.each([
-    ["a refused approver", MANAGER_NEEDED, () => codeMessage("authorization.not_permitted")],
+    ["a refused approver", MANAGER_NEEDED, () => t("override.not_permitted")],
     [
       "too many wrong PINs",
       { code: "pin.throttled", status: 429 },
@@ -2792,7 +2792,7 @@ describe("counter pay with a manager's PIN", () => {
     await authorize(el, "0123");
 
     expect(approval(el)).not.toBeNull();
-    expect(shownRefusal(approval(el)!)).toBe(codeMessage("authorization.not_permitted"));
+    expect(shownRefusal(approval(el)!)).toBe(t("override.not_permitted"));
     expect(recordSale).toHaveBeenCalledTimes(2);
   });
 

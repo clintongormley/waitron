@@ -487,11 +487,12 @@ export class TillGiveBackDialog extends LitElement {
     return {
       send: async (override) => {
         const outcome = await send(override);
+        const withApprover = override !== undefined;
         this.#scope?.commit(this.draft);
         return {
           step: stillStarting(outcome)
             ? lostAfter({ way, needs, before }, this.#saved()?.sent, this.#lost())
-            : { kind: "done", outcome, way, notice: null, before },
+            : { kind: "done", outcome, way, notice: null, before, withApprover },
         };
       },
       rights,
