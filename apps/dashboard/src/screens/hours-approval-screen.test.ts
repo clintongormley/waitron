@@ -869,7 +869,11 @@ it("a failed lookup can be retried from the queue's Try again", async () => {
   await expect.poll(() => m.queue.readError).not.toBe("");
   expect(m.view.textContent).not.toContain("Reading the hours to approve");
   m.allowLookups();
-  await press(m.view, "Try again");
+  m.reads.length = 0;
+  m.view.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => m.root.activeElement?.localName).toBe("h1");
+  expect(m.reads.map(({ path }) => path)).toEqual([expect.stringMatching(/lookups$/)]);
   await expect.poll(() => m.view.textContent).toContain("Ana Worker");
   expect(m.queue.readError).toBe("");
 });
@@ -991,7 +995,11 @@ it("Try again reads a lookups read that failed after the page loaded", async () 
   m.liveData!.invalidate([{ type: "persons" }]);
   await expect.poll(() => m.queue.readError).not.toBe("");
   m.allowLookups();
-  await press(m.view, "Try again");
+  m.reads.length = 0;
+  m.view.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => m.root.activeElement?.localName).toBe("h1");
+  expect(m.reads.map(({ path }) => path)).toEqual([expect.stringMatching(/lookups$/)]);
   await expect.poll(() => m.queue.readError).toBe("");
 });
 

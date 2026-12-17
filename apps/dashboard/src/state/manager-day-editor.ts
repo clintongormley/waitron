@@ -220,6 +220,7 @@ export class ManagerDayEditor implements ReactiveController {
       .busy=${commands.busy}
       .blocked=${commands.pending || stale}
       .recovery=${commands.recovery}
+      .retryRead=${() => this.retryRead()}
       .receiptReadError=${receiptError ? dashboardReadError(receiptError.error, t("attendance.receipt_load_failed")) : undefined}
       .reasonRefusal=${commands.reasonRefusal}
       .error=${commands.actionError || (stale ? t("attendance.stale") : "")}

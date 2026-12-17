@@ -117,6 +117,8 @@ async function mount(
       }
       reads.push({ path, passive: new Headers(init.headers).get("x-waitron-live") });
       if (held && path.includes(held.path)) return Response.json(await held.promise);
+      if (path.includes("export-options"))
+        return Response.json({ available: false, canExportAll: false });
       if (path.includes("/commands/")) {
         if (receiptFails) throw new Error("offline");
         return Response.json(receipt);
@@ -981,7 +983,17 @@ it("the proposal's own recovery controls check a lost command before explicitly 
     .toBe(false);
   expect(form.shadowRoot!.querySelector("[data-retry-command]")).toBeNull();
   m.receipt(null);
-  await click(form.shadowRoot!, "[data-first-read-retry]");
+  form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(() => form.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.activeElement?.localName)
+    .toBe("h2");
+  expect(m.commands).toHaveLength(1);
+  expect(
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-textarea"]>(
+      '[name="attendanceReason"]',
+    )!.value,
+  ).toBe("Late close");
   await expect.poll(() => form.shadowRoot!.querySelector("[data-retry-command]")).not.toBeNull();
   const original = structuredClone(m.commands[0]);
   m.refuse(null);

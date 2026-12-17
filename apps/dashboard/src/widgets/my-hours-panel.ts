@@ -773,6 +773,7 @@ export class MyHoursPanel extends LitElement {
         .busy=${this.#commands.busy}
         .blocked=${this.#commands.pending || this.#stale}
         .recovery=${this.#commands.recovery}
+        .retryRead=${() => this.#retryRead()}
         .receiptReadError=${receiptError ? dashboardReadError(receiptError.error, t("attendance.receipt_load_failed")) : undefined}
         .reasonRefusal=${this.#commands.reasonRefusal}
         .error=${this.#commands.actionError || (this.#stale ? t(workerDay ? "attendance.request_stale" : "attendance.stale") : "")}
