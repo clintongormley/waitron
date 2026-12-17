@@ -8286,7 +8286,6 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** A Counter order's `visit` supplies the operator session for this refresh. */
   #rereadWaitingFor(open: PayingOrder): void {
     if (open.surface === "counter" && this.counterWaiting.some((row) => row.id === open.billId))
       void this.#refreshListsAfterWrite(open.visit, [["waiting", "refresh.waiting_after_sale"]]);
