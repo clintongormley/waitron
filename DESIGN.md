@@ -287,9 +287,7 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   one-word name stays whole: four columns at 1024 px and six at 1280 px, as `b6` frame 13 draws
   them. On a phone, a sideways phone and an upright screen up to 900 px, the Counter keeps the same
   minimum. A name too long for two lines ends in "…" and a word is never broken. The table's menu
-  on a phone or sideways phone still ends a long one-word name in "…". All zones'
-  parked rows still draw the first line of their small text at 13 px until A2084 part 3 moves them
-  onto these sizes. On
+  on a phone or sideways phone still ends a long one-word name in "…". On
   phone menu tiles the count badge's line is 20 px inside its border, 4 px shorter than the shared
   badge, so its ring clears a 16 px name centred across the whole tile; the wide menu keeps the
   shared badge. Decision: phone sizes, the till spec frame `t1` and `NOTES-start.md` (the menu path,
@@ -1353,7 +1351,7 @@ file alone is in `docs/superpowers/specs/`.
 - **When:** a table shows grey Food on its way from five minutes after a dish is sent, only while every waiting dish is still inside its station's **Late after** time (owner, 26 Nov 2026, the till spec's floor table). It turns to amber Late when any dish reaches its station's **Late after** time, so a station set to five goes straight to Late, and to red Forgotten at that station's forgotten time. A table shows the minutes of its oldest dish in its most urgent group, Forgotten first. A Counter order shows its age from its oldest dish still being prepared, and turns Late at the same station time. The kitchen boards keep their own warnings. (Late at **Late after** and the Counter's order age: watcher, 14 Dec 2026 20:00 and 20:15, A2055, built in #6068; not an owner decision.)
 - **A zone's alert:** a 12 px dot in the alert's colour: green for dishes ready to collect, red for Forgotten, amber for Late and the other jobs that need somebody, purple for a table that wants to pay, blue for an order not sent or a delivery, grey for food on its way, and a dashed amber ring for a table that needs clearing or moving. In the zone list the dot stands alone and its words are for a screen reader only. On All zones the words and minutes follow it on one line, in the same colour, 15 px (`Forgotten 23 min`). When they do not fit beside the name, the whole alert goes under it.
 - **All zones (the till's home):** one boxed row for each zone (`wt-choice-tile size="row"`, at least 56 px tall, 8 px apart, 16 px from a phone's edges, three to a line on a wide till). Counters come first, then seating areas, then Parked, at every width; counters sit under Counters and seating areas under Seating, those two labels only when the device has both. Within each group the zones keep the venue's order, never sorted by urgency. A row has the name in bold 17 px, then that zone's most urgent alert, then ›. On All zones' rows only, Forgotten comes first, then Late, then dishes ready to collect. The map and the zone list keep the map's own order. With no alert, a seating area says how many tables are free ("5 free") and a counter how many orders are ready ("2 ready"), in grey with no dot; a counter with none ready says nothing. A due booking shows as "Booking due at 20:30", in amber, when nothing more urgent is waiting. There is no map, card, Key or jobs list. A waiting transfer keeps its own row above the zones. Until Bills is built (A2084, 2a) All zones has no List.
-- **Parked on All zones:** last, under Parked, newest first, each row in the Counter's own words (Current drawings, "Counter"), with its dishes and its minutes since the order was opened. Until A2084 part 3 it lists only orders at counters this device can use.
+- **Parked on All zones:** last, under Parked, newest first, each row in the Counter's own words (Current drawings, "Counter"), with its dishes, who parked it most recently and the minutes since then. It lists only orders parked at counters this device can use (the watcher, 17 Dec 2026 15:41; not an owner decision).
 - **All zones while the box can't be reached:** the notice takes its own space above the zone rows, under a waiting transfer's row. Parked rows and the transfer's row are faded and cannot be opened. Rooms and counters still open.
 - **A room's title line:** 60 px, white, across the full width at the top, the room's name 20 px in and 18 px semibold, nothing at the right, a hairline under it. On a phone held sideways it is left out while the bar names the room.
 - **One zone chosen, nothing from another zone:** no line naming another zone's job or a counter's ready orders, under the map, under the list or at the top of the jobs column. Ready orders show in the zone list, on All zones and on the Counter's own list.
@@ -1557,8 +1555,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `2026-12-16-a2084-order-first-and-till-bar-design.md` §3, §4. Decided 16 Dec 2026; the built
   screens approved by the owner on 17 Dec 2026 09:49 with counters first ("Put counters first, then
   land it"). Later words win: Counters, then Seating, then Parked, at every width, where the frames
-  put Seating first; "Booking due at 20:30" in amber, not frame 1's blue "Booking 20:30". Not built
-  yet: the bar, Bills, frame 1b's note, who parked an order, and every parked order in the venue.
+  put Seating first; "Booking due at 20:30" in amber, not frame 1's blue "Booking 20:30". Not built yet: the bar, Bills, frame 1b's note, and every parked order in the venue.
   Frame 2's Map/List switch is not built (§8). Rules: Patterns, "Lateness on the till's floor".
   Set aside: `mockups/2026-12-14-all-zones-phone-map/` (`z1`–`z4`, All zones' Map and List) and its
   plan, `2026-12-15-a2043-3-all-zones-phone-map.md`.
@@ -1893,7 +1890,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     (`No. 41 · Terrace 4`; the watcher, 15 Dec 2026 16:28). Once a parked bill has a payment, a
     smaller muted line under its total says what is left, `€3.90 to pay`, or what was paid over,
     `Overpaid €3.00`, the words the order itself uses (as built; the Overpaid line the watcher,
-    15 Dec 2026 23:27; not owner decisions). A parked row has no minutes here; All zones' Parked rows use the same words and add the minutes (A2084 §3); a late one under
+    15 Dec 2026 23:27; not owner decisions). A parked row is the same plain row; its grey line is the dishes, who parked it most recently and the minutes since, in All zones' words (A2084 §3; the watcher, 17 Dec 2026 18:45 and 18:50). It stays on one line: the dishes shorten first to a stub, then the name, and the time is never cut; a late one under
     Preparing says `Late 12 min` in bold amber, then `Forgotten 23 min` in bold red, `a6`. When a
     row's words do not fit on one line, the dishes shorten first, to a stub ending in "…"; then
     "not paid" or the time moves whole to a second line that starts level with the order number,
