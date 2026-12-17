@@ -488,7 +488,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A2096. Show weight units in short dish lists.** Without a unit, half a kilo reads `Fish × 0.5`
   and one kilo reads `Fish`, just like one portion. Supply and show the dish’s unit in allergy
-  checks, blocked dishes, Cancel, Finish table and Close without paying.
+  checks, blocked dishes, Cancel, Finish table and Close without paying. Keep the units already
+  shown in Order details and the late-send window.
   [Plan](superpowers/plans/2026-12-17-a2096-weight-units.md)
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks in the
