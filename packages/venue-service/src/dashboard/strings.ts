@@ -879,7 +879,7 @@ const en = {
   "period.last_orders_two_hours": "2 hours",
   "period.last_orders_before": "{duration} before the end",
   "period.last_orders_after": "{duration} after the end",
-  "period.last_orders_read_failed": "Could not load Last orders.",
+  "period.last_orders_read_failed": "Last orders could not be loaded.",
   "period.last_orders_after_end":
     "After {period} ends, its dishes stay on sale only for tables that ordered during {period}.",
   "period.not_painted": "Nowhere yet",

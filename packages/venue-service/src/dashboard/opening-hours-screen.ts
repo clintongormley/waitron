@@ -154,6 +154,9 @@ export class OpeningHoursScreen extends LitElement {
         min-height: var(--wt-tap-min);
         text-transform: capitalize;
       }
+      [data-first-read-failed] {
+        margin-block-end: var(--wt-space-4);
+      }
       .title {
         display: flex;
         flex-wrap: wrap;
@@ -1519,6 +1522,8 @@ export class OpeningHoursScreen extends LitElement {
             ? this.stationReadError
             : null)));
     if (!failure) return nothing;
+    const dayFailure = this.boxMonthError ?? this.stationReadError;
+    if (this.dayBox && failure.unreachable && dayFailure?.unreachable) return nothing;
     return firstReadNotice(
       failure.unreachable ? "unreachable" : { failed: failure.message },
       readStateCopy(currentLocale()),

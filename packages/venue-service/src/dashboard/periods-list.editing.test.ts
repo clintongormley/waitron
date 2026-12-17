@@ -323,7 +323,7 @@ it("keeps an unsaved offset through a failed refresh without sending an empty se
   await change(dialog, "name", "Late Lunch");
   refused = true;
   el.api!.rereadWatches();
-  await expect.poll(() => failedWords(el)).toEqual(["Could not load Last orders."]);
+  await expect.poll(() => failedWords(el)).toEqual(["Last orders could not be loaded."]);
   expect(dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")).toBeNull();
   submit(dialog);
   await expect.poll(() => writes).toHaveLength(1);

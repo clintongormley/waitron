@@ -1324,7 +1324,7 @@ it.each(["pending", "refused", "outdated"] as const)(
     if (readState === "refused") {
       watches[0]![2](new Error("read failed"));
       await el.updateComplete;
-      expect(fold!.textContent).toContain("Could not load Last orders");
+      expect(fold!.textContent).toContain("Last orders could not be loaded");
       const button = fold!.querySelector<HTMLElement>("[data-first-read-retry]");
       expect(button).not.toBeNull();
       button!.focus();

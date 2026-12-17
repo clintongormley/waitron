@@ -1192,9 +1192,11 @@ describe("Year view", () => {
   it("says when the date's month cannot be read", async () => {
     vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/year/year/2026");
+    let offline = false;
     const el = await mount((async (path: string) => {
       if (path.includes("/opening-hours/month?")) throw { code: "connection.failed" };
       const asked = /\/opening-hours\/year\?year=(\d+)$/.exec(path);
+      if (asked && offline) throw { code: "connection.failed" };
       if (asked) return yearModel(Number(asked[1]));
       return path.endsWith("/special-days") ? [] : model();
     }) as DashboardRequest);
@@ -1205,6 +1207,13 @@ describe("Year view", () => {
     expect(dayBox(el)!.loading).toBe(false);
     expect(dayBox(el)!.line).toBe("Anniversary");
     expect(boxButtons(el)).toEqual(["Edit Anniversary", "Open this week"]);
+    offline = true;
+    el.api.rereadWatches();
+    await expect.poll(() => view()?.readFailed).toBe(true);
+    expect(dayBox(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    dayBox(el)!.hide();
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
   });
 
   it("fills the box once a reread of its failed month succeeds", async () => {
@@ -1761,7 +1770,7 @@ describe("Month view", () => {
       el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
     await expect.poll(alert).toContain("Can't reach the box.");
     const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
-    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    expect(panel.getBoundingClientRect().bottom + 16).toBeLessThanOrEqual(
       view()!.getBoundingClientRect().top,
     );
     expect(view()!.model?.month).toBe("2026-12");
