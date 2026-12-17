@@ -465,8 +465,7 @@ When a bill's payment needs refunding, start with that payment so you can see ho
 available to refund.
 
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
-window asks how much to refund and why. For **Part of it**, type the **Amount to refund** on the keypad.
-If **Refund** shows a limit, correct the amount and press **Refund** again. Choose
+window asks how much to refund and why. For **Part of it**, type the **Amount to refund** on the keypad. Choose
 the **Reason** from the list. A reason that needs a note, such as **Other**, asks you to type one,
 and the note is recorded as the reason.
 
@@ -627,7 +626,6 @@ payment off, **Refund** on the payment's own receipt or invoice refunds only its
 bill is a Counter order whose receipt was issued with nothing else paid on it.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
-If **Next** shows a limit, correct the amount and press **Next** again.
 
 Under **Refund method**, choose one. Each shows how much you can refund that way.
 With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
@@ -1630,9 +1628,8 @@ send or remove any unsent items first. **To pay** shows the amount at the top of
 screen to the guest. **Skip** or the guest's **Done** (**No tip** where a tip is offered) goes on to Pay.
 With tips on and a card method available, **Leave a tip?** opens **Your bill**, with the total and the
 venue's [suggested tips](modules.md#payment-settings). The guest taps a rate to return to Pay,
-which shows the bill and the tip. With **Other amount**, the guest types the total they want to pay
-and taps **Done**. To leave no tip, they can enter the exact bill or share.
-The tip is what they entered above that amount. **Back** from **Other amount** keeps
+which shows the bill and the tip. With **Other amount**, the guest enters the total, including the tip,
+and taps **Done**. **Back** from **Other amount** keeps
 the typed total. On **Your bill**, **Back** returns to the bill, where the guest can choose **No tip**.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
 **An amount** drops the tip. With **Split equally** or **Items**, the tip is shared out among the guests.

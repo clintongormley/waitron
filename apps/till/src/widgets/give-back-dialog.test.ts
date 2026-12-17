@@ -372,6 +372,9 @@ describe("Dishes", () => {
     expect(stepper).not.toBeNull();
     await userEvent.click(page.elementLocator(stepper!.shadowRoot!.querySelector("button")!));
     await el.updateComplete;
+    expect(amountField(el).getAttribute("data-reserve-error")).toBe(
+      t("give_back.dish_limit").replace("{amount}", "€5.34"),
+    );
     expect(amountField(el).value).toBe("5.34");
     expect(dish(el, "croquetas")!.shadowRoot!.querySelector("input")!.indeterminate).toBe(true);
     expect(dish(el, "paella")!.shadowRoot!.querySelector("input")!.disabled).toBe(false);
@@ -1535,6 +1538,7 @@ describe("Give back", () => {
     expect(nextButton(el).variant).toBe("secondary");
     await type(el, "5");
     await vi.waitFor(() => expect(api.previewGiveBack).toHaveBeenCalledOnce());
+    expect(nextButton(el).variant).toBe("secondary");
     await reason(el, "complaint");
     await openRefundMethod(el);
     expect(submit(el).variant).toBe("secondary");

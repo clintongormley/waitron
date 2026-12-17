@@ -1,6 +1,14 @@
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import {
+  LitElement,
+  css,
+  html,
+  nothing,
+  unsafeCSS,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MONEY_SCALE, compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
 import {
@@ -23,6 +31,7 @@ import type { FailedReadView } from "../state/first-read.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 import { DialogKeysFit } from "./compact-keys.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
@@ -92,7 +101,13 @@ export class TillBillRefundDialog extends LitElement {
 
       /* With compact keys under a part amount the window is short of room. */
       .body[data-compact] {
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-3);
+      }
+
+      @media not all and ${unsafeCSS(PHONE_WIDTH)} {
+        wt-dialog .body[data-compact] {
+          gap: var(--wt-space-1);
+        }
       }
 
       wt-step-sheet .body {
