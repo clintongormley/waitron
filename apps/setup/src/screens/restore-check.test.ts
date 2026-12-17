@@ -1,3 +1,5 @@
+import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
+import { packWithoutKey, plainPdf, recoveryPackPdf } from "../../test/recovery-pack-pdf.js";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
@@ -1410,4 +1412,105 @@ it("pressing Restore leaves the page where it is when the missing tick's row is 
   expect(window.scrollY).toBe(100);
   await expectRestoreReveals(el, tick(el, "newer"));
   expect(window.scrollY).toBe(100);
+});
+
+/** The markup and text of a node and of every shadow root under it. */
+function markupWithin(node: Element): string {
+  const root = node.shadowRoot;
+  if (root === null) return "";
+  return [
+    root.innerHTML,
+    root.textContent,
+    ...[...root.querySelectorAll("*")].map(markupWithin),
+  ].join("\n");
+}
+
+const packName = "2026-10-29 · QZJV";
+async function reviewKey(keyName: string) {
+  const prepare = fakeBox();
+  const { el } = await mount({ otherKey: { keyName }, kept: true, prepare });
+  const key = q<WtMasterKeyInput>(el, "wt-master-key-input")!;
+  await key.updateComplete;
+  const field = key.shadowRoot!.querySelector("wt-input")!;
+  await field.updateComplete;
+  return { el, prepare, key, field, input: field.shadowRoot!.querySelector("input")! };
+}
+
+it.each(["typed", "PDF"])(
+  "sends the %s replacement key in printed form without putting it in the markup",
+  async (source) => {
+    const { el, prepare, key, field, input } = await reviewKey(packName);
+    const expected = encodeMasterKeyCode(new Uint8Array(16).fill(1));
+    const raw = expected.replaceAll(" ", "");
+    expect(key.keyName).toBe(packName);
+    expect(field.label).toBe("Master key");
+    expect(input.placeholder).toBe("");
+    expect(text(key.shadowRoot)).toContain("Choose the recovery pack PDF");
+    if (source === "PDF") {
+      chooseFiles(key, await recoveryPackPdf(null));
+      await key.pdfRead;
+      expect(input.value).toBe(expected);
+    } else {
+      await typeMasterKey(
+        el,
+        `${raw.slice(0, 9).toLowerCase()}-\t${raw.slice(9, 20)}\n ${raw.slice(20).toLowerCase()}`,
+      );
+    }
+    await el.updateComplete;
+    const shown = [el.outerHTML, markupWithin(el)].join("\n");
+    expect(shown).toContain('name="master-key"');
+    for (const form of [expected, raw]) expect(shown).not.toContain(form);
+    const confirmed = confirmations(el);
+    await press(el, "restore");
+    await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+    expect(confirmed[0]!.credentials).toMatchObject({ nodeRecoverySecret: expected });
+    expect(new Set(prepare.mock.calls.map(([r]) => r.nodeRecoverySecret))).toEqual(
+      new Set([expected]),
+    );
+  },
+);
+
+it.each([
+  [
+    "a pack for a different key",
+    () => recoveryPackPdf(null),
+    "2026-09-02 · ABCD",
+    "Wrong master key. The expected key is dated 2026-09-02 · ABCD.",
+  ],
+  [
+    "a pack without the key",
+    () => packWithoutKey(),
+    packName,
+    "This recovery pack does not hold the master key. It is on recovery pack 1: choose that pack, or type the key from it.",
+  ],
+  [
+    "obsolete archive fields",
+    () => packWithoutKey(true),
+    packName,
+    "This recovery pack PDF is damaged. Type the key or scan it.",
+  ],
+  ["an ordinary PDF", plainPdf, packName, "This PDF is not a recovery pack."],
+] as const)(
+  "refuses %s under the replacement key and sends nothing",
+  async (_, file, name, line) => {
+    const { el, prepare, key, field, input } = await reviewKey(name);
+    await typeMasterKey(el, OTHER_KEY);
+    await el.updateComplete;
+    expect(restoreDisabled(el)).toBe(false);
+    expect(field.error).toBe("");
+    chooseFiles(key, await file());
+    await key.pdfRead;
+    expect(plain(field.error)).toBe(line);
+    expect(input.value).toBe("");
+    expect(restoreDisabled(el)).toBe(true);
+    await press(el, "restore");
+    expect(prepare).not.toHaveBeenCalled();
+  },
+);
+
+it("refuses a pack with archiveCode and backupKey for its shape, not its digest", async () => {
+  const { readRecoveryPackPdf } = await import("@waitron/recovery-pack/src/read-pack-pdf.js");
+  const { RecoveryPackFileError } = await import("@waitron/recovery-pack/src/pack-file.js");
+  const bytes = new Uint8Array(await (await packWithoutKey(true)).arrayBuffer());
+  await expect(readRecoveryPackPdf(bytes)).rejects.toEqual(new RecoveryPackFileError("shape"));
 });
