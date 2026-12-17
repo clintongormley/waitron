@@ -263,12 +263,10 @@ export const basketStyles = [
     :host([line-details]) [data-remove-extra] {
       grid-column: 5;
     }
-    :host([line-details]) .option .name {
-      grid-column: 1;
+    :host([line-details]) .option .name,
+    :host([line-details]) .line:not(:has(.qty)) .name {
+      grid-column: 1 / 3;
       min-width: 0;
-    }
-    :host([line-details]) .option .qty {
-      grid-column: 2;
     }
     :host([line-details][stacked]) .line .name {
       grid-column: 1 / -1;
@@ -276,12 +274,6 @@ export const basketStyles = [
     :host([line-details][stacked]) .line .qty {
       grid-column: 1 / 3;
       justify-self: start;
-    }
-    :host([line-details][stacked]) .option .name {
-      grid-column: 1 / 3;
-    }
-    :host([line-details][stacked]) .option .qty {
-      grid-column: 1 / 3;
     }
     @container (width < 360px) {
       :host([line-details]) .order-lines {
@@ -300,8 +292,7 @@ export const basketStyles = [
       :host([line-details]) .option .name {
         grid-column: 1 / 3;
       }
-      :host([line-details]) .line .qty,
-      :host([line-details]) .option .qty {
+      :host([line-details]) .line .qty {
         grid-column: 1 / 3;
       }
       :host([line-details]) [data-line-detail] {

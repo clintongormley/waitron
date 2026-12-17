@@ -38,12 +38,14 @@ it("groups matching paid and remaining portions, with the combined price of thos
     "Bill 2",
   );
   render(html`${result.content}`, host);
-  expect(host.querySelector("[data-items-paid-bill] p")?.textContent?.trim()).toBe("2 × Lunch");
+  expect(host.querySelector("[data-items-paid-bill] p")?.textContent?.trim()).toBe(
+    "Lunch\u00a0×\u00a02",
+  );
   const rows = [...host.querySelectorAll("wt-dish-pick-row")];
   expect(rows.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
-    ["Lunch", "2", money("0.20")],
-    ["Lunch", "1", money("0.10")],
-    ["Juice", "250 ml", money("2.00")],
+    ["Lunch\u00a0×\u00a02", "", money("0.20")],
+    ["Lunch", "", money("0.10")],
+    ["Juice\u00a0250\u00a0ml", "", money("2.00")],
   ]);
 });
 
@@ -70,7 +72,9 @@ it("keeps the measure of the paid dish from the selected bill line", () => {
     ],
   );
   render(itemsPaid({ amount: "5.00", dishes, tip: "0.00" }, "Bill 2").content, host);
-  expect(host.querySelector("[data-items-paid-bill] p")?.textContent?.trim()).toBe("250 ml Juice");
+  expect(host.querySelector("[data-items-paid-bill] p")?.textContent?.trim()).toBe(
+    "Juice\u00a0250\u00a0ml",
+  );
 });
 
 it.each(["available", "handed over", "refused"] as const)(
@@ -175,12 +179,12 @@ it("A1913: draws a set menu still owed with no count of one, its name in the oth
   const rows = [...host.querySelectorAll("wt-dish-pick-row")];
   expect(rows.map(({ label, quantity }) => [label, quantity])).toEqual([
     ["Daily menu", ""],
-    ["Lunch menu", "2"],
-    ["Beer", "12"],
+    ["Lunch menu\u00a0×\u00a02", ""],
+    ["Beer\u00a0×\u00a012", ""],
   ]);
   await Promise.all(rows.map((row) => row.updateComplete));
   const [daily, , beer] = rows;
-  expect(daily!.keepQuantityColumn).toBe(true);
+  expect(daily!.keepQuantityColumn).toBe(false);
   const left = (row: Element) =>
     row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
   expect(left(daily!)).toBeCloseTo(left(beer!), 1);
@@ -285,7 +289,7 @@ it("A2065: draws a set menu still owed as Items does, its dishes under it, cover
     ["Daily menu", "", money("28.50")],
     ["Cake", "", ""],
     ["Wine", "", `+${money("1.50")}`],
-    ["Beer", "12", money("36.00")],
+    ["Beer\u00a0×\u00a012", "", money("36.00")],
   ]);
   await Promise.all(rows.map((row) => row.updateComplete));
   const [menu, cake, wine, beer] = rows;

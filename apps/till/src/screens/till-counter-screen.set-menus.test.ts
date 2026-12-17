@@ -88,6 +88,10 @@ it.each([
     });
     const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
     await pay.updateComplete;
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    expect(basket.shadowRoot!.querySelector(".product-name")?.textContent).toBe("Dish");
+    expect(basket.shadowRoot!.querySelector(".line .qty")).toBeNull();
     expect(pay.shadowRoot!.querySelector("[data-counter-pay]")).toHaveProperty("disabled", false);
     expect(pay.shadowRoot!.querySelector(".pay, .pay-card")).toBeNull();
   },

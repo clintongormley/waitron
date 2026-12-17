@@ -484,11 +484,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 
-- **A2086. A dish's amount after its name (owner, 2026-12-16).** Keep the amount
-  with the last word on Pay, Move, receipts and printed bills. Keep invoice and A4 quantity
-  columns and kitchen amounts first.
-  [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16) · [Plan](superpowers/plans/2026-12-16-a2086-dish-amount.md)
-
 - **A2096. Show weight units in short dish lists.** Without a unit, half a kilo reads `Fish × 0.5`
   and one kilo reads `Fish`, just like one portion. Supply and show the dish’s unit in Fire,
   Counter previews and folded summaries, floor jobs, transfers, allergy checks, blocked dishes,

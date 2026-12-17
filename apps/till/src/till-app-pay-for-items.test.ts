@@ -518,7 +518,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(text(wellDone.querySelector('[slot="details"]'))).toBe("Well done · Cheese");
     expect(medium.amount).toBe(money("39.00"));
     expect(wellDone.amount).toBe(money("13.00"));
-    expect(text(doubleCheese.querySelector('[slot="details"]'))).toBe("Medium · 2 × Cheese");
+    expect(text(doubleCheese.querySelector('[slot="details"]'))).toBe("Medium · Cheese × 2");
     expect(doubleCheese.amount).toBe(money("14.00"));
 
     const stepper = payDishStepper(payment, 1);
@@ -535,7 +535,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot?.querySelector(
         "[data-bill-dish]",
       );
-    expect(text(reviewedDish()?.querySelector(".quantity"))).toBe("1");
+    expect(text(reviewedDish()?.querySelector(".name"))).toBe("BurgerMedium · Cheese");
     expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("13.00"));
     expect(previewItemPayment.mock.lastCall?.[1].picks).toEqual([{ lineId: "line-1" }]);
@@ -545,7 +545,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await pressPayDish(el, 1);
     await pressPayDish(el, 9);
     await reviewItems(el);
-    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · 2 × Cheese");
+    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese × 2");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("14.00"));
   });
 
@@ -662,8 +662,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const firstDish = remainingDishes[0]!;
     await firstDish.updateComplete;
     const row = firstDish.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
-    const quantity = firstDish.shadowRoot!.querySelector<HTMLElement>("#dish-quantity")!;
-    expect(quantity.getBoundingClientRect().left - row.getBoundingClientRect().left).toBeCloseTo(
+    const label = firstDish.shadowRoot!.querySelector<HTMLElement>("#dish-label")!;
+    expect(label.getBoundingClientRect().left - row.getBoundingClientRect().left).toBeCloseTo(
       Number.parseFloat(getComputedStyle(row).paddingLeft),
     );
 
@@ -1372,7 +1372,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const menu = view?.querySelector("[data-bill-menu]");
     if (wholeMenu) {
       expect(menu?.localName).toBe("section");
-      expect(text(menu?.querySelector(".quantity"))).toBe("");
+      expect(menu?.querySelector(".quantity")).toBeNull();
       expect(text(menu?.querySelector(".amount"))).toBe(money("28.50"));
       const freePlaces = [...menu!.querySelectorAll(".free")].map((row) => text(row));
       expect(freePlaces).toContain(`Starter${t("set_menu.still_to_order")}`);

@@ -1,8 +1,8 @@
 import { afterEach, expect, it, onTestFinished } from "vitest";
 import { html, render } from "lit";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { quantityText } from "./dish-format.js";
-import { revealAddedRow, rowMore, rowTextStyles, setMenuCount } from "./row-text.js";
+import { dishQuantityText } from "./dish-format.js";
+import { revealAddedRow, rowMore, rowTextStyles } from "./row-text.js";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -147,12 +147,10 @@ it("leaves a set menu's count of one blank and keeps any other count", () => {
   const original = currentLocale();
   setLocale("en");
   onTestFinished(() => setLocale(original));
-  expect(
-    [
-      quantityText("1.000"),
-      quantityText("2.000"),
-      quantityText("1.000", { en: "kg" }),
-      quantityText("0.500", { en: "kg" }),
-    ].map(setMenuCount),
-  ).toEqual(["", "2", "1 kg", "0.5 kg"]);
+  expect([
+    dishQuantityText("Soup", "1.000"),
+    dishQuantityText("Soup", "2.000"),
+    dishQuantityText("Soup", "1.000", { en: "kg" }),
+    dishQuantityText("Soup", "0.500", { en: "kg" }),
+  ]).toEqual(["Soup", "Soup\u00a0×\u00a02", "Soup\u00a01\u00a0kg", "Soup\u00a00.5\u00a0kg"]);
 });

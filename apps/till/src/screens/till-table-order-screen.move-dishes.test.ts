@@ -466,10 +466,10 @@ describe("A803 move dishes panel", () => {
       textOf,
     );
     expect(labels).toHaveLength(3);
-    expect.soft(labels[0]).toMatch(/2 × Cheese.*Glass: Chilled/s);
+    expect.soft(labels[0]).toMatch(/Cheese × 2.*Glass: Chilled/s);
     expect(labels[0]).not.toContain("bacon");
     expect(labels[1]).toContain("bacon");
-    expect(labels[2]).toContain("0.32 kg Iberian ham");
+    expect(labels[2]).toContain("Iberian ham 0.32 kg");
   });
 
   it("A1762: lists two Cañas, one made free, as two rows, so either can be moved", async () => {

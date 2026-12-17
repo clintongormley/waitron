@@ -206,7 +206,7 @@ describe("till-basket", () => {
     store.addProduct(ham, "0.320");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.32 kg");
+    expect(row.textContent).toContain("0.32\u00a0kg");
     expect(row.textContent).toContain("kg");
     // 10.00 × 0.320 = 3.20.
     expect(row.textContent).toContain(formatMoney("3.20", currentLocale()));
@@ -282,7 +282,7 @@ describe("till-basket", () => {
     store.addProduct(ham, "0.320");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.32 kg");
+    expect(row.textContent).toContain("0.32\u00a0kg");
     expect(row.textContent).toContain("kg");
     expect(row.querySelector(".step-inc")).toBeNull();
     expect(row.querySelector(".step-dec")).toBeNull();
@@ -306,7 +306,7 @@ describe("till-basket", () => {
     store.addProduct(portion, "0.25");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.25 tray");
+    expect(row.textContent).toContain("0.25\u00a0tray");
     expect(row.querySelector(".step-inc")).toBeNull();
     expect(row.querySelector(".step-dec")).toBeNull();
   });

@@ -1,4 +1,3 @@
-import { formatNameWithQuantity } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { dishQuantityText, storedExtraLabel } from "./dish-format.js";
 import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
@@ -64,7 +63,7 @@ export function orderPreview(items: readonly OrderPreviewItem[]): TemplateResult
                   ${item.extras.map(
                     (extra) =>
                       html`<li data-preview-extra>
-                        ${kitchenExtraLine(storedExtraLabel(extra, item.quantity, formatNameWithQuantity))}
+                        ${kitchenExtraLine(storedExtraLabel(extra, item.quantity))}
                       </li>`,
                   )}
                 </ul>`

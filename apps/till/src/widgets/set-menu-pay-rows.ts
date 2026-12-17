@@ -3,8 +3,7 @@ import { formatMoney, type Decimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import { currentLocale } from "../i18n/t.js";
 import type { PayLine } from "./bill-pay-dialog.js";
-import { quantityText } from "./dish-format.js";
-import { setMenuCount } from "./row-text.js";
+import { dishQuantityText } from "./dish-format.js";
 import { coursePriceText } from "./set-menu-presentation.js";
 
 type SetMenuOfLine = NonNullable<PayLine["setMenu"]>;
@@ -56,24 +55,12 @@ export function underSetMenus(groups: readonly PayLine[][]): SetMenuPayEntry[] {
   return entries;
 }
 
-/** A set menu's count as its heading row shows it: none for one. */
-export const setMenuHeadingCount = (menu: SetMenuOfLine): string =>
-  setMenuCount(quantityText(menu.quantity));
-
-export function setMenuHeadingRow(
-  menu: SetMenuOfLine,
-  {
-    keepQuantityColumn,
-    highlighted = false,
-  }: { keepQuantityColumn: boolean; highlighted?: boolean },
-): TemplateResult {
+export function setMenuHeadingRow(menu: SetMenuOfLine, highlighted = false): TemplateResult {
   return html`<wt-dish-pick-row
     data-set-menu
     .displayOnly=${true}
     ?highlighted=${highlighted}
-    .keepQuantityColumn=${keepQuantityColumn}
-    .label=${menu.name}
-    .quantity=${setMenuHeadingCount(menu)}
+    .label=${dishQuantityText(menu.name, menu.quantity)}
     .amount=${formatMoney(menu.total, currentLocale())}
   ></wt-dish-pick-row>`;
 }
