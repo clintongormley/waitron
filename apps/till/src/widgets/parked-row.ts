@@ -10,12 +10,10 @@ import { paidInPart } from "../state/bill-state.js";
 import { counterBalance, counterDishSummary } from "./counter-floor-row.js";
 
 export function parkedRow(o: HeldOrderSummary, now: number, open?: () => void) {
-  const dishes = counterDishSummary(o);
   const { label, was } = orderNumberWords(o.orderNumber, o.formerNumbers, true);
   const number = was ? label + " " + was : label;
   const place = orderLabel({ ...o, label: null });
   const amount = formatMoney(o.total, currentLocale());
-  const age = formatDayLength(Math.max(0, Math.floor((now - Date.parse(parkedTime(o))) / 60000)));
   return html`<wt-choice-tile
     size="row"
     check-position="none"
@@ -26,9 +24,7 @@ export function parkedRow(o: HeldOrderSummary, now: number, open?: () => void) {
     ?disabled=${!open}
     @click=${() => open?.()}
   >
-    <span slot="detail">
-      ${dishes ? html`<span class="dishes">${dishes}</span> · ` : nothing}${o.parkedBy ? html`<span>${o.parkedBy}</span> · ` : nothing}${age}
-    </span>
+    ${parkedDetail(o, now)}
   </wt-choice-tile>`;
 }
 
@@ -42,17 +38,17 @@ export const parkedRowStyles = css`
   [data-parked]::part(detail) {
     contain: inline-size;
   }
-  [data-parked] [slot="detail"] {
+  .parked-detail {
     display: flex;
     gap: var(--wt-space-1);
     white-space: nowrap;
     overflow: hidden;
   }
-  [data-parked] [slot="detail"] > span {
+  .parked-detail > span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  [data-parked] [slot="detail"] > .dishes {
+  .parked-detail > .parked-dishes {
     flex-shrink: 1000;
     min-inline-size: min(4ch, 25%);
   }
@@ -69,3 +65,11 @@ export const parkedRowStyles = css`
     font-weight: var(--wt-font-weight-medium);
   }
 `;
+
+export function parkedDetail(o: HeldOrderSummary, now: number) {
+  const dishes = counterDishSummary(o);
+  const age = formatDayLength(Math.max(0, Math.floor((now - Date.parse(parkedTime(o))) / 60000)));
+  return html`<span slot="detail" class="parked-detail">
+    ${dishes ? html`<span class="parked-dishes">${dishes}</span> · ` : nothing}${o.parkedBy ? html`<span>${o.parkedBy}</span> · ` : nothing}${age}
+  </span>`;
+}

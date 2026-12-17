@@ -88,7 +88,9 @@ it("lists the most recently parked order first and shows who parked it", async (
     (slot) => slot.assignedElements()[0]!,
   );
   expect(rows.map((row) => row.slot)).toEqual(["again", "first"]);
-  expect(rows[0]!.shadowRoot!.querySelector("[data-parked]")?.textContent).toContain("Morgan");
+  expect(rows[0]!.shadowRoot!.querySelector(".counter-list-row .state")?.textContent).toContain(
+    "Morgan",
+  );
 });
 
 it("shows a part-paid parked bill and its balance without the collection name", async () => {
@@ -109,16 +111,13 @@ it("shows a part-paid parked bill and its balance without the collection name", 
   });
   const list = el.shadowRoot!.querySelector("till-held-orders")!;
   await list.updateComplete;
-  const row = list
-    .shadowRoot!.querySelector("wt-choice-tile")!
-    .shadowRoot!.querySelector("button")!;
-  expect(row.textContent).toContain("438");
-  expect(
-    list.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector('[part="hint"]')!
-      .textContent,
-  ).toContain("3.90");
-  expect(row.textContent).not.toContain("Alex");
-  const detail = list.shadowRoot!.querySelector<HTMLElement>('[slot="detail"]')!;
+  const row = list.shadowRoot!.querySelector(".counter-list-row");
+  expect(row?.querySelector("wt-row-actions")).toBeTruthy();
+  expect(row!.textContent).toContain("438");
+  expect(row!.querySelector(".amount-due")?.textContent).toContain("3.90");
+  expect(row!.textContent).not.toContain("Alex");
+  const detail = row!.querySelector<HTMLElement>(".state")!;
+  expect(detail.textContent).toContain(parked.parkedBy);
   expect(detail.textContent).toContain("6 min");
   expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
 });

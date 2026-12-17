@@ -74,9 +74,7 @@ describe("A765 visible order table names", () => {
       ],
     });
     const root = el.shadowRoot!.querySelector("till-held-orders")!.shadowRoot!;
-    const text = root
-      .querySelector("wt-choice-tile")!
-      .shadowRoot!.querySelector('[part="label"]')!.textContent;
+    const text = root.querySelector(".summary")!.textContent;
     expect(text).toContain(tableLabel);
     expect(text).not.toContain(base.label);
     expect(
@@ -152,12 +150,9 @@ describe("A765 visible order table names", () => {
       parked: [{ ...held, label, tableLabel: label ?? undefined }],
     });
     const row = el.shadowRoot!.querySelector("till-held-orders")!;
-    expect(
-      row
-        .shadowRoot!.querySelector("wt-choice-tile")!
-        .shadowRoot!.querySelector('[part="label"]')!
-        .textContent?.trim(),
-    ).toBe(label === null ? "No. 12" : `No. 12 · ${label}`);
+    expect(row.shadowRoot!.querySelector(".order-name")?.textContent?.trim() ?? null).toBe(
+      label === null ? null : `· ${label}`,
+    );
   });
 });
 
@@ -191,11 +186,9 @@ describe.each(["en-GB", "es-ES"])("A765 native table names %s", (locale) => {
           ["till-held-orders", tableLabel],
           ["till-counter-waiting", `${t("station.counter")} · Riley`],
         ] as const) {
-          const root = el.shadowRoot!.querySelector(tag)!.shadowRoot!;
-          const label =
-            tag === "till-held-orders"
-              ? root.querySelector("wt-choice-tile")!.shadowRoot!.querySelector('[part="label"]')!
-              : root.querySelector<HTMLElement>(".order-name")!;
+          const label = el
+            .shadowRoot!.querySelector(tag)!
+            .shadowRoot!.querySelector<HTMLElement>(".order-name")!;
           expect(label.textContent).toContain(place);
           expect(label.checkVisibility()).toBe(true);
           expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(width);

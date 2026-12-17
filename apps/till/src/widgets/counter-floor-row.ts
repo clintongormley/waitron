@@ -22,6 +22,7 @@ interface CounterFloorRowOptions {
   outstanding?: string;
   action?: TemplateResult;
   menu?: TemplateResult;
+  detail?: TemplateResult;
   preview?: { expanded: boolean; content: TemplateResult };
   minutesSince?: string | null;
   preparationTiming?: CounterPreparationTiming;
@@ -44,7 +45,7 @@ export function counterDishSummary(order: RowOrder) {
 
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
   const { label, open, amount, outstanding, action, menu, preview, minutesSince, unpaid } = options;
-  const dishes = preview?.expanded ? null : counterDishSummary(order);
+  const dishes = options.detail || preview?.expanded ? null : counterDishSummary(order);
   const minutes =
     minutesSince == null
       ? null
@@ -82,17 +83,19 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
         }</span
       >
       ${
-        dishes === null && !hasMeta
-          ? nothing
-          : html`<span class="state">
-              ${dishes === null ? nothing : html`<span class="dishes">${dishes}</span>`}${
-                hasMeta
-                  ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
-                      >${dishes ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
-                    >`
-                  : nothing
-              }
-            </span>`
+        options.detail
+          ? html`<span class="state">${options.detail}</span>`
+          : dishes === null && !hasMeta
+            ? nothing
+            : html`<span class="state">
+                ${dishes === null ? nothing : html`<span class="dishes">${dishes}</span>`}${
+                  hasMeta
+                    ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
+                        >${dishes ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
+                      >`
+                    : nothing
+                }
+              </span>`
       }
     </button>
     ${menu ?? nothing}

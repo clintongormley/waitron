@@ -1,3 +1,4 @@
+import { parkedDetail, parkedRowStyles } from "./parked-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -8,8 +9,7 @@ import {
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { orderLabel } from "./order-label.js";
 import { orderPreviewStyles } from "./order-preview.js";
-import { parkedRow, parkedRowStyles } from "./parked-row.js";
-import { css, LitElement, html, nothing, type TemplateResult } from "lit";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { t } from "../i18n/t.js";
@@ -47,15 +47,6 @@ export class TillHeldOrders extends LitElement {
     actionChoiceStyles,
     counterListRowStyles,
     parkedRowStyles,
-    css`
-      .parked {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-1) var(--wt-space-3);
-      }
-    `,
   ];
 
   @property({ type: Boolean }) ready = false;
@@ -145,10 +136,6 @@ export class TillHeldOrders extends LitElement {
         ...(this.ready ? { ready: true } : {}),
         ...(pay ? { pay } : {}),
       });
-    if (parked && !this.ready)
-      return html`<div class="parked">
-        ${parkedRow(order, this.now, () => open())} ${this.#rowActions(order, scope, true)}
-      </div>`;
     return counterFloorRow(order, this.now, {
       label,
       open: () => open(),
@@ -157,8 +144,11 @@ export class TillHeldOrders extends LitElement {
         ? { action: counterListPayButton(amountToPay(order.outstanding), scope, () => open(true)) }
         : {
             amount: order.total,
-            ...(paidInPart(order) ? { outstanding: amountToPay(order.outstanding) } : {}),
+            ...(paidInPart(order)
+              ? { outstanding: parked ? order.outstanding : amountToPay(order.outstanding) }
+              : {}),
           }),
+      ...(parked && !this.ready ? { detail: parkedDetail(order, this.now) } : {}),
       preparationTiming: this.ready ? undefined : order.preparationTiming,
       minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),
       unpaid: !parked && !this.ready,

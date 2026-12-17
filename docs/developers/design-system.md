@@ -3225,13 +3225,14 @@ passwords, PINs, pairing codes and unsaved form contents out of the URL.
 
 ### Counter list rows
 
-Use `parkedRow(order, now, open)` and `parkedRowStyles` on All zones and Counter. Omit
+Use `parkedRow(order, now, open)` and `parkedRowStyles` on All zones. Omit
 `open` to disable the tile. Sort newest first by `parkedTime(order)`, which uses the opening
 time when the order has no recorded park. The tile shows the source table without the collection
 name. Keep the same label in the Counter menu and Move to table. A negative `outstanding`
 on an order with payments shows how much was overpaid.
 
-Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for Preparing and Ready to hand over.
+Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for Parked, Preparing and Ready to hand over.
+For Parked, include `parkedRowStyles` and pass `parkedDetail(order, now)` as `detail` to show the same dishes, staff name and elapsed time as All zones.
 Pass the open action, the action or amount,
 and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing. In Preparing, pass
 `preparationTiming`: a late row writes "Late 12 min" in bold amber, a forgotten one "Forgotten 23 min"
