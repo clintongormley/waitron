@@ -367,7 +367,10 @@ shown and the collapsed ones, for each board. Only when the columns switched on 
 screen does the pass show them as sections of one list, in the same order; you collapse a section by
 tapping its heading.
 
-## Get help on a station screen {#kitchen-help}
+## Change the text size or get help on a kitchen screen {#kitchen-help}
+
+To read the board from farther away, open **☰ → Text size** and choose **Large** or **Extra large**.
+Choose **Normal** to go back. The setting stays on this device when you switch boards.
 
 On **Station** or **Pass**, open **☰ → You**, choose your name and enter your PIN. You can
 check your schedule, change your PIN, language or phone number and, if your venue uses clocking,

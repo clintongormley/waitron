@@ -4649,6 +4649,41 @@ describe("the board's narrow tabs", () => {
     ...shadow(el).querySelectorAll<HTMLElement>("[data-tab-panel]"),
   ];
 
+  it("keeps Overview at least as wide at Extra large as at Normal on a 1512 px board", async () => {
+    await pageAt(1512, 900);
+    const { el } = await mountBoard();
+    const width = () => shadow(el).querySelector(".column-overview")!.getBoundingClientRect().width;
+    const normal = width();
+    el.textScale = 1.3;
+    await el.updateComplete;
+    expect(width()).toBeGreaterThanOrEqual(normal);
+  });
+
+  it("gives Extra large Overview room for its count at the scaled minimum width", async () => {
+    await pageAt(1150, 900);
+    const { el } = await mountBoard(layout(["ready"]));
+    el.textScale = 1.3;
+    await el.updateComplete;
+    const overview = shadow(el).querySelector(".column-overview")!;
+    expect(overview.getBoundingClientRect().width).toBeCloseTo(228.8, 1);
+    expect(getComputedStyle(overview.querySelector(".overview-row")!).display).toBe("flex");
+  });
+
+  it("refits columns when text grows", async () => {
+    await pageAt(960, 844);
+    const { el } = await mountBoard();
+    expect(shadow(el).querySelector(".kanban")).not.toBeNull();
+    el.textScale = 1.15;
+    await el.updateComplete;
+    expect(tabs(el)).toHaveLength(4);
+    tab(el, "waiting").click();
+    await el.updateComplete;
+    expect(getComputedStyle(shadow(el).querySelector(".line-name")!).fontSize).toBe("29.9px");
+    el.textScale = 1;
+    await el.updateComplete;
+    expect(shadow(el).querySelector(".kanban")).not.toBeNull();
+  });
+
   it("the board's narrow tabs: at 390 px the board draws a tab per shown column, in order, the first chosen", async () => {
     await pageAt(390, 844);
     const { el } = await mountBoard();
@@ -5647,6 +5682,14 @@ describe("A803 portion grouping: the station queue", () => {
     expect(card.width).toBeLessThan(300);
     expect(undo.left).toBeGreaterThanOrEqual(body.right);
     expect(undo.top).toBeLessThan(body.bottom);
+
+    const ticket = row.closest<HTMLElement>("[data-card]")!;
+    ticket.style.width = "330px";
+    const name = row.querySelector(".line-copy > .line-name")!;
+    expect(getComputedStyle(name).display).toBe("flex");
+    el.textScale = 1.15;
+    await el.updateComplete;
+    expect(getComputedStyle(name).display).toBe("block");
   });
 
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {

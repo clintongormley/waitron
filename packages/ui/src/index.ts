@@ -241,7 +241,7 @@ export {
   setHelpMode,
   subscribeHelpMode,
 } from "./help-mode.js";
-export { themeChoices, themeLabelsPerLocale } from "./theme-choices.js";
+export { menuChoices, themeChoices, themeLabelsPerLocale } from "./theme-choices.js";
 export { allergenChoices, allergenGridStyles, allergenKindChoices } from "./allergen-choices.js";
 export { choiceGroupStyles } from "./components/choice-group-styles.js";
 export {

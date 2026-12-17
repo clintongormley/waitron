@@ -98,6 +98,23 @@ export const kitchenBoardStyles = css`
   ${kitchenExtraStyles}
   ${quantitySizerStyles}
 
+  :host {
+    --board-md: calc(var(--wt-font-size-md) * var(--board-scale));
+    --board-sm: calc(var(--wt-font-size-sm) * var(--board-scale));
+    --board-kitchen-dish: calc(var(--wt-font-size-kitchen-dish) * var(--board-scale));
+    --board-kitchen-count: calc(var(--wt-font-size-kitchen-count) * var(--board-scale));
+    --board-kitchen-note: calc(var(--wt-font-size-kitchen-note) * var(--board-scale));
+    --board-kitchen-detail: calc(var(--wt-font-size-kitchen-detail) * var(--board-scale));
+  }
+  :is(.kanban, .list, .column-tabs, .tab-panel, .notices, .empty-read-message) {
+    --wt-font-size-md: var(--board-md);
+    --wt-font-size-sm: var(--board-sm);
+    --wt-font-size-kitchen-dish: var(--board-kitchen-dish);
+    --wt-font-size-kitchen-count: var(--board-kitchen-count);
+    --wt-font-size-kitchen-note: var(--board-kitchen-note);
+    --wt-font-size-kitchen-detail: var(--board-kitchen-detail);
+    font-size: var(--wt-font-size-md);
+  }
   .width-probe {
     height: 0;
   }
@@ -180,14 +197,14 @@ export const kitchenBoardStyles = css`
     overflow-wrap: normal;
   }
 
-  @container kitchen-ticket (300px <= inline-size < 360px) {
+  @container kitchen-ticket (${300 / 14}em <= inline-size < ${360 / 14}em) {
     .row-qty {
       inline-size: min-content;
       overflow-wrap: break-word;
     }
   }
 
-  @container kitchen-ticket (inline-size < 300px) {
+  @container kitchen-ticket (inline-size < ${300 / 14}em) {
     .item,
     .line {
       grid-template-columns: minmax(0, 1fr);
@@ -336,8 +353,8 @@ export const kitchenBoardStyles = css`
 
   .kanban .column-overview {
     container: kitchen-overview / inline-size;
-    flex-basis: ${unsafeCSS(`${OVERVIEW_MIN_REMS}rem`)};
-    max-width: ${unsafeCSS(`${OVERVIEW_COLUMN_REMS}rem`)};
+    flex-basis: calc(${unsafeCSS(`${OVERVIEW_MIN_REMS}rem`)} * var(--board-scale));
+    max-width: calc(${unsafeCSS(`${OVERVIEW_COLUMN_REMS}rem`)} * var(--board-scale));
   }
 
   @container kitchen-columns (inline-size <= 75rem) {
@@ -346,7 +363,7 @@ export const kitchenBoardStyles = css`
     }
   }
 
-  @container kitchen-overview (inline-size < 13rem) {
+  @container kitchen-overview (inline-size < ${208 / 14}em) {
     .column-overview:not(.collapsed) .column-count {
       --wt-space-2: var(--wt-space-1);
     }
@@ -433,7 +450,7 @@ export const kitchenBoardStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  @container kitchen-overview (inline-size < 13rem) {
+  @container kitchen-overview (inline-size < ${208 / 14}em) {
     .overview-row {
       display: flex;
       flex-flow: row-reverse wrap;
@@ -526,12 +543,13 @@ export const kitchenBoardStyles = css`
 `;
 
 /** The host's width and sizes, read before a drawing so the first is already the right layout. */
-export function measureBoard(host: HTMLElement): BoardMeasure {
+export function measureBoard(host: HTMLElement, textScale: number): BoardMeasure {
   const own = getComputedStyle(host);
   const px = (token: string) => parseFloat(own.getPropertyValue(token));
   return {
     width: host.getBoundingClientRect().width,
-    textPx: parseFloat(own.fontSize),
+    textScale,
+    textPx: parseFloat(own.fontSize) * textScale,
     remPx: parseFloat(getComputedStyle(document.documentElement).fontSize),
     tapMinPx: px("--wt-tap-min"),
     gapPx: px("--wt-space-3"),

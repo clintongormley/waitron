@@ -5,6 +5,7 @@ export interface BoardMeasure {
   width: number;
   textPx: number;
   remPx: number;
+  textScale?: number;
   tapMinPx: number;
   gapPx: number;
 }
@@ -26,7 +27,7 @@ export function columnsFit(
   let need = board.gapPx * (shown.length - 1);
   for (const key of shown) {
     if (collapsed.includes(key)) need += board.tapMinPx;
-    else if (key === "overview") need += OVERVIEW_MIN_REMS * board.remPx;
+    else if (key === "overview") need += OVERVIEW_MIN_REMS * board.remPx * (board.textScale ?? 1);
     else need += CARD_COLUMN_TEXT_WIDTHS * board.textPx;
   }
   return board.width >= need;

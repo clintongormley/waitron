@@ -17,20 +17,28 @@ export function sessionStorageOrNull(): Storage | null {
   }
 }
 
-export function lastOtherCardMachine(nif: string | undefined): string | undefined {
-  if (!nif) return;
+export function readSetting(key: string | null): string | null {
   try {
-    return localStorageOrNull()?.getItem(`waitron.otherCardMachine.${nif}`) ?? undefined;
+    return key === null ? null : (localStorageOrNull()?.getItem(key) ?? null);
   } catch {
-    return undefined;
+    return null;
   }
 }
 
-export function rememberOtherCardMachine(nif: string | undefined, id: string | undefined): void {
-  if (!nif || !id) return;
+export function writeSetting(key: string | null, value: string): void {
+  if (key === null) return;
   try {
-    localStorageOrNull()?.setItem(`waitron.otherCardMachine.${nif}`, id);
+    localStorageOrNull()?.setItem(key, value);
   } catch {
-    // A storage failure cannot change the payment's result.
+    // The current screen still holds the choice.
   }
+}
+
+export function lastOtherCardMachine(nif: string | undefined): string | undefined {
+  if (!nif) return;
+  return readSetting(`waitron.otherCardMachine.${nif}`) ?? undefined;
+}
+
+export function rememberOtherCardMachine(nif: string | undefined, id: string | undefined): void {
+  if (nif && id) writeSetting(`waitron.otherCardMachine.${nif}`, id);
 }

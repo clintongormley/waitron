@@ -2,7 +2,7 @@ import { html, type TemplateResult } from "lit";
 import { THEME_CHOICES, type ThemeChoice } from "./theme-choice.js";
 import "./components/wt-theme-chooser.js";
 import type { WtThemeLabels } from "./components/wt-theme-chooser.js";
-import type { WtSegmentedControl } from "./components/wt-segmented-control.js";
+import type { SegmentedOption, WtSegmentedControl } from "./components/wt-segmented-control.js";
 import "./components/wt-menu-row.js";
 import "./components/wt-segmented-control.js";
 
@@ -25,23 +25,44 @@ export function themeChoices(options: {
   reselect?: boolean;
 }): TemplateResult {
   const { active, labels, layout, onPick, shortDeviceLabel, reselect = false } = options;
-  const bar = html`<wt-segmented-control
-    class="theme-choices"
-    ?equal-width=${layout === "buttons"}
-    data-test="theme-choices"
-    name="theme"
-    label=${labels.theme}
-    hide-label
-    manual-activation
-    ?reselect=${reselect}
-    .value=${active}
-    .options=${THEME_CHOICES.map((value) => ({
+  return menuChoices<ThemeChoice>({
+    name: "theme",
+    label: labels.theme,
+    active,
+    layout,
+    onPick,
+    reselect,
+    choices: THEME_CHOICES.map((value) => ({
       value,
       label: value === "device" ? shortDeviceLabel : labels[value],
       accessibleLabel: value === "device" ? labels.device : undefined,
       icon: layout === "buttons" ? `theme-${value === "device" ? "screen" : value}` : undefined,
-    }))}
-    @wt-change=${(event: CustomEvent<{ value: ThemeChoice }>) => {
+    })),
+  });
+}
+
+export function menuChoices<T extends string>(options: {
+  name: string;
+  label: string;
+  active: T;
+  choices: readonly (SegmentedOption & { value: T })[];
+  onPick: (choice: T, from: Element) => void;
+  layout: "group" | "segmented" | "buttons";
+  reselect: boolean;
+}): TemplateResult {
+  const { name, label, active, choices, onPick, layout, reselect } = options;
+  const bar = html`<wt-segmented-control
+    class="${name}-choices"
+    ?equal-width=${layout === "buttons"}
+    data-test="${name}-choices"
+    name=${name}
+    label=${label}
+    hide-label
+    manual-activation
+    ?reselect=${reselect}
+    .value=${active}
+    .options=${choices}
+    @wt-change=${(event: CustomEvent<{ value: T }>) => {
       event.stopPropagation();
       const control = event.currentTarget as WtSegmentedControl;
       control.value = active;
@@ -49,9 +70,9 @@ export function themeChoices(options: {
     }}
   ></wt-segmented-control>`;
   return layout === "segmented"
-    ? html`<wt-menu-row label=${labels.theme} divider data-test="theme-row">${bar}</wt-menu-row>`
-    : html`<div class="choice-group" ?data-buttons=${layout === "buttons"} data-test="theme-row">
-        <span class="choice-group-label" aria-hidden="true">${labels.theme}</span>${bar}
+    ? html`<wt-menu-row label=${label} divider data-test="${name}-row">${bar}</wt-menu-row>`
+    : html`<div class="choice-group" ?data-buttons=${layout === "buttons"} data-test="${name}-row">
+        <span class="choice-group-label" aria-hidden="true">${label}</span>${bar}
       </div>`;
 }
 

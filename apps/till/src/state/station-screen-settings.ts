@@ -1,6 +1,6 @@
 import type { DeviceStationScreen } from "../api/kitchen-api.js";
 import { kitchenDeviceStorageKey, type ColumnScope } from "./kitchen-columns.js";
-import { localStorageOrNull } from "./local-storage.js";
+import { localStorageOrNull, readSetting, writeSetting } from "./local-storage.js";
 
 export type StationRole = "control" | "watch" | "off";
 export type StationLayout = "tabs" | "merged";
@@ -99,23 +99,6 @@ export class StationScreenSettings {
     } catch {
       // The current screen still holds the choices.
     }
-  }
-}
-
-function readSetting(key: string | null): string | null {
-  try {
-    return key === null ? null : (localStorageOrNull()?.getItem(key) ?? null);
-  } catch {
-    return null;
-  }
-}
-
-function writeSetting(key: string | null, value: string): void {
-  if (key === null) return;
-  try {
-    localStorageOrNull()?.setItem(key, value);
-  } catch {
-    // The current screen still holds the choice.
   }
 }
 

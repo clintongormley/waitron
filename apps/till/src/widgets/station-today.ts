@@ -36,7 +36,7 @@ export class TillStationToday extends LitElement {
       span.chip,
       .chip::part(trigger) {
         min-height: 48px;
-        font-size: calc(var(--wt-font-size-md) * 19 / 14);
+        font-size: calc(var(--wt-font-size-md) * 19 / 14 * var(--board-scale, 1));
       }
       .chip [slot="trigger"],
       span.chip,

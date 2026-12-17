@@ -21,6 +21,12 @@ describe("when a kitchen board's columns fit", () => {
     expect(columnsFit(board(need - 1, textPx), FOUR, [])).toBe(false);
   });
 
+  it("budgets enlarged Overview once", () => {
+    const large = { ...board(1036, 14 * 1.15), textScale: 1.15 };
+    expect(columnsFit(large, FOUR, [])).toBe(true);
+    expect(columnsFit({ ...large, width: 1035 }, FOUR, [])).toBe(false);
+  });
+
   it("three card columns need less", () => {
     const three: ColumnKey[] = ["waiting", "preparing", "ready"];
     expect(columnsFit(board(717), three, [])).toBe(true);

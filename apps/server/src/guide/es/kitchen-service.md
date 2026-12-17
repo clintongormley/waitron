@@ -406,7 +406,11 @@ guarda el orden, las columnas que se muestran y las plegadas, para cada tablero.
 columnas activadas no caben en la pantalla, el pase las muestra como secciones de una sola lista, en
 el mismo orden; una sección se pliega tocando su cabecera.
 
-## Ayuda en la pantalla de estación {#kitchen-help}
+## Cambiar el tamaño del texto o consultar la ayuda en una pantalla de cocina {#kitchen-help}
+
+Para leer la pantalla desde más lejos, abre **☰ → Tamaño del texto** y elige **Grande** o
+**Muy grande**. Elige **Normal** para volver al tamaño inicial. El dispositivo conserva el tamaño
+cuando cambias de pantalla.
 
 En **Estación** o **Pase**, abre **☰ → Tú**, elige tu nombre e introduce tu PIN. Puedes consultar
 tu horario, cambiar tu PIN, idioma o teléfono y, si tu local usa el fichaje, fichar o consultar tus

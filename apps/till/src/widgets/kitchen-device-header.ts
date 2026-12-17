@@ -7,6 +7,7 @@ import {
   currentThemeChoice,
   HelpModeController,
   LOCKUP_ASPECT,
+  menuChoices,
   setHelpMode,
   THEME_SELECTED_EVENT,
   themeChoices,
@@ -32,7 +33,11 @@ import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import { screenMenuIcon, screenMenuIconStyles } from "./screen-menu-icon.js";
 import { themeLabels } from "./theme-chooser.js";
 
+export const boardScales = { normal: 1, large: 1.15, extra: 1.3 };
+export type BoardSize = keyof typeof boardScales;
 export interface KitchenHeaderControls {
+  size?: BoardSize;
+  pickSize?(size: BoardSize): void;
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
   account?: { api: TillApi; clockingAvailable: boolean; sayDone(words: string): void };
@@ -147,6 +152,12 @@ export class TillKitchenDeviceHeader extends LitElement {
         max-block-size: 80dvh;
         overflow: auto;
       }
+      .size-choices-panel .choice-group {
+        padding-inline: 0;
+      }
+      wt-segmented-control[name="size"]::part(button) {
+        --wt-segmented-inline-padding: var(--wt-space-2);
+      }
       .choices {
         padding: var(--wt-space-2);
       }
@@ -177,7 +188,7 @@ export class TillKitchenDeviceHeader extends LitElement {
   @property({ attribute: false }) board!: KitchenHeaderBoard;
   @property() counts = "";
   @state() private visiting = false;
-  @state() private choices?: "language" | "theme";
+  @state() private choices?: "language" | "theme" | "size";
   @query("wt-row-actions") private menu!: WtRowActions;
   @query("header") private header!: HTMLElement;
   @query("h1") private titleElement!: HTMLElement;
@@ -240,6 +251,8 @@ export class TillKitchenDeviceHeader extends LitElement {
   #settings() {
     const locale = currentLocale();
     const theme = currentThemeChoice();
+    const size = this.board.controls.size ?? "normal";
+    const label = t("kitchen.size");
     const labels = themeLabels();
     return html`<wt-row-actions
       label=${t("shell.more")}
@@ -305,6 +318,36 @@ export class TillKitchenDeviceHeader extends LitElement {
                 onPick: (choice) => {
                   this.menu.hide({ restoreFocus: true });
                   this.#emit(THEME_SELECTED_EVENT, { choice });
+                },
+              })}
+            </div>`
+          : nothing
+      }
+      <wt-menu-row
+        action
+        chevron
+        data-keep-open
+        data-kitchen-size
+        label=${label}
+        value=${t(`kitchen.${size}`)}
+        @click=${() => (this.choices = this.choices === "size" ? undefined : "size")}
+      ></wt-menu-row>
+      ${
+        this.choices === "size"
+          ? html`<div class="choices size-choices-panel" data-keep-open>
+              ${menuChoices<BoardSize>({
+                name: "size",
+                label,
+                active: size,
+                layout: "group",
+                reselect: true,
+                choices: (Object.keys(boardScales) as BoardSize[]).map((value) => ({
+                  value,
+                  label: t(`kitchen.${value}`),
+                })),
+                onPick: (choice) => {
+                  this.menu.hide({ restoreFocus: true });
+                  this.board.controls.pickSize?.(choice);
                 },
               })}
             </div>`

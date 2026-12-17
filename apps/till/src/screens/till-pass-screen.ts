@@ -21,6 +21,7 @@ import "../widgets/pass-board.js";
 import "../widgets/kitchen-columns-dialog.js";
 import { passColumnNames } from "../widgets/pass-board.js";
 import {
+  boardScales,
   kitchenDeviceHeader,
   type KitchenHeaderControls,
 } from "../widgets/kitchen-device-header.js";
@@ -135,6 +136,7 @@ export class TillPassScreen extends LitElement {
       }
 
       .empty {
+        font-size: calc(var(--wt-font-size-md) * var(--board-scale, 1));
         margin: 0;
         padding: var(--wt-space-4);
         color: var(--wt-color-text-muted);
@@ -654,6 +656,7 @@ export class TillPassScreen extends LitElement {
 
   #board(boardId: BoardId): TemplateResult {
     return html`<till-pass-board
+      .textScale=${boardScales[this.deviceHeader?.size ?? "normal"]}
       .board=${this.board}
       .mode=${MODES[boardId]}
       .runsPass=${this.runsPass}

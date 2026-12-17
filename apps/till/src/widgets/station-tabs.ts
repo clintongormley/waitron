@@ -23,7 +23,7 @@ export const stationTabsStyles = css`
   }
   .station-tabs::part(tab) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
-    font-size: calc(var(--wt-font-size-md) * 19 / 14);
+    font-size: calc(var(--wt-font-size-md) * 19 / 14 * var(--board-scale, 1));
   }
   .tab-dot-slot {
     display: grid;
