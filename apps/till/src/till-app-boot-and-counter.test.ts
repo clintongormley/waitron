@@ -1,3 +1,4 @@
+import type { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { receiptLine, appRefusal, appRefusals, pressOrder } from "../test/order-refusal.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
@@ -1068,7 +1069,9 @@ describe("till-app session activity", () => {
       await flush(el);
       expect(getDeviceIdentity).toHaveBeenCalledTimes(3);
       expect(getDevicePassBoard).toHaveBeenCalledTimes(last === "identity" ? 0 : 1);
-      expect(privateState(el, "initialDevicePass")).toBeUndefined();
+      expect(
+        privateState<TillKitchenScreens>(el, "kitchenScreens").initialDevicePass,
+      ).toBeUndefined();
       expect(grid()!.querySelector("till-pass-screen")).toBeNull();
       expect(grid()!.querySelector(".kitchen-screen-message")).not.toBeNull();
     },

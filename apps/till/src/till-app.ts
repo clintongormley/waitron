@@ -27,7 +27,7 @@ import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import { partyTitle } from "./widgets/table-targets.js";
-import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
+import type { AllergyPatch } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
 import type { BookingKeep, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
@@ -215,7 +215,6 @@ import {
   READER_REFUSED_BEFORE_LOOKUP,
   NOT_CHARGED_OUTCOMES,
   stoppedOnReader,
-  type ReadBills,
   basketPayload,
 } from "./till-app-helpers.js";
 import type { TillClockAction } from "./state/clocking.js";
@@ -333,12 +332,7 @@ import {
 } from "./state/table-pay-quote.js";
 import { guestBills, pastGuestBill } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
-import {
-  billNoticeText,
-  noticeAfterGone,
-  reopenedTo,
-  type BillNotice,
-} from "./state/reopened-bill.js";
+import { billNoticeText, type BillNotice } from "./state/reopened-bill.js";
 import "./widgets/basket-refresh-dialog.js";
 import "./widgets/late-send-dialog.js";
 import {
@@ -392,9 +386,7 @@ import { renderMergeInvoiceQuestion } from "./screens/table-bill-confirmations.j
 import {
   billLabel,
   billName,
-  billToShow,
   issuedTableBill,
-  owing,
   shownBills,
   stillToPay,
   storedInvoiceOf,
@@ -427,7 +419,6 @@ import type {
 } from "./api/payments-api.js";
 import type {
   DeviceStationScreen,
-  DevicePassBoard,
   CurrentOrders,
   OrderGroup,
   PrintProblem,
@@ -444,11 +435,7 @@ import type {
 } from "./api/menu-api.js";
 import type { CustomItemApproval, GroupCommand, SaleLine } from "./api/order-types.js";
 import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
-import {
-  type KitchenScreenNotice,
-  kitchenDisplayScreen,
-  kitchenScreenSwitchedText,
-} from "./kitchen-screen-notice.js";
+import { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import {
   builtInScreensFor,
   homeScreenFor,
@@ -841,7 +828,7 @@ export class TillApp extends LitElement {
     this.#menuPoll.stop();
     this.#equipmentFlow.stopPoll();
     this.#equipmentFlow.stopPinScreenPoll();
-    this.#kitchenSetupPoll.stop();
+    this.kitchenScreens.poll.stop();
     this.#stopSignInRead();
     this.#tableOpener.stopOpeningMenuRead();
     this.#floorRead.reset();
@@ -850,7 +837,7 @@ export class TillApp extends LitElement {
     this.#counterListRefresh.abandonListRefreshes();
     this.#contentLanguageGeneration++;
     clearTimeout(this.#contentLanguageTimer);
-    clearTimeout(this.#switchedTimer);
+    this.kitchenScreens.clearTimer();
     this.#box.detach();
     this.removeEventListener("pointerdown", this.#onInteraction);
     document.removeEventListener("keydown", this.#onInteraction);
@@ -1065,7 +1052,7 @@ export class TillApp extends LitElement {
   /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
   @state() private floorAllZones = false;
-  /** The last floor read that answered: a failed {@link #reloadTables} empties `tables` while the offline floor keeps this copy. */
+  /** The last floor read that answered: a failed {@link TillTableReads.reloadTables} empties `tables` while the offline floor keeps this copy. */
   @state() private barFloor: TableState[] = [];
   /** An enrolled KDS display: no login, boots straight into its queue. Set only by {@link #boot}. */
   @state() private deviceMode = false;
@@ -1189,13 +1176,6 @@ export class TillApp extends LitElement {
         this.screen !== "lock",
     );
   }
-  /** Prefetched by the boot probe, so the station screen does not read `GET /api/device/station` again. */
-  @state() private initialDeviceStation?: DeviceStationScreen;
-  @state() private initialDevicePass?: DevicePassBoard;
-  @state() private initialDevicePassMonitor?: DevicePassBoard;
-  @state() private kitchenScreenNotice?: KitchenScreenNotice;
-  @state() private kitchenScreenSwitched?: KitchenScreenKind;
-  #switchedTimer?: ReturnType<typeof setTimeout>;
   @state() private issuer?: TicketIssuer;
   @state() cloudEmergency?: TillInfo["cloudEmergency"];
   /** Offers available in the counter's current service zone. Each carries a distinct menu-item ID,
@@ -1296,7 +1276,7 @@ export class TillApp extends LitElement {
       discountQuestionOpen: () => app.#billDiscounts.asking,
       readBillsToFollow: () => app.#tableReads.loadPartyBills(undefined, true, true),
       ownBillsChanges: () => app.#tableReads.ownBillsChanges,
-      leftBillRetained: (sync) => app.#leftBillDrafts.get(sync),
+      leftBillRetained: (sync) => app.#tableReads.leftBillDrafts.get(sync),
       latestTablesRead: () => app.#floorRead.latestStarted,
       refreshTables: () => app.#floorRead.refresh(),
       holdingReload: (work) => app.#box.holdingReload(work),
@@ -1439,12 +1419,13 @@ export class TillApp extends LitElement {
     loadPartyBills: (balance, follow) => this.#tableReads.loadPartyBills(balance, follow),
     loadLinesAndBills: (balance, follow) => this.#tableReads.loadLinesAndBills(balance, follow),
     loadTabLines: () => this.#tableReads.loadTabLines(),
-    loadBillBalance: () => this.#loadBillBalance(),
+    loadBillBalance: () => this.#tableReads.loadBillBalance(),
     openDraft: (session) => this.#tableDraftFlow.open(session),
     showDraft: (opened) => this.#tableDraftFlow.show(opened),
-    followBillsRead: (answer, before, opening) => this.#followBillsRead(answer, before, opening),
+    followBillsRead: (answer, before, opening) =>
+      this.#tableReads.followBillsRead(answer, before, opening),
     presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
-    chooseBill: (billId) => this.#chooseBill(billId),
+    chooseBill: (billId) => this.#tableReads.chooseBill(billId),
     refreshFloor: () => this.#floorRead.refresh(),
     reloadOrder: () => this.#tableReads.reloadOrder(),
     tableBillDining: (billId) => this.#dining.tableBillDining(billId),
@@ -1500,7 +1481,7 @@ export class TillApp extends LitElement {
     setErrorKey: (value) => (this.errorKey = value),
     setFloorCarried: (value) => (this.floorCarried = value),
     setBillGone: (value) => (this.billGone = value),
-    setBillAfterSplit: (value) => (this.#billAfterSplit = value),
+    setBillAfterSplit: (value) => (this.#tableReads.billAfterSplit = value),
     partyComposition: (...args) => this.#partyComposition(...args),
     billCompositionCurrent: (...args) => this.#billCompositionCurrent(...args),
     billCompositionUnchanged: (...args) => this.#billCompositionUnchanged(...args),
@@ -1511,14 +1492,14 @@ export class TillApp extends LitElement {
     hasLeftParty: (...args) => this.#hasLeftParty(...args),
     refusedBill: (...args) => this.#refusedBill(...args),
     onPartyOutOfDate: (...args) => this.#onPartyOutOfDate(...args),
-    reloadTables: (...args) => this.#reloadTables(...args),
+    reloadTables: (...args) => this.#tableReads.reloadTables(...args),
     rememberOrderParty: (...args) => this.#tableReads.rememberOrderParty(...args),
     loadPartyBills: (...args) => this.#tableReads.loadPartyBills(...args),
     loadLinesAndBills: (...args) => this.#tableReads.loadLinesAndBills(...args),
-    followBillsRead: (...args) => this.#followBillsRead(...args),
+    followBillsRead: (...args) => this.#tableReads.followBillsRead(...args),
     refreshBillDraft: (...args) => this.#tableDraftFlow.refresh(...args),
     scheduleBillDraftRefresh: (...args) => this.#tableDraftFlow.scheduleRefresh(...args),
-    chooseBill: (...args) => this.#chooseBill(...args),
+    chooseBill: (...args) => this.#tableReads.chooseBill(...args),
     copiedBillRefused: (error, billId) => this.#copiedBills.refused(error, billId),
     askBillDiscounts: (error, request) => this.#billDiscounts.ask(error, request),
   });
@@ -1612,23 +1593,6 @@ export class TillApp extends LitElement {
       ]),
     ].filter((id) => id !== "");
   }
-  /** A kitchen screen in device mode reads no zone; only its tick runs, to follow the setup. */
-  readonly #kitchenSetupPoll = new MenuStatePoll({
-    live: () => this.#box.live,
-    onTick: async (signal) => {
-      if (this.#themeHash !== undefined) followVenueTheme(this.#themeHash);
-      await this.#followSetup(signal).catch((error: unknown) => {
-        if (
-          !signal.aborted &&
-          (error as { code?: string } | undefined)?.code === "device.unauthorized"
-        )
-          this.#kitchenSetupPoll.stop();
-      });
-    },
-    read: (zoneId, signal) => this.api.menuState(zoneId, { signal }),
-    zones: () => [],
-    onState: () => undefined,
-  });
   @state() private pinClockNotice?: StaffNotice;
   @state() private ownPinChangedFor?: string;
   @state() private pinNotices: StaffNotice[] = [];
@@ -1652,15 +1616,6 @@ export class TillApp extends LitElement {
   /** The {@link #orderVisit} on which the order in {@link activeTabId} was last shown by opening its
    * table or selecting the tab that holds it. */
   #shownOnVisit = 0;
-  /** Bills reads numbered up to this were sent before this till learned of the bill it chose to
-   * show ({@link #chooseBill}), so a bill missing from one of them has not gone. */
-  #billChosenRead = 0;
-  /** Failed split follow-up reads leave the shown bill's fate unknown until a successful read on
-   * this visit. An explicit bill choice ends that wait. */
-  #billAfterSplit?: { partyId: string; visit: number; billId?: string };
-  /** Drafts dropped because their bill left the party ({@link #followBillsRead}), and whether their
-   * unsaved lines are kept for review on the bill now shown. */
-  readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
   /** Lets a late reply detect a logout or server switch. */
   #operatorSession = 0;
   @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
@@ -1892,7 +1847,6 @@ export class TillApp extends LitElement {
     (problems) => (this.printProblems = problems),
     () => this.#tableReads.rereadOpenTableOrder(false, true),
   );
-  #reprinting = false;
   /** Every bill of the party at {@link activeTableId}, read when the table opens and after it changes. */
   @state() private partyBills: PartyBill[] = [];
   readonly #differentPeople = new DifferentPeopleAsk(this, {
@@ -2102,11 +2056,32 @@ export class TillApp extends LitElement {
   @state() private equipmentOpen = false;
   @state() private equipmentError: { code: string; field?: string } | null = null;
   @state() private equipmentTaken: string | null = null;
-  readonly #equipmentFlow = new TillDeviceEquipment({
+  readonly #deviceHost = {
     api: () => this.api,
     live: () => this.#box.live,
     deviceId: () => this.deviceId,
     deviceMode: () => this.deviceMode,
+  };
+  private readonly kitchenScreens = new TillKitchenScreens({
+    ...this.#deviceHost,
+    requestUpdate: () => this.requestUpdate(),
+    loadLocales: this.#loadLocales,
+    kitchenBackKey: (counterKey) => {
+      const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
+      if (destination === "counter") return counterKey;
+      return destination === "floor" ? "action.back_to_floor" : "action.back";
+    },
+    deviceName: () => this.deviceName,
+    capabilities: () => this.capabilities,
+    serverOrigin: () => this.#serverOrigin(),
+    clockingAvailable: () => this.#clockingAvailable,
+    sayDone: (words) => this.#sayDone(words),
+    followSetup: (signal) => this.#followSetup(signal),
+    themeHash: () => this.#themeHash,
+    canChooseKitchenDevice: () => this.#canChooseKitchenDevice(),
+  });
+  readonly #equipmentFlow = new TillDeviceEquipment({
+    ...this.#deviceHost,
     operatorSession: () => this.#operatorSession,
     operatorName: () => this.operatorName,
     loginPending: () => this.#loginPending,
@@ -2175,7 +2150,6 @@ export class TillApp extends LitElement {
   @state() private billBalance: BillBalance | null = null;
   @state() private failedBillBalanceFor: string | null = null;
   @state() private overpaidBusy = false;
-  #billBalanceRead = 0;
   @state() private billPaying: BillPaying | null = null;
   readonly #deferredClose = new TillDeferredClose({
     api: () => this.api,
@@ -2253,7 +2227,7 @@ export class TillApp extends LitElement {
     readItemsSource: (bill) => readItemsSource(this.api, bill),
     readLines: () => this.#tableReads.loadTabLines(),
     linesSettled: () => this.#tableReads.linesRead?.settled === true,
-    readBalance: () => this.#loadBillBalance(),
+    readBalance: () => this.#tableReads.loadBillBalance(),
     rereadAmounts: (bill, visit, withLines) =>
       this.#tableReads.rereadAmounts(bill, visit, undefined, withLines),
     switchTo: (bill) => this.#billNavigation.switchToBill(bill),
@@ -2640,12 +2614,6 @@ export class TillApp extends LitElement {
     return navigation?.home ?? undefined;
   }
 
-  #kitchenBackKey(counterKey: "station.back" | "expo.back") {
-    const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
-    if (destination === "counter") return counterKey;
-    return destination === "floor" ? "action.back_to_floor" : "action.back";
-  }
-
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
     if (this.formFactor === undefined || requested === null) return this.#homeScreen();
     const navigation = this.#deviceNavigation();
@@ -2740,7 +2708,8 @@ export class TillApp extends LitElement {
     closeBusyLateSendApproval: () => {
       if (this.lateSendApproval?.busy) this.lateSendApproval = null;
     },
-    refreshMetadata: (view, api, current) => this.#refreshAllergyMetadata(view, api, current),
+    refreshMetadata: (view, api, current) =>
+      this.#tableReads.refreshAllergyMetadata(view, api, current),
     resend: (write, signal, live) => this.#box.resend(write, signal, live),
   });
 
@@ -2771,43 +2740,6 @@ export class TillApp extends LitElement {
     refreshHeld: (message) => this.#refreshAfterWrite("held", message),
     resend: (write, signal, live) => this.#box.resend(write, signal, live),
   });
-
-  async #refreshAllergyMetadata(
-    view: PartyAllergyRead,
-    api: TillApi,
-    current: () => boolean,
-  ): Promise<void> {
-    if (!current() || view.partyId !== this.orderParty?.id) throw { code: "party.out_of_date" };
-    if (view.snapshot.revision === this.orderParty.revision) return;
-    if (view.snapshot.revision < this.orderParty.revision) throw { code: "party.out_of_date" };
-    const tablesRead = this.#floorRead.startTablesRead();
-    const groupsRead = ++this.#tableReads.groupsRead;
-    const [tables, groups, orders] = await this.#tableAllergy.request((signal) =>
-      Promise.all([
-        api.getTablesState({ signal }),
-        api.listGroups(view.partyId, { signal }),
-        api.readCurrentOrders(view.partyId, { signal }),
-      ]),
-    );
-    if (!current()) return;
-    const party = tables.find((table) => table.id === this.activeTableId)?.party;
-    if (
-      party?.id !== view.partyId ||
-      party.revision !== view.snapshot.revision ||
-      groups.revision !== party.revision ||
-      orders.revision !== party.revision
-    )
-      throw { code: "party.out_of_date" };
-    if (party.revision < this.orderParty!.revision) return;
-    this.#floorRead.applyTables(tablesRead, tables);
-    this.orderParty = party;
-    if (this.#tableReads.showGroups(groupsRead, groups.groups, orders)) {
-      this.#tableReads.groupsUnread = false;
-      this.#tableReads.groupsReadFor = view.partyId;
-      this.currentOrdersUnread = false;
-    }
-    this.#tablePrint.show(groupsRead, groups);
-  }
 
   override updated(changed: PropertyValues): void {
     this.#navigation.settlePay(
@@ -2989,7 +2921,7 @@ export class TillApp extends LitElement {
     this.#transfers.stop();
     this.#battery?.stop();
     this.#equipmentFlow.stopPinScreenPoll();
-    this.#kitchenSetupPoll.stop();
+    this.kitchenScreens.poll.stop();
     const bootGeneration = ++this.#bootGeneration;
     this.#refusedPerson = undefined;
     this.#setupRead = undefined;
@@ -3046,12 +2978,7 @@ export class TillApp extends LitElement {
     // `#boot` re-runs, and the branches below only ever set a mode, so reset first.
     this.handheldMode = false;
     this.deviceMode = false;
-    this.initialDeviceStation = undefined;
-    this.initialDevicePass = undefined;
-    this.initialDevicePassMonitor = undefined;
-    this.kitchenScreenNotice = undefined;
-    this.kitchenScreenSwitched = undefined;
-    clearTimeout(this.#switchedTimer);
+    this.kitchenScreens.reset();
     this.#deviceKind = "pos";
     this.deviceName = undefined;
     const previousDeviceId = this.deviceId;
@@ -3092,17 +3019,17 @@ export class TillApp extends LitElement {
       if (kind === "kds_station") {
         let show: () => void;
         try {
-          show = await this.#readKitchenScreen(identity.kitchenScreens);
+          show = await this.kitchenScreens.readKitchenScreen(identity.kitchenScreens);
         } catch (error) {
           if ((error as { code?: string }).code !== "device.unauthorized") throw error;
           const again = await this.api.getDeviceIdentity();
-          show = await this.#readKitchenScreen(again.kitchenScreens);
+          show = await this.kitchenScreens.readKitchenScreen(again.kitchenScreens);
         }
         if (overtaken()) return;
         show();
-        this.#sayIfSwitched(from);
+        this.kitchenScreens.sayIfSwitched(from);
         this.deviceMode = true;
-        this.#kitchenSetupPoll.start();
+        this.kitchenScreens.poll.start();
         if (this.#preLoginChoice === undefined) setLocale(this.#preLoginLocale());
         this.#setScreen("station");
         this.#navigation.onHistory();
@@ -3130,36 +3057,6 @@ export class TillApp extends LitElement {
       }
     }
     this.#configureSessionActivity();
-  }
-
-  #sayIfSwitched(from: KitchenScreenKind | undefined): void {
-    const now = this.initialDeviceStation
-      ? "station"
-      : this.initialDevicePass
-        ? "pass"
-        : this.initialDevicePassMonitor
-          ? "pass_monitor"
-          : undefined;
-    if (from === undefined || now === undefined || now === from) return;
-    this.kitchenScreenSwitched = now;
-    this.#switchedTimer = setTimeout(() => (this.kitchenScreenSwitched = undefined), 10_000);
-  }
-
-  async #readKitchenScreen(screens: readonly ResolvedKitchenScreen[]): Promise<() => void> {
-    const screen = kitchenDisplayScreen(screens);
-    if (screen.kind === "station") {
-      const board = await this.api.getDeviceStationScreen();
-      return () => (this.initialDeviceStation = board);
-    }
-    if (screen.kind === "pass") {
-      const board = await this.api.getDevicePassBoard();
-      return () => (this.initialDevicePass = board);
-    }
-    if (screen.kind === "pass_monitor") {
-      const board = await this.api.getDevicePassMonitorBoard();
-      return () => (this.initialDevicePassMonitor = board);
-    }
-    return () => (this.kitchenScreenNotice = screen.notice);
   }
 
   async #openDevChooser(overtaken: () => boolean, show = true): Promise<boolean> {
@@ -3375,7 +3272,7 @@ export class TillApp extends LitElement {
     this.#menuPoll.start();
     void this.#readIdentity();
     this.#equipmentFlow.stopPinScreenPoll();
-    this.#kitchenSetupPoll.stop();
+    this.kitchenScreens.poll.stop();
     this.#equipmentFlow.startPoll();
     void this.#equipmentFlow.readEquipment().then(() => {
       if (replaced()) return;
@@ -5772,9 +5669,16 @@ export class TillApp extends LitElement {
     hasLeftOrder: (...args) => this.#hasLeftOrder(...args),
     hasLeftParty: (...args) => this.#hasLeftParty(...args),
     sentNow: () => this.#sentNow(),
-    followBillsRead: (...args) => this.#followBillsRead(...args),
-    loadBillBalance: (...args) => this.#loadBillBalance(...args),
-    reloadTables: () => this.#reloadTables(),
+    tableAllergy: this.#tableAllergy,
+    payResults: this.#payResults,
+    tableOpener: this.#tableOpener,
+    billRefunding: () => this.billRefunding,
+    billPaymentHeld: (id) => this.#billPaymentHeld(id),
+    setBillGone: (value) => (this.billGone = value),
+    setBillBalance: (value) => (this.billBalance = value),
+    setFailedBillBalanceFor: (value) => (this.failedBillBalanceFor = value),
+    closeBillPaying: () => this.#closeBillPaying(),
+    forgetSeenAnswer: (id) => this.#printBill.forgetSeenAnswer(id),
   });
 
   readonly #warningAnswers = new TableWarningAnswers({
@@ -5783,17 +5687,6 @@ export class TillApp extends LitElement {
     refresh: () => this.#floorRead.refresh(),
     redraw: () => this.requestUpdate(),
   });
-
-  #reloadTables(splitRead = false): Promise<void> {
-    const refusal = this.#tableSplit.splitRefusalReading;
-    return this.#floorRead.reload(
-      (api) => this.#tableSplit.splitRefusalRead(() => api.getTablesState(), undefined, splitRead),
-      () =>
-        this.#tableSplit.panel === undefined &&
-        refusal === undefined &&
-        this.#tableSplit.splitRefusalReading === undefined,
-    );
-  }
 
   async #onOpenTable(event: Event): Promise<void> {
     const detail = (event as CustomEvent<OpenTableDetail>).detail;
@@ -5873,33 +5766,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Each bill's kitchen tickets are printed again in turn; the first refusal stops the rest and is
-   * said. A press while one runs is ignored. The order is read again either way. */
-  async #onReprintKitchenTickets(event: Event): Promise<void> {
-    if (this.#reprinting) return;
-    this.#reprinting = true;
-    const { workingOrderIds } = (event as CustomEvent<{ workingOrderIds: string[] }>).detail;
-    this.errorKey = undefined;
-    try {
-      for (const workingOrderId of workingOrderIds) await this.api.reprintOrder(workingOrderId);
-    } catch (error) {
-      this.errorKey = { code: (error as { code?: string }).code ?? "server.internal" };
-    } finally {
-      this.#reprinting = false;
-    }
-    await this.#tableReads.loadTabLines();
-  }
-
-  /** A command naming a held group, and a draft's Add to held group, act on the groups the read
-   * found, so with the groups unread they send nothing: the refusal is said and the order read again
-   * for the next press. */
-  async #refuseWithGroupsUnread(): Promise<boolean> {
-    if (!this.#tableReads.groupsUnread) return false;
-    this.errorKey = "table.error";
-    await this.#tableReads.loadTabLines();
-    return true;
-  }
-
   /** Keeps the revision a command on the party answered with, while the screen still shows that
    * party. A later revision already noted stays: answers can arrive out of order. */
   #notePartyRevision(partyId: string, revision: number): void {
@@ -5956,136 +5822,6 @@ export class TillApp extends LitElement {
       : null;
   }
 
-  /** A vanished bill's unsent lines are kept for review on the replacement, never sent to it. */
-  async #followBillsRead(
-    answer: ReadBills,
-    before: readonly PartyBill[],
-    opening = false,
-    splitRead = false,
-  ): Promise<void> {
-    const { read, partyId, bills } = answer;
-    if (
-      bills === null ||
-      read !== this.#tableReads.partyBillsRead ||
-      read <= this.#billChosenRead ||
-      partyId === null ||
-      partyId !== this.orderParty?.id
-    )
-      return;
-    const gone = this.activeTabId;
-    const afterSplit =
-      this.#billAfterSplit?.billId === gone &&
-      this.#billAfterSplit?.partyId === partyId &&
-      this.#billAfterSplit.visit === this.#orderVisit;
-    const paidAfterSplit =
-      afterSplit &&
-      gone !== undefined &&
-      bills.some((bill) => bill.workingOrderId === gone && !owing(bill));
-    const paying = this.billPaying;
-    if (
-      paidAfterSplit &&
-      (this.#billPaymentHeld(gone!) ||
-        (paying?.surface === "table" &&
-          paying.billId === gone &&
-          (paying.busy ||
-            paying.taken?.pending !== undefined ||
-            this.#payResults.pendingReread?.dialogId === paying.id ||
-            (this.billRefunding?.payId === paying.id && this.billRefunding.busy))))
-    )
-      return;
-    const reopened = this.#payResults.reopenedByItems;
-    const next =
-      reopenedTo(reopened, gone, bills) ?? billToShow(paidAfterSplit ? undefined : gone, bills);
-    if (afterSplit || gone === undefined) this.#billAfterSplit = undefined;
-    if (next === gone || (gone === undefined && !opening && !afterSplit)) return;
-    const session = this.#operatorSession;
-    const sync = this.#draftSync;
-    if (gone !== undefined) {
-      const paying = this.billPaying;
-      if (
-        paying?.surface === "table" &&
-        paying.billId === gone &&
-        !paying.busy &&
-        paying.taken?.pending === undefined &&
-        this.#payResults.pendingReread?.dialogId !== paying.id &&
-        !(this.billRefunding?.payId === paying.id && this.billRefunding.busy) &&
-        !this.#billPaymentHeld(gone)
-      )
-        this.#closeBillPaying();
-    }
-    this.activeTabId = next;
-    if (!this.tableOpening && this.#navigation.tableAddress())
-      void this.#tableOpener.writeTableAddress(null);
-    this.#billAfterSplit = undefined;
-    if (gone !== undefined) {
-      // A bill merged away is still listed, without its number; the earlier read holds the number.
-      const was = [...bills, ...before].find(
-        (bill) => bill.workingOrderId === gone && bill.billNumber !== null,
-      );
-      const shown = paidAfterSplit ? undefined : bills.find((bill) => bill.workingOrderId === next);
-      this.billGone = noticeAfterGone(reopened, gone, bills, was, shown);
-      if (sync !== undefined && sync.billId === gone) {
-        this.#tableDraftFlow.drop();
-        this.#leftBillDrafts.set(
-          sync,
-          next !== undefined && this.#tableDraftFlow.carryCandidate(sync.personId, gone, next),
-        );
-      }
-    }
-    await this.#tableReads.loadTabLines(splitRead);
-    if (
-      next === undefined ||
-      session !== this.#operatorSession ||
-      this.activeTabId !== next ||
-      this.#draftSync?.billId === next
-    )
-      return;
-    this.#tableDraftFlow.show(await this.#tableDraftFlow.open(session, splitRead));
-  }
-
-  async #loadBillBalance(known?: BillBalance, background = false): Promise<boolean> {
-    const read = ++this.#billBalanceRead;
-    const billId = this.activeTabId;
-    this.failedBillBalanceFor = null;
-    const bill = this.partyBills.find((row) => row.workingOrderId === billId);
-    const paying = this.billPaying;
-    const open = paying?.surface === "table" && paying.billId === billId;
-    const reads = bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
-    if (billId === undefined || (!reads && !open)) {
-      this.billBalance = null;
-      return true;
-    }
-    if (known?.workingOrderId === billId) {
-      this.billBalance = known;
-      return true;
-    }
-    const pending = this.#payResults.pendingReread;
-    // Drop a competing background answer while the pending watch reads this balance.
-    if (
-      background &&
-      open &&
-      pending?.out &&
-      pending.dialogId === paying.id &&
-      pending.billId === undefined
-    )
-      return true;
-    const sentAt = this.#payResults.nextTick();
-    try {
-      const balance = await this.api.getBillBalance(billId);
-      if (read === this.#billBalanceRead) {
-        if (open) await this.#payResults.showBillPayingBalance(paying.id, billId, balance, sentAt);
-        else this.billBalance = balance;
-        return true;
-      }
-    } catch {
-      if (read === this.#billBalanceRead && !open) {
-        this.billBalance = null;
-        this.failedBillBalanceFor = billId;
-      }
-    }
-    return false;
-  }
-
   #billRevisions(): BillRevisions {
     const own = this.orderParty;
     return own === null ? {} : { expectedPartyRevision: own.revision, partyId: own.id };
@@ -6111,7 +5847,7 @@ export class TillApp extends LitElement {
         ? partyOf(before, named)
         : (shown ?? undefined);
     if (this.#tableMenuActive()) await this.#tableReads.reloadOrder();
-    else await this.#reloadTables();
+    else await this.#tableReads.reloadTables();
     if (!live()) return;
     say(
       was === undefined
@@ -6752,7 +6488,7 @@ export class TillApp extends LitElement {
       billChoiceEdit: (...args) => app.#billChoiceEdit(...args),
       billChoiceMatches: (...args) => app.#billChoiceMatches(...args),
       billPayingNow: (id) => app.#billPayingNow(id),
-      chooseBill: (...args) => app.#chooseBill(...args),
+      chooseBill: (...args) => app.#tableReads.chooseBill(...args),
       excessOnBill: (...args) => app.#excessOnBill(...args),
       finishCurrent: (...args) => app.#finishCurrent(...args),
       hasLeftOrder: (...args) => app.#hasLeftOrder(...args),
@@ -6768,7 +6504,7 @@ export class TillApp extends LitElement {
       refreshFloor: (...args) => app.#floorRead.refresh(...args),
       refusedBill: (...args) => app.#refusedBill(...args),
       reloadOrder: (...args) => app.#tableReads.reloadOrder(...args),
-      reloadTables: (...args) => app.#reloadTables(...args),
+      reloadTables: (...args) => app.#tableReads.reloadTables(...args),
       rememberOrderParty: (...args) => app.#tableReads.rememberOrderParty(...args),
       writeTableAddress: () => void app.#tableOpener.writeTableAddress(null),
       savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
@@ -6865,7 +6601,7 @@ export class TillApp extends LitElement {
       billCompositionUnchanged: (...args) => app.#billCompositionUnchanged(...args),
       hasLeftParty: (...args) => app.#hasLeftParty(...args),
       holdRefusal: (...args) => app.#holdRefusal(...args),
-      loadBillBalance: (...args) => app.#loadBillBalance(...args),
+      loadBillBalance: (...args) => app.#tableReads.loadBillBalance(...args),
       loadPartyBills: app.#tableReads.loadPartyBills.bind(app.#tableReads),
       loadTabLines: (...args) => app.#tableReads.loadTabLines(...args),
       onPartyOutOfDate: (...args) => app.#onPartyOutOfDate(...args),
@@ -6958,7 +6694,7 @@ export class TillApp extends LitElement {
         return app.#tablePrint;
       },
       get leftBillDrafts() {
-        return app.#leftBillDrafts;
+        return app.#tableReads.leftBillDrafts;
       },
       get changedDish() {
         return app.#changedDish;
@@ -6999,7 +6735,7 @@ export class TillApp extends LitElement {
       startTablesRead: () => app.#floorRead.startTablesRead(),
       applyTables: (read, tables) => app.#floorRead.applyTables(read, tables),
       showGroups: (read, groups, orders) => app.#tableReads.showGroups(read, groups, orders),
-      refuseWithGroupsUnread: () => app.#refuseWithGroupsUnread(),
+      refuseWithGroupsUnread: () => app.#tableReads.refuseWithGroupsUnread(),
       presentLateSend: (prompt) => app.#lateSend.presentLateSend(prompt),
       askLateSendApproval: (lateSend, pinError, retry, current) =>
         app.#lateSend.askLateSendApproval(lateSend, pinError, retry, current),
@@ -7007,7 +6743,7 @@ export class TillApp extends LitElement {
         app.#lateSend.openLateSend(asked, purpose, retry, remove),
       removeDraftLines: (store, listed) => app.#removeDraftLines(store, listed),
       hasLeftOrder: (orderId, visit) => app.#hasLeftOrder(orderId, visit),
-      reloadTables: () => app.#reloadTables(),
+      reloadTables: () => app.#tableReads.reloadTables(),
       retakePartyFromFloor: () => app.#tableReads.retakePartyFromFloor(),
       loadTabLines: () => app.#tableReads.loadTabLines(),
       loadPartyBills: () => app.#tableReads.loadPartyBills(),
@@ -7021,7 +6757,7 @@ export class TillApp extends LitElement {
       lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
       notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
-      chooseBill: (billId) => app.#chooseBill(billId),
+      chooseBill: (billId) => app.#tableReads.chooseBill(billId),
       rememberOrderParty: () => app.#tableReads.rememberOrderParty(),
       billChoiceCurrent: (expected) => app.#billChoiceCurrent(expected),
       billComposition: (billIds) => app.#billComposition(billIds),
@@ -7093,7 +6829,7 @@ export class TillApp extends LitElement {
       retakePartyFromFloor: () => app.#tableReads.retakePartyFromFloor(),
       loadTabLines: () => app.#tableReads.loadTabLines(),
       lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
-      refuseWithGroupsUnread: () => app.#refuseWithGroupsUnread(),
+      refuseWithGroupsUnread: () => app.#tableReads.refuseWithGroupsUnread(),
       notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
       billChoiceCurrent: (expected) => app.#billChoiceCurrent(expected),
       billComposition: (billIds) => app.#billComposition(billIds),
@@ -7476,18 +7212,6 @@ export class TillApp extends LitElement {
 
   #orderPartyTitle(): string {
     return this.orderParty === null ? "" : partyTitle(this.orderParty, this.tables);
-  }
-
-  /** Shows `billId` as this till's own choice. A bill the shown bills list holds came from a read no
-   * later than any read still followed; any other (a seat's, a split's, + New bill's, an answer's)
-   * is unknown to every bills read sent so far. */
-  #chooseBill(billId: string): void {
-    this.#billAfterSplit = undefined;
-    this.#printBill.forgetSeenAnswer(billId);
-    this.activeTabId = billId;
-    this.#billChosenRead = this.partyBills.some((bill) => bill.workingOrderId === billId)
-      ? 0
-      : this.#tableReads.partyBillsRead;
   }
 
   #tableBillEdits(): BillEditExpected[] {
@@ -8831,10 +8555,7 @@ export class TillApp extends LitElement {
       ></till-floor-screen>`;
     }
     if (tab === "order") return this.#embeddedOrderBody();
-    return html`
-      ${this.kitchenScreenSwitched === undefined ? nothing : html`<p class="switched" role="status" data-screen-switched>${kitchenScreenSwitchedText(this.kitchenScreenSwitched)}</p>`}
-      ${this.#kitchenBoard()}
-    `;
+    return this.kitchenScreens.embedded();
   }
 
   #embeddedOrderBody(): TemplateResult {
@@ -8947,61 +8668,6 @@ export class TillApp extends LitElement {
 
   #canChooseKitchenDevice(): boolean {
     return this.deviceMode && (this.devTab || this.devDevices !== undefined);
-  }
-
-  #kitchenBoard(): TemplateResult {
-    if (this.kitchenScreenNotice !== undefined)
-      return html`<till-kitchen-screen-notice
-        class="kitchen-screen"
-        role="status"
-        .api=${this.api}
-        .notice=${this.kitchenScreenNotice}
-      ></till-kitchen-screen-notice>`;
-    const header = this.deviceMode
-      ? {
-          loadLocales: this.#loadLocales,
-          canChooseDevice: this.#canChooseKitchenDevice(),
-          account: {
-            api: this.api,
-            clockingAvailable: this.#clockingAvailable,
-            sayDone: (words: string) => this.#sayDone(words),
-          },
-        }
-      : undefined;
-    const monitor = this.initialDevicePassMonitor !== undefined;
-    const passBoard = this.initialDevicePassMonitor ?? this.initialDevicePass;
-    if (passBoard)
-      return html`${keyed(
-        monitor,
-        html`<till-pass-screen
-          embedded
-          .monitor=${monitor}
-          .deviceHeader=${header}
-          .live=${this.#box.live}
-          .api=${this.api}
-          .runsPass=${!monitor && this.capabilities.includes("run-the-pass") && this.capabilities.includes("prepare-orders")}
-          .deviceMode=${this.deviceMode}
-          .deviceName=${this.deviceName}
-          .deviceId=${this.deviceId}
-          .serverOrigin=${this.#serverOrigin()}
-          .initialBoard=${passBoard}
-          @pass-board-snapshot=${(event: CustomEvent<DevicePassBoard>) => {
-            if (monitor) this.initialDevicePassMonitor = event.detail;
-            else this.initialDevicePass = event.detail;
-          }}
-        ></till-pass-screen>`,
-      )}`;
-    return html`<till-station-screen
-      embedded
-      .deviceHeader=${header}
-      .live=${this.#box.live}
-      .api=${this.api}
-      .deviceMode=${this.deviceMode}
-      .initialDeviceStation=${this.initialDeviceStation}
-      .deviceId=${this.deviceId}
-      .serverOrigin=${this.#serverOrigin()}
-      .canMoveStation=${this.capabilities.includes("take-orders")}
-    ></till-station-screen>`;
   }
 
   #noBoxSpeaks(): boolean {
@@ -9223,28 +8889,9 @@ export class TillApp extends LitElement {
           .operatorPersonId=${this.operatorPersonId}
         ></till-schedule-screen>`;
       case "station":
-        return html`<till-station-screen
-          slot="drill"
-          .live=${this.#box.live}
-          .api=${this.api}
-          .backKey=${this.#kitchenBackKey("station.back")}
-          .canMoveStation=${this.capabilities.includes("take-orders")}
-          .canEditKitchenNote=${this.capabilities.includes("take-orders")}
-          .deviceMode=${this.deviceMode}
-          .initialDeviceStation=${this.initialDeviceStation}
-          .deviceId=${this.deviceId}
-          .serverOrigin=${this.#serverOrigin()}
-        ></till-station-screen>`;
+        return this.kitchenScreens.station();
       case "expo":
-        return html`<till-pass-screen
-          slot="drill"
-          .live=${this.#box.live}
-          .api=${this.api}
-          .backKey=${this.#kitchenBackKey("expo.back")}
-          .runsPass=${this.capabilities.includes("run-the-pass")}
-          .deviceId=${this.deviceId}
-          .serverOrigin=${this.#serverOrigin()}
-        ></till-pass-screen>`;
+        return this.kitchenScreens.expo();
       case "hours-approval":
       case undefined:
         return nothing;
@@ -9485,7 +9132,7 @@ export class TillApp extends LitElement {
         }}
         @station-screen-snapshot=${(event: CustomEvent<DeviceStationScreen>) => {
           event.stopPropagation();
-          this.initialDeviceStation = event.detail;
+          this.kitchenScreens.initialDeviceStation = event.detail;
         }}
         @logged-in=${(event: Event) => void this.#onLoggedIn(event)}
         @hours-approval=${() => this.#requestLeave(() => this.#navigation.pushDrill({ kind: "hours-approval" }))}
@@ -9691,13 +9338,13 @@ export class TillApp extends LitElement {
         @switch-bill=${(event: Event) => void this.#billNavigation.onSwitchBill(event)}
         @new-bill=${(event: CustomEvent<{ menu?: boolean; pick?: MenuPick }>) => void this.#billNavigation.onNewBill(event.detail?.menu, event.detail?.pick)}
         @reprint-bill=${(event: Event) => void this.#onReprintBill(event)}
-        @reprint-kitchen-tickets=${(event: Event) => void this.#onReprintKitchenTickets(event)}
+        @reprint-kitchen-tickets=${(event: Event) => void this.#tableReads.onReprintKitchenTickets(event)}
         @mark-cleared=${(event: Event) => void this.#onMarkCleared(event)}
         @table-warning-answer=${(event: CustomEvent<TableWarningAnswer>) => void this.#warningAnswers.answer(event.detail)}
         @pay-tab=${(event: Event) => void this.#wholePay.onPayTab(event)}
         @pay-presented=${(event: Event) => this.#wholePay.onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
-        @bill-balance-retry=${() => void this.#loadBillBalance()}
+        @bill-balance-retry=${() => void this.#tableReads.loadBillBalance()}
         @choose-bill-invoice=${(event: Event) => this.#invoiceRecipient.chooseTable(event)}
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#refunds.openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
@@ -9989,7 +9636,7 @@ export class TillApp extends LitElement {
                           .clockError=${this.#ownTime.attendanceMessage()}
                           .affordances=${this.#affordanceList}
                           .kiosk=${this.deviceMode}
-                          .kitchenDeviceHeader=${this.deviceMode && this.#activeTab() === "kitchen" && this.kitchenScreenNotice === undefined}
+                          .kitchenDeviceHeader=${this.deviceMode && this.#activeTab() === "kitchen" && this.kitchenScreens.kitchenScreenNotice === undefined}
                           .canChooseDevice=${this.#canChooseKitchenDevice()}
                           .canSwitchProfile=${this.approvedProfiles.length > 1}
                           .floorProfileName=${this.approvedProfiles.find(({ id }) => id === this.activeProfileId)?.name ?? ""}
