@@ -1,3 +1,4 @@
+import { groupError } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   MONEY_SCALE,
@@ -225,9 +226,7 @@ export function itemsField(field: ItemsField): TemplateResult {
     ?data-items-review=${review}
     ?data-unpriced=${unpriced}
     ?disabled=${busy}
-    aria-invalid=${error === undefined ? nothing : "true"}
-    aria-describedby=${error === undefined ? nothing : "lines-error"}
-    tabindex=${error === undefined ? nothing : "-1"}
+    ${groupError(error === undefined ? undefined : "lines-error")}
   >
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
       ${t(review ? "bill_pay.items_review" : "bill_pay.items")}

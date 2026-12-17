@@ -1,3 +1,4 @@
+import { ref } from "lit/directives/ref.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { visuallyHiddenStyles } from "./base-styles.js";
 import "./components/wt-icon.js";
@@ -46,6 +47,21 @@ export function fieldLabel(forId: string, label: string, required: boolean): Tem
         : nothing
     }</label
   >`;
+}
+
+export function groupError(errorId: string | undefined) {
+  return ref((group) => {
+    if (!group) return;
+    if (errorId === undefined) {
+      group.removeAttribute("aria-invalid");
+      group.removeAttribute("aria-describedby");
+      group.removeAttribute("tabindex");
+    } else {
+      group.setAttribute("aria-invalid", "true");
+      group.setAttribute("aria-describedby", errorId);
+      group.setAttribute("tabindex", "-1");
+    }
+  });
 }
 
 export const fieldFeedbackStyles = css`

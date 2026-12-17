@@ -2,7 +2,13 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { menuSheetHeadingStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
-import { currentContentLanguages, formatDecimalInput, visuallyHiddenStyles } from "@waitron/ui";
+import {
+  groupError,
+  fieldFeedbackStyles,
+  currentContentLanguages,
+  formatDecimalInput,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
 import { compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
 import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -19,6 +25,10 @@ import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "..
  */
 
 export const dishChoiceGroupStyles = css`
+  ${fieldFeedbackStyles}
+  .choice-group .error {
+    padding-inline: var(--dish-options-text-inset, var(--wt-space-4));
+  }
   .choice-heading {
     display: flex;
     justify-content: space-between;
@@ -155,14 +165,30 @@ function tileClass(chosen: boolean, priced: boolean): string {
   return [chosen ? "chosen" : "", priced ? "priced" : ""].filter(Boolean).join(" ");
 }
 
-function renderGroup(name: string, source: ChoiceRuleSource, choices: unknown): TemplateResult {
+function renderGroup(
+  name: string,
+  source: ChoiceRuleSource,
+  choices: unknown,
+  missingId?: string,
+): TemplateResult {
   const rule = choiceRule(source);
-  return html`<div class="choice-group" role="group" aria-label=${`${name}, ${rule}`}>
+  const min = source.kind === "extras" ? source.minPicks : 1;
+  const errorId = missingId ? `choice-error-${missingId}` : undefined;
+  return html`<div
+    class="choice-group"
+    role="group"
+    aria-label=${`${name}, ${rule}`}
+    ${groupError(errorId)}
+  >
     <div class="choice-heading" aria-hidden="true">
-      <span class="choice-heading-name">${name}</span>
+      <span
+        ><span class="choice-heading-name">${name}</span
+        >${min ? html`<span class="required">*</span>` : nothing}</span
+      >
       <span class="choice-heading-rule">${rule}</span>
     </div>
     <div class="choice-tiles">${choices}</div>
+    ${errorId ? html`<p class="error" id=${errorId}>${fill(t(min === 1 ? "modifier.choose_one" : "modifier.choose_minimum"), { name, n: String(min) })}</p>` : nothing}
   </div>`;
 }
 
@@ -199,6 +225,7 @@ export function renderVariantChoices(props: {
 }
 
 export function renderOptionChoices(props: {
+  attempted?: boolean;
   list: OfferedOptionsList;
   selectedId: string | undefined;
   onPick: (labelId: string) => void;
@@ -222,6 +249,11 @@ export function renderOptionChoices(props: {
               @click=${() => props.onPick(label.id)}
             ></wt-choice-tile>`,
         ),
+    props.attempted &&
+      list.labels.length &&
+      !list.labels.some((label) => label.id === props.selectedId)
+      ? list.id
+      : undefined,
   );
 }
 
@@ -285,6 +317,7 @@ function extraDetail(list: OfferedExtrasList, item: OfferedExtraItem) {
  * list allowing one extra, tapping another tile moves the pick, so its tiles never disable.
  */
 export function renderExtraChoices(props: {
+  attemptedTotal?: number;
   list: OfferedExtrasList;
   countOf: (productId: string) => number;
   atListMax: boolean;
@@ -334,5 +367,8 @@ export function renderExtraChoices(props: {
         ></wt-stepper>
       </div>`;
     }),
+    props.attemptedTotal !== undefined && props.attemptedTotal < list.minPicks
+      ? list.id
+      : undefined,
   );
 }

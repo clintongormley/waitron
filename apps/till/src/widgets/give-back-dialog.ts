@@ -36,6 +36,7 @@ import { choiceRow, focusFirstControl } from "./give-back-lines.js";
 import { refundReadNotice } from "./give-back-read.js";
 import {
   refundChoices,
+  detailErrors,
   refundDetails,
   refundDetailsActions,
   refundMethodActions,
@@ -375,7 +376,7 @@ export class TillGiveBackDialog extends LitElement {
     });
   }
   #errors(details = false): Map<Field, string> {
-    const errors = new Map<Field, string>();
+    const errors = details ? detailErrors(this.purpose, this.draft) : new Map<Field, string>();
     const amount = typedMoney(this.draft.amount);
     const limit = this.#limit(details);
     if (
@@ -712,7 +713,6 @@ export class TillGiveBackDialog extends LitElement {
     );
   }
   #next(): void {
-    if (this.purpose === "dishes" && this.draft.lineIds.length === 0) return;
     this.#feedback.press();
     this.choosingWay = this.#errors(true).size === 0;
     if (!this.choosingWay) void this.#feedback.focus(this.shadowRoot!);
@@ -755,8 +755,8 @@ export class TillGiveBackDialog extends LitElement {
       footer: refundDetailsActions(
         this.draft.amount,
         own.has("amount") || errors.has("amount"),
-        own.size === 0 || (!this.#feedback.attempted && own.size === 1 && own.has("amount")),
-        shownOwn.size > 0 || (purpose === "dishes" && this.draft.lineIds.length === 0),
+        shownOwn.size === 0 && !own.has("reason") && !own.has("note"),
+        shownOwn.size > 0,
         () => this.#next(),
       ),
     };

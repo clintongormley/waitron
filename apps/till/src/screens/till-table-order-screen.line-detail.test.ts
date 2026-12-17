@@ -13,6 +13,7 @@ import {
 import { setLocale, t } from "../i18n/t.js";
 import {
   beer,
+  burger,
   draftRow,
   mount,
   openRowControls,
@@ -135,6 +136,43 @@ it("stages a quantity and note in Options until staff press Done", async () => {
   expect(
     el.shadowRoot!.querySelector('[data-draft-select="0"]')!.getAttribute("aria-checked"),
   ).toBe("false");
+});
+
+it("keeps the staged note until a missing extra is restored on Done", async () => {
+  const list = burger.offeredModifiers!.find((entry) => entry.kind === "extras")!;
+  const product = {
+    ...burger,
+    offeredModifiers: [
+      { ...list, minPicks: 1, items: list.items.map((item) => ({ ...item, maxQuantity: 1 })) },
+    ],
+  };
+  const { el, host } = await mount({ products: [product] });
+  await resizeTestWindow(1280);
+  host.style.width = "1280px";
+  await resized(el);
+  const draft = store(el);
+  draft.addProduct(product, "1", {
+    extras: [{ listId: list.id, productId: "p-bacon", name: "Bacon", price: "1.00", quantity: 1 }],
+  });
+  await el.updateComplete;
+  const picker = await open(el);
+  const root = picker.shadowRoot!;
+  const tile = root.querySelector<HTMLElement>("#pick-list-extras-p-bacon")!;
+  await note(picker, "No salt");
+  tile.click();
+  await picker.updateComplete;
+  expect(save(picker).disabled).toBe(false);
+  save(picker).click();
+  await picker.updateComplete;
+  await expect.poll(() => root.activeElement?.textContent).toContain("Extras — choose one");
+  expect(draft.lines[0]!.note).toBeUndefined();
+  expect(save(picker).disabled).toBe(true);
+  tile.click();
+  await picker.updateComplete;
+  expect(save(picker).disabled).toBe(false);
+  save(picker).click();
+  await el.updateComplete;
+  expect(draft.lines[0]!.note).toBe("No salt");
 });
 
 it("Done closes an unchanged Options editor without writing the draft", async () => {

@@ -364,11 +364,11 @@ export class TillModifierPicker extends LitElement {
     return variant === undefined ? this.product : productAsVariant(this.product, variant);
   }
 
-  /**
-   * Whether Add may be enabled. Takes the stale picks and the per-list counts rather than deriving
-   * them, so one render computes each once and shares it with the groups it draws.
-   */
-  #satisfied(stale: readonly SelectedExtra[], totals: ReadonlyMap<string, number>): boolean {
+  #satisfied(
+    stale: readonly SelectedExtra[],
+    totals: ReadonlyMap<string, number>,
+    allowMissing = false,
+  ): boolean {
     if (
       !this.inline &&
       (this.product.variants?.length ?? 0) > 0 &&
@@ -378,10 +378,13 @@ export class TillModifierPicker extends LitElement {
     if (stale.length > 0 || this.removedDefaults.length > 0) return false;
     return offered(this.#selections).every((entry) => {
       if (entry.kind === "options")
-        return entry.labels.some((label) => label.id === this.answers[entry.id]);
+        return (
+          (allowMissing && entry.labels.length > 0) ||
+          entry.labels.some((label) => label.id === this.answers[entry.id])
+        );
       const total = totals.get(entry.id) ?? 0;
       return (
-        total >= entry.minPicks &&
+        (allowMissing || total >= entry.minPicks) &&
         (entry.maxPicks === null || total <= entry.maxPicks) &&
         entry.items.every(
           (item) =>
@@ -485,11 +488,13 @@ export class TillModifierPicker extends LitElement {
     const { unchanged } = this.#saveAction();
     if (unchanged && this.removeDraft === undefined) return;
     this.feedback.press();
-    if (this.lineDetails && this.#quantityInvalid()) {
+    if (
+      (this.lineDetails && this.#quantityInvalid()) ||
+      !this.#satisfied(stalePicks(this.#selections), listTotals(this.#selections))
+    ) {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
-    if (!this.#satisfied(stalePicks(this.#selections), listTotals(this.#selections))) return;
     if (unchanged) {
       this.#reportCancel();
       return;
@@ -641,9 +646,10 @@ export class TillModifierPicker extends LitElement {
     const amount =
       editingDraft || (!adding && this.#quantityInvalid()) ? null : lineGross(this.#previewLine());
     const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
+    const firstPress = (adding || editingDraft) && !this.feedback.attempted;
     const addDisabled =
       this.disabled ||
-      !satisfied ||
+      !(satisfied || (firstPress && this.#satisfied(stale, totals, true))) ||
       quantityRefused ||
       (!adding && !editingDraft && saveAction.unchanged);
     const [plain, withAmount] = adding
@@ -799,9 +805,13 @@ export class TillModifierPicker extends LitElement {
   }
 
   #renderGroups(totals: ReadonlyMap<string, number>) {
+    const attempted =
+      this.feedback.attempted &&
+      (this.#adding || (this.removeDraft !== undefined && !this.readOnly));
     return offered(this.#selections).map((entry) =>
       entry.kind === "options"
         ? renderOptionChoices({
+            attempted,
             list: entry,
             selectedId: this.answers[entry.id],
             onPick: (labelId) => {
@@ -811,6 +821,7 @@ export class TillModifierPicker extends LitElement {
             },
           })
         : renderExtraChoices({
+            attemptedTotal: attempted ? totals.get(entry.id) : undefined,
             list: entry,
             countOf: (productId) => countOf(this.#selections, entry.id, productId),
             atListMax: entry.maxPicks !== null && (totals.get(entry.id) ?? 0) >= entry.maxPicks,

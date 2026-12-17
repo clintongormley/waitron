@@ -170,8 +170,11 @@ predeterminada está desactivada, se elige en su lugar la primera opción dispon
 ninguna opción disponible, la pantalla dice que no se puede añadir el plato.
 
 Bajo las listas hay un campo **Nota para la cocina**. Al pie, **Añadir** muestra lo que
-cuesta el plato con lo elegido, como **Añadir · 23,50 €**, y sigue en gris hasta que se cumple la
-regla de cada lista. Los botones − y + junto a **Añadir** fijan cuántas porciones vas a añadir y
+cuesta el plato con lo elegido, como **Añadir · 23,50 €**. Si pulsas **Añadir** o **Listo** y falta
+alguna elección obligatoria, el foco pasa al primer grupo incompleto. Cada grupo incompleto
+muestra en rojo lo que falta. El botón queda en gris hasta que termines de elegir.
+
+Los botones − y + junto a **Añadir** fijan cuántas porciones vas a añadir y
 actualizan el importe. Los platos al peso y los platos de un menú omiten el contador de porciones.
 La flecha Atrás pide confirmación antes de descartar los cambios.
 

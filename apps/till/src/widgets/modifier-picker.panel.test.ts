@@ -420,12 +420,12 @@ describe("the dish options panel while adding", () => {
     items: [{ ...item("white", "White", "0.00"), preselected }, item("rye", "Rye", "0.50")],
   });
 
-  it("greys Add while a required list has no pick, with no line under the group", async () => {
+  it("keeps the group quiet when picked before pressing Add", async () => {
     const { picker } = await mount({ ...sirloin, offeredModifiers: [bread(false)] });
-    expect(add(picker).disabled).toBe(true);
+    expect(add(picker).disabled).toBe(false);
     const group = picker.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
     const before = group.textContent!.replace(/\s+/g, " ").trim();
-    expect(picker.shadowRoot!.querySelector(".minimum-picks")).toBeNull();
+    expect(picker.shadowRoot!.querySelector(".choice-group .error")).toBeNull();
     await tap(picker, "pick-bread-rye");
     expect(add(picker).disabled).toBe(false);
     expect(group.textContent!.replace(/\s+/g, " ").trim()).toBe(before);
@@ -474,7 +474,11 @@ describe("the dish options panel while adding", () => {
     );
     expect(picker.shadowRoot!.querySelector(".selected-total")).toBeNull();
     expect(picker.shadowRoot!.querySelector(".running")).toBeNull();
-    expect(picker.shadowRoot!.textContent).not.toContain("*");
+    expect(
+      [...picker.shadowRoot!.querySelectorAll('[role="group"]')].map(
+        (group) => group.querySelector(".required")?.textContent,
+      ),
+    ).toEqual(["*", "*", undefined, undefined]);
   });
 
   it("shows a measured size's amount even when the parent is counted", async () => {

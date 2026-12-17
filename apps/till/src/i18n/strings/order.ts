@@ -228,6 +228,8 @@ export const catalanOrderEntry = {
   "modifier.rule_at_least": "Tria’n almenys {n}",
   "modifier.rule_between": "Tria’n de {min} a {max}",
   "modifier.rule_exactly": "Tria’n {n}",
+  "modifier.choose_one": "{name} — tria una opció",
+  "modifier.choose_minimum": "{name} — tria almenys {n}",
   "modifier.rule_one": "Tria’n un",
   "modifier.rule_optional": "Opcional",
   "modifier.rule_up_to": "Tria’n fins a {n}",

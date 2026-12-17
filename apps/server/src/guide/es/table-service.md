@@ -664,7 +664,8 @@ su propina, salvo que la cuenta sea un pedido de mostrador cuyo ticket se emiti�
 nada más en él.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
-**Siguiente**.
+**Siguiente**. Si elegiste **Platos** y no marcaste ninguno, aparece un mensaje en rojo bajo
+la lista. Marca un plato para continuar.
 
 En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
 Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa

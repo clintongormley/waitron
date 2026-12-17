@@ -86,6 +86,9 @@ describe.each(["light", "dark"] as const)("the dish options panel (%s theme)", (
 
   it("has no violations with a required group unmet and Add greyed", async () => {
     const { el, host } = await mount(theme, withBread);
+    el.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".choice-group .error")).not.toBeNull();
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".confirm")!.disabled,
     ).toBe(true);

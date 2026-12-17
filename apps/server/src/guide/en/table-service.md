@@ -632,6 +632,8 @@ payment off, **Refund** on the payment's own receipt or invoice refunds only its
 bill is a Counter order whose receipt was issued with nothing else paid on it.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
+If you chose **Dishes** and left every dish unticked, the list shows a message in red.
+Tick a dish to continue.
 
 Under **Refund method**, choose one. Each shows how much you can refund that way.
 With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on

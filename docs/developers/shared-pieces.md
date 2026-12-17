@@ -47,6 +47,7 @@ Use the existing hint for the name of the guest who already has the dish.
   an existing control without its own `error` property, add `fieldFeedbackStyles` to the host styles and
   place a paragraph with `class="error"` directly under the control or group. Any stylesheet that
   includes these rules, such as `cashPayStyles`, uses that class for field messages in its shadow root. [Source](../../packages/ui-core/src/field-styles.ts)
+- Use `groupError` on a group of choices to link its error paragraph and let the first failed group take focus. [Forms](design-system.md#forms)
 - `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.

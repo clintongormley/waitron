@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
-import type { WtDialog } from "@waitron/ui";
+import { groupError, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
@@ -31,6 +31,7 @@ function cancelledLabel(line: GiveBackLine): string {
 }
 
 export interface DishLinesOptions {
+  dishError?: string;
   namesLocale: string;
   ticked: readonly string[];
   portionCounts: Readonly<Record<string, number>>;
@@ -53,8 +54,11 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
       .filter((extra) => extra.partOf === dish.id)
       .map((extra) => html`<p slot="details" data-extra-of=${dish.id}>${dishText(extra)}</p>`);
   const cancelFirst = refundsCancellationFirst(view.lines, options.ticked);
-  return html`<fieldset>
-    <legend data-which>${t("give_back.which")}</legend>
+  return html`<fieldset ${groupError(options.dishError ? "dishes-error" : undefined)}>
+    <legend>
+      <span data-which>${t("give_back.which")}</span
+      ><span class="required" aria-hidden="true">*</span>
+    </legend>
     <p class="muted">${t(cancelFirst ? "give_back.cancel_first" : "give_back.use_cancel")}</p>
     <div class="lines">
       ${view.lines
@@ -153,6 +157,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
           </wt-dish-pick-row>`;
         })}
     </div>
+    ${options.dishError ? html`<p class="error" id="dishes-error">${options.dishError}</p>` : nothing}
   </fieldset>`;
 }
 
