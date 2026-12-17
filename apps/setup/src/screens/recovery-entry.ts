@@ -1,7 +1,7 @@
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import type {
   ModuleRecoveryEntry,
-  ModuleRecoveryPreparationRequest,
+  ModuleRecoveryContext,
   RecoveryOperationBinding,
 } from "@waitron/module/src/setup-contract.js";
 import type { RecoveryBackupPreview } from "../api/client.js";
@@ -9,13 +9,7 @@ import { currentLocale } from "../i18n/t.js";
 
 export type RecoveryEntryField = "recoveryOperation" | "nodeRecoverySecret";
 
-type RecoveryEntryOptions = {
-  binding: RecoveryOperationBinding;
-  prepare: (request: ModuleRecoveryPreparationRequest) => Promise<unknown>;
-  boxAddress?: string;
-  masterKey: string;
-  confirmed: { oldBoxGone: boolean; soleRecovery: boolean };
-};
+type RecoveryEntryOptions = Omit<ModuleRecoveryContext, "locale" | "selection">;
 
 function contributionFor(preview: RecoveryBackupPreview) {
   const module = preview.fiscalSelection?.module;

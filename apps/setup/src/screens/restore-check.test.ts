@@ -485,7 +485,7 @@ it("a page that came back ticked has nothing unsaved until the person changes it
   expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
 });
 
-it("reads this browser's invoices once per backup, not at every change", async () => {
+it("reads this browser's invoices again when the backup changes and keeps them when a box is ticked", async () => {
   const fiscal = SETUP_MODULES.find((module) => module.module === "fiscal-verifactu")!;
   const read = vi
     .spyOn(fiscal, "createRecoveryEvidence")
