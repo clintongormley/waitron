@@ -444,10 +444,6 @@ export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 
 /**
- * Owns the one {@link WorkingOrderStore}, which belongs to the till and survives a change of operator,
- * and the one {@link TillApi}. Screens emit composed events; this element decides what happens next. A
- * rejected sale leaves the basket intact: a till must never lose a sale in progress.
- *
  * Disconnect guards protect shared browser state: post-await locale switches, menu storage writes,
  * and URL updates must not overwrite a replacement app's state. Reactive fields belong to this
  * element; Lit does not paint them after it disconnects.

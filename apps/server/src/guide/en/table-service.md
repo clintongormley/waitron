@@ -1601,7 +1601,10 @@ The most recently parked order comes first. Check who parked it and how long ago
 then tap the order to resume it.
 **New order** at the bottom starts a basket. Tap the house or press **Back** to return to the list.
 If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.
-You can find it by number under **Parked**. If the order needs a name for collection,
+If you sign out or the till locks while you’re taking a Counter order, Waitron tries to park it too.
+If the till can’t confirm the save, it keeps the basket on that till.
+
+Look for the order number under **Parked**. If the order needs a name for collection,
 Waitron asks when you choose **Pay** or **Send**.
 On the list, tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.

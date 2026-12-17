@@ -1692,8 +1692,12 @@ Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Tod
 El último pedido aparcado aparece primero. Comprueba quién lo aparcó y hace cuánto,
 y toca el pedido para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
 Toca la casa o pulsa **Atrás** para volver a la lista. Si la cesta tiene platos sin cobrar
-que aún no has enviado, Waitron aparca el pedido automáticamente. Lo encontrarás por su número
-en **Aparcados**. Si hace falta un nombre para la recogida, Waitron te lo pide al pulsar
+que aún no has enviado, Waitron aparca el pedido automáticamente.
+Si cierras la sesión o la caja se bloquea mientras tomas un pedido de mostrador,
+Waitron también intenta aparcarlo. Si la caja no puede confirmar que se ha guardado,
+la cesta se queda en esa caja.
+
+Busca el número del pedido en **Aparcados**. Si hace falta un nombre para la recogida, Waitron te lo pide al pulsar
 **Cobrar** o **Enviar**.
 En la lista, toca el nombre del mostrador abajo para elegir otro
 mostrador, una zona de mesas o **Todas las zonas**.
