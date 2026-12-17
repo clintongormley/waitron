@@ -172,7 +172,11 @@ export class SetupRestoreCheck extends LitElement {
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
   #scope?: DraftScope<Answers>;
-  /** Read once per backup: it reads every invoice this browser kept, and keeps its own state. */
+  #evidenceStale = false;
+  readonly #storageChanged = () => {
+    this.#evidenceStale = true;
+    this.requestUpdate();
+  };
   #evidence: HTMLElement | null = null;
   #baseline = empty();
   /** Each press is its own restore event; an answer to an older press is ignored. */
@@ -186,10 +190,13 @@ export class SetupRestoreCheck extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("storage", this.#storageChanged);
+    this.#storageChanged();
     this.#registerScope();
   }
 
   override disconnectedCallback(): void {
+    window.removeEventListener("storage", this.#storageChanged);
     // The entry stopped its run on leaving the page; put back, the page asks for a new press.
     this.#press += 1;
     this.entry = undefined;
@@ -224,8 +231,11 @@ export class SetupRestoreCheck extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     const opensOnKey = changed.has("preview") && this.#keyMissing;
-    if (changed.has("preview")) {
+    if (changed.has("preview") || this.#evidenceStale) {
+      this.#evidenceStale = false;
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
+    }
+    if (changed.has("preview")) {
       const opensOnSuccessor = this.successorRefused && this.preview?.successorNodeId !== undefined;
       this.#oldBoxPrompt.review(this.preview, { focusQuestion: opensOnSuccessor });
       if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
