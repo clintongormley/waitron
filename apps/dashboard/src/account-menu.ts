@@ -95,6 +95,11 @@ export function accountMenu(options: {
 }): TemplateResult {
   const name = options.displayName?.trim();
   const badge = name ? personInitials(name, currentLocale()) : "";
+  const openLink = (open: () => void) => (event: MouseEvent) => {
+    if (leftToBrowser(event)) return;
+    event.preventDefault();
+    open();
+  };
   const page = (screen: "my-hours" | "my-schedule", icon: string, label: string) =>
     options.canOpen(screen)
       ? html`<wt-menu-row data-test=${screen}>
@@ -103,11 +108,7 @@ export function accountMenu(options: {
             href=${`/${screen}`}
             aria-current=${options.current === screen ? "page" : nothing}
             data-own-click
-            @click=${(event: MouseEvent) => {
-              if (leftToBrowser(event)) return;
-              event.preventDefault();
-              options.onPage(screen);
-            }}
+            @click=${openLink(() => options.onPage(screen))}
             >${label}</wt-button
           >
         </wt-menu-row>`
@@ -154,7 +155,12 @@ export function accountMenu(options: {
       data-test="profile-row"
       help=${t("help.account.settings")}
       help-label=${fill("help.badge_label", { part: t("action.account_settings") })}
-      ><wt-button icon="menu-account" data-test="profile" @click=${options.onProfile}
+      ><wt-button
+        icon="menu-account"
+        data-test="profile"
+        href="/profile"
+        data-own-click
+        @click=${openLink(options.onProfile)}
         >${t("action.account_settings_dialog")}</wt-button
       ></wt-menu-row
     >

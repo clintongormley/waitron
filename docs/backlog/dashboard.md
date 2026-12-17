@@ -57,6 +57,7 @@ Finished days rows and the worker and date picker link to the worker’s day ove
 The Hours picker and worked-days list link to the inline day on Hours.
 Details on Hours and Edit on To approve open correction requests from their cards.
 Edit inside the inline Hours day opens its editor in another tab.
+In the account menu, Account settings links to your details over your usual landing page in a new tab.
 Printer names in the wide Print queue link to printer details over the queue.
 [spec](../superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
