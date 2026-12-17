@@ -118,6 +118,12 @@ export class ModifiersScreen extends LitElement {
         color: var(--wt-color-primary-text);
         text-decoration: underline;
       }
+      wt-data-table:not([phone-rows])::part(used-by) {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--wt-tap-min);
+        min-inline-size: var(--wt-tap-min);
+      }
       /* In a phone row the count is a link in a line of small text. It takes a little room round its
          words without making the line taller, so the name above it stays pressable, and its focus
          outline sits close round the words, clear of the name. The ::after below takes as much

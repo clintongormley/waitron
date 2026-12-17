@@ -860,8 +860,11 @@ describe("in English", () => {
     await vi.waitFor(() =>
       expect(extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')).not.toBeNull(),
     );
-    const button = extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')!;
-    const style = getComputedStyle(button);
+    const link = extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')!;
+    const style = getComputedStyle(link);
+    const box = link.getBoundingClientRect();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
     expect(style.textDecorationLine).toBe("underline");
     expect(style.fontWeight).toBe("400");
     // No inline padding, so the count starts where the column's header and "Not used" start.
