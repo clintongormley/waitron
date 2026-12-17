@@ -1,7 +1,9 @@
+import { canonicalJson } from "@waitron/recovery-pack/src/canonical-json.js";
 import monoUrl from "../../../packages/fiscal-verifactu/src/assets/register-noto-sans-mono.ttf?url";
-import { PDFDocument } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
+  PACK_ATTACHMENT,
   buildRecoveryPackFile,
   type RecoveryPackFile,
 } from "@waitron/recovery-pack/src/pack-file.js";
@@ -10,16 +12,7 @@ import fontUrl from "../../../packages/fiscal-verifactu/src/assets/register-noto
 
 /** A recovery pack PDF drawn by the real renderer, carrying this bucket code in its attached file. */
 export async function recoveryPackPdf(bucketCode: string | null): Promise<File> {
-  const file: RecoveryPackFile = {
-    kind: "waitron-recovery-pack",
-    version: 2,
-    number: 2,
-    madeAt: "2026-10-29T17:00:00.000Z",
-    bucketCode,
-    masterKey: encodeMasterKeyCode(new Uint8Array(16).fill(1)),
-    masterKeyName: "2026-10-29 · QZJV",
-    masterKeyHeldBy: null,
-  };
+  const file = packFile(bucketCode);
   buildRecoveryPackFile(file);
   const font = new Uint8Array(await (await fetch(fontUrl)).arrayBuffer());
   const bytes = await renderRecoveryPack({
@@ -72,4 +65,33 @@ export function heldFile(text: string): { file: File; release: () => Promise<voi
       await new Promise((resolve) => setTimeout(resolve, 0));
     },
   };
+}
+
+function packFile(bucketCode: string | null): RecoveryPackFile {
+  return {
+    kind: "waitron-recovery-pack",
+    version: 2,
+    number: 2,
+    madeAt: "2026-10-29T17:00:00.000Z",
+    bucketCode,
+    masterKey: encodeMasterKeyCode(new Uint8Array(16).fill(1)),
+    masterKeyName: "2026-10-29 · QZJV",
+    masterKeyHeldBy: null,
+  };
+}
+
+/** The renderer requires a key, so attach the file to a blank PDF with its real digest. */
+export async function packWithoutKey(obsoleteFields = false): Promise<File> {
+  const file = { ...packFile(null), masterKey: null, masterKeyHeldBy: 1 };
+  const bytes = obsoleteFields
+    ? new TextEncoder().encode(canonicalJson({ ...file, archiveCode: null, backupKey: null }))
+    : buildRecoveryPackFile(file);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const digest = "sha256-v1:" + Array.from(hash, (n) => n.toString(16).padStart(2, "0")).join("");
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  await pdf.attach(bytes, PACK_ATTACHMENT, { mimeType: "application/json" });
+  const info = pdf.context.lookup(pdf.context.trailerInfo.Info, PDFDict);
+  info.set(PDFName.of("WaitronRecoveryDigest"), PDFString.of(digest));
+  return new File([new Uint8Array(await pdf.save())], "pack.pdf", { type: "application/pdf" });
 }
