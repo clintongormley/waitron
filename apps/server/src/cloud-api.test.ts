@@ -40,6 +40,7 @@ import {
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { cloudArchiveAvailable } from "./cloud-archive-target.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { mountCloudApi } from "./cloud-api.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -1916,13 +1917,20 @@ it.each([
   "reassigned",
   "address before",
   "reload failure",
+  "refresh failure",
+  "no storage",
 ])(
   "checks permission for the publications and records the confirming manager (%s)",
   async (scenario) => {
     const lost = scenario === "lost reply";
     const edited = scenario === "price edit" || scenario === "reassigned";
     const draft = scenario === "draft only";
-    const f = await cloudFixture(undefined, "production");
+    let storage = scenario !== "no storage";
+    const f = await installationFixture(undefined, {
+      environment: "production",
+      unpaired: true,
+      snapshots: () => (storage ? "provisioning" : "unconfigured"),
+    });
     try {
       const manager = await person("manager");
       const nodeId = randomUUID();
@@ -1985,7 +1993,10 @@ it.each([
           goLive: { sourceInstallationId: source.installationId, nodeId, tunnelPublicKey },
         }),
       );
-      const reload = vi.fn(async () => {});
+      const firstBackup: boolean[] = [];
+      const reload = vi.fn(async () => {
+        firstBackup.push(cloudArchiveAvailable(await connection.status()));
+      });
       const live = preparationGoLive({ db: suite.db, ring, nodeId }, createTurns(), reload);
       const finish = vi.fn(live.finish);
       const connection = createCloudConnection({
@@ -2040,7 +2051,7 @@ it.each([
       expect(await refused.json()).toMatchObject({
         error: { code: "authorization.not_permitted", params: { permission: "menu.manage" } },
       });
-      expect(f.requests.map((r) => r[2])).not.toContain("complete");
+      expect(f.pairingRequests.map((r) => r[2])).not.toContain("complete");
       await setRights(["system.manage", "menu.manage"]);
       const price = (grossPrice: string | null) =>
         withTransaction(suite.db, (tx) => updateMenuItem(tx, id, item.id, { grossPrice }));
@@ -2051,7 +2062,7 @@ it.each([
       expect(await changed.json()).toMatchObject({
         error: { code: "cloud.menu_changed", params: { menu: "Lunch" } },
       });
-      expect(f.requests.map((r) => r[2])).not.toContain("complete");
+      expect(f.pairingRequests.map((r) => r[2])).not.toContain("complete");
       if (scenario === "address before") return;
       await price(null);
       f.conflict(true);
@@ -2061,10 +2072,26 @@ it.each([
       f.conflict(false);
       const failReload = async (send: typeof confirm) => {
         reload.mockRejectedValueOnce(new Error("reload"));
-        expect((await send()).ok).toBe(false);
+        expect((await send()).status).toBe(200);
       };
-      if (scenario === "reload failure") await failReload(confirm);
-      if (lost || edited) {
+      if (scenario === "reload failure") {
+        await failReload(confirm);
+        await connection.refresh();
+      } else if (scenario === "refresh failure" || scenario === "no storage") {
+        if (scenario === "refresh failure") f.offline();
+        expect((await confirm()).status).toBe(200);
+        expect(reload).not.toHaveBeenCalled();
+        expect((await connection.status()).registration?.installationId).toBe(f.installationId);
+        f.online();
+        await connection.refresh();
+        if (scenario === "no storage") {
+          expect(reload).not.toHaveBeenCalled();
+          expect(JSON.parse(await readFile(file, "utf8")).goLive).toBeDefined();
+          storage = true;
+          await connection.refresh();
+          expect(JSON.parse(await readFile(file, "utf8")).goLive).toBeUndefined();
+        }
+      } else if (lost || edited) {
         f.loseCompletion();
         expect((await confirm()).status).toBe(503);
         expect(await suite.db.select().from(menuVersions)).toEqual([]);
@@ -2112,6 +2139,7 @@ it.each([
         await writeFile(file, pending);
         expect((await check()).status).toBe(200);
       } else expect((await confirm()).status).toBe(200);
+      expect(firstBackup).toEqual(lost ? [] : [true]);
       expect(finish).toHaveBeenCalledExactlyOnceWith(f.venueId, manager.id);
       expect(await suite.db.select().from(menuVersions)).toMatchObject([
         { createdBy: manager.id, contentHash: hash },

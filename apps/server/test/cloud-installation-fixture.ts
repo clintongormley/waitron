@@ -6,6 +6,8 @@ export type ServiceState = "unconfigured" | "provisioning" | "ready" | "failed";
 export async function installationFixture(
   capture?: MachineHandler,
   options: {
+    unpaired?: boolean;
+    snapshots?: () => ServiceState;
     cloudBeforeVersion2?: boolean;
     declineEmergencySpare?: boolean;
     translation?: MachineHandler;
@@ -62,7 +64,9 @@ export async function installationFixture(
       state:
         service === "remote_access"
           ? (options.remoteAccess?.().state ?? "unconfigured")
-          : "unconfigured",
+          : service === "retained_snapshots"
+            ? (options.snapshots?.() ?? "unconfigured")
+            : "unconfigured",
       configuration:
         service === "remote_access"
           ? (options.remoteAccess?.().configuration ?? { secret: "adapter-only" })
@@ -219,21 +223,24 @@ export async function installationFixture(
     ...(options.managementOrigin ? { managementOrigin: options.managementOrigin } : {}),
   };
   const client = createCloudConnection(connectionOptions);
-  await client.start();
-  f.approve();
-  const approved = await client.check();
-  await client.complete(
-    {
-      requestId: approved.requestId!,
-      organisationId: f.organisationId,
-      legalBusinessId: f.legalBusinessId,
-    },
-    async () => {},
-  );
+  if (!options.unpaired) {
+    await client.start();
+    f.approve();
+    const approved = await client.check();
+    await client.complete(
+      {
+        requestId: approved.requestId!,
+        organisationId: f.organisationId,
+        legalBusinessId: f.legalBusinessId,
+      },
+      async () => {},
+    );
+  }
   return {
     ...f,
     options: connectionOptions,
     client,
+    pairingRequests: f.requests,
     requests,
     replies,
     lose: () => {

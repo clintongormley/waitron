@@ -6,7 +6,9 @@ import {
   type PairingAction,
 } from "@waitron/contract";
 import { AppError } from "@waitron/shared";
-import type { CloudChoice } from "./cloud-client.js";
+import { cloudArchiveAvailable } from "./cloud-archive-target.js";
+import { installationClient } from "./cloud-installation.js";
+import type { CloudChoice, CloudConnectionStatus } from "./cloud-client.js";
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import { freshHandoverTunnelKey, readTunnelPublicKey } from "./cloud-tunnel.js";
 
@@ -103,4 +105,24 @@ export async function pairingBytes(
   return state.goLive
     ? pairingGoLivePayload({ ...claims, environment: "production" }, state.goLive)
     : pairingPayload(claims);
+}
+
+// Keep the confirmed switch on disk until the scheduler can read an active registration.
+export async function resumeGoLive(
+  state: SavedCloudState,
+  options: CloudConnectionOptions,
+  write: (state: SavedCloudState) => Promise<void>,
+  project: (state: SavedCloudState) => CloudConnectionStatus,
+  refreshed = false,
+) {
+  if (!state.goLive || !state.view?.registration) return;
+  const resume = options.preparation?.resume?.(async () => {
+    if (!refreshed) await installationClient(state, write, options).refresh();
+    return cloudArchiveAvailable(project(state));
+  });
+  // Confirmation is already durable. The regular refresh retries and reports any continuing failure.
+  const resumed = refreshed ? await resume : await resume?.catch(() => false);
+  if (resumed === false) return;
+  delete state.goLive;
+  await write(state);
 }

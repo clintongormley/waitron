@@ -132,10 +132,12 @@ export function preparationGoLive(
 ) {
   return {
     nodeId,
-    resume: () =>
-      turns(async () => {
-        if ((await readArchiveSettings(db, ring))?.cloud) await reload();
-      }),
+    resume: async (available: () => Promise<boolean>) => {
+      if (!(await readArchiveSettings(db, ring))?.cloud) return true;
+      if (!(await available())) return false;
+      await turns(reload);
+      return true;
+    },
     read: (checkMenus = true) =>
       withTransaction(db, async (tx) => {
         const source = (await readVenueSettings(tx)).doc.preparation;
@@ -148,7 +150,7 @@ export function preparationGoLive(
       }),
     finish: (venueId: string, personId: string) =>
       turns(async () => {
-        const backups = await withTransaction(db, async (tx) => {
+        await withTransaction(db, async (tx) => {
           const source = (await readVenueSettings(tx)).doc.preparation;
           if (!source || source.venueId !== venueId || source.nodeId !== nodeId)
             throw new AppError("cloud.binding_conflict", {});
@@ -196,9 +198,7 @@ export function preparationGoLive(
             },
             personId,
           );
-          return source.cloudBackups;
         });
-        if (backups) await reload();
       }),
   };
 }
