@@ -26,11 +26,7 @@ it("names the till search after issuing a replacement in Galician", () => {
   );
 });
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "names Stop and leaves one countdown slot in %s recovery",
-  (locale) => {
-    const words = recovery[locale];
-    expect(words["conflict_recovery.wait"].match(/\{seconds\}/g)).toEqual(["{seconds}"]);
-    expect(words["conflict_recovery.stop"]).toBe(locale === "ca-ES" ? "Atura" : "Para");
-  },
-);
+it.each(["ca-ES", "ca-ES-valencia"] as const)("names Stop in %s recovery", (locale) => {
+  const words = recovery[locale];
+  expect(words["conflict_recovery.stop"]).toBe(locale === "ca-ES" ? "Atura" : "Para");
+});

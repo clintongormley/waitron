@@ -1686,6 +1686,7 @@ const topics: {
     sameAsEnglish: [],
   },
   {
+    // Only a base gets the unchanged English check, and the Valencian table is complete.
     name: "Valencian invoice identity recovery",
     english: CONFLICT_RECOVERY_STRINGS.en,
     base: CONFLICT_RECOVERY_STRINGS["ca-ES-valencia"],
