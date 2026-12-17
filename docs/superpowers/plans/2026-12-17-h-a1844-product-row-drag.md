@@ -1,4 +1,4 @@
-# A1844 · Lane H · Drag a Products row link to another tab
+# A1844 · Lane H · Drag from the body of a Products row to another tab
 
 ## Reuse search
 
@@ -40,6 +40,7 @@ After Claude review and watcher clearance, run each file with
 1. In `widgets/product-browser.test.ts:1203–1226`, extend the view switch test. Use `tableOf`
    to read `draggable` on Cola’s `a.row-activate` in List, with Cola ticked in List, in Tree
    with zero ticks and back in List. Expect true, true, false, true.
+   On the final switch to Tree, leave Select and check that Cola’s link becomes draggable again.
 2. In `widgets/product-list.test.ts:1043–1116`, expand Bun in the reorderable Tree. Expect
    `draggable` false for Bun and true for Small. Keep both addresses, click and Enter. For Bread, assert
    draggable with reordering off and change only that click from 12 to 2 px (x 8 to 10).
@@ -57,9 +58,9 @@ After Claude review and watcher clearance, run each file with
 
 Add Products to [A1844’s drag list](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link)
 with the exception for products in Tree while Select is on.
-Try dragging to another tab, Ctrl/Cmd-click, middle-click, Copy link, phone hold and Back.
+Drag from the row body to another tab. Leave the pinned ⋮ cell alone. Try Ctrl/Cmd-click, middle-click, Copy link, phone hold and Back.
 Check 390 and 1024 px in English and Spanish, light and dark. Show the source list and
 the new tab with its editor open in the PR. Keep pictures out of Git. Run the normal push
 hook and check CI on the current head.
 
-**Estimate** · Production +3/−1 lines. Tests +10–16/−1 lines.
+**Estimate** · Production +3/−1 lines. Tests +12–19/−1 lines.
