@@ -1695,31 +1695,6 @@ it.each(["missing", "corrupt", "blocked"])(
   },
 );
 
-it("lists an invoice another tab of this browser kept after the review opened", async () => {
-  const { el } = await mount();
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  window.dispatchEvent(
-    new StorageEvent("storage", {
-      key: observationKey,
-      newValue: JSON.stringify(observation),
-      storageArea: localStorage,
-    }),
-  );
-  await el.updateComplete;
-  expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
-  el.remove();
-  localStorage.removeItem(observationKey);
-  const redraw = vi.spyOn(el, "requestUpdate");
-  window.dispatchEvent(
-    new StorageEvent("storage", { key: observationKey, storageArea: localStorage }),
-  );
-  expect(redraw, "a removed review stops listening").not.toHaveBeenCalled();
-  redraw.mockRestore();
-  document.body.append(el);
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-});
 it("reads this browser's invoices again only when told, not as the countdown ticks", async () => {
   localStorage.setItem(observationKey, JSON.stringify(observation));
   const { prepare } = scripted([

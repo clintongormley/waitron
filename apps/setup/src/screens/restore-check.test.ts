@@ -495,6 +495,48 @@ it("reads this browser's invoices once per backup, not at every change", async (
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+it("lists an invoice another tab of this browser kept after the review opened", async () => {
+  const [{ observationKey, observation, deviceInvoices }] = Object.values(
+    import.meta.glob<{
+      observationKey: string;
+      observation: { invoiceNumber: string };
+      deviceInvoices: (page: SetupRestoreCheck) => Promise<HTMLElement | null>;
+    }>("../../../../packages/fiscal-verifactu/src/testing/recovery-hour-fixtures.ts", {
+      eager: true,
+    }),
+  );
+  const { el } = await mount();
+  const parent = el.parentNode!;
+  tick(el, "off").click();
+  await el.updateComplete;
+  try {
+    expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
+    localStorage.setItem(observationKey, JSON.stringify(observation));
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: observationKey,
+        newValue: JSON.stringify(observation),
+        storageArea: localStorage,
+      }),
+    );
+    await el.updateComplete;
+    expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
+    expect(tick(el, "off").checked).toBe(true);
+    el.remove();
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+  const redraw = vi.spyOn(el, "requestUpdate");
+  window.dispatchEvent(
+    new StorageEvent("storage", { key: observationKey, storageArea: localStorage }),
+  );
+  expect(redraw, "a removed review stops listening").not.toHaveBeenCalled();
+  redraw.mockRestore();
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
+});
+
 type Prepare = ReturnType<
   typeof vi.fn<(request: ModuleRecoveryPreparationRequest) => Promise<unknown>>
 >;
