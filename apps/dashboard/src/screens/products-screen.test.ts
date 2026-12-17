@@ -484,9 +484,13 @@ describe("menu-screen", () => {
     pending.resolve(products);
     await vi.waitFor(() => expect(!table.loading && table.checkVisibility()).toBe(true));
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("connection.failed"),
+      "Can't reach the box.",
     );
-    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    vi.mocked(api.listUnits).mockResolvedValue(units);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
+    expect(api.listUnits).toHaveBeenCalledTimes(3);
+    expect(api.listProducts).toHaveBeenCalledTimes(2);
   });
 
   it("keeps loaded rows and retries only a failed table read when a library is also down", async () => {
@@ -517,7 +521,7 @@ describe("menu-screen", () => {
     expect(api.listProducts).toHaveBeenCalledTimes(2);
     expect(api.listUnits).toHaveBeenCalledTimes(2);
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("connection.failed"),
+      "Can't reach the box.",
     );
   });
 
@@ -905,6 +909,7 @@ describe("menu-screen", () => {
     await flush(el);
     const table = await productTable(el);
     vi.mocked(api.listProducts).mockRejectedValueOnce({ code: "connection.failed" });
+    vi.mocked(api.listUnits).mockRejectedValueOnce({ code: "connection.failed" });
     vi.mocked(api.getFolderRouting).mockRejectedValueOnce({ code: "connection.timed_out" });
     api.liveData.refresh();
     await expect.poll(() => api.getFolderRouting).toHaveBeenCalledTimes(2);
@@ -921,6 +926,7 @@ describe("menu-screen", () => {
     reply.resolve(routing);
     expect(api.listProducts).toHaveBeenCalledTimes(3);
     expect(api.getFolderRouting).toHaveBeenCalledTimes(3);
+    expect(api.listUnits).toHaveBeenCalledTimes(3);
     expect(api.listCategories).toHaveBeenCalledTimes(2);
   });
 
@@ -976,9 +982,7 @@ describe("menu-screen", () => {
     const alert = () => el.shadowRoot!.querySelector("[role=alert]");
     vi.mocked(api.listUnits).mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
-    await vi.waitFor(() =>
-      expect(alert()?.textContent?.trim()).toBe(codeMessage("connection.failed")),
-    );
+    await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe("Can't reach the box."));
     const more: Unit = { ...units[0]!, id: "u2" };
     vi.mocked(api.listUnits).mockResolvedValue([...units, more]);
     api.liveData.refresh();
@@ -1013,7 +1017,7 @@ describe("menu-screen", () => {
     api.liveData.refresh();
     await vi.waitFor(() => expect(editor(el).units.map(({ id }) => id)).toEqual(["u1", "u2"]));
     await flush(el);
-    expect(alert()?.textContent?.trim()).toBe(codeMessage("connection.failed"));
+    expect((await saveMessage(el))?.textContent?.trim()).toBe(codeMessage("connection.failed"));
   });
 
   async function editDuringOutage(api: DashboardApi & { liveData: LiveData }) {
@@ -1027,8 +1031,7 @@ describe("menu-screen", () => {
     emit(list(el), "edit-product", { productId: "p1" });
     await vi.waitFor(() => expect(api.getProductEditor).toHaveBeenCalledTimes(1));
     await flush(el);
-    if (!editor(el).open)
-      expect(alert()?.textContent?.trim()).toBe(codeMessage("connection.failed"));
+    if (!editor(el).open) expect(alert()?.textContent?.trim()).toBe("Can't reach the box.");
 
     if (editor(el).open) {
       emit(editor(el), "wt-submit", { value });
@@ -1039,17 +1042,41 @@ describe("menu-screen", () => {
     api.liveData.refresh();
     await vi.waitFor(() => expect(api.listUnits).toHaveBeenCalledTimes(reads + 1));
     await flush(el);
-    return alert;
+    return el;
   }
 
-  it("drops an editor's failed read when the reads that failed beside it recover", async () => {
+  it("keeps Edit retryable when the reads that failed beside it recover", async () => {
     const api = Object.assign(
       stubApi({ getProductEditor: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
       { liveData: new LiveData() },
     );
-    const alert = await editDuringOutage(api);
+    const el = await editDuringOutage(api);
     expect(api.updateProductEditor).not.toHaveBeenCalled();
-    expect(alert()).toBeNull();
+    const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    retry()!.click();
+    await vi.waitFor(() => expect(api.getProductEditor).toHaveBeenCalledTimes(2));
+    await flush(el);
+    vi.mocked(api.getProductEditor).mockResolvedValue(value);
+    retry()!.click();
+    await vi.waitFor(() => expect(editor(el).open).toBe(true));
+    expect(api.getProductEditor).toHaveBeenLastCalledWith("p1");
+    expect(api.listUnits).toHaveBeenCalledTimes(3);
+    expect(retry()).toBeNull();
+  });
+
+  it("leaves a failed Edit behind when Back leaves the product link", async () => {
+    history.replaceState(null, "", "/products/product/p1");
+    const api = stubApi({
+      getProductEditor: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+    history.replaceState(null, "", "/products");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
+    );
   });
 
   it("keeps an editor's failed write when the reads that failed beside it recover", async () => {
@@ -1057,9 +1084,9 @@ describe("menu-screen", () => {
       stubApi({ updateProductEditor: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
       { liveData: new LiveData() },
     );
-    const alert = await editDuringOutage(api);
+    const el = await editDuringOutage(api);
     expect(api.updateProductEditor).toHaveBeenCalledTimes(1);
-    expect(alert()?.textContent?.trim()).toBe(codeMessage("connection.failed"));
+    expect((await saveMessage(el))?.textContent?.trim()).toBe(codeMessage("connection.failed"));
   });
 
   it("loads the products once the server answers again after a failed first load", async () => {
@@ -1286,7 +1313,7 @@ describe("menu-screen", () => {
         value: { ...value, variants: [{ name: "Half", active: false }] },
       });
       await flush(el);
-      message = el.shadowRoot!.querySelector("[role=alert]");
+      message = await saveMessage(el);
       expect(editor(el).open).toBe(true);
     }
     expect(message?.textContent?.trim()).toBe(
@@ -1786,6 +1813,12 @@ describe("menu-screen", () => {
     },
   );
 
+  async function saveMessage(el: ProductsScreen) {
+    await editor(el).updateComplete;
+    expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+    return formMessageOf(editor(el).shadowRoot!.querySelector("wt-form-actions")!);
+  }
+
   it("loads the aggregate on edit and keeps the editor open after a failed save", async () => {
     const api = stubApi({
       updateProductEditor: vi.fn().mockRejectedValue({ code: "product.invalid" }),
@@ -1799,7 +1832,7 @@ describe("menu-screen", () => {
     emit(editor(el), "wt-submit", { value });
     await flush(el);
     expect(editor(el).open).toBe(true);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBeTruthy();
+    expect((await saveMessage(el))?.textContent).toBeTruthy();
   });
 
   it("offers the venue's courses and saves the course inside the product write", async () => {
@@ -2677,6 +2710,12 @@ describe("menu-screen", () => {
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   });
 
+  function pageRefusal(el: ProductsScreen) {
+    return list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner[role=alert]',
+    )?.message;
+  }
+
   it("shows a save refused while the box waits for its time inside the editor, above Save", async () => {
     const api = stubApi({
       updateProductEditor: vi
@@ -2712,9 +2751,7 @@ describe("menu-screen", () => {
     refuse({ code: "clock.unconfirmed", params: {}, status: 409 });
     await flush(el);
     expect(editor(el).open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-      "Not saved: the box is waiting for its time to be confirmed.",
-    );
+    expect(pageRefusal(el)).toBe("Not saved: the box is waiting for its time to be confirmed.");
   });
 
   it("names today's takeaway rate when that refusal arrives after the editor closed", async () => {
@@ -2731,9 +2768,7 @@ describe("menu-screen", () => {
     const params = { productId: "p1", field: "takeawayVatRate", rate: "10.00" };
     refuse({ code: "product.takeaway_vat_changed", params, status: 409 });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-      "Its takeaway VAT changed to 10% while you were editing.",
-    );
+    expect(pageRefusal(el)).toBe("Its takeaway VAT changed to 10% while you were editing.");
   });
 
   it("reports a refused save beside the field the server named, and clears it on the next product", async () => {
@@ -2815,7 +2850,7 @@ describe("menu-screen", () => {
     },
   );
 
-  it("keeps a missing id the save did not send for the screen's banner", async () => {
+  it("keeps a missing id the save did not send above Save", async () => {
     const api = stubApi({
       updateProductEditor: vi
         .fn()
@@ -2827,11 +2862,11 @@ describe("menu-screen", () => {
     await flush(el);
     emit(editor(el), "wt-submit", { value });
     await flush(el);
-    expect(editor(el).fieldErrors).toEqual({});
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBeTruthy();
+    expect(Object.keys(editor(el).fieldErrors)).toEqual(["_form"]);
+    expect((await saveMessage(el))?.textContent).toBeTruthy();
   });
 
-  it("falls back to the screen's banner when a refusal names a field with no error display", async () => {
+  it("falls back to the message above Save when a refusal names a field with no error display", async () => {
     const api = stubApi({
       updateProductEditor: vi.fn().mockRejectedValue({
         code: "product.invalid",
@@ -2845,8 +2880,8 @@ describe("menu-screen", () => {
     await flush(el);
     emit(editor(el), "wt-submit", { value });
     await flush(el);
-    expect(editor(el).fieldErrors).toEqual({});
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBeTruthy();
+    expect(Object.keys(editor(el).fieldErrors)).toEqual(["_form"]);
+    expect((await saveMessage(el))?.textContent).toBeTruthy();
   });
 
   describe("a staff name another Active product already has", () => {
@@ -3636,9 +3671,7 @@ describe("menu-screen", () => {
       });
       await done(el);
       expect(coursesWindow(el).open).toBe(false);
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-        codeMessage("connection.failed"),
-      );
+      expect(pageRefusal(el)).toBe(codeMessage("connection.failed"));
       expect(editor(el).currentValue.courseId).toBe("k1");
     });
   });
@@ -3663,11 +3696,7 @@ describe("menu-screen", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     await vi.waitFor(() => expect(editor(el).open).toBe(false));
     refuse({ code: "connection.failed" });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-        codeMessage("connection.failed"),
-      ),
-    );
+    await vi.waitFor(() => expect(pageRefusal(el)).toBe(codeMessage("connection.failed")));
   });
 
   it("ignores a late product response after the editor is cancelled", async () => {
@@ -3705,9 +3734,7 @@ describe("menu-screen", () => {
     await flush(el);
     expect(editor(el).open).toBe(false);
     expect(location.pathname).toBe("/products/category/c1");
-    expect(el.shadowRoot!.querySelector(".error[role=alert]")?.textContent).toBe(
-      codeMessage("product.not_found"),
-    );
+    expect(pageRefusal(el)).toBe(codeMessage("product.not_found"));
   });
 
   it.each([
@@ -3728,9 +3755,7 @@ describe("menu-screen", () => {
       await flush(el);
       expect(editor(el).open).toBe(false);
       expect(location.pathname).toBe("/products");
-      expect(el.shadowRoot!.querySelector(".error[role=alert]")?.textContent).toBe(
-        codeMessage(code),
-      );
+      expect(pageRefusal(el)).toBe(codeMessage(code));
     },
   );
 
@@ -3765,7 +3790,7 @@ describe("menu-screen", () => {
       await flush(el);
       expect(location.pathname).toBe("/products/product/p2");
       expect(editor(el).value?.id).toBe("p2");
-      expect(el.shadowRoot!.querySelector(".error[role=alert]")).toBeNull();
+      expect(pageRefusal(el)).toBeUndefined();
     },
   );
 

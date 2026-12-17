@@ -333,6 +333,10 @@ export class ProductBrowser extends LitElement {
     (event) => event.type === "wt-selection-change" || event.type === "wt-row-actions-toggle",
   );
 
+  showPageRefusal(message: string | null): void {
+    this.actionError = message ? { message, announced: false } : null;
+  }
+
   get #actionNotice() {
     const nameError = this.nameError ? { message: this.nameError, announced: false } : null;
     if (this.view === "list") return this.actionError ?? nameError;
