@@ -18,6 +18,7 @@ import {
   expectSlidesAway,
   mountWidget,
   panelBackButton,
+  drawnLines,
   segmentedButton,
   servedMenus,
 } from "./widgets/test-helpers.js";
@@ -748,6 +749,9 @@ describe("A773 pass screen: app", () => {
   }
 
   it("chooses board text size from ☰ and remembers it only on this device", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1512, 900);
     const key = "waitron.kitchenTextSize.kd-1";
     onTestFinished(() => localStorage.removeItem(key));
     localStorage.setItem(key, "bad");
@@ -755,6 +759,8 @@ describe("A773 pass screen: app", () => {
     const { menu, trigger, row } = await sizeMenu(el);
     expect(row).toHaveProperty("value", es["kitchen.normal"]);
     await userEvent.click(row.shadowRoot!.querySelector("button")!);
+    await document.fonts.ready;
+    expect(drawnLines(segmentedButton(menu, "wt-segmented-control", "extra")!)).toHaveLength(1);
     segmentedButton(menu, "wt-segmented-control", "normal")!.focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(menu.querySelector("wt-segmented-control")!.shadowRoot!.activeElement).toBe(

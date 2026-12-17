@@ -151,6 +151,9 @@ export class TillKitchenDeviceHeader extends LitElement {
         max-block-size: 80dvh;
         overflow: auto;
       }
+      wt-segmented-control[name="size"]::part(button) {
+        --wt-segmented-inline-padding: var(--wt-space-2);
+      }
       .choices {
         padding: var(--wt-space-2);
       }

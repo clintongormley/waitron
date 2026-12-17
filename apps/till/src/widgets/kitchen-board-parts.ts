@@ -357,7 +357,7 @@ export const kitchenBoardStyles = css`
     max-width: calc(${unsafeCSS(`${OVERVIEW_COLUMN_REMS}rem`)} * var(--board-scale));
   }
 
-  @container kitchen-columns (inline-size <= ${1200 / 14}em) {
+  @container kitchen-columns (inline-size <= 75rem) {
     .kanban .column-overview {
       flex-grow: 0;
     }
