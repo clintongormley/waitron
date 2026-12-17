@@ -11,7 +11,7 @@ el mismo **⋮** y luego el menú. En el mostrador, cuando abres en la cesta un 
 **Descuento…** junto a un plato (la hoja también ofrece sus extras), o **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
 el motivo pide unas palabras, escríbelas. Si el motivo ofrece varias opciones, elige **Gratis**,
-**%** o **€**. El botón indica lo que se descuenta. Para usar otro porcentaje, toca **…**, escribe el porcentaje y pulsa el botón de descuento. En un plato sin extras, un motivo que solo permite
+**%** o **€**. El botón indica lo que se descuenta. En un plato sin extras, un motivo que solo permite
 Gratis, y que no pide palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
 el botón para aplicarlo.
 

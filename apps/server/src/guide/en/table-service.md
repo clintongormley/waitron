@@ -11,7 +11,7 @@ At the Counter, once you open a parked order or a
 table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. If your reason offers a choice, tap **Free**, **%** or **€**. The button says what
-comes off. For a percentage of your own, tap **…**, type the percentage and tap the discount button. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
+comes off. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
 as you tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
 On a parked **Counter** order, tap an unsent dish and choose **Discount**.
