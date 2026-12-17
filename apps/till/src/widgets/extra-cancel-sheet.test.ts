@@ -8,7 +8,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { sheetRefusal, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillExtraCancelSheet } from "./extra-cancel-sheet.js";
 import "./extra-cancel-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
@@ -307,8 +307,8 @@ it.each([
       await tap(el, "[data-few-words-confirm]");
     }
     await answer(el, { refusal: code });
-    expect(sheet(el).message).toBe(words);
-    expect(sheet(el).messageTone).toBe("danger");
+    expect(sheetRefusal(sheet(el))).toBe(words);
+    expect(sheet(el).querySelector(".form-message [data-danger-icon]")).not.toBeNull();
     expect(step === "reasons" ? onReasons(el) : find(el, "[data-few-words-confirm]") !== null).toBe(
       true,
     );
@@ -323,7 +323,7 @@ it("a refusal on the stop for a reason no longer allowed goes back to the reason
   el.refusal = "adjustment.action_not_allowed";
   await settle(el);
   expect(onReasons(el)).toBe(true);
-  expect(sheet(el).message).toBe(codeMessage("adjustment.action_not_allowed"));
+  expect(sheetRefusal(sheet(el))).toBe(codeMessage("adjustment.action_not_allowed"));
 });
 
 it("the refusal of a missing note lands on few words beside the note, not as the sheet's alert", async () => {
@@ -333,7 +333,7 @@ it("the refusal of a missing note lands on few words beside the note, not as the
   await tap(el, "[data-few-words-confirm]");
   await answer(el, { refusal: "adjustment.note_required" });
   expect(find(el, "[data-few-words-confirm]")).not.toBeNull();
-  expect(sheet(el).message).toBe("");
+  expect(sheetRefusal(sheet(el))).toBe("");
   expect(find<HTMLElement & { error: string }>(el, "wt-input")!.error).toBe(
     codeMessage("adjustment.note_required"),
   );
@@ -425,7 +425,7 @@ describe("the approval step", () => {
         step(el)!.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim(),
       ).toBe("Over the bill's limit");
       expect(find(el, "[data-reason], [data-cancel-lead]")).toBeNull();
-      expect(sheet(el).message).toBe("");
+      expect(sheetRefusal(sheet(el))).toBe("");
       expect(sheet(el).backLabel).toBe("");
     },
   );

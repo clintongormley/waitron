@@ -79,6 +79,7 @@ describe.each(["light", "dark"] as const)("Reason steps accessibility (%s)", (th
         note: "quemado",
         confirm: "Cancelar 2 Croquetas",
         busy: false,
+        refusal: "",
         error: "",
         input: () => {},
         send: () => {},

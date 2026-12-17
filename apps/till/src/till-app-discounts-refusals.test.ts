@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
 import type { PendingDiscountView } from "@waitron/shared";
@@ -277,7 +278,7 @@ describe("dt-e 1: a cancel that would leave the bill below what has been paid of
   const problem = (el: TillApp) =>
     cancelWindow(el)!.shadowRoot!.querySelector("[data-cancel-below-paid]")?.textContent?.trim();
   const formError = (el: TillApp) =>
-    cancelWindow(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message;
+    sheetRefusal(cancelWindow(el)!.shadowRoot!.querySelector("wt-step-sheet")!);
 
   function partPaidApi(over: Record<string, unknown> = {}) {
     let removed = false;

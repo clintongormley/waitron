@@ -25,7 +25,8 @@ import type { WtStepSheet } from "./wt-step-sheet.js";
 import "./wt-row-actions.js";
 import "./wt-menu-row.js";
 import "./wt-icon.js";
-import { css } from "lit";
+import { formMessage } from "./wt-form-actions.js";
+import { css, render } from "lit";
 import { menuSheetBackIconStyles, menuSheetBackStyles } from "./menu-sheet-styles.js";
 import "./wt-step-sheet.js";
 import "./wt-answer-row.js";
@@ -302,6 +303,26 @@ it("asks to dismiss only for a downward swipe of sufficient length", async () =>
   expect(reasons).toEqual([]);
   dragFromHeading(el, 0, 60);
   expect(reasons).toEqual(["swipe"]);
+});
+
+it("reveals a refusal on opening and when a step adds one above the visible rows", async () => {
+  const el = (await mount(
+    `<wt-step-sheet heading="Move">${"<button style='height: 60px'>Row</button>".repeat(40)}</wt-step-sheet>`,
+  )) as WtStepSheet;
+  const rows = el.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
+  const holder = document.createElement("div");
+  render(formMessage("Move refused"), holder);
+  const line = holder.querySelector("p")!;
+  el.append(line);
+  el.open = true;
+  await el.updateComplete;
+  await slidIn(sheet(el));
+  expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    rows.getBoundingClientRect().bottom - parseFloat(getComputedStyle(rows).paddingBottom),
+  );
+  el.prepend(line);
+  await frames(2);
+  expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(rows.getBoundingClientRect().top);
 });
 
 it("keeps a slotted heading above the rows as they scroll, and closes for a swipe down from it", async () => {

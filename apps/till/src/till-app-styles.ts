@@ -127,6 +127,12 @@ export const tillAppSheets = [
   floorToastStyles,
   ...refusalBoxStyles,
   baseStyles,
+  css`
+    [data-move-station-sheet] > .form-message {
+      padding-inline: var(--wt-menu-row-padding-start);
+      margin-block-end: 0;
+    }
+  `,
   tillAppStyles,
   choicesBesideClose("wt-button[data-merge-cancel]"),
 ];

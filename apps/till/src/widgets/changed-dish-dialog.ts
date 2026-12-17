@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui";
 import { css, html, nothing, type LitElement } from "lit";
 import { leavingSheet } from "./leaving-sheet.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -41,8 +42,8 @@ export class TillChangedDishDialog extends DiscountSheet {
     typedAmountEntryStyles,
     ...DiscountSheet.styles,
     css`
-      section > .refusal {
-        margin-block-start: var(--wt-space-4);
+      section > .form-message + * {
+        margin-block-start: 0;
       }
       wt-price-input,
       till-numeric-pad {
@@ -187,11 +188,7 @@ export class TillChangedDishDialog extends DiscountSheet {
             }
           </div>`,
       )}
-      ${
-        refusal === null
-          ? nothing
-          : html`<p class="refusal" role="alert" data-check-refusal>${refusal}</p>`
-      }
+      ${formMessage(refusal ?? "")}
       ${
         approve === null
           ? nothing

@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { es } from "./i18n/strings.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
@@ -951,7 +952,7 @@ describe("A773 table station moves retain their bill observation", () => {
     await chooseStation(dialog, "kitchen");
     await flush(el);
     expect(moveDishStation).not.toHaveBeenCalled();
-    expect(stationSheet(el)!.message).toBe(codeMessage("draft.out_of_date"));
+    expect(sheetRefusal(stationSheet(el)!)).toBe(codeMessage("draft.out_of_date"));
   });
 });
 
@@ -1054,9 +1055,7 @@ it("keeps the move dialog open with a raced start refusal and rereads the lines"
   await flush(el);
   const dialog = stationSheet(el)!;
   expect(dialog).not.toBeNull();
-  expect(dialog.shadowRoot!.querySelector("[role='alert']")?.textContent).toContain(
-    "se queda donde está",
-  );
+  expect(sheetRefusal(dialog)).toContain("se queda donde está");
   expect(getTabLines.mock.calls.length).toBeGreaterThan(readsBefore);
 });
 
@@ -1285,7 +1284,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
     });
 
     const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
-    const message = dialog.shadowRoot!.querySelector("wt-step-sheet")!.message;
+    const message = sheetRefusal(dialog.shadowRoot!.querySelector("wt-step-sheet")!);
     expect(message).toContain("Este pedido ya tiene un cobro con tarjeta en curso.");
     expect(message).not.toContain("order.payment_in_flight");
   });
@@ -3234,7 +3233,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     await cancelThroughSheet(el, screen, "line-5", settle(el), "1");
 
     await cancelDialog(el)!.updateComplete;
-    const message = () => cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message;
+    const message = () =>
+      sheetRefusal(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!);
     expect(message()).toBe(codeMessage("adjustment.quantity_invalid"));
     const stepper = cancelDialog(el)!
       .shadowRoot!.querySelector("wt-count-row")!

@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import { appRefusal, appRefusals, appText, receiptLine } from "../test/order-refusal.js";
@@ -11631,7 +11632,7 @@ describe("till-app", () => {
 
         expect(tableOrder(el)).not.toBeNull();
         const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
-        expect(dialog.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+        expect(sheetRefusal(dialog.shadowRoot!.querySelector("wt-step-sheet")!)).toBe(
           codeMessage("tab.not_open"),
         );
       });

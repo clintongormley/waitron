@@ -949,6 +949,9 @@ it("names the move when a due booking has already gone", async () => {
   await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
   await expect.element(page.getByRole("dialog", { name: "Move the booking" })).toBeVisible();
   await expect.element(page.getByText(codeMessage("booking.invalid_transition"))).toBeVisible();
+  expect(
+    page.getByText(codeMessage("booking.invalid_transition")).element().closest(".form-message"),
+  ).not.toBeNull();
 });
 
 it("asks a manager's PIN when moving a booking is not permitted, keeps a wrong PIN in the prompt and moves with the approval", async () => {

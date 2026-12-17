@@ -7,7 +7,7 @@ import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { CancelItemChoice } from "../state/cancel-answers.js";
 import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { sheetRefusal, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
   chooseApprover,
   expectApprovalStepFollowsTheScreen,
@@ -413,8 +413,8 @@ it("a refusal shows as the sheet's alert on the step staff were at", async () =>
   el.refusal = "That reason can't be used for this.";
   await settle(el);
   expect(sheet(el).heading).toBe(t("cancel.why"));
-  expect(sheet(el).message).toBe("That reason can't be used for this.");
-  expect(sheet(el).messageTone).toBe("danger");
+  expect(sheetRefusal(sheet(el))).toBe("That reason can't be used for this.");
+  expect(sheet(el).querySelector(".form-message [data-danger-icon]")).not.toBeNull();
   expect(root(el).querySelector('[data-reason="house"]')!.hasAttribute("busy")).toBe(false);
 });
 
@@ -451,9 +451,9 @@ it("a quantity refusal clears when the count changes; another refusal stays", as
     el.refusalField = field;
     el.refusal = "Request unsuccessful, please try again.";
     await settle(el);
-    expect(sheet(el).message).toBe("Request unsuccessful, please try again.");
+    expect(sheetRefusal(sheet(el))).toBe("Request unsuccessful, please try again.");
     await stepCount(el, 1);
-    expect(sheet(el).message, String(field)).toBe(kept);
+    expect(sheetRefusal(sheet(el)), String(field)).toBe(kept);
     cleanupWidgets();
   }
 });
@@ -469,7 +469,7 @@ it("a reason sent without a note that the box says needs one steps to a few word
   el.refusal = "This reason needs a note";
   await settle(el);
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
-  expect(sheet(el).message).toBe("");
+  expect(sheetRefusal(sheet(el))).toBe("");
   const input = root(el).querySelector("wt-input")!;
   expect(input.error).toBe("This reason needs a note");
   input.dispatchEvent(
@@ -756,7 +756,7 @@ describe("the approval step", () => {
       expect(step(el)!.authorizers).toEqual([marta]);
       expect(root(el).querySelector("wt-answer-row, [data-reason]")).toBeNull();
       expect(root(el).querySelector("[data-cancel-below-paid]")).toBeNull();
-      expect(sheet(el).message).toBe("");
+      expect(sheetRefusal(sheet(el))).toBe("");
       expect(sheet(el).backLabel).toBe("");
     },
   );

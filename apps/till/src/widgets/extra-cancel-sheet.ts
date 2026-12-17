@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
-import { baseStyles } from "@waitron/ui";
+import { formMessage, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { WtStepSheetDismissReason } from "@waitron/ui";
@@ -158,6 +158,7 @@ export class TillExtraCancelSheet extends LitElement {
 
   #stopStep() {
     return goStep({
+      refusal: this.shownRefusal,
       facts: cancelStopLines(this.#asked!, this.preview!, this.received),
       mark: literal`data-cancel-fact`,
       button: html`<wt-button
@@ -194,8 +195,6 @@ export class TillExtraCancelSheet extends LitElement {
           : fill(t("discount.reason_back"), { reason: this.reason!.name, dish: this.target.name })
       }
       ?busy=${this.busy}
-      message=${approval !== null || noteRefused ? "" : this.shownRefusal}
-      message-tone="danger"
       @wt-step-sheet-back=${(event: Event) => {
         event.stopPropagation();
         this.#back();
@@ -222,6 +221,7 @@ export class TillExtraCancelSheet extends LitElement {
                 })}`
             : step === "few-words"
               ? fewWordsStep({
+                  refusal: noteRefused ? "" : this.shownRefusal,
                   note: this.note,
                   confirm: this.#cancelWords(),
                   busy: this.busy,
@@ -234,7 +234,7 @@ export class TillExtraCancelSheet extends LitElement {
                   send: (note) => this.#ask(this.reason!, note),
                 })
               : this.#stopStep()
-      }</wt-step-sheet
+      }${approval === null && step === "reasons" ? formMessage(this.shownRefusal) : nothing}</wt-step-sheet
     >`;
   }
 }

@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { accessibleDialogs, actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -364,9 +365,8 @@ async function tapSheet(el: TillApp, selector: string): Promise<void> {
   await flush(el);
   await sheet(el)?.updateComplete;
 }
-/** The refusal the Discount sheet shows above its rows. */
 const sheetMessage = (el: TillApp) =>
-  sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.getAttribute("message") ?? "";
+  sheetRefusal(sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!);
 const confirmSheet = (el: TillApp) => inSheet(el, "[data-discount-confirm]")!;
 
 async function openTable4(el: TillApp, locale?: string): Promise<TillTableOrderScreen> {
@@ -1819,7 +1819,7 @@ describe("till-app: service cancellation consent", () => {
       await submitOffBill(el);
       const editor = cancelDialog(el)!;
       await editor.updateComplete;
-      expect(editor.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+      expect(sheetRefusal(editor.shadowRoot!.querySelector("wt-step-sheet")!)).toBe(
         codeMessage("fiscal.fingerprint_mismatch"),
       );
       expect(editor.busy).toBe(false);
@@ -2266,7 +2266,7 @@ describe("till-app: service cancellation consent", () => {
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
     const widget = cancelDialog(el)!;
-    expect(widget.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+    expect(sheetRefusal(widget.shadowRoot!.querySelector("wt-step-sheet")!)).toBe(
       codeMessage("adjustment_reason.not_found"),
     );
     expect(
@@ -2292,7 +2292,7 @@ describe("till-app: service cancellation consent", () => {
     const widget = cancelDialog(el)!;
     await widget.updateComplete;
     const sheet = widget.shadowRoot!.querySelector("wt-step-sheet")!;
-    expect(sheet.message).toBe(codeMessage("adjustment_reason.not_found"));
+    expect(sheetRefusal(sheet)).toBe(codeMessage("adjustment_reason.not_found"));
     await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>(".back")!);
     await flush(el);
     expect(
@@ -2378,7 +2378,7 @@ describe("till-app: service cancellation consent", () => {
     expect(field).not.toBeNull();
     expect(field!.required).toBe(true);
     expect(field!.error).toBe(codeMessage("adjustment.note_required"));
-    expect(widget.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
+    expect(sheetRefusal(widget.shadowRoot!.querySelector("wt-step-sheet")!)).toBe("");
     expect(
       widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         "[data-few-words-confirm]",
@@ -3340,7 +3340,7 @@ describe("till-app: service cancellation consent", () => {
       )!;
     expect(note.getAttribute("name")).toBe("note");
     expect(note.error).toBe(codeMessage("adjustment.note_required"));
-    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
+    expect(sheetRefusal(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!)).toBe("");
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
@@ -6330,7 +6330,7 @@ describe("A1762 two sent Croquettes, one made free", () => {
     expect(drawnRows(el)).toEqual(["line-1"]);
     await discountRow(el, order, "line-1");
     await expect
-      .poll(() => sheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message)
+      .poll(() => sheetRefusal(sheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!))
       .toBe("Request unsuccessful, please try again.");
     expect(api.applyAdjustment).not.toHaveBeenCalled();
     window.dispatchEvent(new Event("focus"));

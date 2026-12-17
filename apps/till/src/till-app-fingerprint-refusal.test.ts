@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { leaveCoordinatorFor } from "@waitron/ui";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { page } from "vitest/browser";
@@ -219,7 +220,7 @@ it.each(["en-GB", "es-ES"])("keeps a refused cancellation in its dialog in %s", 
   await cancelThroughSheet(el, screen, "line-1", () => flush(el));
   const editor = el.shadowRoot!.querySelector("till-cancel-sheet")!;
   await editor.updateComplete;
-  expect(editor.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+  expect(sheetRefusal(editor.shadowRoot!.querySelector("wt-step-sheet")!)).toBe(
     codeMessage(refusal.code),
   );
   expect(write).toHaveBeenCalledOnce();

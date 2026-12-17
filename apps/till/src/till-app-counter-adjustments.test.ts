@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -3355,7 +3356,8 @@ describe("till-app: comping a stored counter order", () => {
       });
       await flush(el, 8);
       const message = () =>
-        cancelSheet(el)?.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")?.message;
+        cancelSheet(el)?.shadowRoot!.querySelector("wt-step-sheet .form-message[role=alert]")
+          ?.textContent;
       await expect.poll(message).toBe(codeMessage("tab.cancel_context_changed"));
       await cancelSheet(el)!.updateComplete;
       expect(getCancellation).toHaveBeenCalledTimes(2);
@@ -3496,7 +3498,7 @@ describe("till-app: comping a stored counter order", () => {
       await sheet.updateComplete;
       expect(counter(el).store.revision).toBe(5);
       expect(sheet.consent!.billRevision).toBe(5);
-      expect(sheet.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message).toBe(
+      expect(sheetRefusal(sheet.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!)).toBe(
         codeMessage("working_order.out_of_date"),
       );
       expect(
@@ -3625,7 +3627,8 @@ describe("till-app: comping a stored counter order", () => {
           fromFloor,
         );
         const message = () =>
-          cancelSheet(el)?.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")?.message;
+          cancelSheet(el)?.shadowRoot!.querySelector("wt-step-sheet .form-message[role=alert]")
+            ?.textContent;
         await expect.poll(message).toBe(codeMessage("tab.cancel_context_changed"));
         expect(getCancellation).toHaveBeenCalledTimes(2);
         expect(counter(el).store.revision).toBe(5);
@@ -3884,7 +3887,7 @@ describe("till-app: comping a stored counter order", () => {
         ),
       )
       .toEqual(["The bill goes from €8.50 to €2.50"]);
-    expect(cancelSheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
+    expect(sheetRefusal(cancelSheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!)).toBe("");
     expect(banner(el)).toBeNull();
     expect(cancelItem).toHaveBeenCalledTimes(1);
     expect(documents(el)).toHaveLength(0);
@@ -4066,7 +4069,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(5);
     await dialog.updateComplete;
-    expect(dialog.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message).toBe(
+    expect(sheetRefusal(dialog.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!)).toBe(
       codeMessage("product.unavailable"),
     );
   });
@@ -5366,7 +5369,8 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     const sheetOf = (el: TillApp) =>
       el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet:not([inert])");
     const messageOf = (el: TillApp) =>
-      sheetOf(el)?.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")?.message;
+      sheetOf(el)?.shadowRoot!.querySelector("wt-step-sheet .form-message[role=alert]")
+        ?.textContent;
 
     it("opens the sheet afresh on the cañas left when the order now lists fewer of them, saying the dish changed", async () => {
       const { el, getCancellation } = await refusedRow(["b-2", "b-3"]);

@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
@@ -29,9 +30,7 @@ export interface SentChangeStep {
 export function sentChangeRefusal(
   step: SentChangeStep | undefined,
 ): TemplateResult | typeof nothing {
-  return step?.refusal === undefined
-    ? nothing
-    : html`<p data-sheet-message data-tone="danger" role="alert">${step.refusal}</p>`;
+  return step?.refusal === undefined ? nothing : formMessage(step.refusal);
 }
 
 /** A sheet step's Back, named for the action the step belongs to, or for the dish once that action
@@ -72,15 +71,14 @@ export function sentChangeQuestion(
     </div>`;
 }
 
-/** "Has the kitchen started it?" and its answers, after any refusal; once the box will not take
- * the dish back, `cancel` in their place. Not started yet keeps focus while it is busy. */
+/** Not started yet keeps focus while it is busy. */
 export function sentChangeAsk(
   step: SentChangeStep,
   disabled: boolean,
   cancel: TemplateResult | typeof nothing,
 ): TemplateResult {
-  if (step.cancelOnly === true) return html`${sentChangeRefusal(step)}${cancel}`;
-  return html`${sentChangeRefusal(step)}${sentChangeQuestion(
+  if (step.cancelOnly === true) return html`${cancel}${sentChangeRefusal(step)}`;
+  return html`${sentChangeQuestion(
     "data-sent-change-question",
     t("table.change_ask"),
     html`<wt-answer-row
@@ -99,7 +97,7 @@ export function sentChangeAsk(
         ?disabled=${disabled}
         @click=${step.started}
       ></wt-answer-row>`,
-  )}`;
+  )}${sentChangeRefusal(step)}`;
 }
 
 /** The kitchen has started `dish`: whether it can still change it, and Cancel… where each is

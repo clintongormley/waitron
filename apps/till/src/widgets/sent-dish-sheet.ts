@@ -1,3 +1,4 @@
+import { formMessageStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
@@ -395,7 +396,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
             >${undoWords}</wt-button
           >
         </div>`
-  }${sentChangeRefusal(change)}${ordinary}${cancel}`;
+  }${ordinary}${cancel}${sentChangeRefusal(change)}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.
@@ -484,8 +485,10 @@ export const dishSheetStyles = css`
   .sent-part-back > wt-icon {
     ${menuSheetBackIconStyles}
   }
-  [data-sheet-message] + [data-sheet-question] {
-    padding-block-start: var(--wt-space-4);
+  ${formMessageStyles}
+  [data-sent-dish-sheet] > .form-message {
+    padding-inline: var(--wt-menu-row-padding-start);
+    margin-block-end: 0;
   }
   button[data-sent-action] > wt-icon {
     margin-inline-start: var(--wt-menu-row-padding-start);

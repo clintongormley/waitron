@@ -225,6 +225,11 @@ describe("till-floor-screen's details sheet", () => {
       .element(page.getByText("That table needs clearing", { exact: true }), { timeout: 2000 })
       .toBeVisible();
     await expect.element(confirm).toBeVisible();
+    const line = page
+      .getByText("That table needs clearing", { exact: true })
+      .element()
+      .closest(".form-message")!;
+    expect(line.nextElementSibling?.localName).toBe("wt-button");
     await page
       .getByRole("button", { name: "Choose a table", exact: true })
       .click({ timeout: 2000 });

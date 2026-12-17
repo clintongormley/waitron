@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { formatPercent } from "@waitron/shared";
-import { baseStyles } from "@waitron/ui";
+import { formMessage, baseStyles } from "@waitron/ui";
 import { holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -101,6 +101,9 @@ export class TillDiscountSheet extends LitElement {
       }
       [data-how-much] {
         padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
+      }
+      :is(.tiles, .entry, [data-how-much]):has(+ .go .form-message) {
+        padding-block-end: 0;
       }
       .quick {
         grid-auto-columns: minmax(0, 1fr);
@@ -474,6 +477,7 @@ export class TillDiscountSheet extends LitElement {
     const reason = this.reason!;
     const freeOnly = finishesOnTap({ ...reason, noteRequired: false }, this.target!);
     return fewWordsStep({
+      refusal: this.#noteRefused() ? "" : this.shownRefusal,
       note: this.note,
       confirm: freeOnly ? buttonParts(this.#state()!, null).words : t("adjust.continue"),
       busy: this.busy,
@@ -526,6 +530,7 @@ export class TillDiscountSheet extends LitElement {
     const current = this.#current();
     const locale = currentLocale();
     const go = goStep({
+      refusal: this.shownRefusal,
       facts: current === null ? [] : factLines(this.#asked!, current, this.received),
       mark: literal`data-discount-fact`,
       button: html`<wt-button
@@ -647,8 +652,6 @@ export class TillDiscountSheet extends LitElement {
       aria-label=${approval === null && step === "how-much" ? t("comp.how_much") : nothing}
       back-label=${this.#backLabel()}
       ?busy=${this.busy}
-      message=${approval !== null || this.#noteRefused() ? "" : this.shownRefusal}
-      message-tone="danger"
       @wt-step-sheet-back=${(event: Event) => {
         event.stopPropagation();
         this.#back();
@@ -665,7 +668,7 @@ export class TillDiscountSheet extends LitElement {
             : step === "few-words"
               ? this.#fewWordsStep()
               : this.#howMuchStep()
-      }</wt-step-sheet
+      }${approval === null && step === "reasons" ? formMessage(this.shownRefusal) : nothing}</wt-step-sheet
     >`;
   }
 }

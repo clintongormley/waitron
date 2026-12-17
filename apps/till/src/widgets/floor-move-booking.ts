@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui";
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -208,8 +209,6 @@ export class FloorBookingMove {
         ?busy=${busy || approval === true || (details !== undefined && checking !== undefined)}
         heading=${target !== undefined ? t("floor.delivery_confirm") : details === undefined && refusal !== undefined ? label : choose}
         back-label=${target === undefined ? "" : choose}
-        message=${refusal === undefined ? "" : codeMessage(refusal)}
-        message-tone=${refusal === undefined ? "" : "danger"}
         @wt-step-sheet-dismiss=${() => {
           if (busy || approval) return;
           this.#set();
@@ -244,7 +243,8 @@ export class FloorBookingMove {
       return html`<div class="first-content-read">
         ${checking === "quiet" ? nothing : listReadShapes()} ${firstReadNotice(checking)}
       </div>`;
-    if (details === undefined) return nothing;
+    const message = move.refusal === undefined ? "" : codeMessage(move.refusal);
+    if (details === undefined) return formMessage(message);
     const { booking } = details;
     const summary = `${booking.name} · ${countText(booking.partySize, "floor.job_guests", "floor.job_guest")}`;
     if (target === undefined) {
@@ -282,7 +282,7 @@ export class FloorBookingMove {
                 ].join(" · ");
           return tableChoice(table, hint, () => void this.#read(move, table));
         },
-      )}${
+      )}${formMessage(message)}${
         checking === "waiting"
           ? html`<div data-booking-check-notice>${firstReadNotice(checking, undefined, true)}</div>`
           : nothing
@@ -297,6 +297,7 @@ export class FloorBookingMove {
       label,
       move.busy === true || move.approval === true,
       () => void this.#send(move),
+      message,
     );
   }
 }

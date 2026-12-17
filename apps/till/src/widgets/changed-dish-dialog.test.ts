@@ -486,7 +486,7 @@ describe("till-changed-dish-dialog", () => {
     });
     host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
 
-    const refusal = one(el, "[data-check-refusal]");
+    const refusal = one(el, ".form-message[role=alert]");
     expect(refusal.getAttribute("role")).toBe("alert");
     expect(text(refusal)).toBe("You may not change or remove discounts.");
     expect(getComputedStyle(refusal).color).toBe("rgb(13, 14, 15)");

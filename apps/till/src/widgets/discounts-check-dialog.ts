@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { t } from "../i18n/t.js";
 import { OrderColumnPlace } from "../screens/table-action-panel-placement.js";
@@ -104,6 +104,7 @@ export function discountApproval(
 export abstract class DiscountSheet extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       section {
         display: grid;
@@ -137,9 +138,8 @@ export abstract class DiscountSheet extends LitElement {
         font-size: var(--wt-font-size-md);
         line-height: 1.45;
       }
-      .refusal {
-        margin: 0;
-        color: var(--wt-color-danger);
+      .block .form-message {
+        --wt-form-message-margin: var(--wt-space-2) 0 0;
       }
       .remove-only {
         margin: var(--wt-space-4) 0 0;
@@ -225,11 +225,6 @@ export class TillDiscountsCheckDialog extends DiscountSheet {
           html`<div class="block" data-discount-check=${discountId}>
             ${many ? html`<p class="label" data-check-label>${words.label}</p>` : nothing}
             <p class="sentence" data-check-sentence>${words.sentence}</p>
-            ${
-              refused?.discountId === discountId
-                ? html`<p class="refusal" role="alert" data-check-refusal>${refused.said}</p>`
-                : nothing
-            }
             <wt-button
               data-check-remove
               variant=${cutDown ? "secondary" : "primary"}
@@ -252,6 +247,7 @@ export class TillDiscountsCheckDialog extends DiscountSheet {
                     >${t("discount_check.replace")}</wt-button
                   >`
             }
+            ${refused?.discountId === discountId ? formMessage(refused.said) : nothing}
           </div>`,
       )}
       ${removeOnly === undefined ? nothing : html`<p class="remove-only" data-check-remove-only>${removeOnly}</p>`}`,

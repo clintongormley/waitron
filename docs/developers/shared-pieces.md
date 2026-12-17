@@ -125,6 +125,7 @@ Use the existing hint for the name of the guest who already has the dish.
   slides or fades in, and back out; a modal one goes out that way only when Escape closes it
   ([how it looks and moves](design-system.md#menu-sheets)). Beside an order
   column, its wide panel stays below the column's top.
+  The sheet scrolls to a `formMessage` refusal you supply as a direct row on opening or add while open.
   After you tap an answer, the next step takes focus without drawing a ring. Select **Step sheet** in
   the workbench to see **Why?**.
   The till allergy sheet uses `heading-back` to put the same icon-only button as `wt-dialog`
