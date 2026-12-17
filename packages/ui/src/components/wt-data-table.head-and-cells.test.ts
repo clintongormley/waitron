@@ -1381,6 +1381,19 @@ test("a pinned cell keeps its own controls and offers its row's link in the visi
   expect(root.activeElement).toBe(primary);
 });
 
+test.each([false, true])("drag follows the row setting, tree %s", async (tree) => {
+  const el = await table({
+    rowParent: tree ? (row) => row.parent : undefined,
+    rowClick: vi.fn(),
+    rowHref: (row) => `/items/${row.id}`,
+    rowLinkDraggable: (row) => row.parent === null,
+  });
+  const link = (id: string) =>
+    el.shadowRoot!.querySelector<HTMLAnchorElement>(`tr[data-row-key="${id}"] a.row-activate`)!;
+  expect(link("food").draggable).toBe(true);
+  expect(link("eggs").draggable).toBe(false);
+});
+
 test("opens a linked row when the pointer moves slightly during a click", async () => {
   const open = vi.fn();
   const el = await table({

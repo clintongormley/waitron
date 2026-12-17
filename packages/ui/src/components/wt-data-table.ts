@@ -780,8 +780,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property({ attribute: false }) rowClick?: (row: Row, opener: HTMLElement) => void;
   /** The address of a clickable row. A null address keeps its button. */
   @property({ attribute: false }) rowHref?: (row: Row) => string | null;
-  /** Set false when a row link needs to suppress native mouse dragging. */
-  @property({ attribute: false }) rowLinkDraggable?: boolean;
+  /** false, or a function returning false, for rows with their own drag or hold action */
+  @property({ attribute: false }) rowLinkDraggable?: boolean | ((row: Row) => boolean);
   @property({ attribute: false }) rowClickLabel: (row: Row) => string = () => "Open row";
   /** What a row's activator does: "click" calls `rowClick`, "none" draws no activator and leaves the
    * row to its own controls, and "toggle" opens and closes a tree row that can collapse and acts as
@@ -3291,9 +3291,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                   ci === activatorColumn,
                                   !!column.pinned && column.activatesRow !== false,
                                   href,
-                                  this.rowLinkDraggable,
-                                  () => this.rowClickLabel(row),
-                                  (opener) => this.rowClick!(row, opener),
+                                  this,
+                                  row,
                                 )
                               : nothing
                           }${column.cell(row, { ancestorOnly: false })}
@@ -3410,9 +3409,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                     column === shown[activatorColumn],
                                     !!column.pinned && column.activatesRow !== false,
                                     href,
-                                    this.rowLinkDraggable,
-                                    () => this.rowClickLabel(row),
-                                    (opener) => this.rowClick!(row, opener),
+                                    this,
+                                    row,
                                   )
                                 : nothing
                           }

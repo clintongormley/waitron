@@ -603,7 +603,7 @@ export class DepartmentsList extends LitElement {
         .rowCellParts=${(row: DepartmentZoneRow) => (row.kind === "department" ? "department-cell" : "")}
         .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
         .rowHref=${rowHref}
-        .rowLinkDraggable=${false}
+        .rowLinkDraggable=${(row: DepartmentZoneRow) => row.kind === "department"}
         .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
         .emptyMessage=${t("venue.no_departments")}
         .noMatchesMessage=${tableNoMatches()}
