@@ -1906,6 +1906,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     words. To collect stays its own section, by station; a table with dishes to collect also has a row
     under Jobs when it has another job. Somebody else's order while it is being taken shows no Not
     sent, and the table opens as usual (The unsent pencil on the floor map).
+  - **What counts as free:** "2 tables free" counts and lists only tables with no move waiting. A
+    table that needs moving is left out, because the box will not seat anyone there until it is
+    marked moved or left where it is. It shows once, as its "Move the table" row; tapping the row
+    opens "D7 needs moving" with Cancel, plus Leave it here and Mark moved for someone who may change
+    today's floor (watcher, 16 Dec 2026 07:08 and 10:30, A1974; not an owner decision; #6242).
   - **Spanish jobs are infinitives:** «Recoger la mesa», «Mover la mesa» (owner, 10 Dec 2026; #6238).
   - **One exception:** a due booking on a table with another job keeps a row of its own, "Booking due
     at 21:00" («Reserva a las 21:00») with Move the booking under it, below every other job, naming no
