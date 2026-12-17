@@ -1343,11 +1343,14 @@ describe("a person without the permission, through a supervisor's PIN", () => {
       price: "12.50",
     });
     const store = counter().store;
+    vi.mocked(api.parkOrder).mockRejectedValueOnce({ code: "service_zone.closed" });
     emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
     await flush(el);
     expect(store.customItemApproval).toBeUndefined();
     emit(lock(el), "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
     await flush(el);
+    expect(api.parkOrder).toHaveBeenCalledOnce();
+    vi.mocked(api.parkOrder).mockClear();
     expect(counter().store.lines).toHaveLength(1);
     emit(counter(), "park-order", { label: undefined });
     await flush(el);
@@ -1387,10 +1390,13 @@ describe("a custom item's approval at Pay", () => {
       name: "Birthday cake",
       price: "12.50",
     });
+    vi.mocked(app.api.parkOrder).mockRejectedValueOnce({ code: "service_zone.closed" });
     emit(app.el.shadowRoot!.querySelector("till-shell")!, "logout");
     await flush(app.el);
     emit(lock(app.el), "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
     await flush(app.el);
+    expect(app.api.parkOrder).toHaveBeenCalledOnce();
+    vi.mocked(app.api.parkOrder).mockClear();
     vi.mocked(app.api.approveCustomItem).mockClear();
     noDeadEnds.mockClear();
     return app;

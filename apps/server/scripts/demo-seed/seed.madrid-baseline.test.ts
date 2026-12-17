@@ -3960,6 +3960,16 @@ for (const locale of ["en", "es"] as const) {
         { name: "copied_fingerprint", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
       for (const row of Object.values(retainedOrders.rows)) row.copied_fingerprint = null;
+      const parking = ["parked_at", "parked_by"];
+      retainedOrders.columns.splice(
+        retainedOrders.columns.findIndex((column) => column.name === "opened_at"),
+        0,
+        ...parking.map((name) => ({ name, type: "TEXT", notnull: 0, dflt_value: null, pk: 0 })),
+      );
+      for (const row of Object.values(retainedOrders.rows))
+        for (const name of parking) row[name] = null;
+      for (const key of retainedOrders.foreignKeys) if (key.id >= 3) key.id++;
+      retainedOrders.foreignKeys.splice(3, 0, personKey("parked_by", 3));
       // Every top-level product has one takeaway rate from the beginning of time: the deli's cheeses
       // 4%, the drinks it lists 21%, and the rest the area's 10%.
       const takeawayRates = expected[phase].tables.product_takeaway_vat_rates!;

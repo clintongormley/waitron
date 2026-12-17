@@ -4224,6 +4224,8 @@ BEGIN
     -- A settled delivery without a party may change its destination alone until collected.
     OR (old.status = 'settled' AND new.status = 'settled'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
+        AND new.parked_at IS old.parked_at
+        AND new.parked_by IS old.parked_by
         AND (new.party_id IS NOT old.party_id
           OR new.bill_number IS NOT old.bill_number
           OR new.bill_name IS NOT old.bill_name

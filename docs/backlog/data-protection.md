@@ -79,7 +79,8 @@ by the answers):
     lists as not in the download yet: the actors in `sales`, `invoice_corrections`,
     `invoice_deliveries`, `invoice_pdf_downloads`, `unpaid_departures`, `deferred_closures`,
     `device_invoice_save_operations`, `document_delivery_requests`, `document_page_reprints`,
-    `copied_bill_answers` and `bill_reopenings` (who reopened, approved and closed).
+    `copied_bill_answers`, `bill_reopenings` (who reopened, approved and closed) and
+    `working_orders.parked_by` (who last parked the order).
     The guard also lists `master_keys.made_by`. The maker of the venue's last recovery pack is the
     `madeBy` person id in the `recovery_pack` settings document, where the guard does not look. Its
     save also sets `settings.updated_by`, for the last pack's maker only, and writes a
