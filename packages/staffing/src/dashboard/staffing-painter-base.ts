@@ -214,6 +214,7 @@ export abstract class StaffingPainterBase<
     return (
       failure && {
         ...failure,
+        saved: !!(this.read && this.loadError),
         source:
           failure === this.rolesError ? "roles-error" : this.read ? "refresh-error" : "load-error",
         retry: () =>
@@ -230,7 +231,7 @@ export abstract class StaffingPainterBase<
         failure.unreachable ? "unreachable" : { failed: failure.message },
         {
           ...readStateCopy(currentLocale()),
-          ...(this.read && this.loadError ? { connectionDetail: t("staffing.painter.saved") } : {}),
+          ...(failure.saved ? { connectionDetail: t("staffing.painter.saved") } : {}),
         },
         failure.retry,
         true,

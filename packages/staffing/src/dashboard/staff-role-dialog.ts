@@ -121,6 +121,7 @@ export class StaffRoleDialog extends LitElement {
   @state() private holdersRefusal?: Refusal;
   @state() private people?: StaffPerson[];
   @property({ attribute: false }) parentError?: ReturnType<typeof readFailure> & {
+    saved?: boolean;
     retry: () => Promise<unknown>;
   };
   @state() private peopleError?: ReturnType<typeof readFailure>;
@@ -551,7 +552,10 @@ export class StaffRoleDialog extends LitElement {
         : nothing;
     return firstReadNotice(
       failure.unreachable ? "unreachable" : { failed: failure.message },
-      readStateCopy(currentLocale()),
+      {
+        ...readStateCopy(currentLocale()),
+        ...(this.parentError?.saved ? { connectionDetail: t("staffing.painter.saved") } : {}),
+      },
       () =>
         Promise.all([
           this.parentError?.retry(),

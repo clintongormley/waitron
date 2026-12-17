@@ -403,7 +403,12 @@ describe("the Staffing view's month", () => {
     expect(alert.querySelector("[role=alert]")).toBeTruthy();
     expect(alert.textContent).toContain("Could not load the staffing");
     fail = false;
-    alert.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    const heading = document.createElement("h1");
+    heading.textContent = "Rota";
+    el.before(heading);
+    alert.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.activeElement === heading).toBe(true);
     await expect.poll(() => cell(el, "2026-12-01")).toBeTruthy();
     expect(root(el).querySelector("[data-test=loading]")).toBeNull();
   });

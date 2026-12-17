@@ -900,6 +900,14 @@ it("says the save went through but the staffing could not be read again, until a
       .textContent!.trim()
       .replace(/\s+/g, " ");
   expect(refreshMessage()).toBe("Can't reach the box. Saved.");
+  byTest(painter, "new-staff-role")!.click();
+  await settle(painter);
+  const role = root(painter).querySelector("staff-role-dialog")!;
+  expect(role.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    "Saved.",
+  );
+  role.dispatchEvent(new CustomEvent("staff-role-close", { detail: { wrote: false } }));
+  await settle(painter);
   await paint(painter, "4", [{ ...dinner, startsAt: "05:00", endsAt: "07:00" }]);
   expect(refreshMessage()).toBe("Can't reach the box. Saved.");
   expect(saveButton(painter).disabled).toBe(true);
