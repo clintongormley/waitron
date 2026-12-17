@@ -2164,6 +2164,7 @@ export const en = {
   "products.view_tree": "Tree",
   "products.loading": "Loading products…",
   "products.load_error": "Products could not be loaded.",
+  "products.edit_load_error": "The product could not be loaded.",
   "units.title": "Units",
   "units.link_unavailable": "This unit is no longer available.",
   "units.description":
@@ -7584,6 +7585,7 @@ export const es: Record<StringKey, string> = {
   "products.view_tree": "Árbol",
   "products.loading": "Cargando productos…",
   "products.load_error": "No se pudieron cargar los productos.",
+  "products.edit_load_error": "No se pudo cargar el producto.",
   "units.title": "Unidades",
   "units.link_unavailable": "Esta unidad ya no está disponible.",
   "units.description":

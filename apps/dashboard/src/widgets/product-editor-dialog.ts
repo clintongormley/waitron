@@ -162,12 +162,23 @@ export class ProductEditorDialog implements ReactiveController {
   async openExisting(
     productId: string,
     initialField = "",
-    options: { prepare?: (current: () => boolean) => Promise<void>; fromAddress?: boolean } = {},
+    options: {
+      prepare?: (current: () => boolean) => Promise<void>;
+      fromAddress?: boolean;
+      retry?: boolean;
+    } = {},
   ): Promise<void> {
-    if (!knowsEditorProduct(this.effects.choices().products, productId)) return;
+    if (!knowsEditorProduct(this.effects.choices().products, productId)) {
+      if (options.retry) {
+        this.effects.clearError();
+        if (options.fromAddress) this.effects.unavailableFromAddress?.("product.not_found");
+        else this.effects.readError({ code: "product.not_found" });
+      }
+      return;
+    }
     this.close();
     this.#initialField = initialField === "image" ? "image" : "";
-    this.effects.clearError();
+    if (!options.retry) this.effects.clearError();
     const generation = this.#editorGeneration;
     const current = () => generation === this.#editorGeneration;
     this.reading = true;
@@ -178,6 +189,7 @@ export class ProductEditorDialog implements ReactiveController {
         options.prepare?.(current),
       ]);
       if (!current()) return;
+      if (options.retry) this.effects.clearError();
       if (!value.active) {
         if (options.fromAddress) this.effects.unavailableFromAddress?.("product.deleted");
         return;
@@ -189,9 +201,18 @@ export class ProductEditorDialog implements ReactiveController {
       if (!current()) return;
       const code = codeOf(error);
       const status = (error as { status?: number } | null)?.status;
-      if (options.fromAddress && (code === "product.not_found" || status === 403))
-        this.effects.unavailableFromAddress?.(code);
-      else this.effects.readError(error, () => this.openExisting(productId, initialField, options));
+      if (
+        code === "product.not_found" ||
+        code === "authorization.not_permitted" ||
+        status === 403
+      ) {
+        this.effects.clearError();
+        if (options.fromAddress) this.effects.unavailableFromAddress?.(code);
+        else this.effects.readError(error);
+      } else
+        this.effects.readError(error, () =>
+          this.openExisting(productId, initialField, { ...options, retry: true }),
+        );
     } finally {
       if (current()) {
         this.reading = false;

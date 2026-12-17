@@ -980,9 +980,9 @@ describe("menu-screen", () => {
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     const alert = () => el.shadowRoot!.querySelector("[role=alert]");
-    vi.mocked(api.listUnits).mockRejectedValue({ code: "connection.failed" });
+    vi.mocked(api.listUnits).mockRejectedValue({ code: "server.internal" });
     api.liveData.refresh();
-    await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe("Can't reach the box."));
+    await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe(t("units.load_error")));
     const more: Unit = { ...units[0]!, id: "u2" };
     vi.mocked(api.listUnits).mockResolvedValue([...units, more]);
     api.liveData.refresh();
@@ -1053,9 +1053,11 @@ describe("menu-screen", () => {
     const el = await editDuringOutage(api);
     expect(api.updateProductEditor).not.toHaveBeenCalled();
     const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    retry()!.focus();
     retry()!.click();
     await vi.waitFor(() => expect(api.getProductEditor).toHaveBeenCalledTimes(2));
     await flush(el);
+    expect(el.shadowRoot!.activeElement).toBe(retry());
     vi.mocked(api.getProductEditor).mockResolvedValue(value);
     retry()!.click();
     await vi.waitFor(() => expect(editor(el).open).toBe(true));
@@ -1064,14 +1066,46 @@ describe("menu-screen", () => {
     expect(retry()).toBeNull();
   });
 
+  it("stops offering Edit when the product disappears from the list", async () => {
+    const api = Object.assign(
+      stubApi({ getProductEditor: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
+      { liveData: new LiveData() },
+    );
+    const el = await editDuringOutage(api);
+    vi.mocked(api.listProducts).mockResolvedValue([]);
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(list(el).products).toEqual([]));
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")?.click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
+    );
+    expect(pageRefusal(el)).toBe(codeMessage("product.not_found"));
+  });
+
+  it.each(["product.not_found", "authorization.not_permitted"])(
+    "shows %s from Edit as a list refusal",
+    async (code) => {
+      const api = stubApi({ getProductEditor: vi.fn().mockRejectedValue({ code }) });
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await flush(el);
+      emit(list(el), "edit-product", { productId: "p1" });
+      await flush(el);
+      expect(pageRefusal(el)).toBe(codeMessage(code));
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    },
+  );
+
   it("leaves a failed Edit behind when Back leaves the product link", async () => {
     history.replaceState(null, "", "/products/product/p1");
     const api = stubApi({
-      getProductEditor: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      getProductEditor: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      "The product could not be loaded.",
+    );
     history.replaceState(null, "", "/products");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await vi.waitFor(() =>
@@ -3671,8 +3705,17 @@ describe("menu-screen", () => {
       });
       await done(el);
       expect(coursesWindow(el).open).toBe(false);
-      expect(pageRefusal(el)).toBe(codeMessage("connection.failed"));
+      expect(pageRefusal(el)).toBeUndefined();
       expect(editor(el).currentValue.courseId).toBe("k1");
+      emit(editor(el), "wt-cancel", {});
+      await flush(el);
+      const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(retry).not.toBeNull();
+      const reads = vi.mocked(api.listCourses).mock.calls.length;
+      retry!.click();
+      await vi.waitFor(() => expect(api.listCourses).toHaveBeenCalledTimes(reads + 1));
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     });
   });
 

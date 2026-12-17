@@ -41,7 +41,7 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { dashboardQuery } from "../api/live-queries.js";
+import { dashboardQuery, type DashboardQueryName } from "../api/live-queries.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
 function restartSharedLanguagesRead(api: DashboardApi): Promise<void> {
@@ -186,7 +186,7 @@ export class ProductsScreen extends LitElement {
     },
     readError: (error, retry) => {
       if (retry) this.failedEdit = { error, retry };
-      else this.#showError(codeOf(error));
+      else if (this.#queries.anyFailure?.error !== error) this.#showError(codeOf(error));
     },
     unavailableFromAddress: (code) => this.#linkedProductUnavailable(code),
     lateRefused: (_product, error) => this.#showSaveRefusal(error),
@@ -205,19 +205,7 @@ export class ProductsScreen extends LitElement {
       if (current()) await this.#browser()?.showSavedProduct(refreshed ? saved.id : null, created);
     },
     changeChoices: async (kind) => {
-      if (kind === "unit") {
-        const units = await this.api.background.listUnits();
-        this.units = units;
-      } else if (kind === "extras") {
-        const lists = await this.api.background.listExtraLists();
-        this.extraLists = lists;
-      } else if (kind === "options") {
-        const lists = await this.api.background.listOptionLists();
-        this.optionLists = lists;
-      } else {
-        const courses = await this.api.background.listCourses();
-        this.courses = courses;
-      }
+      await Promise.all(this.#watchChoices(kind));
     },
   });
 
@@ -249,7 +237,7 @@ export class ProductsScreen extends LitElement {
     this.#loading = true;
     try {
       await Promise.all([
-        ...this.#watchChoices(false),
+        ...this.#watchChoices("all"),
         this.#watchCategories(),
         this.#watchRouting(),
         this.#watchProducts(),
@@ -264,30 +252,32 @@ export class ProductsScreen extends LitElement {
     }
   }
 
-  #watchChoices(failedOnly: boolean) {
+  #watchChoices(which: "all" | "failed" | "unit" | "courses" | "options" | "extras") {
+    const wants = (name: DashboardQueryName, kind?: typeof which) =>
+      which === "all" || which === kind || (which === "failed" && this.#queries.failing(name));
     return [
-      (!failedOnly || this.#queries.failing("getMenuSettings")) &&
+      wants("getMenuSettings") &&
         this.#queries.watch("getMenuSettings", [], (value) => {
           this.menuSettings = value;
         }),
-      (!failedOnly || this.#queries.failing("getContentLanguages")) &&
+      wants("getContentLanguages") &&
         this.#queries.watch("getContentLanguages", [], (value) => {
           this.contentLanguages = value;
           setContentLanguages(value);
         }),
-      (!failedOnly || this.#queries.failing("listUnits")) &&
+      wants("listUnits", "unit") &&
         this.#queries.watch("listUnits", [], (value) => {
           this.units = value;
         }),
-      (!failedOnly || this.#queries.failing("listExtraLists")) &&
+      wants("listExtraLists", "extras") &&
         this.#queries.watch("listExtraLists", [], (value) => {
           this.extraLists = value;
         }),
-      (!failedOnly || this.#queries.failing("listOptionLists")) &&
+      wants("listOptionLists", "options") &&
         this.#queries.watch("listOptionLists", [], (value) => {
           this.optionLists = value;
         }),
-      (!failedOnly || this.#queries.failing("listCourses")) &&
+      wants("listCourses", "courses") &&
         this.#queries.watch("listCourses", [], (value) => {
           this.courses = value;
         }),
@@ -330,7 +320,7 @@ export class ProductsScreen extends LitElement {
           table && this.#productsQueries.failing("listProducts") && this.#reloadProducts(),
           table && this.#categoriesQueries.failing("listCategories") && this.#watchCategories(),
           retryRouting && this.#watchRouting(),
-          ...(related ? this.#watchChoices(true) : []),
+          ...(related ? this.#watchChoices("failed") : []),
           related && this.failedEdit?.retry(),
         ]);
       }
@@ -344,7 +334,20 @@ export class ProductsScreen extends LitElement {
   }
 
   #relatedFailure() {
-    return this.productsLoaded ? (this.failedEdit ?? this.#queries.anyFailure) : undefined;
+    if (!this.productsLoaded) return;
+    if (this.failedEdit)
+      return { error: this.failedEdit.error, subject: t("products.edit_load_error") };
+    for (const [name, key] of [
+      ["getMenuSettings", "menus.load_error"],
+      ["getContentLanguages", "content_languages.load_error"],
+      ["listUnits", "units.load_error"],
+      ["listExtraLists", "extras.load_error"],
+      ["listOptionLists", "options.load_error"],
+      ["listCourses", "courses.load_error"],
+    ] as const) {
+      const failure = this.#queries.failure(name);
+      if (failure) return { ...failure, subject: t(key) };
+    }
   }
 
   #watchProducts(): Promise<void> {
@@ -617,7 +620,7 @@ export class ProductsScreen extends LitElement {
           ? dashboardReadNotice(
               related.error,
               () => this.#retryTable(!!(relatedOffline && routingOffline), false, true),
-              t("products.load_error"),
+              related.subject,
               this.retrying !== null,
             )
           : nothing
