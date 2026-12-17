@@ -761,6 +761,9 @@ describe("a bill cancelled while it holds money", () => {
     ]);
   });
 
+  const cash = paymentOf({ applied: "8.00", tendered: "8.00", refundNeeds: tipped.refundNeeds });
+  const cashRefund = { ...appliedBack, appliedAmount: "8.00" };
+
   describe("refunds after cancellation", () => {
     const second = { ...tipped, id: "pay-2", submissionId: "sub-2", applied: "10.00", tip: "0.00" };
     const secondBack = { ...appliedBack, id: "r-2", paymentId: "pay-2", appliedAmount: "10.00" };
@@ -831,13 +834,7 @@ describe("a bill cancelled while it holds money", () => {
     );
 
     it.each([0, 1, 2])("cash first with %i payments left", async (count) => {
-      const cash = paymentOf({
-        applied: "8.00",
-        tendered: "8.00",
-        refundNeeds: tipped.refundNeeds,
-      });
       const cards = [second, { ...second, id: "pay-3", submissionId: "sub-3" }].slice(0, count);
-      const refund = { ...appliedBack, appliedAmount: "8.00" };
       const paid = (8 + count * 10).toFixed(2);
       const left = (count * 10).toFixed(2);
       const balance = unprinted(
@@ -847,7 +844,7 @@ describe("a bill cancelled while it holds money", () => {
         ...balance,
         received: left,
         overpaid: left,
-        payments: [{ ...cash, refunds: [refund] }, ...cards],
+        payments: [{ ...cash, refunds: [cashRefund] }, ...cards],
       };
       if (!count) {
         after.status = "abandoned";
@@ -860,7 +857,10 @@ describe("a bill cancelled while it holds money", () => {
         inDialog(el, '[data-payment-refund="pay-1"]')!.click();
         await flush(el, 5);
       }
-      vi.mocked(api.refundBillPayment).mockResolvedValueOnce({ refund, balance: after });
+      vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
+        refund: cashRefund,
+        balance: after,
+      });
       if (!count)
         vi.mocked(api.getPartyBills).mockResolvedValue([
           billOf({ status: "abandoned" }),
@@ -870,7 +870,7 @@ describe("a bill cancelled while it holds money", () => {
       await flush(el, 5);
       expect(refundsSent(api)).toHaveLength(1);
       const message = "Refunded: €8.00. Hand it over in cash.";
-      if (count) expect(toast(el)?.duration).not.toBe(0);
+      if (count) expect(toast(el)!.duration).not.toBe(0);
       if (count === 0) {
         await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
         expect(toast(el)).toMatchObject({ open: true, message, duration: 0 });
@@ -1154,13 +1154,22 @@ describe("a bill cancelled while it holds money", () => {
   });
 
   it("an ordinary bill's payments list does not repeat the cash instruction", async () => {
-    const cash = paymentOf({ applied: "8.00", tendered: "8.00", refundNeeds: tipped.refundNeeds });
-    const paid = balanceOf({ received: "8.00", outstanding: "112.00", payments: [cash] });
+    const paid = balanceOf({
+      total: "0.00",
+      received: "8.00",
+      outstanding: "-8.00",
+      overpaid: "8.00",
+      payments: [cash],
+    });
     const api = cancelApi(heldView, paid, paid);
-    const refund = { ...appliedBack, appliedAmount: "8.00" };
     vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
-      refund,
-      balance: balanceOf({ payments: [{ ...cash, refunds: [refund] }] }),
+      refund: cashRefund,
+      balance: balanceOf({
+        status: "settled",
+        total: "0.00",
+        outstanding: "0.00",
+        payments: [{ ...cash, refunds: [cashRefund] }],
+      }),
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await openTable(el);
@@ -1171,7 +1180,8 @@ describe("a bill cancelled while it holds money", () => {
     await giveBack(el);
     await flush(el, 5);
     expect(refundsSent(api)).toHaveLength(1);
-    expect(toast(el)?.duration).not.toBe(0);
+    expect(toast(el)!.duration).not.toBe(0);
+    expect(inDialog(el, "[data-pay-payments]")).not.toBeNull();
     expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
   });
 
@@ -1181,14 +1191,9 @@ describe("a bill cancelled while it holds money", () => {
       { received: "0.00", overpaid: "0.00" },
     );
     const api = cancelApi(heldView, left, left);
+    const { status, cancelled, total, outstanding } = left;
     vi.mocked(api.getPartyBills).mockResolvedValue([
-      billOf({
-        status: "placed",
-        hasPayments: true,
-        cancelled: true,
-        total: "0.00",
-        outstanding: "0.00",
-      }),
+      billOf({ status, cancelled, total, outstanding, hasPayments: true }),
     ]);
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await openTable(el);
