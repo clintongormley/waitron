@@ -661,7 +661,7 @@ export async function issueIfFullyPaid(
  * payment that paid no advance: under that payment's device and person, dated by the latest
  * acceptance. Under `cfg` and `operatorId` when every received payment paid an advance. An order
  * left unsent on the bill makes it wait: issuing would settle the bill under it, and its send would
- * then be refused; sending or discarding it issues the bill if it is still paid.
+ * then be refused.
  */
 export async function issueHeldBill(
   tx: Transaction,

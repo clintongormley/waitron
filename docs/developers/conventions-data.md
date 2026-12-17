@@ -7613,6 +7613,12 @@ split, before opening the order. The request replaces only the unsent additions.
 on the order without sending them. Send fires the saved and new dishes together. Both actions
 return the source order to `placed`. The paid split stays on its own bill.
 
+Both requests carry the complete list of remaining additions. Omitting a saved addition removes it.
+The zone check applies to new dishes. Sending an unchanged saved dish still checks availability and
+late orders. While additions remain, Pay, Pay for items and Pay later refuse `bill.unsent_dishes`.
+The receipt checks wait for the additions when no money is moving. Sending the dishes does not
+itself run a receipt check.
+
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,
 `apps/server/src/bill-discounts-crystallise.ts`) writes lines, which the database allows only under

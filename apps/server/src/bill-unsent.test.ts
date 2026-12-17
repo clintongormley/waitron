@@ -16,7 +16,7 @@ import { orderDraftLines, orderDrafts, workingOrderLines, workingOrders } from "
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { issueHeldBill, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import {
   paySavedBillInCash,
   previewBillPayment,
@@ -461,6 +461,9 @@ it("blocks Pay and automatic issuance on a saved Counter addition until it is se
   const issue = () =>
     inTx(venue, (tx) => issueIfFullyPaid(tx, fiscal, venue.cfg, id, venue.operatorId));
   expect(await issue()).toBeNull();
+  expect(
+    await inTx(venue, (tx) => issueHeldBill(tx, fiscal, venue.cfg, id, venue.operatorId)),
+  ).toBeNull();
   expect(fiscalRecordCount(venue, id)).toBe(0);
   const [addition] = await venue.db
     .select()

@@ -33,7 +33,7 @@ On a Counter paid afterwards (`ticket_then_pay`), staff can leave additions on t
 
 ### 5b · Till · lane F lands after lane P reviews the pictures
 
-Extend api/orders-api with saveOnly.
+Extend api/orders-api with saveOnly. Include every remaining addition on Save and Send. Keep the shared unsent refusal for Pay later in the ⋮ work (§4.4).
 3. In till-tab-switch, till-navigation and S/till-counter-placement handle ⌂ and browser Back from `/collect/:id` after child windows close. Save changes once before leaving, refresh Waiting on success and retain edits on refusal. Save final removals before Pay.
 4. In state/counter-round select fresh dishes and saved rows with no send stamp or kitchen ticket. Share that selection across routing, Send, counting and payment checks in till-app, S/counter-order-check, S/till-counter-screen and W/basket. Keep sent and unread rows locked. Reuse state/counter-portion-rows for allergy and portion IDs. Keep capped files flat.
 5. W/counter-waiting and S/floor-overview (All zones) pass `counts.unsent` to W/counter-floor-row for **not sent** in Preparing. W/tender-pay sets `payUnavailable` beside **Send n**. Menu stays phone-only.

@@ -1,3 +1,5 @@
+import { setZoneSalePolicyOverride } from "@waitron/venue-service";
+import { saveCounterAddition } from "./testing/counter-addition.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -1078,3 +1080,19 @@ function diskNoted(noted: boolean) {
     since: () => (noted ? new Date() : null),
   };
 }
+
+it("refuses Pay later without issuing a receipt for a saved Counter addition", async () => {
+  const { venue, counterZone } = t;
+  const set = (mode: "ticket_then_pay" | null) =>
+    inTx(venue, (tx) => setZoneSalePolicyOverride(tx, counterZone, "paidWhen", mode));
+  await set("ticket_then_pay");
+  onTestFinished(() => set(null));
+  const id = await t.counterOrder("placed");
+  await inTx(venue, (tx) =>
+    saveCounterAddition(tx, venue.cfg, venue.operatorId, id, venue.offerFor("Tarta")),
+  );
+  const request = await t.requestFor(id, "36.00", null);
+  expect(await refusedWithNothingWritten(() => t.close(request))).toMatchObject({
+    code: "bill.unsent_dishes",
+  });
+});
