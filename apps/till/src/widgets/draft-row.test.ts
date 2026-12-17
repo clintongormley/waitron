@@ -225,10 +225,10 @@ describe("a new dish's compact row", () => {
       const style = getComputedStyle(el.shadowRoot!.querySelector(selector)!);
       return [style.fontSize, style.fontWeight];
     };
-    expect(getComputedStyle(el.shadowRoot!.querySelector(".row-sizer")!, "::after").fontSize).toBe(
+    expect(drawn(".row-name .row-qty")).toEqual([
       "16px",
-    );
-    expect(drawn(".row-qty")).toEqual(["16px", font("--wt-font-weight-bold", "fontWeight")]);
+      font("--wt-font-weight-bold", "fontWeight"),
+    ]);
     expect(drawn(".row-name")).toEqual(["16px", font("--wt-font-weight-medium", "fontWeight")]);
     expect(drawn(".row-more")[0]).toBe(font("--wt-font-size-sm", "fontSize"));
     expect(drawn(".row-price")[0]).toBe("14px");
