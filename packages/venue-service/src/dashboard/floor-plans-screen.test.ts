@@ -569,8 +569,10 @@ it("saves immediately and reports a refusal on the page when no period follows",
   ]);
   expect(defaultDialog(immediate)).toBeNull();
   immediate.host.remove();
+  const model = withoutFollowers();
+  model.departments.reverse();
   const { screen, root } = await mountScreen({
-    model: withoutFollowers(),
+    model,
     write: () => {
       throw Object.assign(new Error("gone"), { code: "floor_plan_set.not_found", params: {} });
     },
@@ -583,6 +585,7 @@ it("saves immediately and reports a refusal on the page when no period follows",
   await expect
     .poll(() => body.querySelector("wt-banner")?.message)
     .toBe("This set no longer exists.");
+  expect(section(root, "Bar").querySelector("wt-banner")).toBeNull();
   expect(rowOffset()).toBe(top);
   expect(body.querySelector("wt-banner")!.getBoundingClientRect().top).toBeCloseTo(
     body.getBoundingClientRect().top + 4,
@@ -594,9 +597,10 @@ it("saves immediately and reports a refusal on the page when no period follows",
     'wt-data-table [slot="row-refusal"] wt-banner',
   )!;
   expect(box.message).toBe("This set no longer exists.");
-  box.dispatchEvent(new CustomEvent("wt-close"));
+  await userEvent.click(box.shadowRoot!.querySelector("wt-icon-button")!);
   await screen.updateComplete;
   expect(root.querySelector("wt-banner")).toBeNull();
+  expect(root.activeElement).toBe(section(root, "Restaurant").querySelector("h2"));
 });
 
 it("keeps a confirmation refusal inside the dialog and Cancel sends no further write", async () => {

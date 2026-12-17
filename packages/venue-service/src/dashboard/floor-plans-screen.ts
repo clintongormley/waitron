@@ -334,7 +334,8 @@ export class FloorPlansScreen extends LitElement {
   @state() private defaultError = "";
   @state() private deleting?: Deletion;
   @state() private actionError?: { departmentId: string; message: string };
-  readonly #refusals = new ListRefusalActions(this, "section", () => {
+  // The heading comes first for Close focus. Its siblings carry the list actions.
+  readonly #refusals = new ListRefusalActions(this, "section:has(.list-refusal) > *", () => {
     this.actionError = undefined;
   });
   private refusal(department: Department, slot?: string) {

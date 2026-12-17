@@ -588,7 +588,6 @@ export class DepartmentSettings extends LitElement {
     );
   }
   private async loadTransfers(id: string, generation: object) {
-    if (this.transferLoading) return;
     this.transferLoading = true;
     try {
       const settings = await this.api!.background.loadDepartmentTransfers(id);

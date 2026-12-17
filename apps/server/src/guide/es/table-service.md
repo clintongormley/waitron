@@ -1602,9 +1602,6 @@ otro conjunto o dejar que use el predeterminado. Las mesas se conservan. Confirm
 
 Si ves **No se pudieron cargar los planos de sala**, pulsa **Reintentar** para volver a cargarlos.
 
-Si cambias el conjunto predeterminado sin una ventana de confirmación y falla el cambio,
-el motivo aparece sobre la lista de ese departamento. Cierra el aviso con **×** para ver las filas.
-
 ## Restablecer una zona al plano de hoy {#zone-reset}
 
 Cuando empieza el siguiente servicio, el mapa vuelve a colocar las mesas libres según el plano

@@ -1515,9 +1515,6 @@ or let them use the default. The tables stay. Confirm **Delete**.
 
 If you see **Floor plans could not be loaded**, choose **Try again** to reload your floor plans.
 
-If you change the default without a confirmation window and the change fails, the reason
-appears over that department’s list. Close it with **×** to see the rows underneath.
-
 ## Reset a zone to today's plan {#zone-reset}
 
 When the next service starts, the map puts free tables back according to that service’s plan.
