@@ -134,6 +134,10 @@ export const tableOrderScreenStyles = css`
     ${visuallyHiddenStyles}
   }
 
+  .screen.columns :is(.draft-pane, .order-dock) {
+    background: var(--wt-color-bg);
+  }
+
   .bill-gone {
     margin: 0;
     padding: var(--wt-space-2) var(--wt-space-3);
