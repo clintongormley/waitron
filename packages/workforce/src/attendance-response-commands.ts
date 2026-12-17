@@ -26,7 +26,11 @@ import {
 import { readRecordedEntries } from "./record-reads.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
-import { attendanceEditDateInRange, effectiveClockEntries } from "./attendance-day-edit.js";
+import {
+  attendanceEditDateInRange,
+  effectiveClockEntries,
+  keepsRequestedArrival,
+} from "./attendance-day-edit.js";
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
@@ -266,6 +270,7 @@ export async function executeAttendanceCommand(
       invalid("target_scope");
   }
   let reviewedEntries: string[] | undefined;
+  let replacedChanges: AttendanceChange[] | undefined;
   let dayAfter: string | undefined;
   if (date !== undefined) {
     const end = nextDate(date);
@@ -291,6 +296,7 @@ export async function executeAttendanceCommand(
         replacedDate !== date
       )
         throw new AppError("correction.not_pending", { correctionId: payload.replaces });
+      replacedChanges = replaced.changes;
       if (replaced.direction === "worker_request") {
         const targets = new Set(payload.changes.map(targetOf));
         if (replaced.changes.some((change) => !targets.has(targetOf(change))))
@@ -363,7 +369,8 @@ export async function executeAttendanceCommand(
             rotaArrival && asked && Date.parse(change.at) >= Date.parse(asked.startAt)
               ? asked.businessDay
               : undefined,
-          )
+          ) &&
+          !keepsRequestedArrival(change, replacedChanges)
         )
           invalid("target_scope");
         if (

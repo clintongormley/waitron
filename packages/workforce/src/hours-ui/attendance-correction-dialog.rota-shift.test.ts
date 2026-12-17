@@ -275,7 +275,7 @@ it.each([true, false])(
       },
     ]);
     expect(el.shadowRoot!.querySelector(".preview")?.textContent).toBe(
-      pending ? undefined : "Worked would be 3 hours and 10 minutes.",
+      pending ? undefined : "Worked would be 6 hours and 35 minutes.",
     );
   },
 );

@@ -24,3 +24,7 @@
 - Reverse the watcher’s 14 Dec refusal expectation at line 258 in both cases. Assert 25 Nov 23:50 → 26 Nov 03:00 at +60, request date 26, only missing times sent and no misleading total alongside `clockedLunch()`.
 - Extend `attendance-response-commands.test.ts:1716` after reproducing `correction.invalid` at line 348. Approve both variants, start first if separate. Verify one 190-minute session on 5 January, history intact and no day approval from the card. Only the separate finish approval approves that day. Test the agreed boundary, ordinary card and unrelated dates. Rerun `pay-period-closure.test.ts` and `hours-ui/hours-approval-queue.test.ts`.
 - Delete A2054 from `docs/backlog.md`. Send Lane P the replacement for `DESIGN.md:1966` (allow this arrival and count the shift on the arrival date) and English and Spanish pictures at 390 and 1024 px. Wait for Lane P and green CI. Estimate **25–40 added code lines** and **65–95 added test lines**.
+
+## Watcher clarification, 17 December 08:02 and 08:07
+
+Count all shifts in the editor in `previewDayMinutes`, including lunch (6 h 35 with the night shift). A manager using Change can keep the exact previous-evening arrival from the request being replaced. Test the changed finish in the manager dialog and the box, which must refuse a different previous-evening time. The watcher cleared 69 added production lines and 152 added test lines.

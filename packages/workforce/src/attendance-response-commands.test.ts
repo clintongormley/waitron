@@ -1735,8 +1735,9 @@ it.each([
   ["2026-01-05T22:50:00.000Z", false, 190],
   ["2026-01-05T22:50:00.000Z", true, 190],
   ["2026-01-05T04:00:00.000Z", false, 1320],
+  ["2026-01-05T22:50:00.000Z", false, "change"],
 ] as const)(
-  "keeps the previous evening arrival %s on its own day (finish pending %s)",
+  "keeps the previous evening arrival %s on its own day (finish pending %s, result %s)",
   async (at, pending, minutes) => {
     const startsAt = "2026-01-05T23:30:00.000Z";
     const endsAt = "2026-01-06T02:00:00.000Z";
@@ -1771,6 +1772,26 @@ it.each([
     });
     const value = await request(at);
     await send(value);
+    if (minutes === "change") {
+      const propose = async (arrival: string) =>
+        send(
+          await dayEdit(
+            [
+              { target: { missingKind: "in" }, at: arrival, offsetMinutes: 60 },
+              { ...finish, at: "2026-01-06T02:30:00.000Z" },
+            ],
+            "Later finish",
+            { date: "2026-01-06", replaces: value.commandId },
+          ),
+          manager,
+        );
+      await expect(propose("2026-01-05T22:49:00.000Z")).rejects.toMatchObject({
+        code: "correction.invalid",
+        params: { reason: "target_scope" },
+      });
+      expect((await propose(at)).entryIds).toHaveLength(2);
+      return;
+    }
     const requests = await readRecordedEntries(suite.db, { personId });
     expect(requests).toHaveLength(2);
     await send(await command({ action: "approve", itemId: value.commandId }), manager);

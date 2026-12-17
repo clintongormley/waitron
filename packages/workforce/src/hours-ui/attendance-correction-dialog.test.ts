@@ -386,6 +386,30 @@ it("shows every time of a full day with its breaks and sends only the changed br
   ]);
 });
 
+it("lets Change keep the requested previous evening when editing the finish", async () => {
+  const view = dayWithShifts();
+  view.record.sessions = [];
+  view.record.entries = [];
+  const item = dayRequest({
+    changes: [
+      { target: { missingKind: "in" }, at: "2026-01-04T22:50:00.000Z", offsetMinutes: 60 },
+      { target: { missingKind: "out" }, at: "2026-01-05T02:00:00.000Z", offsetMinutes: 60 },
+    ],
+  });
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
+  const sent = watch(el);
+  await fill(el, "attendanceReason", "Later finish");
+  await fill(el, "attendanceTime1", "03:30");
+  expect(el.shadowRoot!.querySelector(".spoken-total")?.textContent).toBe(
+    "Worked would be 3 hours and 40 minutes.",
+  );
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.changes).toEqual([
+    item.changes[0],
+    { ...item.changes[1], at: "2026-01-05T02:30:00.000Z" },
+  ]);
+});
+
 it("keeps an unfinished clock-in alongside the worker's requested missing clock-out", async () => {
   const view = dayWithShifts();
   view.record.sessions = [];

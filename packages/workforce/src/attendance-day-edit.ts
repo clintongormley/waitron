@@ -5,6 +5,24 @@ import { nextDate } from "./record-dates.js";
 
 export { effectiveClockEntries, originalEntry, projectWorkSessions };
 
+export function keepsRequestedArrival(
+  change: AttendanceChange | undefined,
+  previous?: AttendanceChange[],
+): boolean {
+  return (
+    !!change &&
+    "missingKind" in change.target &&
+    change.target.missingKind === "in" &&
+    !!previous?.some(
+      ({ target, at, offsetMinutes }) =>
+        "missingKind" in target &&
+        target.missingKind === "in" &&
+        at === change.at &&
+        offsetMinutes === change.offsetMinutes,
+    )
+  );
+}
+
 export function attendanceEditDateInRange(
   editedDate: string,
   workDate: string | undefined,
@@ -75,7 +93,8 @@ export function previewDayMinutes(view: AttendanceDayView, changes: AttendanceCh
         : [];
     },
   );
-  return projectWorkSessions(candidate, view.paidBreakPolicy)
-    .filter((session) => session.workDate === view.date)
-    .reduce((total, session) => total + session.workedMinutes, 0);
+  return projectWorkSessions(candidate, view.paidBreakPolicy).reduce(
+    (total, session) => total + session.workedMinutes,
+    0,
+  );
 }
