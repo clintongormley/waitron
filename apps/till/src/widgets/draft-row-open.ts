@@ -22,7 +22,7 @@ import { dishFacts as savedFacts, dishSheetAction, dishSheetStyles } from "./sen
 import { draftRowSlotStyles } from "./row-selection.js";
 import { type DraftRowTap } from "./draft-row.js";
 import { formatMoney } from "@waitron/shared";
-import { dishSummaryLabel, dishUnitPrice } from "./dish-format.js";
+import { dishUnitPrice, draftDishText } from "./dish-format.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { revealOpenBox } from "./row-text.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -312,15 +312,7 @@ export class OpenDraftRow implements ReactiveController {
                 saved
                   ? savedFacts(saved, { subtitle, control: stepper })
                   : dishFacts(line.product, {
-                      name: stepped
-                        ? name
-                        : dishSummaryLabel(
-                            name,
-                            line.quantity,
-                            soldByTheUnit(line.product)
-                              ? undefined
-                              : { [currentLocale()]: unitName(line.product) },
-                          ),
+                      name: stepped ? name : draftDishText(name, line),
                       subtitle,
                       control: stepper,
                     })

@@ -12,13 +12,13 @@ import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitr
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import { trimQuantity } from "./dish-format.js";
+import { draftDishText, trimQuantity } from "./dish-format.js";
 import { typedAmountEntryStyles } from "./till-amount-entry.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import type { ProductAllergens } from "@waitron/shared";
 import { compareDecimal, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { lineGross, offeredListsOf, productAsVariant, quantityLabel } from "../state/order-line.js";
+import { lineGross, offeredListsOf, productAsVariant } from "../state/order-line.js";
 import { sameExtraSelections } from "../state/held-extras.js";
 import { allergensWithExtras } from "../state/party-allergy.js";
 import {
@@ -650,19 +650,21 @@ export class TillModifierPicker extends LitElement {
       ? (["action.add", "modifier.add_amount"] as const)
       : (["modifier.save", "modifier.save_amount"] as const);
     const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.#selectedProduct);
+    const name = adding ? productName(this.product) : lineProductName(this.#selectedProduct);
     return renderDishOptionsPanel({
       open: this.active,
       orderSheetInsets: this.orderSheetInsets,
-      heading: adding ? productName(this.product) : lineProductName(this.#selectedProduct),
+      heading:
+        soldByTheUnit(this.product) || this.setMenuDish || this.setMenuRowPrice !== undefined
+          ? name
+          : draftDishText(name, { product: this.#selectedProduct, quantity: this.quantity }),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
         : this.setMenuRowPrice !== undefined
           ? Number(this.setMenuRowPrice.amount) === 0
             ? ""
             : coursePriceText(this.setMenuRowPrice)
-          : soldByTheUnit(this.product)
-            ? price
-            : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${price}`,
+          : price,
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),

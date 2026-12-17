@@ -261,11 +261,11 @@ describe("the dish options panel while adding", () => {
   });
 
   it.each([
-    ["en-GB", "0.35 kg · €16.50/kg"],
-    ["es-ES", "0,35 kg · 16,50\u00a0€/kg"],
+    ["en-GB", "Hake\u00a00.35\u00a0kg", "€16.50/kg"],
+    ["es-ES", "Hake\u00a00,35\u00a0kg", "16,50\u00a0€/kg"],
   ])(
-    "subtitles a weighed dish in %s with its weight, then its price a kilo",
-    async (locale, shown) => {
+    "shows the weight beside the dish in %s and the price per kilo underneath",
+    async (locale, heading, price) => {
       setLocale(locale);
       const { el: picker } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product: {
@@ -278,7 +278,8 @@ describe("the dish options panel while adding", () => {
         quantity: "0.350",
       });
       await picker.updateComplete;
-      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(shown);
+      const bar = picker.shadowRoot!.querySelector("wt-top-bar")!;
+      expect([bar.heading, bar.subtitle]).toEqual([heading, price]);
     },
   );
 
