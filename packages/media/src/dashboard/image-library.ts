@@ -931,7 +931,7 @@ export class ImageLibrary extends LitElement {
             viewing.uses === null
               ? this.#usesFeedback(viewing.failure, () => this.#view(viewing.image))
               : viewing.uses.length === 0
-                ? emptyReadMessage(t("image.no_uses"))
+                ? html`<wt-card>${emptyReadMessage(t("image.no_uses"))}</wt-card>`
                 : html`<ul aria-labelledby="uses-heading">
                     ${viewing.uses.map((use) => html`<li>${this.#usage(use)}</li>`)}
                   </ul>`
@@ -1228,7 +1228,7 @@ export class ImageLibrary extends LitElement {
     const heading = uses.length === 0 ? t("image.show_unused") : this.#usageCount(uses.length);
     return html`<section aria-labelledby="edit-photo-uses">
       <h3 id="edit-photo-uses" class="photo-group">${heading}</h3>
-      ${uses.length ? this.#usageList(uses) : emptyReadMessage(t("image.nothing_uses"))}
+      ${uses.length ? this.#usageList(uses) : html`<wt-card>${emptyReadMessage(t("image.nothing_uses"))}</wt-card>`}
     </section>`;
   }
   #usageCount(count: number): string {

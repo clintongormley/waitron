@@ -177,7 +177,15 @@ export class PhotoFramingDialog extends LitElement {
         grid-row: span 2;
         margin: 0;
       }
-      figure media-photo-preview {
+      figure wt-placeholder {
+        inline-size: 100%;
+        aspect-ratio: 1;
+      }
+      figure:nth-child(2) wt-placeholder {
+        aspect-ratio: 4 / 3;
+      }
+      figure :is(media-photo-preview, wt-placeholder) {
+        grid-area: 1 / 1;
         align-self: end;
       }
       [data-test="reset"]:not([disabled]) {
@@ -382,6 +390,7 @@ export class PhotoFramingDialog extends LitElement {
           data-test="frame"
           role="group"
           tabindex="0"
+          ?hidden=${this.failed}
           aria-label=${t("image.photo_position")}
           aria-describedby="framing-instruction"
           ?data-dragging=${this.dragging}
@@ -421,13 +430,13 @@ export class PhotoFramingDialog extends LitElement {
               : nothing
           }
         </div>
+        ${
+          this.failed
+            ? imageReadFailure(undefined, t("image.photo_load_error"), () => this.#retryPhoto())
+            : nothing
+        }
         <div class="controls">
           <p class="instruction" id="framing-instruction">${t("image.framing_instruction")}</p>
-          ${
-            this.failed
-              ? imageReadFailure(undefined, t("image.photo_load_error"), () => this.#retryPhoto())
-              : nothing
-          }
           <wt-slider
             name="photo-zoom"
             label=${t("image.zoom")}
@@ -452,6 +461,7 @@ export class PhotoFramingDialog extends LitElement {
                   .framing=${this.draft}
                   .label=${t("image.menu_list")}
                 ></media-photo-preview>
+                ${this.failed || this.#photoRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
                 <figcaption>${t("image.menu_list")}</figcaption>
               </figure>
               <figure>
@@ -462,6 +472,7 @@ export class PhotoFramingDialog extends LitElement {
                   .ratio=${4 / 3}
                   .label=${t("image.dish_page")}
                 ></media-photo-preview>
+                ${this.failed || this.#photoRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
                 <figcaption>${t("image.dish_page")}</figcaption>
               </figure>
             </div>

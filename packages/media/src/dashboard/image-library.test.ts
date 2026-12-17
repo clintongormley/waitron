@@ -2009,7 +2009,7 @@ it("says plainly when the image is not used anywhere", async () => {
   thumbnail().click();
   const modal = await openedViewer();
   await vi.waitFor(() =>
-    expect(modal.querySelector(".uses .empty-read-message")?.textContent).toBe(
+    expect(modal.querySelector(".uses wt-card .empty-read-message")?.textContent).toBe(
       "Not used anywhere yet.",
     ),
   );
@@ -2024,7 +2024,7 @@ it("shows that the uses are being looked up until the answer arrives", async () 
   thumbnail().click();
   const modal = await openedViewer();
   await vi.waitFor(() => expect(modal.querySelector(".uses .read-list-shapes")).not.toBeNull());
-  expect(modal.querySelector(".uses .empty-read-message")).toBeNull();
+  expect(modal.querySelector(".uses wt-card .empty-read-message")).toBeNull();
   lookup.resolve({ image, uses: everyKindOfUse.slice(0, 1) });
   await vi.waitFor(() => expect(usesShown()).toEqual([["Toast", "/products/product/toast"]]));
   expect(modal.querySelector(".uses .read-list-shapes")).toBeNull();
@@ -2040,7 +2040,7 @@ it("reports a failed lookup in the preview and shows the uses after Try again", 
   const modal = await openedViewer();
   await vi.waitFor(() =>
     expect(modal.querySelector(".uses [role=alert]")?.textContent).toContain(
-      "Could not look up where this image is used.",
+      "The places that use this photo could not be loaded.",
     ),
   );
   expect(usesShown()).toEqual([]);
@@ -2187,7 +2187,9 @@ it("keeps the preview open on a click inside the dialog, its own edge included",
   await mountWithTokens();
   thumbnail().click();
   const modal = await openedViewer();
-  await vi.waitFor(() => expect(modal.querySelector(".uses .empty-read-message")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(modal.querySelector(".uses wt-card .empty-read-message")).not.toBeNull(),
+  );
   await userEvent.click(modal.querySelector("img")!);
   await userEvent.click(modal.querySelector("h3")!);
   const dialog = modal.shadowRoot!.querySelector("dialog")!;
@@ -2541,7 +2543,7 @@ it("retries only the editor's uses, keeping the draft and returning focus to the
   modal.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() =>
-    expect(modal.querySelector(".empty-read-message")?.textContent).toBe(
+    expect(modal.querySelector("wt-card .empty-read-message")?.textContent).toBe(
       "Nothing uses this photo yet.",
     ),
   );
@@ -2574,7 +2576,9 @@ it.each(["viewer", "editor"])(
     await vi.waitFor(() => expect(modal.querySelector("[data-first-read-retry]")).not.toBeNull());
     expect(retries()).toHaveLength(1);
     click("wt-modal [data-first-read-retry]");
-    await vi.waitFor(() => expect(modal.querySelector(".empty-read-message")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(modal.querySelector("wt-card .empty-read-message")).not.toBeNull(),
+    );
     expect(client.listImages).toHaveBeenCalledTimes(2);
     expect(client.getImage).toHaveBeenCalledTimes(2);
     expect(retries()).toHaveLength(0);

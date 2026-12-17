@@ -204,8 +204,8 @@ a tamaño completo.
 El editor muestra sus dimensiones originales y el nombre de archivo si está registrado.
 Fíjate en **Subida** para ver cuándo se añadió la foto.
 
-Antes de reemplazar una foto, comprueba dónde más la usas. Si no se carga la lista,
-elige **Reintentar** en el editor para revisarla antes de guardar.
+Antes de reemplazar una foto, consulta en el editor la lista de sitios que la usan.
+Sigue un enlace para ver dónde aparece la foto.
 
 ## Encuadra o reemplaza una foto {#framing}
 

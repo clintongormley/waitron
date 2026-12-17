@@ -193,8 +193,8 @@ by opening that version’s row. You can open **Edit** from the full-size photo 
 shows its original dimensions and file name if recorded. Check **Uploaded** to see how recently
 the photo was added.
 
-Before replacing a photo, check where else you use it. If the list fails to load, choose
-**Try again** in the editor so you can check the list before saving.
+Before replacing a photo, check the list of places that use it in the editor. Follow a link
+to see where the photo appears.
 
 ## Frame or replace a photo {#framing}
 

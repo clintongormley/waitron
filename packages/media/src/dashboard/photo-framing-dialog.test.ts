@@ -175,22 +175,23 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   el.source = "data:image/png;base64,invalid";
   await el.updateComplete;
   await vi.waitFor(() =>
-    expect(root.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull(),
+    expect(root.querySelector(".content > [data-first-read-failed] [role=alert]")).not.toBeNull(),
   );
   expect(root.querySelector<HTMLElementTagNameMap["wt-slider"]>("wt-slider")!.disabled).toBe(true);
+  expect(root.querySelector<HTMLElement>(".frame")!.hidden).toBe(true);
   const frame = root.querySelector("[data-test=frame-image]")!;
   const failedAgain = vi.fn();
   frame.addEventListener("photo-error", failedAgain, { once: true });
-  expect(root.querySelector("[data-first-read-failed] [role=alert]")?.textContent).toContain(
-    "The photo could not be loaded.",
-  );
+  expect(
+    root.querySelector(".content > [data-first-read-failed] [role=alert]")?.textContent,
+  ).toContain("The photo could not be loaded.");
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
 
   await vi.waitFor(() => expect(failedAgain).toHaveBeenCalledOnce());
   await el.updateComplete;
-  expect(root.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
+  expect(root.querySelector(".content > [data-first-read-failed] [role=alert]")).not.toBeNull();
   await vi.waitFor(() =>
     expect(root.activeElement).toBe(root.querySelector("[data-first-read-retry]")),
   );
@@ -202,7 +203,7 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   el.source = c.toDataURL();
   await el.updateComplete;
   await vi.waitFor(() =>
-    expect(root.querySelector("[data-first-read-failed] [role=alert]")).toBeNull(),
+    expect(root.querySelector(".content > [data-first-read-failed] [role=alert]")).toBeNull(),
   );
   await vi.waitFor(() =>
     expect(
@@ -436,6 +437,7 @@ it.each(["blob:missing", "/media/missing.png"])(
         source.startsWith("/media/"),
       );
       expect(root.querySelector(".frame wt-placeholder")).not.toBeNull();
+      expect(root.querySelectorAll(".previews wt-placeholder")).toHaveLength(2);
     } finally {
       vi.useRealTimers();
     }
