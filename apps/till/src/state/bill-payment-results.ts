@@ -14,7 +14,13 @@ import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
 import { unansweredBillPayment } from "./unanswered-bill-payment.js";
-import { confirmationOf, isLatestSend, paymentAsk, refusalOf, submissionFor } from "./bill-payment.js";
+import {
+  confirmationOf,
+  isLatestSend,
+  paymentAsk,
+  refusalOf,
+  submissionFor,
+} from "./bill-payment.js";
 import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.js";
 import type { PayNotice } from "../widgets/pay-equipment.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
