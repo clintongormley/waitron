@@ -272,7 +272,13 @@ export class TillTableReads {
         return;
       const read = ++this.groupsRead;
       const orders = await this.#readCurrentOrders();
-      if (orders && current() && read === this.groupsRead) this.#showOrders(read, orders);
+      if (
+        orders &&
+        current() &&
+        read === this.groupsRead &&
+        shown === this.nav.orderScreen()?.currentOrders
+      )
+        this.#showOrders(read, orders);
       return;
     }
     const read = ++this.groupsRead;

@@ -1104,6 +1104,18 @@ it.each(["en", "es"] as const)(
       `Drinks ·\u00a0${locale === "en" ? "Fired\u00a012\u00a0min\u00a0ago" : "Marchado\u00a0hace\u00a012\u00a0min"}`,
     );
     expect(words.split(" ")).toHaveLength(2);
+    data.courseLateness = [
+      {
+        workingOrderId: "b2",
+        groupId: "fired",
+        courseId: "drink",
+        band: "overdue",
+        waitingSince: at(48),
+      },
+    ];
+    el.snapshot = { ...el.snapshot!, current: { ...data } };
+    await el.updateComplete;
+    expect(find(el, "[data-section-title]").textContent!.trim()).toBe(words);
   },
 );
 

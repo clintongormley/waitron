@@ -1,3 +1,4 @@
+import { groups } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import { sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
@@ -596,6 +597,7 @@ it("refreshes waiting courses while connected without rereading drafts and stops
   stream.event("ready");
   await flush(el);
   expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("overdue");
+  api.listGroups!.mockResolvedValueOnce({ revision: 4, groups: [groups[0]!], printProblems: [] });
   const slow = deferred<CurrentOrders>();
   api.readCurrentOrders!.mockReturnValueOnce(slow.promise);
   stream.event("change", '[{"type":"working_order_lines"}]');
@@ -613,6 +615,7 @@ it("refreshes waiting courses while connected without rereading drafts and stops
   expect(api.listDrafts).toHaveBeenCalledTimes(drafts);
   slow.resolve(data);
   await flush(el);
+  expect(order.groups).toEqual([groups[0]]);
   expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("forgotten");
   api.readCurrentOrders!.mockResolvedValue(
     sentCurrent([{ ...dish, servedAt: dish.firedAt, servedQuantity: "1.000" }]),

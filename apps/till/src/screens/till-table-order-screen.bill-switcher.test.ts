@@ -890,7 +890,7 @@ it("opens the most urgent other bill, including a paid one, and marks each affec
   expect(switches).toEqual([{ workingOrderId: "wo-3", keepOrder: true }]);
 });
 
-it("falls back to the table wait only while the course read is unavailable", async () => {
+it("falls back to the table wait while orders or bills are unavailable", async () => {
   const el = await mountScreen(one, "wo-1");
   el.tables = [{ ...table4, party: switcherParty, timingBand: "forgotten" }];
   el.currentOrdersUnread = true;
@@ -901,7 +901,22 @@ it("falls back to the table wait only while the course read is unavailable", asy
     return band.shadowRoot!.textContent;
   };
   expect(await warnings()).toContain("Forgotten");
-  el.currentOrdersUnread = false;
   el.currentOrders = sentCurrent();
+  expect(await warnings()).toContain("Forgotten");
+  el.currentOrdersUnread = false;
   expect(await warnings()).not.toContain("Forgotten");
+  el.bills = [];
+  el.currentOrders = {
+    ...sentCurrent(),
+    courseLateness: [
+      {
+        workingOrderId: "wo-2",
+        groupId: null,
+        courseId: null,
+        band: "forgotten",
+        waitingSince: new Date().toISOString(),
+      },
+    ],
+  };
+  expect(await warnings()).toContain("Forgotten");
 });
