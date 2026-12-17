@@ -2,11 +2,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi } from "../api/client.js";
 import {
   DRIVE_BACKUP,
+  RESTORABLE_PREVIEW,
   cleanupWidgets,
   driveChoice,
   expectNoA11yViolations,
   mountWidget,
-  reviewRefusalOf,
 } from "../widgets/test-helpers.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
 import { setLocale } from "../i18n/t.js";
@@ -17,6 +17,7 @@ afterEach(() => {
 });
 const copy = {
   sourceId: "selected-copy",
+  fiscalSelection: RESTORABLE_PREVIEW.fiscalSelection,
   createdAt: "2026-10-01T08:00:00.000Z",
   environment: "preproduction",
   nodeId: "saved-node",
@@ -44,23 +45,24 @@ it.each(["light", "dark"] as const)(
     el.file = driveChoice(DRIVE_BACKUP);
     el.masterKey = "archive-key";
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    void el.review();
     await el.updateComplete;
     await expectNoA11yViolations(host);
     complete(new Response(JSON.stringify(copy)));
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Amber Hill"));
-    expect(
-      el.shadowRoot!.querySelector("[data-test=selected-copy] dl [data-test=mode]")!.textContent,
-    ).toContain("Preparation or demo");
+    const pageRoot = () => el.shadowRoot!.querySelector("setup-restore-check")?.shadowRoot;
+    await vi.waitFor(() => expect(pageRoot()?.textContent).toContain("Amber Hill"));
+    expect(pageRoot()!.querySelector("dl [data-test=mode]")!.textContent).toContain(
+      "Preparation or demo",
+    );
     await expectNoA11yViolations(host);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    void el.review();
     await el.updateComplete;
     complete(
       new Response(JSON.stringify({ error: { code: "restore.drive_file_unreadable" } }), {
         status: 409,
       }),
     );
-    await vi.waitFor(() => expect(reviewRefusalOf(el)).toBe("The backup file could not be read."));
+    await vi.waitFor(() => expect(el.reviewRefusal).toBe("The backup file could not be read."));
     await expectNoA11yViolations(host);
   },
 );

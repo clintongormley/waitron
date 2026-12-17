@@ -18,7 +18,7 @@ import {
 } from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { en, es, type StringKey } from "../i18n/strings.js";
-import { canRestore, createRecoveryEntry, recoveryBinding } from "./recovery-allocation.js";
+import { canRestore, createRecoveryEntry, recoveryBinding } from "./recovery-entry.js";
 import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
@@ -58,6 +58,7 @@ async function mount(props: Partial<SetupRestoreCheck> = {}) {
 const q = <T extends Element = HTMLElement>(el: SetupRestoreCheck, selector: string) =>
   el.shadowRoot!.querySelector<T>(selector);
 const text = (node: Node | null | undefined) => node?.textContent?.replace(/\s+/g, " ").trim();
+const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(9));
 const TICKS = ["newer", "off", "alone"] as const;
 const tick = (el: SetupRestoreCheck, id: (typeof TICKS)[number]) =>
   q<HTMLInputElement>(el, `#restore-before-${id}`)!;
@@ -264,6 +265,8 @@ it("shows the other master key the box asked for, its cursor there and Restore g
   expect(restoreDisabled(el)).toBe(true);
   await vi.waitFor(() => expect(cursorIn(el)).toBeInstanceOf(HTMLInputElement));
   expect(el.shadowRoot!.activeElement).toBe(field);
+  expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.keyName).toBe("2026-12-01 · QF7M");
+  expect((cursorIn(el) as HTMLInputElement).type).toBe("password");
   expect(TICKS.every((id) => errorUnder(tick(el, id)) === undefined)).toBe(true);
 
   await typeMasterKey(el, OTHER_KEY);
@@ -441,6 +444,29 @@ it("ticking marks the page unsaved, and discarding clears the ticks", async () =
   expect(closingAsks()).toBe(false);
 });
 
+it.each(["ABCD", OTHER_KEY])(
+  "tracks the first edit to the other key after reattachment and clears %s on Discard",
+  async (key) => {
+    const { el, unsaved, discard } = await mount({ otherKey: {}, kept: true });
+    const parent = el.parentNode!;
+    el.remove();
+    parent.appendChild(el);
+    await el.updateComplete;
+    expect(unsaved()).toBe(false);
+    await typeMasterKey(el, key);
+    await el.updateComplete;
+    const input = q<WtMasterKeyInput>(el, "wt-master-key-input")!
+      .shadowRoot!.querySelector('[name="master-key"]')!
+      .shadowRoot!.querySelector("input")!;
+    expect(input.value).toBe(key);
+    expect(unsaved()).toBe(true);
+    await discard();
+    await vi.waitFor(() => expect(input.value).toBe(""));
+    expect(unsaved()).toBe(false);
+    expect(restoreDisabled(el)).toBe(true);
+  },
+);
+
 it("a page that came back ticked has nothing unsaved until the person changes it", async () => {
   const { el, unsaved, discard } = await mount({ kept: true });
   expect(unsaved()).toBe(false);
@@ -469,7 +495,6 @@ it("reads this browser's invoices once per backup, not at every change", async (
   expect(read).toHaveBeenCalledTimes(2);
 });
 
-const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(9));
 type Prepare = ReturnType<
   typeof vi.fn<(request: ModuleRecoveryPreparationRequest) => Promise<unknown>>
 >;

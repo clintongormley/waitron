@@ -39,7 +39,7 @@ import {
   recoveryBinding,
   recoveryEvidence,
   type RestorablePreview,
-} from "./recovery-allocation.js";
+} from "./recovery-entry.js";
 import { redLine } from "./red-line.js";
 import { oldBoxLiveAnswer, restoreRefusalWords, type Message } from "../restore-refusal.js";
 import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.js";
