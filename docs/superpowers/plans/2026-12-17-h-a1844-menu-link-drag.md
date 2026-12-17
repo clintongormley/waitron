@@ -32,24 +32,24 @@ named link. Keep pinned space, focus, touch menus, sibling controls and routes u
 
 ## One pull request
 
-After Claude review and watcher clearance, run the three suites below with
-`pnpm --filter @waitron/dashboard exec vitest run src/<file>`. Watch each drag check fail first.
+Claude reviewed this plan. The watcher cleared it with these changes on 17 Dec at 18:17.
+Run each named file with `pnpm --filter @waitron/dashboard exec vitest run src/<file>`
+or the same command with `@waitron/ui` for the shared table.
 
-1. In `screens/menus-screen.test.ts:1480` and `screens/set-menus-screen.test.ts:257`, expect
-   Lunch and Daily’s main links to be draggable. Keep the exact addresses, labels, plain names,
-   click, Enter, single history entry and Back checks. In separate pointer cases for Lunch and Daily, reuse
-   `packages/venue-service/src/dashboard/departments-list.test.ts:786–806`’s real Chromium drag from (8,12) to (32,12).
-   Expect `dragstart`’s `text/uri-list` to equal the absolute Lunch or Daily address. Check zero opens
-   and an unchanged list address. Then move 2 px and check the same link opens exactly once.
-   Share the movement helper. Report both distances in the PR (watcher 17 Dec 16:48 on
-   Departments, where Chromium started a native drag at 3 px). Keep the Enter cases intact.
-2. In `widgets/set-menu-dishes.test.ts:20–60`, check each grouped dish link and Bravas’s
-   **Edit product** are draggable. Retain one named row link and both product destinations.
-3. Remove only the `rowLinkDraggable` overrides in `screens/menus-screen.ts:2092`,
-   `screens/set-menus-screen.ts:367` and `widgets/set-menu-dishes.ts:393`. At line 349 use
-   `itemEditLink` from `@waitron/ui` directly for Edit product. Keep `edit-product-${dish.menuItemId}`,
-   `productAddress(dish.productId)`, label, enabled state and guarded `#openProduct`.
-   Leave `widgets/menu-structure-edit-link.ts:24`’s drag restriction in Structure.
+1. In `packages/ui/src/components/wt-data-table.head-and-cells.test.ts` beside line 1397,
+   exercise the default drag setting once. Follow the Chromium case in
+   `packages/venue-service/src/dashboard/departments-list.test.ts:786–806`. A 24 px drag
+   carries the absolute address in `text/uri-list` and opens nothing. A 2 px move opens
+   the row once. Keep the existing flat and tree tests for rows with drag disabled.
+2. In `screens/menus-screen.test.ts:1480` and `screens/set-menus-screen.test.ts:257`,
+   change only the draggable expectation to true. In `widgets/set-menu-dishes.test.ts:20–60`,
+   check each grouped dish link and Bravas’s **Edit product** are draggable. Retain one named
+   row link and both product destinations. Watch the dashboard checks fail before editing.
+3. Remove the `rowLinkDraggable` overrides in `screens/menus-screen.ts:2092`,
+   `screens/set-menus-screen.ts:367` and `widgets/set-menu-dishes.ts:393`. Give
+   `structureProductEditLink` in `widgets/menu-structure-edit-link.ts:10` an optional
+   draggable setting that defaults to false. Pass true from Dishes only. Keep the existing
+   address, label, enabled state and guarded `#openProduct`.
 4. Rerun to green, plus `widgets/set-menu-dishes.unsaved.test.ts` (Keep/Discard surcharge),
    `screens/menus-screen.set-menu.test.ts` (Back restores the section) and
    `widgets/menu-structure-table.test.ts:805–854` (reordering enabled, move 8 px on Price,
@@ -63,6 +63,6 @@ After Claude review and watcher clearance, run the three suites below with
 Add Menus, Set menus and dish links to [A1844’s drag list](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link).
 Try drag to another tab, Ctrl/Cmd-click, middle-click, right-click Copy link and phone hold.
 Inspect at 390 and 1024 px, English and Spanish, light and dark. Show one representative
-source and destination pair in the PR. Keep pictures out of Git. Use the normal push hook and current-head CI.
+source and destination pair in the PR. The watcher waived lane P review for this unchanged look. Keep pictures out of Git. Use the normal push hook and current-head CI.
 
-**Estimate** · Product +4/−9 lines. Tests +35–45/−2 including shared test support lines.
+**Estimate** · Product +4/−9 lines. Tests about +25/−2 lines.
