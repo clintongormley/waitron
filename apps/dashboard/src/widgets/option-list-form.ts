@@ -127,14 +127,23 @@ export class OptionListForm extends LitElement {
         min-width: var(--wt-tap-min);
         min-height: var(--wt-tap-min);
       }
-      /* The preselect dot is drawn by the user agent, not by this form, so the brand colour reaches
-         it through accent-color — the declaration wt-data-table and the printers screen give their
-         own native controls. What the UNCHECKED fill looks like is a separate matter, settled by
-         color-scheme (packages/ui-core/src/tokens/colors.test.ts). */
       input[type="radio"] {
         accent-color: var(--wt-color-primary);
         /* The user agent's own margin is lopsided (none below), which sets the dot off-centre. */
         margin: 0;
+      }
+      /* Native disabled radios can hide the saved choice. Keep the system mark in forced colours. */
+      @media (forced-colors: none) {
+        input[type="radio"]:disabled:checked {
+          appearance: none;
+          box-sizing: border-box;
+          inline-size: var(--wt-space-4);
+          block-size: var(--wt-space-4);
+          border: var(--wt-field-line-width-active) solid var(--wt-color-text-muted);
+          border-radius: var(--wt-radius-full);
+          padding: var(--wt-field-line-width-active);
+          background: var(--wt-color-text-muted) content-box;
+        }
       }
       .option-label {
         padding: calc((var(--wt-tap-min) - 1lh) / 2) 0;

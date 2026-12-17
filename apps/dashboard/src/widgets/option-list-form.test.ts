@@ -1160,6 +1160,11 @@ it("shows an unavailable default checked and disabled", async () => {
 
   expect(radio(el, 1).checked).toBe(true);
   expect(radio(el, 1).disabled).toBe(true);
+  host.style.setProperty("--wt-color-text-muted", "rgb(60, 70, 80)");
+  const mark = getComputedStyle(radio(el, 1));
+  expect(mark.borderTopColor).toBe("rgb(60, 70, 80)");
+  expect(mark.backgroundColor).toBe("rgb(60, 70, 80)");
+  expect(mark.backgroundClip).toBe("content-box");
   expect(radio(el, 0).checked).toBe(false);
   expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')).toBeNull();
