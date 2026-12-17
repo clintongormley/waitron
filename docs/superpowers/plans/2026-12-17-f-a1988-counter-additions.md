@@ -31,6 +31,8 @@ On a Counter paid afterwards (`ticket_then_pay`), staff can leave additions on t
 2. In box bill-unsent keep the draft check in `assertBillHasNoUnsent`. Share its yes/no check with bill-payment-settlement and reopened-bill-settle where they read drafts, preserving money already moved. Include `sentUnpaidCounterOrder` with `unsentDishLines`. Keep the refusal in `assertBillHasNoUnsent`. Check before Pay for items opens the sent order (pay-for-items).
    Keep Close without paying and Move to table as they are. Check what happens to saved dishes in both.
 
+**Clock check (watcher, 17 Dec 15:41, for the owner to decide at landing).** While the box waits for its time to be confirmed, a Send that would complete an already-paid bill is refused, so those dishes wait until the time is confirmed. Other Sends still reach the kitchen. Removing the last unsent dish also waits if that removal would issue a receipt.
+
 ### 5b · Till · lane F lands after lane P reviews the pictures
 
 Extend api/orders-api with saveOnly. Include every remaining addition on Save and Send. Keep the shared unsent refusal for Pay later in the ⋮ work (§4.4).
