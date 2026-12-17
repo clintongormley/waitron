@@ -535,7 +535,7 @@ describe("A669 capture", () => {
       ask.groups[0]!.lines[0]!.extras = [];
       await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
       const original = copies(p.tabId)[0]!;
-      const originalBlock = {
+      const originalBlock: KitchenAllergyBlock = {
         ...extraBlock,
         ...(milk && { sentAnyway: true }),
         clashes: milk ? { milk: {} } : {},
