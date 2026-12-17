@@ -1482,7 +1482,9 @@ it("lets a held-order retrieve event reach the fixed Counter host", async () => 
     "retrieve-order",
     (event) => (captured = event as CustomEvent<{ id: string }>),
   );
-  await userEvent.click(heldList(el).shadowRoot!.querySelector("button.summary")!);
+  const tile = heldList(el).shadowRoot!.querySelector("wt-choice-tile")!;
+  await tile.updateComplete;
+  await userEvent.click(tile.shadowRoot!.querySelector("button")!);
   expect(captured?.composed).toBe(true);
   expect(captured?.bubbles).toBe(true);
   expect(captured?.detail).toEqual({ id: "wo-2" });

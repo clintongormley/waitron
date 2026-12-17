@@ -1688,7 +1688,9 @@ platos, consultar las acciones disponibles o cobrarlo antes de que esté listo.
 Una vez cobrado el pedido, aún puedes abrirlo y elegir **Nota de cocina** en **⋮**.
 Si el cliente quiere otro plato, toca **Nuevo pedido**. **Entregado** aparece cuando el pedido está listo.
 
-Toca un pedido en **Aparcados** para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
+Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
+El último pedido aparcado aparece primero. Comprueba quién lo aparcó y hace cuánto,
+y toca el pedido para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
 Toca la casa o pulsa **Atrás** para volver a la lista. Si la cesta tiene platos sin cobrar
 que aún no has enviado, Waitron aparca el pedido automáticamente. Lo encontrarás por su número
 en **Aparcados**. Si hace falta un nombre para la recogida, Waitron te lo pide al pulsar

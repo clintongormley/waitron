@@ -98,8 +98,11 @@ describe.each(["light", "dark"] as const)("Parked orders a11y (%s theme)", (them
       theme,
     );
     expect(
-      el.shadowRoot!.querySelector("till-held-orders")!.shadowRoot!.querySelector(".number .was"),
-    ).not.toBeNull();
+      el
+        .shadowRoot!.querySelector("till-held-orders")!
+        .shadowRoot!.querySelector("wt-choice-tile")!
+        .shadowRoot!.querySelector('[part="label"]')!.textContent,
+    ).toContain("(was 40)");
     await expectNoA11yViolations(host);
   });
 
@@ -194,7 +197,10 @@ describe.each(["light", "dark"] as const)("Parked orders a11y (%s theme)", (them
       theme,
     );
     const row = el.shadowRoot!.querySelector("till-held-orders")!;
-    expect(row.shadowRoot!.querySelector(".amount-due")?.textContent).toContain("1.00");
+    expect(
+      row.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector('[part="hint"]')!
+        .textContent,
+    ).toContain("1.00");
     await expectNoA11yViolations(host);
   });
 

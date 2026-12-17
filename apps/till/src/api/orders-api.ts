@@ -129,6 +129,9 @@ export interface HeldOrderSummary {
   billNumber: number | null;
   /** The name staff gave the bill at its table; null for a counter order or an unnamed bill. */
   billName: string | null;
+  parkedAt?: string;
+  parkedBy?: string;
+  unplaced?: true;
   openedAt: string;
   sentAt?: string | null;
   preparationTiming?: CounterPreparationTiming;

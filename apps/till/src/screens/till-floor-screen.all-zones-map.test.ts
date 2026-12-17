@@ -228,7 +228,13 @@ it("shows parked balances and disables retrieval below the offline retry", async
             outstanding: "-3.00",
             openedAt: "2026-11-27T08:59:00.000Z",
           },
-          { ...parkedOrder, formerNumbers: [41] },
+          {
+            ...parkedOrder,
+            formerNumbers: [41],
+            openedAt: "2026-11-27T08:00:00.000Z",
+            parkedBy: "Morgan",
+            parkedAt: "2026-11-28T11:57:00.000Z",
+          },
         ],
       },
     ],
@@ -242,6 +248,7 @@ it("shows parked balances and disables retrieval below the offline retry", async
     root(el).querySelector("[data-floor-overview-zone]")!.getBoundingClientRect().top,
   );
   const row = root(el).querySelector("[data-parked]")!;
+  expect(row.textContent).toContain("Morgan · 3 min");
   expect(row).toHaveProperty("disabled", true);
   expect(row).toHaveProperty("label", "No. 51 (was 41) · Terrace 4");
   expect(row).toHaveProperty("hint", "€2.00\n€1.00 to pay");

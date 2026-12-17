@@ -67,19 +67,60 @@ const movedReady: HeldOrderSummary = {
   hasPayments: true,
 };
 
+it("lists the most recently parked order first and shows who parked it", async () => {
+  const order = { ...movedReady, sentAt: null, readyAt: null };
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    parked: [
+      { ...order, id: "first", parkedAt: "2026-12-05T10:01:00.000Z" },
+      {
+        ...order,
+        id: "again",
+        orderNumber: 439,
+        parkedAt: "2026-12-05T10:03:00.000Z",
+        parkedBy: "Morgan",
+      },
+    ],
+  });
+  const groups = el.shadowRoot!.querySelector("till-counter-sections")!;
+  await groups.updateComplete;
+  const rows = [...groups.shadowRoot!.querySelectorAll("slot")].map(
+    (slot) => slot.assignedElements()[0]!,
+  );
+  expect(rows.map((row) => row.slot)).toEqual(["again", "first"]);
+  expect(rows[0]!.shadowRoot!.querySelector("[data-parked]")?.textContent).toContain("Morgan");
+});
+
 it("shows a part-paid parked bill and its balance without the collection name", async () => {
   setLocale("en-GB");
-  const parked = { ...movedReady, status: undefined, sentAt: null, readyAt: null, label: "Alex" };
+  await pageAt(360, 800);
+  const parked = {
+    ...movedReady,
+    status: undefined,
+    sentAt: null,
+    readyAt: null,
+    label: "Alex",
+    parkedAt: new Date(Date.now() - 360000).toISOString(),
+    parkedBy: "Morgan Catherine Williams",
+  };
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",
     parked: [parked],
   });
   const list = el.shadowRoot!.querySelector("till-held-orders")!;
   await list.updateComplete;
-  const row = list.shadowRoot!.querySelector("button.summary")!;
+  const row = list
+    .shadowRoot!.querySelector("wt-choice-tile")!
+    .shadowRoot!.querySelector("button")!;
   expect(row.textContent).toContain("438");
-  expect(list.shadowRoot!.querySelector(".amount-due")?.textContent).toContain("3.90");
+  expect(
+    list.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector('[part="hint"]')!
+      .textContent,
+  ).toContain("3.90");
   expect(row.textContent).not.toContain("Alex");
+  const detail = list.shadowRoot!.querySelector<HTMLElement>('[slot="detail"]')!;
+  expect(detail.textContent).toContain("6 min");
+  expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
 });
 
 it("labels the Counter handover action in Galician", async () => {

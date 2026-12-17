@@ -90,7 +90,11 @@ describe("till-held-orders", () => {
 
   describe("the numbers an order's dishes were sent to the kitchen under", () => {
     const number = (el: TillHeldOrders) =>
-      el.shadowRoot!.querySelector(".summary .number")!.textContent!.replace(/\s+/g, " ").trim();
+      el
+        .shadowRoot!.querySelector("wt-choice-tile")!
+        .shadowRoot!.querySelector('[part="label"]')!
+        .textContent!.replace(/\s+/g, " ")
+        .trim();
 
     const regionalNumber = catalanOrderEntry["find_page.order_number"].replace("{number}", "41");
     const regionalFormer = catalanOrderEntry["order.was_numbers"].replace("{numbers}", "40");
@@ -133,7 +137,7 @@ describe("till-held-orders", () => {
     for (const type of ["retrieve-order", "discard-order"])
       el.addEventListener(type, (event) => events.push([type, (event as CustomEvent).detail]));
 
-    el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!.focus();
+    el.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector("button")!.focus();
     await userEvent.keyboard("{Enter}{Tab}{Enter}{End}{Enter}");
 
     expect(events).toEqual([
@@ -213,18 +217,20 @@ describe("till-held-orders: moving a counter order to a table", () => {
     const partlyPaid = { ...labeledOrder, outstanding: "1.00", hasPayments: true };
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [partlyPaid] });
 
-    expect(el.shadowRoot!.querySelector(".order")!.textContent).toContain(
-      t("table.bill_to_pay").replace("{amount}", formatMoney("1.00", currentLocale())),
-    );
+    expect(
+      el.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector('[part="hint"]')!
+        .textContent,
+    ).toContain(t("table.bill_to_pay").replace("{amount}", formatMoney("1.00", currentLocale())));
   });
 
   it("shows how much was overpaid on a parked order", async () => {
     const overpaid = { ...labeledOrder, outstanding: "-5.00", hasPayments: true };
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [overpaid] });
 
-    expect(el.shadowRoot!.querySelector(".order")!.textContent).toContain(
-      `${t("bill_pay.overpaid")} ${formatMoney("5.00", currentLocale())}`,
-    );
+    expect(
+      el.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector('[part="hint"]')!
+        .textContent,
+    ).toContain(`${t("bill_pay.overpaid")} ${formatMoney("5.00", currentLocale())}`);
   });
 
   it("asks the app for the floor, and lists every table with its condition under the order it moves", async () => {
