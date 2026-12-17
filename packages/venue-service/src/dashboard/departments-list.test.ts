@@ -15,6 +15,7 @@ import "./departments-list.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
 type List = HTMLElement & {
+  onMoveFailure: HTMLElementTagNameMap["departments-list"]["onMoveFailure"];
   api: VenueServiceApi;
   model: VenueServiceView;
   updateComplete: Promise<unknown>;
@@ -181,14 +182,13 @@ describe("department list", () => {
   it("explains why a device profile prevents the move", async () => {
     const el = await setup();
     const request = vi.fn().mockRejectedValue({ code: "zone.profile_in_use" });
-    const refusal = vi.fn();
-    el.onMoveFailure = refusal;
+    el.onMoveFailure = vi.fn();
     el.api = new VenueServiceApi(request);
     find(el, "[data-test=zone-grip-z1]")!.focus();
     await userEvent.keyboard("{Enter}{ArrowDown}{ArrowDown}{Enter}");
 
     await expect
-      .poll(() => refusal.mock.lastCall?.[0])
+      .poll(() => vi.mocked(el.onMoveFailure).mock.lastCall?.[0])
       .toBe("A device profile would have no allowed zone left in its department.");
     expect(request).toHaveBeenCalledWith("/management-api/venue-service/zones/z1", "PUT", {
       departmentId: "d2",
