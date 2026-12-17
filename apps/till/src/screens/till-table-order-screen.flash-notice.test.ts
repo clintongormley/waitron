@@ -4,7 +4,7 @@ import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { seated } from "../../test/party-app-fixture.js";
-import { mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import { inWideShell, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { CLOSED_NOTICE_GUARD_MS } from "../widgets/table-status.js";
@@ -20,17 +20,22 @@ afterEach(async () => {
   await page.viewport(...before);
 });
 
-async function phoneWithReadyDish() {
+async function phoneWithReadyDish(held = false) {
   const ready = seated({ readyToServe: 1 });
-  const { el } = await mount({
-    currentOrders: current(),
+  const options = {
+    currentOrders: held
+      ? current({ reminder: null, groups: current().groups.slice(2), ungrouped: [] })
+      : current(),
     groups,
     now,
     tables: [ready],
     party: ready.party,
-  });
+  };
+  const { el } = held
+    ? await inWideShell(innerWidth, innerHeight, { ...options, handheld: innerWidth < 600 })
+    : await mount(options);
   await resized(el);
-  await showView(el, "order", { scripted: true });
+  await showView(el, "order", { scripted: true, ifShown: true });
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
   const notice = el
@@ -55,14 +60,57 @@ function middle(element: Element) {
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }
 
+it.each([
+  [390, 844],
+  [1180, 820],
+  [844, 390],
+])(
+  "at %i × %i Ready sits between Fire and the buttons without moving Fire",
+  async (width, height) => {
+    await page.viewport(width, height);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { el, notice, panel, close } = await phoneWithReadyDish(true);
+    await document.fonts.ready;
+    const fire = panel.shadowRoot!.querySelector<HTMLElement>("[data-group-fire]")!;
+    const foot = el.shadowRoot!.querySelector("[data-order-foot-bar]")!;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const box = notice.getBoundingClientRect();
+    const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+    const padding = getComputedStyle(pane).paddingBottom;
+    const top = fire.getBoundingClientRect().top;
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThanOrEqual(fire.getBoundingClientRect().bottom);
+    expect(box.bottom).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+    expect(box.bottom).toBeLessThanOrEqual(innerHeight);
+    const spot = middle(close);
+    vi.advanceTimersByTime(300);
+    expect(fire.getBoundingClientRect().top).toBeCloseTo(top, 0);
+    vi.advanceTimersByTime(3700);
+    await notice.updateComplete;
+    await tapAt(el, spot.x, spot.y);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-fire-dialog]")!.hasAttribute("open")).toBe(false);
+    expect(fire.getBoundingClientRect().top).toBeCloseTo(top, 0);
+    vi.advanceTimersByTime(CLOSED_NOTICE_GUARD_MS);
+    await notice.updateComplete;
+    expect(notice.open).toBe(false);
+    expect(fire.getBoundingClientRect().top).toBeCloseTo(top, 0);
+    pane.scrollTop = 0;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(getComputedStyle(pane).paddingBottom).toBe(padding);
+    await userEvent.click(fire);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-fire-dialog]")!.hasAttribute("open")).toBe(true);
+  },
+);
+
 it("on a phone, a tap at the ready-dish notice's close just after it closes itself serves nothing", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { el, notice, close, panel, serves } = await phoneWithReadyDish();
   const spot = middle(close);
-  const serveAll = panel.shadowRoot!.querySelector("[data-serve-all]")!.getBoundingClientRect();
-  expect(spot.y, "the notice's close sits over Serve all").toBeGreaterThan(serveAll.top);
-  expect(spot.y).toBeLessThan(serveAll.bottom);
-
+  expect(spot.y).toBeGreaterThan(
+    panel.shadowRoot!.querySelector("[data-serve-all]")!.getBoundingClientRect().bottom,
+  );
   vi.advanceTimersByTime(4000);
   await notice.updateComplete;
   expect(notice.open).toBe(false);
@@ -71,9 +119,9 @@ it("on a phone, a tap at the ready-dish notice's close just after it closes itse
   expect(serves).toEqual([]);
 
   vi.advanceTimersByTime(CLOSED_NOTICE_GUARD_MS);
-  await tapAt(el, spot.x, spot.y);
+  await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>("[data-serve-all]")!);
   await el.updateComplete;
-  expect(serves, "the spot is Serve all's again once the guard ends").toHaveLength(1);
+  expect(serves).toHaveLength(1);
 });
 
 it("on a phone, a tap at the notice's close just after a new reading of the tables clears it serves nothing", async () => {

@@ -98,7 +98,7 @@ export const tableOrderScreenStyles = css`
   .screen
     .screen-head:not(
       :has(
-        > :not(.allergy-line, .head-actions, till-table-warning-band),
+        > :not(.allergy-line, till-table-warning-band),
         > .allergy-line > *,
         > till-table-warning-band[data-warning-visible]
       )
@@ -134,12 +134,6 @@ export const tableOrderScreenStyles = css`
     ${visuallyHiddenStyles}
   }
 
-  .head-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
   .bill-gone {
     margin: 0;
     padding: var(--wt-space-2) var(--wt-space-3);

@@ -1,4 +1,5 @@
 import { TillNavigation } from "./till-navigation.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openDialogs, pageEntry, pressBack, pressForward, settledAt } from "../test/window-back.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
@@ -76,6 +77,7 @@ const product = {
   allergens: null,
 };
 
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   resetBillPayDrafts();
@@ -732,6 +734,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   expect(location.pathname).toBe(collectPath);
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
+  pastEarlyPress();
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await flush(el);
@@ -1001,6 +1004,7 @@ it.each([
     const pay = async () => {
       const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
       await tender.updateComplete;
+      pastEarlyPress();
       tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
       await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
       await flush(el);
@@ -1273,6 +1277,7 @@ it("a Counter order sent after another order was parked lists its own dishes in 
   expect(counter.store.id).toBe(id);
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
+  pastEarlyPress();
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await flush(el);
@@ -2498,11 +2503,13 @@ it.each(counterItemsPaidScenarios)(
       if (phone) {
         await userEvent.click(paidScreen()!.shadowRoot!.querySelector("[data-pay-close]")!);
         await expect.poll(() => foot("menu")).toBeTruthy();
+        pastEarlyPress();
         await userEvent.click(foot("menu")!);
       }
       const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
       await expect.poll(() => browser.locked).toBe(false);
       await userEvent.click(browser.shadowRoot!.querySelector('[data-kind="product"]')!);
+      pastEarlyPress();
       if (phone) await userEvent.click(screen.shadowRoot!.querySelector("[data-menu-foot]")!);
       await expect.poll(paidScreen).toBeUndefined();
       expect(screen.store.id).toBe(left.workingOrderId);
@@ -2552,6 +2559,7 @@ it.each(counterItemsPaidScenarios)(
         screen.refreshFloorOrders?.();
         await expect.poll(() => foot("pay")).toBeTruthy();
       }
+      pastEarlyPress();
       await userEvent.click(foot("pay")!);
       await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
       expect(dialog(el)).toBeNull();
@@ -2589,6 +2597,7 @@ it.each(counterItemsPaidScenarios)(
           lockedDuringSend = screen.store.editsLocked;
           throw new TypeError("Network request failed");
         });
+        pastEarlyPress();
         await userEvent.click(foot("send")!);
         const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
         const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
@@ -2646,6 +2655,7 @@ it.each(counterItemsPaidScenarios)(
           .mockRejectedValueOnce({ code: "working_order.out_of_date" });
         roundRevision += 1;
         await expect.poll(() => text(foot("send"))).toBe("Send 2");
+        pastEarlyPress();
         await userEvent.click(foot("send")!);
         const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
         await expect.poll(() => sheet()?.querySelector("[data-allergy-add]")).toBeTruthy();
@@ -2684,11 +2694,13 @@ it.each(counterItemsPaidScenarios)(
           new TypeError("Network request failed"),
         );
       }
+      pastEarlyPress();
       await userEvent.click(foot("send")!);
       if (phone) {
         const message = "The round was sent, but the order could not be read again.";
         await expect.poll(() => appText(el)).toContain(message);
         expect(basket.shadowRoot!.textContent).not.toContain(t("table.draft_not_sent"));
+        pastEarlyPress();
         await userEvent.click(foot("pay")!);
         expect(appText(el)).toContain(message);
         expect(screen.store.dirty).toBe(false);
@@ -4089,6 +4101,7 @@ it.each([
     expect(counter.store.lines.map(quantityLabel)).toEqual(["1 ea"]);
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
+    pastEarlyPress();
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await flush(el);
@@ -4179,6 +4192,7 @@ it("Items is available as soon as Place succeeds, while Waiting is still being r
   await tender.updateComplete;
   const pay = tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]");
   expect(pay).not.toBeNull();
+  pastEarlyPress();
   pay!.click();
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await flush(el);
@@ -4400,6 +4414,7 @@ it.each(["prepay", "ticket_then_pay"] as const)(
     counter.ordersUnreachable = false;
     await counter.updateComplete;
     vi.mocked(api.listCounterWaiting).mockResolvedValue([]);
+    pastEarlyPress();
     await userEvent.click(root.querySelector("[data-waiting-hand-over]")!);
     await expect.poll(() => root.querySelector("till-counter-floor")).not.toBeNull();
     expect(api.markCollected).toHaveBeenCalledWith(id, expect.any(String), expect.anything());

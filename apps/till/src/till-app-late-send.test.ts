@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
@@ -393,6 +394,7 @@ async function lateTable(
 }
 
 async function act(el: TillApp, kind: "send-all" | "fire-selected"): Promise<void> {
+  pastEarlyPress();
   screen(el).querySelector<HTMLElement>(`[data-draft-action="${kind}"]`)!.click();
   await flush(el, 6);
 }
@@ -420,6 +422,7 @@ async function choose(
   await flush(el, 6);
 }
 
+usePressClock();
 beforeEach(() => {
   for (const key of Object.keys(localStorage))
     if (key.startsWith("waitron.zoneMenu.")) localStorage.removeItem(key);
@@ -970,6 +973,7 @@ describe("an allergy party's send refused for an ended period", () => {
     });
     await openAllergyTable(el);
     await addSteak(el);
+    pastEarlyPress();
     await userEvent.click(
       allergyOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
     );
@@ -1028,6 +1032,7 @@ describe("an allergy party's rerun reads the party again", () => {
     const { el } = await mountAllergyApp({ submitDraft, previewPartyAllergy });
     await openAllergyTable(el);
     await addSteak(el);
+    pastEarlyPress();
     await userEvent.click(
       allergyOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
     );
@@ -1044,6 +1049,7 @@ describe("an allergy party's rerun reads the party again", () => {
 
 /** Sends, and answers the allergy question with one guest, `who`, allergic to milk. */
 async function sendWithAllergy(el: TillApp, who: string): Promise<void> {
+  pastEarlyPress();
   await userEvent.click(
     allergyOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
   );
@@ -1511,6 +1517,7 @@ describe("an allergy party's send the till marked, that needs a manager's PIN", 
     await openAllergyTable(el);
     await addSteak(el);
     allergyDraft(el).setEndedPeriods([{ menuId: "lunch", periodName: "Lunch" }], false);
+    pastEarlyPress();
     await userEvent.click(
       allergyOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
     );
@@ -1556,6 +1563,7 @@ describe("an allergy party's send the till marked, refused for a menu version ch
     await openAllergyTable(el);
     await addSteak(el);
     allergyDraft(el).setEndedPeriods([{ menuId: "lunch", periodName: "Lunch" }], false);
+    pastEarlyPress();
     await userEvent.click(
       allergyOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
     );

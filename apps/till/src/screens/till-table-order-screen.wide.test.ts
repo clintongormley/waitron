@@ -172,14 +172,17 @@ async function expectDishSheetInOrder(el: TillTableOrderScreen, row: Element): P
   expect(box.bottom).toBeCloseTo(dock(el).getBoundingClientRect().bottom, 0);
 }
 
-async function expectReadyNoticeAboveDock(el: TillTableOrderScreen): Promise<void> {
+async function expectReadyNoticeInDock(el: TillTableOrderScreen): Promise<void> {
   const status = root(el).querySelector("till-table-status")!;
   const notice = status.shadowRoot!.querySelector("wt-toast")!;
   await notice.updateComplete;
   expect(notice.open).toBe(true);
   const box = notice.getBoundingClientRect();
   const dockBox = dock(el).getBoundingClientRect();
-  expect(Math.abs(dockBox.top - box.bottom - token(el, "--wt-space-2"))).toBeLessThan(1.01);
+  expect(box.top).toBeCloseTo(dockBox.top, 0);
+  expect(box.bottom).toBeLessThan(
+    root(el).querySelector("[data-order-foot-bar]")!.getBoundingClientRect().top,
+  );
   expect(box.left).toBeGreaterThanOrEqual(dockBox.left);
   expect(dockBox.right - box.right).toBeCloseTo(token(el, "--wt-space-3"), 0);
 }
@@ -345,7 +348,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     expect(band.shadowRoot!.querySelector("[data-table-warning-band]")?.checkVisibility()).toBe(
       true,
     );
-    await expectReadyNoticeAboveDock(el);
+    await expectReadyNoticeInDock(el);
   });
 
   it.each([
@@ -554,7 +557,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     await drawn(el);
     expect(el.wide).toBe(true);
     expect(root(el).querySelector("[data-allergy-heading]")).not.toBeNull();
-    await expectReadyNoticeAboveDock(el);
+    await expectReadyNoticeInDock(el);
     for (const which of ["pay", "send"] as const) {
       expect(foot(el, which).getBoundingClientRect().bottom, which).toBeLessThanOrEqual(
         window.innerHeight + 0.5,
@@ -1119,7 +1122,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
       products: long,
       menus: menuOf(long),
       party,
-      tables: [seated],
+      tables: [{ ...quiet, signals: [noOrderWarning()] }],
       bills: [footerBill],
       lines: sentDishes(sent),
       draftStore: draftOf(long),
@@ -1942,6 +1945,19 @@ describe.each(kinds)("the table order side by side with the keyboard up on %s", 
     return { el, field, device };
   }
 
+  it("hides Ready while the keyboard is up and shows it again before expiry", async () => {
+    const { el, device } = await orderWithKeyboard(220);
+    const notice = root(el)
+      .querySelector("till-table-status")!
+      .shadowRoot!.querySelector("wt-toast")!;
+    expect(notice.open).toBe(true);
+    expect(notice.checkVisibility()).toBe(false);
+    await device.shows(640);
+    await resized(el);
+    expect(notice.open).toBe(true);
+    expect(notice.checkVisibility()).toBe(true);
+  });
+
   it("at 1280 × 640 with 256 px showing shows the dish added last whole a small space above the dock, before typing and after each dish added from the results", async () => {
     const { el, field } = await orderWithKeyboard();
     await expectWholeAboveDock(el, "Dish 3");
@@ -2185,7 +2201,7 @@ describe.each(kinds)("the table order side by side with the keyboard up on %s", 
       products: fresh,
       menus: menuOf(fresh),
       party,
-      tables: [seated],
+      tables: [{ ...quiet, signals: [noOrderWarning()] }],
       bills: [footerBill],
       lines: sentDishes(1),
       draftStore: draft,

@@ -289,20 +289,10 @@ export class TillTableStatus extends LitElement {
     baseStyles,
     css`
       :host {
-        display: contents;
+        display: block;
       }
 
-      .flash-notice {
-        position: absolute;
-        inset-inline: auto var(--order-status-notice-side, 0px);
-        inline-size: var(--order-status-notice-width, 100%);
-        max-inline-size: var(--order-status-notice-max, 100%);
-        inset-block-start: var(--order-status-notice-start, calc(100% + var(--wt-space-2)));
-        inset-block-end: var(--order-status-notice-end, auto);
-        z-index: 1;
-      }
-
-      .flash-notice[data-guard-fixed]:not([open]) {
+      .flash-notice[data-guard-fixed] {
         position: fixed;
         inset: var(--guard-top) auto auto var(--guard-left);
         inline-size: 0;
@@ -347,13 +337,26 @@ export class TillTableStatus extends LitElement {
   /** Called before the toast redraws closed, so it still measures the open notice. */
   #keepSpot(notice: WtToast, beforeRead?: DOMRect): void {
     this.#releaseSpot();
-    const { width, height } = beforeRead ?? notice.getBoundingClientRect();
-    notice.style.minInlineSize = `${width}px`;
-    notice.style.minBlockSize = `${height}px`;
-    if (beforeRead) {
-      notice.style.setProperty("--guard-top", `${beforeRead.top}px`);
-      notice.style.setProperty("--guard-left", `${beforeRead.left}px`);
-      notice.setAttribute("data-guard-fixed", "");
+    const box = beforeRead ?? notice.getBoundingClientRect();
+    const pane = this.closest(".columns")?.querySelector<HTMLElement>("[data-draft-pane]");
+    const top = pane?.scrollTop ?? 0;
+    notice.style.minInlineSize = `${box.width}px`;
+    notice.style.minBlockSize = `${box.height}px`;
+    notice.style.setProperty("--guard-top", `${box.top}px`);
+    notice.style.setProperty("--guard-left", `${box.left}px`);
+    notice.setAttribute("data-guard-fixed", "");
+    this.removeAttribute("open");
+    // A taller pane can clamp its scroll position and move Fire under a finger.
+    if (pane && pane.scrollTop < top) {
+      const end = pane.scrollTop;
+      pane.style.setProperty("--order-scroll-room", `${top - end}px`);
+      pane.scrollTop = top;
+      const release = () => {
+        if (pane.scrollTop > end) return;
+        pane.style.removeProperty("--order-scroll-room");
+        pane.removeEventListener("scroll", release);
+      };
+      pane.addEventListener("scroll", release);
     }
     this.#kept = notice;
     this.#guard = setTimeout(() => this.#releaseSpot(), CLOSED_NOTICE_GUARD_MS);
@@ -389,7 +392,10 @@ export class TillTableStatus extends LitElement {
     const partyId = this.party!.id;
     if (partyId === this.#judgedPartyId) return;
     this.#judgedPartyId = partyId;
-    if (this.#message !== "") notice.show();
+    if (this.#message !== "") {
+      this.setAttribute("open", "");
+      notice.show();
+    }
   }
 
   override render() {

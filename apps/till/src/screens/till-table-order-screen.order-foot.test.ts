@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { modalOpen } from "@waitron/ui/src/modal-layer.js";
 import { userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -49,6 +50,7 @@ import {
 import { besideRefusals, payUnsent } from "../widgets/refusal-box.test-helpers.js";
 import { pressOrder } from "../../test/order-refusal.js";
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
@@ -91,6 +93,7 @@ async function inWindow(
   await resized(el);
   await showView(el, "order", { ifShown: true });
   await drawn(el);
+  pastEarlyPress();
   return { el, host };
 }
 
@@ -241,6 +244,7 @@ describe("the order foot's Send", () => {
     expect.soft(root.querySelector("[data-selection-foot]")).toBeNull();
     await pressTick(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
     expect.soft(words(root.querySelector("[data-draft-move]")!)).toBe("Move");
+    pastEarlyPress();
     await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
     expect(el.draftStore!.lines.map(({ product }) => product.id)).toEqual([flan.id]);
     expect(root.querySelector("[data-selection-foot]")).toBeNull();
@@ -285,6 +289,7 @@ describe("the order foot's Send", () => {
     expect.soft(foot(el, "pay")).toBeNull();
     await userEvent.click(check);
     expect(words(foot(el, "pay")!)).toContain("Pay and send");
+    pastEarlyPress();
     const round = (await submitted(el, foot(el, "pay")!))!;
     expect(round.detail).toMatchObject({
       intent: "pay-and-send",
@@ -396,6 +401,35 @@ describe("the order foot's Pay", () => {
     el.addEventListener(name, (event) => seen.push((event as CustomEvent).detail));
     return seen;
   };
+
+  it("holds a second tap on Pay when Order uncovers it, without restarting for a new amount", async () => {
+    await resizeTestWindow(390, 844);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    try {
+      const { el } = await mountFooter();
+      await resized(el);
+      await showView(el, "menu");
+      clock.mockReturnValue(1500);
+      const asked = capture(el, "bill-pay");
+      const button = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!;
+      const pay = foot(el, "pay")!;
+      await userEvent.click(button);
+      await el.updateComplete;
+      clock.mockReturnValue(1800);
+      await userEvent.click(pay);
+      expect(asked).toEqual([]);
+      el.lines = el.lines!.map((line) =>
+        line.id === "stored-dish" ? { ...line, unitPriceGross: "4.25" } : line,
+      );
+      await el.updateComplete;
+      expect(amount(el)).toBe(shown("12.00"));
+      clock.mockReturnValue(1901);
+      await userEvent.click(foot(el, "pay")!);
+      expect(asked).toHaveLength(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 
   it("draws Pay primary on a table with nothing unsent, and greyed out with something unsent", async () => {
     const { el } = await mountFooter();

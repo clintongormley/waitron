@@ -191,8 +191,10 @@ export const menuTileStyles: CSSResult = css`
     color: var(--tile-ink);
   }
 
-  .tile[data-painted]:not([data-sold-out])::part(button):hover:not(:disabled) {
-    border-color: var(--tile-ink);
+  @media (hover: hover) {
+    .tile[data-painted]:not([data-sold-out])::part(button):hover:not(:disabled) {
+      border-color: var(--tile-ink);
+    }
   }
 
   /* wt-icon sets its own text colour on its host, so it is named here as the labels are. */
