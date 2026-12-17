@@ -266,7 +266,7 @@ export class AccessRolesScreen extends LitElement {
       if (this.editing !== role || this.loadError) return;
       const current = this.roles.find((item) => item.id === role.id);
       if (current) this.#open(current);
-      else if (this.address.role === role.id) this.#unavailable(role.id);
+      else if (this.address.id === role.id) this.#unavailable(role.id);
     } finally {
       this.busy = false;
     }
@@ -277,7 +277,7 @@ export class AccessRolesScreen extends LitElement {
       if (this.editing === null) this.#addressId = null;
       return;
     }
-    const id = this.address.role;
+    const id = this.address.id;
     if (id !== this.#addressId) {
       const previous = this.#addressId;
       this.#addressId = id;
@@ -299,8 +299,7 @@ export class AccessRolesScreen extends LitElement {
     }
     this.#open(role);
     void this.updateComplete.then(() => {
-      if (this.address.role === id && this.isConnected)
-        this.shadowRoot!.querySelector("h1")?.focus();
+      if (this.address.id === id && this.isConnected) this.shadowRoot!.querySelector("h1")?.focus();
     });
   }
 

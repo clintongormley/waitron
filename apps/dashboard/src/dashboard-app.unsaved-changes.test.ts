@@ -1393,21 +1393,7 @@ describe("a product swatch link under the app's link router", () => {
 });
 
 it("keeps a changed menu when asked and returns to the list on Discard from its parent link", async () => {
-  const m = await mount({
-    ...menuProductApi(),
-    getMe: async () => ({
-      personId: "p1",
-      displayName: "Ada",
-      email: "ada@example.com",
-      roleIds: ["manager"],
-      locale: "en-GB",
-      venueLocale: "en-GB",
-      sessionDefault: "en-GB",
-      venueName: "Venue",
-      permissions: ["menu.manage", "venue.view"],
-      modules: [],
-    }),
-  });
+  const m = await mountMenuList();
   const address = "/menus/menu/menu-one/view/structure";
   await navigationGuardFor(window)!.write(address);
   await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
@@ -2347,4 +2333,49 @@ describe("allergen warning product links with a dirty schedule", () => {
     expect(schedule).not.toHaveBeenCalled();
     expect(unload()).toBe(false);
   });
+});
+
+async function mountMenuList() {
+  return mount({
+    ...menuProductApi(),
+    getMe: async () => ({
+      personId: "p1",
+      displayName: "Ada",
+      email: "ada@example.com",
+      roleIds: ["manager"],
+      locale: "en-GB",
+      venueLocale: "en-GB",
+      sessionDefault: "en-GB",
+      venueName: "Venue",
+      permissions: ["menu.manage", "venue.view"],
+      modules: [],
+    }),
+  });
+}
+
+it("keeps a Rename draft on Back, discards it and reopens saved details on Forward", async () => {
+  const m = await mountMenuList();
+  const address = "/menus/rename/menu-one";
+  await navigationGuardFor(window)!.write("/menus");
+  await navigationGuardFor(window)!.write(address);
+  const field = () =>
+    m.app
+      .shadowRoot!.querySelector("dashboard-menus-screen")
+      ?.shadowRoot?.querySelector('[data-test="menu-form"]')
+      ?.shadowRoot?.querySelector('[name="internalName"]')
+      ?.shadowRoot?.querySelector("input");
+  await expect.poll(() => field()?.value).toBe("Lunch");
+  await userEvent.fill(field()!, "New lunch");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(location.pathname).toBe(address);
+  expect(field()?.value).toBe("New lunch");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect.poll(() => location.pathname).toBe("/menus");
+  history.forward();
+  await expect.poll(() => location.pathname).toBe(address);
+  await expect.poll(() => field()?.value).toBe("Lunch");
 });

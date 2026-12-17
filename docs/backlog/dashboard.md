@@ -21,6 +21,7 @@ that item's window open. Each table row becomes one link; item windows without a
 one, and Back closes them. In Modules, card provider rows and Configure open from a link.
 In Translations, the language row links to All names and its missing count links to Missing names.
 In Appearance, saved themes open in the Look card from their row or Edit link.
+In Menus, Rename links to the saved menu’s details over the list.
 Saved shifts in draft Rota weeks have links in both Everyone and area views.
 Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
 Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu

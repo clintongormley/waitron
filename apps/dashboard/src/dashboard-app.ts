@@ -2608,6 +2608,7 @@ export class DashboardApp extends LitElement {
             {
               dashboard: destination,
               menu: null,
+              rename: null,
               view: null,
               section: null,
               "price-filter": null,
@@ -2742,6 +2743,7 @@ export class DashboardApp extends LitElement {
 
   #screenWrite() {
     return (
+      this.renderRoot.querySelector("dashboard-menus-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-access-roles-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-printers-screen")?.blocksNavigation() ??

@@ -1,3 +1,4 @@
+import { ItemAddress } from "./item-address.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -47,6 +48,7 @@ import {
   setContentLanguages,
   currentContentLanguages,
   UrlStateController,
+  encodePathSegment,
   itemEditLink,
   rowActionTail,
   type DataTableColumn,
@@ -411,7 +413,7 @@ export class MenusScreen extends LitElement {
   @state() private loading = true;
   @state() private loadError: { error: unknown } | null = null;
   @state() private retryingConnection = false;
-  @state() private unavailableMenu: "menus.unavailable" | "menus.link_unavailable" | null = null;
+  @state() private unavailableMenu: string | null = null;
   readonly #menuLinkRefusals = new ListRefusalActions(this, '[data-test="menus"]', () => {
     this.unavailableMenu = null;
   });
@@ -1135,7 +1137,15 @@ export class MenusScreen extends LitElement {
     await this.#menuReads.refresh(afterWrite);
   }
 
+  readonly #rename = new ItemAddress(this.#url, "menus", "rename");
+  #renameTarget: string | null = null;
+
   #restore(): void {
+    if (this.#renameTarget !== null && this.#renameTarget !== this.#rename.id) {
+      this.#menuFormGeneration++;
+      this.#renameTarget = null;
+      this.menuForm = null;
+    }
     if (this.#url.read("dashboard") !== "menus") {
       this.#menuFormGeneration++;
       this.menuForm = null;
@@ -1238,6 +1248,22 @@ export class MenusScreen extends LitElement {
   /** Replaces an address naming a menu that does not exist, or a tab the editor does not have. */
   #checkAddress(): void {
     if (this.#url.read("dashboard") !== "menus") return;
+    const rename = this.#rename.id;
+    if (rename !== null) {
+      if (this.menuId !== null) void this.#rename.clear(rename);
+      else if (
+        !this.loading &&
+        !this.loadError &&
+        this.contentLanguages &&
+        this.#renameTarget !== rename
+      ) {
+        const menu = this.menus.find(({ id }) => id === rename);
+        if (!menu?.active || menu.kind === "set_menu") {
+          this.unavailableMenu = t(menu?.active ? "menus.unavailable" : "menus.link_unavailable");
+          void this.#rename.clear(rename);
+        } else void this.#openMenuForm(menu, true);
+      }
+    }
     const addressView = this.#url.read("view");
     const priceFilter = this.#url.read("price-filter");
     const section = this.#url.read("section");
@@ -1254,8 +1280,8 @@ export class MenusScreen extends LitElement {
     const menu = this.#selectedMenu();
     if (!menu && !this.loading && !this.loadError) {
       this.unavailableMenu = this.menus.some(({ id, active }) => id === this.menuId && active)
-        ? "menus.unavailable"
-        : "menus.link_unavailable";
+        ? t("menus.unavailable")
+        : t("menus.link_unavailable");
       this.#select(null);
       this.#url.write({ menu: null, view: null, ...clearStructureAddress }, true);
       return;
@@ -1290,6 +1316,7 @@ export class MenusScreen extends LitElement {
     }
     this.#url.write({
       dashboard: "menus",
+      rename: null,
       menu: menuId,
       view,
       ...clearStructureAddress,
@@ -1301,6 +1328,7 @@ export class MenusScreen extends LitElement {
     if (!navigationGuardFor(window)) this.#select(null);
     this.#url.write({
       dashboard: "menus",
+      rename: null,
       menu: null,
       view: null,
       ...clearStructureAddress,
@@ -1332,6 +1360,7 @@ export class MenusScreen extends LitElement {
     this.#moveScope?.dispose();
     this.#moveScope = undefined;
     this.#menuFormGeneration++;
+    this.#renameTarget = null;
     this.#menuReadGeneration++;
     this.#menuReadKey = "";
     this.#includedStatusesFor = null;
@@ -1341,7 +1370,9 @@ export class MenusScreen extends LitElement {
   /** The Add menu that opened the create form, which the closing dialog hands focus back to. */
   #addOpener: HTMLElement | null = null;
 
-  async #openMenuForm(menu: MenuSummary | null): Promise<void> {
+  async #openMenuForm(menu: MenuSummary | null, restoring = false): Promise<void> {
+    this.unavailableMenu = null;
+    this.#renameTarget = menu?.id ?? null;
     const generation = ++this.#menuFormGeneration;
     this.menuFormErrors = {};
     this.menuFormStructure = null;
@@ -1351,16 +1382,36 @@ export class MenusScreen extends LitElement {
       try {
         structure = await this.api.getMenuStructure(menu.id);
       } catch (error) {
-        if (generation === this.#menuFormGeneration) this.loadError = { error };
+        if (generation !== this.#menuFormGeneration) return;
+        this.#renameTarget = null;
+        const code = codeOf(error);
+        if (code === "authorization.not_permitted" || code === "menu.not_found") {
+          this.unavailableMenu =
+            code === "menu.not_found" ? t("menus.link_unavailable") : codeMessage(code);
+          void this.#rename.clear(menu.id);
+        } else this.loadError = { error };
         return;
       }
     }
     if (generation !== this.#menuFormGeneration) return;
+    if (menu && !restoring) {
+      await this.#rename.open(menu.id);
+      if (generation !== this.#menuFormGeneration || this.#rename.id !== menu.id) return;
+    }
     this.menuFormStructure = structure;
     this.menuForm = { id: menu?.id ?? null, name: menu?.name ?? "" };
   }
 
-  /** Moves focus to the first invalid field of the modal `form`, once it has rendered. */
+  blocksNavigation(): true | undefined {
+    return this.menuForm?.id && this.busy ? true : undefined;
+  }
+
+  #closeMenuForm(): void {
+    const id = this.menuForm?.id;
+    this.#menuFormGeneration++;
+    this.menuForm = null;
+    if (id) void this.#rename.close(id);
+  }
 
   async #saveMenu(input: SectionInput): Promise<void> {
     const form = this.menuForm;
@@ -1384,7 +1435,7 @@ export class MenusScreen extends LitElement {
     )!.closeSaved(input);
     const opener = form.id === null ? this.#addOpener : null;
     this.busy = false;
-    this.menuForm = null;
+    this.#closeMenuForm();
     await this.#watchMenus().catch(() => undefined);
     await this.updateComplete;
     // The empty table's Add menu is gone once the menu it made is listed.
@@ -1828,12 +1879,14 @@ export class MenusScreen extends LitElement {
               icon: "menu-open",
               content: t("menus.open"),
               open: () => this.#open(menu.id),
+            })}${itemEditLink({
+              test: `rename-${menu.id}`,
+              href: `/menus/rename/${encodePathSegment(menu.id)}`,
+              disabled: false,
+              icon: "menu-rename",
+              content: t("menus.rename"),
+              open: () => void this.#openMenuForm(menu),
             })}<wt-button
-              icon="menu-rename"
-              data-test=${`rename-${menu.id}`}
-              @click=${() => this.#openMenuForm(menu)}
-              >${t("menus.rename")}</wt-button
-            ><wt-button
               icon="menu-copy"
               data-test=${`duplicate-${menu.id}`}
               ?disabled=${this.copyingMenu?.id === menu.id}
@@ -1954,8 +2007,7 @@ export class MenusScreen extends LitElement {
       }}
       @wt-cancel=${(event: Event) => {
         event.stopPropagation();
-        this.#menuFormGeneration++;
-        this.menuForm = null;
+        this.#closeMenuForm();
       }}
     ></dashboard-section-details-form>`;
   }
@@ -2040,7 +2092,7 @@ export class MenusScreen extends LitElement {
           filtersClearAllLabel=${t("table.filters_clear_all")}
           filtersCloseLabel=${t("table.filters_close")}
           @wt-filter-change=${() => void this.#syncStatusFilter()}
-          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(this.unavailableMenu ? t(this.unavailableMenu) : null, t("action.close"), "row-refusal")}</wt-data-table
+          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(this.unavailableMenu, t("action.close"), "row-refusal")}</wt-data-table
         >
       </div>
       ${this.#renderMenuForm()} ${this.#renderPatchDialog()}
