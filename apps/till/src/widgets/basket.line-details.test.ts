@@ -991,6 +991,11 @@ describe("editing a row through the dish options panel", () => {
     expect(quantity.error).toBe("");
     for (const keys of [["0"], ["backspace"]]) {
       await pressPickerPad(picker, keys);
+      if (keys[0] === "0") {
+        expect(save(picker)!.disabled).toBe(false);
+        expect(quantity.error).toBe("");
+        await userEvent.click(save(picker)!);
+      }
       expect(quantity.error).toBe(t("line.quantity_invalid"));
       expect(save(picker)!.disabled).toBe(true);
       expect(picker.shadowRoot!.querySelector("[data-error]")).toBeNull();

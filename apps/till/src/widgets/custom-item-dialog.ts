@@ -282,6 +282,7 @@ export class TillCustomItemDialog extends LitElement {
       required: true,
       value: this.draft.price,
       error: priceError,
+      reserveError: t("custom_item.price_invalid"),
       change: (event) => {
         event.stopPropagation();
         this.#change({ price: event.detail.value });

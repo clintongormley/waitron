@@ -146,6 +146,7 @@ export function renderWeighing(options: WeighedDishOptions) {
     placeholder: " ",
     required: true,
     error,
+    reserveError: t("line.quantity_invalid"),
     disabled: blocked,
     change: (event) => onPadChange(options, event),
     keydown: (event) => options.onFormKey(event),

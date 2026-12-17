@@ -552,6 +552,23 @@ describe("till-tender-pay", () => {
     expect(store.lines).toEqual([{ product: portion, quantity: "0.25" }]);
   });
 
+  it("starts the next weighing without the cancelled weight's error", async () => {
+    const store = new WorkingOrderStore();
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+    store.emit("product-selected", ham);
+    await el.updateComplete;
+    click(el, ".add");
+    await el.updateComplete;
+    expect(query(el, ".add")).toHaveProperty("disabled", true);
+    click(el, ".cancel");
+    await el.updateComplete;
+    expect(query(el, ".add")).toBeNull();
+    store.emit("product-selected", ham);
+    await el.updateComplete;
+    expect(query(el, 'wt-price-input[name="quantity"]')).toHaveProperty("error", "");
+    expect(query(el, ".add")).toHaveProperty("disabled", false);
+  });
+
   it("disables Add and refuses a zero or empty weight", async () => {
     const store = new WorkingOrderStore();
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
