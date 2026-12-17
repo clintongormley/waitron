@@ -2061,9 +2061,8 @@ export class TillApp extends LitElement {
 
   @state() private formFactor?: FormFactor;
   @state() private capabilities: CapabilityFlag[] = [];
-  /** The non-fatal error to show over the counter, or `undefined` for none. While the till is locked
-   * because the box refused this sign-in's person, every error set is dropped: it comes from a request
-   * of the sign-in that just ended, and the lock already says why. */
+  /** The lock already explains the refused sign-in. A late error from that sign-in
+   * must not replace the explanation. */
   @state() private get errorKey(): CounterError | undefined {
     return this.#errorKey;
   }
@@ -9735,7 +9734,8 @@ export class TillApp extends LitElement {
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
-        ${this.#box.renderUpdate()} ${this.#refusals.render(refusal, this.#printBill, pageError, this.drill !== undefined && this.drill.kind !== "table-order")}
+        ${this.#box.renderUpdate()}
+        ${this.#refusals.render(refusal, this.#printBill, pageError, this.drill !== undefined && this.drill.kind !== "table-order")}
         ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
         ${
           this.deviceSettingsOpen
