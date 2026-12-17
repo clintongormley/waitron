@@ -466,23 +466,32 @@ describe("Pay for items on a sent Counter order", () => {
     expect(before.bill.status).toBe("placed");
   });
 
-  it("an order sent in a Counter zone that takes payment first is still refused", async () => {
+  it("accepts payment for a dish after sending unpaid at a pay-first counter", async () => {
     await inTx(v, (tx) => setZoneSalePolicyOverride(tx, v.counter.zoneId, "paidWhen", "prepay"));
     try {
       const orderId = await sentOrder("Burger", "Paella");
-      const before = await rowsOf(orderId);
-
-      await expect(
-        payInCash(orderId, [{ lineId: await lineOf(orderId, "Burger") }], "12.00"),
-      ).rejects.toMatchObject({ code: "bill.not_at_table" });
-
-      expect(await rowsOf(orderId)).toEqual(before);
-      expect(before.bill.status).toBe("placed");
+      const paid = await payInCash(orderId, [{ lineId: await lineOf(orderId, "Burger") }], "12.00");
+      expect(paid.payment.outcome).toBe("received");
+      expect(await dishesOf(paid.billId)).toEqual([["Burger", "1.000"]]);
+      expect(await dishesOf(orderId)).toEqual([["Paella", "1.000"]]);
     } finally {
       await inTx(v, (tx) =>
         setZoneSalePolicyOverride(tx, v.counter.zoneId, "paidWhen", "ticket_then_pay"),
       );
     }
+  });
+
+  it("refuses a sent bill still marked prepay without changing it", async () => {
+    const orderId = await sentOrder("Burger", "Paella");
+    await inTx(v, (tx) =>
+      tx.update(workingOrders).set({ serviceMode: "prepay" }).where(eq(workingOrders.id, orderId)),
+    );
+    const before = await rowsOf(orderId);
+    await expect(
+      payInCash(orderId, [{ lineId: await lineOf(orderId, "Burger") }], "12.00"),
+    ).rejects.toMatchObject({ code: "bill.not_at_table" });
+    expect(await rowsOf(orderId)).toEqual(before);
+    expect(before.bill.status).toBe("placed");
   });
 
   it("a sent order at a table is still refused bill.not_issued", async () => {

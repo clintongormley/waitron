@@ -1403,7 +1403,7 @@ describe("cancelling an invoiced counter order from the counter's waiting list",
     const original = await invoiceOf(id);
     expect(await waitingRow(id)).toMatchObject({
       status: "placed",
-      serviceMode: "prepay",
+      serviceMode: "ticket_then_pay",
       invoiceNumber: await formattedNumberOf(original),
     });
 
