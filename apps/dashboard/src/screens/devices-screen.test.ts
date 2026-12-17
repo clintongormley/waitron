@@ -684,6 +684,7 @@ describe("devices-screen", () => {
   it.each([
     ["listPrinters", "equipment.printers_load_failed"],
     ["listDeviceProfiles", "device_profiles.load_failed"],
+    ["listStations", "devices.stations_load_failed"],
     ["pairingMode", "devices.pairing_load_failed"],
     ["joinRequests", "devices.numbers_load_failed"],
   ] as const)("names the failed %s read when the rows loaded", async (read, subject) => {
@@ -705,6 +706,7 @@ describe("devices-screen", () => {
     await flush(el);
     expect(q(el, "[data-stage=unreachable]") !== null).toBe(true);
     expect(table.rows).toHaveLength(devices.length);
+    expect(getComputedStyle(q(el, "[data-first-read-failed]")!).marginBlockEnd).toBe("12px");
     await table.updateComplete;
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeNull());

@@ -10,6 +10,11 @@ export const catalanDevices = {
   "devices.no_devices": "Encara no hi ha cap dispositiu.",
   "devices.load_failed": "No s’han pogut carregar els dispositius.",
   "devices.numbers_load_failed": "No s’han pogut carregar els números.",
+  "devices.stations_load_failed": "No s’han pogut carregar les estacions.",
+  "device_profiles.screens_load_failed": "No s’han pogut carregar les pantalles de cuina.",
+  "device_profiles.roles_load_failed": "No s’han pogut carregar els rols de personal.",
+  "device_profiles.scope_load_failed":
+    "No s’han pogut carregar els noms dels departaments i les zones.",
   "devices.pairing_load_failed": "No s’ha pogut carregar l’estat de vinculació.",
   "devices.last_seen_never": "Mai",
   "devices.row_no_printer": "sense impressora",

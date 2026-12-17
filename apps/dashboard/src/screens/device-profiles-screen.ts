@@ -2131,17 +2131,28 @@ export class DeviceProfilesScreen extends LitElement {
     const profilesFailure = this.#queries.failure("listDeviceProfiles");
     const printers =
       this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
+    const stations = this.#queries.failure("listStations");
+    const screens = this.#queries.failure("listProfileKitchenScreens");
+    const roles = this.#queries.failure("listJobRoles");
     const related = profilesFailure
       ? undefined
       : (this.failedEdit ??
         printers ??
-        this.#queries.anyFailure ??
+        stations ??
+        screens ??
+        roles ??
         this.#listScopeQueries.failure("names"));
     const subject = this.failedEdit
       ? "device_profiles.edit_load_failed"
       : printers
         ? "equipment.printers_load_failed"
-        : "options.load_error";
+        : stations
+          ? "devices.stations_load_failed"
+          : screens
+            ? "device_profiles.screens_load_failed"
+            : roles
+              ? "device_profiles.roles_load_failed"
+              : "device_profiles.scope_load_failed";
     const retry = async () => {
       const shown = profilesFailure ?? related;
       const edit = this.failedEdit;

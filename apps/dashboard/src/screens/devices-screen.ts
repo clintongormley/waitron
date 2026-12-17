@@ -2348,7 +2348,7 @@ export class DevicesScreen extends LitElement {
     const pairing = this.#queries.failure("pairingMode");
     const related = this.#queries.failing("listDevices")
       ? undefined
-      : (printers ?? profiles ?? numbers ?? pairing ?? this.#queries.anyFailure);
+      : (printers ?? profiles ?? numbers ?? pairing ?? this.#queries.failure("listStations"));
     const subject = printers
       ? "equipment.printers_load_failed"
       : profiles
@@ -2357,7 +2357,7 @@ export class DevicesScreen extends LitElement {
           ? "devices.numbers_load_failed"
           : pairing
             ? "devices.pairing_load_failed"
-            : "options.load_error";
+            : "devices.stations_load_failed";
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("devices.title")}</h1>

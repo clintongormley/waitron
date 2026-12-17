@@ -2,6 +2,9 @@ import { css } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
 
 export const devicesScreenStyles = css`
+  .heading + [data-first-read-failed] {
+    margin-block-end: var(--wt-space-3);
+  }
   :host {
     display: block;
   }

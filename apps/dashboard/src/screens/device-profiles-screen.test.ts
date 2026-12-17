@@ -494,6 +494,9 @@ describe("device-profiles-screen list mode", () => {
     expect(scope).not.toContain("Restaurant");
     expect(scope).not.toContain("Dining room");
     expect(scope).toBe(t("device_profiles.scope_unavailable"));
+    const notice = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+    expect(getComputedStyle(notice).marginBlockEnd).toBe("12px");
+    expect(notice.textContent).toContain(t("device_profiles.scope_load_failed"));
     expect(el.shadowRoot!.querySelector("[data-stage=failed]")).not.toBeNull();
     await profileAction(el, "edit-p1");
     await flush(el);
@@ -1314,6 +1317,19 @@ describe("device-profiles-screen editor form", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-stage=failed]")!.textContent).toContain(
       t("equipment.printers_load_failed"),
+    );
+  });
+
+  it.each([
+    ["listStations", "devices.stations_load_failed"],
+    ["listJobRoles", "device_profiles.roles_load_failed"],
+    ["listProfileKitchenScreens", "device_profiles.screens_load_failed"],
+  ] as const)("names the failed %s on the profile list", async (read, subject) => {
+    const el = await mount(
+      stubApi({ [read]: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+    );
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")!.textContent).toContain(
+      t(subject),
     );
   });
 

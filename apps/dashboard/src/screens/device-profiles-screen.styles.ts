@@ -1,6 +1,9 @@
 import { css } from "lit";
 
 export const deviceProfilesScreenStyles = css`
+  .list-heading + [data-first-read-failed] {
+    margin-block-end: var(--wt-space-3);
+  }
   :host {
     display: block;
     container-type: inline-size;
