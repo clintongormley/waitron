@@ -1304,7 +1304,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
       "splitTable",
     ],
   ] as const)(
-    "a refused %s shows table.error and re-reads neither the tab nor the floor",
+    "a refused %s shows its refusal and re-reads neither the tab nor the floor",
     async (type, detail, method) => {
       const { el } = await mountApp({
         [method]: vi.fn().mockRejectedValue({
@@ -1318,7 +1318,11 @@ describe("till-app table ordering: refused and failed table actions", () => {
       emit(screen, type, detail);
       await flush(el);
 
-      expect(banner(el)!.textContent).toContain(t("table.error"));
+      const words = banner(el)!.textContent!;
+      if (method === "mergeBills") {
+        expect(words).toContain(codeMessage("tab.not_open"));
+        expect(words).not.toContain(t("table.error"));
+      } else expect(words).toContain(t("table.error"));
       expect(api.getTablesState).toHaveBeenCalledTimes(floorReads);
       expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);
       expect(tableOrder(el)).not.toBeNull();
@@ -1500,26 +1504,23 @@ describe("till-app table ordering: refused and failed table actions", () => {
       ).toBe(t("bill.refund_excess").replace("{amount}", amount));
     });
 
-  it.each([
-    "bill.presented",
-    "bill.paid",
-    "bill.other_party",
-    "bill.payments_received",
-    "tab.not_open",
-  ])("a merge refused %s says so in that code's own words", async (code) => {
-    const { el } = await mountApp({
-      ...seatedFloor(),
-      mergeBills: vi.fn().mockRejectedValue({ code }),
-    });
-    const screen = await toTableOrder(el);
+  it.each(["bill.presented", "bill.paid", "bill.other_party", "bill.payments_received"])(
+    "a merge refused %s says so in that code's own words",
+    async (code) => {
+      const { el } = await mountApp({
+        ...seatedFloor(),
+        mergeBills: vi.fn().mockRejectedValue({ code }),
+      });
+      const screen = await toTableOrder(el);
 
-    emit(screen, "merge-bills", { fromBillId: "wo-9" });
-    await flush(el);
+      emit(screen, "merge-bills", { fromBillId: "wo-9" });
+      await flush(el);
 
-    const text = banner(el)!.textContent!;
-    expect(text).toContain(codeMessage(code));
-    expect(text).not.toContain(t("table.error"));
-  });
+      const text = banner(el)!.textContent!;
+      expect(text).toContain(codeMessage(code));
+      expect(text).not.toContain(t("table.error"));
+    },
+  );
 
   it.each([
     ["move-dishes", { lineIds: ["line-1"], toBillId: "wo-9" }, "moveDishes"],
