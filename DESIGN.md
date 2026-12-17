@@ -764,8 +764,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   (`apps/till/src/widgets/dish-format.ts`). The lists:
   - the Dashboard's Order details: `Burger × 2 — €10.00 · Served by Ana`, `Fish 0.35 kg`, and one
     of a measured dish keeps its amount, `Hake 1 kg`
-  - Fire's window: `It goes to the station now: Grilled sea bass × 0.375, Bread × 2`
-  - the Counter's order preview and the Counter list's folded summary
+  - Fire's window: `It goes to the station now: Grilled sea bass 0.375 kg, Bread × 2`
+  - the Counter's order preview, and the Counter list's folded summary. A folded summary too long
+    for its line is shortened only between dishes, never inside one, so every dish it shows keeps
+    its amount: `Staff soup (Large) 1 l, …`. When even the first dish does not fit, the line shows
+    only `…`, and opening the row lists every dish (the watcher, 17 Dec 2026 22:44, A2096, #6388).
   - the floor's job list
   - the late-send window and its prompts: `Fish 0.35 kg + Lime × 2`
   - Department transfers, and the local copy of a transferred tab's unsent edits
