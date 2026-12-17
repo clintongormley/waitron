@@ -287,6 +287,13 @@ describe("A738 order item previews", () => {
     expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
       "Staff soup (Large)\u00a01\u00a0l, Staff water\u00a0×\u00a02",
     );
+    const dishes = row.querySelector(".summary .dishes")!;
+    expect(
+      [...dishes.children].map((dish) => [dish.textContent, getComputedStyle(dish).display]),
+    ).toEqual([
+      ["Staff soup (Large)\u00a01\u00a0l", "inline-block"],
+      ["Staff water\u00a0×\u00a02", "inline-block"],
+    ]);
     await userEvent.click(row.querySelector<HTMLButtonElement>("button.summary")!);
     await el.updateComplete;
     expect(
