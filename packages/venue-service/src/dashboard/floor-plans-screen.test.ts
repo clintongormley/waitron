@@ -10,13 +10,16 @@ import type { FloorPlansScreen } from "./floor-plans-screen.js";
 import "./floor-plans-screen.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
+const originalUrl = location.href;
 const hosts: HTMLElement[] = [];
 beforeEach(async () => {
+  history.replaceState(null, "", "/floor-plans");
   setLocale("en");
   await page.viewport(1200, 900);
 });
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
+  history.replaceState(null, "", originalUrl);
   setLocale("en");
 });
 
@@ -318,9 +321,7 @@ it("speaks Spanish", async () => {
 });
 
 const menuItems = (root: ShadowRoot, setId: string) => [
-  ...root.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
-    `wt-row-actions[data-set-id="${setId}"] wt-button`,
-  ),
+  ...root.querySelectorAll<HTMLElement>(`wt-row-actions[data-set-id="${setId}"] :is(wt-button,a)`),
 ];
 const dialogOf = (screen: FloorPlansScreen) =>
   screen.shadowRoot!.querySelector("dashboard-floor-plan-set-dialog");
@@ -421,14 +422,47 @@ it("keeps the Add set draft while a live refresh makes the department unavailabl
   ]);
 });
 
+it("opens the saved set from its address without a second history entry", async () => {
+  history.replaceState(null, "", "/floor-plans/rename/bar-standard");
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  const { screen } = await mountScreen();
+  expect(dialogOf(screen)?.set?.id).toBe("bar-standard");
+  expect(push).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["missing", "This set no longer exists."],
+  ["viewer", "You don't have permission to rename this set."],
+  ["no zones", "This department has no table-service zones."],
+])("clears a refused Rename link (%s)", async (reason, message) => {
+  const model = casaMarina();
+  if (reason === "no zones") model.departments[0]!.zones = [];
+  history.replaceState(
+    null,
+    "",
+    "/floor-plans/rename/" + (reason === "missing" ? "gone" : "dinner") + "?x=y#here",
+  );
+  const { screen, root } = await mountScreen({ model, readOnly: reason === "viewer" });
+  expect(location.pathname + location.search + location.hash).toBe("/floor-plans?x=y#here");
+  expect(dialogOf(screen)).toBeNull();
+  expect(root.querySelector("wt-banner")?.message).toBe(message);
+});
+
 it("Rename… and Copy… send the set's routes", async () => {
   const { screen, root, writes } = await mountScreen({ write: () => ({ setId: "new" }) });
-  menuItems(root, "dinner")[0]!.click();
-  await screen.updateComplete;
-  expect(dialogOf(screen)!.mode).toBe("rename");
+  const rename = menuItems(root, "dinner")[0]!;
+  expect(rename.getAttribute("href")).toBe("/floor-plans/rename/dinner");
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  rename.click();
+  await expect.poll(() => location.pathname).toBe("/floor-plans/rename/dinner");
+  expect(push).toHaveBeenCalledTimes(1);
+  await expect.poll(() => dialogOf(screen)?.mode).toBe("rename");
   await fill(screen, "name", "Evening");
   await saveDialog(screen);
   await expect.poll(() => dialogOf(screen)).toBeNull();
+  await expect.poll(() => location.pathname).toBe("/floor-plans");
   menuItems(root, "dinner")[1]!.click();
   await screen.updateComplete;
   expect(dialogOf(screen)!.mode).toBe("copy");
@@ -775,7 +809,8 @@ it("speaks Spanish in the set menu and fits the confirmation action on a phone",
   const phone = await phoneTable(root, "Restaurant");
   const actions = page.getByRole("button", { name: "Summer terrace, Restaurant: Acciones" });
   await actions.click({ timeout: 2000 });
-  await expect.element(page.getByRole("button", { name: "Renombrar…" })).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Renombrar…" })).toBeVisible();
+  expect(menuItems(phone, "dinner")[0]!.getAttribute("href")).toBe("/floor-plans/rename/dinner");
   expect(phone.querySelectorAll('tr[aria-level="2"]')).toHaveLength(0);
   expect(menuItems(phone, "dinner").map((item) => text(item))).toEqual([
     VENUE_SERVICE_STRINGS.es["floor_plans.rename"],
@@ -835,8 +870,46 @@ it("follows the live read while Delete… is open, and closes once the set is go
   await expect.poll(() => deleteDialogOf(screen)).toBeNull();
   await expect.poll(() => root.querySelector('wt-row-actions[data-set-id="dinner"]')).toBeNull();
   menuItems(root, "private")[0]!.click();
+  await expect.poll(() => dialogOf(screen)?.mode).toBe("rename");
+});
+
+it("clears a bad Rename link refusal when a department menu opens", async () => {
+  history.replaceState(null, "", "/floor-plans/rename/gone");
+  const { root } = await mountScreen();
+  expect(root.querySelector("wt-banner")?.message).toBe("This set no longer exists.");
+  await page.getByRole("button", { name: "Dinner, Restaurant: Actions", exact: true }).click();
+  await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+});
+
+it("clears a Rename address without replacing an open Copy window", async () => {
+  const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+  onTestFinished(() => guard.dispose());
+  const { root, screen } = await mountScreen();
+  menuItems(root, "dinner")[1]!.click();
   await screen.updateComplete;
-  expect(dialogOf(screen)?.mode).toBe("rename");
+  const copy = dialogOf(screen);
+  expect(copy?.mode).toBe("copy");
+  await guard.write("/floor-plans/rename/standard");
+  await expect.poll(() => location.pathname).toBe("/floor-plans");
+  expect(dialogOf(screen)).toBe(copy);
+});
+
+it("shows only the latest refusal when Rename and Make default both fail", async () => {
+  const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+  onTestFinished(() => guard.dispose());
+  const { root } = await mountScreen({
+    model: withoutFollowers(),
+    write: () => {
+      throw new Error("failed");
+    },
+  });
+  const messages = () => [...root.querySelectorAll("wt-banner")].map((box) => box.message);
+  askDefault(root);
+  await expect.poll(messages).toEqual([VENUE_SERVICE_STRINGS.en["menu.save_error"]]);
+  await guard.write("/floor-plans/rename/gone");
+  await expect.poll(messages).toEqual(["This set no longer exists."]);
+  askDefault(root);
+  await expect.poll(messages).toEqual([VENUE_SERVICE_STRINGS.en["menu.save_error"]]);
 });
 
 it("clears a refused Make default once another action begins", async () => {
@@ -849,8 +922,7 @@ it("clears a refused Make default once another action begins", async () => {
   askDefault(root);
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")).not.toBeNull();
   menuItems(root, "dinner")[0]!.click();
-  await screen.updateComplete;
-  expect(dialogOf(screen)!.mode).toBe("rename");
+  await expect.poll(() => dialogOf(screen)?.mode).toBe("rename");
   expect(screen.shadowRoot!.querySelector("wt-banner")).toBeNull();
 });
 
@@ -921,7 +993,7 @@ it.each(["en", "es"] as const)(
       `${longName}\u00a0· ${locale === "en" ? "Zones" : "Zonas"}: Inside\u00a0(12), Terrace\u00a0(10)`,
     );
     expect(details[2]).toContain(VENUE_SERVICE_STRINGS[locale]["floor_plans.not_used"]);
-    expect(phone.querySelector("tbody a[href]")).toBeNull();
+    expect(phone.querySelector("tbody a[href]:not([data-test=rename-set])")).toBeNull();
     const toggle = rows[1]!.querySelector<HTMLElement>('wt-button[part="phone-row-toggle"]')!;
     expect(text(toggle)).toBe(locale === "en" ? "2 zones" : "2 zonas");
     expect(toggle.getAttribute("aria-description")).toBe("Dinner");
@@ -944,7 +1016,9 @@ it.each(["en", "es"] as const)(
     ]);
     expect(text(phone.querySelector('tr[aria-level="2"] + tr')!)).toContain("Terrace");
     await userEvent.keyboard("{Enter}");
-    await expect.poll(() => phone.querySelector("tbody a[href]")).toBeNull();
+    await expect
+      .poll(() => phone.querySelector("tbody a[href]:not([data-test=rename-set])"))
+      .toBeNull();
     expect(phone.activeElement).toBe(toggle);
     expect(screen.scrollWidth).toBeLessThanOrEqual(screen.clientWidth);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);

@@ -1516,6 +1516,8 @@ On a wider screen, select a period’s name to open that period.
 When periods follow the default, **Make default…** shows which will move to the new set and which
 will keep their chosen sets. Confirm when you're ready.
 
+Ctrl-click **Rename…** in the set’s menu (Cmd-click on a Mac) to edit its name in a new tab.
+
 To delete a set, choose **Delete…** in its menu. If periods use the set, you can choose a replacement
 or let them use the default. The tables stay. Confirm **Delete**.
 

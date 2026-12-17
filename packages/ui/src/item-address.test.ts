@@ -1,7 +1,7 @@
 import { expect, it, onTestFinished } from "vitest";
 import { LitElement } from "lit";
-import { UrlStateController } from "@waitron/ui";
-import { dashboardPath } from "../navigation.js";
+import { UrlStateController } from "./url-state.js";
+
 import { ItemAddress } from "./item-address.js";
 
 class AddressHost extends LitElement {}
@@ -14,7 +14,11 @@ it("only clears the matching item on its own list", async () => {
     host.remove();
     history.replaceState(null, "", before);
   });
-  const url = new UrlStateController(host, () => {}, dashboardPath);
+  const url = new UrlStateController(host, () => {}, {
+    basePath: "",
+    primary: "dashboard",
+    children: { staff: { person: "person" } },
+  });
   const address = new ItemAddress(url, "staff", "person");
   history.replaceState(null, "", "/staff/person/ada");
   document.body.append(host);

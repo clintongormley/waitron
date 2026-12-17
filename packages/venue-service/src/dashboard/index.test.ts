@@ -318,6 +318,10 @@ it("registers Floor plans in Operations, configured with venue.configure and rea
   containers.push(container);
   render(handle.render(true), container);
   const screen = container.querySelector("dashboard-floor-plans-screen")!;
+  expect(handle.blocksNavigation?.()).toBe(false);
+  const pending = Promise.resolve();
+  vi.spyOn(screen, "blocksNavigation").mockReturnValue(pending);
+  expect(handle.blocksNavigation?.()).toBe(pending);
   expect(screen.api.liveData).toBe(liveData);
   expect(screen.readOnly).toBe(true);
   render(handle.render(), container);

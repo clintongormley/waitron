@@ -1,4 +1,4 @@
-import { ItemAddress } from "./item-address.js";
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
