@@ -16,13 +16,11 @@ and equipment profile selection. Printers keeps its single Add printer in the he
 Sales and its drawer close history, card-reader discovery, other card machines, Purchases,
 My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
 show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
+Bookings retries only failed reads. Departments and zones offers one retry for failed live and post-save reads.
+Prep stations uses the shared loading shapes and keeps tabs available after a failed refresh.
 Venue settings, department receipt settings, Appearance, Departments and zones, the
-special-day painter, Bookings and Prep stations use the shared loading shapes. Bookings shows
-the shared empty sentence after the selected day has loaded. If bookings or tables fail to load, Try again
-repeats each failed read. Departments and zones shows one retry even when both the live
-refresh and the refresh after saving fail. On Prep stations, you can still switch tabs and
-use Add a station on the Stations tab after a failed refresh.
-The Image library, Adjustment report, Rota, Staffing
+special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
+sentence after the selected day has loaded. The Image library, Adjustment report, Rota, Staffing
 month and painters, Hours approvals and Fiscal filing use the shared loading shapes. The Image
 library picker and filtered results, the Rota without active areas, Hours approvals and filing
 case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,

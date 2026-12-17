@@ -356,9 +356,7 @@ it("explains a counter move refusal and keeps the zone in its original departmen
   pointer(document, "pointerup", point(target));
   await expect
     .poll(() => vi.mocked(el.onMoveFailure!).mock.lastCall?.[0])
-    .toBe(
-      "Terrace has tables. Counter service needs a zone without tables. Set this zone to Table service, or remove its tables in Floor plans and choose Update layout on the till.",
-    );
+    .toBe("Terrace has tables, and Counter service needs a zone without tables.");
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
 });
 it("keeps the dashed destination line clear of the copy and clears both on release", async () => {

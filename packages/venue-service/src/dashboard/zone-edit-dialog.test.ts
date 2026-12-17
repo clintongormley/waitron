@@ -267,9 +267,7 @@ it("puts the counter service refusal beside Order start so it can be corrected",
   const fields = await zoneFields(el);
   await expect
     .poll(() => fields.errors.orderStart)
-    .toBe(
-      "Terrace has tables. Counter service needs a zone without tables. Set this zone to Table service, or remove its tables in Floor plans and choose Update layout on the till.",
-    );
+    .toBe("Terrace has tables, and Counter service needs a zone without tables.");
   expect(modal.open).toBe(true);
   expect(zoneSave(el).disabled).toBe(false);
 });

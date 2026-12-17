@@ -621,7 +621,7 @@ const en = {
   "venue.zone_position": "{zone} is now {index} of {total} in {department}.",
   "venue.department_name_taken": "A department with this name already exists.",
   "venue.counter_has_tables":
-    "{zoneName} has tables. Counter service needs a zone without tables. Set this zone to Table service, or remove its tables in Floor plans and choose Update layout on the till.",
+    "{zoneName} has tables, and Counter service needs a zone without tables.",
   "venue.zone_name_taken": "A zone with this name already exists.",
   "venue.table_tab": "Table service",
   "venue.ticket_then_pay": "Prepare then pay",
@@ -1694,7 +1694,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.zone_position": "{zone} está ahora en la posición {index} de {total} en {department}.",
   "venue.department_name_taken": "Ya existe un departamento con este nombre.",
   "venue.counter_has_tables":
-    "{zoneName} tiene mesas. El servicio en mostrador requiere una zona sin mesas. Elige Servicio de mesa para esta zona o retira sus mesas en Planos de sala y pulsa Actualizar plano en la caja.",
+    "{zoneName} tiene mesas, y el servicio en mostrador requiere una zona sin mesas.",
   "venue.zone_name_taken": "Ya existe una zona con este nombre.",
   "venue.table_tab": "Servicio de mesa",
   "venue.ticket_then_pay": "Preparar y después pagar",
