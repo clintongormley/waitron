@@ -1,3 +1,45 @@
+const catalan = {
+  "conflict_recovery.title": "Recupera una identitat de facturació en conflicte",
+  "conflict_recovery.inspect": "Comprova el conflicte",
+  "conflict_recovery.stop": "Atura",
+  "conflict_recovery.key_required": "Falta la clau mestra actual del local.",
+  "conflict_recovery.key_refused": "S’ha rebutjat la clau mestra.",
+  "conflict_recovery.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  "conflict_recovery.connection_refused":
+    "La recuperació requereix una connexió segura directa amb aquest servidor.",
+  "conflict_recovery.not_primary": "Amb la funció actual, aquest servidor no pot emetre factures.",
+  "conflict_recovery.no_conflict":
+    "Aquest servidor no té cap conflicte actiu d’identitat de facturació.",
+  "conflict_recovery.explanation":
+    "S’ha aturat l’emissió de factures perquè la identitat de facturació d’aquest servidor entra en conflicte amb una resposta d’enviament o una consulta a l’AEAT. Pot ser que una còpia del servidor, un servidor antic que encara emet factures o un altre programa de facturació facin servir la mateixa identitat.",
+  "conflict_recovery.preserved":
+    "El canvi conserva les comandes, els pagaments i l’historial. Els resultats dels enviaments i els casos existents no canvien. El canvi no recupera l’historial que falta ni atura cap altre servidor.",
+  "conflict_recovery.offline": "He desconnectat el servidor antic o la còpia *",
+  "conflict_recovery.parallel": "Ningú més no està recuperant aquesta identitat *",
+  "conflict_recovery.confirm": "Cal confirmar totes dues condicions d’aïllament.",
+  "conflict_recovery.compare": "Compara els rellotges",
+  "conflict_recovery.switch": "Canvia la identitat",
+  "conflict_recovery.confirm_why":
+    "El servidor no ha pogut comprovar l’hora per internet. Comprova que totes dues hores siguin correctes i prem «Confirma l’hora».",
+  "conflict_recovery.confirm_time": "Confirma l’hora",
+  "conflict_recovery.clock_disagrees": "Les hores dels rellotges no coincideixen.",
+  "conflict_recovery.clock_missing": "Cap altre rellotge ha confirmat l’hora del servidor.",
+  "conflict_recovery.complete": "S’ha canviat la identitat. Noves sèries de factures",
+  "conflict_recovery.uncertain":
+    "No s’ha confirmat el resultat del canvi. «Atura» no pot desfer un canvi ja aplicat.",
+  "conflict_recovery.restart":
+    "No es pot continuar aquest intent. L’emissió de factures continua aturada fins que es confirmi el canvi d’identitat.",
+  "conflict_recovery.again": "Comença un altre intent",
+  "conflict_recovery.limited": "Hi ha massa sol·licituds de recuperació en curs o recents.",
+  "conflict_recovery.wait":
+    "S’espera un minut disponible. Falten {seconds} segons. El servidor ho comprova cada cinc segons. Quan acabi l’espera, torna a comparar els rellotges. El canvi sempre requereix la teva confirmació.",
+  "conflict_recovery.leave_title": "Vols sortir de la recuperació?",
+  "conflict_recovery.leave_message":
+    "Si surts, s’esborraran la clau mestra i les confirmacions. No es desfarà cap canvi d’identitat ja aplicat. Pots tornar a obrir la recuperació per comprovar-ne el resultat.",
+  "conflict_recovery.keep": "Continua treballant",
+  "conflict_recovery.discard": "Surt i esborra la clau",
+};
+
 export const CONFLICT_RECOVERY_STRINGS = {
   en: {
     "conflict_recovery.title": "Recover from an invoice identity conflict",
@@ -41,6 +83,34 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "Leaving clears the master key and your confirmations. It cannot undo an identity switch already committed. Reopen recovery to check its result.",
     "conflict_recovery.keep": "Keep working",
     "conflict_recovery.discard": "Leave and clear key",
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    "conflict_recovery.stop": "Para",
+    "conflict_recovery.connection_refused":
+      "La recuperació necessita una connexió segura directa amb este servidor.",
+    "conflict_recovery.not_primary": "Amb la funció actual, este servidor no pot emetre factures.",
+    "conflict_recovery.no_conflict":
+      "Este servidor no té cap conflicte actiu d’identitat de facturació.",
+    "conflict_recovery.explanation":
+      "S’ha parat l’emissió de factures perquè la identitat de facturació d’este servidor entra en conflicte amb una resposta d’enviament o una consulta a l’AEAT. Pot ser que una còpia del servidor, un servidor antic que encara emet factures o un altre programa de facturació usen la mateixa identitat.",
+    "conflict_recovery.preserved":
+      "El canvi conserva les comandes, els pagaments i l’historial. Els resultats dels enviaments i els casos existents no canvien. El canvi no recupera l’historial que falta ni para cap altre servidor.",
+    "conflict_recovery.parallel": "Ningú més està recuperant esta identitat *",
+    "conflict_recovery.confirm": "Cal confirmar les dos condicions d’aïllament.",
+    "conflict_recovery.confirm_why":
+      "El servidor no ha pogut comprovar l’hora per internet. Comprova que les dos hores siguen correctes i prem «Confirma l’hora».",
+    "conflict_recovery.uncertain":
+      "No s’ha confirmat el resultat del canvi. «Para» no pot desfer un canvi ja aplicat.",
+    "conflict_recovery.restart":
+      "No es pot continuar este intent. L’emissió de factures continua parada fins que es confirme el canvi d’identitat.",
+    "conflict_recovery.wait":
+      "S’espera un minut disponible. Falten {seconds} segons. El servidor ho comprova cada cinc segons. Quan acabe l’espera, torna a comparar els rellotges. El canvi sempre necessita la teua confirmació.",
+    "conflict_recovery.leave_title": "Vols eixir de la recuperació?",
+    "conflict_recovery.leave_message":
+      "Si ixes, s’esborraran la clau mestra i les confirmacions. No es desfarà cap canvi d’identitat ja aplicat. Pots tornar a obrir la recuperació per a comprovar-ne el resultat.",
+    "conflict_recovery.discard": "Ix i esborra la clau",
   },
   "gl-ES": {
     "conflict_recovery.title": "Recupera a identidade de facturación en conflito",
