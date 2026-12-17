@@ -1921,7 +1921,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(text(inDialog(el, "[data-check-pending]")!.closest("li")!.querySelector("p"))).toContain(
       `Bill 3 · ${t("bill_pay.amount")} ${money("30.00")}`,
     );
-    expect(text(inDialog(el, "[data-pay-deferred-reason]"))).toContain("Bill 3");
+    expect(text(inDialog(el, "[data-pay-deferred-reason]"))).toBe(
+      "A payment on Bill 3 could not be confirmed and may have gone through.",
+    );
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
       creditedNotice("Bill 2"),

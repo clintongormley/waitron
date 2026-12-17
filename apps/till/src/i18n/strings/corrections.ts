@@ -29,6 +29,8 @@ export const catalanCorrections = {
     "El client pagarà més endavant. El compte es tanca ara i Waitron no registrarà el pagament quan arribi.",
   "deferred_close.issue_and_close": "Emet factura i tanca",
   "deferred_close.close": "Tanca el compte",
+  "deferred_close.payment_unconfirmed_on_bill":
+    "No s’ha pogut confirmar un pagament de {bill}. Pot ser que s’hagi fet.",
   "deferred_close.payment_unconfirmed":
     "No s’ha pogut confirmar un pagament d’aquest compte. Pot ser que s’hagi fet.",
   "deferred_close.unanswered": "El servidor no ha respost.",
@@ -537,6 +539,8 @@ export const valencianCorrections = {
   "adjust.note_required": "Este motiu requerix una nota.",
   "deferred_close.final":
     "El client pagarà més avant. El compte es tanca ara i Waitron no registrarà el pagament quan arribe.",
+  "deferred_close.payment_unconfirmed_on_bill":
+    "No s’ha pogut confirmar un pagament de {bill}. Pot ser que s’haja fet.",
   "deferred_close.payment_unconfirmed":
     "No s’ha pogut confirmar un pagament d’este compte. Pot ser que s’haja fet.",
   "deferred_close.already_closed": "Este compte ja està tancat amb pagament ajornat.",
