@@ -1,3 +1,4 @@
+import { ensureOperator } from "./testing/cancel-line.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
@@ -70,6 +71,39 @@ import {
   byProduct,
   passItems,
 } from "./testing/working-order.test-support.js";
+
+it("lists the last person and time to park a basket, ignoring a replay", async () => {
+  const { cfg, zoneId, coffeeOfferId } = await setupVenue();
+  const id = randomUUID();
+  const second = randomUUID();
+  await withTransaction(db, (tx) => ensureOperator(tx, second));
+  const coffee = { menuItemId: coffeeOfferId, quantity: "1" };
+  const request = { id, zoneId, operatorId: OPERATOR, lines: [coffee] };
+  await parkOrder({ db }, cfg, request);
+  const [first] = await listHeldOrders({ db });
+  expect(first).toMatchObject({ parkedBy: `Operator ${OPERATOR}`, parkedAt: first!.openedAt });
+  const held = await getHeldOrder({ db }, id);
+  const later = new Date(Date.parse(first!.openedAt) + 60000);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(later);
+    await updateHeldOrder({ admission: testTradingAdmission(), db }, cfg, id, {
+      operatorId: second,
+      revision: held.revision,
+      lines: [{ ...coffee, workingOrderLineId: held.lines[0]!.workingOrderLineId, quantity: "2" }],
+    });
+    await parkOrder({ db }, cfg, request);
+    expect(await listHeldOrders({ db })).toMatchObject([
+      {
+        openedAt: first!.openedAt,
+        parkedAt: later.toISOString(),
+        parkedBy: `Operator ${second}`,
+      },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 describe("getHeldOrder", () => {
   it("names the area the order was parked in, and null for an order with none", async () => {

@@ -200,6 +200,9 @@ CREATE TABLE `working_orders` (
 	`order_number` integer NOT NULL,
 	`label` text,
 	`status` text DEFAULT 'open' NOT NULL,
+	`parked_at` text,
+	`parked_by` text,
+	`unplaced` integer DEFAULT false NOT NULL,
 	`opened_at` text NOT NULL,
 	`trusted_opened_at` text,
 	`before_restore` integer DEFAULT false NOT NULL,
@@ -241,6 +244,7 @@ CREATE TABLE `working_orders` (
 	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`items_paid_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`reopened_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`parked_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`allergy_answered_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`zone_id`) REFERENCES `floor_zones`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
@@ -4055,6 +4059,10 @@ BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
   WHERE (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
+    OR (old.status <> 'open'
+        AND (new.parked_at IS NOT old.parked_at
+          OR new.parked_by IS NOT old.parked_by
+          OR new.unplaced IS NOT old.unplaced))
     OR (old.status <> 'open'
         AND NOT (old.status = 'placed' AND new.status = 'placed'
           AND old.party_id IS NULL AND new.party_id IS NULL
