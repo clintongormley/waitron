@@ -45,6 +45,7 @@ import { createPairingMode } from "./pairing-mode.js";
 import { mountTillApi } from "./till-api.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
 import { serveLine } from "./testing/serve-line.js";
 import {
   OPERATOR,
@@ -1910,7 +1911,12 @@ describe("the person's permission and the profile's action are both needed", () 
     );
     try {
       const billId = await counterOrder(v, "Caña", "Flan");
-      await placeByHand(v, billId);
+      await placeOrder(
+        { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
+        v.cfg,
+        billId,
+        OPERATOR,
+      );
       return billId;
     } finally {
       await withTransaction(suite.db, (tx) =>

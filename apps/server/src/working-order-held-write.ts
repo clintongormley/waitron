@@ -47,7 +47,7 @@ import {
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
 import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
-import type { VariantSwap } from "./working-order-line-edit-plan.js";
+import type { LineEditPlan, VariantSwap } from "./working-order-line-edit-plan.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./screen-note.js";
 import { countEdit, rowPortions, rowRise } from "./working-order-removal.js";
@@ -172,7 +172,7 @@ export function matchBasketLines(
   parents: EditableParent[],
   req: UpdateHeldOrderRequest,
   counter = false,
-) {
+): LineEditPlan {
   const byId = new Map(parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
   const edits: { parent: EditableParent; intent: LineIntent }[] = [];
@@ -283,7 +283,7 @@ export function matchBasketLines(
     // A stored line another basket line then claimed is not removed, so not swapped.
     swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
     changedDishes: { answers: req.changedDishDiscounts, approverId: req.discountApproverId },
-    refuseSentDrop: !counter,
+    refuseSentDrop: counter ? undefined : true,
     keepRecordedAnswers: true,
     customItemConfirmation: req.customItemConfirmation,
   };
