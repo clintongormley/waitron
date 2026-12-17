@@ -704,16 +704,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   the amount has a column of its own, but the words and their order stay the same. Drawn by
   `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
-  Pass, Make now), the order screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
-  parked on the Counter, the extras on the basket's rows, unsent and sent, and Last added, its
-  dishes (`2 × Paella`, the name alone for one, `0,5 kg Pulpo`) and their extras, use it, as do:
+  Pass, Make now) use it, as do:
   - Items Pay's list, picked dishes and priced review, including a set menu's breakdown there: a
     set menu and its dishes show no count of one (a count above one stays), the empty count keeps
     its column so the menu's name starts where an à la carte dish's does, and a dish's supplement
     reads `+€1.50`;
-  - the bill's read-only list when the order's portions cannot load (`2 × Burger`, `250 ml Juice`,
-    and a single counted dish by its name alone, `Steak`), each extra on its own smaller, muted
-    line with its amount for one dish (`2 × Cheese`, `0.25 kg Water`);
   - a sent dish's read-only details, where extras whose list the menu no longer offers sit under an
     **Extras** heading (`Extras` / `Extras`);
   - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed, where a set menu
@@ -741,7 +736,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
   Where a list gives the amount a column of its own (Items, the priced review, Paid's dishes still
   owed), a measured dish shows its unit there (`250 ml` | `Juice`), and every row's amount column
-  takes the width of the widest one, up to 40% of the row, as on the order screen. On a row of
+  takes the width of the widest one, up to 40% of the row. On a row of
   identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
   Cheese, reads `2 × Cheese`. What still writes its own form and moves to it: the plain rows Items
   Pay's review shows while its prices load, which put `1` before each set menu dish (A1913). For an
@@ -772,6 +767,16 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   - Cancel
   - Finish table
   - Close without paying, which no longer has the amount column of frames `b1`–`b4`
+  - the order screen's and the Counter's rows, new and sent, and their opened portions:
+    `Croquetas × 2`, `Jamón 0,375 kg`, `Beer`. The rows have no amount column; a long name wraps
+    and its amount stays after its last word. On a new row the price is centred on the row, as
+    frames `b1` and `b6` draw it; on a sent row it stays on the name's first line. The extras in a
+    row's grey details line, a dish's More sheet and the sent dish sheet, Last added, the dish
+    options heading, Move to station's heading, Undo served, and the take-over sheet's draft
+    summary follow the same form
+  - the order screen's sent list when its portions cannot load, built from the bill's lines:
+    `Burger × 2`, each extra on its own smaller, muted line with its amount for one dish
+    (`Lime × 2`)
 
   In the Counter's order preview a saved extra follows the same order, with its amount for one
   dish: `+ Queso 0,25 kg`, `+ Lima × 2`, `+ Salsa`. Only Order details and the late-send window
@@ -779,27 +784,26 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   (`Pescado × 0,5`), and one of a weighed dish its name alone, until the backlog's weight-units
   entry lands.
 
-  Still amount-first until A2086's later parts: the order screen's rows and details line, a dish's
-  More sheet, the Move dishes picker and Move to station's heading, Items Pay, Paid, the bill's
-  fallback list, the read-only dish panel, the unserved-dish lists (Give back, bill printing,
-  Cancel credit), and receipts and the printed bill. Amount first for good: Station, Pass, Make now
+  Still amount-first until A2086's later parts: the Move dishes picker, Items Pay, Paid, the
+  read-only dish panel, the set-menu Pay panel (`1 ea`), the unserved-dish lists (Give back, bill
+  printing, Cancel credit), and receipts and the printed bill. Amount first for good: Station, Pass, Make now
   and kitchen paper; invoices and A4 keep their column.
 
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
-  dot like every other details line: `2 × Lime · 0.25 kg Cheese · Medium` /
-  `2 × Lima · 0,25 kg Queso · Mediano`. On a folded row of identical dishes the kitchen note ends
-  the same line: `2 × Lime · 0.25 kg Cheese · Medium · No salt`. On a single sent row and on each
+  dot like every other details line: `Lime × 2 · Cheese 0.25 kg · Medium` /
+  `Lima × 2 · Queso 0,25 kg · Mediano`. On a folded row of identical dishes the kitchen note ends
+  the same line: `Lime × 2 · Cheese 0.25 kg · Medium · No salt`. On a single sent row and on each
   opened portion the dish's state ends the line (`… · Medium · Held`) and the note has a line of
   its own with the speech-bubble icon. A detail that fits the column moves to the next line whole,
   so a line may end in ` ·` but never splits `No salt`. Drawn by `rowMore` and `dotParts`
   (`apps/till/src/widgets/row-text.ts`, `dot-parts.ts`) from `sent-row.ts`. The Move dishes picker
   gives extras and options in the same order and form, for new and sent dishes (#6189).
 - **Rule, folding unsent dishes on the order screen:** unsent dishes fold into one row only when
-  they are identical: the same dish, extras, options and kitchen note. The row reads the count and
-  the dish (`2 Burger`), and under it one dish's details in the same form as a folded sent row:
-  `2 × Chips · Medium · No salt` / `2 × Patatas · Al punto · Sin sal`. A dish that differs in any
-  of these has its own row, and a plain dish reads `1 Burger`. A dish assigned to a guest with an
+  they are identical: the same dish, extras, options and kitchen note. The row reads the dish and
+  its count (`Burger × 2`), and under it one dish's details in the same form as a folded sent row:
+  `Chips × 2 · Medium · No salt` / `Patatas × 2 · Al punto · Sin sal`. A dish that differs in any
+  of these has its own row, and a plain dish reads `Burger`. A dish assigned to a guest with an
   allergy keeps its own row and the guest's label, even when it matches. Opened, each dish has its
   own row, its count and name set 24 px (`--wt-space-5`) in from the heading's, on the Table and the
   Counter alike, with its details, and the note gets a line of its own with the speech-bubble icon.
@@ -819,7 +823,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass
   and Make now; the Counter's order preview writes the amount after the extra (above).
-- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; receipts, the printed bill and invoices, the watcher, 14 and 15 Dec 2026, and an extra's total on the roll, the owner, 24 Nov 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)). Amount after the name: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086: every till screen, the Dashboard following the till, kitchen and invoice columns first); this replaces the amount column of Close without paying's frames `b1`–`b4`. One new function, the default left alone, units left out: the watcher, 16 Dec 2026 19:32. Only the Counter preview's saved extras move now, with the unserved and saved-extra labels in PR 4: the watcher, 16 Dec 2026 23:32. The amount in the name's colour on these lists; Pay follows frame 7's grey: the watcher, 17 Dec 2026 00:06 (A2086, #6265).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; receipts, the printed bill and invoices, the watcher, 14 and 15 Dec 2026, and an extra's total on the roll, the owner, 24 Nov 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)). Amount after the name: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086: every till screen, the Dashboard following the till, kitchen and invoice columns first); this replaces the amount column of Close without paying's frames `b1`–`b4`. One new function, the default left alone, units left out: the watcher, 16 Dec 2026 19:32. Only the Counter preview's saved extras move now, with the unserved and saved-extra labels in PR 4: the watcher, 16 Dec 2026 23:32. The amount in the name's colour on these lists; Pay follows frame 7's grey: the watcher, 17 Dec 2026 00:06 (A2086, #6265). Order and Counter rows: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086), replacing the amount column of `2026-12-09-order-screen-quieter` `b1`, `b3`, `b5`, `b6` and the Counter's `2026-12-09-counter` frames `c1`–`c6`; the amount in the name's weight, the watcher, 17 Dec 2026 06:25; the compact rows in PR 3 and the set-menu Pay panel in PR 4, the watcher, 17 Dec 2026 05:38 (A2086, #6296).
 
 ### Counts
 
@@ -1186,7 +1190,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Use:** `wt-selecting-header` (`packages/ui/src/components/wt-selecting-header.ts`): a dark bar with "N selected" and Cancel, which only clears the ticks. On the dashboard the actions sit in the bar, anything destructive red and last, and the bar sticks over the table.
 - **On the till's order screen** the bar takes the top line's place, N counts dishes, and the actions sit in the foot, filling its width. New dishes: the bin, Move (to another course) and "Send these 3 now". Sent dishes on an open table bill: Station. New and sent dishes are never ticked together. An action that one ticked dish cannot take is Unavailable (Buttons): a tap says why on the red line in the foot (Refusal line). An action changes every ticked dish or none.
 - **Courses while sent dishes are ticked:** an open course has a tick box where its triangle was: ticked, empty, or a minus for part of it. A folded course keeps its triangle and has no box until it is opened. Serve all stays and serves the whole course. A course with a ticked dish stays open, also when a new dish is added, and does not move into Done. A course already in Done stays there when one of its dishes is ticked.
-- **Move to station for several dishes** names them under the heading, "2 × Bravas · Croquettes" (Quantities and weights), has no Back, and marks a station only when every ticked dish is there.
+- **Move to station for several dishes** names them under the heading, "Bravas × 2 · Croquettes" (Quantities and weights), has no Back, and marks a station only when every ticked dish is there.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 6; till, the till spec §14.2 (frames `af` 3, `bi` 1); several sent dishes at once, 12 Dec 2026 12:05, "Yes, several at once"; the drawing without Discount, 16 Dec 2026 12:34, "Station and Cancel only" (both in `~/waitron-campaign-shared/desk/done/`). The courses' boxes, Serve all staying and the named dishes are in the approved drawing, from lane P's read of it; the foot filled by one button is lane P's reading of the drawing's button rule (#6237).
 
 ### Search and pick
