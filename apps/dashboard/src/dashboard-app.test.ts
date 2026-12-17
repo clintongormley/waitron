@@ -2381,12 +2381,10 @@ describe("dashboard-app", () => {
         .fn()
         .mockResolvedValue({ products: [{ id: "p1", name: "Croquettes" }] });
       const api = stubApi({
-        getMe: vi
-          .fn()
-          .mockResolvedValue({
-            ...meResponse,
-            permissions: ["menu.manage", ...(allowed ? ["venue.view"] : [])],
-          }),
+        getMe: vi.fn().mockResolvedValue({
+          ...meResponse,
+          permissions: ["menu.manage", ...(allowed ? ["venue.view"] : [])],
+        }),
         listUnits: vi.fn().mockResolvedValue([]),
         listExtraLists: vi.fn().mockResolvedValue(kind === "extras" ? [list] : []),
         listOptionLists: vi.fn().mockResolvedValue(kind === "options" ? [list] : []),
