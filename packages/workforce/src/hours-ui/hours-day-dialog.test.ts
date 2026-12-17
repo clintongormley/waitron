@@ -36,12 +36,16 @@ describe("chosen-day attendance detail", () => {
     el.reading = true;
     await el.updateComplete;
     await vi.advanceTimersByTimeAsync(500);
+    const width = () =>
+      root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!.offsetWidth;
+    const loading = width();
     expect(root.querySelector(".read-list-shapes wt-placeholder")).not.toBeNull();
     expect(root.querySelector(".empty-read-message")).toBeNull();
     el.reading = false;
     el.error = "Day unavailable";
     await el.updateComplete;
     expect(root.querySelector(".empty-read-message")).toBeNull();
+    const failed = width();
     const empty = hoursDay();
     empty.record.entries = [];
     empty.record.sessions = [];
@@ -51,6 +55,10 @@ describe("chosen-day attendance detail", () => {
     const message = root.querySelector(".empty-read-message")!;
     expect(message.textContent).toBe("No recorded times on this date.");
     expect(getComputedStyle(message).textAlign).toBe("center");
+    const loadedEmpty = width();
+    el.view = hoursDay();
+    await el.updateComplete;
+    expect([loading, failed, loadedEmpty]).toEqual([width(), width(), width()]);
   });
 
   it("puts the day read and its retry in the shared panel", async () => {
@@ -487,7 +495,7 @@ async function at<T>(width: number, height: number, run: () => Promise<T>): Prom
   }
 }
 
-it("contains the dashboard's recorded times in a rounded card, and draws no card round a day without times", async () => {
+it("frames recorded times and the empty day alike on the dashboard", async () => {
   const { el } = await mount({ dashboard: true });
   const times = el.shadowRoot!.querySelector("dl")!;
   const style = getComputedStyle(times);
@@ -500,7 +508,8 @@ it("contains the dashboard's recorded times in a rounded card, and draws no card
   empty.record.entries = [];
   el.view = empty;
   await el.updateComplete;
-  expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
+  const frame = el.shadowRoot!.querySelector(".empty-read-message")!.parentElement!;
+  expect(getComputedStyle(frame).borderTopWidth).toBe("1px");
 });
 
 it("runs the till's top bar and foot edge to edge, its foot button at the form's width", async () => {

@@ -58,6 +58,9 @@ export class HoursDayDialog extends LitElement {
       :host([dashboard]) .body {
         inline-size: 100%;
       }
+      :host([dashboard]) wt-dialog::part(dialog) {
+        inline-size: var(--wt-dialog-max-width);
+      }
       wt-foot-button-bar > wt-button {
         inline-size: 100%;
         max-inline-size: var(--wt-form-max-width);
@@ -77,7 +80,7 @@ export class HoursDayDialog extends LitElement {
       .times {
         margin: 0;
       }
-      :host([dashboard]) .times:has(> .time-row) {
+      :host([dashboard]) .times:has(> .time-row, > .empty-read-message) {
         ${cardFrameStyles}
         margin: 0;
         padding: 0;
@@ -92,8 +95,12 @@ export class HoursDayDialog extends LitElement {
       .first-content-read {
         margin: var(--wt-space-3) var(--wt-space-4);
       }
-      :host([dashboard]) .first-content-read:has(> [data-first-read-failed]) {
-        margin-inline: 0;
+      :host([dashboard]) .first-content-read {
+        margin: 0;
+        min-block-size: 0;
+      }
+      :host([dashboard]) .empty-read-message {
+        margin: 0;
       }
       .time-row small {
         margin-block-start: calc(var(--wt-space-1) / 2);
@@ -430,17 +437,22 @@ export class HoursDayDialog extends LitElement {
     const drawn = [...entryRows.filter((row) => row !== null), ...questionRows].sort(
       (a, b) => a.at - b.at,
     );
-    return html`<dl class="times">${drawn.map(({ row }) => row)}</dl>
-      ${entries.length || drawn.length ? nothing : this.dashboard ? emptyReadMessage(this.#t("attendance.no_times")) : html`<p class="message">${this.#t("attendance.no_times")}</p>`}
-      ${outcomes
-        .filter(
-          (item) =>
-            !item.changes.some(
-              ({ target }) =>
-                "entryId" in target && entries.some(({ entryId }) => entryId === target.entryId),
-            ),
-        )
-        .map((item) => html`<p class="message">${this.#outcome(item)}</p>`)}`;
+    const empty = !entries.length && !drawn.length;
+    const times =
+      empty && this.dashboard
+        ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
+        : html`<dl class="times">${drawn.map(({ row }) => row)}</dl>`;
+    return html`${times}
+    ${empty && !this.dashboard ? html`<p class="message">${this.#t("attendance.no_times")}</p>` : nothing}
+    ${outcomes
+      .filter(
+        (item) =>
+          !item.changes.some(
+            ({ target }) =>
+              "entryId" in target && entries.some(({ entryId }) => entryId === target.entryId),
+          ),
+      )
+      .map((item) => html`<p class="message">${this.#outcome(item)}</p>`)}`;
   }
 
   #outcome(item: CorrectionItem) {
