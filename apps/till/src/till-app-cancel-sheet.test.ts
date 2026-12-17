@@ -1643,6 +1643,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(foot.querySelector("[data-selection-foot] [role=alert]")?.textContent).toContain(
       codeMessage("working_order.out_of_date"),
     );
+    expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel 2");
     expect(cancelItems).toHaveBeenCalledOnce();
   });
 
