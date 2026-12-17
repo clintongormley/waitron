@@ -189,7 +189,7 @@ export class TillDrawerCash extends LitElement {
     const { code, field } = refusal;
     if (code === "drawer.entry_invalid_field" && (field === "amount" || field === "reason")) {
       this.refusals = {
-        [field]: t(field === "amount" ? "drawer_entry.amount_error" : "drawer_entry.reason_error"),
+        [field]: t(field === "amount" ? "amount.invalid" : "drawer_entry.reason_error"),
       };
       void this.#feedback.focus(this.renderRoot);
     } else {
@@ -220,7 +220,7 @@ export class TillDrawerCash extends LitElement {
         : null;
     const reason = this.draft.reason.trim();
     const errors = {
-      amount: amount === null ? t(entered ? "drawer_entry.amount_error" : "amount.required") : "",
+      amount: amount === null ? t(entered ? "amount.invalid" : "amount.required") : "",
       reason: !reason
         ? t("drawer_entry.reason_required")
         : reason.length > 500
@@ -299,7 +299,7 @@ export class TillDrawerCash extends LitElement {
       placeholder: "0.00",
       required: true,
       error: errors.amount,
-      reserveError: t("drawer_entry.amount_error"),
+      reserveError: t("amount.invalid"),
       compact: true,
       centered: true,
       disabled: this.busy,

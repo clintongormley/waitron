@@ -545,17 +545,14 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #cashCheck() {
-    const { error, ready, change } = this.#cash.check(
-      this.amount,
-      this.takesCash && !this.#held("cash"),
-    );
-    return { error, ready, change: ready ? change : null };
+    const { ready, change } = this.#cash.check(this.amount, this.takesCash && !this.#held("cash"));
+    return { ready, change: ready ? change : null };
   }
 
   /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */
   #cashScreen(): TemplateResult {
-    const { error, ready, change } = this.#cashCheck();
-    const errors = this.#fieldErrors(new Map<Field, string>(error ? [["tendered", error]] : []));
+    const { change } = this.#cashCheck();
+    const errors = this.#fieldErrors(new Map<Field, string>());
     const shown: Pick<CashScreen, "refusal" | "notices"> = {
       refusal:
         this.shownRefusal === null || this.#refusalField() === "tendered"
@@ -571,7 +568,7 @@ export class TillPresentedPayDialog extends LitElement {
       ...shown,
       recovery: recoveryLink(this.shownRefusal),
       busy: this.busy,
-      ready,
+      ready: this.takesCash && !this.#held("cash"),
       back: () => this.#backFromCash(),
       edited: () => this.#changed("tendered"),
       proceed: () => this.#take("cash"),

@@ -6,12 +6,8 @@ import { AmountFeedback } from "./till-amount-entry.js";
 import { PEOPLE } from "./split-equally-pay.js";
 
 export class PayFeedback extends AmountFeedback {
-  editedTendered = false;
-
   visible(errors: Map<Field, string>) {
-    if (!this.attempted)
-      for (const field of errors.keys())
-        if (field !== "tendered" || !this.editedTendered) errors.delete(field);
+    if (!this.attempted) errors.clear();
     return errors;
   }
 }
@@ -35,11 +31,11 @@ export function payFieldErrors(method: Method, form: PayFieldValues): Map<Field,
   };
   if (form.way === "items" && form.picked === 0) errors.set("lines", t("bill_pay.items_required"));
   if (form.way === "contribution" && !positive(form.amount))
-    errors.set("amount", t(form.amount.trim() ? "bill_pay.amount_invalid" : "amount.required"));
+    errors.set("amount", t(form.amount.trim() ? "amount.invalid" : "amount.required"));
   if (form.way === "share" && !PEOPLE.test(form.people.trim()))
     errors.set("people", t("bill_pay.people_invalid"));
   if (method === "cash") {
-    if (!positive(form.tendered)) errors.set("tendered", t("bill_pay.tendered_invalid"));
+    if (!positive(form.tendered)) errors.set("tendered", t("amount.invalid"));
   } else if (form.cardTip.trim() !== "" && typedAmount(form.cardTip) === null) {
     errors.set("cardTip", t("bill_pay.tip_invalid"));
   }

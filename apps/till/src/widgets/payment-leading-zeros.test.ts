@@ -128,7 +128,7 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
           'wt-price-input[name="amount"]',
         )!.error,
-      ).toBe(t("bill_pay.amount_invalid"));
+      ).toBe(t("amount.invalid"));
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-continue]")!
           .disabled,

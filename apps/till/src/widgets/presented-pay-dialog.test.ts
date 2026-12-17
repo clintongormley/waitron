@@ -403,7 +403,7 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     await pick(el, "cash");
 
     expect(text(cashFoot(el))).toBe("Cobrar");
-    expect(cashFoot(el).disabled).toBe(true);
+    expect(cashFoot(el).disabled).toBe(false);
     await pressCashFoot(el);
     expect(paid).toEqual([]);
 
@@ -1576,6 +1576,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       const el = await mount({ amount: "80.52" });
       await openCash(el);
       await pressCashKeys(el, ["5", "0"]);
+      await pressCashFoot(el);
       expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
       await settled(el);
       const without = keyBoxes(el).map((key) => key.toJSON());
@@ -1600,12 +1601,29 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     },
   );
 
-  it.each(["notice", "refusal"] as const)(
+  it("keeps the same reader notice spacing on Pay and Cash at tablet width", async () => {
+    await page.viewport(1024, 768);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ notice: { message: t("bill_pay.reader_not_held"), tone: "info" } });
+    const padding = () =>
+      getComputedStyle(root(el).querySelector("[data-pay-notice]")!).paddingBlock;
+    const onPay = padding();
+    await openCash(el);
+    await settled(el);
+    expect(padding()).toBe(onPay);
+  });
+
+  it.each(["notice", "notice in phone font", "refusal"] as const)(
     "keeps Cash's full-size keys at 390×844 while a notice shows, its foot's buttons and every key in reach while a refusal shows, and the keys' size and spacing when either clears (%s)",
     async (shown) => {
       await page.viewport(390, 844);
       onTestFinished(() => page.viewport(414, 896));
       const el = await mount({ amount: "80.52" });
+      if (shown === "notice in phone font") {
+        const font = await loadPhoneFont();
+        onTestFinished(() => void document.fonts.delete(font));
+        el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      }
       await openCash(el);
       const heights = () => keyBoxes(el).map(({ height }) => height);
       const padShape = () => {
@@ -1613,7 +1631,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
         return keys.map(({ top, height }) => ({ top: top - keys[0]!.top, height }));
       };
       const show = async (on: boolean) => {
-        if (shown === "notice")
+        if (shown !== "refusal")
           el.notice = on ? { message: t("bill_pay.reader_not_held"), tone: "info" } : null;
         else el.refusal = on ? { code: "clock.unconfirmed" } : null;
         await el.updateComplete;
@@ -1628,7 +1646,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       await show(true);
       await settled(el);
       expect(showing()).toBe(true);
-      if (shown === "notice") {
+      if (shown !== "refusal") {
         expect(Math.min(...heights())).toBeGreaterThanOrEqual(62);
         expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
       } else await expectCashRoomGivenUp(el, buttonsAt);
@@ -1699,7 +1717,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     ]);
     expect(cashTiles(el).some((each) => each.selected)).toBe(false);
     expect(text(root(el).querySelector("[data-cash-change]"))).toBe(`${t("bill_pay.change")} –`);
-    expect(cashFoot(el).disabled).toBe(true);
+    expect(cashFoot(el).disabled).toBe(false);
     expect(root(el).querySelector('input[name="method"]')).toBeNull();
   });
 
@@ -1709,6 +1727,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     await openCash(el);
     await pressCashKeys(el, ["5", "0"]);
 
+    await pressCashFoot(el);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
     expect(
       root(el).querySelector<HTMLElement & { error: string }>("[data-cash-pay] wt-form-actions")!

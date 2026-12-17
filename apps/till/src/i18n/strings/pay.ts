@@ -32,7 +32,6 @@ export const catalanPay = {
   "bill.pay_with_bill_payments": "Ja s’ha pagat una part del compte.",
   "bill_pay.amount": "Import",
   "bill_pay.amount_add_tip": "Afegeix una propina",
-  "bill_pay.amount_invalid": "L’import ha de ser superior a zero i tenir com a màxim dos decimals.",
   "bill_pay.amount_part_payment": "Pagament parcial",
   "bill_pay.amount_question": "Quant paga aquest comensal?",
   "bill_pay.amount_remainder": "Pendent després d’aquest pagament",
@@ -200,7 +199,6 @@ export const catalanPay = {
   "bill_pay.taken_off_on": "Descomptat a {number}",
   "bill_pay.taken_on_reader": "{amount} amb targeta a {reader}",
   "bill_pay.tendered": "Efectiu rebut",
-  "bill_pay.tendered_invalid": "Introdueix l’efectiu rebut, com ara 50 o 50,00.",
   "bill_pay.tendered_short": "L’import no arriba al total del pagament.",
   "bill_pay.ticket_unread": "Pagament registrat. No s’ha pogut carregar el tiquet.",
   "bill_pay.tip": "Propina",
@@ -536,8 +534,6 @@ export const valencianPay = {
   "meal_end.unserved_full_invoice":
     "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
   "bill_pay.amount_add_tip": "Afig una propina",
-  "bill_pay.amount_invalid":
-    "L’import ha de ser superior a zero i tindre com a màxim dos decimals.",
   "bill_pay.amount_question": "Quant paga este comensal?",
   "bill_pay.amount_remainder": "Pendent després d’este pagament",
   "bill_pay.balance": "Este compte",
@@ -584,7 +580,6 @@ export const valencianPay = {
     "El lector de targetes no està preparat per a cancel·lar el pagament.",
   "bill_pay.stop_unknown": "És possible que el lector encara estiga esperant.",
   "bill_pay.take_off_bill": "Este compte",
-  "bill_pay.tendered_invalid": "Introduïx l’efectiu rebut, com ara 50 o 50,00.",
   "bill_pay.tip_invalid": "La propina ha de ser zero o més i tindre com a màxim dos decimals.",
   "bill_pay.unsent": "No es pot cobrar el compte mentre tinga plats sense enviar.",
   "bill_pay.waiting_prompt": "Acosta o inserix la targeta",

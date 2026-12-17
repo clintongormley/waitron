@@ -94,6 +94,15 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("the Counter's form, collecting an issued order: Cash", () => {
+  it("checks blank cash before collecting the order", async () => {
+    const { app, form } = await mount();
+    await pressCash(form);
+    expect(cashFoot(form).disabled).toBe(false);
+    await pressCashFoot(form);
+    expect(cashField(form)!.error).toBe(t("amount.required"));
+    expect(app.collected).toEqual([]);
+  });
+
   it("opens the Cash screen for what the box says is owed, with Back to the Counter", async () => {
     const { form } = await mount();
     await pressCash(form);
