@@ -10,8 +10,6 @@ export function menuTilePaint(color: string | null | undefined): string | undefi
   return `--tile-fill:${background};--tile-ink:${onFill}`;
 }
 
-/** A dish name's size on a phone, 15 px as drawn: no font-size token holds it. The till's menu path
- * reads it too, so the path and the tiles change together. */
 export const menuNamePhoneSize: CSSResult = css`calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4)`;
 
 /** Where the menu stops being drawn for a phone: a viewport query, not a size container, since

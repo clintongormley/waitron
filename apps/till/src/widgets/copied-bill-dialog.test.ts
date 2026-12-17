@@ -10,6 +10,7 @@ import {
   expectSlidesAway,
   mountWidget,
   sizeActionsAsTheTill,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
@@ -69,15 +70,19 @@ async function type(field: Input, value: string) {
 }
 
 describe("askIfPaid", () => {
-  it("fits the Spanish unpaid choice on one line on a phone", async () => {
-    await page.viewport(390, 844);
-    setLocale("es");
-    const { host, one } = await ask();
-    sizeActionsAsTheTill(host);
-    const range = document.createRange();
-    range.selectNodeContents(one("[data-copied-normal]"));
-    expect(range.getClientRects()).toHaveLength(1);
-  });
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "fits the unpaid choice on one line on a phone in %s",
+    async (locale) => {
+      await page.viewport(390, 844);
+      await usePhoneFont();
+      setLocale(locale);
+      const { host, one } = await ask();
+      sizeActionsAsTheTill(host);
+      const range = document.createRange();
+      range.selectNodeContents(one("[data-copied-normal]"));
+      expect(range.getClientRects()).toHaveLength(1);
+    },
+  );
 
   it("asks whether the table has paid, and Not paid answers normal and takes the sheet away", async () => {
     const { host, one, press, answer } = await ask();

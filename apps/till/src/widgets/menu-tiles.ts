@@ -26,8 +26,12 @@ export const tillTileSizes = css`
     [data-kind="set_menu"] .name {
       line-height: 1.2;
     }
-    .grid {
+    .grid,
+    .breadcrumb {
       --menu-name-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    }
+    .breadcrumb {
+      --wt-action-font-size: var(--menu-name-size);
     }
   }
 `;

@@ -879,6 +879,7 @@ What each element sends, and what its code does not show at a glance:
   “or” in a paragraph with `class="alternative-divider"`. The styles draw the rules beside the word.
   Set `--wt-alternative-divider-margin` when the parent already provides vertical spacing.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
+  On phone menu tiles, the till sets a 20 px line height on the `badge` part to clear the dish name.
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below

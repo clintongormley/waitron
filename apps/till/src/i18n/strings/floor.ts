@@ -9,7 +9,7 @@ export const catalanFloor = {
   "copied_bill.heading": "La taula ja ha pagat?",
   "copied_bill.body":
     "El compte prové de la còpia amb què es va posar en marxa aquest servidor. És possible que es pagués després al servidor anterior.",
-  "copied_bill.normal": "No ha pagat: tracta’l com un compte normal",
+  "copied_bill.normal": "No ha pagat: compte normal",
   "copied_bill.paid": "Pagat al servidor anterior",
   "copied_bill.back": "Torna al compte",
   "copied_bill.number_body":

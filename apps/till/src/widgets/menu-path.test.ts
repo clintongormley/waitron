@@ -126,8 +126,8 @@ describe("the menu path", () => {
   });
 
   it.each([
-    [390, "15px"],
-    [719, "15px"],
+    [390, "16px"],
+    [719, "16px"],
     [720, "16px"],
     [1280, "16px"],
   ])("writes its steps bold, at %i px wide in %s", async (width, size) => {

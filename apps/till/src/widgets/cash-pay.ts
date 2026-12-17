@@ -157,8 +157,6 @@ export const cashPayStyles = css`
     padding: var(--wt-space-2) var(--wt-space-3);
   }
 
-  /* Four across on a 375 px phone, the tile's own side padding leaves its label 52 px of the
-     82, and "Exacto" in Noto Sans needs 58. */
   .cash-tiles wt-choice-tile::part(button) {
     font-size: var(--wt-font-size-till-action);
     border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));

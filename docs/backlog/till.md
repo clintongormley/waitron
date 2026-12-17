@@ -651,6 +651,8 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
   the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
+- **Type sizes.** Check the remaining 13 px text against the till scale in the floor zone mark,
+  station line, clock state, portion picker, paid items and set-menu bill.
 - **PIN screen (critique).** Report a problem, ⓘ, theme, language, "Not Marta Ruiz?" and "Choose
   another device" sit round the keypad. Drawn and approved: `p0`–`p3` of the mock-ups.
 - **Device chooser (critique):** "Choose a device" and "Select a device" say the same thing, and five
