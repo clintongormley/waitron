@@ -323,7 +323,7 @@ export class RotaScreen extends LitElement {
                 this.requestUpdate();
               }}
               .openShift=${this.openShift}
-              @click=${this.notices.clear}
+              .clearShiftRefusal=${this.notices.clear}
               @focus-rota-heading=${() => this.renderRoot.querySelector("h1")?.focus()}
               @shift-link-close=${() => void this.closeShift()}
               .today=${this.todayDate}

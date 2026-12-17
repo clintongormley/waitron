@@ -742,7 +742,9 @@ it("a refresh that removes the open season drops its edits, says so in the heade
   };
   await settle(painter);
   expect(frame(painter).heading).toBe("Spring: standard week");
-  expect(frame(painter).notice).toBe("Winter was removed; its changes were dropped.");
+  expect(frame(painter).shadowRoot!.querySelector("[role=status]")?.textContent).toBe(
+    "Winter was removed; its changes were dropped.",
+  );
   expect(frame(painter).dirty).toBe(false);
   expect(painter.edited()).toEqual({ departments: [], zones: [] });
   expect(navigations).toEqual([{ seasonId: "spring", departmentId: "d1", zoneId: null }]);

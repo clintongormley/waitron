@@ -254,7 +254,6 @@ const columnLabel = (date: LocalDate) =>
 export class SpecialDayPainter extends LitElement {
   static override styles = [
     baseStyles,
-    fieldFeedbackStyles,
     emptyReadMessageStyles,
     firstReadNoticeBaseStyles,
     periodColourStyles,
@@ -279,6 +278,7 @@ export class SpecialDayPainter extends LitElement {
         flex: 1 1 0;
       }
       .panel {
+        ${fieldFeedbackStyles}
         flex: none;
         inline-size: calc(var(--wt-space-6) * 9);
         display: flex;
@@ -327,8 +327,11 @@ export class SpecialDayPainter extends LitElement {
         margin: 0;
       }
       .notice {
-        color: var(--wt-color-danger);
+        color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      .error {
+        color: var(--wt-color-danger);
       }
       .closure-ticks {
         display: flex;
@@ -1457,7 +1460,7 @@ export class SpecialDayPainter extends LitElement {
     const shut = this.closedDates();
     const notices = html`${
       this.seasonFailed
-        ? html`<p class="notice" role="status" data-test="season-error">
+        ? html`<p class="notice error" role="status" data-test="season-error">
             ${t("special.season_error")}
           </p>`
         : nothing
@@ -1789,9 +1792,7 @@ export class SpecialDayPainter extends LitElement {
         : nothing;
     const scrollHint = this.phone.matches && this.adding;
     const refusal = this.refused?.field === "repeatsYearly" ? undefined : this.refused;
-    const notice = this.loadFailed
-      ? t("special.load_error")
-      : bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
+    const notice = bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
     return html`<painter-frame
         phoneFooter
         .open=${this.open}
@@ -1806,7 +1807,8 @@ export class SpecialDayPainter extends LitElement {
         }
         .busy=${this.saving}
         .refusal=${refusal?.message ?? ""}
-        .notice=${refusal ? "" : notice}
+        .readError=${!refusal && this.loadFailed ? t("special.load_error") : ""}
+        .notice=${refusal || this.loadFailed ? "" : notice}
         .readOnly=${this.readOnly}
         @painter-save=${() => void this.save()}
         @painter-close=${() => {

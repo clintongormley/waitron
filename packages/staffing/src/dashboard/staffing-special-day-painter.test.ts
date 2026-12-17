@@ -732,11 +732,11 @@ it("drops the edits of an area a re-read no longer has, and says so in the heade
   fresh.areas = fresh.areas.filter(({ name }) => name === "Restaurant");
   held.answer(fresh);
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Bar and Kitchen were removed; their changes were dropped.");
+  expect(frame(painter).notice).toBe("Bar and Kitchen were removed; their changes were dropped.");
   expect(picker(painter).value).toBe("department:dep-restaurant");
   expect(saveButton(painter).disabled).toBe(true);
   await paint(painter, "eve", [dinner]);
-  expect(frame(painter).refusal).toBe("");
+  expect(frame(painter).notice).toBe("");
 });
 
 it("drops an edit on a date a re-read no longer has, and names the date in the header", async () => {
@@ -752,7 +752,7 @@ it("drops an edit on a date a re-read no longer has, and names the date in the h
   held.answer(fresh);
   await settle(painter);
   expect(grid(painter).columns.map(({ key }) => key)).toEqual(["day"]);
-  expect(frame(painter).refusal).toBe(
+  expect(frame(painter).notice).toBe(
     "Thu 24 Dec was removed from this special day; its changes were dropped.",
   );
   expect(saveButton(painter).disabled).toBe(true);
@@ -776,7 +776,7 @@ it("names a removed area and removed dates together, and in Spanish", async () =
   fresh.dates = [];
   held.answer(fresh);
   await settle(painter);
-  expect(frame(painter).refusal).toBe(
+  expect(frame(painter).notice).toBe(
     "Bar se eliminó; sus cambios se descartaron. " +
       "jue 24 dic y vie 25 dic se quitaron de este día especial; sus cambios se descartaron.",
   );

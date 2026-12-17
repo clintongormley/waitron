@@ -369,6 +369,7 @@ export class RotaView extends LitElement {
     this.#swipe.stop();
   }
   @property({ attribute: false }) linkedShift: string | null = null;
+  @property({ attribute: false }) clearShiftRefusal?: () => void;
   @property({ attribute: false }) refuseShift!: (message: string) => void;
   @property({ attribute: false }) moveShiftLink!: (area: string) => void;
   #closing?: string;
@@ -455,6 +456,7 @@ export class RotaView extends LitElement {
       this.loadError = "";
       this.#watch();
     }
+    if (changed.has("linkedShift") && this.linkedShift) this.actionError = "";
     if (changed.has("linkedShift") || this.linkedShift) this.#syncShift();
   }
   #watch() {
@@ -666,6 +668,7 @@ export class RotaView extends LitElement {
   async #changeWeek() {
     const generation = this.#generation;
     if (this.busy || !this.canWrite || this.read?.version?.status !== "published") return;
+    this.clearShiftRefusal?.();
     this.busy = true;
     this.actionError = "";
     try {
@@ -882,6 +885,7 @@ export class RotaView extends LitElement {
     else this.editor = e.detail;
   };
   readonly #pickSlot = (e: CustomEvent<{ slot: Slot; anchor: HTMLElement }>) => {
+    this.clearShiftRefusal?.();
     this.picked = e.detail.slot;
     this.#anchor = e.detail.anchor;
     this.actionError = "";
@@ -889,6 +893,7 @@ export class RotaView extends LitElement {
   readonly #openDay = (
     e: CustomEvent<{ personId: string; businessDay: string; anchor: HTMLElement }>,
   ) => {
+    this.clearShiftRefusal?.();
     const { personId, businessDay, anchor } = e.detail;
     const open = openSlots(this.read!, personId, businessDay);
     this.openDay = { personId, businessDay, offered: open.own.length + open.other.length > 0 };

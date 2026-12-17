@@ -188,7 +188,7 @@ const states: Record<string, () => Promise<void>> = {
     const fresh = specialDayStaffing();
     fresh.areas = fresh.areas.filter(({ name }) => name !== "Bar");
     held.answer(fresh);
-    await expect.poll(() => frame.refusal).toContain("Bar was removed");
+    await expect.poll(() => frame.notice).toContain("Bar was removed");
     await frame.updateComplete;
   },
   "no departments or prep stations": async () => {
