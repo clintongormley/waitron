@@ -212,9 +212,7 @@ export const emergencyClockWords = {
 const recoveryHourCa = {
   ...clockWaitCa,
   ...checkVenueCa,
-  timeCheckIncomplete: "La comprovació de l’hora de recuperació no s’ha completat.",
   restoreInUse: `${clockWaitCa.inUse} Cada restauració crea sèries de factures noves.`,
-  heading: "Recupera aquest servidor",
   promotionHeading: "Obre el local en aquest servidor",
   promotionCredentials: "El correu electrònic, la contrasenya o el codi són incorrectes.",
   promotionConnection:
@@ -222,11 +220,7 @@ const recoveryHourCa = {
   promotionThrottled: "Hi ha hagut massa intents d’inici de sessió.",
   promotionPermission: "Aquest compte no pot traspassar el local.",
   promotionClock: "La comprovació de l’hora ha caducat.",
-  stopped: "El servidor anterior està apagat.",
-  sole: "Soc l’única persona que està recuperant aquest local.",
   continue: "Continua",
-  key: "Completa aquest camp.",
-  keyRefused: "No s’ha acceptat la clau mestra.",
   secondClockLead:
     "És molt important que l’hora del servidor sigui correcta i ara mateix no es pot comprovar per internet. Pots fer una d’aquestes dues coses:",
   secondClockFix: "restableix la connexió a internet i aquesta pàgina continuarà sola, o bé",
@@ -237,13 +231,10 @@ const recoveryHourCa = {
 export const recoveryHourValencia = {
   ...clockWaitValencia,
   ...checkVenueValencia,
-  key: "Completa este camp.",
-  heading: "Recupera este servidor",
   promotionHeading: "Obri el local en este servidor",
   promotionPermission: "Este compte no pot traspassar el local.",
   promotionConnection:
     "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor.",
-  sole: "Soc l’única persona que està recuperant este local.",
   secondClockLead:
     "És molt important que l’hora del servidor siga correcta i ara mateix no es pot comprovar per internet. Pots fer una d’estes dos coses:",
   secondClockFix: "restablix la connexió a internet i esta pàgina continuarà sola, o bé",
@@ -255,20 +246,14 @@ export const recoveryHourStrings = {
   en: {
     ...clockWaitStrings.en,
     ...checkVenueStrings.en,
-    timeCheckIncomplete: "The recovery time check is incomplete.",
     restoreInUse: `${clockWaitStrings.en.inUse} A new restore creates new invoice series.`,
-    heading: "Recover this box",
     promotionHeading: "Start the venue on this box",
     promotionCredentials: "The email, password or code is incorrect.",
     promotionConnection: "This operation needs an encrypted connection from this box's own page.",
     promotionThrottled: "Too many sign-in attempts.",
     promotionPermission: "This account cannot hand over the venue.",
     promotionClock: "The clock check is too old.",
-    stopped: "The old box has been shut down.",
-    sole: "I am the only person recovering this venue.",
     continue: "Continue",
-    key: "Complete this field.",
-    keyRefused: "The master key was not accepted.",
     secondClockLead:
       "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:",
     secondClockFix: "fix the Internet connection, and this page carries on by itself, or",
@@ -279,9 +264,7 @@ export const recoveryHourStrings = {
   es: {
     ...clockWaitStrings.es,
     ...checkVenueStrings.es,
-    timeCheckIncomplete: "La comprobación de la hora de recuperación está incompleta.",
     restoreInUse: `${clockWaitStrings.es.inUse} Una restauración nueva crea series de facturas nuevas.`,
-    heading: "Recuperar este servidor",
     promotionHeading: "Iniciar el local en este servidor",
     promotionCredentials: "El correo, la contraseña o el código son incorrectos.",
     promotionConnection:
@@ -289,11 +272,7 @@ export const recoveryHourStrings = {
     promotionThrottled: "Demasiados intentos de acceso.",
     promotionPermission: "Esta cuenta no puede traspasar el local.",
     promotionClock: "La comprobación del reloj ha caducado.",
-    stopped: "El servidor anterior se ha apagado.",
-    sole: "Soy la única persona recuperando este local.",
     continue: "Continuar",
-    key: "Completa este campo.",
-    keyRefused: "No se ha aceptado la clave maestra.",
     secondClockLead:
       "Es muy importante que la hora del servidor sea correcta, y ahora mismo no puede comprobar su hora por internet. Puedes:",
     secondClockFix: "arreglar la conexión a internet, y esta página seguirá sola, o",

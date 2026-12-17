@@ -55,7 +55,7 @@ it("reads every table", () => {
     "checkVenue.en.blocked",
     "clockWait.en.theServer",
     "firstHour.en.packLead",
-    "recoveryHour.en.heading",
+    "recoveryHour.en.promotionHeading",
     "promotion.emergency.en.secondClockDo",
     "restoreWait.es.whyWait",
     "deviceInvoices.en.hint",

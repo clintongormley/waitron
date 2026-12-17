@@ -919,6 +919,20 @@ it("asks for the other master key after the box refused this one", async () => {
   expect(await bottomOf(el)).toBe("1 field is not valid.");
 });
 
+it("identifies a wrong key without a date on the restore review", async () => {
+  const prepare = fakeBox();
+  prepare.mockRejectedValueOnce({
+    code: "promotion.break_glass_invalid",
+    params: { masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 },
+    status: 403,
+  });
+  const { el } = await mount({ prepare, kept: true });
+  await press(el, "restore");
+  await vi.waitFor(() =>
+    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")?.error).toBe("Wrong master key."),
+  );
+});
+
 it("a refusal without a key name marks the key until it is replaced and Restore succeeds", async () => {
   const prepare = fakeBox();
   prepare.mockRejectedValueOnce({ code: "promotion.break_glass_invalid", params: {}, status: 403 });
@@ -1503,13 +1517,13 @@ it.each([
     "a pack without the key",
     () => packWithoutKey(),
     packName,
-    "This recovery pack does not hold the master key. It is on recovery pack 1: choose that pack, or type the key from it.",
+    "This recovery pack does not hold the master key. It is on recovery pack 1.",
   ],
   [
     "obsolete archive fields",
     () => packWithoutKey(true),
     packName,
-    "This recovery pack PDF is damaged. Type the key or scan it.",
+    "This recovery pack PDF is damaged.",
   ],
   ["an ordinary PDF", plainPdf, packName, "This PDF is not a recovery pack."],
 ] as const)(

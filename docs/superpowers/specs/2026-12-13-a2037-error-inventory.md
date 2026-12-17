@@ -1,5 +1,7 @@
 # A2037: every place that shows an error (inventory, 13 December 2026)
 
+> **A1612, 17 December 2026.** The restore review now shows key and confirmation errors in `apps/setup/src/screens/restore-check.ts`.
+
 A read-only scan of `main` at e62dbf3c9a by an Explore agent, for the [A2037 spec](2026-12-13-a2037-one-look-per-error-design.md). It read the shared pieces and swept `apps/` and `packages/` (tests, stories and mock-ups excluded). Line numbers are as of that commit and go stale as lanes land: re-run the greps before each part. Style letters: A floating pale red box; B in-page pale red panel; C red text line; D pop-up or notice; E anything else (red-outlined box, solid band, plain text, stop screen).
 
 ## 0. How the shared pieces actually draw
