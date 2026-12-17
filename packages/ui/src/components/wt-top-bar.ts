@@ -99,9 +99,9 @@ export class WtTopBar extends LitElement {
 
       @container top-bar (width < 18.7lh) {
         :host(:not([single-line], [wrap-heading])) header {
-          grid-template-rows: calc(
-              var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width)
-            ) auto;
+          grid-template-rows:
+            calc(var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width))
+            auto;
           row-gap: 0;
         }
 
