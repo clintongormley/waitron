@@ -388,7 +388,7 @@ alérgenos y la aptitud dietética de los productos los gestionas en **Productos
 
 Selecciona una fila de **Cartas** o **Menús** para abrir su editor. Para mantener tu sitio, pulsa
 Ctrl (Cmd en Mac) y haz clic en la fila o en **Abrir** en el menú de la fila. También puedes hacer clic con el botón derecho para
-abrir el editor en otra pestaña o copiar su dirección desde el menú del navegador. También puedes arrastrar el enlace de la fila a otra pestaña.
+abrir el editor en otra pestaña o copiar su dirección desde el menú del navegador.
 En **Cartas**, mantén pulsada la tecla Ctrl (Cmd en Mac) y haz clic en **Cambiar nombre…** para editar los datos de la carta sobre la lista en otra pestaña.
 
 Si la lista de cartas y la pestaña abierta pierden la conexión con el servidor, pulsa **Reintentar** para volver a cargar ambas.
