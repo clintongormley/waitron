@@ -22,6 +22,7 @@ import {
   servedMenus,
   usePhoneFont,
 } from "./widgets/test-helpers.js";
+import { line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import { billOptions, listPage } from "../test/find-bill-fixtures.js";
@@ -867,7 +868,7 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
       orderNumber: 41,
       label: "Pickup cake",
       status: "settled",
-      items: [{ lineId: "cake", name: "Cake", quantity: "1", note: null, extras: [] }],
+      items: [{ lineId: "cake", name: "Cake", quantity: "2", note: null, extras: [] }],
       counts: { ordered: 2, waiting: 1, ready: 1, held: 0, unsent: 0 },
       total: "4.00",
       openedAt: "2026-11-27T09:00:00.000Z",
@@ -913,6 +914,11 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
       readLiveEvents: stream.read,
       listCounterWaiting,
       markCollected,
+      getTabLines: vi.fn().mockResolvedValue({
+        settled: true,
+        revision: 1,
+        lines: [line({ id: "cake", name: "Cake", quantity: "2.000", unitPriceGross: "2.00" })],
+      }),
       parkOrder,
       retrievePlacedOrder,
     });
@@ -932,14 +938,13 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
       .element(page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }))
       .toBeVisible();
     await page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).click();
-    await expect
-      .poll(() =>
-        page
-          .getByText("Cake", { exact: true })
-          .elements()
-          .some((cake) => cake.closest("[data-preview-dish]") && cake.checkVisibility()),
-      )
-      .toBe(true);
+    const dish = () =>
+      counter(el)!.shadowRoot!.querySelector('[data-order-id="paid"] wt-dish-pick-row');
+    await expect.poll(dish).not.toBeNull();
+    const cake = page.elementLocator(dish()!);
+    await expect.element(cake.getByText("Cake", { exact: true })).toBeVisible();
+    await expect.element(cake.getByText("2", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Bar", exact: true }).click();
     expect(page.getByText("Other counter pie").query()).toBeNull();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 

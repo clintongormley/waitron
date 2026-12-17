@@ -31,6 +31,7 @@ const waiting: CounterWaitingOrder = {
   orderNumber: 42,
   label: "Alex Morgan Smith Jones — covered garden terrace dining area",
   status: "settled",
+  closedDeferred: true,
   total: "18.50",
   counts: { ordered: 4, unsent: 0, held: 0, waiting: 0, ready: 4 },
   openedAt: "2026-10-19T10:00:00.000Z",
