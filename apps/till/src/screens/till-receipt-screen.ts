@@ -61,7 +61,7 @@ export function renderReceiptScreen(parts: {
       .backLabel=${parts.backLabel}
       @wt-back=${parts.back}
     ></wt-top-bar>
-    <div class="receipt-body">${parts.body}</div>
+    <div class="receipt-body"><slot></slot>${parts.body}</div>
     <wt-foot-button-bar slot="footer">${parts.foot}</wt-foot-button-bar>
   </wt-full-screen-panel>`;
 }
@@ -209,6 +209,12 @@ export const receiptScreenStyles = css`
   /* The bar caps Back at a third of its width; here the short number gives way instead. */
   .receipt-screen wt-top-bar::part(back) {
     max-inline-size: none;
+  }
+
+  .receipt-body ::slotted(.page-notice) {
+    max-inline-size: var(--wt-till-ticket-column-width);
+    margin-inline: auto;
+    --wt-form-message-margin: 0 0 var(--wt-space-3);
   }
 
   .receipt-body {

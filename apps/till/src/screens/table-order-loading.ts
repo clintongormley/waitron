@@ -43,6 +43,7 @@ export const tableOrderLoadingStyles = [
     }
 
     .loading-foot {
+      --wt-form-message-margin: 0 0 var(--wt-space-3);
       margin-block-start: auto;
       position: sticky;
       inset-block-end: 0;

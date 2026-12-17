@@ -132,7 +132,7 @@ export const catalanOrderEntry = {
     "Un plat ja s’està preparant i no es pot canviar. S’ha tornat a carregar la comanda.",
   "held.sent_dish_started_named":
     "{name} ja ha començat a preparar un plat i no es pot canviar. S’ha tornat a carregar la comanda.",
-  "held.stale": "Aquesta comanda ja no està disponible",
+  "held.stale": "Aquesta comanda ja no està disponible.",
   "inherit.value": "Hereta: {value}",
   "kitchen_note.add": "+ Nota per a l’estació",
   "kitchen_note.after": "Ara",
@@ -673,7 +673,7 @@ export const valencianOrderEntry = {
   "held.extra_not_offered":
     "Un extra d’esta comanda ja no està disponible. Continua en la comanda fins que es dese un canvi en la finestra del plat, que el traurà. Mentrestant, no es pot augmentar la quantitat del plat. Si ja no es pot vendre i no s’ha enviat a l’estació, no es pot cobrar mentre continue en la comanda.",
   "held.no_tables": "No hi ha cap taula per a moure-hi la comanda",
-  "held.stale": "Esta comanda ja no està disponible",
+  "held.stale": "Esta comanda ja no està disponible.",
   "kitchen_note.counter_hint":
     "La cuina veu esta nota en els tiquets d’estació i en les pantalles de cuina.",
   "kitchen_note.table_hint":

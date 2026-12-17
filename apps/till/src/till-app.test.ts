@@ -1,6 +1,6 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { refusalText } from "./widgets/pay-refusal.js";
-import { appRefusal, appRefusals, appText } from "../test/order-refusal.js";
+import { appRefusal, appRefusals, appText, receiptLine } from "../test/order-refusal.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -160,11 +160,6 @@ import {
 } from "../test/till-app-fixture.js";
 import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 
-const receiptLine = (el: Element) =>
-  el
-    .shadowRoot!.querySelector("till-settlement-document-dialog")
-    ?.shadowRoot!.querySelector("wt-dialog")
-    ?.shadowRoot!.querySelector<HTMLElement>('.footer > .form-message[role="alert"]');
 const alertShown = (el: Element): Element | null =>
   receiptLine(el) ??
   appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ??

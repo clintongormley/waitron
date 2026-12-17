@@ -8,8 +8,6 @@ you can read notices on the clock-in and attendance pages. Go back to the till t
 If Waitron cannot verify this device for an action, reload or reopen Waitron on this device, then try again.
 
 On the floor map and the **Counter** list, tap **×** to dismiss a red message.
-When you weigh a dish on a phone, look above **Add**
-and **Cancel** for the error.
 
 ## When the till cannot reach the box {#cannot-open}
 

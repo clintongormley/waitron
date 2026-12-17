@@ -120,7 +120,7 @@ export const galicianOrderEntry = {
     "Xa se está a preparar un prato deste pedido e non se pode modificar. Volveuse cargar o pedido.",
   "held.sent_dish_started_named":
     "{name} xa comezou a preparar un prato deste pedido e non se pode modificar. Volveuse cargar o pedido.",
-  "held.stale": "Este pedido xa non está dispoñible",
+  "held.stale": "Este pedido xa non está dispoñible.",
   "inherit.value": "Herdar: {value}",
   "kitchen_note.add": "+ Nota para a estación",
   "kitchen_note.after": "Agora",

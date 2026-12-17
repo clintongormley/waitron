@@ -1,6 +1,6 @@
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import { modalOpen } from "@waitron/ui/src/modal-layer.js";
-import { composedContains } from "@waitron/ui/src/tabbable.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { menu } from "../test/allergy-app-fixture.js";
@@ -334,6 +334,7 @@ describe("A2037 moving between an order and the floor", () => {
     const foot = inOrder(order, ".loading-foot");
     const line = foot.querySelector(".form-message");
     expect(words(line)).toBe(t("held.stale"));
+    expect(line!.getBoundingClientRect().top - foot.getBoundingClientRect().top).toBeCloseTo(11, 0);
     expect(line!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       foot.querySelector("wt-button")!.getBoundingClientRect().top,
     );
@@ -998,7 +999,7 @@ describe("A1976 a refusal around an open window", () => {
   }
 
   it.each(both)(
-    "one showing stays; a new refusal waits until the window closes (%i×%i)",
+    "a late refusal stays on the order behind the focused window (%i×%i)",
     async (...size) => {
       const { el, order } = await atOrder(size);
       await addDish(el, order);
@@ -1014,8 +1015,11 @@ describe("A1976 a refusal around an open window", () => {
       await settings(el, true);
       expect(lines(el).map(words)).toEqual(before);
       expect(bands(el)).toEqual([]);
+      const focus = deepActiveElement();
       await refuse(el, "held.stale");
-      expect(lines(el).map(words)).toEqual(before);
+      expect(modalOpen()).toBe(true);
+      expect(deepActiveElement()).toBe(focus);
+      expect(lines(el).map(words)).toEqual([t("held.stale"), ...before]);
       expect(bands(el)).toEqual([]);
       expect(el.shadowRoot!.querySelector("[data-refusal-stack]")).toBeNull();
       expect(places()).toEqual(at);
@@ -1048,7 +1052,8 @@ describe("A1976 a refusal around an open window", () => {
     Object.assign(el, { errorKey: undefined });
     await flush(el);
     await refuse(el, "held.stale");
-    expect(lines(el)).toEqual([]);
+    expect(modalOpen()).toBe(true);
+    expect(lines(el).map(words)).toEqual([t("held.stale")]);
     expect(bands(el)).toEqual([]);
     await settings(el, false);
     expect(lines(el).map(words)).toEqual([t("held.stale")]);

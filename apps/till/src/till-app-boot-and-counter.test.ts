@@ -1,5 +1,5 @@
 import { liveReadFixture } from "../test/live-connection.js";
-import { appRefusal, appRefusals, pressOrder } from "../test/order-refusal.js";
+import { receiptLine, appRefusal, appRefusals, pressOrder } from "../test/order-refusal.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { openTestTable } from "../test/open-test-table.js";
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
@@ -2347,7 +2347,7 @@ describe("till-app receipt issuance", () => {
     await flush(el);
 
     expect(printReceipt).toHaveBeenCalledWith(workingOrderId);
-    expect(banner(el)!.textContent).toContain(t("receipt.error"));
+    expect(receiptLine(el)!.textContent).toContain(t("receipt.error"));
     expect(ticket(el)!.originalReceiptAvailable).toBe(true);
   });
 
@@ -2368,7 +2368,7 @@ describe("till-app receipt issuance", () => {
     emit(ticket(el)!, event, { capturedPaymentId: "pay-1" });
     await flush(el);
 
-    expect(banner(el)!.textContent).toContain(codeMessage("storage.disk_full"));
+    expect(receiptLine(el)!.textContent).toContain(codeMessage("storage.disk_full"));
     expect(ticket(el)!.result).toEqual(paid);
     expect(api.recordSale).toHaveBeenCalledOnce();
   });

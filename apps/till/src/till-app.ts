@@ -6127,7 +6127,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Every command on a party's tables or bills ends here when refused. */
   async #onTableRefusal(
     error: unknown,
     live?: () => boolean,
@@ -6282,7 +6281,6 @@ export class TillApp extends LitElement {
     if (control === null || !takesFocus(control)) focusOutward(this.renderRoot);
   }
 
-  /** The listing the counter's basket adjusts (`adjustableListing`). */
   #counterListing(): StoredLines | null {
     return adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight());
   }
@@ -8023,7 +8021,6 @@ export class TillApp extends LitElement {
     return open;
   }
 
-  /** What this till shows of `billId` for "Has this table paid?". */
   #shownBill(billId: string, surface: CopiedBillSurface): ShownBill {
     const held = this.#counterBillEdit;
     const waiting = this.counterWaiting.find((row) => row.id === billId);
@@ -8101,7 +8098,6 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  /** The screen's quiet-Pay rule for `billId`, while it is the bill on screen. */
   #unsentOnScreen(billId: string): boolean {
     if (billId !== this.activeTabId) return false;
     const draft = this.tableOpening ? null : this.#tableDraft();
@@ -8383,7 +8379,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Every face change goes through here, so the diagnostics trail records it. */
   #setScreen(screen: Screen): void {
     if (screen !== this.screen) this.#stationChoices.dismiss();
     if (screen === "lock") setHelpMode(false);
@@ -9037,7 +9032,7 @@ export class TillApp extends LitElement {
 
   /** Drill-ins mount non-embedded, so each keeps its own Back or Close; an `embedded` mount would trap
    * the user with no way out. */
-  #drillBody(): TemplateResult | typeof nothing {
+  #drillBody(message: unknown): TemplateResult | typeof nothing {
     const delivery = this.#documentDelivery.view;
     switch (this.drill?.kind) {
       case "find-bill":
@@ -9212,7 +9207,8 @@ export class TillApp extends LitElement {
           .emailRefusal=${delivery.invoiceEmailRefusal}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .canOpenDrawer=${this.#mayOpenDrawer}
-        ></till-ticket-view>`;
+          >${message}</till-ticket-view
+        >`;
       case "hours":
         return this.#ownTime.renderHours(
           t(this.#homeScreen() === "counter" ? "hours.back" : "floor.title"),
@@ -9454,6 +9450,9 @@ export class TillApp extends LitElement {
       );
     const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
     const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
+    const covered = this.drill !== undefined && this.drill.kind !== "table-order";
+    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered);
+    const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt?.kind === "invoice";
     const conflicts = this.billEditConflicts;
     return html`
       ${this.leave.confirmation()} ${this.#transfers.renderCopy()}
@@ -9734,8 +9733,7 @@ export class TillApp extends LitElement {
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
-        ${this.#box.renderUpdate()}
-        ${this.#refusals.render(refusal, this.#printBill, pageError, this.drill !== undefined && this.drill.kind !== "table-order")}
+        ${this.#box.renderUpdate()} ${onReceipt ? nothing : messages}
         ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
         ${
           this.deviceSettingsOpen
@@ -10027,7 +10025,7 @@ export class TillApp extends LitElement {
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
                           ${this.#activeTabBody(openingScreen)}
-                          ${this.#opening.findBillBody()}${this.#drillBody()}${this.#hoursApprovalBody()}
+                          ${this.#opening.findBillBody()}${this.#drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
                     : signingIn

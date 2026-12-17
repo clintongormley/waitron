@@ -9,8 +9,6 @@ en las páginas de fichaje y asistencia. Vuelve a la caja para usar **Abrir caj�
 Si Waitron no puede verificar este dispositivo para una acción, recarga o vuelve a abrir Waitron en este dispositivo y vuelve a intentarlo.
 
 En el plano de mesas y en la lista del **Mostrador**, toca **×** para cerrar un mensaje rojo.
-Cuando peses un plato en el móvil, busca
-el error encima de **Añadir** y **Cancelar**.
 
 ## Cuando la caja no puede conectar con el servidor {#cannot-open}
 

@@ -289,7 +289,10 @@ export class RefusalBox implements ReactiveController {
     const visible = boxes.filter((box): box is Refusal => box !== undefined);
     const from = this.#from;
     if (foot && !foot.matches(".loading-screen") && (from?.drawsLine || from?.inStack)) {
-      from.show(from.inStack ? visible : visible.flatMap((box) => linesOf(box, wordsOf)));
+      // An order keeps its recovery actions mounted behind the window. Floating boxes wait.
+      from.show(
+        from.inStack ? visible : shown.flatMap((box) => (box ? linesOf(box, wordsOf) : [])),
+      );
       return nothing;
     }
     from?.show([]);

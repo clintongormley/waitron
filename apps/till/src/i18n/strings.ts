@@ -2372,7 +2372,7 @@ export const en = {
   "held.extra_blocks_raise":
     "This item's count cannot be raised here: it has an extra that is no longer offered.",
   "held.options_changed": "An item has a new choice to make.",
-  "held.stale": "That order is no longer available",
+  "held.stale": "That order is no longer available.",
   "held.open_failed": "The order could not be opened.",
   "held.discard_editing": "Someone else is editing this bill.",
   "held.discard_unsent": "This order cannot be discarded while its bill has unsent dishes.",
@@ -5446,7 +5446,7 @@ export const es: Record<StringKey, string> = {
   "held.extra_blocks_raise":
     "Aquí no se puede aumentar la cantidad de este producto: lleva un extra que ya no se ofrece.",
   "held.options_changed": "Un artículo tiene una nueva opción pendiente de elegir.",
-  "held.stale": "Ese pedido ya no está disponible",
+  "held.stale": "Ese pedido ya no está disponible.",
   "held.open_failed": "No se pudo abrir el pedido.",
   "held.discard_editing": "Otra persona está editando esta cuenta.",
   "held.discard_unsent":

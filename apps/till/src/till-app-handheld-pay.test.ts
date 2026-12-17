@@ -1,5 +1,5 @@
 import { pressBack, openDialogs, pageEntry, settledAt } from "../test/window-back.js";
-import { appRefusal, appText, expectRefusal } from "../test/order-refusal.js";
+import { receiptLine, appRefusal, appText, expectRefusal } from "../test/order-refusal.js";
 import { moneyPlus } from "./state/bill-payment.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -8793,7 +8793,7 @@ describe("the document choice on a handheld", () => {
 
       await userEvent.click(inChoice(el, '[data-test="open-drawer"]')!);
       await flush(el);
-      expect(text(alert(el))).toBe(t("drawer.error"));
+      expect(text(receiptLine(el))).toBe(t("drawer.error"));
 
       read.answer(billOnePaid);
       await flush(el);
@@ -8803,7 +8803,7 @@ describe("the document choice on a handheld", () => {
         "wo-4",
         "wo-5",
       ]);
-      expect(text(alert(el))).toBe(t("drawer.error"));
+      expect(text(receiptLine(el))).toBe(t("drawer.error"));
     });
 
     it("when the document choice's read answers after Back, what the read at Back said stays", async () => {

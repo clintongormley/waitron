@@ -80,3 +80,13 @@ export async function pressOrder(within: Element): Promise<void> {
 /** All the words `app` shows in its own page, then those of the lines in its order screen's foot. */
 export const appText = (app: Element): string =>
   [app.shadowRoot!, ...orderFootLines(app.shadowRoot!)].map((node) => node.textContent).join(" ");
+
+export function receiptLine(app: Element): HTMLElement | null {
+  const receipt = app.shadowRoot!.querySelector("till-settlement-document-dialog");
+  return receipt
+    ? (drawn(
+        receipt.shadowRoot!,
+        ':is(.footer, wt-foot-button-bar, .paid-delivery) > .form-message[role="alert"]',
+      ).find(seen) ?? null)
+    : null;
+}
