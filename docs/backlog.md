@@ -481,7 +481,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   name. One bar (Floor for the maps, Menu, Bills for the list of open bills, More) on every screen,
   and leaving an order parks it. All zones now shows zone rows and existing parked counter
   orders. All zones and Counter list the latest parks first with the staff name and elapsed time.
-  Counter baskets now park on leaving for the floor or signing out. Bills, the new bar and
+  Counter baskets now park on leaving for the floor or signing out. At a counter you can pay now
+  or send the order unpaid. The counter setting picks the main button. Bills, the new bar and
   ordering before choosing a destination remain.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).

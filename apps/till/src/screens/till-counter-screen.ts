@@ -748,12 +748,7 @@ export class TillCounterScreen extends LitElement {
           ).flat();
     const draftItems = newOrderItems(draftLines);
     const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
-    const sendCount =
-      this.#editsDraft && this.orderFlow === "ticket_then_pay"
-        ? sentUnread
-          ? 0
-          : draftItems
-        : null;
+    const sendCount = this.#editsDraft ? (sentUnread ? 0 : draftItems) : null;
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const menuAmount =

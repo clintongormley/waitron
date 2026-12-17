@@ -318,6 +318,12 @@ it.each([
   ["issued receipt", "meal_end.already_issued"],
 ])("keeps a placed pay-first Counter order (%s) out of the round flow", async (mode, code) => {
   const { venue, id } = await sentOrder("prepay");
+  if (mode === "prepay") {
+    await venue.db
+      .update(workingOrders)
+      .set({ serviceMode: "prepay" })
+      .where(eq(workingOrders.id, id));
+  }
   if (mode === null) {
     await venue.db
       .update(workingOrders)

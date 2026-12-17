@@ -96,7 +96,6 @@ export async function placeOrder(
         await refusePaymentInFlight(tx, [id]);
         await refuseBillWithPayments(tx, id);
         const serviceContext = await VENUE_SERVICE.findOrderContext(tx, id);
-        const orderFlow = serviceContext?.serviceMode ?? "prepay";
         // Placing changes no line's quantity, course or note, so the lines read now are the ones fired.
         // Read before the stamp below. A bill moved here from a table has dishes already sent.
         const lines = await unsentDishLines(tx, id);
@@ -121,7 +120,13 @@ export async function placeOrder(
 
         await markOrderPlaced(tx, deps.clock, cfg, id, operatorId, deps.attendance);
 
-        if (orderFlow === "ticket_then_pay" && serviceContext !== null) {
+        if (serviceContext?.serviceMode === "prepay") {
+          await tx
+            .update(workingOrders)
+            .set({ serviceMode: "ticket_then_pay" })
+            .where(eq(workingOrders.id, id));
+        }
+        if (serviceContext !== null && serviceContext.serviceMode !== "table_tab") {
           await enqueueCollectionTicket(tx, cfg, serviceContext.zoneId, locked.orderNumber);
         }
 

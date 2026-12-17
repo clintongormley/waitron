@@ -57,7 +57,7 @@ function mount(over: Partial<TillCounterScreen> = {}) {
   });
 }
 
-it("draws the basket total on the prepay foot with no Send", async () => {
+it("offers a smaller unpaid Send before the primary Pay total on a pay-first counter", async () => {
   const { el } = await mount();
   expect(el.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("till-basket")).not.toBeNull();
@@ -66,8 +66,35 @@ it("draws the basket total on the prepay foot with no Send", async () => {
   const pay = tender.shadowRoot!.querySelector('[data-foot="pay"]');
   expect(pay?.textContent).toContain("7,80");
   expect(pay?.getAttribute("variant")).toBe("primary");
-  expect(tender.shadowRoot!.querySelector('[data-foot="send"]')).toBeNull();
+  const send = tender.shadowRoot!.querySelector<HTMLElement>('[data-foot="send"]')!;
+  expect(send).toBeVisible();
+  expect(send.textContent?.trim()).toBe(t("action.send"));
+  expect(send.getAttribute("variant")).toBe("secondary");
+  expect(send.getBoundingClientRect().left).toBeLessThan(pay!.getBoundingClientRect().left);
+  expect(pay!.getBoundingClientRect().width / send.getBoundingClientRect().width).toBeCloseTo(
+    1.3,
+    1,
+  );
+  const placed = vi.fn();
+  el.addEventListener("place-order", placed);
+  await userEvent.click(send);
+  expect(placed).toHaveBeenCalledOnce();
   expect(el.shadowRoot!.querySelector("till-card-grid")).toBeNull();
+});
+
+it("keeps Send and its count primary on a pay-later counter", async () => {
+  const { el } = await mount({ orderFlow: "ticket_then_pay", wide: true });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  const pay = tender.shadowRoot!.querySelector('[data-foot="pay"]')!;
+  const send = tender.shadowRoot!.querySelector('[data-foot="send"]')!;
+  expect(pay.getAttribute("variant")).toBe("secondary");
+  expect(send.getAttribute("variant")).toBe("primary");
+  expect(send.textContent?.trim()).toBe(t("table.foot_send").replace("{n}", "1"));
+  expect(send.getBoundingClientRect().width / pay.getBoundingClientRect().width).toBeCloseTo(
+    1.3,
+    1,
+  );
 });
 
 it("shows a waiting order when no order is held, and removes the lists when both are empty", async () => {

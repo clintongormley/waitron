@@ -1006,7 +1006,7 @@ describe("GET /api/orders/counter-waiting", () => {
     expect(row(sentPrepay)).toMatchObject({
       status: "placed",
       canHandOver: false,
-      serviceMode: "prepay",
+      serviceMode: "ticket_then_pay",
     });
     expect(row(sentNothingToCook)).toMatchObject({ status: "placed", canHandOver: false });
     expect(row(paid)).toMatchObject({

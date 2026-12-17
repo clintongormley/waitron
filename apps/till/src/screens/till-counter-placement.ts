@@ -6,7 +6,7 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { LateSend } from "../api/drafts-api.js";
 import type { DiningChoice, MenuStateAnswer, TillProduct } from "../api/menu-api.js";
 import type { BillEditExpected, CustomItemApproval, SaleLine } from "../api/order-types.js";
-import type { HeldOrder, OrderFlow } from "../api/orders-api.js";
+import type { HeldOrder } from "../api/orders-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { SENT_DISH_SAVE_REFUSALS, stationNameOf } from "../i18n/sent-item-refusal.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -84,7 +84,6 @@ export interface CounterPlacementOptions {
   stage(): "order" | "collect";
   submitting(): boolean;
   counterService(): MenuStateAnswer["service"] | null;
-  collectFlow(): OrderFlow | undefined;
   fullInvoices(): boolean;
   products(): TillProduct[];
   capabilities(): CapabilityFlag[];
@@ -696,7 +695,7 @@ export class TillCounterPlacement {
           options.store.markChoiceSaved(choiceRevision);
         }
         await options.saveUnsavedReceiptLanguage(id);
-        if (!current() || options.collectFlow() === "prepay") return;
+        if (!current()) return;
         this.#unconfirmedPlace = {
           id,
           session,
@@ -725,6 +724,7 @@ export class TillCounterPlacement {
       if (!current()) return;
       this.#releasePlaceEditLock();
       this.#unconfirmedPlace = undefined;
+      options.setSavedCounterFlow("ticket_then_pay");
       options.setStage("collect");
       options.navigation.openCounterCollect(id);
       placed = true;

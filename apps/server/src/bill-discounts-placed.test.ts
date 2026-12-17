@@ -338,7 +338,7 @@ describe("a placed order outside a pay-after-sending zone files the 10% it holds
     await place(id);
     await tenPercentHeldOn(id);
     expect(await statusOf(venue, id)).toBe("placed");
-    expect(serviceModeOf(id)).toBe("prepay");
+    expect(serviceModeOf(id)).toBe("ticket_then_pay");
     return id;
   }
 

@@ -2073,6 +2073,39 @@ describe("prepare & collect — zone payment timing", () => {
     expect(await outstanding()).toEqual([]);
   });
 
+  it("sends once on a pay-first counter and takes payment later for that bill alone", async () => {
+    const { cfg, coffee, zoneId } = await modeVenue("prepay");
+    const deps = { admission: testTradingAdmission(), db: suite.db, backend, clock };
+    const park = async () => {
+      const id = randomUUID();
+      await parkOrder({ db: suite.db }, cfg, {
+        id,
+        zoneId,
+        lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
+      });
+      return id;
+    };
+    const id = await park();
+    const send = () => placeOrder(deps, cfg, id, OPERATOR);
+    await send();
+    const items = await ticketItemIdsFor(id);
+    expect(items).toHaveLength(1);
+    await send();
+    expect(await saleCount(id)).toBe(0);
+    const mode = async (bill: string) =>
+      (
+        await suite.db
+          .select({ mode: workingOrders.serviceMode })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, bill))
+      )[0]!.mode;
+    expect(await mode(id)).toBe("ticket_then_pay");
+    expect(await mode(await park())).toBe("prepay");
+    await paySavedBillInCash(deps, cfg, await paymentOperator(cfg), id, "1.50");
+    expect(await saleCount(id)).toBe(1);
+    expect(await ticketItemIdsFor(id)).toEqual(items);
+  });
+
   // MODE T (ticket_then_pay): at PLACE no fiscal doc, open → placed; at COLLECT `recordSale` immediate
   // files + settles, placed → settled.
   it("Mode T (ticket_then_pay): place files no fiscal doc; collect files immediate at collect", async () => {
