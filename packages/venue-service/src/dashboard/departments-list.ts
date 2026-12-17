@@ -366,11 +366,12 @@ export class DepartmentsList extends LitElement {
     return nothing;
   }
 
-  #open(row: DepartmentZoneRow, opener: HTMLElement) {
+  #open(row: DepartmentZoneRow, opener?: HTMLElement) {
     if (row.kind === "zone" && this.moving.has(row.id)) return;
+    const detail = row.kind === "department" ? { departmentId: row.id } : { zoneId: row.id };
     this.#emit(
       row.kind === "department" ? "open-department" : "edit-zone",
-      row.kind === "department" ? { departmentId: row.id, opener } : { zoneId: row.id, opener },
+      opener ? { ...detail, opener } : detail,
     );
   }
   #zoneOverride(zoneId: string, field: PolicyField) {
@@ -484,10 +485,7 @@ export class DepartmentsList extends LitElement {
         href: rowHref(row),
         disabled: moving,
         content: t("venue.edit"),
-        open: () => {
-          if (department || !this.moving.has(row.id))
-            this.#emit(department ? "open-department" : "edit-zone", detail);
-        },
+        open: () => this.#open(row),
       })}
       ${
         department

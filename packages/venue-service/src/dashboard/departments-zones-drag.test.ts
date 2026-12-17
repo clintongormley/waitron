@@ -343,18 +343,21 @@ it("a pending move disables only conflicting grips and a refusal preserves assig
   table.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-zone-z1"]')!.click();
   expect(opened).toHaveBeenCalledTimes(1);
 });
-it("moving 3 px on the zone link opens once without moving the zone", async () => {
-  const { el, table, writes } = await setup();
-  const link = table.shadowRoot!.querySelector('tr[data-row-key="zone:z1"] a.row-activate')!;
-  const opened = vi.fn();
-  el.addEventListener("edit-zone", opened);
-  await userEvent.dragAndDrop(link, link, {
-    sourcePosition: { x: 100, y: 16 },
-    targetPosition: { x: 103, y: 16 },
-  });
-  expect(opened).toHaveBeenCalledTimes(1);
-  expect(writes).toEqual([]);
-});
+it.each([3, 10])(
+  "moving %i px on the zone link opens once without moving the zone",
+  async (distance) => {
+    const { el, table, writes } = await setup();
+    const link = table.shadowRoot!.querySelector('tr[data-row-key="zone:z1"] a.row-activate')!;
+    const opened = vi.fn();
+    el.addEventListener("edit-zone", opened);
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 100, y: 16 },
+      targetPosition: { x: 100 + distance, y: 16 },
+    });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(writes).toEqual([]);
+  },
+);
 it("explains a counter move refusal and keeps the zone in its original department", async () => {
   const { el, table, grip } = await setup(async () => {
     throw {
