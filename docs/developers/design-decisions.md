@@ -210,6 +210,8 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 - **Owner decision, Station tabs:** spec `2026-12-11-a2008-kitchen-boards-design.md` §1, answers 11, 13, 14, 16, 17, 19 and 20, frames `k15` and `k17`, 11 Dec 2026. The built wide strip, 15 Dec 2026 23:21, "Yes, as built (Recommended)", and a hidden warning on a phone, "Show it at the edge (Recommended)" (`~/waitron-campaign-shared/desk/done/20261215-1603-k-6122-tabs.md`); the phone pictures with the line beside the mark, 16 Dec 2026 09:33, "Yes, land it" (`~/waitron-campaign-shared/desk/done/20261216-0019-k-6122-edge.md`); built in #6122. Not owner decisions: starting on Tabs (the watcher, 14 Dec 2026 15:53); the ring before the dot at an edge (lane K's reading of answer 11); the dot's exact sizes, measured from `k15`, and the gap's colour (lane P's reads, 15 Dec 2026).
 
+- **Owner decision, You on a kitchen board, 17 Dec 2026 10:15:** "Keep all four (Recommended)": Next on the PIN step, the full-width "PIN changed" message, the picker and PIN step in the board's language, and My hours keeping the till's top bar inside the dialog (`~/waitron-campaign-shared/desk/done/20261217-0620-d-a2010-kitchen-you-choices.md`; built in #6299).
+
 ## The kitchen column heading (Station, Pass and Pass display)
 
 - **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §§3.3, 3.8 and 3.12, frames `k1`, `k3`, `k6`, `k8` and `k9`, 11 Dec 2026; the folded strip, which no frame draws, 16 Dec 2026 09:46, "Yes, as built" (`~/waitron-campaign-shared/desk/done/20261216-0414-k-6134-folded.md`); built in #6134 and passed by lane P's read 3. Overview's 176 px on a board up to 1200 px wide, and its tighter bar, are the build's; not an owner decision.
