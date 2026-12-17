@@ -1041,6 +1041,9 @@ it("the proposal's own recovery controls check a lost command before explicitly 
   const time = form
     .shadowRoot!.querySelector("[name=attendanceTime0]")!
     .shadowRoot!.querySelector("[part=field]")!;
+  expect(getComputedStyle(why.querySelector("textarea")!).color).toBe(
+    getComputedStyle(time.querySelector("input")!).color,
+  );
   expect(getComputedStyle(why).borderStyle).toBe("dashed");
   expect(getComputedStyle(why).backgroundColor).toBe(getComputedStyle(time).backgroundColor);
   expect(getComputedStyle(why, "::after").content).toBe("none");

@@ -60,6 +60,9 @@ export const correctionDialogStyles = css`
   :host([dashboard]) .manager-fields wt-textarea[disabled]::part(field)::after {
     content: none;
   }
+  :host([dashboard]) .manager-fields wt-textarea[disabled]::part(control) {
+    color: var(--wt-color-text-muted);
+  }
   .manager-fields wt-textarea::part(control) {
     box-sizing: border-box;
     color: var(--wt-color-text);
