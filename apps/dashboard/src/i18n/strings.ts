@@ -4806,7 +4806,7 @@ export const en = {
     "Adding a product here also puts it on every menu that includes this menu.",
   "add_to_menus.load_error":
     "{name} is saved, but your menus could not be loaded, so it has not been added to any.",
-  "add_to_menus.failed": "{name} is saved, but it could not be added to these places:",
+  "add_to_menus.failed": "{name} is saved, but it could not be added to all the selected places.",
   "add_to_menus.none_chosen": "Choose at least one place, or skip this step.",
   "add_to_menus.confirm": "Add to menus",
   "add_to_menus.skip": "Skip",
@@ -10298,7 +10298,8 @@ export const es: Record<StringKey, string> = {
     "Añadir un producto aquí también lo añade a cada carta que incluye esta carta.",
   "add_to_menus.load_error":
     "{name} está guardado, pero no se pudieron cargar tus cartas, así que no se ha añadido a ninguna.",
-  "add_to_menus.failed": "{name} está guardado, pero no se pudo añadir a estos lugares:",
+  "add_to_menus.failed":
+    "{name} está guardado, pero no se pudo añadir a todos los lugares seleccionados.",
   "add_to_menus.none_chosen": "Elige al menos un lugar, u omite este paso.",
   "add_to_menus.confirm": "Añadir a las cartas",
   "add_to_menus.skip": "Omitir",

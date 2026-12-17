@@ -98,6 +98,7 @@ export class ProductAvailabilityActions {
   /** Shows `notice` for the selection `version` names. */
   notify(notice: ProductBatchNotice, version: number): void {
     this.selectionVersion = version;
+    if ("refusalWords" in notice) this.refusal = null;
     this.batchNotice = notice;
     this.host.requestUpdate();
   }
@@ -157,6 +158,7 @@ export class ProductAvailabilityActions {
           if (code === "product.deleted" || code === "product.not_found")
             this.host.api.liveData?.invalidate([{ type: "products" }]);
           const productId = (error as { params?: { productId?: string } })?.params?.productId;
+          this.refusal = null;
           this.batchNotice = {
             batch: true,
             name: productId === undefined ? undefined : names.get(productId),

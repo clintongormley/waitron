@@ -295,7 +295,8 @@ export const galicianProducts = {
     "Se engades aquí un produto, tamén se engade a todas as cartas que inclúen esta.",
   "add_to_menus.load_error":
     "Gardouse {name}, pero non se puideron cargar as cartas e non se engadiu a ningunha.",
-  "add_to_menus.failed": "Gardouse {name}, pero non se puido engadir aos lugares seleccionados:",
+  "add_to_menus.failed":
+    "Gardouse {name}, pero non se puido engadir a todos os lugares seleccionados.",
   "add_to_menus.none_chosen": "Non escolliches ningún lugar.",
   "add_to_menus.confirm": "Engade ás cartas",
   "add_to_menus.skip": "Omite",

@@ -1001,6 +1001,7 @@ export class ProductBrowser extends LitElement {
 
   readonly #changeAvailability = (event: CustomEvent<ProductAvailabilityChange>): void => {
     event.stopPropagation();
+    this.#listRefusals.clear();
     void this.#availability.changeOne(event.detail);
   };
 

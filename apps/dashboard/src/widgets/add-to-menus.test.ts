@@ -364,6 +364,7 @@ describe("dashboard-add-to-menus", () => {
     await tick(el, boxes(el, "m-lunch", "s-starters")[0]!);
     await tick(el, boxes(el, "m-lunch", "s-drinks")[0]!);
     await tick(el, boxes(el, "m-dinner", "root-dinner")[0]!);
+    const details = root(el).querySelector('[aria-live="polite"]');
     el.failures = [
       { sectionId: "s-drinks", reason: "The server could not do that." },
       { sectionId: "root-dinner", reason: "Try again." },
@@ -371,6 +372,7 @@ describe("dashboard-add-to-menus", () => {
     await el.updateComplete;
     const alert = button(el, "placement-error")!;
     expect(alert.hasAttribute("role")).toBe(false);
+    expect(details?.contains(alert)).toBe(true);
     expect(root(el).querySelector("wt-form-actions")!.error).toBe(
       t("add_to_menus.failed").replace("{name}", "Croquette"),
     );
@@ -554,7 +556,7 @@ describe("names holding replacement patterns", () => {
     await el.updateComplete;
     const alert = button(el, "placement-error")!.textContent!;
     expect(root(el).querySelector("wt-form-actions")!.error).toBe(
-      "Croquette $& is saved, but it could not be added to these places:",
+      "Croquette $& is saved, but it could not be added to all the selected places.",
     );
     expect(alert).toContain("Top level of Dinner $& Menu: Try again.");
   });

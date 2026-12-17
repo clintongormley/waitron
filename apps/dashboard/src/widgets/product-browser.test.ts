@@ -2704,6 +2704,22 @@ it.each(["Done", "view switch"])(
   },
 );
 
+it("does not bring an older switch refusal back after closing a batch refusal", async () => {
+  const api = bulkApi();
+  api.setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+  api.setProductsAvailability.mockRejectedValueOnce({ code: "server.internal" });
+  const el = await mountBrowser({ api: api as unknown as DashboardApi });
+  await userEvent.click(await availabilitySwitch(el, "bread"));
+  await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Bread"));
+  await selectKeys(el, ["folder:d"]);
+  await clickSelectionControl(el, "mark-available");
+  await vi.waitFor(() =>
+    expect(availabilityBanner(el)?.message).toBe(codeMessage("server.internal")),
+  );
+  await userEvent.click(availabilityBanner(el)!.shadowRoot!.querySelector("wt-icon-button")!);
+  expect(availabilityBanner(el)).toBeNull();
+});
+
 it.each(["bread", "cola"])("keeps only unrelated switch refusals for %s", async (id) => {
   const api = bulkApi();
   api.setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
@@ -4905,7 +4921,7 @@ it("saves a second name, and its box answers Enter, Esc and leaving it, while an
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 
-it.each(["typed blur", "blank blur", "Escape"])(
+it.each(["typed blur", "blank blur", "Escape", "Escape then switch"])(
   "keeps a late name refusal above the table when the newer name box ends by %s",
   async (exit) => {
     const el = await mountBrowser();
@@ -4927,7 +4943,7 @@ it.each(["typed blur", "blank blur", "Escape"])(
     expect(panel()?.getAttribute("role")).toBe("alert");
     expect(panel()!.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(box.error).toBe("");
-    if (exit === "Escape") await userEvent.keyboard("{Escape}");
+    if (exit.startsWith("Escape")) await userEvent.keyboard("{Escape}");
     else {
       if (exit === "typed blur") await userEvent.keyboard("Fresh");
       el.shadowRoot!.querySelector<HTMLElement>('[name="menu-search"]')!.focus();
@@ -4937,6 +4953,14 @@ it.each(["typed blur", "blank blur", "Escape"])(
       expect(el.api.updateCategory).toHaveBeenCalledExactlyOnceWith("f", { name: "Fresh" });
     else expect(el.api.createCategory).toHaveBeenCalledOnce();
     expect(panel()?.message).toBe(codeMessage("category.invalid"));
+    if (exit === "Escape then switch") {
+      el.api.setProductAvailability = vi
+        .fn()
+        .mockRejectedValue({ code: "authorization.not_permitted" });
+      await userEvent.click(await availabilitySwitch(el, "bread"));
+      await vi.waitFor(() => expect(panel()?.message).toContain("Bread"));
+      return;
+    }
     await menuAction(el, "add-category-d");
     expect(panel()).toBeNull();
   },

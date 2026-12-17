@@ -335,7 +335,7 @@ export class AddToMenus extends LitElement {
         ${dashboardReadNotice(this.loadError.error, this.retryLoad)}
       </div>`;
     if (this.menus === null) return this.#firstRead.render();
-    return html`${this.#failures()}
+    return html`<div aria-live="polite">${this.#failures()}</div>
       <p>${fill("add_to_menus.intro", { name: this.productName })}</p>
       ${this.#hasShared ? html`<p class="notice">${t("add_to_menus.shared_note")}</p>` : nothing}
       ${this.menus.map(
