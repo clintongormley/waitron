@@ -116,7 +116,7 @@ export class TillMenuSwitcher extends LitElement {
         margin: 0;
         padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4) var(--wt-space-3);
         font-size: var(--wt-font-size-md);
-        /* Keep the schedule line at 20.25 px so a one-menu panel stays about 131 px tall. */
+        /* Match the frame’s 20.25 px schedule line at 14 px and scale it with the text. */
         line-height: calc(20.25 / 14);
       }
       .when:focus-visible {
