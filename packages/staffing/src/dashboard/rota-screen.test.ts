@@ -357,3 +357,25 @@ it("a refresh cannot reopen a closing shift while Back is pending", async () => 
   expect(back).toHaveBeenCalledTimes(1);
   expect(editor(screen)?.open).toBe(false);
 });
+
+it.each([
+  [1280, "everyone", "rota-by-person"],
+  [1280, "station%3Akitchen", "rota-by-area"],
+  [390, "everyone", "rota-day"],
+] as const)(
+  "keeps day headings above the missing shift notice at %i in %s",
+  async (width, area, grid) => {
+    const originalViewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...originalViewport));
+    await page.viewport(width, 800);
+    const { screen } = await mount(shiftWeek + area + "/shift/missing");
+    const heading = () =>
+      week(screen)?.shadowRoot?.querySelector(grid)?.shadowRoot?.querySelector("[data-day-head]");
+    await expect.poll(heading).toBeTruthy();
+    const banner = screen.shadowRoot!.querySelector("wt-banner")!;
+    await expect.element(page.elementLocator(banner)).toBeVisible();
+    expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading()!.getBoundingClientRect().bottom,
+    );
+  },
+);

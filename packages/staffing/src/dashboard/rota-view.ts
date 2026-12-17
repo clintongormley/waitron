@@ -312,12 +312,23 @@ export class RotaView extends LitElement {
   #arriving: string | undefined;
   #narrowing = 0;
   readonly #resizes = new ResizeObserver(([entry]) => {
+    this.#placeNotice();
     const narrow = entry!.contentRect.width < PHONE_WIDTH;
     cancelAnimationFrame(this.#narrowing);
     // Set in this callback, the redraw would change the host's height inside the observer's own
     // pass, which the browser reports as a resize loop.
     this.#narrowing = requestAnimationFrame(() => (this.narrow = narrow));
   });
+  #placeNotice() {
+    const notice = this.querySelector<HTMLElement>(".list-refusal");
+    if (!notice) return;
+    const grid = this.renderRoot.querySelector("rota-day, rota-by-person, rota-by-area");
+    const heading = grid?.shadowRoot?.querySelector("[data-day-head]");
+    const offset = heading
+      ? heading.getBoundingClientRect().bottom - notice.getBoundingClientRect().top
+      : 0;
+    notice.style.setProperty("--wt-floating-refusal-offset", `${Math.max(0, offset)}px`);
+  }
   /** The target each count button last focused, to step on from. */
   #stepped: Partial<Record<"unfilled" | "partly" | "over", Target>> = {};
   readonly #queries = new QueryController(
@@ -967,7 +978,7 @@ export class RotaView extends LitElement {
             : nothing
         }
       </div>
-      <slot></slot>
+      <slot @slotchange=${this.#placeNotice}></slot>
       <span class="visually-hidden" role="status" data-test="attention-status"
         >${attention?.words ?? ""}</span
       >
