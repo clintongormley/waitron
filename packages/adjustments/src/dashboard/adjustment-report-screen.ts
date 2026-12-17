@@ -155,7 +155,8 @@ export class AdjustmentReportScreen extends LitElement {
       .alert {
         color: var(--wt-color-danger);
       }
-      .pickers {
+      .pickers,
+      #summary-heading + wt-card {
         margin-bottom: var(--wt-space-4);
       }
       .summary {
