@@ -21,6 +21,7 @@ function placedAt(table: TableState, pending: Map<string, TodayPlacement>): Tabl
 export interface ZoneOnScreen {
   tabs: ZoneTab[];
   marks: ReadonlyMap<string, ZoneJob>;
+  homeMarks: ReadonlyMap<string, ZoneJob>;
   refusedZone: FloorZone | undefined;
   activeKey: string | undefined;
   planned: boolean;
@@ -118,6 +119,9 @@ export class FloorZones {
     this.#zone = {
       tabs,
       marks,
+      homeMarks: overviewRooms
+        ? floorZoneMarks(options.tables, overviewRooms, options.drawnAt, "home")
+        : marks,
       refusedZone,
       activeKey,
       planned,

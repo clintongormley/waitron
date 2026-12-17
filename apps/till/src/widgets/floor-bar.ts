@@ -618,6 +618,7 @@ export function floorZoneMarks(
   tables: readonly TableState[],
   tabs: readonly ZoneTab[],
   now: number,
+  surface: "menu" | "home" = "menu",
 ): Marks {
   const shown = new Set(tabs.map((tab) => tab.key));
   const byZone = new Map<string, { table: TableState; kinds: MapKind[] }[]>();
@@ -629,7 +630,13 @@ export function floorZoneMarks(
   }
   const marks = new Map<string, ZoneJob>();
   for (const [zoneId, rows] of byZone) {
-    const kind = topTabKind(new Set(rows.flatMap((row) => row.kinds)));
+    const kinds = new Set(rows.flatMap((row) => row.kinds));
+    const kind =
+      surface === "home" && kinds.has("forgotten")
+        ? "forgotten"
+        : surface === "home" && kinds.has("overdue")
+          ? "overdue"
+          : topTabKind(kinds);
     if (kind === null) continue;
     const members = rows.filter((row) => row.kinds.includes(kind)).map((row) => row.table);
     const job = floorJob(kind, members, now);

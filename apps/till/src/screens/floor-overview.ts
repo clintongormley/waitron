@@ -50,24 +50,6 @@ export function floorOverview(
       @click=${() => (room ? select : selectCounter)(id)}
     ></wt-choice-tile>`;
   return html`<div data-floor-overview>
-    ${both ? html`<h2>${t("floor.seating_group")}</h2>` : nothing}
-    ${repeat(
-      rooms,
-      (r) => r.key,
-      ({ key, name }) => {
-        const members = tables.filter((table) => table.zoneId === key);
-        const due = members.flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : [])).sort()[0];
-        const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
-        return row(
-          key,
-          name,
-          true,
-          countText(free, "floor.home_free_count", "floor.home_free_one"),
-          marks.get(key) ??
-            (due ? { kind: "reserved", words: t("floor.booking_due_at") + " " + due } : undefined),
-        );
-      },
-    )}
     ${both ? html`<h2>${t("floor.counters_group")}</h2>` : nothing}
     ${repeat(
       counters,
@@ -86,6 +68,24 @@ export function floorOverview(
           words: [job.text, job.time].filter(Boolean).join(" "),
           warning: false,
         });
+      },
+    )}
+    ${both ? html`<h2>${t("floor.seating_group")}</h2>` : nothing}
+    ${repeat(
+      rooms,
+      (r) => r.key,
+      ({ key, name }) => {
+        const members = tables.filter((table) => table.zoneId === key);
+        const due = members.flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : [])).sort()[0];
+        const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
+        return row(
+          key,
+          name,
+          true,
+          countText(free, "floor.home_free_count", "floor.home_free_one"),
+          marks.get(key) ??
+            (due ? { kind: "reserved", words: t("floor.booking_due_at") + " " + due } : undefined),
+        );
       },
     )}
     ${parked.length ? html`<h2>${t("counter.floor_parked_heading")}</h2>` : nothing}

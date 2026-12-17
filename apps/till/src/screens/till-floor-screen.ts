@@ -753,7 +753,7 @@ export class TillFloorScreen extends LitElement {
                 ? floorOverview(
                     overviewRooms!,
                     listed,
-                    this.#zone.marks,
+                    this.#zone.homeMarks,
                     (key) => this.#selectZone(key),
                     this.counterCards,
                     this.openCounterFromCard ?? this.#openCounterFloor,

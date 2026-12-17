@@ -150,6 +150,21 @@ it.each(["list", "map"] as const)(
   },
 );
 
+it("shows Forgotten before Late and Late before Collect on home", async () => {
+  const ready = { ...roomy, readyToServe: 2 };
+  const late = table({ id: "late", zoneId: "z1", timingBand: "overdue" });
+  const forgotten = table({ id: "forgotten", zoneId: "z1", timingBand: "forgotten" });
+  const el = await mount({ tables: [ready, late, forgotten] });
+  const row = root(el).querySelector('[data-floor-overview-zone="z1"]')!;
+  expect(row.getAttribute("data-mark")).toBe("forgotten");
+  el.tables = [ready, late];
+  await settle(el);
+  expect(row.getAttribute("data-mark")).toBe("overdue");
+  el.tables = [ready];
+  await settle(el);
+  expect(row).toHaveProperty("hint", "Collect");
+});
+
 it("shows only a due home booking below higher alerts", async () => {
   const el = await mount({
     tables: [
@@ -216,7 +231,7 @@ it("shows parked balances and disables retrieval below the offline retry", async
   });
   expect(
     [...root(el).querySelectorAll("[data-floor-overview] h2")].map((h) => h.textContent),
-  ).toEqual(["Seating", "Counters", "Parked"]);
+  ).toEqual(["Counters", "Seating", "Parked"]);
   const retry = root(el).querySelector("[data-floor-retry]")!;
   expect(retry.checkVisibility()).toBe(true);
   expect(retry.getBoundingClientRect().bottom).toBeLessThanOrEqual(
