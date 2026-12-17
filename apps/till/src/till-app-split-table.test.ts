@@ -2704,7 +2704,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         },
       );
 
-      it("party.out_of_date shows the table change at the bottom after refreshing the order and floor", async () => {
+      it("party.out_of_date refreshes the bills and floor and shows the table change at the bottom", async () => {
         const el = await panelWith(refused({ code: "party.out_of_date" }));
         await tick(el, "b2");
         const before = reads();
