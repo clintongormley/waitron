@@ -6177,6 +6177,7 @@ describe("department transfers across operator lifetimes", () => {
             id: "beans",
             name: "Coffee beans",
             pricingUnit: "weight",
+            unit: productUnit({ pricingUnit: "weight" }),
           },
           quantity: "2.500",
         },
