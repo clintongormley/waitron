@@ -1,13 +1,36 @@
+import type { FloorZone } from "../api/floor-api.js";
+import type { BillLookupRow } from "../api/find-bill-api.js";
+import type { CounterListRefresh } from "./counter-list-refresh.js";
+import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
+import type { FoundBillReopen } from "./found-bill-reopen.js";
+import { foundBillEdit, partPaidTableBill } from "../state/bill-edit.js";
+import type { CustomerChangeOpen } from "./till-receipt-customer-change.js";
+import type { CustomerChangeFlow } from "../customer-change-flow.js";
+import type { FullInvoiceReissueFlow } from "../full-invoice-reissue-flow.js";
+import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
+import type { CounterPlacementOptions } from "./till-counter-placement.js";
+import { heldOrderLoadRefusal } from "../till-app-helpers.js";
+import type { CardOutcomeMark } from "../state/presented-reader.js";
+import type { FoundBillPay, FoundBillError } from "../state/found-bill-pay.js";
+import type { WholeBillPay } from "../state/whole-bill-pay.js";
+import type { FindBillCloseDetail } from "../widgets/find-bill-dialog.js";
+import { printAgainToggled } from "../print-again-history.js";
+import type { TillLeaveController } from "../till-leave.js";
+import type { BillEditExpected } from "../api/order-types.js";
+import type { TableBillNavigationHost } from "../state/till-table-bill-navigation.js";
+import type { PaymentSlipAction } from "../widgets/pay-equipment.js";
+import type { TillCounterOrderLoading } from "./till-counter-order-loading.js";
+import type { BillPaymentChecks } from "../state/bill-payment-checks.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { TillSaleResult } from "../api/payments-api.js";
-import type { DeviceEquipment } from "../api/device-session-api.js";
+import type { TillSaleResult, ShownInvoice } from "../api/payments-api.js";
+import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
-import type { Drill } from "../state/till-app-types.js";
+import type { Drill, WholePayment } from "../state/till-app-types.js";
 import type { TillNavigation } from "../till-navigation.js";
 import type { CancellingItem } from "../state/bill-windows.js";
 import type { ItemCancellation } from "./item-cancellation.js";
@@ -62,10 +85,51 @@ interface FoundBillOpeningHost {
   setTicketWorkingOrderId(value: string | undefined): void;
   givingBack: GivingBack | null;
   setGivingBackHeld(value: object | null): void;
-  showTicket(id: string | undefined, historical: HistoricalReceipt): void;
+  showTicket(id: string | undefined, historical: HistoricalReceipt | null): void;
   refundMethodAllowed(row: RefundableTender): boolean;
   onLogout(): void;
-  onFindBillOpen(id: string): void;
+  opening: Pick<
+    TableBillNavigationHost,
+    "activeTab" | "formFactor" | "resolveScreen" | "tables" | "requestLeave"
+  >;
+  placement: Pick<CounterPlacementOptions, "store" | "fullInvoices">;
+  unansweredWholePayments: Map<string, WholePayment>;
+  unknownCardOutcome: Map<string, CardOutcomeMark>;
+  basketOwner: object;
+  foundReopen(): FoundBillReopen;
+  paymentChecks(): BillPaymentChecks;
+  loading(): TillCounterOrderLoading;
+  counterListRefresh(): CounterListRefresh;
+  wholePay(): WholeBillPay;
+  foundBillPay(): FoundBillPay;
+  customerChange(): CustomerChangeFlow;
+  fullInvoice(): FullInvoiceReissueFlow;
+  mayOpenDrawer(): boolean;
+  leave(): TillLeaveController;
+  collectionBill(): BillLookupRow | null;
+  setCollectionBill(value: BillLookupRow | null): void;
+  findBillError(): FoundBillError | undefined;
+  setFindBillError(value: FoundBillError | undefined): void;
+  foundSlip(): { billId: string; paymentId: string } | null;
+  setFoundSlip(value: { billId: string; paymentId: string } | null): void;
+  findingBill(): boolean;
+  setFindingBill(value: boolean): void;
+  handheldMode(): boolean;
+  zones(): FloorZone[];
+  giveBackOffered(): boolean;
+  invoiceLocale(): string;
+  deviceId(): string | undefined;
+  paymentsPaused(): boolean;
+  paymentSent(id: string): boolean;
+  onBackToCounter(): void;
+  onTabSelect(key: string, fromHistory: boolean, replace: boolean, counterFloor: boolean): void;
+  releaseCounterOrder(id: string): void;
+  billPayingNow(id: number): BillPaying | null;
+  closeBillPaying(): void;
+  paymentSlip(id: string, paymentId: string): PaymentSlipAction | undefined;
+  takesCash(): boolean;
+  readerOnly(id: string | undefined): boolean;
+  panelInset(): number;
   leaveFindBill(): void;
 }
 
@@ -434,10 +498,314 @@ export class FoundBillOpening {
       .busy=${this.host.findBillBusy()}
       .active=${this.host.drill?.kind === "find-bill"}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
-        void this.host.onFindBillOpen(event.detail.row.workingOrderId)}
+        void this.onFindBillOpen(event.detail.row.workingOrderId)}
       @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;
+  }
+  #collectionObservation?: {
+    billId: string;
+    api: TillApi;
+    session: number;
+    expectedEdit: BillEditExpected | null | undefined;
+    shownInvoice: ShownInvoice;
+  };
+  get observation() {
+    return this.#collectionObservation;
+  }
+  async onFindBillOpen(workingOrderId: string, reopened?: { paid: boolean }): Promise<void> {
+    const h = this.host;
+    if (h.drill?.kind !== "find-bill" || h.findBillBusy()) return;
+    h.deferredClose().foundSelectionChanged();
+    const controller = this.startRead();
+    const session = h.operatorSession();
+    const api = h.api();
+    const visit = this.visit;
+    const current = () =>
+      h.isConnected() &&
+      api === h.api() &&
+      h.drill?.kind === "find-bill" &&
+      session === h.operatorSession() &&
+      visit === this.visit;
+    h.setFindBillBusy(true);
+    h.setErrorKey(undefined);
+    try {
+      const showPaid = async () => {
+        const result = await h.api().getFiledTicket(workingOrderId, { receiptPreview: true });
+        if (!current()) return;
+        h.setResult(result);
+        h.showTicket(workingOrderId, null);
+        h.navigation().openFoundDocument();
+      };
+      if (reopened?.paid) return await showPaid();
+      const row = await api.getFindBill(workingOrderId, { signal: controller.signal });
+      if (!current()) return;
+      const pending = h.unansweredWholePayments.get(row.workingOrderId);
+      const presentedWithoutCounter =
+        !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
+      if (row.collectionStatus !== null || pending !== undefined || presentedWithoutCounter) {
+        if (pending === undefined && h.paymentsPaused()) return;
+        this.#collectionObservation = {
+          billId: row.workingOrderId,
+          api,
+          session,
+          expectedEdit: foundBillEdit(row),
+          shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
+        };
+        h.setCollectionBill(
+          h.foundReopen().collection(row, pending, {
+            fullInvoices: h.placement.fullInvoices(),
+            capabilities: h.capabilities(),
+            permissions: h.permissions(),
+          }),
+        );
+        h.setFindBillError(undefined);
+        h.setFindingBill(true);
+        return h.navigation().openPay(row.workingOrderId, "counter");
+      }
+      if (partPaidTableBill(row)) {
+        await h.paymentChecks().openBillPaying("contribution", [], row.stillOwed, {
+          surface: "counter",
+          billId: row.workingOrderId,
+          visit: session,
+          printed: true,
+          startAtAmount: true,
+          found: {
+            expectedEdit: foundBillEdit(row),
+            label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+            invoice: row,
+          },
+        });
+        return;
+      }
+      if (row.partyId !== null) {
+        h.setErrorKey("held.stale");
+        return;
+      }
+      if (row.state === "paid-not-handed-over") return await showPaid();
+      if (row.orderStatus === "placed" && !h.paymentSent(row.workingOrderId) && h.paymentsPaused())
+        return;
+      await h.leave().coordinator.request({
+        scopes: [h.basketOwner],
+        reason: "navigation",
+        proceed: async () => {
+          if (!current()) return;
+          if (row.orderStatus === "placed") {
+            await h
+              .loading()
+              .onPayWaitingOrder(
+                new CustomEvent("pay-waiting-order", { detail: { id: row.workingOrderId } }),
+                () => !current(),
+                controller.signal,
+              );
+            if (current() && h.placement.store.id === row.workingOrderId) h.onBackToCounter();
+          } else if (row.orderStatus === "open") {
+            // The held list predates this bill; the Counter reads what was paid on it from there.
+            const toCounter =
+              reopened !== undefined && h.opening.resolveScreen("counter") === "counter";
+            if (toCounter) await h.counterListRefresh().refreshHeldUntilNewest(() => !current());
+            await h
+              .loading()
+              .loadHeldOrder(row.workingOrderId, () => !current(), controller.signal);
+            if (!current() || h.placement.store.id !== row.workingOrderId) return;
+            if (toCounter) return h.onTabSelect("counter", false, false, true);
+            h.onBackToCounter();
+            const unpaid = row.state !== "part-paid";
+            if (!unpaid || !this.#canLoadFoundCounterBill()) {
+              // Only a handheld's pay window offers the whole bill as a way to pay.
+              const whole = unpaid && h.handheldMode();
+              await h
+                .paymentChecks()
+                .openBillPaying(
+                  whole ? "whole" : "contribution",
+                  h.paymentChecks().counterPayLines(),
+                  unpaid && !whole ? row.stillOwed : undefined,
+                  { surface: "counter", billId: row.workingOrderId, visit: session },
+                );
+            }
+          } else h.setErrorKey("held.stale");
+        },
+      });
+    } catch (error) {
+      if (current()) h.setErrorKey(heldOrderLoadRefusal(error));
+    } finally {
+      if (session === h.operatorSession() && visit === this.visit) h.setFindBillBusy(false);
+    }
+  }
+  async rereadFoundInvoice(billId: string): Promise<void> {
+    const observation = this.#collectionObservation;
+    const row = await this.host
+      .api()
+      .getFindBill(billId)
+      .catch(() => undefined);
+    if (row?.workingOrderId !== billId || this.#collectionObservation !== observation) return;
+    if (observation?.billId === billId)
+      this.#collectionObservation = {
+        ...observation,
+        shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
+      };
+  }
+
+  #canLoadFoundCounterBill(): boolean {
+    return (
+      this.host.opening.formFactor() === "till" &&
+      this.host.opening.resolveScreen("counter") === "counter"
+    );
+  }
+
+  releaseFoundCounterBill(open: PayingOrder): void {
+    if (
+      open.surface !== "counter" ||
+      this.host.opening.activeTab() === "counter" ||
+      this.#canLoadFoundCounterBill()
+    )
+      return;
+    this.host.releaseCounterOrder(open.billId);
+  }
+
+  closeFoundPaid(): void {
+    this.host.renderRoot().querySelector("till-find-bill-dialog")?.closeSaved();
+    this.host.setFoundSlip(null);
+    this.host.setFindingBill(false);
+  }
+
+  /** Shows no Paid: the payment's sender may have signed out, and another person signed in. */
+  wholePaidLate(billId: string): void {
+    if (this.host.findingBill() && this.host.collectionBill()?.workingOrderId === billId) {
+      this.host.wholePay().closePresented();
+      this.closeFoundPaid();
+    }
+    this.host.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
+  }
+
+  foundWindowError(): FoundBillError | undefined {
+    return this.host
+      .foundBillPay()
+      .windowError(this.host.findBillError(), this.host.unknownCardOutcome);
+  }
+
+  #foundSlipAction(): PaymentSlipAction | undefined {
+    const slip = this.host.foundSlip();
+    if (slip !== null && slip.billId === this.host.collectionBill()?.workingOrderId)
+      return this.host.paymentSlip(slip.billId, slip.paymentId);
+  }
+
+  async openReceiptFromPay(open: BillPaying, saleId: string, giveBack?: false): Promise<void> {
+    if (this.host.billPayingNow(open.id) === null) return;
+    const origin = this.host.drill;
+    this.host.closeBillPaying();
+    this.releaseFoundCounterBill(open);
+    await this.openHistoricalReceipt(
+      { saleId, workingOrderId: null, refundId: null, returnTo: "origin", giveBack },
+      () => this.host.drill === origin,
+    );
+  }
+
+  findBill() {
+    this.host.opening.requestLeave(() => {
+      this.cancelFindBillRead();
+      this.host.setFindBillError(undefined);
+      this.host.historicalReceipt = null;
+      this.host.navigation().pushDrill({ kind: "find-bill" });
+    });
+  }
+  closeWindow(detail: FindBillCloseDetail | null) {
+    this.host.foundReopen().reset();
+    this.host.setFoundSlip(null);
+    this.host.navigation().dismissPay("counter");
+    if (detail && "deferred" in detail)
+      return this.host.deferredClose().openFound(this.host.collectionBill());
+    const sale = detail && { ...detail, workingOrderId: null, refundId: null };
+    if (sale) void this.openHistoricalReceipt(sale);
+  }
+
+  collectionWindow() {
+    const h = this.host;
+    if (!h.findingBill()) return nothing;
+    const bill = h.collectionBill();
+    return html`<till-find-bill-dialog
+        .bill=${bill}
+        .behindPay=${h.wholePay().presentedNow()?.found === true && h.panelInset() > 0}
+        .unconfirmed=${bill !== null && h.unansweredWholePayments.has(bill.workingOrderId)}
+        .takesCash=${h.takesCash()}
+        .takesManualCard=${h.capabilities().includes("hand-keyed-card-payment")}
+        .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}
+        .busy=${h.findBillBusy()}
+        .cardUnanswered=${h.readerOnly(bill?.workingOrderId)}
+        .error=${this.foundWindowError()}
+        .paymentSlip=${this.#foundSlipAction()}
+        .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}
+      ></till-find-bill-dialog
+      >${h.foundReopen().render()}`;
+  }
+  ticketBody(message: unknown) {
+    const h = this.host;
+    const delivery = h.documentDelivery().view;
+    if (h.historicalReceipt?.kind === "refund")
+      return html`<till-refund-acknowledgment
+        slot="drill"
+        .acknowledgment=${h.historicalReceipt.acknowledgment}
+        .busy=${h.findBillBusy() || delivery.refundPrintBusy}
+        .canPrint=${h.mayPrintReceipt()}
+        @refund-original=${(event: Event) => {
+          event.stopPropagation();
+          void this.openRefundOriginal();
+        }}
+        @back-to-find-bill=${() => this.backToFindBill()}
+      ></till-refund-acknowledgment>`;
+    return html`<till-ticket-view
+      .refundable=${h.giveBackOffered()}
+      .refundableTenders=${h.refundableTenders()}
+      .found=${h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.found : ""}
+      @give-back-open=${() => this.openGiveBack()}
+      .fullInvoiceApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
+      .customerChangeApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
+      @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => h.customerChange().start(event.detail)}
+      .saleId=${h.historicalReceipt?.saleId ?? ""}
+      .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt)}
+      .fullInvoiceLineParts=${h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt)}
+      .fullInvoiceMade=${h.fullInvoice().madeFrom(h.historicalReceipt?.saleId)}
+      @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void h.fullInvoice().start(event.detail.saleId, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.workingOrderId : null)}
+      @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
+      .historical=${h.historicalReceipt !== null}
+      .receiptCopiesOnly=${h.documentDelivery().ticketDeliveryTarget()?.transaction === true}
+      .historicalDelivery=${h.historicalReceipt?.kind === "invoice" && h.documentDelivery().ticketDeliveryTarget() !== undefined}
+      .autoRefreshBillDelivery=${h.documentDelivery().billFullInvoice}
+      .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
+      @back-to-find-bill=${() => h.navigation().backFromFoundDocument(false, () => h.opening.requestLeave(() => this.backToFindBill()))}
+      .backKey=${h.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.title"}
+      slot="drill"
+      .result=${h.result()}
+      .invoiceLocale=${h.invoiceLocale()}
+      .originalReceiptAvailable=${delivery.originalReceiptAvailable}
+      .originalReceiptPrint=${delivery.originalReceiptPrint}
+      .originalReceiptBusy=${delivery.originalReceiptBusy}
+      .originalReceiptReadFailed=${delivery.originalReceiptReadFailed}
+      .deliveries=${delivery.invoiceDeliveries}
+      .deliveriesReadFailed=${delivery.invoiceDeliveriesReadFailed}
+      .invoicePrintersEnabled=${h.deviceId() !== undefined && h.documentDelivery().ticketDeliveryTarget() !== undefined}
+      .invoiceEquipment=${delivery.invoiceEquipment}
+      .receiptEquipment=${delivery.receiptEquipment}
+      .deviceReceiptRole=${h.deviceEquipment()?.roles.find((role) => role.role === "receipt")}
+      .copyLanguages=${h.documentDelivery().copyLanguages(h.result()?.locale)}
+      .printAgain=${h.documentDelivery().printAgain}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => printAgainToggled(h.navigation(), event)}
+      .invoicePrinterValue=${delivery.invoicePrinterValue}
+      .invoicePrinterLoading=${delivery.invoicePrinterLoading}
+      .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}
+      .invoicePrinterBlocked=${delivery.invoicePrinterBlocked}
+      .invoicePrinterError=${delivery.invoicePrinterError}
+      @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void h.documentDelivery().readInvoicePrinters(event.detail.role)}
+      @equipment-change=${(event: CustomEvent<EquipmentChange>) => h.documentDelivery().onInvoiceEquipmentChange(event)}
+      @invoice-printer-retry=${() => h.documentDelivery().onInvoicePrinterRetry()}
+      .deliveryBusy=${delivery.invoiceDeliveryBusy}
+      .deliveryRefusal=${delivery.invoiceDeliveryRefusal}
+      .emailOpen=${delivery.invoiceEmailOpen}
+      .emailRefusal=${delivery.invoiceEmailRefusal}
+      .canPrintReceipt=${h.mayPrintReceipt()}
+      .canOpenDrawer=${h.mayOpenDrawer()}
+      >${message}</till-ticket-view
+    >`;
   }
 }
