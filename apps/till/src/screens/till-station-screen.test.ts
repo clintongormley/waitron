@@ -618,13 +618,27 @@ describe("till-station-screen", () => {
   const diskFull = { code: "storage.disk_full", status: 507 };
 
   it("a bump refused on a full disk says so and still reloads the queue", async () => {
-    const api = stubApi({ advanceTicketItem: vi.fn().mockRejectedValue(diskFull) });
+    const api = stubApi({
+      reprintOrder: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      advanceTicketItem: vi.fn().mockRejectedValue(diskFull),
+    });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     bump(el);
     await flush(el);
     expect(alertText(el)).toEqual([codeMessage("storage.disk_full")]);
     expect(api.getStationQueue).toHaveBeenCalledTimes(2);
+    queueWidget(el)!.shadowRoot!.querySelector<HTMLElement>('[data-reprint="wo-1"]')!.click();
+    await flush(el);
+    const close = el
+      .shadowRoot!.querySelector("[data-refusal=reprintErrorCode]")!
+      .shadowRoot!.querySelector("wt-icon-button")!
+      .shadowRoot!.querySelector("button")!;
+    close.focus();
+    close.click();
+    await el.updateComplete;
+    expect(alertText(el)).toEqual([codeMessage("storage.disk_full")]);
+    expect(document.activeElement).toBe(el);
   });
 
   it("the next bump clears the full-disk line", async () => {
@@ -5236,6 +5250,17 @@ describe("operator station-today controls", () => {
     expect(board.textContent).toContain(codeMessage("storage.disk_full"));
     expect(opening.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       board.getBoundingClientRect().top - 8,
+    );
+    const close = opening
+      .shadowRoot!.querySelector("wt-icon-button")!
+      .shadowRoot!.querySelector("button")!;
+    close.focus();
+    close.click();
+    await control()!.updateComplete;
+    expect(opening.isConnected).toBe(false);
+    expect(board.isConnected).toBe(true);
+    expect(control()!.shadowRoot!.activeElement).toBe(
+      control()!.shadowRoot!.querySelector("[data-action]"),
     );
   });
   it("shows the selected station status above its queue", async () => {

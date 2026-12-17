@@ -142,6 +142,7 @@ describe("first-sign-in clock page", () => {
     expect(
       el.shadowRoot!.querySelector(".first-read-notice [role=alert]")?.textContent?.trim(),
     ).toBe("Cannot read clock");
+    expect(el.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(1);
     const seen: string[] = [];
     el.addEventListener("retry-clock-read", () => seen.push("retry"));
     el.addEventListener("cancel-clock-in", () => seen.push("cancel"));

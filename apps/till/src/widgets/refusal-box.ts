@@ -6,6 +6,7 @@ import {
   type ReactiveElement,
   type TemplateResult,
 } from "lit";
+import { ref } from "lit/directives/ref.js";
 import "@waitron/ui/src/components/wt-banner.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
@@ -92,10 +93,26 @@ export const localRefusalStyles = [
   `,
 ];
 
+/** Let the last kitchen card scroll above the boxes without moving earlier cards. */
+function boardRoom() {
+  let resize: ResizeObserver | undefined;
+  return ref((stack) => {
+    resize?.disconnect();
+    const screen = stack?.closest<HTMLElement>(".screen");
+    if (!stack || !screen) return;
+    resize = new ResizeObserver(([entry]) => {
+      screen.style.setProperty("--board-messages", `${entry!.contentRect.height}px`);
+    });
+    resize.observe(stack);
+  });
+}
+
 export const localRefusals = (...messages: (TemplateResult | typeof nothing)[]) =>
   messages.every((message) => message === nothing)
     ? nothing
-    : html`<div part="local-refusals" data-local-refusals data-refusal-stack>${messages}</div>`;
+    : html`<div ${boardRoom()} part="local-refusals" data-local-refusals data-refusal-stack>
+        ${messages}
+      </div>`;
 
 export const refusalBoxStyles = [
   refusalStackStyles,

@@ -13,6 +13,12 @@ export const kitchenScreenLayout = css`
     padding: var(--wt-space-4);
   }
 
+  .screen:has([data-local-refusals])::after {
+    content: "";
+    flex: none;
+    height: var(--board-messages, 0px);
+  }
+
   .screen[data-device-header] {
     gap: var(--wt-space-2);
     padding-block: 0 var(--wt-space-5);

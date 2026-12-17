@@ -279,7 +279,8 @@ export class TillShell extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has("clockError") || this.clockBusy) this.clockMessageClosed = false;
+    if (changed.has("clockError") || (changed.has("clockBusy") && this.clockBusy))
+      this.clockMessageClosed = false;
     this.floatReader.update(this.waiterFloat);
     markOrderEdge(this, this.drillNodes ?? [], this.drillEdge);
   }

@@ -163,6 +163,19 @@ describe("the Point of Sale shell", () => {
     expect(retry.isConnected).toBe(true);
     expect(el.shadowRoot!.activeElement).toBe(retry);
   });
+  it("allows dismissal while a busy clock is waiting for an answer", async () => {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      formFactor: "phone-portrait",
+      operatorName: "Ana",
+      clockAvailable: true,
+      clockBusy: true,
+      clockError: t("attendance.uncertain"),
+    });
+    const more = await openTillMore(el);
+    more.querySelector("wt-banner")!.dispatchEvent(new CustomEvent("wt-close"));
+    await el.updateComplete;
+    expect(more.querySelector("wt-banner")).toBeNull();
+  });
   it("omits the language chooser when loadLocales is not supplied (no throw-on-open surface)", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
       formFactor: "phone-portrait",

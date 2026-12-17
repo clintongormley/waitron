@@ -922,6 +922,30 @@ describe("A773 pass screen: a refusal line after a press low in a long column", 
       expectInView(tableChanged(el));
     });
 
+    it(`at ${width} px, can scroll the last card clear of both refusals`, async () => {
+      await pageAt(width, height);
+      const el = await mountTill(
+        fakeApi({
+          getDevicePassBoard: vi.fn().mockResolvedValue(deviceBoard(longReadyBoard)),
+          bumpGroupReady: vi.fn().mockRejectedValue(refused("server.internal", 500)),
+          reprintOrder: vi.fn().mockRejectedValue(refused("printer.not_found", 502)),
+        }),
+      );
+      const last = () => lowControl(el, '[data-card="group:g-12"] [data-reprint="order-12"]');
+      await pressLow(el, '[data-group-ready="g-12"]');
+      last().click();
+      await flush(el);
+      expect(leverError(el)).not.toBeNull();
+      const stack = el.shadowRoot!.querySelector("[data-refusal-stack]")!;
+      expect(stack.children).toHaveLength(2);
+      await expect
+        .poll(() => {
+          scroller().scrollTop = scroller().scrollHeight;
+          return last().getBoundingClientRect().bottom - stack.getBoundingClientRect().top;
+        })
+        .toBeLessThanOrEqual(0);
+    });
+
     it(`at ${width} px, brings a refused reprint into view`, async () => {
       await pageAt(width, height);
       const reprint = vi.fn().mockRejectedValue(refused("printer.not_found", 502));
