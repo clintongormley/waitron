@@ -123,6 +123,7 @@ describe.each(["light", "dark"] as const)("Extras and Options pages (%s)", (them
     ["extras", "extra-lists", "used-by-extra-e1"],
     ["options", "option-lists", "used-by-option-o1"],
   ] as const)("accessible %s detail modal", async (kind, testId, control) => {
+    history.replaceState(null, "", `/${kind}`);
     const { el, host } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
       { api: api("populated"), kind },

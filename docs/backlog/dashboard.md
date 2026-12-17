@@ -37,6 +37,7 @@ rows or Edit links. In the Adjustment report, person and Guests links open their
 the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
 Receipt and A4 printer editors open from Edit in the row menu or printer details. Calibrate
 printer links to step one. Extras and Options link to their editors from the row menu and Used by.
+Ctrl-click or Cmd-click the count to open Used by over the library in a new tab.
 In Purchases, the phone row and both Edit links open the received invoice over its list.
 In Bookings, the phone row and both Edit links open the reservation over its selected day.
 Payment numbers open the document over Invoices on its issue date for staff with Invoices access.

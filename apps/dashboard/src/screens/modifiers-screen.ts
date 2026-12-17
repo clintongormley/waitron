@@ -8,6 +8,7 @@ import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   DialogEntryHistory,
   itemEditLink,
+  tableTextLinkStyles,
   rowActionTail,
   UrlStateController,
   navigationGuardFor,
@@ -48,7 +49,14 @@ import type {
 } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
-import { dashboardPath, leftToBrowser, modifierListPath, optionEditor } from "../navigation.js";
+import {
+  dashboardPath,
+  leftToBrowser,
+  modifierListPath,
+  modifierUsagePath,
+  usedBy,
+  optionEditor,
+} from "../navigation.js";
 import { ChildEditorAddress, childNavigationScopes } from "./child-editor-address.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -86,6 +94,7 @@ export class ModifiersScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    tableTextLinkStyles,
     css`
       :host {
         display: block;
@@ -109,32 +118,20 @@ export class ModifiersScreen extends LitElement {
         color: var(--wt-color-primary-text);
         text-decoration: underline;
       }
-      /* The count opens the Used by popup, so it reads as a link: underlined, at the body weight,
-         and in the wide table with no inline padding so it lines up with the column's other text. The count's
-         wt-button exports its inner button as this part: its own part is one boundary deeper than
-         the screen's styles reach. */
-      wt-data-table::part(used-by) {
-        padding-inline: 0;
-        text-align: start;
-        font-weight: var(--wt-font-weight-normal);
-        text-decoration: underline;
+      wt-data-table:not([phone-rows])::part(used-by) {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--wt-tap-min);
+        min-inline-size: var(--wt-tap-min);
       }
-
       /* In a phone row the count is a link in a line of small text. It takes a little room round its
          words without making the line taller, so the name above it stays pressable, and its focus
          outline sits close round the words, clear of the name. The ::after below takes as much
          again under them, outside the outline. */
-      wt-data-table[phone-rows]::part(used-by-count) {
-        --wt-tap-min: 0;
-        --wt-action-border: 0;
-        --wt-action-font-size: var(--wt-font-size-sm);
-        --wt-action-text: var(--wt-color-primary-text);
-        --wt-action-padding: var(--wt-space-1);
-        margin: calc(-1 * var(--wt-space-1));
-      }
       wt-data-table[phone-rows]::part(used-by) {
         position: relative;
-        padding-inline: var(--wt-space-1);
+        padding: var(--wt-space-1);
+        margin: calc(-1 * var(--wt-space-1));
       }
       wt-data-table[phone-rows]::part(used-by)::after {
         content: "";
@@ -210,6 +207,7 @@ export class ModifiersScreen extends LitElement {
     () => {
       this.loadError = null;
       if (this.#loadFailed) void this.#load();
+      else if (this.#url.read("view") === usedBy) this.#restore();
     },
   );
   #loadFailed = false;
@@ -321,6 +319,8 @@ export class ModifiersScreen extends LitElement {
   #restore(): void {
     if (this.#url.read("dashboard") !== this.kind) return;
     const id = this.#url.read("list");
+    const usage = this.#url.read("view") === usedBy;
+    if (this.viewing && (!usage || this.viewing.id !== id)) this.#closeModal("view");
     if (id === null) {
       this.optionId = null;
       if (this.editing?.value) this.#dismissEditor();
@@ -328,9 +328,14 @@ export class ModifiersScreen extends LitElement {
       return;
     }
     if (this.loading || this.loadError) return;
+    const list = this.#lists(this.kind).find((each) => each.id === id);
+    if (usage && list) {
+      if (this.editing) this.#dismissEditor();
+      if (!this.viewing) this.#openModal("view", this.kind, list);
+      return;
+    }
     this.optionId = this.#optionAddress.read(id);
     if (this.editing?.value?.id === id) return;
-    const list = this.#lists(this.kind).find((each) => each.id === id);
     if (list) this.#edit(this.kind, list);
     else {
       this.#dismissEditor();
@@ -338,10 +343,19 @@ export class ModifiersScreen extends LitElement {
       this.#replaceWithList();
     }
   }
-  #openList(id: string): void {
+  #openList(id: string, view: typeof usedBy | null = null, replace = false): void {
     if (this.#url.read("dashboard") !== this.kind) return;
-    void this.#editorHistory.push(id, [optionEditor]);
+    void this.#editorHistory.writeStep(
+      id,
+      { view, [optionEditor]: null },
+      { start: true, replace },
+    );
     if (!navigationGuardFor(window)) this.#restore();
+  }
+  #closeUsage(): void {
+    if (!this.viewing) return;
+    void this.#editorHistory.close(this.viewing.id, ["view", optionEditor]);
+    if (!navigationGuardFor(window) && this.#url.read("list") === null) this.#restore();
   }
   #closeEditor(): void {
     const id = this.editing?.value?.id;
@@ -363,7 +377,7 @@ export class ModifiersScreen extends LitElement {
       const address = new URL(guard.href);
       address.pathname = modifierListPath(this.kind);
       guard.rewrite(address);
-    } else this.#url.write({ list: null, [optionEditor]: null }, true);
+    } else this.#url.write({ list: null, view: null, [optionEditor]: null }, true);
   }
   #dismissEditor(): void {
     this.#resetProductEditor();
@@ -560,15 +574,18 @@ export class ModifiersScreen extends LitElement {
   #usageCell(kind: Kind, list: ModifierList) {
     const counts = this.#usageCounts(list);
     if (counts.length === 0) return t("modifiers.not_used");
-    return html`<wt-button
-      variant="ghost"
-      align="start"
+    return html`<a
+      href=${modifierUsagePath(kind, list.id)}
+      data-own-click
       data-test=${`used-by-${kind === "extras" ? "extra" : "option"}-${list.id}`}
       aria-label=${`${this.#usedByHeading(list)}: ${counts.join(" · ")}`}
-      part="used-by-count"
-      exportparts="button: used-by"
-      @click=${() => this.#openModal("view", kind, list)}
-      >${counts.join(" · ")}</wt-button
+      part="table-text-link used-by"
+      @click=${(event: MouseEvent) => {
+        if (leftToBrowser(event)) return;
+        event.preventDefault();
+        this.#openList(list.id, usedBy);
+      }}
+      >${counts.join(" · ")}</a
     >`;
   }
   #phoneRow(kind: Kind, list: ModifierList): TablePhoneRow {
@@ -839,6 +856,7 @@ export class ModifiersScreen extends LitElement {
   override render() {
     const editing = this.editing;
     const viewing = this.#viewedList();
+    const canEdit = this.locales !== null && !this.loadError;
     const kind = this.kind;
     const other = kind === "extras" ? "options" : "extras";
     return html`<div class="heading">
@@ -917,19 +935,19 @@ export class ModifiersScreen extends LitElement {
         heading=${this.viewing ? this.#usedByHeading(this.viewing) : ""}
         @wt-close=${(event: Event) => {
           event.stopPropagation();
-          this.#closeModal("view");
+          this.#closeUsage();
         }}
         >${this.viewing ? this.#renderUsage(this.viewing) : nothing}<wt-form-actions slot="footer"
           ><wt-button
             slot="cancel"
             data-test="close-detail"
             variant="secondary"
-            @click=${() => this.#closeModal("view")}
+            @click=${() => this.#closeUsage()}
             >${t("action.close")}</wt-button
           ><wt-button
             data-test="detail-edit"
-            variant=${this.locales ? "primary" : "secondary"}
-            .disabled=${!this.locales}
+            variant=${canEdit ? "primary" : "secondary"}
+            .disabled=${!canEdit}
             data-own-click
             .href=${viewing ? modifierListPath(viewing.kind, viewing.id) : undefined}
             @click=${(event: MouseEvent) => {
@@ -953,8 +971,8 @@ export class ModifiersScreen extends LitElement {
 
   #editViewed(): void {
     const list = this.#viewedList();
-    this.#closeModal("view");
-    if (list) this.#openList(list.id);
+    if (list) this.#openList(list.id, null, true);
+    else this.#closeUsage();
   }
 }
 declare global {

@@ -8711,8 +8711,12 @@ it.each([false, true])(
   },
 );
 
-it.each(["/extras/list/e1", "/options/list/o1"])(
-  "requires menu.manage to open %s directly",
+const modifierAddresses = ["/extras/list/e1", "/options/list/o1"].flatMap((address) => [
+  address,
+  `${address}/view/used-by`,
+]);
+it.each(modifierAddresses)(
+  "requires menu.manage to open the editor or Used by directly at %s",
   async (address) => {
     history.replaceState(null, "", address);
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
