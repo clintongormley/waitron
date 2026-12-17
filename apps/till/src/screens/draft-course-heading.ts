@@ -204,6 +204,7 @@ export const draftCourseHeadingStyles = css`
     background: transparent;
   }
   button[data-draft-course-grip] > wt-icon {
+    pointer-events: none;
     inline-size: var(--wt-space-4);
   }
   button[data-draft-course-grip]:focus-visible {
