@@ -84,6 +84,8 @@ import {
   splitAmong,
   pressPayDish,
   typeCash,
+  expectReaderChecks,
+  readerReplies,
 } from "../test/bill-pay-app.js";
 import { payFound, payFoundTableBill, takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -6697,11 +6699,25 @@ describe("till-app: a bill payment on the card reader", () => {
         },
       });
       await router.probeNow();
-      const wire = vi.fn(async () => {
+      const checking = earlierUnanswered && method === "card";
+      const wire = vi.fn<typeof fetch>(async (url, init) => {
         if (earlierUnanswered && wire.mock.calls.length === 1) {
           answering = false;
           await router.probeNow();
           throw new TypeError("Failed to fetch");
+        }
+        if (checking) {
+          if (String(url).endsWith("/check")) return Response.json({ billId: "wo-4" });
+          if (init?.method === "GET")
+            return Response.json(
+              balanceOf({
+                received: "40.00",
+                outstanding: "80.00",
+                payments: [
+                  cardPaymentOf({ applied: "40.00", submissionId: sent()[0]!.submissionId }),
+                ],
+              }),
+            );
         }
         return Response.json(
           method === "cash"
@@ -6714,8 +6730,10 @@ describe("till-app: a bill payment on the card reader", () => {
       });
       const client = new RealTillApi("", withServerTarget(wire, router));
       const takeBillPayment = vi.fn(client.takeBillPayment.bind(client));
+      const checkBillReaderPayment = vi.fn(client.checkBillReaderPayment.bind(client));
       const { el } = await mountApp({
         takeBillPayment,
+        checkBillReaderPayment,
         ...(method === "card"
           ? { ...withReader, previewBillPayment: vi.fn().mockResolvedValue(cardPreview) }
           : {}),
@@ -6731,9 +6749,10 @@ describe("till-app: a bill payment on the card reader", () => {
         await router.probeNow();
       }
       await takeBillPaymentFromDialog(el);
-      const attempts = earlierUnanswered ? 2 : 1;
-      await expect.poll(() => takeBillPayment.mock.calls.length, { timeout: 5_000 }).toBe(attempts);
-      await expect(takeBillPayment.mock.results[attempts - 1]!.value).rejects.toEqual({
+      const last = checking ? checkBillReaderPayment : takeBillPayment;
+      const attempts = earlierUnanswered && !checking ? 2 : 1;
+      await expect.poll(() => last.mock.calls.length, { timeout: 5_000 }).toBe(attempts);
+      await expect(last.mock.results[attempts - 1]!.value).rejects.toEqual({
         code: "server.waiting_sales",
         status: 503,
       });
@@ -6745,9 +6764,20 @@ describe("till-app: a bill payment on the card reader", () => {
       await router.probeNow();
       if (earlierUnanswered) await press(el, "[data-pay-confirm]");
       else await takeBillPaymentFromDialog(el);
-      await expect.poll(() => takeBillPayment.mock.calls.length).toBe(attempts + 1);
-      await expect.poll(() => text(inDialog(el, "[data-pay-taken]"))).not.toBe("");
+      await expect.poll(() => last.mock.calls.length).toBe(attempts + 1);
+      if (checking) {
+        await expect.poll(() => paidScreen(el)?.sentence).toBe("€40.00 by card");
+        expect(paidScreen(el)?.subtitle).toBe(`Bill 1 · ${money("80.00")} left`);
+      } else await expect.poll(() => text(inDialog(el, "[data-pay-taken]"))).not.toBe("");
       const ids = sent().map((request) => request.submissionId);
+      if (checking) {
+        expectReaderChecks(api, 2);
+        expect(wire.mock.calls.map(([url, init]) => [String(url), init?.method])).toEqual([
+          ["https://deli.test/api/working-orders/wo-4/payments", "POST"],
+          [`https://deli.test/api/working-orders/wo-4/payments/${ids[0]}/check`, "POST"],
+          ["https://deli.test/api/working-orders/wo-4/payments", "GET"],
+        ]);
+      } else expect(checkBillReaderPayment).not.toHaveBeenCalled();
       return { said, reachedBox, ids, wire };
     }
 
@@ -6764,13 +6794,13 @@ describe("till-app: a bill payment on the card reader", () => {
     );
 
     it.each(["cash", "card"] as const)(
-      "keeps a %s payment unconfirmed when an earlier attempt got no answer, and sends it again with the same id",
+      "keeps a %s payment unconfirmed when an earlier attempt got no answer, and checks it under the same id",
       async (method) => {
         const { said, reachedBox, ids, wire } = await payWhileSilent(method, true);
         expect(reachedBox).toBe(1);
         expect(said).toBe(t("bill_pay.unconfirmed"));
         expect(new Set(ids).size).toBe(1);
-        expect(wire).toHaveBeenCalledTimes(2);
+        expect(wire).toHaveBeenCalledTimes(method === "card" ? 3 : 2);
       },
     );
   });
@@ -6782,11 +6812,14 @@ describe("till-app: a bill payment on the card reader", () => {
       return { ...cardPreview, applied, charged: applied };
     });
 
-  async function takeOnReader(takeBillPayment: unknown, overrides: Record<string, unknown> = {}) {
+  async function takeOnReader(
+    reply: () => Promise<unknown>,
+    overrides: Record<string, unknown> = {},
+  ) {
     const { el } = await mountApp({
       ...withReader,
       previewBillPayment: vi.fn().mockResolvedValue(cardPreview),
-      takeBillPayment,
+      ...readerReplies(reply),
       ...overrides,
     });
     await openTable(el);
@@ -6823,23 +6856,40 @@ describe("till-app: a bill payment on the card reader", () => {
       expect(sent()).toHaveLength(1);
 
       await press(el, "[data-pay-confirm]");
-      expect(sent()).toHaveLength(2);
-      expect(sent()[1]).toEqual(sent()[0]);
+      expectReaderChecks(api, 1);
       expect(dialog(el)!.confirmationLocked).toBe(true);
       expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
 
       await press(el, "[data-pay-confirm]");
-      expect(sent()).toHaveLength(3);
-      expect(sent()[2]).toEqual(sent()[0]);
+      expectReaderChecks(api, 2);
       expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
 
       await type(el, "amount", "40");
       await takeBillPaymentFromDialog(el);
-      expect(sent()).toHaveLength(4);
-      expect(sent()[3]!.submissionId).not.toBe(sent()[0]!.submissionId);
-      expect(sent()[3]!.amount).toBe(sent()[0]!.amount);
+      expect(sent()).toHaveLength(2);
+      expect(sent()[1]!.submissionId).not.toBe(sent()[0]!.submissionId);
+      expect(sent()[1]!.amount).toBe(sent()[0]!.amount);
     },
   );
+
+  it("keeps checking the original reader submission when the box has no record", async () => {
+    const el = await takeOnReader(
+      vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal", status: 502 })
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(
+          onReader("received", "received", { received: "40.00", outstanding: "80.00" }),
+        ),
+    );
+    await press(el, "[data-pay-confirm]");
+    expectReaderChecks(api, 1);
+    expect(dialog(el)!.confirmationLocked).toBe(true);
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
+    await press(el, "[data-pay-confirm]");
+    expectReaderChecks(api, 2);
+    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+  });
 
   it("A1399: checks a cash payment under its original id after a server error", async () => {
     const takeBillPayment = vi
@@ -6939,8 +6989,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expectCheckAgainWithoutLink(el);
 
     await press(el, "[data-pay-confirm]");
-    expect(sent()).toHaveLength(2);
-    expect(sent()[1]).toEqual(sent()[0]);
+    expectReaderChecks(api, 1);
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
   });
 
@@ -6984,11 +7033,11 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
     expect(dialog(el)!.confirmationLocked).toBe(true);
     await press(el, "[data-pay-confirm]");
-    expect(sent()[1]).toEqual(sent()[0]);
+    expectReaderChecks(api, 1);
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
     await press(el, "[data-pay-confirm]");
-    expect(sent()[2]).toEqual(sent()[0]);
+    expectReaderChecks(api, 2);
     expect(dialog(el)!.confirmationLocked).toBe(false);
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
   });
@@ -7035,19 +7084,19 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
     expectCheckAgainWithoutLink(el);
     await press(el, "[data-pay-confirm]");
-    expect(sent()[1]).toEqual(sent()[0]);
+    expectReaderChecks(api, 1);
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(confirmationLine(el)).toBe(
       `${t("card.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
     );
     expectCheckAgainWithoutLink(el);
     await press(el, "[data-pay-confirm]");
-    expect(sent()[2]).toEqual(sent()[0]);
+    expectReaderChecks(api, 2);
     expect(dialog(el)!.confirmationLocked).toBe(false);
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
     await type(el, "amount", "40");
     await takeBillPaymentFromDialog(el);
-    expect(sent()[3]!.submissionId).not.toBe(sent()[0]!.submissionId);
+    expect(sent()[1]!.submissionId).not.toBe(sent()[0]!.submissionId);
   });
 
   it("a payment Check again left pending still offers a manager once Pay is opened again", async () => {
@@ -7129,7 +7178,7 @@ describe("till-app: a bill payment on the card reader", () => {
       .mockRejectedValueOnce(error);
     const el = await takeOnReader(takeBillPayment);
     await press(el, "[data-pay-confirm]");
-    expect(sent()[1]).toEqual(sent()[0]);
+    expectReaderChecks(api, 1);
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
   });
@@ -7148,7 +7197,7 @@ describe("till-app: a bill payment on the card reader", () => {
       const expected = t(key);
       expect(inDialog(el, "wt-form-actions")!.error).toBe(expected);
       await press(el, "[data-pay-confirm]");
-      expect(sent()[1]).toEqual(sent()[0]);
+      expectReaderChecks(api, 1);
       expect(dialog(el)!.confirmationLocked).toBe(true);
       expect(inDialog(el, "wt-form-actions")!.error).toBe(expected);
       expectCheckAgainWithoutLink(el);
@@ -7194,9 +7243,9 @@ describe("till-app: a bill payment on the card reader", () => {
       await press(el, "[data-pay-confirm]");
       expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
       expect(dialog(el)!.confirmationLocked).toBe(true);
-      expect(sent()[1]).toEqual(sent()[0]);
+      expectReaderChecks(api, 1);
       await press(el, "[data-pay-confirm]");
-      expect(sent()[2]).toEqual(sent()[0]);
+      expectReaderChecks(api, 2);
       expect(dialog(el)!.confirmationLocked).toBe(false);
       expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
     },
@@ -8313,13 +8362,17 @@ describe("till-app: a bill payment on the card reader", () => {
       ["names another reader", { readerId: readers[0]!.id }],
       ["names no reader", undefined],
     ])(
-      "a locked resend whose confirm %s sends the original reader under the same submission id",
+      "a locked card whose confirm %s checks only the first submission",
       async (_label, resendDetail) => {
         const answers: ((error: unknown) => void)[] = [];
         const takeBillPayment = vi.fn(
           () => new Promise<BillPaymentResult>((_resolve, reject) => answers.push(reject)),
         );
         const el = await handheldConfirming(takeBillPayment, "card");
+        const check = vi.fn(
+          () => new Promise<BillPaymentResult>((_resolve, reject) => answers.push(reject)),
+        );
+        api.checkBillReaderPayment = check;
         await confirm(el, { readerId: readers[1]!.id });
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         try {
@@ -8333,13 +8386,11 @@ describe("till-app: a bill payment on the card reader", () => {
         answers[2]!(new TypeError("Failed to fetch"));
         await flush(el);
         expect(dialog(el)!.confirmationLocked).toBe(true);
-        expect(sent()).toHaveLength(3);
+        expectReaderChecks(api, 2);
+        expect(sent()[0]!.readerId).toBe(readers[1]!.id);
 
         await confirm(el, resendDetail);
-
-        expect(sent()).toHaveLength(4);
-        expect(sent()[3]).toEqual(sent()[0]);
-        expect(sent()[3]!.readerId).toBe(readers[1]!.id);
+        expectReaderChecks(api, 3);
       },
     );
   });
@@ -8400,7 +8451,7 @@ describe("till-app: a bill payment on the card reader", () => {
         answers[1]!({ code, status: 409 });
         await flush(el);
         expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_checked"));
-        expect(sent()).toHaveLength(2);
+        expectReaderChecks(api, 1);
         expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage(code));
 
         await takenAsANewPayment(el, takeBillPayment);
@@ -8428,8 +8479,7 @@ describe("till-app: a bill payment on the card reader", () => {
       expect(dialog(el)!.confirmationLocked).toBe(true);
 
       await press(el, "[data-pay-confirm]");
-      expect(sent()).toHaveLength(2);
-      expect(sent()[1]!.submissionId).toBe(sent()[0]!.submissionId);
+      expectReaderChecks(api, 1);
       expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_checked"));
       expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
 

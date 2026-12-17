@@ -38,7 +38,7 @@ export class FakeStripe implements StripeClient {
   private outcome: Outcome = "succeeded";
   private nextRefundFails = false;
   private nextPollThrows = false;
-  private readerAction = new Map<string, Outcome>();
+  private readerAction = new Map<string, Awaited<ReturnType<StripeClient["readerOutcome"]>>>();
   private readonly intents = new Map<string, FakeIntent>();
   private unreachable = 0;
   private cancelRaces = false;
@@ -109,7 +109,12 @@ export class FakeStripe implements StripeClient {
       );
     }
     this.processedReaders.push(readerId);
-    this.readerAction.set(readerId, this.outcome);
+    this.readerAction.set(
+      readerId,
+      this.outcome === "in_progress"
+        ? { status: this.outcome, activePaymentIntentId: paymentIntentId }
+        : { status: this.outcome },
+    );
     if (intent !== undefined && this.outcome === "succeeded") {
       intent.status = "succeeded";
       intent.amountReceived = intent.amount;
@@ -117,18 +122,18 @@ export class FakeStripe implements StripeClient {
     this.outcome = "succeeded";
     return Promise.resolve();
   }
-  readerOutcome(readerId: string): Promise<{ status: Outcome; failureCode?: string }> {
+  readerOutcome(readerId: string): ReturnType<StripeClient["readerOutcome"]> {
     if (this.nextPollThrows) {
       this.nextPollThrows = false;
       return Promise.reject(new Error("reader unreachable"));
     }
-    const status = this.readerAction.get(readerId) ?? "succeeded";
+    const action = this.readerAction.get(readerId) ?? { status: "succeeded" };
     return Promise.resolve(
-      status === "failed" ? { status, failureCode: "card_declined" } : { status },
+      action.status === "failed" ? { ...action, failureCode: "card_declined" } : action,
     );
   }
   cancelReaderAction(readerId: string): Promise<void> {
-    this.readerAction.set(readerId, "failed");
+    this.readerAction.set(readerId, { status: "failed" });
     return Promise.resolve();
   }
   retrievePaymentIntent(

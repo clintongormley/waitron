@@ -215,6 +215,7 @@ describe("StripeTerminalProvider.collect", () => {
     "identifies an exception from %s as no answer rather than a bank refusal",
     async (method) => {
       const fake = new FakeStripe();
+      const cancel = vi.spyOn(fake, "cancelReaderAction");
       const created = vi.spyOn(fake, "createPaymentIntent");
       vi.spyOn(fake, method).mockRejectedValue(new Error("connection interrupted"));
       const result = await providerFor(fake).collect(await collectParams());
@@ -224,6 +225,7 @@ describe("StripeTerminalProvider.collect", () => {
       });
       const row = await rowFor(result.paymentRef);
       expect(row?.state).toBe(method === "createPaymentIntent" ? "failed" : "attempting");
+      expect(cancel).not.toHaveBeenCalled();
       if (method === "createPaymentIntent") {
         expect(result.failureReason).toBe("reader_unavailable");
         expect(row?.externalRef).toBeNull();
@@ -246,6 +248,7 @@ describe("StripeTerminalProvider.collect", () => {
     fake.stallNext();
     const p = await collectParams();
     const result = await providerFor(fake).collect(p);
+    expect(await fake.readerOutcome("reader_1")).toMatchObject({ status: "failed" });
     expect(result.state).toBe("attempting");
     const row = await rowFor(result.paymentRef);
     expect(row?.state).toBe("attempting");
@@ -280,12 +283,23 @@ describe("StripeTerminalProvider.collect", () => {
     expect(row?.state).toBe("attempting");
   });
 
+  it("leaves another payment running when the reader is busy", async () => {
+    const fake = new FakeStripe();
+    fake.stallNext();
+    await fake.processPaymentIntent("reader_1", "pi_first");
+    vi.spyOn(fake, "processPaymentIntent").mockRejectedValue({ code: "terminal_reader_busy" });
+    const result = await providerFor(fake).collect(await collectParams());
+    expect(result.state).toBe("attempting");
+    expect(await fake.readerOutcome("reader_1")).toMatchObject({ status: "in_progress" });
+  });
+
   it("keeps a timed-out collect unknown when cancelling the reader action is refused", async () => {
     const cancels: string[] = [];
     const client: StripeClient = {
       createPaymentIntent: () => Promise.resolve({ id: "pi_stalled" }),
       processPaymentIntent: () => Promise.resolve(),
-      readerOutcome: () => Promise.resolve({ status: "in_progress" }),
+      readerOutcome: () =>
+        Promise.resolve({ status: "in_progress", activePaymentIntentId: "pi_stalled" }),
       cancelReaderAction: (readerId) => {
         cancels.push(readerId);
         return Promise.reject(new Error("reader unreachable"));
@@ -301,7 +315,7 @@ describe("StripeTerminalProvider.collect", () => {
     expect(row?.state).toBe("attempting");
   });
 
-  it("a network error still fails cleanly when cancelling the reader action is refused", async () => {
+  it("a network error before dispatch leaves the reader alone", async () => {
     const cancels: string[] = [];
     const client: StripeClient = {
       createPaymentIntent: () => Promise.reject(new Error("network down")),
@@ -316,17 +330,18 @@ describe("StripeTerminalProvider.collect", () => {
     };
     const p = await collectParams();
     const result = await providerFor(client).collect(p);
-    expect(cancels).toEqual(["reader_1"]);
+    expect(cancels).toEqual([]);
     expect(result.state).toBe("failed");
     const row = await rowFor(result.paymentRef);
     expect(row?.state).toBe("failed");
   });
 
-  it("a reader cancel that throws before returning a promise is best-effort: the payment fails cleanly", async () => {
+  it("a reader cancel that throws before returning a promise is best-effort: the payment stays unknown", async () => {
     const client: StripeClient = {
-      createPaymentIntent: () => Promise.reject(new Error("network down")),
+      createPaymentIntent: () => Promise.resolve({ id: "pi_stalled" }),
       processPaymentIntent: () => Promise.resolve(),
-      readerOutcome: () => Promise.resolve({ status: "succeeded" }),
+      readerOutcome: () =>
+        Promise.resolve({ status: "in_progress", activePaymentIntentId: "pi_stalled" }),
       cancelReaderAction: () => {
         throw new Error("stripe client broke synchronously");
       },
@@ -335,8 +350,8 @@ describe("StripeTerminalProvider.collect", () => {
     };
     const p = await collectParams();
     const result = await providerFor(client).collect(p);
-    expect(result.state).toBe("failed");
-    expect((await rowFor(result.paymentRef))?.state).toBe("failed");
+    expect(result.state).toBe("attempting");
+    expect((await rowFor(result.paymentRef))?.state).toBe("attempting");
   });
 
   it("polls the reader with the default real-timer sleep between attempts", async () => {

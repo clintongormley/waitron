@@ -709,8 +709,8 @@ export class BillPaymentResults {
       void this.afterPaymentOut(open.id, key);
     };
     const { request, shown } = submission;
-    const readerItems = request.items !== undefined && request.entry === "reader";
-    const checking = readerItems && submission.unconfirmed === true;
+    const readerPayment = request.entry === "reader";
+    const checking = readerPayment && submission.unconfirmed === true;
     let noAnswer = false;
     const settle = (error?: unknown, pending = false) => {
       if (!isLatestSend(this.#paymentSends, key, turn)) return;
@@ -753,7 +753,7 @@ export class BillPaymentResults {
             () => session === this.app.placement().operatorSession(),
             () => {
               noAnswer = true;
-              if (out.checking || !readerItems) return;
+              if (out.checking || !readerPayment) return;
               out.checking = true;
               out.readerStop = undefined;
               this.app.requestUpdate();

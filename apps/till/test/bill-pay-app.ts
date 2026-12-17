@@ -229,6 +229,21 @@ export function paymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView 
   };
 }
 
+export function readerReplies(reply: () => Promise<unknown>) {
+  return {
+    takeBillPayment: vi.fn(() => reply()),
+    checkBillReaderPayment: vi.fn(() => reply()),
+  };
+}
+
+export function expectReaderChecks(api: TillApi, count: number) {
+  expect(api.takeBillPayment).toHaveBeenCalledOnce();
+  const [billId, request] = vi.mocked(api.takeBillPayment).mock.calls[0]!;
+  expect(api.checkBillReaderPayment).toHaveBeenCalledTimes(count);
+  for (const call of vi.mocked(api.checkBillReaderPayment).mock.calls)
+    expect(call.slice(0, 2)).toEqual([billId, request.submissionId]);
+}
+
 /** A card payment received at the reader: one Keep as tip can put a tip on. */
 export function cardPaymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView {
   return paymentOf({ method: "card", entry: "reader", tendered: null, change: null, ...over });

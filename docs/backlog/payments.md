@@ -350,7 +350,7 @@ Remaining Stripe qualification and maintenance.
 
 - **An uncertain bill payment keeps its original confirmation** (A1399, watcher answer,
   2026-11-06 23:12). A server error or code-less answer that does not prove the payment was refused
-  keeps the payment on hold. For a matching whole bill or selected dishes paid by reader,
+  keeps the payment on hold. For a whole bill, selected dishes or a part payment by reader,
   **Check again** looks up the original payment by its submission id (A2092). Other ways of
   paying still repeat the complete request. An empty balance
   read never releases it. Repeated server errors keep the bill held until the box answers; there

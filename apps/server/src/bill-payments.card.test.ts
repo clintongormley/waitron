@@ -246,6 +246,25 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     });
   });
 
+  it("lets a second till take only the remaining €15 while a €20 card waits", async () => {
+    const billId = await tabWithDishes("Seafood rice");
+    venue.card.stallNextCollect();
+    await cardContribution(billId, "20.00");
+    const calls = venue.card.collectCalls.length;
+    const second = { cookie: venue.cookie2 };
+    for (const take of [cashContribution, cardContribution]) {
+      const refused = await take(billId, "35.00", second);
+      expect(refused.status).toBe(409);
+      expect(refused.json).toMatchObject({ code: "bill.allocation_changed" });
+    }
+    expect(venue.card.collectCalls).toHaveLength(calls);
+    const cash = await cashContribution(billId, "15.00", second);
+    expect(cash.json).toMatchObject({
+      outcome: "received",
+      balance: { received: "15.00", reserved: "20.00", outstanding: "0.00" },
+    });
+  });
+
   it("marks a card the network refused offline failed: no money moved", async () => {
     const billId = await tabWithDishes("Seafood rice");
     venue.card.offlineNextCollect();
