@@ -56,6 +56,11 @@ function password(value: BackupValue | undefined): BackupModuleStatus {
   if (!value.startsWith("scrypt$") && value.includes("$")) return "unsupported";
   return /^scrypt\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(value) ? "passed" : "invalid";
 }
+function pin(value: BackupValue | undefined): BackupModuleStatus {
+  const imported =
+    /^disabled-import:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  return typeof value === "string" && imported.test(value) ? "passed" : password(value);
+}
 function totpEnvelope(value: BackupValue | undefined): BackupModuleStatus {
   if (value === null) return "passed";
   if (typeof value !== "string") return "invalid";
@@ -144,7 +149,7 @@ async function checkIdentity(query: BackupQuery) {
       data = merge(
         data,
         password(row.password_hash),
-        password(row.pin_hash),
+        pin(row.pin_hash),
         totpEnvelope(row.totp_secret),
       );
     }

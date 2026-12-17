@@ -386,7 +386,9 @@ it("imports staff without their source login credentials and preserves the targe
     {
       id: expect.any(String),
       display_name: "Imported staff",
-      pin_hash: expect.stringMatching(/^disabled-import:/),
+      pin_hash: expect.stringMatching(
+        /^disabled-import:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      ),
       password_hash: null,
       totp_secret: null,
       email: "staff@example.test",
