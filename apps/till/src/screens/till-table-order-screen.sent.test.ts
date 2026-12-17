@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
@@ -42,6 +43,7 @@ import {
   undoServedCount,
 } from "../../test/open-sent-row.js";
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -226,6 +228,7 @@ it("opens a sent dish sheet at the bottom of the order on a wide till and a phon
     await userEvent.keyboard("{Escape}");
     await page.viewport(390, 844);
     await resized(el);
+    pastEarlyPress();
     await showView(el, "order", { ifShown: true });
     const phone = (await openSheet()).getBoundingClientRect();
     expect(phone).toMatchObject({ left: 0, right: 390 });
@@ -317,6 +320,7 @@ it("the draft already counts 330 ml as one item while keeping its quantity", asy
   await resized(el);
   el.draftStore!.addProduct(drink, "330");
   await el.updateComplete;
+  pastEarlyPress();
   await showView(el, "menu");
   expect(find(el, "[data-menu-foot-new]").textContent!.replace(/\s+/g, " ").trim()).toMatch(
     /^1 new · /,
@@ -764,6 +768,7 @@ it("closing a sent dish's window after the screen narrows gives focus to the men
   el.style.width = "390px";
   await resizeTestWindow(390);
   await resized(el);
+  pastEarlyPress();
   await showView(el, "menu", { scripted: true });
   expect(find(el, "[data-draft-pane]").checkVisibility()).toBe(false);
   await userEvent.click(find(el, "[data-sent-line-close]"));
