@@ -58,14 +58,21 @@ export const sentOrdersStyles = [
       color: var(--wt-color-text-muted);
       font-weight: var(--wt-font-weight-medium);
     }
-    [data-course-alert] {
-      color: var(--wt-color-warning);
-      font-weight: var(--wt-font-weight-bold);
-      text-transform: none;
-      letter-spacing: normal;
+    wt-course-heading:has([data-course-alert]) {
+      background: var(--wt-color-tab-warning-tint);
+      --wait-ink: var(--wt-color-warning);
     }
-    [data-course-alert="forgotten"] {
-      color: var(--wt-color-danger);
+    wt-course-heading:has([data-course-alert="forgotten"]) {
+      background: var(--wt-color-tab-danger-tint);
+      --wait-ink: var(--wt-color-danger);
+    }
+    wt-course-heading:has([data-course-alert]) :is(.course-count, .section-title, .course-name) {
+      color: var(--wait-ink);
+      font-weight: var(--wt-font-weight-bold);
+    }
+    .section-title wt-icon {
+      vertical-align: text-bottom;
+      margin-inline-end: var(--wt-space-1);
     }
     .course-name {
       font-weight: var(--wt-font-weight-bold);

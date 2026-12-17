@@ -869,8 +869,9 @@ it("opens the most urgent other bill, including a paid one, and marks each affec
   };
   el.currentOrders = {
     ...sentCurrent(),
+    retainedCourses: [{ id: "tea", name: "Drinks", displayOrder: 1, fireNowZoneIds: [] }],
     courseLateness: [
-      { ...wait, workingOrderId: "wo-2", band: "overdue" },
+      { ...wait, courseId: "tea", workingOrderId: "wo-2", band: "overdue" },
       { ...wait, workingOrderId: "wo-3", band: "forgotten" },
     ],
   };
@@ -880,8 +881,12 @@ it("opens the most urgent other bill, including a paid one, and marks each affec
   const links = band.shadowRoot!.querySelectorAll("button");
   expect(links).toHaveLength(1);
   expect(links[0]!.textContent!.trim()).toBe("Bill 3 · Forgotten 16 min");
+  expect(links[0]!.getAttribute("aria-description")).toBe("Opens this bill");
+  expect.soft(links[0]!.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
   const picker = switcher(el)!;
-  expect(picker.querySelector('[data-switch-bill="wo-2"]')!.textContent).toContain("Late 16 min");
+  const late = picker.querySelector('[data-switch-bill="wo-2"]')!;
+  expect.soft(late.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
+  expect(late.textContent).toContain("Drinks · Late 16 min");
   expect(picker.querySelector('[data-switch-bill="wo-3"]')!.textContent).toContain(
     "Forgotten 16 min",
   );

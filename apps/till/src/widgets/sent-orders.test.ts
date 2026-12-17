@@ -2240,6 +2240,12 @@ it("shows Late then Forgotten on the folded course and clears it with the wait",
   );
   const title = () => text(find(el, "[data-section-title]"));
   expect(title()).toBe("Late 12 min");
+  const heading = find(el, "[data-section-title]").closest("wt-course-heading")!;
+  expect(getComputedStyle(heading.querySelector("[data-course-alert]")!).textTransform).toBe(
+    "uppercase",
+  );
+  expect(heading.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
+  const lateTint = getComputedStyle(heading).backgroundColor;
   expect(find(el, ".course-count")).toBeTruthy();
   el.now = now + 11 * 60_000;
   el.snapshot = {
@@ -2248,6 +2254,7 @@ it("shows Late then Forgotten on the folded course and clears it with the wait",
   };
   await el.updateComplete;
   expect(title()).toBe("Forgotten 23 min");
+  expect(getComputedStyle(heading).backgroundColor).not.toBe(lateTint);
   el.snapshot = { ...el.snapshot!, current: data };
   await el.updateComplete;
   expect(title()).not.toMatch(/Forgotten|Late/);

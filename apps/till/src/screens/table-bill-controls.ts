@@ -119,12 +119,6 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     bill.workingOrderId === billId ? owes(bill, options.shownOwes, options.balance) : owes(bill);
   const tables = tablesLabel(party.tableIds, options.tables) || party.displayName;
   const heading = `${t("table.bills_title")} · ${tables}`;
-  const alert = (id: string) => {
-    const wait = orderAlert(
-      options.orders?.courseLateness?.filter((item) => item.workingOrderId === id),
-    );
-    return wait ? alertWords(wait, Date.now()) : nothing;
-  };
   const marked = othersUnsent(bills, party, billId, options.personId);
   return html`<wt-row-actions
     slot="title"
@@ -144,25 +138,39 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
       ${dropdownBoxChevron}
     </span>
     <div role="menu" class="bill-switcher-menu" aria-label=${heading}>
-      ${bills.map(
-        (bill) =>
-          html`<button
-            type="button"
-            role="menuitemradio"
-            data-row-choice
-            data-switch-bill=${bill.workingOrderId}
-            aria-checked=${bill.workingOrderId === billId ? "true" : "false"}
-            @click=${() => {
-              if (bill.workingOrderId !== billId) options.onSwitch(bill.workingOrderId);
-            }}
-          >
-            <wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>
-            <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${isPaid(bill)}>
-            </wt-menu-row>
-            ${alert(bill.workingOrderId)}
-            ${billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
-          </button>`,
-      )}
+      ${bills.map((bill) => {
+        const wait = orderAlert(
+          options.orders?.courseLateness?.filter(
+            (item) => item.workingOrderId === bill.workingOrderId,
+          ),
+        );
+        const course = options.orders?.retainedCourses.find((item) => item.id === wait?.courseId);
+        return html`<button
+          type="button"
+          role="menuitemradio"
+          data-row-choice
+          data-switch-bill=${bill.workingOrderId}
+          aria-checked=${bill.workingOrderId === billId ? "true" : "false"}
+          @click=${() => {
+            if (bill.workingOrderId !== billId) options.onSwitch(bill.workingOrderId);
+          }}
+        >
+          ${
+            wait && bill.workingOrderId !== billId
+              ? html`<wt-icon
+                  data-wait=${wait.band}
+                  name="floor-timer"
+                  size="lg"
+                  aria-hidden="true"
+                ></wt-icon>`
+              : html`<wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>`
+          }
+          <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${isPaid(bill)}>
+          </wt-menu-row>
+          ${wait ? alertWords(wait, Date.now(), course?.name) : nothing}
+          ${billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
+        </button>`;
+      })}
       <button
         type="button"
         role="menuitem"
@@ -282,10 +290,12 @@ export const billControlStyles = css`
   .bill-switcher-menu [data-new-bill][aria-disabled="true"] > wt-icon {
     color: inherit;
   }
+  .bill-switcher-menu [data-row-choice] [data-wait],
   .bill-switcher-menu [data-course-alert] {
     color: var(--wt-color-warning);
     font-weight: var(--wt-font-weight-bold);
   }
+  .bill-switcher-menu [data-row-choice] [data-wait="forgotten"],
   .bill-switcher-menu [data-course-alert="forgotten"] {
     color: var(--wt-color-danger);
   }

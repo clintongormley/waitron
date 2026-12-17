@@ -93,9 +93,11 @@ export const tableWarningBandStyles = css`
     font: inherit;
     font-weight: var(--wt-font-weight-bold);
     min-height: var(--wt-tap-min);
-    justify-content: space-between;
     text-align: start;
     cursor: pointer;
+  }
+  .table-warning-band > button > span {
+    flex: 1;
   }
   .table-warning-band > span {
     display: inline-flex;
@@ -141,7 +143,7 @@ export function tableWarningBand(
     .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
   const answers = canAnswer ? target : undefined;
   return html`<div class="table-warning-bands">
-    ${link ? warningStrip({ fill: link.wait.band === "forgotten" ? "danger" : "warning", icon: null, text: link.label }, undefined, { ...link, now }) : nothing}
+    ${link ? warningStrip({ fill: link.wait.band === "forgotten" ? "danger" : "warning", icon: "floor-timer", text: link.label }, undefined, { ...link, now }) : nothing}
     ${showsTableWarningBand(fill) ? warningStrip(primary, top === "table-warning" ? answers : undefined) : nothing}
     ${
       top === "table-warning" || target === undefined
@@ -167,7 +169,12 @@ function warningStrip(
   >
     ${
       link
-        ? html`<button type="button" @click=${() => link.open(link.wait.workingOrderId)}>
+        ? html`<button
+            type="button"
+            aria-description=${t("table.opens_bill")}
+            @click=${() => link.open(link.wait.workingOrderId)}
+          >
+            <wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>
             <span>${text} · ${alertWords(link.wait, link.now)}</span>
             <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
           </button>`

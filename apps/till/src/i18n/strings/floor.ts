@@ -295,6 +295,7 @@ export const catalanFloor = {
   "floor.station_tables": "{station}: {tables}",
   "floor.station_table": "{table} ×{n}",
   "floor.open_station": "Obre {station}",
+  "table.opens_bill": "Obre aquest compte",
   "floor.status_seated": "Ocupada",
   "floor.map_label": "Taules",
   "floor.map_pan": "Arrossega per veure més taules",
@@ -402,6 +403,7 @@ export const valencianFloor = {
   "floor.move_body":
     "Marca-la com a moguda quan estiga col·locada, guardada o separada segons el plànol nou.",
   "floor.open_station": "Obri {station}",
+  "table.opens_bill": "Obri este compte",
   "floor.map_pan": "Arrossega per a vore més taules",
   "floor.saved_as": "Guardada com a {name}",
   "floor.join_seats_title": "Unix {tables}",
@@ -667,6 +669,7 @@ export const galicianFloor = {
   "floor.station_tables": "{station}: {tables}",
   "floor.station_table": "{table} ×{n}",
   "floor.open_station": "Abre {station}",
+  "table.opens_bill": "Abre esta conta",
   "floor.status_seated": "Ocupada",
   "floor.map_label": "Mesas",
   "floor.map_pan": "Arrastra para ver máis mesas",
