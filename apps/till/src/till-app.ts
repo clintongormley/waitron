@@ -6766,6 +6766,7 @@ export class TillApp extends LitElement {
         .paymentWindow=${counterPaymentWindow(this.#store.id, this.counterWaiting, this.#counterStoredInvoice, this.stage === "collect")}
         .busy=${this.submitting || this.placing || this.#invoiceRecipient.reading}
         .sendingTender=${this.sendingTender}
+        .placing=${this.placing}
         .payHeld=${this.basketHeld}
         .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
         .overpaidBalance=${this.#counterBillBalance.balanceFor(this.#basketPaidInPart())}

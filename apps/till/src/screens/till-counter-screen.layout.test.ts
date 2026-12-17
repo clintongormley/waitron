@@ -470,9 +470,15 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   await inPhoneFont(el);
   const payLabel = inShadow(pay, ".pay-label");
   expect(getComputedStyle(payLabel).fontFamily).toBe(PHONE_FONT);
-  expect(textRects(payLabel)[0]?.top).toBe(
-    textRects(payLabel.querySelector(".foot-amount")!)[0]?.top,
-  );
+  const amount = payLabel.querySelector(".foot-amount")!;
+  const button = inShadow(pay, '[data-foot="pay"]').getBoundingClientRect();
+  for (const rect of [...textRects(payLabel), ...textRects(amount)]) {
+    expect(rect.left - button.left).toBeGreaterThanOrEqual(8);
+    expect(button.right - rect.right).toBeGreaterThanOrEqual(8);
+    expect(rect.bottom).toBeLessThanOrEqual(button.bottom);
+  }
+  expect(textRects(amount)[0]!.top).toBeGreaterThan(textRects(payLabel)[0]!.top);
+  expect(button.height).toBe(52);
   expect(textRects(inShadow(pay, '[data-foot="send"]'))).toHaveLength(1);
   expect(menu).not.toBeNull();
   await userEvent.click(menu!);

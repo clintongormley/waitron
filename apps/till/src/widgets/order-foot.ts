@@ -45,6 +45,7 @@ export interface CounterFoot {
   readonly amount: string | null;
   readonly sendCount: number | null;
   readonly round?: boolean;
+  readonly sendLoading?: boolean;
   readonly busy: boolean;
   readonly openMenu?: (() => void) | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
@@ -89,7 +90,7 @@ export const orderFootStyles = css`
     flex: 1 1 auto;
   }
 
-  /* Send's spinner and its gap take their room from Send's own padding, so a 390 px Spanish foot
+  /* Send's spinner and its gap take their room from Send's own padding, so a 390 px Spanish table foot
      keeps Pay's and Send's words on one line while it sends. */
   .foot-bar .send[loading]::part(button) {
     gap: var(--wt-space-1);
@@ -140,15 +141,9 @@ export const orderFootStyles = css`
     font-weight: var(--wt-font-weight-medium);
   }
 
-  [data-counter-choice] [data-foot="menu"] {
-    --wt-action-padding: 0 var(--wt-space-1);
-  }
-  [data-counter-choice] .pay-label {
-    column-gap: var(--wt-space-1);
-  }
   [data-counter-choice] :is([data-foot="pay"], [data-foot="send"]) {
     flex: 1 1 0;
-    --wt-action-padding: 0;
+    --wt-action-padding: 0 var(--wt-space-2);
   }
   [data-counter-choice] [data-foot]:last-of-type {
     flex-grow: 1.3;

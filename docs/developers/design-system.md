@@ -748,6 +748,7 @@ rows and placement callback. You can put a nested menu before the rows. Include
 Use the till's `renderOrderFoot()` for order actions. On a pay-first counter, pass `preferPay` to
 put **Send** without a count before **Pay**. Use `payPrimary` to highlight **Pay** when available.
 On a pay-later counter, leave `preferPay` off to show **Pay** before **Send** and its dish count.
+Set `CounterFoot.sendLoading` while the till sends the order. The shared foot shows the spinner on **Send**.
 
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**

@@ -757,6 +757,7 @@ export class TillTenderPay extends LitElement {
       payLoading: this.busy && this.sendingTender === "pay",
       payDisabled: empty || this.busy,
       sendDisabled: this.busy,
+      sendLoading: foot.sendLoading === true,
       sendCount: foot.sendCount,
       counterRound: foot.round,
       busy: foot.busy,

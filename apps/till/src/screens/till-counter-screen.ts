@@ -197,6 +197,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
   /** A sale or order is being sent: the visible half of the app's guard against a second send. */
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) placing = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   /** Holds payment: a basket line must be resolved first, or the retrieved order has a payment on it. */
   @property({ type: Boolean }) payHeld = false;
@@ -909,6 +910,7 @@ export class TillCounterScreen extends LitElement {
                 sendCount,
                 round: roundLabel !== undefined,
                 busy: this.busy || this.orderInFlight,
+                sendLoading: this.placing,
                 openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
                 message: this.#refusals.lines,
               }}
