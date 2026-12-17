@@ -48,6 +48,7 @@ interface FloorZoneOptions {
   viewOverride: ReadonlyMap<string | undefined, FloorView>;
   viewMemory: FloorViewChoices | undefined;
   pendingDrops: ReadonlySet<{ places: ReadonlyMap<string, TodayPlacement> }>;
+  bills: boolean;
   showAllZones: boolean;
   drawnAt: number;
 }
@@ -66,6 +67,7 @@ export class FloorZones {
       options.useFloorFooter,
       options.collectionStation,
       options.allZones,
+      options.bills,
       options.wideFloor,
       options.canChangeToday,
       options.refusedZoneId,
@@ -107,13 +109,14 @@ export class FloorZones {
     const onMap = mapTables(drawn, options.drawnAt);
     const mapIds = new Set(onMap.map((table) => table.id));
     const unplaced = listed.filter((table) => !mapIds.has(table.id));
-    const view = options.showAllZones
-      ? "list"
-      : options.wideFloor
-        ? "map"
-        : (options.viewOverride.get(activeKey) ??
-          (activeKey === undefined ? undefined : options.viewMemory?.read(activeKey)) ??
-          (onMap.length > 0 ? "map" : "list"));
+    const view =
+      options.showAllZones || options.bills
+        ? "list"
+        : options.wideFloor
+          ? "map"
+          : (options.viewOverride.get(activeKey) ??
+            (activeKey === undefined ? undefined : options.viewMemory?.read(activeKey)) ??
+            (onMap.length > 0 ? "map" : "list"));
     const overviewRooms =
       options.showAllZones && roomKeys !== null ? floorOverviewRooms(tabs, roomKeys) : undefined;
     this.#zone = {

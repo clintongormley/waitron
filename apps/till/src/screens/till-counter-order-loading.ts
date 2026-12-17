@@ -84,6 +84,12 @@ export class TillCounterOrderLoading {
       if (tabId === sourceId) this.#counterRetrievals.delete(read);
   }
 
+  openFromFloor(event: Event): Promise<void> {
+    return (event as CustomEvent<{ placed?: true }>).detail.placed
+      ? this.onPayWaitingOrder(event)
+      : this.onRetrieveOrder(event);
+  }
+
   async onPayWaitingOrder(
     event: Event,
     left: () => boolean = () => false,

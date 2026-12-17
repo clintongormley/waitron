@@ -7,7 +7,7 @@ import {
   counterListRowStyles,
 } from "./counter-floor-row.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
-import { orderLabel } from "./order-label.js";
+import { heldOrderLabel } from "./order-label.js";
 import { orderPreviewStyles } from "./order-preview.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -122,13 +122,9 @@ export class TillHeldOrders extends LitElement {
     } satisfies MoveHeldOrderDetail);
   }
 
-  #label(order: HeldOrderSummary): string | null {
-    return orderLabel(order.sentAt == null ? { ...order, label: null } : order);
-  }
-
   #row(order: HeldOrderSummary): TemplateResult {
     const parked = order.sentAt == null;
-    const label = this.#label(order);
+    const label = heldOrderLabel(order);
     const scope = `#${order.orderNumber}${label ? ` ${label}` : ""}`;
     const open = (pay?: true) =>
       this.#emit("retrieve-order", {
@@ -187,7 +183,7 @@ export class TillHeldOrders extends LitElement {
   }
 
   #picker(order: HeldOrderSummary): TemplateResult {
-    const label = this.#label(order);
+    const label = heldOrderLabel(order);
     const bill = `${orderLabelFor(order.orderNumber)}${label ? ` · ${label}` : ""}`;
     return html`<wt-dialog
       ${trackDialog()}

@@ -4,15 +4,36 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { cardFrameStyles, type ZoneTab } from "@waitron/ui";
+import { groupTables } from "../state/table-signals.js";
 import type { TableState } from "../api/floor-api.js";
+import { orderPreviewStyles } from "../widgets/order-preview.js";
+import { orderNumberStyles, orderNumberWords } from "../widgets/order-number.js";
 
 import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
-import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import {
+  isHeldCounterOrder,
+  type CounterFloorOrder,
+  type CounterZoneSummary,
+} from "../state/counter-zone-summaries.js";
 import "../widgets/floor-key.js";
 
-import { countText, t } from "../i18n/t.js";
-import { counterPreparationAlert, counterZoneAlert } from "../state/counter-ready.js";
+import { formatMoney, formatDayLength } from "@waitron/shared";
+import { countText, currentLocale, t } from "../i18n/t.js";
+import { heldOrderLabel, orderLabel } from "../widgets/order-label.js";
+import { amountToPay, paidInPart } from "../state/bill-state.js";
+import {
+  counterBalance,
+  counterDishSummary,
+  counterFloorRow,
+  counterListRowStyles,
+} from "../widgets/counter-floor-row.js";
+import {
+  counterPreparationAlert,
+  counterZoneAlert,
+  readyToHandOver,
+} from "../state/counter-ready.js";
 import { latenessJob, readyText, mapKinds } from "../state/floor-look.js";
 
 export function floorOverviewRooms(tabs: readonly ZoneTab[], roomKeys: ReadonlySet<string>) {
@@ -27,12 +48,17 @@ export function floorOverview(
   counters: readonly CounterZoneSummary[],
   selectCounter: (id: string) => void,
   now: number,
-  open: ((id: string, zoneId: string) => void) | undefined,
+  open: ((order: CounterFloorOrder, zoneId: string) => void) | undefined,
+  card?: (table: TableState) => TemplateResult,
 ) {
   const both = rooms.length > 0 && counters.length > 0;
+  const groups = card ? billRooms(rooms, tables) : [];
+  const time = (o: CounterFloorOrder) => isHeldCounterOrder(o) ? parkedTime(o) : o.openedAt;
   const parked = counters
-    .flatMap((c) => (c.parkedOrders ?? []).map((order) => ({ order, zoneId: c.id })))
-    .sort((a, b) => parkedTime(b.order).localeCompare(parkedTime(a.order)));
+    .flatMap((c) =>
+      ((card ? c.billOrders : c.parkedOrders) ?? []).map((order) => ({ order, zoneId: c.id })),
+    )
+    .sort((a, b) => time(b.order).localeCompare(time(a.order)));
   const row = (id: string, name: string, room: boolean, hint: string, mark?: ZoneJob) =>
     html`<wt-choice-tile
       size="row"
@@ -46,51 +72,82 @@ export function floorOverview(
       .hint=${mark?.words ?? hint}
       @click=${() => (room ? select : selectCounter)(id)}
     ></wt-choice-tile>`;
-  return html`<div data-floor-overview>
-    ${both ? html`<h2>${t("floor.counters_group")}</h2>` : nothing}
-    ${repeat(
-      counters,
-      (c) => c.id,
-      ({ id, name, ready, timedPreparing }) => {
-        const kind = counterZoneAlert(timedPreparing, now);
-        if (!kind) return row(id, name, false, ready.length ? readyText(ready.length) : "");
-        const since = Math.min(
-          ...timedPreparing!
-            .filter((o) => counterPreparationAlert(o.preparationTiming, now) === kind)
-            .map((o) => o.since),
-        );
-        const job = latenessJob(kind, since, now);
-        return row(id, name, false, "", {
-          kind,
-          words: [job.text, job.time].filter(Boolean).join(" "),
-          warning: false,
-        });
-      },
-    )}
-    ${both ? html`<h2>${t("floor.seating_group")}</h2>` : nothing}
-    ${repeat(
-      rooms,
-      (r) => r.key,
-      ({ key, name }) => {
-        const members = tables.filter((table) => table.zoneId === key);
-        const due = members.flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : [])).sort()[0];
-        const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
-        return row(
-          key,
-          name,
-          true,
-          countText(free, "floor.home_free_count", "floor.home_free_one"),
-          marks.get(key) ??
-            (due ? { kind: "reserved", words: t("floor.booking_due_at") + " " + due } : undefined),
-        );
-      },
-    )}
-    ${parked.length ? html`<h2>${t("counter.floor_parked_heading")}</h2>` : nothing}
+  const content = card
+    ? html`
+        ${groups.length || parked.length ? nothing : emptyReadMessage(t("floor.no_open_bills"))}
+        ${groups.map(
+          (group) =>
+            html`<h2>${group.name}</h2>
+              <div class="grid">${group.tables.map(card)}</div>`,
+        )}
+      `
+    : html`
+        ${both ? html`<h2>${t("floor.counters_group")}</h2>` : nothing}
+        ${repeat(
+          counters,
+          (c) => c.id,
+          ({ id, name, ready, timedPreparing }) => {
+            const kind = counterZoneAlert(timedPreparing, now);
+            if (!kind) return row(id, name, false, ready.length ? readyText(ready.length) : "");
+            const since = Math.min(
+              ...timedPreparing!
+                .filter((o) => counterPreparationAlert(o.preparationTiming, now) === kind)
+                .map((o) => o.since),
+            );
+            const job = latenessJob(kind, since, now);
+            return row(id, name, false, "", {
+              kind,
+              words: [job.text, job.time].filter(Boolean).join(" "),
+              warning: false,
+            });
+          },
+        )}
+        ${both ? html`<h2>${t("floor.seating_group")}</h2>` : nothing}
+        ${repeat(
+          rooms,
+          (r) => r.key,
+          ({ key, name }) => {
+            const members = tables.filter((table) => table.zoneId === key);
+            const due = members
+              .flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : []))
+              .sort()[0];
+            const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
+            return row(
+              key,
+              name,
+              true,
+              countText(free, "floor.home_free_count", "floor.home_free_one"),
+              marks.get(key) ??
+                (due
+                  ? { kind: "reserved", words: t("floor.booking_due_at") + " " + due }
+                  : undefined),
+            );
+          },
+        )}
+      `;
+  return html`<div data-floor-overview ?data-bills=${!!card}>
+    ${content} ${parked.length ? html`<h2>${t("counter.floor_parked_heading")}</h2>` : nothing}
     ${repeat(
       parked,
       ({ order }) => order.id,
       ({ order: o, zoneId }) => {
-        return parkedRow(o, now, open && (() => open(o.id, zoneId)));
+        if (!isHeldCounterOrder(o) || o.sentAt != null) {
+          const ready = readyToHandOver(o);
+          return html`<div ?inert=${!open}>
+            ${counterFloorRow(o, now, {
+              label: orderLabel(o),
+              open: () => open?.(o, zoneId),
+              amount: o.total,
+              ...(isHeldCounterOrder(o) && paidInPart(o)
+                ? { outstanding: amountToPay(o.outstanding) }
+                : {}),
+              unpaid: true,
+              preparationTiming: ready ? undefined : o.preparationTiming,
+              minutesSince: ready ? (o.readyAt ?? o.sentAt) : o.sentAt,
+            })}
+          </div>`;
+        }
+        return parkedRow(o, now, open && (() => open(o, zoneId)));
       },
     )}
   </div>`;
@@ -107,7 +164,31 @@ export function floorColumns(
 }
 
 export const floorOverviewStyles = css`
+  ${orderPreviewStyles}
+  ${counterListRowStyles}
+  ${orderNumberStyles}
   ${floorZoneMarkStyles}
+  ${emptyReadMessageStyles}
+  :host([data-bills-home]) {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+  .screen:has([data-bills]) {
+    min-block-size: 0;
+  }
+  [data-bills] {
+    overflow: auto;
+  }
+  [data-bills] > :is(.grid, .empty-read-message) {
+    grid-column: 1/-1;
+  }
+  [data-find-bill] {
+    border: 0;
+    padding: 0;
+    background: var(--wt-color-surface);
+    text-align: start;
+    cursor: pointer;
+  }
 
   [data-floor-columns] {
     display: grid;
@@ -191,3 +272,13 @@ export const floorOverviewStyles = css`
     background: transparent;
   }
 `;
+
+export function billRooms(rooms: readonly ZoneTab[], tables: readonly TableState[]) {
+  const bills = groupTables(tables, (table) =>
+    table.hasOpenTab ? { key: table.party?.id ?? table.id, value: table } : null,
+  );
+  return rooms.flatMap(({ key, name }) => {
+    const cards = bills.filter(({ table }) => table.zoneId === key).map(({ table }) => table);
+    return cards.length ? [{ key, name, tables: cards }] : [];
+  });
+}

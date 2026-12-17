@@ -1,3 +1,5 @@
+import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
+import { billRooms } from "./floor-overview.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -127,7 +129,7 @@ it.each(["list", "map"] as const)(
       ["Terrace", "2 free"],
     ]);
     expect(root(el).querySelector("[data-floor-overview] h2")).toBeNull();
-    expect(toggle(el)).toBeNull();
+    expect(toggle(el)?.textContent?.trim()).toBe("List");
     expect(
       root(el).querySelector("wt-floor-map, till-floor-key, [data-floor-job-list]"),
     ).toBeNull();
@@ -146,7 +148,7 @@ it.each(["list", "map"] as const)(
     el.tables = [];
     await settle(el);
     expect(rows().map((row) => row.hint)).toEqual(["0 free", "0 free"]);
-    expect(toggle(el)).toBeNull();
+    expect(toggle(el)?.textContent?.trim()).toBe("List");
   },
 );
 
@@ -232,6 +234,61 @@ it("keeps a part-paid parked order’s balance to the right on a narrow phone", 
   const label = row.shadowRoot!.querySelector('[part="label"]')!;
   expect(hint.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
   expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(56);
+});
+
+const parkedOrder = partPaidOrder();
+it("groups open parties once in room order and skips rooms with only clearing or deliveries", () => {
+  const joined = { id: "joined", tableIds: ["a", "b"], billCount: 2 };
+  const rooms = billRooms(
+    [...zones, { id: "empty", name: "Patio" }].map(({ id, name }) => ({ key: id, name })),
+    [
+      seated({ id: "c", zoneId: "z2" }),
+      seated({ id: "a", zoneId: "z1" }, joined),
+      seated({ id: "b", zoneId: "z1" }, joined),
+      roomy,
+      table({ id: "clear", zoneId: "empty", condition: "needs_clearing" }),
+      table({ id: "deliver", zoneId: "empty", state: "delivery-pending" }),
+    ],
+  );
+  expect(rooms.map(({ name, tables }) => [name, tables.map((t) => t.id)])).toEqual([
+    ["Dining room", ["a"]],
+    ["Terrace", ["c"]],
+  ]);
+});
+
+it("keeps home to parked orders while Bills includes unpaid named orders once", () => {
+  const placed = {
+    id: "sent",
+    zoneId: "bar",
+    label: "Joe",
+    orderNumber: 52,
+    openedAt: parkedOrder.openedAt,
+    items: [],
+    counts: { ...parkedOrder.counts, unsent: 0, waiting: 1 },
+    status: "placed" as const,
+    total: "3.00",
+    readyAt: null,
+    settledAt: null,
+    collectedAt: null,
+    canHandOver: false,
+    serviceMode: "ticket_then_pay" as const,
+    movableDishes: [],
+  };
+  const [bar] = counterZoneSummaries(
+    [{ id: "bar", name: "Bar" }],
+    [
+      placed,
+      { ...placed, id: "paid", status: "settled", settledAt: placed.openedAt, serviceMode: null },
+    ],
+    [
+      parkedOrder,
+      { ...parkedOrder, id: "sent", sentAt: placed.openedAt },
+      { ...parkedOrder, id: "party", partyId: "p" },
+    ],
+    "",
+  );
+  expect(bar!.parkedOrders).toEqual([parkedOrder]);
+  expect(bar!.billOrders).toEqual([parkedOrder, placed]);
 });
 
 it("shows parked balances and disables retrieval below the offline retry", async () => {
@@ -403,3 +460,153 @@ it.each([true, false])(
       ).not.toBeNull();
   },
 );
+
+it("opens Bills with the room cards above parked orders and returns to home with Map", async () => {
+  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [parkedOrder], "");
+  const el = await mount({ tables: [roomy, seated({ zoneId: "z2" })], counterCards });
+  await press(el);
+  expect(root(el).querySelector("h1")?.textContent).toBe("All zones");
+  expect([...root(el).querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+    "Terrace",
+    "Parked",
+  ]);
+  expect(
+    [...root(el).querySelectorAll("[data-floor-table]")].map((t) =>
+      t.getAttribute("data-floor-table"),
+    ),
+  ).toEqual(["t4"]);
+  const tableOpened = vi.fn();
+  el.addEventListener("open-table", tableOpened);
+  await userEvent.click(root(el).querySelector<HTMLElement>("[data-floor-table]")!);
+  expect(tableOpened.mock.calls[0]![0].detail).toMatchObject({ tableId: "t4", seated: true });
+  const order = root(el).querySelector<HTMLElement>("[data-parked]")!;
+  expect((order as HTMLElementTagNameMap["wt-choice-tile"]).label).toBe("No. 51 · Terrace 4");
+  const opened = vi.fn();
+  el.addEventListener("open-parked", opened);
+  await userEvent.click(order);
+  expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar" });
+  expect(toggle(el)?.textContent?.trim()).toBe("Map");
+  await press(el);
+  expect(root(el).querySelector("[data-floor-overview-zone]")).not.toBeNull();
+});
+
+it("keeps Find a bill on empty Bills and shows the room jobs while paging", async () => {
+  const el = await mount();
+  await press(el);
+  expect(root(el).querySelector(".empty-read-message")?.textContent).toBe("No open bills");
+  expect(root(el).querySelector("[data-find-bill]")?.getAttribute("aria-label")).toBe(
+    "Find a bill",
+  );
+  el.allZones = false;
+  el.selectedZoneId = "z1";
+  await settle(el);
+  expect(root(el).querySelector("[data-floor-job-list]")).not.toBeNull();
+  expect(root(el).querySelector("[data-find-bill]")).toBeNull();
+});
+
+it.each([360, 1024])("keeps the Bills search fixed while the cards scroll at %i", async (width) => {
+  const orders = Array.from({ length: 36 }, (_, i) =>
+    seated({ id: "t" + i, zoneId: "z1" }, { id: "p" + i, tableIds: ["t" + i] }),
+  );
+  const el = await mount({ tables: orders, bills: true, wideFloor: width === 1024 }, width, 640);
+  const list = root(el).querySelector<HTMLElement>("[data-bills]")!;
+  const search = root(el).querySelector<HTMLElement>("[data-find-bill]")!;
+  expect(search.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  const field = search.querySelector('wt-input[variant="outlined"]');
+  const input = field?.shadowRoot?.querySelector("input");
+  expect(input?.type).toBe("search");
+  expect(input?.placeholder).toBe("Find a bill");
+  const top = search.getBoundingClientRect().top;
+  expect(getComputedStyle(search).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  list.scrollTop = 150;
+  expect(list.scrollTop).toBeGreaterThan(0);
+  expect(search.getBoundingClientRect().top).toBe(top);
+  expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+});
+
+it("can leave Bills after widening the window", async () => {
+  const viewMemory = floorViewChoices(store(), identity);
+  viewMemory.remember("z1", "list");
+  const el = await mount({ viewMemory });
+  await press(el);
+  await pageAt(1024, 768);
+  el.wideFloor = true;
+  await settle(el);
+  expect(toggle(el)?.textContent?.trim()).toBe("Map");
+  el.allZones = false;
+  el.selectedZoneId = "z1";
+  await settle(el);
+  expect(
+    root(el).querySelector(".screen > .grid [data-floor-table]")?.getAttribute("data-floor-table"),
+  ).toBe("t1");
+  await press(el);
+  expect(root(el).querySelector("wt-floor-map")).not.toBeNull();
+  expect(toggle(el)).toBeNull();
+  expect(viewMemory.read("z1")).toBe("list");
+});
+
+it("opens a named held bill with its ready state", async () => {
+  const sent = {
+    ...parkedOrder,
+    tableLabel: undefined,
+    label: "Sam",
+    sentAt: parkedOrder.openedAt,
+    counts: { ...parkedOrder.counts, unsent: 0, ready: 1 },
+  };
+  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
+  const el = await mount({ bills: true, counterCards });
+  const row = root(el).querySelector<HTMLElement>("[data-waiting-order] .summary")!;
+  expect(row?.querySelector(".number")?.textContent?.trim()).toBe("No. 51 · Sam");
+  const opened = vi.fn();
+  el.addEventListener("open-parked", opened);
+  await userEvent.click(row);
+  expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar", ready: true });
+});
+
+it("times a late unpaid bill from sending even when parked earlier", async () => {
+  const sent = {
+    ...parkedOrder,
+    sentAt: new Date(now - 180000).toISOString(),
+    counts: { ...parkedOrder.counts, unsent: 0, waiting: 1 },
+    preparationTiming: {
+      overdueAt: now - 60000,
+      forgottenAt: now + 60000,
+      forgottenStationName: "Bar",
+    },
+  };
+  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
+  const el = await mount({ bills: true, counterCards });
+  const row = root(el).querySelector("[data-waiting-order]");
+  expect(getComputedStyle(row!.querySelector(".summary")!).borderTopWidth).toBe("0px");
+  expect(row?.querySelector(".lateness")?.textContent?.trim()).toBe("Late 3 min");
+  expect(row?.querySelector(".unpaid")?.textContent).toBe("not paid");
+  expect(row?.querySelector(".amount-due")?.textContent?.trim()).toBe("€1.00 to pay");
+});
+
+it("shows a joined bill's most urgent alert and leaves the other bill calm", async () => {
+  const party = { id: "shared", tableIds: ["t4", "t5"] };
+  const el = await mount({
+    bills: true,
+    tables: [
+      seated({ id: "t4", zoneId: "z1" }, party),
+      seated(
+        {
+          id: "t5",
+          zoneId: "z1",
+          timingBand: "forgotten",
+          waitingSince: new Date(now - 180000).toISOString(),
+        },
+        party,
+      ),
+      seated({ id: "t7", zoneId: "z2" }, { id: "other", tableIds: ["t7"] }),
+    ],
+  });
+  const card = root(el).querySelector<HTMLElement>('[data-floor-table="t4"]')!;
+  expect(card.textContent).toContain("Forgotten 3 min");
+  expect(card.querySelector("[data-nothing-needed]")).toBeNull();
+  expect(root(el).querySelector('[data-floor-table="t7"] [data-nothing-needed]')).not.toBeNull();
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-danger)";
+  card.append(probe);
+  expect(getComputedStyle(card).borderLeftColor).toBe(getComputedStyle(probe).color);
+});

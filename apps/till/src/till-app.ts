@@ -969,6 +969,7 @@ export class TillApp extends LitElement {
   @state() private openingTableId?: string;
   /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
+  @state() private billsMode = false;
   @state() private floorAllZones = false;
   /** The last floor read that answered: a failed {@link TillTableReads.reloadTables} empties `tables` while the offline floor keeps this copy. */
   @state() private barFloor: TableState[] = [];
@@ -3367,7 +3368,7 @@ export class TillApp extends LitElement {
       this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
-      if (parked && this.activeTabKey === "counter") void this.#loading.onRetrieveOrder(parked);
+      if (parked && this.activeTabKey === "counter") void this.#loading.openFromFloor(parked);
     } catch (error) {
       if (current()) this.errorKey = zoneLoadError(error);
     }
@@ -4130,6 +4131,7 @@ export class TillApp extends LitElement {
   }
 
   async #enterSwitchedProfile(session: number): Promise<void> {
+    this.billsMode = false;
     this.floorAllZones = false;
     try {
       const asked = ++this.#setupAsked;
@@ -6205,6 +6207,7 @@ export class TillApp extends LitElement {
     this.pinHandover = undefined;
     this.#restore.clear();
     this.#kitchenEntryCounts.close();
+    this.billsMode = false;
     this.floorAllZones = false;
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#menuOffers.invalidateCounterRefresh();
@@ -6834,6 +6837,10 @@ export class TillApp extends LitElement {
         .counterReady=${counterReadyZones(counterCards)}
         .incomingTransfers=${transfers ?? []}
         .refreshCounterOrders=${counters.length === 0 ? undefined : this.#counterListRefresh.refreshOrders}
+        .bills=${this.billsMode}
+        @bills-mode=${(event: CustomEvent<boolean>) => {
+          this.billsMode = event.detail;
+        }}
         .allZones=${this.floorAllZones}
         .setAllZones=${this.#setFloorAllZones}
         .zoneChosen=${this.#floorZoneChosen}
@@ -7817,7 +7824,7 @@ export class TillApp extends LitElement {
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}
-                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterZoneSummaries(counters, this.counterWaiting, this.heldOrders, this.#store.id)) : undefined}
+                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterZoneSummaries(counters, this.counterWaiting, this.heldOrders, this.#store.id), this.billsMode) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;
                             if (

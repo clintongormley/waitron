@@ -168,6 +168,10 @@ export const tillFloorScreenStyles = css`
     border-left-color: var(--wt-color-success);
   }
 
+  .card[data-mark] {
+    border-left-color: var(--floor-mark-color, var(--wt-color-border));
+  }
+
   .card.calm {
     border-left-color: var(--wt-color-table-calm-edge);
   }

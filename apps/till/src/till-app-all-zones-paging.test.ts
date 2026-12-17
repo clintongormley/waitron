@@ -805,3 +805,55 @@ for (const [width, height] of [
     expect(box(rooms[1]!).top - box(rooms[0]!).bottom).toBeCloseTo(8);
   });
 }
+
+it("opens Find a bill from Bills on All zones", async () => {
+  const { el, root, controls } = await allZones(390, 844, free);
+  await userEvent.click(controls.querySelector<HTMLElement>("[data-view-toggle]")!);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-find-bill]")!);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull(),
+  );
+});
+
+it("opens a placed order from Bills through Counter's sent order read", async () => {
+  const sent = {
+    ...waitingOrder("c1"),
+    status: "placed",
+    settledAt: null,
+    serviceMode: "ticket_then_pay",
+    label: "Joe",
+  };
+  const retrievePlacedOrder = vi.fn().mockResolvedValue({
+    ...sent,
+    revision: 0,
+    discounts: [],
+    lines: [],
+    kitchenNote: {
+      scope: { workingOrderId: sent.id },
+      note: null,
+      revision: 0,
+      ownerRevision: 0,
+    },
+  });
+  const el = await venue(390, 844, free, {
+    counters: ["c1"],
+    api: {
+      listCounterWaiting: vi.fn(async () => [sent]),
+      retrievePlacedOrder,
+    },
+  });
+  await toFloor(el);
+  floor(el)!.setAllZones!(true);
+  await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
+  await userEvent.click(bar(el).querySelector<HTMLElement>("[data-view-toggle]")!);
+  const row = () =>
+    floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-waiting-order="wo-1"] .summary');
+  await vi.waitFor(() => expect(row()).not.toBeNull());
+  expect(row()!.querySelector(".number")?.textContent?.trim()).toBe("No. 11 · Joe");
+  expect(row()!.querySelector(".unpaid")?.textContent).toBe("not paid");
+  await userEvent.click(row()!);
+  await vi.waitFor(() =>
+    expect(retrievePlacedOrder).toHaveBeenCalledWith("wo-1", expect.anything()),
+  );
+  await vi.waitFor(() => expect(counterScreen(el)?.store.id).toBe("wo-1"));
+});

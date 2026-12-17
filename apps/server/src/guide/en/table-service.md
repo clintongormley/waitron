@@ -1454,6 +1454,10 @@ If you cover several rooms, choose **All zones** in the zone menu. Each room sho
 urgent job or how many tables are free. Tap a room to see its map or list. To pick up a parked
 order, tap it under **Parked** below the zones.
 
+On a narrow screen, tap **List** on **All zones** to see open bills grouped by room. Parked
+orders and unpaid counter orders follow the rooms. Tap a bill to open it, or tap **Find a
+bill** to search for a receipt. Tap **Map** on **All zones** to return to the zone rows.
+
 On a wide screen, the room’s jobs appear beside its map. On a narrow screen, tap **List** or
 **Map** at the bottom. The device remembers your choice for each room. A room opens on its
 map the first time if it has tables on the plan. Otherwise it opens on its list.

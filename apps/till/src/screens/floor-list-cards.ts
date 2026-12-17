@@ -4,6 +4,8 @@ import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import { floorPartySummary, seatsFor } from "../state/floor-map.js";
 import { shownUnder, tableSentence } from "../state/floor-today.js";
+import { mapLook, readyJobWarns } from "../state/floor-look.js";
+import { zoneMark } from "../widgets/floor-bar.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { paidWords, partyPaid } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -17,6 +19,7 @@ interface WaitingActions {
 }
 
 interface CardOptions {
+  billsAt: number | undefined;
   /** The floor, to name a party with no name by its tables. */
   tables: readonly TableState[];
   offline: boolean;
@@ -105,13 +108,29 @@ function seats(table: TableState): TemplateResult | typeof nothing {
     : nothing;
 }
 
-/** A table in the jobs list's "nothing needed" or "free" group: `floorJobs` puts no other there. */
+function billAlert(table: TableState, { billsAt, tables }: CardOptions) {
+  if (billsAt === undefined || !table.party) return;
+  const members =
+    table.party.tableIds.length > 1
+      ? tables.filter((other) => other.party?.id === table.party?.id)
+      : [table];
+  const { top, job } = mapLook(members, billsAt);
+  if (!job || !top || top === "reserved") return;
+  return {
+    kind: top,
+    words: [job.text, job.time].filter(Boolean).join(" "),
+    warning: top === "ready" && readyJobWarns(members, billsAt),
+  };
+}
+
 export function floorListCard(table: TableState, options: CardOptions): TemplateResult {
-  const calm = table.party !== null;
+  const alert = billAlert(table, options);
+  const calm = table.party !== null && !alert;
   return html`<button
     class="card state-${table.state}${calm ? " calm" : ""}"
     data-table=${table.id}
     data-floor-table=${table.id}
+    data-mark=${alert?.kind ?? nothing}
     aria-disabled=${options.offline ? "true" : nothing}
     @click=${() => options.open(table)}
   >
@@ -119,11 +138,13 @@ export function floorListCard(table: TableState, options: CardOptions): Template
     ${partyName(table, options.tables)} ${occupancy(table)}
     <span class="badges">
       ${
-        calm
-          ? html`<span class="calm-line" data-nothing-needed
-              ><wt-icon name="floor-check" size="sm"></wt-icon>${t("floor.nothing_needed")}</span
-            >`
-          : nothing
+        alert
+          ? zoneMark(alert)
+          : calm
+            ? html`<span class="calm-line" data-nothing-needed
+                ><wt-icon name="floor-check" size="sm"></wt-icon>${t("floor.nothing_needed")}</span
+              >`
+            : nothing
       }
       ${
         table.nextReservation === null

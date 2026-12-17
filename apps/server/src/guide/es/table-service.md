@@ -1536,6 +1536,11 @@ Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Cada s
 tarea más urgente o cuántas mesas hay libres. Toca una sala para abrir el mapa o la lista.
 Para recuperar un pedido aparcado, tócalo en **Aparcados**, debajo de las zonas.
 
+En una pantalla estrecha, toca **Lista** en **Todas las zonas** para ver las cuentas abiertas
+por sala. Debajo verás los pedidos aparcados y los pedidos de mostrador sin cobrar. Toca una
+cuenta para abrirla o **Buscar cuenta** para buscar un ticket. Toca **Mapa** en **Todas las
+zonas** para volver a la lista de zonas.
+
 En una pantalla ancha, las tareas de la sala aparecen junto al mapa. En una pantalla estrecha,
 toca **Lista** o **Mapa** abajo. El dispositivo recuerda tu elección para cada sala. La primera
 vez verás el mapa si hay mesas en el plano. Si no las hay, verás la lista.

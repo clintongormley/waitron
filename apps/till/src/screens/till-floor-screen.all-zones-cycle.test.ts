@@ -997,3 +997,28 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
     expect(previewOf(map)).toBeNull();
   });
 });
+
+it("Bills counts All zones and a single counter and pages to the counter", async () => {
+  await resizeTestWindow(390, 844);
+  const el = await mount({
+    bills: true,
+    allZones: true,
+    zones: [],
+    tables: [],
+    counterCards: counterCards.slice(0, 1),
+  });
+  const opened = countersOpened(el);
+  expect(controlsOf(el).querySelectorAll("[data-zone-dot]")).toHaveLength(2);
+  await step(el, 1, "arrow");
+  expect(opened).toEqual([{ zoneId: "c1", counterFloor: true, fromShell: true }]);
+});
+
+it("Bills swipes into room jobs then wraps back to the search with the previous arrow", async () => {
+  await resizeTestWindow(390, 844);
+  const el = await mount({ bills: true, allZones: true });
+  await step(el, 1, "swipe");
+  expect(screenOf(el).querySelector("h1")?.textContent).toBe("Terrace");
+  expect(screenOf(el).querySelector("[data-floor-job-list]")).not.toBeNull();
+  await step(el, -1, "arrow");
+  expect(screenOf(el).querySelector("[data-find-bill]")).not.toBeNull();
+});
