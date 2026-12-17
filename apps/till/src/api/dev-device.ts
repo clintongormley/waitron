@@ -1,4 +1,6 @@
-/** A tab stores only its chosen device id; authentication stays in server-set cookies. */
+import { sessionStorageOrNull } from "../state/local-storage.js";
+
+export const DEVICE_LOCALE = "waitron.devDeviceLocale";
 export const DEV_DEVICE_STORAGE_KEY = "waitron.devDeviceId";
 export const DEV_DEVICE_HEADER = "x-waitron-dev-device";
 
@@ -7,12 +9,27 @@ export function readDevDeviceId(): string | null {
   return value === null || value === "" ? null : value;
 }
 
-export function setDevDeviceId(id: string): void {
+export function setDevDeviceId(id: string, locale?: string): void {
   sessionStorage.setItem(DEV_DEVICE_STORAGE_KEY, id);
+  if (locale) sessionStorage.setItem(DEVICE_LOCALE, locale);
+  else sessionStorage.removeItem(DEVICE_LOCALE);
+}
+
+export function readDeviceLocale(): string | undefined {
+  return sessionStorageOrNull()?.getItem(DEVICE_LOCALE) || undefined;
+}
+
+export function clearDeviceLocale(): void {
+  try {
+    sessionStorageOrNull()?.removeItem(DEVICE_LOCALE);
+  } catch {
+    // A storage refusal must not interrupt a successful sign-in.
+  }
 }
 
 export function clearDevDeviceId(): void {
   sessionStorage.removeItem(DEV_DEVICE_STORAGE_KEY);
+  clearDeviceLocale();
 }
 
 export function withDevDeviceHeader(fetchImpl: typeof fetch): typeof fetch {

@@ -419,7 +419,12 @@ import type {
   KitchenScreenKind,
   ResolvedKitchenScreen,
 } from "./api/device-session-api.js";
-import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
+import {
+  readDevDeviceId,
+  clearDevDeviceId,
+  readDeviceLocale,
+  clearDeviceLocale,
+} from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
 import { tenderAgreement, type CardOutcome, type CollectCardDetail } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
@@ -2966,6 +2971,16 @@ export class TillApp extends LitElement {
       this.#makeNow.selectDevice(identity.deviceId);
       void this.#refreshMakeNow();
       this.#deviceKind = kind ?? "pos";
+      if (this.devTab) {
+        if (kind === "kds_station") clearDeviceLocale();
+        else if (!this.operatorName && !this.#loginPending && !this.#preLoginChoice) {
+          const picked = readDeviceLocale();
+          if (picked) {
+            this.#preLoginChoice = picked;
+            setLocale(picked);
+          }
+        }
+      }
       this.#box.startLive(kind, previousDeviceId, identity.deviceId);
       const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
       this.handheldMode = presentation === "phone-portrait";
@@ -3046,6 +3061,7 @@ export class TillApp extends LitElement {
   async #onLoggedIn(event: Event): Promise<void> {
     this.ownPinChangedFor = undefined;
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
+    if (this.devTab) clearDeviceLocale();
     setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
     this.#preLoginChoice = undefined;
     this.#tabPerson = { personId: signedIn.personId };
@@ -8325,6 +8341,7 @@ export class TillApp extends LitElement {
             ? html`<till-device-chooser
                 .api=${this.api}
                 .list=${this.devDevices}
+                .pickedLocale=${() => this.#preLoginChoice}
                 .venueDisplayName=${this.venueDisplayName}
               ></till-device-chooser>`
             : this.frontDoor === "enrol"

@@ -130,7 +130,7 @@ import type { PayOutcome, Tender, TillSaleResult } from "./api/payments-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
 import type { DevDeviceList, ResolvedKitchenScreen } from "./api/device-session-api.js";
 import type { ServiceZoneSummary, TillProduct, ZoneOffers } from "./api/menu-api.js";
-import { DEV_DEVICE_STORAGE_KEY } from "./api/dev-device.js";
+import { DEVICE_LOCALE, DEV_DEVICE_STORAGE_KEY } from "./api/dev-device.js";
 import type { WorkingOrderStore } from "./state/working-order.js";
 import type { RefundableTender } from "./api/tender-refund-types.js";
 import {
@@ -16116,6 +16116,45 @@ describe("till-app", () => {
         venueDefault: "es-ES",
         loginDefault,
       });
+
+    it.each([null, "es-ES"])(
+      "carries a device chooser pick once through reload and honours saved language %s",
+      async (saved) => {
+        const getLocales = browserSpeaking("es-ES");
+        const { el } = await mountApp({
+          getLocales,
+          getDevDevices: vi.fn().mockResolvedValue({
+            devices: [{ kind: "pos", id: "d1", label: "Front", active: true }],
+          }),
+          getDeviceIdentity: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
+        });
+        try {
+          await flush(el);
+          const ch = chooser(el)!;
+          emit(ch, "wt-locale-selected", { code: "en-GB" });
+          await flush(el);
+          Object.assign(ch, { navigate: vi.fn() });
+          ch.shadowRoot!.querySelector("[data-use]")!.shadowRoot!.querySelector("button")!.click();
+          el.remove();
+          const next = await mountApp({ getLocales });
+          await flush(next.el);
+          expect(currentLocale()).toBe("en-GB");
+          next.el.remove();
+          const reload = await mountApp({ getLocales });
+          await flush(reload.el);
+          expect(currentLocale()).toBe("en-GB");
+          await toCounterAs(reload.el, saved);
+          expect(currentLocale()).toBe(saved ?? "en-GB");
+          reload.el.remove();
+          const again = await mountApp({ getLocales });
+          await flush(again.el);
+          expect(currentLocale()).toBe("es-ES");
+        } finally {
+          sessionStorage.removeItem(DEV_DEVICE_STORAGE_KEY);
+          sessionStorage.removeItem(DEVICE_LOCALE);
+        }
+      },
+    );
 
     it("shows the browser's language after a sign-in by a person with no saved language", async () => {
       const { el } = await mountApp({ getLocales: browserSpeaking("en-GB") });

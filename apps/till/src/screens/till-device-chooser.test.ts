@@ -1,7 +1,8 @@
-import { userEvent } from "vitest/browser";
+import { chooseTheme, currentThemeChoice, THEME_STORAGE_KEY } from "@waitron/ui";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
-import { DEV_DEVICE_STORAGE_KEY } from "../api/dev-device.js";
+import { DEVICE_LOCALE, DEV_DEVICE_STORAGE_KEY } from "../api/dev-device.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillDeviceChooser } from "./till-device-chooser.js";
 import type { TillApi } from "../api/client.js";
@@ -33,6 +34,7 @@ afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
   sessionStorage.removeItem(DEV_DEVICE_STORAGE_KEY);
+  sessionStorage.removeItem(DEVICE_LOCALE);
 });
 
 describe("till-device-chooser", () => {
@@ -48,41 +50,89 @@ describe("till-device-chooser", () => {
     expect(status?.textContent?.trim()).toBe("Loading…");
   });
 
-  it("lists devices from getDevDevices, labelling each device's kind in human words", async () => {
+  it("groups devices from getDevDevices by kind, tills first", async () => {
     const list: DevDeviceList = {
       devices: [
-        { id: "d1", kind: "pos", label: "Phone", active: true },
         {
           id: "d2",
           kind: "kds_station",
           label: "Pass screen",
           active: true,
         },
+        { id: "d1", kind: "pos", label: "Phone", active: true },
+        { id: "d3", kind: "pos", label: "Deli", active: true },
       ],
     };
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi({ getDevDevices: vi.fn().mockResolvedValue(list) }),
     });
     await flush(el);
-    const text = el.shadowRoot!.textContent!;
-    expect(text).toContain("Phone");
-    expect(text).toContain("Pass screen");
-    // Human kind labels — never the raw machine token.
-    expect(text).toContain("POS device");
-    expect(text).toContain("Prep station display");
-    expect(text).not.toContain("kds_station");
+    const root = el.shadowRoot!;
+    el.style.width = "1024px";
+    expect(root.querySelector("ul")!.getBoundingClientRect().width).toBe(416);
+    const headings = () => [...root.querySelectorAll("h2")].map((h) => h.textContent);
+    expect(headings()).toEqual(["Point of Sale", "Station screens"]);
+    expect(
+      [...root.querySelectorAll("section:has(h2)")].map((group) =>
+        [
+          ...group.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row[action]"),
+        ].map((row) => row.label),
+      ),
+    ).toEqual([["Phone", "Deli"], ["Pass screen"]]);
+    expect(root.textContent).not.toContain("kds_station");
+    setLocale("es-ES");
+    await el.updateComplete;
+    expect(headings()).toEqual([t("device.type.pos"), t("device.type.kds")]);
   });
 
-  it.each([
-    ["pos", "Dispositivo TPV"],
-    ["kds_station", "Pantalla de estación"],
-  ] as const)("labels the %s device in Spanish in the device list", async (kind, label) => {
-    setLocale("es-ES");
-    const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
-      list: { devices: [{ id: "front", kind, label: "Front", active: true }] },
-    });
-    const row = el.shadowRoot!.querySelector('[data-device="front"]')!;
-    expect(row.querySelector(".meta")?.textContent?.trim()).toBe(`· ${label}`);
+  it.each([375, 600])("aligns the list with the names column on a %i px phone", async (width) => {
+    const before = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(width, 844);
+      const { el, host } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        list: { devices: [{ kind: "pos", id: "a", label: "Front", active: true }] },
+      });
+      host.style.cssText +=
+        "; --wt-page-padding:8px; padding:8px; width:" + width + "px;box-sizing:border-box";
+      const list = el.shadowRoot!.querySelector("ul")!.getBoundingClientRect();
+      expect(list.left).toBe(host.getBoundingClientRect().left);
+      expect(list.width).toBe(Math.min(416, width));
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
+  it("offers the sign-in menu without a switch to the current screen", async () => {
+    const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", { api: stubApi() });
+    const menu = el.shadowRoot!.querySelector("wt-row-actions");
+    await userEvent.click(menu!.shadowRoot!.querySelector("button")!);
+    const row = menu!.querySelector(".about")!;
+    expect.soft(row.getBoundingClientRect().height).toBe(48);
+    expect(getComputedStyle(row.shadowRoot!.querySelector("button")!).fontSize).toBe("14px");
+    expect(menu?.querySelector("wt-language-chooser")).toBeTruthy();
+    expect(menu!.querySelector("[data-switch-device]")).toBeNull();
+    expect(getComputedStyle(el.shadowRoot!.querySelector("h1")!).fontSize).toBe("18px");
+  });
+
+  it("keeps the menu selection in step with the theme", async () => {
+    const previous = currentThemeChoice();
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    try {
+      chooseTheme("light");
+      const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        api: stubApi(),
+      });
+      chooseTheme("dark");
+      await el.updateComplete;
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+          '[data-test="theme-choices"]',
+        )!.value,
+      ).toBe("dark");
+    } finally {
+      chooseTheme(previous);
+      if (stored === null) localStorage.removeItem(THEME_STORAGE_KEY);
+    }
   });
 
   it("uses a pre-fetched `list` without re-reading getDevDevices", async () => {
@@ -96,7 +146,10 @@ describe("till-device-chooser", () => {
     });
     await flush(el);
     expect(getDevDevices).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.textContent).toContain("Front");
+    expect(
+      el.shadowRoot!.querySelector('[data-use="d1"]')!.shadowRoot!.querySelector("button")!
+        .textContent,
+    ).toContain("Front");
   });
 
   it("shows an empty-devices hint when none is enrolled yet", async () => {
@@ -106,7 +159,7 @@ describe("till-device-chooser", () => {
     expect(el.shadowRoot!.textContent).toContain("No devices enrolled yet");
   });
 
-  it("Use this device stores the id in this tab's sessionStorage and navigates to /app/", async () => {
+  it("Tapping a device name stores the id in this tab's sessionStorage and navigates to /app/", async () => {
     const navigate = vi.fn();
     const list: DevDeviceList = {
       devices: [{ id: "d1", kind: "pos", label: "Phone", active: true }],
@@ -116,7 +169,9 @@ describe("till-device-chooser", () => {
       navigate,
     });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-use="d1"]')!.click();
+    el.shadowRoot!.querySelector('wt-menu-row[data-use="d1"]')!
+      .shadowRoot!.querySelector("button")!
+      .click();
     expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBe("d1");
     expect(navigate).toHaveBeenCalledWith("/app/");
   });
@@ -131,7 +186,9 @@ describe("till-device-chooser", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("Storage blocked", "SecurityError");
     });
-    el.shadowRoot!.querySelector<HTMLElement>('[data-use="d1"]')!.click();
+    el.shadowRoot!.querySelector('wt-menu-row[data-use="d1"]')!
+      .shadowRoot!.querySelector("button")!
+      .click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-load-failed]")?.textContent).toContain(
       t("boot.error"),
@@ -139,29 +196,34 @@ describe("till-device-chooser", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it("centres the chooser and right-aligns the Set up a new device action", async () => {
+  it("centres the chooser and left-aligns the quiet pairing action", async () => {
     const { el, host } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi(),
     });
-    host.style.width = "800px";
-    await flush(el);
-    const screen = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
-    const screenBounds = screen.getBoundingClientRect();
-    const hostBounds = host.getBoundingClientRect();
-    expect(screenBounds.left - hostBounds.left).toBeCloseTo(
-      hostBounds.right - screenBounds.right,
-      0,
-    );
-    const setup = el.shadowRoot!.querySelector<HTMLElement>(".setup")!;
-    const action = setup.querySelector("wt-button")!;
-    expect(setup.getBoundingClientRect().right - action.getBoundingClientRect().right).toBeCloseTo(
-      0,
-      0,
-    );
+    const viewport = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(800, 844);
+      host.style.width = "800px";
+      await flush(el);
+      const screen = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
+      const screenBounds = screen.getBoundingClientRect();
+      const hostBounds = host.getBoundingClientRect();
+      expect(screenBounds.left - hostBounds.left).toBeCloseTo(
+        hostBounds.right - screenBounds.right,
+        0,
+      );
+      const setup = el.shadowRoot!.querySelector<HTMLElement>(".setup")!;
+      const action = setup.querySelector("wt-button")!;
+      expect(action.variant).toBe("secondary");
+      expect(getComputedStyle(action.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
+      expect(action.getBoundingClientRect().left).toBeCloseTo(screenBounds.left + 16, 0);
+    } finally {
+      await page.viewport(...viewport);
+    }
   });
 
   it.each(["en-GB", "es-ES"] as const)(
-    "fits device actions on one line at phone width in %s",
+    "fits names, headings and the pairing action on one line at phone width in %s",
     async (locale) => {
       setLocale(locale);
       const { el, host } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
@@ -175,16 +237,20 @@ describe("till-device-chooser", () => {
       host.style.width = "320px";
       await flush(el);
       await document.fonts.ready;
+      const root = el.shadowRoot!;
+      const labels = [...root.querySelectorAll("h2, [data-setup-new]")];
       for (const id of ["station", "terrace"]) {
-        const row = el.shadowRoot!.querySelector<HTMLLIElement>(`[data-device=${id}]`)!;
-        const button = row.querySelector("wt-button")!;
+        const row = root.querySelector<HTMLElement>(`[data-use=${id}]`)!;
+        labels.push(row.shadowRoot!.querySelector('[part="label"]')!);
+        expect(row.scrollWidth, id).toBeLessThanOrEqual(row.clientWidth + 1);
+      }
+      for (const text of labels) {
         const label = document.createRange();
-        label.selectNodeContents(button);
+        label.selectNodeContents(text);
         expect(
           [...label.getClientRects()].filter((rect) => rect.width > 0),
-          id,
+          text.textContent,
         ).toHaveLength(1);
-        expect(row.scrollWidth, id).toBeLessThanOrEqual(row.clientWidth + 1);
       }
     },
   );
@@ -246,6 +312,7 @@ describe("till-device-chooser", () => {
     try {
       const navigate = vi.fn();
       const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        pickedLocale: () => "en-GB",
         venueDisplayName: "Harbour Cafe",
         api: stubApi({
           join: vi.fn().mockResolvedValue({ joinId: "fresh-99", verificationNumber: "47" }),
@@ -286,6 +353,7 @@ describe("till-device-chooser", () => {
       await el.updateComplete;
       expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBe("fresh-99");
       expect(navigate).toHaveBeenCalledWith("/app/");
+      expect(sessionStorage.getItem(DEVICE_LOCALE)).toBe("en-GB");
     } finally {
       vi.useRealTimers();
     }

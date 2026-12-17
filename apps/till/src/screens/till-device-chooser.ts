@@ -1,7 +1,11 @@
-import { LitElement, type TemplateResult, css, html } from "lit";
+import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { unsafeCSS, LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { baseStyles } from "@waitron/ui";
+import { signInMenu } from "../widgets/till-shell-menus.js";
+import { signInHeaderStyles } from "../widgets/screen-menu-icon.js";
+import { LocaleChangeController } from "../state/locale-controller.js";
+import { baseStyles, menuSheetSectionHeadingStyles, ThemeChoiceController } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { setDevDeviceId } from "../api/dev-device.js";
 import { t } from "../i18n/t.js";
@@ -14,70 +18,65 @@ import type { DevDeviceList } from "../api/device-session-api.js";
 export class TillDeviceChooser extends LitElement {
   static override styles = [
     baseStyles,
+    signInHeaderStyles,
     css`
       :host {
         display: block;
       }
 
       .screen {
+        box-sizing: content-box;
+        inline-size: auto;
+        padding-inline: var(--wt-space-4);
         display: flex;
-        max-width: var(--wt-till-chooser-width);
-        margin-inline: auto;
         flex-direction: column;
-        gap: var(--wt-space-4);
       }
 
-      .title {
-        margin: 0;
-        font-size: var(--wt-font-size-xl);
-        font-weight: var(--wt-font-weight-bold);
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .screen {
+          margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+        }
       }
 
-      h2 {
-        margin: 0 0 var(--wt-space-2);
+      .names-bar {
+        margin-block-start: var(--wt-space-3);
+      }
+
+      .heading {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
       }
 
+      h2 {
+        ${menuSheetSectionHeadingStyles}
+        padding-block-end: var(--wt-space-2);
+        padding-inline: 0;
+      }
+
       .hint {
-        margin: 0;
+        margin-block: var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
 
       ul {
-        margin: 0;
+        margin-block: 0;
         padding: 0;
         list-style: none;
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-
-      li {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-
-      li > wt-button {
-        flex-shrink: 0;
-      }
-
-      li > span {
+        background: var(--wt-color-surface);
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
         overflow-wrap: anywhere;
       }
 
-      .meta {
-        color: var(--wt-color-text-muted);
+      .setup {
+        container-type: inline-size;
+        --wt-action-font-size: var(--wt-font-size-till-action);
+        padding-block: var(--wt-space-5);
       }
 
-      .setup {
-        display: flex;
-        justify-content: flex-end;
+      @container (width < 320px) {
+        [data-setup-new] {
+          --wt-button-padding-inline: var(--wt-space-2);
+        }
       }
 
       wt-dialog {
@@ -98,9 +97,16 @@ export class TillDeviceChooser extends LitElement {
   /** Injectable so a test can assert the navigation without navigating the runner. */
   @property({ attribute: false }) navigate: (url: string) => void = (url) => location.assign(url);
 
+  @property({ attribute: false }) pickedLocale?: () => string | undefined;
   @property({ attribute: false }) list?: DevDeviceList;
   @state() private loadFailed = false;
   @state() private settingUp = false;
+
+  constructor() {
+    super();
+    new LocaleChangeController(this);
+    new ThemeChoiceController(this);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -116,9 +122,9 @@ export class TillDeviceChooser extends LitElement {
     }
   }
 
-  #use(id: string): void {
+  #use(id: string, kind?: string): void {
     try {
-      setDevDeviceId(id);
+      setDevDeviceId(id, kind !== "kds_station" ? this.pickedLocale?.() : undefined);
       this.navigate("/app/");
     } catch {
       this.loadFailed = true;
@@ -134,7 +140,10 @@ export class TillDeviceChooser extends LitElement {
   override render(): TemplateResult {
     return html`
       <div class="screen">
-        <h1 class="title">${t("device.chooser.title")}</h1>
+        <header class="names-bar">
+          <h1 class="heading">${t("device.chooser.title")}</h1>
+          ${signInMenu(this, this.api)}
+        </header>
         ${this.#body()}
       </div>
     `;
@@ -150,38 +159,42 @@ export class TillDeviceChooser extends LitElement {
     return html`${this.#devicesSection(this.list)} ${this.#setupSection()}`;
   }
 
-  #devicesSection(list: DevDeviceList): TemplateResult {
-    return html`<section class="devices">
-      <h2>${t("device.chooser.select")}</h2>
-      ${
-        list.devices.length === 0
-          ? html`<p class="hint">${t("device.chooser.empty")}</p>`
-          : html`<ul>
-              ${list.devices.map(
-                (device) =>
-                  html`<li data-device=${device.id}>
-                    <span>
-                      <strong>${device.label}</strong>
-                      <span class="meta"> · ${deviceKindLabel(device.kind)}</span>
-                    </span>
-                    <wt-button
-                      data-use=${device.id}
-                      variant="primary"
-                      @click=${() => this.#use(device.id)}
-                    >
-                      ${t("device.chooser.use")}
-                    </wt-button>
-                  </li>`,
-              )}
-            </ul>`
-      }
-    </section>`;
+  #devicesSection({ devices }: DevDeviceList) {
+    if (!devices.length) return html`<p class="hint">${t("device.chooser.empty")}</p>`;
+    const kinds = new Set(["pos", "kds_station", ...devices.map((device) => device.kind)]);
+    return [...kinds].map((kind) => {
+      const group = devices.filter((device) => device.kind === kind);
+      if (!group.length) return null;
+      return html`<section>
+        <h2>${deviceKindLabel(kind)}</h2>
+        <ul class="roster names">
+          ${group.map(
+            ({ id, label }) =>
+              html`<li>
+                <wt-menu-row
+                  action
+                  chevron
+                  divider
+                  data-use=${id}
+                  label=${label}
+                  @click=${() => this.#use(id, kind)}
+                ></wt-menu-row>
+              </li>`,
+          )}
+        </ul>
+      </section>`;
+    });
   }
 
   #setupSection(): TemplateResult {
     return html`
       <section class="setup">
-        <wt-button data-setup-new variant="secondary" @click=${() => (this.settingUp = true)}>
+        <wt-button
+          data-setup-new
+          icon="plus"
+          variant="secondary"
+          @click=${() => (this.settingUp = true)}
+        >
           ${t("device.chooser.pair")}
         </wt-button>
       </section>
