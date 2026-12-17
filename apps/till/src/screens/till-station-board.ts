@@ -1,5 +1,8 @@
 import { codeMessage } from "../i18n/codes.js";
 import { localRefusals, refusalBox } from "../widgets/refusal-box.js";
+import { ref } from "lit/directives/ref.js";
+import { markOverflow } from "../widgets/edge-fade.js";
+import { repeat } from "lit/directives/repeat.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -28,7 +31,12 @@ import {
 import type { MergedQueueGroup } from "../widgets/station-queue.js";
 import { kitchenCards, thousandthsToMake } from "../state/kitchen-cards.js";
 import { stationWorkLabel } from "../widgets/dish-format.js";
-import { stationTabs, type StationTab, type TabStation } from "../widgets/station-tabs.js";
+import {
+  stationSummary,
+  stationTabs,
+  type StationTab,
+  type TabStation,
+} from "../widgets/station-tabs.js";
 
 type DeviceStation = DeviceStationScreen["stations"][number];
 type WorkedStation = TabStation;
@@ -41,7 +49,22 @@ export interface StationBoardHost {
   relatedStations?: ReadonlyMap<string, StationColour | undefined>;
 }
 
+export function stationChipFade() {
+  let observer: ResizeObserver | undefined;
+  return (content?: Element) => {
+    observer?.disconnect();
+    if (!content) return;
+    const row = content.parentElement!;
+    observer = new ResizeObserver(() => markOverflow(row));
+    observer.observe(row);
+    observer.observe(content);
+  };
+}
+
 interface DeviceBoardHost extends StationBoardHost {
+  chipFade: ReturnType<typeof stationChipFade>;
+  chipError?: string;
+  reportChipError?(code?: string): void;
   api: TillApi;
   reload(): Promise<void>;
 }
@@ -50,7 +73,7 @@ export function renderStationPicker(view: {
   stations: Station[];
   allStations: Station[];
   active: Station | undefined;
-  host: DeviceBoardHost;
+  host: Omit<DeviceBoardHost, "chipFade">;
   queue: StationQueueGroup[];
   notices: KitchenNotice[];
   printersDown: StationPrinterDown[];
@@ -329,18 +352,20 @@ function mergedBody(
       relatedGroups(station.queue, host).map((group) => ({ ...group, stationId: station.id })),
     )
     .sort((a, b) => Date.parse(a.queuedAt) - Date.parse(b.queuedAt));
-  const notices = html`${available.map(
-    (station) =>
-      html`<section
-        class="station-controls"
-        data-station-controls=${station.id}
-        aria-label=${station.name}
-      >
-        <h2 class="station-name">${station.name}</h2>
-        ${stationToday(host, station)}
-      </section>`,
-  )}
-  ${stationWarnings(stations)}`;
+  const notices = html`<div
+      class="station-controls edge-fade"
+      @scroll=${(event: Event) => markOverflow(event.currentTarget as HTMLElement)}
+    >
+      <div ${ref(host.chipFade)}>
+        ${repeat(
+          available,
+          (station) => station.id,
+          (station) => stationToday(host, station, "chip"),
+        )}
+      </div>
+    </div>
+    ${host.chipError ? html`<p class="error" role="alert">${codeMessage(host.chipError)}</p>` : nothing}
+    ${stationWarnings(stations)}`;
   return html`${externalHeader ? nothing : html`${status}${notices}`}
     <till-station-queue
       .groups=${queue}
@@ -362,12 +387,14 @@ function mergedBody(
 function stationToday(
   host: DeviceBoardHost,
   station: WorkedStation,
-  slot?: "lead" | "station-action",
+  slot?: "lead" | "station-action" | "chip",
   nameAction = false,
 ): TemplateResult {
   const { today } = station;
   return html`<till-station-today
-    slot=${nameAction ? nothing : (slot ?? nothing)}
+    slot=${nameAction || slot === "chip" ? nothing : (slot ?? nothing)}
+    .reportChipError=${slot === "chip" ? host.reportChipError : undefined}
+    .chip=${slot === "chip" ? stationSummary(station) : undefined}
     ?quiet=${slot === "station-action"}
     .nameAction=${nameAction}
     .api=${host.api}

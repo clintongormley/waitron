@@ -274,6 +274,10 @@ estaciones a tu cargo o en seguimiento aparecen en **También en este pedido**. 
 problemas de impresión y cambios en los pedidos de tus estaciones se ven en todas las pestañas.
 En **Todo junto**, cada tarjeta indica qué estación prepara esos platos. En el **Resumen** de ese tablero, los puntos junto a cada plato indican a qué estaciones corresponde el total.
 
+En **Todo junto**, toca el nombre de la estación con la flecha hacia abajo encima del tablero y
+elige **Cerrar por hoy** o **Abrir por hoy**. El número junto a cada estación abierta indica cuántos
+platos quedan por hacer.
+
 Pulsa el botón para cerrar o abrir la estación seleccionada. En **Pestañas**, el botón indica
 el nombre de la estación, como **Cerrar Cocina por hoy**. Toca **Columnas** para ordenar las
 columnas de esa estación. En la caja también ves cuántas tarjetas van con retraso.

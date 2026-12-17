@@ -55,6 +55,7 @@ import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-ap
 import type { BillEditExpected } from "../api/order-types.js";
 import {
   drawnDeviceStationBoards,
+  stationChipFade,
   renderStationDevice,
   renderStationPicker,
   renderStationStatus,
@@ -101,12 +102,7 @@ export interface HoldReloadDetail {
   until: Promise<unknown>;
 }
 
-/**
- * The TILL station-display screen: one station's queue. It fetches its own data and handles the queue
- * widget's events itself, STOPPING them so the app (which handles the counter's own default-station
- * widget) never double-fires them. A failed state change is SWALLOWED and the reload reconciles the
- * queue to server truth.
- */
+// Stop queue events here so the counter does not handle the same action twice.
 @customElement("till-station-screen")
 export class TillStationScreen extends LitElement {
   constructor() {
@@ -171,6 +167,8 @@ export class TillStationScreen extends LitElement {
   readonly #stationSettings = new StationScreenSettings();
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
+  readonly #chipFade = stationChipFade();
+  @state() private chipError?: string;
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
   @state() private moving: DishMove | null = null;
@@ -901,7 +899,16 @@ export class TillStationScreen extends LitElement {
         this.requestUpdate();
       },
       live: this.live,
-      host: { ...this.#boardHost, api: this.api, reload: () => this.#reload() },
+      host: {
+        ...this.#boardHost,
+        api: this.api,
+        reload: () => this.#reload(),
+        chipFade: this.#chipFade,
+        chipError: this.chipError,
+        reportChipError: (code) => {
+          this.chipError = code;
+        },
+      },
       status: this.#renderStatus(),
       open: (opener) => {
         this.settingsOpener = opener;

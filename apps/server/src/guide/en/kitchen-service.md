@@ -244,6 +244,9 @@ off the screen, the most urgent warning on each side appears at that edge. Relat
 Printer problems and order changes from your controlled stations stay visible on every tab.
 In **Merged**, each card names the station preparing those dishes. On that board, the dots beside a dish in **Overview** show which stations share its total.
 
+In **Merged**, tap the station name with a down arrow above the board and choose **Close for today**
+or **Open for today**. The number beside an open station counts dishes left to make.
+
 Use the close or open button for the selected station. In **Tabs**, the button names the station,
 as in **Close Kitchen for today**. Tap **Columns** to arrange that station’s columns. On a till
 you also see how many cards are late.

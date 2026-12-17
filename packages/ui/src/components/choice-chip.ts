@@ -6,6 +6,7 @@ import "./wt-icon.js";
 import "./wt-menu-row.js";
 
 export const choiceChipStyles = css`
+  span.chip,
   .chip::part(trigger) {
     display: inline-flex;
     align-items: center;
