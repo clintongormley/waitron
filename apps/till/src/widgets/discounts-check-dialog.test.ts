@@ -153,6 +153,10 @@ describe("till-discounts-check-dialog", () => {
     expect(refusals[0]!.closest("[data-discount-check]")!.getAttribute("data-discount-check")).toBe(
       "d-10",
     );
+    const replace = one(el, '[data-discount-check="d-10"] [data-check-replace]');
+    expect(
+      refusals[0]!.getBoundingClientRect().top - replace.getBoundingClientRect().bottom,
+    ).toBeCloseTo(16);
     expect(refusals[0]!.getAttribute("role")).toBe("alert");
   });
 

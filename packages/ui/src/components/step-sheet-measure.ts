@@ -45,7 +45,8 @@ export function revealRefusal(rows: HTMLElement, added: Iterable<Node>): void {
     if (!(line instanceof Element && line.matches(".form-message[data-error]"))) continue;
     const box = line.getBoundingClientRect();
     const view = rows.getBoundingClientRect();
-    if (box.bottom > view.bottom) rows.scrollTop += Math.ceil(box.bottom - view.bottom);
+    const bottom = view.bottom - parseFloat(getComputedStyle(rows).paddingBottom);
+    if (box.bottom > bottom) rows.scrollTop += Math.ceil(box.bottom - bottom);
     else if (box.top < view.top) rows.scrollTop -= Math.ceil(view.top - box.top);
   }
 }

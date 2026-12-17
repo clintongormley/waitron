@@ -1003,7 +1003,7 @@ it("shows a refused one-tap discount below a long list on a short phone", async 
     const line = sheet(el).querySelector(".form-message")!;
     await sheet(el).updateComplete;
     expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      rows.getBoundingClientRect().bottom,
+      rows.getBoundingClientRect().bottom - parseFloat(getComputedStyle(rows).paddingBottom),
     );
     expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       rows.getBoundingClientRect().top,

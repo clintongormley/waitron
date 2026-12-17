@@ -139,7 +139,7 @@ export abstract class DiscountSheet extends LitElement {
         line-height: 1.45;
       }
       .block .form-message {
-        --wt-form-message-margin: 0 0 var(--wt-space-1);
+        --wt-form-message-margin: var(--wt-space-2) 0 0;
       }
       .remove-only {
         margin: var(--wt-space-4) 0 0;
@@ -225,7 +225,6 @@ export class TillDiscountsCheckDialog extends DiscountSheet {
           html`<div class="block" data-discount-check=${discountId}>
             ${many ? html`<p class="label" data-check-label>${words.label}</p>` : nothing}
             <p class="sentence" data-check-sentence>${words.sentence}</p>
-            ${refused?.discountId === discountId ? formMessage(refused.said) : nothing}
             <wt-button
               data-check-remove
               variant=${cutDown ? "secondary" : "primary"}
@@ -248,6 +247,7 @@ export class TillDiscountsCheckDialog extends DiscountSheet {
                     >${t("discount_check.replace")}</wt-button
                   >`
             }
+            ${refused?.discountId === discountId ? formMessage(refused.said) : nothing}
           </div>`,
       )}
       ${removeOnly === undefined ? nothing : html`<p class="remove-only" data-check-remove-only>${removeOnly}</p>`}`,

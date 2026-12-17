@@ -318,7 +318,7 @@ it("reveals a refusal on opening and when a step adds one above the visible rows
   await el.updateComplete;
   await slidIn(sheet(el));
   expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    rows.getBoundingClientRect().bottom,
+    rows.getBoundingClientRect().bottom - parseFloat(getComputedStyle(rows).paddingBottom),
   );
   el.prepend(line);
   await frames(2);
