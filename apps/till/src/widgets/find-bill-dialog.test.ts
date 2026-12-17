@@ -398,7 +398,11 @@ describe("Find a bill", () => {
         "wt-form-actions > wt-button[slot=cancel]",
         { type: "find-bill-close", detail: null },
       ],
-      ["Pay", "[data-pay]", { type: "find-bill-open-pay", detail: { workingOrderId: "wo-1" } }],
+      [
+        "Check again",
+        "[data-pay]",
+        { type: "find-bill-open-pay", detail: { workingOrderId: "wo-1", check: true } },
+      ],
     ])("leaves %s usable", async (_, selector, event) => {
       const { el, sent } = await mountCardUnanswered();
       const control = el.shadowRoot!.querySelector<

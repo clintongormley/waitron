@@ -9,7 +9,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
-import { guest, holdsOtherPayments, shareList } from "./share-pay.js";
+import { guest, shareList } from "./share-pay.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayRefusal } from "./pay-refusal.js";
 
@@ -40,7 +40,6 @@ export interface SharePaid extends PaidContinuation {
   readonly change: string | null;
   /** A card still at the reader: in the tick and sentence's place, and the screen is titled Split equally. */
   readonly result: TemplateResult | typeof nothing;
-  /** The bill's payments, shown only while the bill holds one that is not the split's. */
   readonly payments: TemplateResult | typeof nothing;
   readonly changeCount: () => void;
 }
@@ -144,7 +143,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       <wt-button variant="link" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
       >
-      ${holdsOtherPayments(balance, run) ? paid.payments : nothing}
+      ${paid.payments}
     </div>
   </till-paid-screen>`;
 }

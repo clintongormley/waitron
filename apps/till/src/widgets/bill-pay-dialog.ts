@@ -41,7 +41,6 @@ import {
   type RefundNotice,
 } from "./payment-taken.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
-import type { OutsideCardDetails } from "../api/payments-api.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import {
@@ -119,7 +118,9 @@ import {
   paymentResult,
   payCaptureWarning,
   payCreditNotice,
+  cardInProgress,
   paymentsList,
+  pendingRows,
   paymentsOnlyView,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
@@ -128,7 +129,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
-import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
+import type { AllocationPreview, BillBalance, OutsideCardDetails } from "../api/payments-api.js";
 import type {
   DeviceEquipment,
   EquipmentRole,
@@ -173,7 +174,7 @@ export class TillBillPayDialog extends LitElement {
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
 
   @property({ attribute: false }) panelInset = 0;
-
+  @property({ attribute: false }) checkPending?: (submissionId: string) => Promise<void>;
   @property({ attribute: false }) balance: BillBalance | null = null;
   @property({ attribute: false }) checkTimeOffered = false;
   @property({ attribute: false }) lines: PayLine[] = [];
@@ -957,7 +958,7 @@ export class TillBillPayDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    if (this.method !== "cash" && !this.confirmationLocked && this.#cardInProgress()) {
+    if (this.method !== "cash" && !this.confirmationLocked && cardInProgress(this.balance)) {
       this.askingSecondCard = true;
       this.payHistory?.enterPayChild("second-card");
       await this.#focusButton("[data-pay-card-ask-take]");
@@ -981,12 +982,6 @@ export class TillBillPayDialog extends LitElement {
     this.askingSecondCard = false;
     this.payHistory?.retirePayChild("second-card");
     if (this.scanning === "qr") this.#finishScan();
-  }
-
-  #cardInProgress(): boolean {
-    return (this.balance?.payments ?? []).some(
-      (payment) => payment.method === "card" && payment.state === "pending",
-    );
   }
 
   #send(): void {
@@ -1339,6 +1334,7 @@ export class TillBillPayDialog extends LitElement {
     const errors = this.#messages.fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
+    const pendingFirst = !sharePay && cardInProgress(this.balance);
     const reviewQuote = partItems ? (checked ?? cashChecked ?? undefined) : undefined;
     const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
     const pickedCount = pickedDishCount(reviewedPicks(this.lines, this.picks));
@@ -1441,7 +1437,7 @@ export class TillBillPayDialog extends LitElement {
             : this.#quietTipEditor(errors)
           : nothing
       }
-      ${reading}
+      ${reading} ${pendingFirst ? this.#payments() : nothing}
       ${
         sharePay || reviewItems || reviewingAmount
           ? nothing
@@ -1472,7 +1468,7 @@ export class TillBillPayDialog extends LitElement {
       ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
       ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
       ${this.#deferred()}
-      ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
+      ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.balance, this.#run) ? pendingRows(this) : this.#payments()}
       ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
       actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
@@ -1667,6 +1663,7 @@ export class TillBillPayDialog extends LitElement {
       return partPaidScreen({
         ...paid,
         payment: part,
+        checkPending: this.checkPending,
         printer: this.#receiptPrinterForTaken,
         invoice: this.#invoiceForTaken,
         reader: this.handheld ? taken?.reader : undefined,
@@ -1681,7 +1678,7 @@ export class TillBillPayDialog extends LitElement {
       run: this.#run,
       change: taken?.change ?? null,
       result: taken?.pending === undefined ? nothing : uncertainPayment(taken.pending, false),
-      payments: this.#payments(),
+      payments: holdsOtherPayments(balance, this.#run) ? this.#payments() : pendingRows(this),
       next: () => this.#takeNext(),
       changeCount: () => this.#takeNext({ split: true }),
     });
@@ -2026,6 +2023,7 @@ export class TillBillPayDialog extends LitElement {
 
   #payments(): TemplateResult | typeof nothing {
     return paymentsList({
+      checkPending: this.checkPending,
       balance: this.balance,
       showHeading: !this.paymentsOnly,
       refunded: this.paymentsOnly ? this.refunded : null,

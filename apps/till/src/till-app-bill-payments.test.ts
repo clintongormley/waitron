@@ -7799,7 +7799,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.card_unreachable"));
   });
 
-  async function lateContribution() {
+  async function lateContribution(allMethods = false) {
     const stream = liveReadFixture();
     let latest = balanceOf();
     const getBillBalance = vi.fn(async () => latest);
@@ -7818,6 +7818,17 @@ describe("till-app: a bill payment on the card reader", () => {
         return { ...held, outcome: "timeout" };
       }),
       {
+        getTill: allMethods
+          ? vi.fn().mockResolvedValue({
+              ...(await withReader.getTill()),
+              capabilities: [
+                "print-receipt",
+                "take-cash",
+                "integrated-card-payment",
+                "hand-keyed-card-payment",
+              ],
+            })
+          : withReader.getTill,
         getBillBalance,
         printPaymentSlip,
         previewBillPayment: cardQuote(() => latest.outstanding),
@@ -7847,17 +7858,45 @@ describe("till-app: a bill payment on the card reader", () => {
     return { el, confirm, decline, printPaymentSlip, getBillBalance, payment };
   }
 
+  it("checks the pending row without charging again and releases a declined amount", async () => {
+    const { el, payment } = await lateContribution();
+    const declined = { ...payment, state: "declined" as const, receivedAt: null };
+    const check = vi.fn().mockResolvedValue(takenOf(declined, { payments: [declined] }));
+    api.checkBillReaderPayment = check;
+    const selector = '[data-payment="pay-1"] [data-check-pending]';
+    expect(inDialog(el, selector)).not.toBeNull();
+    await press(el, selector);
+    await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("120.00"));
+    expect(check).toHaveBeenCalledWith("wo-4", payment.submissionId, expect.anything());
+    expect(sent()).toHaveLength(1);
+    expect(inDialog(el, selector)).toBeNull();
+    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+  });
+
   it("asks on Pay before taking another card and keeps the amount on Back", async () => {
-    const { el } = await lateContribution();
+    const { el } = await lateContribution(true);
+    await readyBillCharge(el);
+    expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    expect(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
     expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
     expect(text(inDialog(el, "[data-pay-reserved]"))).toContain(money("40.00"));
+    const pending = inDialog(el, "[data-check-pending]")!;
+    expect(pending.getBoundingClientRect().bottom).toBeLessThan(
+      inDialog(el, "[data-quiet-pay-way]")!.getBoundingClientRect().top,
+    );
     await choosePayWay(el, "contribution");
     await type(el, "amount", "25");
     await userEvent.click(await readyBillCharge(el));
     await expect.poll(() => inDialog(el, "[data-quiet-pay] [data-pay-card-ask]")).not.toBeNull();
     expect(inDialog(el, 'input[name="way"]')).toBeNull();
     expect(inDialog(el, "[data-quiet-pay] wt-top-bar till-device-sheet")).not.toBeNull();
+    const question = inDialog(el, "[data-pay-card-ask]")!;
+    const warning = question.previousElementSibling;
+    expect(warning).toHaveProperty("error", t("deferred_close.payment_unconfirmed"));
+    expect(warning!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      question.getBoundingClientRect().top,
+    );
     await press(el, "[data-pay-card-ask-back]");
     expect(sent()).toHaveLength(1);
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("25.00"));

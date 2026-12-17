@@ -768,6 +768,10 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
 
   it("on a phone, the next guest's share keeps saying the earlier card is still at the reader", async () => {
     const el = await onPhone();
+    const checked: string[] = [];
+    el.checkPending = async (id) => {
+      checked.push(id);
+    };
     const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     el.quoteContext = "table bill";
     await choose(el, "share");
@@ -786,6 +790,10 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     );
 
     expect(payTopBar(el).heading).toBe("Guest 2 of 3");
+    const check = root(el).querySelector<HTMLElement>("[data-check-pending]");
+    expect(check).not.toBeNull();
+    check!.click();
+    expect(checked).toEqual(["sub-p1"]);
     expect(uncertain(el)).toEqual(pendingSaid("24.44"));
   });
 

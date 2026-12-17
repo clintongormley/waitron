@@ -1906,7 +1906,11 @@ mensaje indica que se puede cobrar.
 
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
-Si el lector no responde, o el servidor no responde una vez enviado el cobro con tarjeta, la pantalla de cobro de esta caja muestra **Comprobar de nuevo** en lugar de **Cobrar** para esa cuenta, con **Efectivo** y **Otro datáfono** en gris. Pulsa **Comprobar de nuevo**. **Efectivo** y **Otro datáfono** vuelven cuando el lector responde a un **Comprobar de nuevo** posterior de esa cuenta, o al abrir de nuevo la pantalla de cobro cuando el servidor ya ha terminado con ese pago.
+Si el lector o el servidor no responde, pulsa **Comprobar de nuevo** en el pago o en
+**Buscar cuenta o ticket**. La caja consulta el pago original sin volver a cobrar la tarjeta.
+Si la tarjeta cubre todo lo que queda por pagar, **Efectivo** y **Otro datáfono** siguen en
+gris mientras esperas. Si ves un pago de 40 € en curso en una cuenta de 120 €, puedes cobrar
+los otros 80 € con tarjeta, en efectivo o con otro datáfono.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se

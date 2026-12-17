@@ -294,13 +294,45 @@ export class BillPaymentResults {
       await this.#afterItemsCheck(reread.dialogId, reread.billId, balance, notCharged);
   }
 
-  async #checkItems(dialogId: number, taken: PayTaken, billId: string, submissionId: string) {
+  async checkPending({ id, billId }: BillPaying, submissionId: string) {
+    const sentAt = this.nextTick();
+    const result = await this.#checkReader(billId, submissionId);
+    const open = this.app.billPayingNow(id);
+    if (
+      !open ||
+      open.billId !== billId ||
+      sentAt < this.#shownBalanceAt ||
+      sentAt <= (this.#sendEndedAt.get(billId) ?? 0)
+    )
+      return;
+    if (!result) {
+      if (!open.refusal) this.app.billPaying = { ...open, refusal: { code: "unread" } };
+      return;
+    }
+    if (open.refusal?.code === "unread") this.app.billPaying = { ...open, refusal: null };
+    const { balance, payment } = result;
+    this.app.seen(balance.payments);
+    const watch = this.#pendingReread;
+    const taken = watch?.pending.get(payment.id) ?? open.taken;
+    await this.showBillPayingBalance(id, billId, balance, sentAt);
+    if (payment.state === "pending" || taken?.paymentId !== payment.id) return;
+    if (await this.#onPendingEnded({ dialogId: id }, taken, payment, balance)) {
+      if (watch?.pending.delete(payment.id) && !watch.pending.size && watch === this.#pendingReread)
+        this.stopPendingReread();
+    }
+  }
+
+  async #checkReader(billId: string, submissionId: string) {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    const result = await this.app
+    return this.app
       .api()
       .checkBillReaderPayment(billId, submissionId, { signal: limit.signal })
       .catch(() => undefined)
       .finally(() => limit.done());
+  }
+
+  async #checkItems(dialogId: number, taken: PayTaken, billId: string, submissionId: string) {
+    const result = await this.#checkReader(billId, submissionId);
     const open = this.app.billPayingNow(dialogId);
     if (!open || open.taken !== taken) return;
     if (!result) {

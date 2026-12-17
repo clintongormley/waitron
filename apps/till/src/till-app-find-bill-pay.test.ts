@@ -22,6 +22,8 @@ import {
   press,
   pressPayDish,
   resetBillPayDrafts,
+  readerReplies,
+  expectReaderChecks,
   reviewItems,
   shell,
   skipGuestBill,
@@ -394,6 +396,25 @@ it("Cancel payment asks the box to stop that submission, and a decline then says
 
   await vi.waitFor(() => expect(shown.refusal?.text).toBe(t("bill_pay.no_payment_taken")));
   expect(pay(el)).toBe(shown);
+});
+
+it("checks directly from the Find a bill window without sending a second charge", async () => {
+  const { el, posts } = await findBill([
+    () => readerAnswer("timeout"),
+    () => receivedCard("reader"),
+  ]);
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+  emit(shown, "presented-pay-close");
+  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await flush(el);
+  const check = windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!;
+  expect(check.textContent?.trim()).toBe("Check again");
+  check.click();
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts).toHaveLength(2);
+  expectCheck(posts);
 });
 
 it("a reader timeout marks the bill: the window, also once reopened from Find a bill, says the card reader did not answer, and the next Check again looks up the same submission", async () => {
@@ -2417,16 +2438,14 @@ it.each([
     "deferred_close.payment_unconfirmed",
   ],
 ] as const)(
-  "a card from the table's Pay window that got %s and is %s when sent again makes S/101 say only what the box last said of the card, and nothing once it is answered",
+  "a card from the table's Pay window that got %s and is %s when checked again makes S/101 say only what the box last said of the card, and nothing once it is answered",
   async (_, outcome, earlier, presses, said) => {
     const payment = {
       ...windowReaderTimeout.payment,
       state: outcome === "pending" ? "pending" : "failed",
     };
     const answers: unknown[] = [...earlier, { ...windowReaderTimeout, outcome, payment }];
-    const takeBillPayment = vi.fn<
-      (billId: string, request: { submissionId: string }) => Promise<unknown>
-    >(async () => {
+    const replies = readerReplies(async () => {
       const next = answers.shift();
       if (next === undefined) throw new Error("unexpected payment");
       if (next === earlier[0]) throw next;
@@ -2440,7 +2459,7 @@ it.each([
         charged: "52.00",
         change: null,
       }),
-      takeBillPayment,
+      ...replies,
     });
     await closeWindow(el);
     await payAtTable(el, api);
@@ -2453,8 +2472,7 @@ it.each([
     await vi.waitFor(() => expect(answers).toEqual([]), { timeout: 5_000 });
     await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
     await flush(el, 6);
-    const ids = takeBillPayment.mock.calls.map(([, request]) => request.submissionId);
-    expect(new Set(ids).size).toBe(1);
+    expectReaderChecks(api, earlier.length);
     await closeBillPay(el);
     emit(shell(el), "find-bill");
     await flush(el);

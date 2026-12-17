@@ -1797,7 +1797,11 @@ tip. If the venue does not take tips, use the amount the refusal says can be cha
 
 After **Charge**, check the amount and reader on the waiting screen, then ask the guest to tap or
 insert their card on that reader. If the reader declines the card, choose **Try again**.
-If the reader does not answer, or the box does not answer once the card payment is sent, **Pay** on this till shows **Check again** in place of **Charge** for that bill, with **Cash** and **Other card machine** greyed out. Choose **Check again**. **Cash** and **Other card machine** return once the reader answers a later **Check again** for that bill, or when you open **Pay** again after the box has finished with that payment.
+If the reader or the box does not answer, choose **Check again** on the payment or in
+**Find a bill or receipt**. This checks the original payment without charging the card again.
+If the card covers the whole amount due, **Cash** and **Other card machine** stay grey while
+you wait. If Pay shows €40 in progress on a €120 bill, you can collect the other €80 by card,
+in cash or on another card machine.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment

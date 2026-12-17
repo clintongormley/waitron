@@ -78,7 +78,7 @@ interface Host {
   paymentsPaused(): boolean;
   goOn(id: string, here: () => boolean): true | Promise<boolean>;
   openPay(id: string): void;
-  opened(id: number): void;
+  opened(id: number, check?: boolean): void;
   readForSheet(idle: () => boolean): Promise<void>;
   sayBillPayments(amount: string): void;
   flushNote(): Promise<boolean>;
@@ -109,13 +109,13 @@ export class WholeBillPay {
   }
 
   /** Find a bill's Pay over its window, for what the found bill still owes. */
-  openFoundPay(billId: string): void {
+  openFoundPay(billId: string, check?: boolean): void {
     if (this.shared.collectionBill()?.workingOrderId !== billId) return;
     if (!this.shared.unanswered.has(billId) && this.host.paymentsPaused()) return;
     const session = this.actions.operatorSession;
     const id = ++this.#presentedPays;
     this.host.presentedPaying = { id, billId, visit: 0, session, refusal: null, found: true };
-    this.host.opened(id);
+    this.host.opened(id, check);
     if (this.host.handheldMode)
       void this.host.readForSheet(() => {
         const now = this.presentedNow(id);

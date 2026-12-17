@@ -142,11 +142,12 @@ export function paymentTaken(
   </div>`;
 }
 
-function pendingCheck(check: PayTaken["check"]) {
+export function pendingCheck(check: PayTaken["check"], busy = false) {
   if (!check) return nothing;
   return html`<wt-button
     variant="secondary"
     data-check-pending
+    .disabled=${busy}
     @click=${async (event: Event) => {
       const button = event.currentTarget as HTMLElementTagNameMap["wt-button"];
       if (button.loading) return;
