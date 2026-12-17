@@ -4185,10 +4185,7 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       await page.getByRole("button", { name: /No\. 11.*Ana/ }).click();
     }
     await flush(el);
-    if (orderFlow === "prepay") {
-      const shell = el.shadowRoot!.querySelector("till-shell")!;
-      expect(shell.shadowRoot!.querySelector("[data-counter-controls]")).toBeVisible();
-    }
+    expect(shell(el).shadowRoot!.querySelector("[data-counter-controls]")).toBeNull();
     const dish = root.querySelector('[data-order-id="order-11"] [data-set-menu]')!;
     expect(
       root

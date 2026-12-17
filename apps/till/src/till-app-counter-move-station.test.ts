@@ -726,7 +726,8 @@ describe("till-app: moving a paid counter order to another station", () => {
 
   it("keeps station choices available when the paid dishes cannot be read", async () => {
     const el = await signedIn({ getTabLines: vi.fn().mockRejectedValue(new TypeError()) });
-    expect(alert(el)?.textContent?.trim()).toBe(t("table.error"));
+    const failure = counter(el).shadowRoot!.querySelector("[data-first-read-failed] [role=alert]");
+    expect(failure?.textContent?.trim()).toBe("Can't reach the box.");
     moveButton(el)!.click();
     await flush(el);
     expect(dialog(el)?.dishName).toBe("#11 Ana");

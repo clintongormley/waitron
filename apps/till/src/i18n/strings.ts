@@ -4772,7 +4772,7 @@ export const es: Record<StringKey, string> = {
   "seat.optional": "(opcional)",
   "seat.name_placeholder": "Nombre del grupo",
   "table.title": "Pedido",
-  "counter.dishes_failed": "No se han podido cargar los platos.",
+  "counter.dishes_failed": "No se pudieron cargar los platos.",
   "table.sent_title": "Enviado",
   "table.done_courses": "Servidos",
   "table.course_served_at": "Servido {time}",
