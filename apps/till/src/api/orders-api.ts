@@ -385,6 +385,7 @@ export class OrdersApi extends FloorApi {
   updateWorkingOrder(
     id: string,
     req: {
+      automatic?: true;
       allergy?: AllergyPatch;
       lines: SaleLine[];
       label?: string;

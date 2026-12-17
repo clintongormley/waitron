@@ -872,23 +872,27 @@ async function idleBasket(parkOrder: ReturnType<typeof vi.fn>) {
   return { el, store, api, idle, product: products[0]! };
 }
 
-it("locks immediately and parks unsent Counter dishes once on idle expiry", async () => {
-  const answer = deferred<{ orderNumber: number }>();
-  const parkOrder = vi.fn(() => answer.promise);
-  const { el, store, api, idle } = await idleBasket(parkOrder);
-  const id = store.id;
-  idle.onIdle();
-  await el.updateComplete;
-  expect(lock(el)).not.toBeNull();
-  expect(api.logout).not.toHaveBeenCalled();
-  answer.resolve({ orderNumber: 5 });
-  await flush(el);
-  expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ id, lines: [expect.objectContaining({ quantity: "2" })] }),
-  );
-  expect(api.logout).toHaveBeenCalledOnce();
-  expect(store.lines).toHaveLength(0);
-});
+it.each(["idle expiry", "sign-out"])(
+  "locks immediately and parks unsent Counter dishes once on %s",
+  async (exit) => {
+    const answer = deferred<{ orderNumber: number }>();
+    const parkOrder = vi.fn(() => answer.promise);
+    const { el, store, api, idle } = await idleBasket(parkOrder);
+    const id = store.id;
+    if (exit === "sign-out") emit(shell(el), "logout");
+    else idle.onIdle();
+    await el.updateComplete;
+    expect(lock(el)).not.toBeNull();
+    expect(api.logout).not.toHaveBeenCalled();
+    answer.resolve({ orderNumber: 5 });
+    await flush(el);
+    expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id, lines: [expect.objectContaining({ quantity: "2" })] }),
+    );
+    expect(api.logout).toHaveBeenCalledOnce();
+    expect(store.lines).toHaveLength(0);
+  },
+);
 
 it("keeps the local basket when the box refuses the idle park", async () => {
   const parkOrder = vi.fn().mockRejectedValue({ code: "service_zone.closed" });
@@ -922,3 +926,47 @@ it("ends the idle wait after three seconds and never retries as the next person"
   expect(parkOrder).toHaveBeenCalledOnce();
   expect(store.lines).toMatchObject([{ product }]);
 });
+
+it.each(["saved", "refused"])(
+  "sends a reopened basket at lock as an automatic edit (%s)",
+  async (result) => {
+    const updateWorkingOrder = vi.fn();
+    if (result === "saved") updateWorkingOrder.mockResolvedValue({ revision: 6 });
+    else updateWorkingOrder.mockRejectedValue({ code: "working_order.automatic_settlement" });
+    const activity = fakeSessionActivity();
+    const logout = vi.fn().mockResolvedValue(undefined);
+    const parkOrder = vi.fn();
+    const { el } = await onPhone(
+      "counter",
+      390,
+      844,
+      { updateWorkingOrder, logout, parkOrder },
+      [],
+      activity as never,
+    );
+    const { store, products } = counter(el)!;
+    store.loadFrom("saved", [{ product: products[0]!, quantity: "1" }], "Alex", 5);
+    store.addProduct(products[1]!, "2");
+    await flush(el);
+    const idle = activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void };
+    idle.onIdle();
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    expect(logout).toHaveBeenCalledOnce();
+    expect(updateWorkingOrder).toHaveBeenCalledExactlyOnceWith(
+      "saved",
+      expect.objectContaining({
+        automatic: true,
+        revision: 5,
+        label: "Alex",
+        expectedEdit: null,
+        lines: [
+          expect.objectContaining({ quantity: "1" }),
+          expect.objectContaining({ quantity: "2" }),
+        ],
+      }),
+    );
+    expect(parkOrder).not.toHaveBeenCalled();
+    expect(store.lines.map((line) => line.quantity)).toEqual(result === "saved" ? [] : ["1", "2"]);
+  },
+);

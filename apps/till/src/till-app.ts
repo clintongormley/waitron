@@ -655,7 +655,7 @@ export class TillApp extends LitElement {
     this.#restore.stamp();
   };
 
-  readonly #onIdle = (): void => void this.#onLogout({ idle: true });
+  readonly #onIdle = (): void => void this.#onLogout({ parkBasket: true });
   readonly #restore = new PageSignInRestore({
     api: () => this.api,
     moment: () => [this.api, this.#bootGeneration, this.#signIns, this.#operatorSession],
@@ -6507,26 +6507,27 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Sign-in waits for a sign-out held by an owed receipt, since signing in replaces the cookie
+  /** Sign-in waits for a sign-out held by a save or an owed receipt, since signing in replaces the cookie
    * that identifies the session to end. */
   #serverSignOut: Promise<void> | undefined;
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   async #onLogout({
-    idle = false,
+    parkBasket = false,
     endServerSession = true,
     pinChanged = false,
     pinHandover,
     signOutDashboard = false,
   }: {
-    idle?: boolean;
+    parkBasket?: boolean;
     endServerSession?: boolean;
     pinChanged?: boolean;
     pinHandover?: "manager_pin.saved" | "";
     signOutDashboard?: boolean;
   } = {}): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
-    const park = idle && this.#counterShown() ? parkAtLock(this.#placementOptions) : undefined;
+    const park =
+      parkBasket && this.#counterShown() ? parkAtLock(this.#placementOptions) : undefined;
     const owedReceipt = this.#documentDelivery.askForOwedReceipt();
     let parked = false;
     const pendingSave =
@@ -7661,7 +7662,10 @@ export class TillApp extends LitElement {
         @open-device-zones=${() => this.#deviceSettings.openZones()}
         @open-profile=${() => void this.#deviceSettings.openProfile()}
         @logout=${() =>
-          this.#requestLeave(() => this.#onLogout({ signOutDashboard: true }), "signout")}
+          this.#requestLeave(
+            () => this.#onLogout({ signOutDashboard: true, parkBasket: true }),
+            "signout",
+          )}
         @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => {
           if (e.detail.code === currentLocale()) return;
           this.#requestLeave(() => this.#onLocaleSelected(e));

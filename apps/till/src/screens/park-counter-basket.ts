@@ -1,5 +1,6 @@
 import type { LateSend } from "../api/drafts-api.js";
 import type { SaleLine } from "../api/order-types.js";
+import { portionWireLines } from "../state/counter-portion-rows.js";
 import { counterSaleLines } from "../state/counter-round.js";
 import { unratedCustomLines } from "../state/custom-item-rates.js";
 import type { CounterPlacementOptions } from "./till-counter-placement.js";
@@ -24,11 +25,27 @@ export function parkBasket(
   });
 }
 
+export function basketEdit(
+  options: CounterPlacementOptions,
+  id: string,
+  lines: SaleLine[],
+  label?: string,
+) {
+  return {
+    expectedEdit: options.counterExpectedEdit(id),
+    lines,
+    label,
+    revision: options.store.revision,
+    dining: options.store.dining,
+    ...options.customItemApproval(),
+  };
+}
+
 export function parkAtLock(options: CounterPlacementOptions) {
   const { store } = options;
   if (
     options.stage() !== "order" ||
-    store.persisted ||
+    (store.persisted && (!store.dirty || store.kitchenNoteDirty || store.editsHeld)) ||
     !store.lines.length ||
     options.submitting() ||
     options.placing() ||
@@ -40,9 +57,26 @@ export function parkAtLock(options: CounterPlacementOptions) {
     return undefined;
 
   const visit = store.loadGeneration;
+  const lines = counterSaleLines(store);
+  if (store.persisted) {
+    const sent = lines.flatMap((wire, index) => portionWireLines(store.lines[index]!, wire));
+    return {
+      visit,
+      answer: options
+        .api()
+        .updateWorkingOrder(store.id, {
+          ...basketEdit(options, store.id, sent, store.label),
+          automatic: true,
+        })
+        .then(
+          () => true,
+          () => false,
+        ),
+    };
+  }
   return {
     visit,
-    answer: parkBasket(options, counterSaleLines(store), store.label).then(
+    answer: parkBasket(options, lines, store.label).then(
       (result) => !result.behind,
       () => false,
     ),

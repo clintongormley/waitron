@@ -119,7 +119,20 @@ export async function updateHeldOrder(
     const invoice =
       issue === undefined
         ? null
-        : await issueIfFullyPaid(tx, issue.fiscal, issue.saleCfg, id, req.operatorId);
+        : await issueIfFullyPaid(
+            tx,
+            issue.fiscal,
+            issue.saleCfg,
+            id,
+            req.operatorId,
+            issue.automatic
+              ? {
+                  beforeClosing: async () => {
+                    throw new AppError("working_order.automatic_settlement", {});
+                  },
+                }
+              : undefined,
+          );
     if (changed) await captureOrderEdit(tx, attendance, id, req.operatorId, revision, "save", at);
     return issue === undefined ? revision : { revision, ...(invoice === null ? {} : { invoice }) };
   });

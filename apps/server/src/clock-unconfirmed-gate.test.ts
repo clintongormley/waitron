@@ -851,6 +851,37 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
   },
 };
 
+it("an automatic save can add dishes but only a deliberate save can settle a bill", async () => {
+  const id = await halfPaidBeers(await tabWith(venue, threeEuroDish()));
+  const save = async (quantity: string, automatic = false) => {
+    const dishes = venue.db.all<{ id: string }>(sql`
+      select id from working_order_lines
+      where working_order_id = ${id} and parent_line_id is null order by line_no`);
+    return as(venue.app, "PUT", `/api/working-orders/${id}`, {
+      ...(automatic && { automatic }),
+      revision: revisionOf(id),
+      expectedEdit: await readBillEditState(venue.db, id),
+      dining: "eat_in",
+      lines: heldRow(
+        dishes.map((line) => line.id),
+        quantity,
+        { menuItemId: venue.offerFor(threeEuroDish()) },
+      ),
+    });
+  };
+  const initial = revisionOf(id);
+  expect((await save("3", true)).status).toBe(200);
+  expect(revisionOf(id)).toBeGreaterThan(initial);
+  const before = moneyState();
+  expect(await save("1", true)).toMatchObject({
+    status: 409,
+    json: { code: "working_order.automatic_settlement" },
+  });
+  expect(moneyState()).toEqual(before);
+  expect((await save("1")).status).toBe(200);
+  expect(moneyState()).toMatchObject({ sales: before.sales + 1, records: before.records + 1 });
+});
+
 describe("the till's money routes behind the start clock gate", () => {
   it("refuses only the comp that closes a bill until time is confirmed, then files it once", async () => {
     const closes = await tabWith(venue, threeEuroDish());

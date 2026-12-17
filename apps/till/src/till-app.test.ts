@@ -3040,7 +3040,9 @@ describe("till-app", () => {
     // Till only: the phone layout the handheld cases above use has no counter tab or sale cards, so
     // nothing on it fills the basket.
     it("leaves a logged-out till's basket in place after new-sale, for the next sign-in", async () => {
-      const { el } = await mountApp();
+      const { el } = await mountApp({
+        parkOrder: vi.fn().mockRejectedValue({ code: "service_zone.closed" }),
+      });
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
@@ -10252,8 +10254,10 @@ describe("till-app", () => {
     expect(alertShown(el)).toBeNull();
   });
 
-  it("logout: calls logout, returns to lock, and KEEPS the basket", async () => {
-    const { el } = await mountApp();
+  it("logout locks and keeps the basket when parking is refused", async () => {
+    const { el } = await mountApp({
+      parkOrder: vi.fn().mockRejectedValue({ code: "service_zone.closed" }),
+    });
     const c = await toCounter(el);
     const store: WorkingOrderStore = c.store;
     store.addProduct(coffee, "2");
@@ -10266,7 +10270,7 @@ describe("till-app", () => {
     expect(currentApi.logout).toHaveBeenCalledOnce();
     expect(lock(el)).not.toBeNull();
     expect(counter(el)).toBeNull();
-    // A shift change never loses the half-built order.
+    expect(currentApi.parkOrder).toHaveBeenCalledOnce();
     expect(store.lines).toHaveLength(2);
     expect(store.lines[0]!.product).toBe(coffee);
   });
@@ -10519,7 +10523,6 @@ describe("till-app", () => {
     expect(schedule(el)).not.toBeNull();
     // On the shell the schedule is a DRILL overlaying the still-mounted counter tab.
     expect(counter(el)).not.toBeNull();
-    // Basket-preserving, like logout: navigating to the schedule never loses the half-built order.
     expect(store.lines).toHaveLength(1);
     expect(schedule(el)!.operatorPersonId).toBe("p1");
     expect(schedule(el)!.staff).toEqual([{ personId: "p1", displayName: "Ana" }]);
@@ -22894,8 +22897,10 @@ describe("W69 till shell leave routes", () => {
     await settledAt(index + 1, pass);
     expect(pushedPaths(pushes)).toEqual([parent + "/window/1", pass]);
   });
-  it("counter tab changes and logout retain the same basket without a form warning", async () => {
-    const { el } = await mountApp();
+  it("a refused park at logout retains the Counter basket without a form warning", async () => {
+    const { el } = await mountApp({
+      parkOrder: vi.fn().mockRejectedValue({ code: "service_zone.closed" }),
+    });
     const c = await toCounter(el);
     c.store.addProduct(coffee, "2");
     c.store.label = "Lunch";
@@ -22916,7 +22921,9 @@ describe("W69 till shell leave routes", () => {
     expect(counter(el)!.store.lines).toEqual(lines);
     expect(counter(el)!.store.label).toBe("Lunch");
     expect(currentApi.recordSale).not.toHaveBeenCalled();
-    expect(currentApi.parkOrder).not.toHaveBeenCalled();
+    expect(currentApi.parkOrder).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ label: "Lunch" }),
+    );
   });
 
   it("browser Forward retains the request on Keep and replays the destination once on Discard", async () => {

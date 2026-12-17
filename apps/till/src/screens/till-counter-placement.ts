@@ -1,4 +1,4 @@
-import { parkBasket } from "./park-counter-basket.js";
+import { basketEdit, parkBasket } from "./park-counter-basket.js";
 import type { AllergyPatch } from "@waitron/module";
 import { checkCounterOrder, type RoundAnswer } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
@@ -384,15 +384,10 @@ export class TillCounterPlacement {
       const early = () => options.saveInvoiceChoice(id, options.counterExpectedEdit(id));
       if (!(await options.overLimit.saveFirst(options.api(), id, early, movedOn))) return false;
       const saved = await options.api().updateWorkingOrder(id, {
-        expectedEdit: options.counterExpectedEdit(id),
-        lines: sent,
-        label,
-        revision: options.store.revision,
-        dining: options.store.dining,
+        ...basketEdit(options, id, sent, label),
         ...(allergy && { allergy: portionAssignments(allergy, groups) }),
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
-        ...options.customItemApproval(),
         ...options.changedDish.taken(),
       });
       options.changedDish.done();
