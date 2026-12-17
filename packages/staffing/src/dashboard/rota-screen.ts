@@ -94,13 +94,22 @@ export class RotaScreen extends LitElement {
     this.refusal = "";
   });
 
-  private readonly refuseShift = (code: string) => {
+  private refusing?: string;
+  private readonly refuseShift = async (code: string) => {
+    const id = this.url.read("shift");
+    if (!id || id === this.refusing) return;
+    this.refusing = id;
     this.refusal = codeMessage(code);
-    void this.url.write({ shift: null }, true);
+    // A published week closes the editor. Let it release its draft before navigating.
+    await this.updateComplete;
+    if (this.url.read("shift") === id) await this.closeShift();
   };
 
   override updated() {
-    if (!this.url.read("shift")) return;
+    if (!this.url.read("shift")) {
+      this.refusing = undefined;
+      return;
+    }
     if (!this.canWeek) this.refuseShift("authorization.not_permitted");
     else if (!validWeek(this.url.read("week"))) this.refuseShift("roster.not_found");
   }

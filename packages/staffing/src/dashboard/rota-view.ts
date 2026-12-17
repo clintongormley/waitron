@@ -382,9 +382,9 @@ export class RotaView extends LitElement {
     const read = this.read;
     if (!read || read.week !== this.week || id === this.#closing || this.busy) return;
     if (read.version?.status === "published") return this.refuseShift("roster.not_draft");
+    if (this.editor?.shiftId === id) return;
     const shift = read.shifts.find((s) => s.shiftId === id);
     if (!shift) return this.refuseShift("shift.not_found");
-    if (this.editor?.shiftId === id) return;
     const loose = read.days.find((day) => day.notInSlot.some((n) => n.shiftId === id));
     this.day = loose?.businessDay ?? shift.businessDay;
     const show = this.#showOf(read);
