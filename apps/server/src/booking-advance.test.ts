@@ -105,9 +105,11 @@ async function send(
   return { status: res.status, json: res.status === 204 ? null : await res.json() };
 }
 
+let tableNumber = 0;
+
 async function tableIn(zoneId: string = venue.zoneId): Promise<string> {
   return inTx(venue, async (tx) => {
-    const { id } = await createTable(tx, { label: `B-${randomUUID().slice(0, 6)}`, zoneId });
+    const { id } = await createTable(tx, { label: `B-${++tableNumber}`, zoneId });
     return id;
   });
 }
