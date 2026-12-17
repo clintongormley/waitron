@@ -102,12 +102,7 @@ export interface HoldReloadDetail {
   until: Promise<unknown>;
 }
 
-/**
- * The TILL station-display screen: one station's queue. It fetches its own data and handles the queue
- * widget's events itself, STOPPING them so the app (which handles the counter's own default-station
- * widget) never double-fires them. A failed state change is SWALLOWED and the reload reconciles the
- * queue to server truth.
- */
+// Stop queue events here so the counter does not handle the same action twice.
 @customElement("till-station-screen")
 export class TillStationScreen extends LitElement {
   constructor() {
