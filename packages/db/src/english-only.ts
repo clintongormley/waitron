@@ -132,10 +132,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: REAL_HOLIDAY_NAMES,
     findings: 2,
   },
-  "packages/venue-service/src/dashboard/calendar-station-month.test.ts": {
-    reason: SPANISH_SCREEN_WORDING,
-    findings: 2,
-  },
   "packages/venue-service/src/dashboard/clock-change-conflict.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
     findings: 3,
