@@ -150,16 +150,18 @@ describe("the user guides", () => {
     ]);
   });
 
-  it.each(checkedLanguages.filter((lang) => lang !== "en"))(
-    "the Backups guide in %s keeps every English link",
-    (lang) => {
-      const destinations = (guide: RenderedGuide) =>
-        guide.links.map(({ page, id }) => `${page}#${id ?? ""}`).sort();
-      const guide = rendered(lang, "backups");
-      expect(guide).toBeDefined();
-      expect(destinations(guide!)).toEqual(destinations(english("backups")));
-    },
-  );
+  for (const page of ["backups", "backup-recovery"] as const) {
+    it.each(checkedLanguages.filter((lang) => lang !== "en"))(
+      `the ${page} guide in %s keeps every English link`,
+      (lang) => {
+        const destinations = (guide: RenderedGuide) =>
+          guide.links.map(({ page, id }) => `${page}#${id ?? ""}`).sort();
+        const guide = rendered(lang, page);
+        expect(guide).toBeDefined();
+        expect(destinations(guide!)).toEqual(destinations(english(page)));
+      },
+    );
+  }
 
   it.each(checkedLanguages)("the servers guide in %s registers its sections", (lang) => {
     expect(GUIDE_PAGES).toContain("servers");
