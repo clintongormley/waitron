@@ -152,9 +152,12 @@ it("each row opens its own editor and department menus offer Edit, Add a zone an
   ]);
   const menu = table.shadowRoot!.querySelector('[data-row-key="department:d1"] wt-row-actions')!;
   expect(
-    [...menu.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
+    [...menu.querySelectorAll("a[href], wt-button")].map((button) => button.textContent!.trim()),
   ).toEqual(["Edit", "Add zone", "Delete…"]);
   expect(menu.querySelector('[data-test="receipt-department-d1"]')).toBeNull();
+  expect(
+    [...menu.querySelectorAll("a")].map((link) => [link.textContent!.trim(), link.pathname]),
+  ).toEqual([["Edit", "/venue-operations/department/d1"]]);
 });
 
 it("names a missing department description and asks for it without activating the row", async () => {
@@ -252,9 +255,11 @@ it("keeps the floor-plan link out of the zone's menu", async () => {
   const menu = table.shadowRoot!.querySelector('[data-row-key="zone:z1"] wt-row-actions')!;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   expect(
-    [...menu.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
+    [...menu.querySelectorAll("a[href], wt-button")].map((button) => button.textContent!.trim()),
   ).toEqual(["Edit", "Move to department…", "Delete…"]);
-  expect(menu.querySelector("a")).toBeNull();
+  expect(
+    [...menu.querySelectorAll("a")].map((link) => [link.textContent!.trim(), link.pathname]),
+  ).toEqual([["Edit", "/venue-operations/department/d1/view/zones/zone/z1"]]);
   expect(
     table.shadowRoot!.querySelectorAll("wt-row-actions [data-test^=floor-plan-zone-]"),
   ).toHaveLength(0);

@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { rowActionTail, baseStyles, encodePathSegment, type DataTableColumn } from "@waitron/ui";
+import {
+  itemEditLink,
+  rowActionTail,
+  baseStyles,
+  encodePathSegment,
+  type DataTableColumn,
+} from "@waitron/ui";
 import { formatAbsoluteDate } from "@waitron/shared";
 import { currentLocale, tableNoMatches } from "@waitron/dashboard-kit";
 import {
@@ -35,6 +41,11 @@ import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
 export type DepartmentZoneRow =
   ({ kind: "department" } & Department) | ({ kind: "zone" } & ServiceZone);
 type PolicyField = "orderStart" | "paidWhen";
+
+const rowHref = (row: DepartmentZoneRow) =>
+  row.kind === "department"
+    ? `/venue-operations/department/${encodePathSegment(row.id)}`
+    : `/venue-operations/department/${encodePathSegment(row.departmentId)}/view/zones/zone/${encodePathSegment(row.id)}`;
 
 function setupIssue(content: unknown) {
   return html`<span part="setup-issue"><span>${content}</span></span>`;
@@ -355,11 +366,12 @@ export class DepartmentsList extends LitElement {
     return nothing;
   }
 
-  #open(row: DepartmentZoneRow, opener: HTMLElement) {
+  #open(row: DepartmentZoneRow, opener?: HTMLElement) {
     if (row.kind === "zone" && this.moving.has(row.id)) return;
+    const detail = row.kind === "department" ? { departmentId: row.id } : { zoneId: row.id };
     this.#emit(
       row.kind === "department" ? "open-department" : "edit-zone",
-      row.kind === "department" ? { departmentId: row.id, opener } : { zoneId: row.id, opener },
+      opener ? { ...detail, opener } : detail,
     );
   }
   #zoneOverride(zoneId: string, field: PolicyField) {
@@ -461,63 +473,46 @@ export class DepartmentsList extends LitElement {
   }
   #actions(row: DepartmentZoneRow) {
     const department = row.kind === "department";
-    const actions = department
-      ? [
-          {
-            icon: "menu-edit",
-            key: `open-department-${row.id}`,
-            label: t("venue.edit"),
-            event: "open-department",
-          },
-          {
-            icon: "menu-add",
-            key: `add-zone-${row.id}`,
-            label: t("venue.add_department_zone"),
-            event: "add-zone",
-          },
-        ]
-      : [
-          {
-            icon: "menu-edit",
-            key: `edit-zone-${row.id}`,
-            label: t("venue.edit"),
-            event: "edit-zone",
-          },
-          ...(otherActiveDepartments(this.model!.departments, row.departmentId).length > 0
-            ? [
-                {
-                  icon: "menu-move",
-                  key: `move-to-department-${row.id}`,
-                  label: t("venue.move_to_department_dialog"),
-                  event: "move-to-department",
-                },
-              ]
-            : []),
-        ];
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
+    const moving = !department && this.moving.has(row.id);
     return html`<wt-row-actions
       part=${department ? "row-menu" : "row-menu zone-menu"}
       data-zone-id=${department ? nothing : row.id}
       label=${`${row.name}: ${t("venue.actions")}`}
     >
-      ${actions.map(
-        (action) =>
-          html`<wt-button
-            icon=${action.icon}
-            data-test=${action.key}
-            ?disabled=${!department && this.moving.has(row.id)}
-            @click=${() => {
-              if (department || !this.moving.has(row.id)) this.#emit(action.event, detail);
-            }}
-            >${action.label}</wt-button
-          >`,
-      )}
+      ${itemEditLink({
+        test: department ? `open-department-${row.id}` : `edit-zone-${row.id}`,
+        href: rowHref(row),
+        disabled: moving,
+        content: t("venue.edit"),
+        open: () => this.#open(row),
+      })}
+      ${
+        department
+          ? html`<wt-button
+              icon="menu-add"
+              data-test=${`add-zone-${row.id}`}
+              @click=${() => this.#emit("add-zone", detail)}
+              >${t("venue.add_department_zone")}</wt-button
+            >`
+          : otherActiveDepartments(this.model!.departments, row.departmentId).length
+            ? html`<wt-button
+                icon="menu-move"
+                data-test=${`move-to-department-${row.id}`}
+                ?disabled=${moving}
+                @click=${() => {
+                  if (!this.moving.has(row.id)) this.#emit("move-to-department", detail);
+                }}
+                >${t("venue.move_to_department_dialog")}</wt-button
+              >`
+            : nothing
+      }
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"
           variant="danger"
           data-test=${`delete-${row.kind}-${row.id}`}
-          ?disabled=${!department && this.moving.has(row.id)}
+          ?disabled=${moving}
           @click=${() => {
             if (department || !this.moving.has(row.id))
               this.#emit(department ? "delete-department" : "delete-zone", detail);
@@ -607,10 +602,7 @@ export class DepartmentsList extends LitElement {
         .rowKeepsChildOrder=${() => true}
         .rowCellParts=${(row: DepartmentZoneRow) => (row.kind === "department" ? "department-cell" : "")}
         .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
-        .rowHref=${(row: DepartmentZoneRow) =>
-          row.kind === "department"
-            ? `/venue-operations/department/${encodePathSegment(row.id)}`
-            : `/venue-operations/department/${encodePathSegment(row.departmentId)}/view/zones/zone/${encodePathSegment(row.id)}`}
+        .rowHref=${rowHref}
         .rowLinkDraggable=${false}
         .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
         .emptyMessage=${t("venue.no_departments")}
