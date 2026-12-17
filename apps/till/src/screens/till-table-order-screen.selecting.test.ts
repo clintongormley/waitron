@@ -1,3 +1,5 @@
+import { selectedRows } from "./cancel-selected.js";
+import { sentSections } from "../state/sent-sections.js";
 import { sentDetailsButton } from "../../test/open-sent-row.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1136,4 +1138,11 @@ it("keeps Serve all Undo above the full-width pair of sent actions", async () =>
     .toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
   expect(undo.checkVisibility()).toBe(true);
   expect(undo.getBoundingClientRect().bottom).toBeLessThanOrEqual(station.top);
+});
+
+it("never submits just the surviving row when a selected dish is missing", async () => {
+  const { el } = await open();
+  const rows = sentSections(el.currentOrders!, el.orderId!).flatMap((section) => section.rows);
+  expect(selectedRows(rows, new Set(["l-coffee"]))).toEqual([{ lineId: "l-coffee" }]);
+  expect(selectedRows(rows, new Set(["l-coffee", "gone"]))).toEqual([]);
 });

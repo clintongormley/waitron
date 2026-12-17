@@ -838,7 +838,7 @@ export class ItemCancellation {
     ) {
       if (open.selected) {
         this.closeCancelItem();
-        this.host.errorKey = { code };
+        this.host.errorKey = { code: outOfDate ? "working_order.out_of_date" : code };
         await this.host.rereadAmounts(open.billId, open.visit);
         return;
       }
