@@ -3197,7 +3197,7 @@ describe("till-app: comping a stored counter order", () => {
     };
 
     it.each([390, 1280])(
-      "starts a sent row's name where an unsent row's quantity starts, and moves its price and × inside the box while the row is boxed, its name staying where it was, clear of the box, at %i px",
+      "starts a sent row's name where an unsent row's name starts, and moves its price and × inside the box while the row is boxed, its name staying where it was, clear of the box, at %i px",
       async (width) => {
         await page.viewport(width, 800);
         try {
@@ -3205,7 +3205,7 @@ describe("till-app: comping a stored counter order", () => {
             getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
           });
           const lefts = () =>
-            [".entry:not(.draft-row) .product-name", ".entry.draft-row .row-qty"].map(
+            [".entry:not(.draft-row) .product-name", ".entry.draft-row .product-name"].map(
               (selector) => inBasket(el, selector)!.getBoundingClientRect().left,
             );
           const ends = () =>

@@ -87,7 +87,7 @@ describe.each(["en", "es"] as const)("table menu with no pending dishes in %s", 
           ...panel.shadowRoot!.querySelectorAll<HTMLElement>("[data-sent-panel] .sent-row"),
         ];
         expect(rows.map((each) => each.dataset.servedLine)).toEqual(["stored-served"]);
-        expect(rows[0]!.querySelector(".row-qty")!.textContent).toBe("1");
+        expect(rows[0]!.querySelector(".row-name")!.textContent!.trim()).toBe(storedServed.name);
         expect(
           panel.shadowRoot!.querySelector("[data-fired-line], [data-held-line], .row-ready"),
         ).toBeNull();

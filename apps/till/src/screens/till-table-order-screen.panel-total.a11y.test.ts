@@ -94,9 +94,7 @@ describe.each(["en", "es"] as const)("Pay's amount in %s", (locale) => {
           newOrder.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
         const companion = panel.shadowRoot!.querySelector("[data-companion=other]")!;
-        expect(
-          `${companion.querySelector(".row-qty")!.textContent} ${companion.querySelector(".row-name")!.textContent}`,
-        ).toBe("1 Wine");
+        expect(companion.querySelector(".row-name")!.textContent!.trim()).toBe("Wine");
         expect(companion.querySelector(".row-price, wt-button, button")).toBeNull();
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
         await expectNoA11yViolations(host);

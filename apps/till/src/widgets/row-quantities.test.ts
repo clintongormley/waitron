@@ -1,7 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
 import { afterEach, expect, it } from "vitest";
-import { RowQuantities } from "./row-quantities.js";
+import { rowQuantitiesText } from "./row-quantities.js";
 import { quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
 
 class QuantityList extends LitElement {
@@ -25,10 +25,6 @@ class QuantityList extends LitElement {
     `,
   ];
   @property({ attribute: false }) quantities: readonly string[] = [];
-  constructor() {
-    super();
-    new RowQuantities(this);
-  }
   override render() {
     return this.quantities.map(
       (quantity) => html`<li>${rowQuantity(quantity, quantity.includes(" "))}</li>`,
@@ -47,6 +43,7 @@ afterEach(() => document.body.replaceChildren());
 async function list(parent: Node, ...quantities: string[]) {
   const el = new QuantityList();
   el.quantities = quantities;
+  el.style.setProperty("--row-quantities", rowQuantitiesText(quantities));
   parent.appendChild(el);
   await el.updateComplete;
   return el;
@@ -58,31 +55,6 @@ function screen() {
   document.body.append(host);
   return host.attachShadow({ mode: "open" });
 }
-
-it("sizes every list of one screen to its widest quantity, and lets go when the list with the unit leaves", async () => {
-  const order = screen();
-  const elsewhere = await list(screen(), "1");
-  const counted = await list(order, "1", "12");
-  const [bare] = counted.widths();
-  const measured = await list(order, "1 rac", "0.375 kg");
-  const [wide] = measured.widths();
-  expect(wide).toBeGreaterThan(bare!);
-  expect([...counted.widths(), ...measured.widths()]).toEqual([wide, wide, wide, wide]);
-  expect(elsewhere.widths()).toEqual([bare]);
-
-  measured.remove();
-  expect(counted.widths()).toEqual([bare, bare]);
-  order.append(measured);
-  expect(counted.widths()).toEqual([wide, wide]);
-  measured.quantities = ["3"];
-  await measured.updateComplete;
-  expect([...counted.widths(), ...measured.widths()]).toEqual([bare, bare, bare]);
-});
-
-it("sizes a list that stands in no screen to its own quantities", async () => {
-  const [counted, measured] = (await list(document.body, "1", "0.375 kg")).widths();
-  expect(counted).toBe(measured);
-});
 
 it.each([
   `1 12" tray`,

@@ -418,10 +418,10 @@ function textLeft(node: Element): number {
 
 describe("Counter's order column drawn as the table's (frame m)", () => {
   // Where it starts, against the table screen's sent rows: till-counter-screen.phone-edge.test.ts.
-  it("keeps a row's quantity where it was when a tap opens the row", async () => {
+  it("keeps a row's name where it was when a tap opens the row", async () => {
     const { el } = await inCounterShell(1280, 800, "till", sending);
     const basket = inShadow(el, "till-basket")!;
-    const quantity = () => basket.shadowRoot!.querySelector(".row-qty")!;
+    const quantity = () => basket.shadowRoot!.querySelector(".row-name")!;
     const closed = textLeft(quantity());
     await userEvent.click(inShadow(basket, '[data-draft-row="0"]')!);
     await expect.poll(() => basket.querySelector("[data-draft-open]")).not.toBeNull();

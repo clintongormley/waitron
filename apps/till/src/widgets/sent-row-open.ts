@@ -5,7 +5,7 @@ import { portionLineFacts } from "../state/portion-groups.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { type SentRow, sentPortionId } from "../state/sent-sections.js";
-import { quantityText, sentQuantityText, trimQuantity } from "./dish-format.js";
+import { quantityText, sentDishText, trimQuantity } from "./dish-format.js";
 import {
   type WtRowActions,
   actionChoiceStyles,
@@ -245,7 +245,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
     bottom-only
     focus-sheet
     label=${t("table.sent_more").replace("{name}", name)}
-    sheet-label=${`${sentQuantityText(row.lead.row, row.quantity)} ${name}`}
+    sheet-label=${sentDishText(row.lead.row, row.quantity)}
     ?disabled=${view.busy && !view.active}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       const sheet = event.currentTarget as HTMLElement;

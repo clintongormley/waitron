@@ -295,9 +295,9 @@ it("A803 portion grouping: the sent rows show identical portions as one row", as
   expect(
     [...panel.shadowRoot!.querySelectorAll<HTMLElement>("[data-fired-line]")].map((node) => [
       node.dataset.firedLine,
-      `${words(node, ".row-qty")} ${words(node, ".row-name")}`,
+      words(node, ".row-name"),
     ]),
-  ).toEqual([["burger-1", "2 Burger"]]);
+  ).toEqual([["burger-1", "Burger × 2"]]);
 });
 
 it("prices dishes as Courses does on a bill whose set menus are known, and leaves the menus' charges to Bill", async () => {

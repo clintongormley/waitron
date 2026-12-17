@@ -106,12 +106,12 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
             (each) => [
               each.dataset.firedLine ?? null,
               each.dataset.servedLine ?? null,
-              each.querySelector(".row-qty")!.textContent,
+              each.querySelector(".row-name")!.textContent!.trim(),
             ],
           ),
         ).toEqual([
-          ["stored-dish", null, "2"],
-          [null, "stored-served", "1"],
+          ["stored-dish", null, `${dish.name}\u00a0×\u00a02`],
+          [null, "stored-served", storedServed.name],
         ]);
         expect(sent.shadowRoot!.querySelector("[data-held-line], .row-ready")).toBeNull();
         await expectNoA11yViolations(host);

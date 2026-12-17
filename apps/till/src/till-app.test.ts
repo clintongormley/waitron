@@ -7982,7 +7982,7 @@ describe("till-app", () => {
     await flush(el);
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
     expect(basket.shadowRoot!.querySelector("[data-draft-row] .row-qty")?.textContent?.trim()).toBe(
-      "250 ml",
+      "250\u00a0ml",
     );
     const opened = await openCounterLine(counter);
     expect(opened.querySelector("wt-stepper")).toBeNull();
@@ -8049,7 +8049,7 @@ describe("till-app", () => {
     emit(counter, "retrieve-order", { id: "wo-customised" });
     await flush(el);
 
-    expect(basketText(el)).toContain("2 × Leche extra");
+    expect(basketText(el)).toContain("Leche extra\u00a0×\u00a02");
     expect(basketText(el)).toContain(t("basket.not_offered"));
     // Two cafés at 1.50, and two milks per café at 0.75.
     expect(totalText(el)).toContain(formatMoney("6.00", currentLocale()));
@@ -8111,7 +8111,7 @@ describe("till-app", () => {
     counter.store.setLineQuantity(0, "1");
     await flush(el);
 
-    expect(basketText(el)).toContain("2 × Leche extra");
+    expect(basketText(el)).toContain("Leche extra\u00a0×\u00a02");
     // One café at 1.50, with two milks at 0.75.
     expect(totalText(el)).toContain(formatMoney("3.00", currentLocale()));
   });
@@ -8212,7 +8212,7 @@ describe("till-app", () => {
     counter.store.setLineQuantity(1, "2");
     await flush(el);
 
-    expect(basketText(el)).toContain("2 × Leche extra");
+    expect(basketText(el)).toContain("Leche extra\u00a0×\u00a02");
     // Two cafés with two milks each (2 × 1.50 + 4 × 0.75), and two plain cafés.
     expect(totalText(el)).toContain(formatMoney("9.00", currentLocale()));
     emit(counter, "park-order", { label: undefined });

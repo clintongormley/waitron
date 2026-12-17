@@ -130,7 +130,7 @@ it("a focused box hides only its own row's grip, not an earlier row's in the sam
 });
 
 it.each([390, 1280])(
-  "at %i px a focused box's ring stays 2 px clear of the row's quantity, in a 44 px tap square",
+  "at %i px a focused box's ring stays 2 px clear of the row's name, in a 44 px tap square",
   async (width) => {
     await page.viewport(width, 1800);
     const { el } = await open(`${width}px`);
@@ -144,7 +144,7 @@ it.each([390, 1280])(
       drawn.getBoundingClientRect().right +
       Number.parseFloat(style.outlineOffset) +
       Number.parseFloat(style.outlineWidth);
-    const quantity = rowOpen(el, 1).querySelector(".row-qty")!.getBoundingClientRect();
+    const quantity = rowOpen(el, 1).querySelector(".row-name")!.getBoundingClientRect();
     expect(quantity.left - ringRight).toBeGreaterThanOrEqual(2);
     const tap = box(el, 1).getBoundingClientRect();
     expect([tap.width, tap.height].every((side) => side >= 44)).toBe(true);
@@ -158,7 +158,7 @@ it.each([390, 1280])(
 );
 
 it.each([390, 1280])(
-  "at %i px a sent row's quantity and name start where a new row's do, 36 px into the row (frame af 1)",
+  "at %i px a sent row's name starts where a new row's does, 36 px into the row (frame af 1)",
   async (width) => {
     await page.viewport(width, 1800);
     const { el } = await open(`${width}px`);
@@ -174,8 +174,8 @@ it.each([390, 1280])(
     expect(sentRow.left).toBeCloseTo(newRow.left, 0);
     const start = (button: HTMLElement, part: string, row: DOMRect) =>
       button.querySelector(part)!.getBoundingClientRect().left - row.left;
-    expect(start(sent, ".row-qty", sentRow)).toBeCloseTo(36, 0);
-    expect(start(rowOpen(el, 1), ".row-qty", newRow)).toBeCloseTo(36, 0);
+    expect(start(sent, ".row-name", sentRow)).toBeCloseTo(36, 0);
+    expect(start(rowOpen(el, 1), ".row-name", newRow)).toBeCloseTo(36, 0);
     expect(start(sent, ".row-text", sentRow)).toBeCloseTo(
       start(rowOpen(el, 1), ".row-text", newRow),
       0,

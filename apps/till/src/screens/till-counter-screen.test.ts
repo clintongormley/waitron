@@ -1197,7 +1197,7 @@ describe("till-counter-screen", () => {
       const basket = el.shadowRoot!.querySelector("till-basket")!;
       const row = basket.shadowRoot!.querySelector("[data-draft-row]")!;
       const starts = (header: Element) =>
-        [".row-qty", ".row-name"].map(
+        [".row-name", ".row-more"].map(
           (selector) => header.querySelector(selector)!.getBoundingClientRect().left,
         );
       const details = (header: Element) => {
@@ -1206,13 +1206,13 @@ describe("till-counter-screen", () => {
         return detail.textContent!.trim();
       };
       const closedPosition = starts(row);
-      expect.soft(details(row)).toBe("2 × Shot · No sugar");
+      expect.soft(details(row)).toBe("Shot\u00a0×\u00a02 · No sugar");
       expect.soft(row).toHaveAccessibleName(/Note for the kitchen: No sugar/);
       expect(row.querySelector(".row-note")).toBeNull();
 
       await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
       const heading = basket.querySelector("[data-fold-draft-family]")!;
-      expect(details(heading)).toBe("2 × Shot · No sugar");
+      expect(details(heading)).toBe("Shot\u00a0×\u00a02 · No sugar");
       expect(starts(heading)).toEqual(closedPosition);
       const portions = basket.shadowRoot!.querySelectorAll("[data-draft-portion]");
       expect(portions).toHaveLength(2);

@@ -150,8 +150,9 @@ async function openGrouped(kind: Kind, over: Partial<TillTableOrderScreen> = {},
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
   const shown = panel.shadowRoot!.querySelector<HTMLElement>(`[data-${kind}-line="s-1"]`)!;
-  expect(shown.querySelector(".row-qty")!.textContent!.trim()).toBe(String(count));
-  expect(shown.querySelector(".row-name")!.textContent!.trim()).toBe("Steak");
+  expect(shown.querySelector(".row-name")!.textContent!.trim()).toBe(
+    count === 1 ? "Steak" : `Steak\u00a0×\u00a0${count}`,
+  );
   expect(shown.querySelector(".row-more")!.textContent!.trim()).toMatch(/^Lime\u00a0×\u00a02/);
   await openSentDetails(panel, "s-1");
   await el.updateComplete;

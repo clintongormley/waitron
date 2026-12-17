@@ -40,7 +40,6 @@ import type {
 } from "../state/working-order.js";
 import { type DraftPortionRow, draftRow, draftRowTap, offeredExtraNutrition } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
-import { RowQuantities } from "./row-quantities.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 import { dishesTarget, listedDishes, rowCancelling, stationMove } from "./basket-listed-lines.js";
@@ -302,7 +301,6 @@ export class TillBasket extends LitElement {
   constructor() {
     super();
     new ContentLanguageController(this);
-    new RowQuantities(this);
     new StoreChangeController(
       this,
       () => this.store,

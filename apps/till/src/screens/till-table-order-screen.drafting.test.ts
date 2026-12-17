@@ -142,7 +142,9 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(barText(el)).toContain("Jamón 0.25 kg");
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Jamón");
-    expect(weighed.querySelector(".row-qty")!.textContent).toBe("0.25 kg");
+    expect(weighed.querySelector(".row-name")!.textContent!.trim().replaceAll("\u00a0", " ")).toBe(
+      "Jamón 0.25 kg",
+    );
     expect(lastAddedStepper(bar(el)!)).toBeNull();
   });
 
@@ -186,7 +188,9 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(store(el).lines.map((line) => line.quantity)).toEqual(["250"]);
     const measured = draftRow(el, 0)!;
     expect(measured.querySelector(".row-name .product-name")!.textContent).toBe("Juice");
-    expect(measured.querySelector(".row-qty")!.textContent).toBe("250 ml");
+    expect(measured.querySelector(".row-name")!.textContent!.trim().replaceAll("\u00a0", " ")).toBe(
+      "Juice 250 ml",
+    );
     expect(el.shadowRoot!.querySelector("[data-split-draft-line]")).toBeNull();
     expect(barText(el)).toContain("Juice 250 ml");
     expect(lastAddedStepper(bar(el)!)).toBeNull();
@@ -199,7 +203,9 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe("Juice");
+    expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe(
+      "Juice\u00a0250\u00a0ml",
+    );
     const amount = picker.shadowRoot!.querySelector("wt-price-input")!;
     expect(amount.label).toBe(t("line.amount"));
     await amount.updateComplete;

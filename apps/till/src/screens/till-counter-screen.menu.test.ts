@@ -432,7 +432,7 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
     const row = basket.shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!;
-    expect(row.querySelector(".row-qty")?.textContent?.trim()).toBe("0,125 L");
+    expect(row.querySelector(".row-qty")?.textContent?.trim()).toBe("0,125\u00a0L");
     await userEvent.click(row);
     expect(basket.querySelector("wt-stepper")).toBeNull();
     const sheet = basket.shadowRoot!.querySelector("[data-draft-dish-sheet]")!;

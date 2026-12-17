@@ -188,7 +188,7 @@ it("adds a matching menu tap to an already open family", async () => {
   draft.addMerging(beer, "1");
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("true");
-  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(familyRow(el)?.querySelector(".row-name")?.textContent?.trim()).toBe("Beer\u00a0×\u00a04");
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
 });
 
@@ -217,9 +217,9 @@ it("folds the matching pair and keeps the third portion separate", async () => {
   await userEvent.click(fold(el)!);
   const control = fold(el)!;
   expect(control.getAttribute("aria-expanded")).toBe("false");
-  expect(familyRow(el)!.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
+  expect(familyRow(el)!.querySelector(".row-name")?.textContent?.trim()).toBe("Beer\u00a0×\u00a02");
   expect(familyRow(el)!.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-    "2 × Chips · Medium · No salt",
+    "Chips × 2 · Medium · No salt",
   );
   expect(familyRow(el)!.querySelector(".row-price")?.textContent?.trim()).toBe("€8.00");
   const basket = control.closest("till-basket")!;
@@ -242,7 +242,7 @@ it("folds the matching pair and keeps the third portion separate", async () => {
     }),
   ).toBe(true);
   await el.updateComplete;
-  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+  expect(familyRow(el)?.querySelector(".row-name")?.textContent?.trim()).toBe("Beer\u00a0×\u00a03");
 });
 
 it("keeps space above and below a folded summary that wraps on a phone", async () => {
@@ -345,7 +345,7 @@ it("keeps the keyboard focus outline clear of the selected portion's quantity", 
   await basket.updateComplete;
   expect(tick().matches(":focus-visible")).toBe(true);
   expect(tick().getAttribute("aria-checked")).toBe("true");
-  const quantity = basket.shadowRoot!.querySelector('[data-draft-row="0"] .row-qty')!;
+  const quantity = basket.shadowRoot!.querySelector('[data-draft-row="0"] .row-name')!;
   const rightEdges = [tick(), tick().querySelector(".draft-select-box")!].flatMap((element) => {
     const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
     return outlineStyle === "none"
@@ -368,11 +368,15 @@ it.each([false, true])(
     draft.setLinePlaces([1], { kind: "new", slot: 1 });
     await el.updateComplete;
     if (!open) await userEvent.click(fold(el)!);
-    expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
+    expect(familyRow(el)?.querySelector(".row-name")?.textContent?.trim()).toBe(
+      "Beer\u00a0×\u00a02",
+    );
     draft.setLinePlaces([1], { kind: "fire" });
     await el.updateComplete;
     expect(fold(el)?.getAttribute("aria-expanded")).toBe(String(open));
-    expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+    expect(familyRow(el)?.querySelector(".row-name")?.textContent?.trim()).toBe(
+      "Beer\u00a0×\u00a03",
+    );
     expect(draft.lines).toEqual([first, leaving, third]);
   },
 );
@@ -521,7 +525,7 @@ it("highlights a matching addition on its folded group", async () => {
   draft.addMerging(beer, "1");
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
-  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(familyRow(el)?.querySelector(".row-name")?.textContent?.trim()).toBe("Beer\u00a0×\u00a04");
   expect(fold(el)?.closest("[data-draft-family-latest]")).toBeVisible();
   expect(draft.lastAdded?.quantity).toBe("1");
 });
@@ -576,7 +580,9 @@ it("uses the dish text color for diet labels on the highlighted folded group", a
   draft.addMerging(product, "1", { extras });
   await el.updateComplete;
   const group = familyRow(el)!;
-  expect(group.querySelector(".row-more")?.textContent?.trim()).toMatch(/^2 × Chips\s+Vegan$/);
+  expect(group.querySelector(".row-more")?.textContent?.trim()).toMatch(
+    /^Chips\u00a0×\u00a02\s+Vegan$/,
+  );
   const label = group.querySelector("[data-diet=vegan]")!;
   expect(label).toBeVisible();
   expect(getComputedStyle(label).color).toBe(
@@ -588,7 +594,7 @@ it("starts selecting from the folded group's keyboard checkbox", async () => {
   const { el } = await expandedUnits();
   await userEvent.click(fold(el)!);
   const tick = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-select="0"]')!;
-  expect(tick?.getAttribute("aria-label")).toContain("Beer ×3");
+  expect(tick?.getAttribute("aria-label")).toContain("Beer\u00a0×\u00a03");
   tick.focus();
   await userEvent.keyboard(" ");
   await el.updateComplete;
@@ -626,7 +632,7 @@ it("keeps the destination folded when the most recently added dish moves there",
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
   draft.setLinePlaces([3], { kind: "fire" });
   await el.updateComplete;
-  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(familyRow(el)?.querySelector(".row-name")?.textContent?.trim()).toBe("Beer\u00a0×\u00a04");
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
 });
 
@@ -638,7 +644,7 @@ it("starts a fresh read of separate saved portions folded", async () => {
   );
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
-  expect(familyRow(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+  expect(familyRow(el)?.querySelector(".row-name")?.textContent?.trim()).toBe("Beer\u00a0×\u00a03");
 });
 
 it.each(["sending", "locked", "group-command", "other-bill", "removed-screen"] as const)(

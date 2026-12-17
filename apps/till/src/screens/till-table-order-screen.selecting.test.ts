@@ -462,20 +462,15 @@ it("at 390×844 an unfolded dish's own row is a plain row while selecting: its b
   const plain = entry(el, 0).getBoundingClientRect();
   expect([row.left, row.width]).toEqual([plain.left, plain.width]);
   expect(getComputedStyle(family).borderTopWidth).toBe("0px");
-  expect(family.querySelector(".row-qty")!.textContent!.trim()).toBe("3");
-  expect(family.querySelector(".row-name")!.textContent!.trim()).toBe("Beer");
+  expect(family.querySelector(".row-name")!.textContent!.trim()).toBe("Beer\u00a0×\u00a03");
   expect(family.querySelector(".row-price")!.textContent!.trim()).toBe("€9.00");
-  const [qty, name, price] = [".row-qty", ".row-name", ".row-price"].map((cell) =>
+  const [name, price] = [".row-name", ".row-price"].map((cell) =>
     family.querySelector(cell)!.getBoundingClientRect(),
   );
-  const [plainQty, plainName, plainPrice] = [".row-qty", ".row-name", ".row-price"].map((cell) =>
+  const [plainName, plainPrice] = [".row-name", ".row-price"].map((cell) =>
     rowButton(el, 0).querySelector(cell)!.getBoundingClientRect(),
   );
-  expect([qty!.left, name!.left, price!.right]).toEqual([
-    plainQty!.left,
-    plainName!.left,
-    plainPrice!.right,
-  ]);
+  expect([name!.left, price!.right]).toEqual([plainName!.left, plainPrice!.right]);
 });
 
 it("at 390×844 with nothing for the head to show, the order starts under the header with no empty band, and New course stays hidden through selection", async () => {

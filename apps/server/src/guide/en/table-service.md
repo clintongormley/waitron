@@ -744,9 +744,9 @@ check the printer again before tapping **Reprint**.
 
 ## Each dish is its own line {#portions}
 
-When you take an order of 2 × Burger with cheese, at a table or at the counter, the bill holds two
-burgers, each with its own cheese, rather than one line of two. That way you can cancel one burger, or at a table serve or move it, and its cheese goes
-with it, and the bill and the station agree on which burger is which.
+When you see `Burger with cheese × 2` at a table or at the counter, each burger has its own
+line on the bill. If you cancel one burger, its cheese goes with it. The same applies when
+you serve or move one burger at a table.
 
 Identical sent dishes share a row at the top of the order. The extras on that row are the amount
 for one dish. The row splits when a dish differs, for example when you discount one burger.

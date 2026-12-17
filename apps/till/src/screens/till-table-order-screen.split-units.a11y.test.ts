@@ -81,8 +81,7 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       expect(assigned.name).toBe("before-0");
       expect(header.getAttribute("aria-expanded")).toBe("true");
       const family = pane.querySelector("[data-draft-family]")!;
-      expect(family.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
-      expect(family.querySelector(".row-name")?.textContent?.trim()).toBe("Beer");
+      expect(family.querySelector(".row-name")?.textContent?.trim()).toBe("Beer\u00a0×\u00a03");
       expect(family.querySelector(".row-price")?.textContent?.trim()).toMatch(/9[.,]00/);
       const headerBox = header.getBoundingClientRect();
       const firstPortion = assigned.nextElementSibling as HTMLElement;
