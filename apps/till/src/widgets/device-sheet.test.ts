@@ -310,9 +310,13 @@ describe("till-device-sheet", () => {
         const panel = actionSheetPart(sheet(el).shadowRoot!, "sheet");
         const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
         sizeActionsAsTheTill(el);
+
         for (const name of rows(el)) {
           const value = box(el, name).shadowRoot!.querySelector('[part="value"]')!;
           expect(getComputedStyle(value).fontSize, name).toBe("16px");
+          el.style.setProperty("--wt-font-size-till-action", "17px");
+          expect(getComputedStyle(value).fontSize, name).toBe("17px");
+          el.style.removeProperty("--wt-font-size-till-action");
         }
         expect(getComputedStyle(done.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
         if (height > width) {

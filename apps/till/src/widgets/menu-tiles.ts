@@ -23,12 +23,9 @@ export const tillTileSizes = css`
     .in-order::part(badge) {
       line-height: calc(var(--wt-space-5) - var(--wt-space-1));
     }
-    [data-kind="set_menu"] .name {
-      line-height: 1.2;
-    }
     .grid,
     .breadcrumb {
-      --menu-name-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      --menu-name-size: var(--wt-font-size-till-action, var(--wt-text-control-font-size));
     }
     .breadcrumb {
       --wt-action-font-size: var(--menu-name-size);

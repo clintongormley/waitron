@@ -96,7 +96,7 @@ export class TillDeviceSheet extends LitElement {
       }
 
       wt-combobox::part(value) {
-        font-size: var(--wt-form-actions-button-font-size);
+        font-size: var(--wt-font-size-till-action, var(--wt-text-control-font-size));
       }
 
       wt-row-actions::part(trigger) {

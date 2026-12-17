@@ -34,7 +34,7 @@ export const quantityWidth = css`
   height: 0;
   overflow: hidden;
   visibility: hidden;
-  font-size: var(--wt-font-size-lg);
+  font-size: inherit;
   font-weight: var(--wt-font-weight-bold);
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -80,6 +80,7 @@ export const quantityCell = css`
  * starts `start` in and whose columns beside its button come to `beside`. */
 export const discountQuantity = (start: CSSResult, beside: CSSResult) => css`
   ${quantityWidth}
+  font-size: var(--wt-font-size-till-action);
   ${quantityCell}
   content: var(--row-quantities, none);
   flex: none;
@@ -94,7 +95,7 @@ export const rowTextStyles = css`
   ${quantitySizerStyles}
 
   .row-qty {
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-till-action);
     font-weight: var(--wt-font-weight-bold);
   }
   /* A unit's abbreviation can be long: the quantity wraps within its share so the name keeps room. */

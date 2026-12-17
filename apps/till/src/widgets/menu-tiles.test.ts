@@ -212,6 +212,8 @@ describe("menu tiles", () => {
     const name = getComputedStyle(dish.querySelector(".name")!);
     expect(name.fontSize).toBe("16px");
     expect(name.fontWeight).toBe("600");
+    el.style.setProperty("--wt-font-size-till-action", "17px");
+    expect(name.fontSize).toBe("17px");
     const price = getComputedStyle(dish.querySelector(".price")!);
     expect(price.fontSize).toBe("14px");
     expect(price.fontWeight).toBe("500");

@@ -303,6 +303,8 @@ describe("till-table-order-screen: Split quantity on a draft line", () => {
     expect(fold.getAttribute("aria-expanded")).toBe("true");
     expect(fold.getAttribute("aria-label")).toBe(`${t("table.split_group_line")} · Beer`);
     expect(getComputedStyle(family).fontFamily).toBe(getComputedStyle(el).fontFamily);
+    expect(getComputedStyle(family.querySelector(".row-qty")!).fontSize).toBe("16px");
+    expect(getComputedStyle(family.querySelector(".row-name")!).fontSize).toBe("16px");
     expect(getComputedStyle(family.querySelector(".row-qty")!).fontWeight).toBe("600");
     expect(getComputedStyle(family.querySelector(".row-name")!).fontWeight).toBe("500");
     expect(getComputedStyle(fold).cursor).toBe("pointer");

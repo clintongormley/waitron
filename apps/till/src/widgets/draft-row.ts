@@ -840,7 +840,7 @@ export const draftOnlyStyles = css`
   }
   .draft-family-row .row-qty,
   .draft-family-row .row-name {
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-till-action);
   }
   .draft-family-row .row-qty {
     ${quantityCell}

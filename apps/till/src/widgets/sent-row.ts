@@ -278,9 +278,6 @@ export const sentRowStyles = [
       color: var(--wt-color-success);
       margin-inline-start: var(--wt-space-2);
     }
-    [data-course-prices] .row-price {
-      font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
-    }
     .sent-row .row-price[data-in-menu] {
       color: var(--wt-color-text-muted);
       font-weight: var(--wt-font-weight-normal);
