@@ -122,7 +122,10 @@ export const captionStyles = css`
   [part="cue"].whole-cue,
   [part="job"],
   .job-probe {
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-size: var(
+      --wt-floor-job-size,
+      calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2)
+    );
     font-weight: var(--wt-font-weight-bold);
   }
 

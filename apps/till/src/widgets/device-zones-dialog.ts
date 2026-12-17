@@ -294,10 +294,10 @@ export class DeviceZonesDialog extends LitElement {
             ? html`<table class="choices">
                 <thead>
                   <tr>
-                    <th id="shown-heading" scope="col">${t("device_zones.show")} *</th>
+                    <th id="shown-heading" scope="col">${t("device_zones.show")}&nbsp;*</th>
                     <th scope="col">${t("device_zones.zone")}</th>
                     <th scope="col">${t("device_zones.kind")}</th>
-                    <th id="start-heading" scope="col">${t("device_zones.opens_first")} *</th>
+                    <th id="start-heading" scope="col">${t("device_zones.opens_first")}&nbsp;*</th>
                   </tr>
                 </thead>
                 <tbody>

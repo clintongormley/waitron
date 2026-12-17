@@ -309,9 +309,6 @@ const draftPortionNoteStyles = css`
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
   ${draftPortionNoteStyles}
-  [data-course-prices] .row-price {
-    font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
-  }
   /* Inline, so a pick's allergens follow it and a line its chips wrap onto starts where the first
      does: a chip's space is kept after it, never before. */
   .row-more :is(.extra-nutrition, .extra-allergens, .extra-diet) {
@@ -841,9 +838,10 @@ export const draftOnlyStyles = css`
   .draft-family-row .draft-select-box:not([data-ticked]) {
     border-color: var(--wt-color-border);
   }
+  .draft-family-row .row-sizer::after,
   .draft-family-row .row-qty,
   .draft-family-row .row-name {
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-till-action);
   }
   .draft-family-row .row-qty {
     ${quantityCell}

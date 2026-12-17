@@ -2,10 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { commands, page, userEvent } from "vitest/browser";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
-import { en, es, type StringKey } from "../i18n/strings.js";
+import { catalogues, en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { askIfPaid, type CopiedBill, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
-import { cleanupWidgets, expectSlidesAway, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectSlidesAway,
+  mountWidget,
+  sizeActionsAsTheTill,
+  usePhoneFont,
+} from "./test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
 declare module "vitest/browser" {
@@ -64,6 +70,31 @@ async function type(field: Input, value: string) {
 }
 
 describe("askIfPaid", () => {
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "fits the unpaid choice on one line on a phone in %s",
+    async (locale) => {
+      await page.viewport(390, 844);
+      await usePhoneFont();
+      setLocale(locale);
+      const { host, one } = await ask();
+      sizeActionsAsTheTill(host);
+      const label = one("[data-copied-normal]");
+      const translation = locale === "ca-ES-valencia" ? "ca-ES" : locale;
+      expect(text(label)).toBe(catalogues[translation]!["copied_bill.normal"]);
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      expect(range.getClientRects()).toHaveLength(1);
+    },
+  );
+
+  it("opens on the sheet and reaches the unpaid choice with Tab", async () => {
+    const { sheet, one } = await ask();
+    await slidIn(nativeDialog(sheet));
+    expect(deepActive()).toBe(one("wt-step-sheet").shadowRoot!.querySelector('[part="sheet"]'));
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(one("[data-copied-normal]").shadowRoot!.querySelector("button"));
+  });
+
   it("asks whether the table has paid, and Not paid answers normal and takes the sheet away", async () => {
     const { host, one, press, answer } = await ask();
 
@@ -72,6 +103,11 @@ describe("askIfPaid", () => {
       "This bill came from the copy this box started from. It may have been paid on the old box after that.",
     );
     expect(text(one("[data-copied-normal]"))).toBe("Not paid: treat as a normal bill");
+    sizeActionsAsTheTill(host);
+    expect(
+      getComputedStyle(one<Button>("[data-copied-normal]").shadowRoot!.querySelector("button")!)
+        .fontSize,
+    ).toBe("16px");
     expect(one<Button>("[data-copied-normal]").variant).toBe("primary");
     expect(text(one("[data-copied-paid]"))).toBe("Paid on the old box");
     expect(one<Button>("[data-copied-paid]").variant).toBe("secondary");
@@ -449,7 +485,7 @@ describe("askIfPaid", () => {
     );
     const body = getComputedStyle(one("[data-copied-body]"));
     expect(body.color).toBe(tokens["--wt-color-text"]);
-    expect(body.fontSize).toBe(tokens["--wt-font-size-lg"]);
+    expect(body.fontSize).toBe(tokens["--wt-font-size-md"]);
     const back = one<Button>("[data-copied-back]").shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
 
@@ -457,6 +493,6 @@ describe("askIfPaid", () => {
     expect(getComputedStyle(one("[data-copied-heading]")).fontSize).toBe(
       tokens["--wt-font-size-lg"],
     );
-    expect(getComputedStyle(one("[data-copied-body]")).fontSize).toBe(tokens["--wt-font-size-lg"]);
+    expect(getComputedStyle(one("[data-copied-body]")).fontSize).toBe(tokens["--wt-font-size-md"]);
   });
 });

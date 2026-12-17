@@ -1467,6 +1467,8 @@ it("draws the tiles, the change and the foot button as frame ah 3 does", async (
     expect(getComputedStyle(part(each, "button")).borderRadius).toBe("10px");
   }
   const change = find(el, "[data-cash-change]")!;
+  expect.soft(getComputedStyle(change).fontSize).toBe("14px");
+  expect(getComputedStyle(part(tile(el, "€90")!, "label")).fontSize).toBe("16px");
   expect(change.getBoundingClientRect().height).toBeCloseTo(59.1, 1);
   expect(getComputedStyle(change.querySelector("strong")!).fontWeight).toBe("700");
   const label = part(foot(el), "button");

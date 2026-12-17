@@ -190,6 +190,8 @@ describe("till-paid-screen", () => {
   it("writes what was paid at 30 px and the change in the text colour", async () => {
     const el = await mount({ extraLine: "Give €5.57 in change" });
     const amount = amountBlock(el).shadowRoot!.querySelector('[part="amount"]')!;
+    const next = root(el).querySelector("[data-pay-next]")!;
+    expect(getComputedStyle(next.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
     expect(getComputedStyle(amount).fontSize).toBe("30px");
     const change = amountBlock(el).querySelector("[data-paid-extra]")!;
     expect(getComputedStyle(change).color).toBe(tokenColour(root(el), "--wt-color-text"));

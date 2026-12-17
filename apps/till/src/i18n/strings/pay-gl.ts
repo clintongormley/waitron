@@ -8,7 +8,7 @@ export const galicianPay = {
     "Esta conta vén da copia coa que arrancou este servidor. Pode que se pagase despois no servidor anterior.",
   "copied_bill.close": "Pecha como pagada no servidor anterior",
   "copied_bill.heading": "Pagou esta mesa?",
-  "copied_bill.normal": "Sen pagar: trata como unha conta normal",
+  "copied_bill.normal": "Sen pagar: conta normal",
   "copied_bill.number_body":
     "O tícket dos clientes indica o número de factura do servidor anterior.",
   "copied_bill.number_label": "Número de factura",

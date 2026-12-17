@@ -673,6 +673,10 @@ it("shows the known Floor zone and keeps the view control quiet until tables arr
   );
   const view = footer.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-view-toggle]");
 
+  const zone = footer.querySelector("[data-floor-zone-chooser]")!;
+  expect(getComputedStyle(zone.shadowRoot!.querySelector('[part="trigger"]')!).fontSize).toBe(
+    "16px",
+  );
   expect(view?.textContent).toContain("List");
   expect(view?.disabled).toBe(true);
 });

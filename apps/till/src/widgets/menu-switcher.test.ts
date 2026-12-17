@@ -85,6 +85,9 @@ describe("till-menu-switcher", () => {
       service: barService,
     });
     await menuBox(el).updateComplete;
+    expect(getComputedStyle(el.shadowRoot!.querySelector("[data-menu-box-name]")!).fontSize).toBe(
+      "16px",
+    );
     expect(menuBoxName(el)).toBe("Bar menu");
     expect(text(el.shadowRoot!.querySelector('[slot="trigger"]'))).toBe("Bar menu");
     expect(menuBoxTrigger(el).getAttribute("aria-label")).toBe("Menu: Bar menu");

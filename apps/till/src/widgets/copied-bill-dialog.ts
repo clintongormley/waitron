@@ -109,7 +109,7 @@ export class TillCopiedBillDialog extends LitElement {
       p {
         margin: 0 0 var(--wt-space-3);
         color: var(--wt-color-text);
-        font-size: var(--wt-font-size-lg);
+        font-size: var(--wt-font-size-md);
         line-height: 1.45;
       }
       wt-input {
@@ -117,7 +117,7 @@ export class TillCopiedBillDialog extends LitElement {
       }
       .action {
         --wt-tap-min: var(--copied-action-height);
-        --wt-action-font-size: var(--wt-font-size-lg);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
       [data-copied-back] {
         justify-self: center;
@@ -247,6 +247,7 @@ export class TillCopiedBillDialog extends LitElement {
     return html`<wt-step-sheet
       ${trackDialog()}
       modal
+      ?focus-sheet=${this.step === "question"}
       open
       aria-label=${name}
       style=${styleMap(this.orderSheetInsets ? orderSheetPlacement(this.orderSheetInsets) : {})}

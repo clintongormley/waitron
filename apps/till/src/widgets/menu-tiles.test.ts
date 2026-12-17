@@ -202,7 +202,7 @@ describe("menu tiles", () => {
       expect(tile(el, name).getBoundingClientRect().height, name).toBe(height);
   });
 
-  it("draws tiles 8 apart with 8 px corners, the name 15 px bold and the price 13 px medium, quieter than the name", async () => {
+  it("draws tiles 8 apart with 8 px corners, the name 16 px bold and the price 14 px medium, quieter than the name", async () => {
     const { el } = await mount(390);
     const dish = tile(el, "Bravas");
     const grid = getComputedStyle(dish.closest(".grid")!);
@@ -210,10 +210,12 @@ describe("menu tiles", () => {
     expect(grid.rowGap).toBe("8px");
     expect(getComputedStyle(face(dish)).borderTopLeftRadius).toBe("8px");
     const name = getComputedStyle(dish.querySelector(".name")!);
-    expect(name.fontSize).toBe("15px");
+    expect(name.fontSize).toBe("16px");
     expect(name.fontWeight).toBe("600");
+    el.style.setProperty("--wt-font-size-till-action", "17px");
+    expect(name.fontSize).toBe("17px");
     const price = getComputedStyle(dish.querySelector(".price")!);
-    expect(price.fontSize).toBe("13px");
+    expect(price.fontSize).toBe("14px");
     expect(price.fontWeight).toBe("500");
     expect(price.color).toBe(resolved(dish, "color", "var(--wt-color-text-muted)"));
     // A painted tile's price keeps the full ink: drawn at 85%, white on blue read 4.46:1.
@@ -528,6 +530,13 @@ describe("menu tiles", () => {
           expect(lines, name).toHaveLength(1);
           const price = dish.querySelector(".price")!.getBoundingClientRect();
           expect(Math.abs(lines[0]!.text.top - nameTop), `${name} name top`).toBeLessThan(1);
+          const outer = dish.getBoundingClientRect();
+          expect(
+            Math.abs(
+              lineCentre(dish.querySelector(".name")!, lines[0]!) - (outer.left + outer.right) / 2,
+            ),
+            `${name} centred on its tile`,
+          ).toBeLessThan(1);
           expect(Math.abs(price.top - priceTop), `${name} price top`).toBeLessThan(1);
           expect(
             Math.abs(

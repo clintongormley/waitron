@@ -4730,7 +4730,7 @@ describe("a handheld's zones", () => {
         expect(getComputedStyle(map).outlineStyle).toBe("solid");
         expect(getComputedStyle(map).borderTopLeftRadius).toBe("12px");
         const name = getComputedStyle(map.shadowRoot!.querySelector('[part="name"]')!);
-        expect(name.fontSize).toBe("17px");
+        expect(name.fontSize).toBe("18px");
         expect(name.fontWeight).toBe("700");
       });
     });

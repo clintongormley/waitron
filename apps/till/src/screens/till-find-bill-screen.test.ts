@@ -757,6 +757,7 @@ it.each([
       expect(input.placeholder).not.toBe(t("find_page.transaction_search", "en-GB"));
     const style = getComputedStyle(input);
     const placeholder = getComputedStyle(input, "::placeholder");
+    expect(placeholder.fontSize).toBe("14px");
     expect(placeholder.fontFamily).toBe(PHONE_FONT);
     const pen = document.createElement("canvas").getContext("2d")!;
     pen.font = `${placeholder.fontWeight} ${placeholder.fontSize} ${placeholder.fontFamily}`;
@@ -861,6 +862,8 @@ it("sets a row's time on its first line beside the place, shows its label as a s
   };
   const time = sale.querySelector("[data-time]")!;
   const place = sale.querySelector("[data-place]")!;
+  expect(getComputedStyle(place).fontSize).toBe("16px");
+  expect(getComputedStyle(sale.querySelector("[data-amount]")!).fontSize).toBe("16px");
   const way = sale.querySelector("[data-way]")!;
   expect(Math.abs(middle(time) - middle(place))).toBeLessThanOrEqual(1);
   expect(time.getBoundingClientRect().bottom).toBeLessThanOrEqual(way.getBoundingClientRect().top);
@@ -2524,7 +2527,7 @@ it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole a
     expect([style.borderRadius, style.backgroundColor]).toEqual(["10px", lifted]);
     const title = getComputedStyle(strip.querySelector("[data-strip-title]")!);
     const detail = getComputedStyle(strip.querySelector("[data-strip-detail]")!);
-    expect([title.fontSize, title.fontWeight, detail.fontSize]).toEqual(["15px", "600", "13px"]);
+    expect([title.fontSize, title.fontWeight, detail.fontSize]).toEqual(["14px", "600", "14px"]);
     expect(trigger.getBoundingClientRect().height).toBeCloseTo(58, 0);
     expect(detail.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text-muted"));
     const box = trigger.getBoundingClientRect();

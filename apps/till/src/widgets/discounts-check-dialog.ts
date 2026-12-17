@@ -134,7 +134,7 @@ export abstract class DiscountSheet extends LitElement {
       }
       .sentence {
         margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-lg);
+        font-size: var(--wt-font-size-md);
         line-height: 1.45;
       }
       .refusal {
@@ -147,7 +147,7 @@ export abstract class DiscountSheet extends LitElement {
       }
       .block wt-button {
         --wt-tap-min: var(--check-action-height);
-        --wt-action-font-size: var(--wt-font-size-lg);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
       [data-check-back] {
         justify-self: center;

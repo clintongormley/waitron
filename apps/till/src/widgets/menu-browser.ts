@@ -42,7 +42,6 @@ import {
   menuSectionTile,
   menuPath,
   menuPathStyles,
-  menuTileStyles,
   Gestures,
 } from "@waitron/ui";
 import "./product-info.js";
@@ -78,6 +77,7 @@ import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
   customItemTileStyles,
+  tillMenuTileStyles,
   compactDishNameStyles,
   dishTile,
   setMenuTile,
@@ -146,7 +146,7 @@ export class TillMenuBrowser extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeStyles,
-    menuTileStyles,
+    tillMenuTileStyles,
     menuHomeStyles,
     customItemTileStyles,
     countedNameStyles,

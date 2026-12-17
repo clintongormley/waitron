@@ -879,6 +879,7 @@ What each element sends, and what its code does not show at a glance:
   “or” in a paragraph with `class="alternative-divider"`. The styles draw the rules beside the word.
   Set `--wt-alternative-divider-margin` when the parent already provides vertical spacing.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
+  On phone menu tiles, the till sets a 20 px line height on the `badge` part to clear the dish name.
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
@@ -1270,6 +1271,9 @@ reserve space for the pencil even before an order starts. Supply `copy.unsent(na
 A tap sends `wt-table-tap` at once; a press held 500 ms sends
 `wt-table-details` on release, or `wt-table-drag-end` if it was dragged, after which the table is
 drawn back where `tables` puts it. `canDrag` is read on each move.
+Set `--wt-floor-job-size` to size the job line, its measuring text and the full cue together.
+The till uses 12 px. The default is halfway between the small and medium text sizes.
+
 One map is one room for table names. A table or joined party needs its short name when it draws a
 name, has a narrower short name, and its full name would not fit its tile (a joined party's: its
 joined box) beside the job line, cue or waiting ring it can show. Once any one does, every table and

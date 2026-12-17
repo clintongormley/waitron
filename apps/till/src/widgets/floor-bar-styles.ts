@@ -105,7 +105,7 @@ export const floorScreenLayoutStyles = css`
   wt-floor-map::part(name),
   wt-floor-map::part(name-probe) {
     --wt-floor-table-weight: 700;
-    font-size: calc((var(--wt-font-size-md) + 3 * var(--wt-font-size-lg)) / 4);
+    font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-floor-table-weight);
   }
   @media not all and ${unsafeCSS(PHONE_WIDTH)} {
@@ -138,6 +138,7 @@ export const floorScreenLayoutStyles = css`
     --floor-map-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);
   }
   wt-floor-map {
+    --wt-floor-job-size: var(--wt-font-size-sm);
     --wt-floor-map-name-wrap: wrap;
   }
 `;
@@ -289,7 +290,7 @@ export const floorBarStyles = css`
     padding-inline: var(--wt-space-3);
     overflow-wrap: anywhere;
     justify-content: start;
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-till-action);
     font-weight: var(--wt-font-weight-bold);
     text-align: start;
   }

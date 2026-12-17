@@ -100,7 +100,7 @@ export class TillMenuSwitcher extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
+        font-size: var(--wt-font-size-till-action);
         font-weight: var(--wt-font-weight-bold);
       }
       .menu-box[data-open] .dropdown-box-chevron {

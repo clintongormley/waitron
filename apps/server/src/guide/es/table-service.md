@@ -1249,7 +1249,7 @@ servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de e
 pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** Pregunta a los clientes y elige una respuesta. Para volver sin responder, elige **Volver a la cuenta**, desliza el tirador hacia abajo o toca
 fuera del panel. La caja vuelve a preguntar la próxima vez que trabajes con esa cuenta.
 
-- **No ha pagado: tratar como una cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
+- **No ha pagado: cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
   con **Cobrar** como siempre.
 - **Pagada en el servidor anterior** pide el **Número de factura** del ticket de los clientes, ya
   rellenado si la cuenta se imprimió antes del traspaso. Elige **Cerrar como pagada en el servidor

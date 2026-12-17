@@ -11,7 +11,7 @@ export const cashChangePanelStyles = css`
     padding: var(--wt-space-3) var(--wt-space-4);
     border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
     background: var(--wt-color-surface-lifted);
-    font-size: var(--wt-text-control-font-size);
+    font-size: var(--wt-font-size-md);
     line-height: 1.35;
   }
 

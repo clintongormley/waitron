@@ -62,7 +62,7 @@ export const sentUnfoldStyles = css`
     align-self: baseline;
     display: grid;
     place-items: center;
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-till-action);
   }
   .sent-row-unfold-line::before {
     content: "\\200b";

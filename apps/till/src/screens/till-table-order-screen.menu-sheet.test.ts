@@ -290,8 +290,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       browser(el).menu!.name,
     );
     const value = getComputedStyle(switcher.shadowRoot!.querySelector("[data-menu-box-name]")!);
-    // The frame's 17 against its 18 large size: one line width under the large size.
-    expect([value.fontSize, value.fontWeight]).toEqual(["18px", "600"]);
+    expect([value.fontSize, value.fontWeight]).toEqual(["16px", "600"]);
     const search = browser(el)
       .shadowRoot!.querySelector("wt-input")!
       .shadowRoot!.querySelector(".field")!;

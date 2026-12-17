@@ -651,9 +651,9 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   "+€14.30". Keep the drag grips (owner, 9 December, A1984 §7).
 - **One bill: no bill box.** A table with one bill shows no "Bill 1 €35.80" box; its ⋮ sits beside
   the table name, as the approved drawing `till/g` has it (owner chose this, 9 December).
-- **Type sizes (critique, measured).** Dish names, the bill box and the zone box render at 18 px;
-  `till/g` draws about 15. Twelve text sizes are in use, against the few `DESIGN.md` names
-  (13, 15, 17 and 26 px are off the scale; "Hello, Marta" is 26). Bring them back to the scale.
+- **Type sizes.** Check the remaining 13 px text against the till scale in the floor zone mark,
+  station line, clock state, portion picker, paid items and set-menu bill. Check the menu switcher’s
+  list and the sent order reminder too.
 - **PIN screen (critique).** Report a problem, ⓘ, theme, language, "Not Marta Ruiz?" and "Choose
   another device" sit round the keypad. Drawn and approved: `p0`–`p3` of the mock-ups.
 - **Device chooser (critique):** "Choose a device" and "Select a device" say the same thing, and five

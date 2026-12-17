@@ -64,7 +64,7 @@ it.each([
       .toBeVisible();
     const price = draftRow(el, 0)!.querySelector(".row-price")!;
     expect(price.textContent?.trim()).toBe("in menu");
-    expect(getComputedStyle(price).fontSize).toBe("15px");
+    expect(getComputedStyle(price).fontSize).toBe("14px");
     await expect.element(order.getByRole("button", { name: "Send 1", exact: true })).toBeEnabled();
     expect(order.getByRole("radiogroup", { name: "Courses or Bill" }).elements()).toHaveLength(0);
   },

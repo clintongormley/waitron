@@ -1,9 +1,9 @@
 import { css, unsafeCSS } from "lit";
-import { baseStyles, floorChipStyles, menuTileStyles } from "@waitron/ui";
+import { baseStyles, floorChipStyles } from "@waitron/ui";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { tableMenuSheetStyles } from "./table-menu-sheet.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
-import { customItemTileStyles } from "../widgets/menu-tiles.js";
+import { customItemTileStyles, tillMenuTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { orderColumnShared, orderColumnStyles } from "./order-column-styles.js";
 import { refusalLineStyles } from "../widgets/order-foot.js";
@@ -24,7 +24,7 @@ export const counterScreenStyles = [
   draftSlotStyles,
   tableMenuSheetStyles,
   ...refusalLineStyles,
-  menuTileStyles,
+  tillMenuTileStyles,
   customItemTileStyles,
   orderNumberStyles,
   orderColumnStyles,

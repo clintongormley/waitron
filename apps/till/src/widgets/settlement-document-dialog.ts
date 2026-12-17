@@ -41,7 +41,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .paid-facts {
         margin: var(--wt-space-3) var(--wt-space-5);
         border-block-start: 1px solid var(--wt-color-border);
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-lg)) / 2);
+        font-size: var(--wt-font-size-md);
       }
 
       .paid-facts div {
