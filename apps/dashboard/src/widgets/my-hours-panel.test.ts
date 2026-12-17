@@ -1533,6 +1533,8 @@ it("retries the day needed for a question without sending an answer", async () =
   paths.length = 0;
   failed = false;
   await retry.click();
+  await expect.poll(() => paths).toEqual(["/management-api/me/attendance/day?date=2026-01-05"]);
+  await questions.updateComplete;
   await expect.element(retry).toBeDisabled();
   reply.resolve(day());
   await expect

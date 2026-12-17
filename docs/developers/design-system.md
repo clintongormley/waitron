@@ -564,7 +564,6 @@ queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float 
 above the first group’s rows.
 
 On My hours, use the `read-error` slot of `workforce-hours-view` for the inline panel.
-Pass the failure chosen by `panelReadFailure` directly to `firstReadNotice`.
 Pass `retryRead` to `workforce-hours-day-dialog` and `workforce-attendance-questions` to
 return the Dashboard read promise for keyboard focus. Without that callback, the panel
 dispatches `retry-attendance`.
