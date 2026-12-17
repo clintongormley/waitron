@@ -250,7 +250,7 @@ pantalla muestra la columna **En espera**, también está allí.
 
 La primera columna, **Resumen**, muestra cada plato que espera o se está haciendo con cuántos hay,
 para que veas de un vistazo cuántos de cada uno empezar. Debajo de la cantidad ves cuántos más están en
-espera (**Secreto ibérico 1** con **2 en espera** debajo). Primero van los platos que quedan por hacer, y la cabecera dice
+espera (**Secreto ibérico 1** con **2 en espera**). Primero van los platos que quedan por hacer, y la cabecera dice
 cuántos son. Resumen es una columna como las demás: toca su cabecera para plegarla, y muévela u
 ocúltala en **Columnas**.
 

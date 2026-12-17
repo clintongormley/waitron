@@ -4387,13 +4387,19 @@ describe("the Overview column", () => {
     onTestFinished(() => setLocale(before));
     setLocale("es-ES");
     const long = "Grilled vegetables with roasted peppers";
+    const short = width === 176 ? "Tortilla" : "Cheeseburger";
     const { el } = await mountBoard([
-      ageBill(1, [named(long, 1), named("Tortilla", 1)]),
-      ageBill(2, [held(long), held("Tortilla", { quantity: "12.000" })]),
+      ageBill(1, [named(long, 1), named(short, 1)]),
+      ageBill(2, [held(long), held(short, { quantity: "12.000" })]),
     ]);
     if (width === 176) el.style.width = "1148px";
     await document.fonts.ready;
     expect(overview(el).getBoundingClientRect().width).toBe(width);
+    expect(overviewRows(el)).toHaveLength(2);
+    const [first, second] = overviewRows(el).map((row) => getComputedStyle(row));
+    expect(first!.borderTopWidth).toBe("0px");
+    expect.soft(second!.borderTopWidth).toBe("1px");
+    expect(second!.paddingBlock).toBe("10px");
     for (const row of overviewRows(el)) {
       const name = row.querySelector<HTMLElement>(".overview-name")!;
       const making = row.querySelector<HTMLElement>("[data-overview-making]")!;

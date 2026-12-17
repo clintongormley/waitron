@@ -223,7 +223,7 @@ if the screen shows the **Held** column, it sits there too.
 
 The first column, **Overview**, lists each dish waiting or being made with how many, so you can see
 at a glance how many of each to start. Under the count you see how many more are held
-(**Pork shoulder 1** with **2 held** below). Dishes with something to make come first, and the heading shows how many
+(**Pork shoulder 1** with **2 held**). Dishes with something to make come first, and the heading shows how many
 of them there are. Overview is a column like the others: tap its heading to collapse it, and move or
 hide it in **Columns**.
 

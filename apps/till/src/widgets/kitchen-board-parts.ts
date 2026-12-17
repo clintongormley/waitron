@@ -377,9 +377,8 @@ export const kitchenBoardStyles = css`
   .overview {
     display: flex;
     flex-direction: column;
-    gap: var(--wt-space-1);
     margin: 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
+    padding: 0;
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
@@ -391,11 +390,12 @@ export const kitchenBoardStyles = css`
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--wt-space-3);
     align-items: baseline;
+    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
+      calc(var(--wt-space-3) + var(--wt-space-1) / 2);
   }
 
   .overview-row + .overview-row {
     border-top: 1px solid var(--wt-color-border);
-    padding-top: var(--wt-space-1);
   }
 
   .overview-name .station-dot {
@@ -404,7 +404,6 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-name {
-    grid-row: 1 / 3;
     overflow-wrap: anywhere;
     font-size: var(--wt-font-size-kitchen-detail);
     font-weight: var(--wt-font-weight-kitchen-dish);
@@ -417,20 +416,11 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-held {
+    grid-column: 1 / -1;
     text-align: end;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-kitchen-note);
     font-weight: var(--wt-font-weight-bold);
-  }
-
-  @container kitchen-overview (inline-size < 13rem) {
-    .overview-name {
-      grid-row: 1;
-    }
-
-    .overview-held {
-      grid-column: 1 / -1;
-    }
   }
 
   .column-heading {
