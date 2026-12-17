@@ -263,7 +263,7 @@ function waitingStop(stop: ReaderStopControl): TemplateResult {
   const answer = failure ? formMessage(failure) : message;
   return html`<div class="reader-waiting-stop">
     ${
-      status === "ready" || status === "refused"
+      status === "ready" || (status === "refused" && stop.refusal === undefined)
         ? html`<wt-button
             data-pay-cancel-reader
             variant="link"

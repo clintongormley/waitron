@@ -2217,7 +2217,7 @@ describe("a presented bill on a handheld", () => {
               ? codeMessage("reader.not_held")
               : t(stopOutcome === "unknown" ? "bill_pay.stop_unknown" : "bill_pay.stop_requested"),
           );
-        expect(stop() !== null).toBe(stopOutcome === "refused");
+        expect(stop()).toBeNull();
         expect(inPresented(el, "[data-pay-stop-status]")).toBe(status);
         expect(presented(el)!.shadowRoot!.activeElement).toBe(status);
         expect(presented(el)!.busy).toBe(true);
@@ -2503,13 +2503,11 @@ describe("a presented bill on a handheld", () => {
 
   it("Charge sends the whole presented bill to the chosen reader, then shows the document choice", async () => {
     const { el } = await openPresented({
-      pay: vi
-        .fn()
-        .mockResolvedValue({
-          outcome: "captured",
-          ticket: ticket(),
-          captureWarning: { requestedAmount: "120.00", reportedAmount: "125.00" },
-        }),
+      pay: vi.fn().mockResolvedValue({
+        outcome: "captured",
+        ticket: ticket(),
+        captureWarning: { requestedAmount: "120.00", reportedAmount: "125.00" },
+      }),
     });
     const charge = inPresented(el, "[data-quiet-pay-card]");
     expect(text(charge)).toContain(money("120.00"));

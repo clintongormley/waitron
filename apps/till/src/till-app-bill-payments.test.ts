@@ -7642,7 +7642,7 @@ describe("till-app: a bill payment on the card reader", () => {
           expect.anything(),
         );
         expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
-        const retry = stopOutcome === "refused" || stopOutcome === "profile-refusal";
+        const retry = stopOutcome === "refused";
         expect(inDialog(el, "[data-pay-cancel-reader]") !== null).toBe(retry);
         const status = inDialog(el, "[data-pay-stop-status]")!.textContent;
         if (stopOutcome === "profile-refusal") {
