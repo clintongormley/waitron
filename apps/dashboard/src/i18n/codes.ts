@@ -2101,8 +2101,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou ese cambio de quenda.",
   },
   "swap.not_decidable": {
-    en: "That swap can no longer be decided",
-    es: "Ese cambio de turno ya no se puede decidir",
+    en: "That swap can no longer be decided.",
+    es: "Ese cambio de turno ya no se puede decidir.",
     "gl-ES": "Xa non se pode decidir sobre ese cambio de quenda.",
   },
   "swap.not_permitted": {
@@ -2121,8 +2121,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O cadro desta quenda está a cambiar.",
   },
   "swap.not_acceptable": {
-    en: "That swap can no longer be accepted",
-    es: "Ese cambio de turno ya no se puede aceptar",
+    en: "That swap can no longer be accepted.",
+    es: "Ese cambio de turno ya no se puede aceptar.",
     "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
   },
   "absence.not_found": {

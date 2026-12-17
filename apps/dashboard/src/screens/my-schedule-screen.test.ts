@@ -229,7 +229,7 @@ describe("my-schedule-screen", () => {
     );
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-        "h1 + .list-refusal > wt-banner",
+        "#swaps-h + .list-refusal > wt-banner",
       )?.message,
     ).toBe(codeMessage(code));
   });
@@ -325,9 +325,9 @@ describe("my-schedule-screen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
     await flush(el);
     const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      "h1 + .list-refusal > wt-banner",
+      "#swaps-h + .list-refusal > wt-banner",
     );
-    expect(banner?.message ?? "").toContain("Ese cambio de turno ya no se puede aceptar");
+    expect(banner?.message ?? "").toContain("Ese cambio de turno ya no se puede aceptar.");
     expect(banner?.message ?? "").not.toContain("swap.not_acceptable");
     banner!.dispatchEvent(new CustomEvent("wt-close"));
     await flush(el);
@@ -356,7 +356,7 @@ describe("my-schedule-screen", () => {
     expect(actions.shadowRoot!.textContent).not.toContain("absence.overlaps");
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-        "h1 + .list-refusal > wt-banner",
+        "#swaps-h + .list-refusal > wt-banner",
       ),
     ).toBeNull();
     expect(

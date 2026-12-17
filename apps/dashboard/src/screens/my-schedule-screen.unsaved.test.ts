@@ -201,7 +201,7 @@ for (const kind of ["cover", "absence"] as const) {
       .toBeTruthy();
     expect(
       screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-        "h1 + .list-refusal > wt-banner",
+        "#swaps-h + .list-refusal > wt-banner",
       ),
     ).toBeNull();
     expect(formError(screen, kind)).toBe("");

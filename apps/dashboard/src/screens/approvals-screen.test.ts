@@ -77,7 +77,7 @@ async function flush(el: ApprovalsScreen): Promise<void> {
 const find = <E extends HTMLElement = HTMLElement>(el: ApprovalsScreen, selector: string) =>
   el.shadowRoot!.querySelector<E>(selector);
 const errorText = (el: ApprovalsScreen) =>
-  find<HTMLElementTagNameMap["wt-banner"]>(el, "h1 + .list-refusal > wt-banner")?.message;
+  find<HTMLElementTagNameMap["wt-banner"]>(el, "#swaps-h ~ .list-refusal > wt-banner")?.message;
 const panelCount = (el: ApprovalsScreen) =>
   el.shadowRoot!.querySelectorAll("[data-first-read-failed]").length;
 /** The words of the page's panel, `undefined` when it is not shown. */
@@ -748,6 +748,21 @@ describe("approvals-screen — loading and failed loads", () => {
     },
   );
 
+  it("shows a refused absence only under Absences", async () => {
+    const api = stubApi({
+      decideAbsence: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    find(el, "[data-test=approve-absence-ab1]")!.click();
+    await flush(el);
+    expect(
+      find<HTMLElementTagNameMap["wt-banner"]>(el, "#absences-h + .list-refusal > wt-banner")
+        ?.message,
+    ).toBe(codeMessage("connection.failed"));
+    expect(errorText(el)).toBeUndefined();
+  });
+
   it("keeps a refused decision's line through Try again, whether the read fails again or succeeds", async () => {
     const api = stubApi({
       decideSwap: vi.fn().mockRejectedValue({ code: "swap.not_decidable" }),
@@ -758,6 +773,7 @@ describe("approvals-screen — loading and failed loads", () => {
     find(el, "[data-test=approve-swap-sw1]")!.click();
     await flush(el);
     const refusal = codeMessage("swap.not_decidable");
+    expect(refusal.endsWith(".")).toBe(true);
     expect(errorText(el)).toBe(refusal);
 
     await pressTryAgain(el, "absences-read-error");

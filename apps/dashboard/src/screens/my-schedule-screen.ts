@@ -461,7 +461,6 @@ export class MyScheduleScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1>${t("myschedule.title")}</h1>
-      ${this.#listRefusals.render(this.noticeCode ? codeMessage(this.noticeCode) : null, t("action.close"))}
       ${this.#body()}
     `;
   }
@@ -525,6 +524,7 @@ export class MyScheduleScreen extends LitElement {
     const swaps = this.swaps;
     return html`<section class="swaps" aria-labelledby="swaps-h">
       <h2 id="swaps-h">${t("myschedule.swaps_title")}</h2>
+      ${this.#listRefusals.render(this.noticeCode ? codeMessage(this.noticeCode) : null, t("action.close"))}
       ${this.#listFailed("swaps", t("myschedule.swaps_failed"))}
       ${
         swaps === undefined

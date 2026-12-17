@@ -101,6 +101,9 @@ export class HoursApprovalScreen extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         max-inline-size: 760px;
       }
+      .screen > .first-read-notice {
+        margin-block: var(--wt-space-1);
+      }
       [data-read-error] {
         margin-block-start: var(--wt-space-1);
       }
@@ -465,7 +468,6 @@ export class HoursApprovalScreen extends LitElement {
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("attendance.queue_heading")}</h1>
-      ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
       <div class="chooser">
         ${editor.picker({
           personId: this.personId,
@@ -486,6 +488,7 @@ export class HoursApprovalScreen extends LitElement {
         })}
       </div>
       ${editor.staleNotice()}
+      ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
       <workforce-hours-approval-queue
         ?data-read-error=${!!failed}
         dashboard

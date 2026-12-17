@@ -548,7 +548,7 @@ it("retries just the day when Edit cannot load a request", async () => {
   m.failDay();
   await press(m.view, "Edit");
   const retry = () =>
-    m.root.querySelector<HTMLElement>("h1 + .first-read-notice [data-first-read-retry]");
+    m.root.querySelector<HTMLElement>(".chooser + .first-read-notice [data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   const before = m.reads.length;
   m.failDay(false);
@@ -625,7 +625,7 @@ it("a day for the wrong person is refused without opening its editor", async () 
   await change(m.root, "attendanceDay", "2026-10-14");
   await userEvent.click(m.root.querySelector<HTMLElement>("[data-open-day]")!);
   await expect
-    .poll(() => m.root.querySelector("h1 + .first-read-notice [role=alert]")?.textContent)
+    .poll(() => m.root.querySelector(".chooser + .first-read-notice [role=alert]")?.textContent)
     .toBeTruthy();
   expect(m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(m.queue.readError).toBe("");
@@ -1068,7 +1068,7 @@ it("a finished day whose read fails says so as the opening's failure and leaves 
   m.failDay();
   await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
   await expect
-    .poll(() => m.root.querySelector("h1 + .first-read-notice [role=alert]")?.textContent)
+    .poll(() => m.root.querySelector(".chooser + .first-read-notice [role=alert]")?.textContent)
     .toBeTruthy();
   expect(m.queue.readError).toBe("");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
