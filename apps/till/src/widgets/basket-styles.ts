@@ -452,7 +452,7 @@ export const basketStyles = [
     :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box]:not([data-plain]) {
       --grip-inset: calc(var(--till-row-start) - ${GRIP_WIDTH});
       padding-inline-start: var(--grip-inset);
-      --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--grip-inset));
+      --till-discount-inset: ${GRIP_WIDTH};
     }
     :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box][data-draft-portion] {
       padding-inline-start: calc(var(--till-row-start) - ${GRIP_WIDTH} + var(--wt-space-5));

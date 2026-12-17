@@ -281,6 +281,7 @@ export const sentRowStyles = [
       font-weight: var(--wt-font-weight-normal);
     }
     .sent-row {
+      --till-discount-inset: ${GRIP_WIDTH};
       display: grid;
       grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) minmax(var(--wt-tap-min), auto);
       align-items: center;

@@ -477,6 +477,30 @@ describe("the dish options panel while adding", () => {
     expect(picker.shadowRoot!.textContent).not.toContain("*");
   });
 
+  it("shows a measured size's amount even when the parent is counted", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: {
+        ...sirloin,
+        pricingUnit: "each",
+        variants: [
+          {
+            id: "weighed",
+            name: "By weight",
+            customerName: null,
+            kitchenName: null,
+            unitPrice: "20.00",
+            pricingUnit: "weight",
+            available: true,
+            category: null,
+            allergens: null,
+          },
+        ],
+      },
+      quantity: "0.350",
+    });
+    expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Sirloin\u00a00.35\u00a0kg");
+  });
+
   it("heads a sized dish being added with its own name and its sizes' price range", async () => {
     const { dialog } = await mount({
       ...sirloin,

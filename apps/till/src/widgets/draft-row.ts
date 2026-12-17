@@ -545,7 +545,11 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-plain] {
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
     padding-inline-start: var(--till-row-start);
-    --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--till-row-start));
+  }
+  /* Leave room for a marked discount's border outside the name's edge. */
+  .draft-row[data-plain] > till-bill-discount-row {
+    margin-inline-start: calc(-1 * var(--wt-space-2));
+    --till-discount-inset: var(--wt-space-2);
   }
   :host .order-lines > .entry.draft-row[data-plain][data-open] {
     grid-template-columns: minmax(0, 1fr) auto;

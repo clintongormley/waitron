@@ -649,15 +649,16 @@ export class TillModifierPicker extends LitElement {
     const [plain, withAmount] = adding
       ? (["action.add", "modifier.add_amount"] as const)
       : (["modifier.save", "modifier.save_amount"] as const);
-    const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.#selectedProduct);
-    const name = adding ? productName(this.product) : lineProductName(this.#selectedProduct);
+    const selected = this.#selectedProduct;
+    const price = adding ? productTilePrice(this.product) : rowUnitPrice(selected);
+    const name = adding ? productName(this.product) : lineProductName(selected);
     return renderDishOptionsPanel({
       open: this.active,
       orderSheetInsets: this.orderSheetInsets,
       heading:
-        soldByTheUnit(this.product) || this.setMenuDish || this.setMenuRowPrice !== undefined
+        soldByTheUnit(selected) || this.setMenuDish || this.setMenuRowPrice !== undefined
           ? name
-          : draftDishText(name, { product: this.#selectedProduct, quantity: this.quantity }),
+          : draftDishText(name, { product: selected, quantity: this.quantity }),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
         : this.setMenuRowPrice !== undefined

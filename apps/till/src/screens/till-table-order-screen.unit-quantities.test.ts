@@ -106,8 +106,8 @@ it.each(["sent", "draft"])(
         ? q(el, "till-sent-orders").shadowRoot!.querySelector('[data-fired-line="l-croq"]')!
         : rowOpen(el, 1);
     const name = row.querySelector(".row-name")!;
-    const amount = kind === "sent" ? "2 ml" : "250 ml";
-    expect(name.textContent!.replaceAll("\u00a0", " ").trim()).toBe(`${drink} ${amount}`);
+    const amount = kind === "sent" ? "2\u00a0ml" : "250\u00a0ml";
+    expect(name.textContent!.trim()).toBe(`${drink}\u00a0${amount}`);
     const range = document.createRange();
     range.selectNodeContents(name);
     expect(linesOf(range)).toBeGreaterThan(1);

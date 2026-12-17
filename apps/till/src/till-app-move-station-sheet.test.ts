@@ -612,7 +612,7 @@ it("marks a shared station for 100 portions, retains ticks on dismissal and expl
   await userEvent.click(station());
   await flush(el);
   expect(stationRow(el, "kitchen").current).toBe(true);
-  expect(stationSheet(el)!.textContent).toContain("100 × Wine");
+  expect(stationSheet(el)!.textContent).toContain("Wine\u00a0×\u00a0100");
   await userEvent.keyboard("{Escape}");
   await flush(el);
   expect(stationSheet(el)).toBeNull();
