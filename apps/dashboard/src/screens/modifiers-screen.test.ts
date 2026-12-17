@@ -1996,6 +1996,42 @@ describe("after the server comes back", () => {
     await vi.waitFor(() => expect(loadError(el)).toBeNull());
   });
 
+  it("closes Add when Forward reopens Used by", async () => {
+    const el = await mountExtrasWithLeaveGuard(api());
+    await clickInTable(el, "extra-lists", "used-by-extra-e1");
+    await vi.waitFor(() => expect(detailModal(el).open).toBe(true));
+    history.back();
+    await vi.waitFor(() => expect(detailModal(el).open).toBe(false));
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-extra-list"]')!.click();
+    await vi.waitFor(() => expect(extraForm(el).open).toBe(true));
+    history.forward();
+    await vi.waitFor(() => expect(detailModal(el).open).toBe(true));
+    expect(extraForm(el).open).toBe(false);
+  });
+
+  it("restores Used by on recovery from a failed refresh and keeps Edit unavailable during the failure", async () => {
+    const client = Object.assign(api(), { liveData: new LiveData() });
+    const el = await mount(client);
+    await clickInTable(el, "extra-lists", "used-by-extra-e1");
+    vi.mocked(client.listExtraLists).mockRejectedValue(down);
+    client.liveData.refresh();
+    await vi.waitFor(() => expect(loadError(el)).not.toBeNull());
+    const edit = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="detail-edit"]',
+    )!;
+    expect.soft(edit.disabled).toBe(true);
+    history.back();
+    await vi.waitFor(() => expect(detailModal(el).open).toBe(false));
+    history.forward();
+    await vi.waitFor(() => expect(location.pathname).toBe("/extras/list/e1/view/used-by"));
+    expect(detailModal(el).open).toBe(false);
+    vi.mocked(client.listExtraLists).mockResolvedValue([extraList]);
+    client.liveData.refresh();
+    await vi.waitFor(() => expect(loadError(el)).toBeNull());
+    expect(detailModal(el).open).toBe(true);
+    expect(edit.disabled).toBe(false);
+  });
+
   it("keeps a copied Used by address behind the library retry until products load", async () => {
     const address = "/extras/list/e1/view/used-by";
     history.replaceState(null, "", address);

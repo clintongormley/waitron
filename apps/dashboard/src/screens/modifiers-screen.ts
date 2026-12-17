@@ -201,6 +201,7 @@ export class ModifiersScreen extends LitElement {
     () => {
       this.loadError = null;
       if (this.#loadFailed) void this.#load();
+      else if (this.#url.read("view") === usedBy) this.#restore();
     },
   );
   #loadFailed = false;
@@ -323,6 +324,7 @@ export class ModifiersScreen extends LitElement {
     if (this.loading || this.loadError) return;
     const list = this.#lists(this.kind).find((each) => each.id === id);
     if (usage && list) {
+      if (this.editing) this.#dismissEditor();
       if (!this.viewing) this.#openModal("view", this.kind, list);
       return;
     }
@@ -848,6 +850,7 @@ export class ModifiersScreen extends LitElement {
   override render() {
     const editing = this.editing;
     const viewing = this.#viewedList();
+    const canEdit = this.locales !== null && !this.loadError;
     const kind = this.kind;
     const other = kind === "extras" ? "options" : "extras";
     return html`<div class="heading">
@@ -937,8 +940,8 @@ export class ModifiersScreen extends LitElement {
             >${t("action.close")}</wt-button
           ><wt-button
             data-test="detail-edit"
-            variant=${this.locales ? "primary" : "secondary"}
-            .disabled=${!this.locales}
+            variant=${canEdit ? "primary" : "secondary"}
+            .disabled=${!canEdit}
             data-own-click
             .href=${viewing ? modifierListPath(viewing.kind, viewing.id) : undefined}
             @click=${(event: MouseEvent) => {
