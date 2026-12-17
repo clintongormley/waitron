@@ -2,7 +2,8 @@ import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, applyTokens } from "@waitron/ui";
-import { codeMessage, setLocale } from "@waitron/dashboard-kit";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { setLocale } from "@waitron/dashboard-kit";
 import { BookingApi, type Booking } from "./client.js";
 import type { BookingForm } from "./booking-form.js";
 import "./bookings-screen.js";
@@ -272,7 +273,7 @@ it.each([false, true])("commits accepted %s writes before a refused list refresh
   ]);
   await expect
     .poll(() => screen.shadowRoot!.querySelector("[role=alert]")?.textContent)
-    .toContain(codeMessage("connection.failed", "en"));
+    .toContain(readStateCopy("en").unreachable);
 });
 
 it("blocks dismissal during a pending write and retains a refused draft", async () => {
