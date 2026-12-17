@@ -1,5 +1,5 @@
 import { VENUE_SERVICE } from "./modules.js";
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { workingOrderLines, type Transaction } from "@waitron/db";
 import {
   productDeclarationValues,
@@ -71,7 +71,9 @@ async function publishedLineDeclarations(
   const lines = await tx
     .select(publishedLineColumns)
     .from(workingOrderLines)
-    .where(inArray(workingOrderLines.id, [...lineIds]));
+    .where(
+      inArray(workingOrderLines.id, sql`(select value from json_each(${JSON.stringify(lineIds)}))`),
+    );
   const published = await readPublishedDeclarations(tx, lines);
   return new Map(
     lines.map(({ id }) => {

@@ -4,7 +4,7 @@ import type { PassBoard } from "../src/api/kitchen-api.js";
 import { allergenName } from "@waitron/shared";
 import { passBoard, passCard, passItem } from "./pass-board-fixtures.js";
 
-export const allergyBlock: KitchenAllergyBlock = {
+export const allergyBlock: Extract<KitchenAllergyBlock, { who: string }> = {
   who: "Window <guest> {allergens}",
   allergens: { milk: {} },
   note: "Separate pan <script>keep</script> \u001b@",
@@ -17,7 +17,7 @@ export const allergyBlock: KitchenAllergyBlock = {
     },
   },
 };
-export const correctedBlock: KitchenAllergyBlock = {
+export const correctedBlock: Extract<KitchenAllergyBlock, { who: string }> = {
   ...allergyBlock,
   who: "Other guest",
   note: "New separate tools",
@@ -27,6 +27,21 @@ export const correctedBlock: KitchenAllergyBlock = {
     en: { avoids: ["Captured eggs"], clashes: [] },
     es: { avoids: [allergenName("eggs", "es")], clashes: [] },
   },
+};
+export const sharedWarning: Extract<KitchenAllergyBlock, { forTable: boolean }> = {
+  forTable: true,
+  guests: [
+    {
+      who: "May",
+      clashes: { milk: {} },
+      labels: { en: ["Milk"], es: [allergenName("milk", "es")] },
+    },
+    {
+      who: "Tom",
+      clashes: { eggs: {} },
+      labels: { en: ["Eggs"], es: [allergenName("eggs", "es")] },
+    },
+  ],
 };
 export const allergyTime = "2026-10-20T12:00:00.000Z";
 export const allergyThresholds = {

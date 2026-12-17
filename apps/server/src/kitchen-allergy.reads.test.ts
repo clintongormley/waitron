@@ -40,7 +40,17 @@ import { mergeBills } from "./testing/bill-action-fixture.js";
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let v: PartyVenue;
 let stationId: string;
-const original: KitchenAllergyBlock = {
+const tableWarning = {
+  forTable: true,
+  guests: [
+    {
+      who: "Window guest",
+      clashes: { milk: {} },
+      labels: { en: ["Milk"], es: [ALLERGEN_NAMES.milk.es] },
+    },
+  ],
+};
+const original: Extract<KitchenAllergyBlock, { who: string }> = {
   who: "Window guest",
   allergens: { milk: {} },
   note: "Separate pan",
@@ -50,7 +60,7 @@ const original: KitchenAllergyBlock = {
     es: { avoids: [ALLERGEN_NAMES.milk.es], clashes: [ALLERGEN_NAMES.milk.es] },
   },
 };
-const current: KitchenAllergyBlock = {
+const current: Extract<KitchenAllergyBlock, { who: string }> = {
   who: "New guest name",
   allergens: { eggs: {} },
   note: "Different pan",
@@ -102,7 +112,13 @@ async function sent(
       allergy: {
         party: {
           answer: "allergies",
-          guests: [{ who: original.who, allergens: original.allergens, note: original.note }],
+          guests: [
+            {
+              who: original.who,
+              allergens: assigned ? original.allergens : { eggs: {} },
+              note: original.note,
+            },
+          ],
         },
         ticks: [0, 1].map((lineIndex) => ({
           line: { kind: "submitted" as const, groupIndex: 0, lineIndex },
@@ -164,7 +180,7 @@ describe("A669 reads", () => {
       (order) => order.items,
     );
     expect(items.map((item) => ({ id: item.id, allergy: item.allergy }))).toEqual(
-      tickets.map((ticket, n) => ({ id: ticket.id, allergy: n === 0 ? original : null })),
+      tickets.map((ticket, n) => ({ id: ticket.id, allergy: n === 0 ? original : tableWarning })),
     );
   });
 
@@ -251,14 +267,14 @@ describe("A669 reads", () => {
       (order) => order.items,
     );
     expect(new Map(items.map((item) => [item.id, item.allergy]))).toEqual(
-      new Map(p.tickets.map((ticket, n) => [ticket.id, n === 0 ? original : null])),
+      new Map(p.tickets.map((ticket, n) => [ticket.id, n === 0 ? original : tableWarning])),
     );
     expect(
       new Map(boardItems(await passBoard(EVERY)).map((item) => [item.id, item.allergy])),
     ).toEqual(new Map(items.map((item) => [item.id, item.allergy])));
   });
 
-  it("returns original copies and explicit null on single and batched station reads", async () => {
+  it("returns guest and table copies on single and batched station reads", async () => {
     const p = await sent();
     const empty = await inTx(v, (tx) => createStation(tx, { name: "Empty station" }));
     const single = await inTx(v, (tx) => listStationQueue(tx, stationId));
@@ -270,7 +286,7 @@ describe("A669 reads", () => {
         .flatMap((order) => order.items)
         .map((item) => ({ id: item.id, allergy: Reflect.get(item, "allergy") })),
     ).toEqual(
-      p.tickets.map((ticket, n) => ({ id: ticket.id, allergy: n === 0 ? original : null })),
+      p.tickets.map((ticket, n) => ({ id: ticket.id, allergy: n === 0 ? original : tableWarning })),
     );
     expect(await inTx(v, (tx) => listStationQueues(tx, []))).toEqual(new Map());
   });
@@ -304,13 +320,16 @@ describe("A669 reads", () => {
         expect(
           items.map((item) => ({ id: item.id, allergy: Reflect.get(item, "allergy") })),
         ).toEqual(
-          p.tickets.map((ticket, n) => ({ id: ticket.id, allergy: n === 0 ? original : null })),
+          p.tickets.map((ticket, n) => ({
+            id: ticket.id,
+            allergy: n === 0 ? original : tableWarning,
+          })),
         );
         const station = await inTx(v, (tx) => listStationQueue(tx, stationId));
         expect(station[0]!.items.map((item) => Reflect.get(item, "allergy"))).toEqual([
           original,
-          null,
-          null,
+          tableWarning,
+          tableWarning,
         ]);
       } finally {
         ALLERGEN_NAMES.milk.en = oldName;
@@ -362,7 +381,11 @@ describe("A669 reads", () => {
         .flatMap((order) => order.items)
         .map((item) => [item.id, item.allergy]),
     );
-    expect([...ownCopies.values()].filter((allergy) => allergy !== null)).toEqual([original]);
+    expect([...ownCopies.values()].filter((allergy) => allergy !== null)).toEqual([
+      original,
+      tableWarning,
+      tableWarning,
+    ]);
     for (const mode of ["pass", "monitor"] as const) {
       const board = await (mode === "pass" ? passBoard : monitorBoard)({
         stationIds: [extra.station.id],

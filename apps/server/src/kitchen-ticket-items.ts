@@ -99,6 +99,7 @@ export async function buildTicketItems(
   cfg: TradingContext,
   lineIds: string[],
   language: string,
+  warning: "originalBlock" | "currentBlock" = "originalBlock",
 ): Promise<
   Map<
     string,
@@ -276,9 +277,7 @@ export async function buildTicketItems(
       madeHere: row.madeHere === true,
       item: {
         allergy:
-          row.ticketItemId === null
-            ? null
-            : (allergies.get(row.ticketItemId)?.originalBlock ?? null),
+          row.ticketItemId === null ? null : (allergies.get(row.ticketItemId)?.[warning] ?? null),
         ...(row.groupId === null ? {} : { groupId: row.groupId }),
         ...(row.groupId !== null && numberLabels.has(row.groupId)
           ? { groupLabel: numberLabels.get(row.groupId)! }

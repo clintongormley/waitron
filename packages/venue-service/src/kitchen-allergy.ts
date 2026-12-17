@@ -45,7 +45,12 @@ export async function readTicketAllergies(
       currentBlock: ticketItems.allergyCurrent,
     })
     .from(ticketItems)
-    .where(and(eq(ticketItems.allergyFrozen, true), inArray(ticketItems.id, [...ids])));
+    .where(
+      and(
+        eq(ticketItems.allergyFrozen, true),
+        inArray(ticketItems.id, sql`(select value from json_each(${JSON.stringify(ids)}))`),
+      ),
+    );
   return new Map(
     rows.map(({ ticketItemId, originalBlock, currentBlock }) => [
       ticketItemId,

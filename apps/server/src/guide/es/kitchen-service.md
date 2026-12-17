@@ -44,6 +44,11 @@ lleva las mismas instrucciones de la persona a su propia estación.
 
 En la estación, puedes seguir leyendo el aviso debajo del plato después de marcarlo como **Listo**.
 
+En un plato compartido, busca **Para la mesa**. Si May evita la leche y los huevos y el plato
+solo lleva leche, verás el nombre de May junto a la leche. La lista incluye las coincidencias
+de los extras. En el mostrador verás la misma lista sin el título de la mesa. Si no hay
+coincidencias, el plato no lleva aviso.
+
 Busca **Para Alex** y lee la lista completa de **Alergias**. **Enviado de todos modos** indica
 que quien tomó la comanda confirmó ese mismo conflicto para Alex, incluidos los tipos de frutos
 de cáscara o cereales. Puede haber un conflicto aunque no veas ese texto. Por ejemplo, un extra
@@ -63,14 +68,19 @@ publicados al hacerse el ticket; una reimpresión los vuelve a leer.
 ## Lee y confirma una corrección {#corrections}
 
 Si se cambian las instrucciones de un plato que tu estación aún tiene que preparar o entregar,
-recibes un aviso de **Alergia cambiada** con el bloque nuevo. Quitar la asignación, eliminar a la
-persona o elegir Sin alergias genera **Alergia eliminada**. Las impresoras de estación configuradas
+recibes un aviso de **Alergia cambiada** con el bloque nuevo. Al quitar la asignación, el plato pasa a ser
+compartido. Si no queda ningún aviso, recibes **Alergia eliminada**. Las impresoras de estación configuradas
 también reciben un ticket de corrección.
 
 Añadir o quitar un extra, o corregir los alérgenos de un plato con **Corregir la carta publicada**,
 también puede cambiar el aviso de conflicto de un plato. Si cambia para
 un trabajo que tu estación aún tiene pendiente, recibes una corrección y la copia original sigue
 acompañando al plato.
+
+Si cambia un nombre que aparece en el aviso, también recibirás una corrección. El ticket de
+traslado muestra el aviso actual. Si la cuenta pasa al mostrador sin respuesta sobre alergias,
+la cocina conserva el último aviso compartido sin el título de la mesa. La primera respuesta
+en el mostrador también se aplica a los platos pendientes de rondas anteriores.
 
 Lee la corrección junto al plato original antes de confirmar el aviso. Por ejemplo, cambiar la
 nota de Alex a Utensilios limpios deja Sartén aparte en la tarjeta original y pone Utensilios

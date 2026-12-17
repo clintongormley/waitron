@@ -32,7 +32,7 @@ import { saveDraftForTest } from "./draft-command-fixture.js";
 import { OPERATOR, counterOrder, inTx, revisionOf, seat, setupPartyVenue } from "./party-venue.js";
 import { noteSessionPerson } from "./tab-person.js";
 
-export const kitchenOriginal: KitchenAllergyBlock = {
+export const kitchenOriginal: Extract<KitchenAllergyBlock, { who: string }> = {
   who: "Window guest",
   allergens: { milk: {} },
   note: "Separate pan",
@@ -42,7 +42,10 @@ export const kitchenOriginal: KitchenAllergyBlock = {
     es: { avoids: [ALLERGEN_NAMES.milk.es], clashes: [] },
   },
 };
-export const kitchenCurrent: KitchenAllergyBlock = { ...kitchenOriginal, note: "Fresh tools" };
+export const kitchenCurrent: Extract<KitchenAllergyBlock, { who: string }> = {
+  ...kitchenOriginal,
+  note: "Fresh tools",
+};
 export type KitchenCaller = "edit" | "groups" | "draft" | "release" | "move";
 export const kitchenCallers: KitchenCaller[] = ["edit", "groups", "draft", "release", "move"];
 

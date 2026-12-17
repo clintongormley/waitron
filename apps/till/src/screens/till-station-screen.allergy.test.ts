@@ -9,7 +9,12 @@ import { catalanKitchen, galicianKitchen } from "../i18n/strings/kitchen.js";
 import { cleanupWidgets, mountWidget, resetPage } from "../widgets/test-helpers.js";
 import type { TillStationQueue } from "../widgets/station-queue.js";
 import { TillStationScreen } from "./till-station-screen.js";
-import { allergyBlock, allergyNotice, allergyQueue } from "../../test/kitchen-allergy-fixtures.js";
+import {
+  sharedWarning,
+  allergyBlock,
+  allergyNotice,
+  allergyQueue,
+} from "../../test/kitchen-allergy-fixtures.js";
 
 const locale = currentLocale();
 beforeEach(async () => {
@@ -89,6 +94,21 @@ async function mount(
 }
 
 describe("A669 boards acknowledgement", () => {
+  it("lists only the matching allergens per guest on a shared dish", async () => {
+    const reading = snapshot();
+    reading.items[0]!.items[0]!.allergy = sharedWarning;
+    const { el } = await mount(false, { getStationQueue: async () => reading });
+    const warning = queue(el).shadowRoot!.querySelector(
+      '[data-item="ticked"] [data-kitchen-allergy]',
+    )!;
+    const text = warning.textContent;
+    const [, heading, may, tom] = warning.children;
+    for (const guest of [may, tom])
+      expect(guest!.getBoundingClientRect().left - heading!.getBoundingClientRect().left).toBe(14);
+    expect(text).toContain("For the table");
+    expect(text).toContain("May: milk");
+    expect(text).toContain("Tom: eggs");
+  });
   it("joins the recorded Galician allergen kinds and marks the clash on Station", async () => {
     const reading = snapshot();
     reading.items[0]!.items[0]!.allergy = {

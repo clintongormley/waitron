@@ -1,7 +1,7 @@
 import { kitchenNoteLine } from "./row-text.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { KitchenAllergyBlock } from "@waitron/module";
-import { allergenLabel, conjunctionList } from "@waitron/shared";
+import { type AllergenMap, allergenLabel, conjunctionList } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export const kitchenAllergyStyles = css`
@@ -21,6 +21,9 @@ export const kitchenAllergyStyles = css`
     display: flex;
     font-weight: normal;
     color: var(--wt-color-text);
+  }
+  .kitchen-allergy-guest {
+    margin-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
   }
   .kitchen-allergy-clash {
     font-size: calc(var(--wt-font-size-md) * 16 / 14);
@@ -59,11 +62,25 @@ export function kitchenAllergyBlock(
 ): TemplateResult | typeof nothing {
   if (block === null) return nothing;
   const language = allergyLanguage();
-  const regionalList = (allergens: KitchenAllergyBlock["allergens"]) =>
+  const regionalList = (allergens: AllergenMap) =>
     conjunctionList(
       Object.entries(allergens).map(([code, entry]) => allergenLabel(code, entry, language)),
       language,
     );
+  if ("forTable" in block)
+    return html`<span class="kitchen-allergy" data-kitchen-allergy>
+      ${block.forTable ? html`<span>${t("allergy.for_table", language)}</span>` : nothing}
+      <span>${t("allergy.allergies_label", language)}</span>
+      ${block.guests.map((guest) => {
+        const labels =
+          language === "en" || language === "es"
+            ? guest.labels[language].join(", ")
+            : regionalList(guest.clashes);
+        return html`<span class="kitchen-allergy-guest"
+          >${guest.who}: ${labels.toLocaleLowerCase(language)}</span
+        >`;
+      })}
+    </span>`;
   const avoids =
     language === "en" || language === "es"
       ? block.labels[language].avoids.join(", ")

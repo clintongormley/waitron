@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, or, isNull } from "drizzle-orm";
+import { and, eq, inArray, or, isNull, sql } from "drizzle-orm";
 import {
   ticketItems,
   orderGroups,
@@ -43,8 +43,14 @@ async function readAsServedAllergens(
     .from(workingOrderLines)
     .where(
       or(
-        inArray(workingOrderLines.id, [...parents]),
-        inArray(workingOrderLines.parentLineId, [...parents]),
+        inArray(
+          workingOrderLines.id,
+          sql`(select value from json_each(${JSON.stringify(parents)}))`,
+        ),
+        inArray(
+          workingOrderLines.parentLineId,
+          sql`(select value from json_each(${JSON.stringify(parents)}))`,
+        ),
       ),
     );
   const nutrition = await readLineNutrition(
@@ -70,15 +76,18 @@ async function allergyOwners(
   tx: Transaction,
   rows: readonly { partyId: string | null; orderId: string }[],
 ) {
-  const parties = new Set<string>();
-  const orders = new Set<string>();
-  for (const row of rows) {
-    if (row.partyId === null) orders.add(row.orderId);
-    else parties.add(row.partyId);
+  const survivors = new Map<string, string>();
+  const owners = new Map<string, string | { orderId: string }>();
+  for (const { partyId, orderId } of rows) {
+    if (owners.has(orderId)) continue;
+    if (partyId === null) owners.set(orderId, { orderId });
+    else {
+      const owner = survivors.get(partyId) ?? (await survivingParty(tx, partyId));
+      survivors.set(partyId, owner);
+      owners.set(orderId, owner);
+    }
   }
-  const survivors = new Set<string>();
-  for (const id of parties) survivors.add(await survivingParty(tx, id));
-  return [...survivors, ...Array.from(orders, (orderId) => ({ orderId }))];
+  return owners;
 }
 
 function confirmsClashes(accepted: AllergenMap | undefined, clashes: AllergenMap) {
@@ -134,8 +143,10 @@ export async function resolveKitchenAllergyBlocks(
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
     .where(
       and(
-        inArray(ticketItems.id, [...ticketItemIds]),
-        or(isNotNull(workingOrders.partyId), eq(workingOrders.allergyAnswer, "allergies")),
+        inArray(
+          ticketItems.id,
+          sql`(select value from json_each(${JSON.stringify(ticketItemIds)}))`,
+        ),
         eq(ticketItems.madeHere, false),
       ),
     );
@@ -143,8 +154,11 @@ export async function resolveKitchenAllergyBlocks(
   const parents = [...new Set(tickets.map((ticket) => ticket.parentId ?? ticket.lineId))];
   const byParent = await readAsServedAllergens(tx, parents);
   const guestsByLine = new Map<string, PartyAllergyGuest & { acceptedClashes?: AllergenMap }>();
-  for (const partyId of await allergyOwners(tx, tickets)) {
+  const owners = await allergyOwners(tx, tickets);
+  const parties = new Map<string | { orderId: string }, PartyAllergyGuest[]>();
+  for (const partyId of new Set(owners.values())) {
     const snapshot = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+    parties.set(partyId, snapshot.guests);
     const guests = new Map(snapshot.guests.map((guest) => [guest.id, guest]));
     for (const tick of snapshot.ticks) {
       const guest = guests.get(tick.guestId);
@@ -155,15 +169,25 @@ export async function resolveKitchenAllergyBlocks(
   const blocks = new Map<string, KitchenAllergyBlock | null>();
   for (const ticket of tickets) {
     const parentId = ticket.parentId ?? ticket.lineId;
+    const served = byParent.get(parentId) ?? {};
     const guest = guestsByLine.get(parentId);
     if (guest === undefined) {
-      blocks.set(ticket.id, null);
+      const owner = owners.get(ticket.orderId)!;
+      const guests = parties.get(owner)!.flatMap(({ who, allergens }) => {
+        const clashes = allergyClashes(served, allergens);
+        if (!Object.keys(clashes).length) return [];
+        const labels = (language: "en" | "es") =>
+          Object.entries(clashes).map(([code, entry]) =>
+            kitchenAllergenLabel(code, entry, language),
+          );
+        return [{ who, clashes, labels: { en: labels("en"), es: labels("es") } }];
+      });
+      blocks.set(ticket.id, guests.length ? { forTable: typeof owner === "string", guests } : null);
       continue;
     }
     const allergens = canonicalAllergens([guest.allergens]);
-    const served = byParent.get(parentId) ?? {};
     const clashes = allergyClashes(served, allergens);
-    const labels = (language: keyof KitchenAllergyBlock["labels"]) => ({
+    const labels = (language: "en" | "es") => ({
       avoids: Object.entries(allergens).map(([code, entry]) =>
         kitchenAllergenLabel(code, entry, language),
       ),
@@ -254,7 +278,18 @@ export async function enqueueKitchenAllergyChanges(
   cfg: TradingContext,
   changes: AllergyChangeSet,
 ): Promise<void> {
-  return enqueueKitchenAllergyUpdates(tx, cfg, changes, "guest");
+  const guestsChanged =
+    fingerprint({ guests: changes.before.guests }) !==
+    fingerprint({ guests: changes.after.guests });
+  return enqueueKitchenAllergyUpdates(tx, cfg, changes, "guest", guestsChanged);
+}
+
+export async function refreshSharedWarnings(
+  tx: Transaction,
+  cfg: TradingContext,
+  owner: { partyId: string } | { orderId: string },
+) {
+  await enqueueKitchenAllergyUpdates(tx, cfg, { ...owner, workingLineIds: [] }, "guest", true);
 }
 
 export async function refreshKitchenAllergyClashes(
@@ -293,6 +328,15 @@ async function changedIngredientBlocks(
   frozen: ReadonlyMap<string, TicketAllergyCopy>,
 ): Promise<ReadonlyMap<string, KitchenAllergyBlock | null>> {
   if (!rows.length) return new Map();
+  const shared = await resolveKitchenAllergyBlocks(
+    tx,
+    rows
+      .filter((row) => {
+        const current = frozen.get(row.id)!.currentBlock;
+        return current === null || "forTable" in current;
+      })
+      .map((row) => row.id),
+  );
   const nutrition = await readAsServedAllergens(tx, [
     ...new Set(rows.map((row) => row.parentId ?? row.lineId)),
   ]);
@@ -300,14 +344,14 @@ async function changedIngredientBlocks(
     rows.map((row) => {
       // An ingredient edit changes the overlap, not the guest instructions already confirmed.
       const current = frozen.get(row.id)!.currentBlock;
-      if (current === null) return [row.id, null];
+      if (current === null || "forTable" in current) return [row.id, shared.get(row.id) ?? null];
       const clashes = allergyClashes(
         nutrition.get(row.parentId ?? row.lineId) ?? null,
         current.allergens,
       );
       if (fingerprint({ clashes }) === fingerprint({ clashes: current.clashes }))
         return [row.id, current];
-      const labels = (language: keyof KitchenAllergyBlock["labels"]) => ({
+      const labels = (language: "en" | "es") => ({
         ...current.labels[language],
         clashes: Object.entries(clashes).map(([code, entry]) =>
           kitchenAllergenLabel(code, entry, language),
@@ -337,8 +381,9 @@ async function enqueueKitchenAllergyUpdates(
     | Pick<AllergyChangeSet, "partyId" | "workingLineIds">
     | { orderId: string; workingLineIds: string[] },
   source: "guest" | "ingredients",
+  includeShared = false,
 ): Promise<void> {
-  if (changes.workingLineIds.length === 0) return;
+  if (!includeShared && changes.workingLineIds.length === 0) return;
   const partyId = "partyId" in changes ? changes.partyId : null;
   const scope =
     "orderId" in changes
@@ -360,6 +405,7 @@ async function enqueueKitchenAllergyUpdates(
       orderStatus: workingOrders.status,
       collectedAt: workingOrders.collectedAt,
       partyState: parties.state,
+      counterAnswer: workingOrders.allergyAnswer,
       group: orderGroups.displayNumber,
       groupState: orderGroups.state,
       holdPrintedAt: orderGroups.holdPrintedAt,
@@ -376,6 +422,7 @@ async function enqueueKitchenAllergyUpdates(
       and(
         scope,
         or(
+          includeShared ? eq(ticketItems.allergyFrozen, true) : undefined,
           inArray(workingOrderLines.id, changes.workingLineIds),
           inArray(workingOrderLines.parentLineId, changes.workingLineIds),
         ),
@@ -385,7 +432,17 @@ async function enqueueKitchenAllergyUpdates(
     tx,
     rows.map((row) => row.id),
   );
-  const selected = rows.filter((row) => frozen.has(row.id));
+  const changed = new Set(changes.workingLineIds);
+  const selected = rows.filter((row) => {
+    const copy = frozen.get(row.id);
+    return (
+      copy &&
+      (!includeShared ||
+        changed.has(row.parentId ?? row.lineId) ||
+        copy.currentBlock === null ||
+        "forTable" in copy.currentBlock)
+    );
+  });
   const after =
     source === "guest"
       ? await resolveKitchenAllergyBlocks(
@@ -402,10 +459,22 @@ async function enqueueKitchenAllergyUpdates(
     (CorrectionItem & { allergyBlock: KitchenAllergyBlock | null })[]
   >();
   for (const row of selected) {
-    const block = after.get(row.id) ?? null;
-    if (fingerprint({ block: frozen.get(row.id)!.currentBlock }) === fingerprint({ block }))
-      continue;
+    const current = frozen.get(row.id)!.currentBlock;
+    // Moving to the Counter can leave the answer unknown. Only an answer can clear the warning.
+    const block =
+      partyId === null && row.counterAnswer === null && current && "forTable" in current
+        ? { ...current, forTable: false }
+        : (after.get(row.id) ?? null);
+    if (fingerprint({ block: current }) === fingerprint({ block })) continue;
     await VENUE_SERVICE.setTicketAllergyCurrent(tx, row.id, block);
+    if (
+      current &&
+      block &&
+      "forTable" in current &&
+      "forTable" in block &&
+      fingerprint({ guests: current.guests }) === fingerprint({ guests: block.guests })
+    )
+      continue;
     const remaining = Math.min(
       row.firedQuantity ?? row.quantity,
       serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,
@@ -471,7 +540,7 @@ export async function copyAllergyWorkingTicks(
         pairs.map(({ from }) => from),
       ),
     );
-  for (const partyId of await allergyOwners(tx, lines)) {
+  for (const partyId of new Set((await allergyOwners(tx, lines)).values())) {
     const snapshot = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
     const source = new Map(snapshot.ticks.map((tick) => [tick.workingLineId, tick]));
     const ticks = pairs.flatMap(({ from, to }) => {

@@ -261,8 +261,33 @@ describe("A669 capture", () => {
     async (assigned) => {
       const p = await party();
       const ask = await command(p, "fire", assigned);
+      if (!assigned)
+        ask.allergy!.party!.guests = [
+          { ...guest, who: "May", allergens: { milk: {}, eggs: {} } },
+          { ...guest, who: "Tom", allergens: { eggs: {} } },
+          { ...guest, who: "Ali", allergens: { gluten: { kinds: ["wheat"] } } },
+        ];
       await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
-      expectCopies(p.tabId, assigned ? wanted : null);
+      expectCopies(
+        p.tabId,
+        assigned
+          ? wanted
+          : {
+              forTable: true,
+              guests: [
+                {
+                  who: "May",
+                  clashes: { milk: {} },
+                  labels: { en: ["Milk"], es: [ALLERGEN_NAMES.milk.es] },
+                },
+                {
+                  who: "Ali",
+                  clashes: { gluten: wanted.clashes.gluten },
+                  labels: { en: [wanted.labels.en.clashes[0]], es: [wanted.labels.es.clashes[0]] },
+                },
+              ],
+            },
+      );
       expect(await v.db.select().from(printJobs)).toEqual([]);
       expect(
         await v.db
@@ -674,7 +699,7 @@ describe("A669 capture", () => {
     expect(copies(p.tabId)).toEqual([old]);
   });
 
-  it("an unticked dish stays unticked when a clashing extra is added", async () => {
+  it("a new routed extra gets the full shared warning and the original station gets a correction", async () => {
     const extra = await extraFixture(true);
     const p = await party();
     const ask = await command(p);
@@ -701,19 +726,40 @@ describe("A669 capture", () => {
     });
     const rows = copies(p.tabId);
     expect(rows).toHaveLength(2);
+    const current = {
+      forTable: true,
+      guests: [
+        {
+          who: guest.who,
+          clashes: extraBlock.clashes,
+          labels: { en: extraBlock.labels.en.clashes, es: extraBlock.labels.es.clashes },
+        },
+      ],
+    };
     for (const row of rows)
       expect(row).toEqual({
         id: expect.any(String),
         lineId: expect.any(String),
         frozen: row.id,
-        original: null,
-        current: null,
+        original:
+          row === rows[0]
+            ? {
+                forTable: true,
+                guests: [
+                  {
+                    who: guest.who,
+                    clashes: { milk: {} },
+                    labels: { en: ["Milk"], es: [ALLERGEN_NAMES.milk.es] },
+                  },
+                ],
+              }
+            : current,
+        current,
       });
-    expect(
-      (await inTx(v, (tx) => VENUE_SERVICE.listStationNotices(tx, stationId))).filter((notice) =>
-        notice.kind.startsWith("allergy_"),
-      ),
-    ).toEqual([]);
+    const notices = await inTx(v, (tx) => VENUE_SERVICE.listStationNotices(tx, stationId));
+    expect(notices.filter((n) => n.kind.startsWith("allergy_")).map((n) => n.allergyBlock)).toEqual(
+      [current],
+    );
   });
 
   it("retains distinct original and current blocks for a replaced dish and its kept routed extra", async () => {
@@ -782,6 +828,7 @@ describe("A669 capture", () => {
   it("retains an explicit frozen null when replacement happens after a later assignment", async () => {
     const p = await party();
     const commandInput = await command(p, "fire", false);
+    commandInput.allergy!.party!.guests = [{ ...guest, allergens: { eggs: {} } }];
     await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, commandInput));
     const old = expectCopies(p.tabId, null);
     const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId));
@@ -817,7 +864,7 @@ describe("A669 capture", () => {
     expect(replacement.lineId).toBe(old.lineId);
   });
 
-  it("keeps counter entry free of party allergy copies", async () => {
+  it("freezes an empty original for an unanswered Counter dish", async () => {
     const orderId = randomUUID();
     await inTx(v, async (tx) => {
       await createOpenOrder(
@@ -836,7 +883,8 @@ describe("A669 capture", () => {
     });
     const rows = copies(orderId);
     expect(rows).not.toHaveLength(0);
-    expect(rows.every((row) => row.frozen === null)).toBe(true);
+    for (const row of rows)
+      expect(row).toMatchObject({ frozen: row.id, original: null, current: null });
   });
 
   it("keeps the confirmation on each portion of a confirmed dish", async () => {
@@ -846,7 +894,7 @@ describe("A669 capture", () => {
     ask.allergy!.ticks[0]!.acceptedClashes = { milk: {}, gluten: { kinds: ["rye", "wheat"] } };
     await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
     const rows = copies(p.tabId);
-    expect(rows.map((row) => row.original?.sentAnyway)).toEqual([true, true]);
+    for (const row of rows) expect(row.original).toMatchObject({ sentAnyway: true });
     const { copyAllergyWorkingTicks, resolveKitchenAllergyBlocks } =
       await import("./kitchen-allergy.js");
     await inTx(v, async (tx) => {
@@ -1029,7 +1077,7 @@ describe("A669 capture", () => {
     expect(await confirmation()).toEqual(extraBlock.clashes);
     await inTx(v, (tx) => cancelLine(tx, v.cfg, p.tabId, 2));
     expect(await confirmation()).toBeUndefined();
-    expect(copies(p.tabId)[0]!.current?.sentAnyway).toBeUndefined();
+    expect(copies(p.tabId)[0]!.current).not.toHaveProperty("sentAnyway");
   });
 
   it("excludes an extra removed before the first fire from the copied clashes", async () => {
@@ -1192,11 +1240,13 @@ describe("A669 capture", () => {
       await inTx(v, (tx) => freezeKitchenAllergies(tx, [row.id]));
       expect(copies(p.tabId)).toEqual([row]);
       const next = await inTx(v, (tx) => resolveKitchenAllergyBlocks(tx, [row.id]));
-      expect(next.get(row.id)?.labels.en.avoids).toEqual([
+      const block = next.get(row.id);
+      if (!block || !("who" in block)) throw new Error("Missing guest warning");
+      expect(block.labels.en.avoids).toEqual([
         "Cereals containing gluten (Wheat)",
         "Updated milk name",
       ]);
-      expect(next.get(row.id)?.labels.es.avoids).toEqual([
+      expect(block.labels.es.avoids).toEqual([
         wanted.labels.es.avoids[0],
         "Updated alternate name",
       ]);

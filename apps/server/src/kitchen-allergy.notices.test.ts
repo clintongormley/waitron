@@ -1,4 +1,6 @@
-import { moveBill } from "./move-bill.js";
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
+import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
+import { moveBill, moveSettledBillToCounter } from "./move-bill.js";
 import { copyAllergyWorkingTicks, resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -66,6 +68,16 @@ const guest: AllergyGuestInput = {
   who: "Window guest",
   allergens: { milk: {} },
   note: "Separate pan",
+};
+const tableWarning = {
+  forTable: true,
+  guests: [
+    {
+      who: "Window guest",
+      clashes: { milk: {} },
+      labels: { en: ["Milk"], es: [ALLERGEN_NAMES.milk.es] },
+    },
+  ],
 };
 const original: KitchenAllergyBlock = {
   ...guest,
@@ -244,7 +256,7 @@ describe("A669 notices", () => {
     },
   );
   it.each(["untick", "delete", "none"] as const)(
-    "%s delivers a removal using the deleted assignment",
+    "%s replaces the guest warning with any remaining table clash",
     async (mode) => {
       const p = await sent();
       const lines = await dishLines(p);
@@ -258,16 +270,149 @@ describe("A669 notices", () => {
             }
           : { party: { answer: mode === "none" ? "none" : "allergies", guests: [] }, ticks: [] };
       await edit(p, allergy);
+      const currentBlock = mode === "untick" ? tableWarning : null;
       expect(
         (await notices()).map(({ kind, allergyBlock, quantity }) => ({
           kind,
           allergyBlock,
           quantity,
         })),
-      ).toEqual([{ kind: "allergy_removed", allergyBlock: null, quantity: "3.000" }]);
-      expect(await copies(p)).toEqual({ originalBlock: original, currentBlock: null });
+      ).toEqual([
+        {
+          kind: currentBlock ? "allergy_changed" : "allergy_removed",
+          allergyBlock: currentBlock,
+          quantity: "3.000",
+        },
+      ]);
+      expect(await copies(p)).toEqual({ originalBlock: original, currentBlock });
     },
   );
+  it.each([true, false])(
+    "keeps the latest warning on an unanswered Counter move, paid=%s",
+    async (paid) => {
+      await printer();
+      const p = await sent("fire", false);
+      await edit(p, patch(p, { who: "May" }));
+      const expectedPartyRevision = await revisionOf(v, p.partyId);
+      if (paid)
+        await v.db
+          .update(workingOrders)
+          .set({ status: "settled", settledAt: new Date().toISOString() })
+          .where(eq(workingOrders.id, p.tabId));
+      await inTx(v, async (tx) => {
+        const expected = await readBillEditState(tx, p.tabId);
+        if (paid)
+          await moveSettledBillToCounter(
+            tx,
+            v.cfg,
+            p.tabId,
+            { partyId: p.partyId },
+            expected,
+            OPERATOR,
+          );
+        else
+          await moveBill(
+            tx,
+            v.cfg,
+            p.tabId,
+            { counter: { zoneId: null } },
+            {
+              partyId: p.partyId,
+              expectedPartyRevision,
+              expectedEdits: [expected],
+              operatorId: OPERATOR,
+            },
+          );
+      });
+      const jobs = await v.db
+        .select()
+        .from(printJobs)
+        .orderBy(sql`${printJobs}.rowid`);
+      const moved = printedLines(jobs.at(-1)!.payload).join(" ");
+      expect(moved).toContain(kitchenTicketWords(v.cfg.locale).moved);
+      expect(moved).toContain("May");
+      expect(jobs).toHaveLength(3);
+      expect(moved).not.toContain(KITCHEN_ALLERGY_WORDS.es.tableHeading);
+      expect((await copies(p))!.currentBlock).toEqual({
+        forTable: false,
+        guests: [{ ...tableWarning.guests[0], who: "May" }],
+      });
+      expect((await notices()).map((n) => n.kind)).not.toContain("allergy_removed");
+    },
+  );
+  it("removes a shared warning when the guest no longer avoids milk", async () => {
+    await printer();
+    const p = await sent("fire", false);
+    const command = {
+      submissionId: randomUUID(),
+      expectedPartyRevision: await revisionOf(v, p.partyId),
+      allergy: patch(p, { allergens: { eggs: {} } }),
+    };
+    const send = () => request(`/api/parties/${p.partyId}/allergy`, command, "PUT");
+    const result = await send();
+    expect(await send()).toEqual(result);
+    await inTx(v, (tx) => reprintOrderTickets(tx, v.cfg, p.tabId));
+    const jobs = await v.db
+      .select()
+      .from(printJobs)
+      .orderBy(sql`${printJobs}.rowid`);
+    expect(jobs).toHaveLength(3);
+    expect(printedLines(jobs[1]!.payload).join(" ")).toContain(KITCHEN_ALLERGY_WORDS.es.removed);
+    expect(printedLines(jobs[2]!.payload).join(" ")).toContain(guest.who);
+    expect(await copies(p)).toEqual({ originalBlock: tableWarning, currentBlock: null });
+    expect((await notices()).map((n) => n.kind)).toEqual(["allergy_removed"]);
+  });
+  it.each(["join", "move"])("adds a warning to arriving shared dishes on %s", async (action) => {
+    const p = await sent("fire", false);
+    await edit(p, { party: { answer: "none", guests: [] }, ticks: [] });
+    const tableId = await v.table("Milk guest");
+    const into = await seat(v, tableId);
+    await inTx(v, (tx) =>
+      VENUE_SERVICE.writePartyAllergy(
+        tx,
+        into.partyId,
+        { answer: "allergies", guests: [{ ...guest, who: "May" }] },
+        OPERATOR,
+      ),
+    );
+    const command = await commandFor(v, into.partyId);
+    const expectedOtherPartyRevision = await revisionOf(v, p.partyId);
+    if (action === "move") {
+      await inTx(v, async (tx) =>
+        moveBill(
+          tx,
+          v.cfg,
+          p.tabId,
+          { tableId },
+          {
+            partyId: p.partyId,
+            expectedPartyRevision: expectedOtherPartyRevision,
+            otherPartyId: into.partyId,
+            expectedOtherPartyRevision: command.expectedPartyRevision,
+            operatorId: OPERATOR,
+            expectedEdits: [
+              await readBillEditState(tx, p.tabId),
+              await readBillEditState(tx, into.tabId),
+            ],
+          },
+        ),
+      );
+    } else
+      await inTx(v, (tx) =>
+        joinTables(tx, v.cfg, into.partyId, p.tableId, {
+          ...command,
+          otherPartyId: p.partyId,
+          expectedOtherPartyRevision,
+        }),
+      );
+    expect((await copies(p))!.currentBlock).toEqual({
+      forTable: true,
+      guests: [{ ...tableWarning.guests[0], who: "May" }],
+    });
+    expect(
+      (await notices()).filter((n) => n.kind.startsWith("allergy_")).map((n) => n.kind),
+    ).toEqual(["allergy_removed", "allergy_changed"]);
+  });
   it("reticking a frozen unticked item sends the new block", async () => {
     const p = await sent("fire", false);
     await edit(p, {
@@ -276,7 +421,7 @@ describe("A669 notices", () => {
     expect((await notices()).map(({ kind, allergyBlock }) => ({ kind, allergyBlock }))).toEqual([
       { kind: "allergy_changed", allergyBlock: original },
     ]);
-    expect(await copies(p)).toEqual({ originalBlock: null, currentBlock: original });
+    expect(await copies(p)).toEqual({ originalBlock: tableWarning, currentBlock: original });
   });
   it("identical presentation with a replacement guest id sends no correction", async () => {
     const p = await sent();
@@ -522,7 +667,7 @@ describe("A669 notices", () => {
     expect(await confirmation()).toBeUndefined();
     await edit(p, patch(p));
     expect(await confirmation()).toBeUndefined();
-    expect((await copies(p))!.currentBlock!.sentAnyway).toBeUndefined();
+    expect((await copies(p))!.currentBlock).not.toHaveProperty("sentAnyway");
   });
   it("reordered kinds with the same presentation do not create another correction", async () => {
     const p = await sent();
@@ -868,6 +1013,7 @@ describe("A803 portions", () => {
 it("copies a Counter guest to another portion of their dish", async () => {
   const p = await sent();
   const [first, second] = await dishLines(p);
+  await edit(p, { ticks: [{ line: { kind: "working", id: second!.id }, guestIndex: null }] });
   const expectedPartyRevision = await revisionOf(v, p.partyId);
   const ticket = await ticketItemsWithBill(v.db).where(eq(workingOrderLines.id, second!.id));
   await inTx(v, async (tx) => {
@@ -886,6 +1032,8 @@ it("copies a Counter guest to another portion of their dish", async () => {
         operatorId: OPERATOR,
       },
     );
+    const moved = await VENUE_SERVICE.readTicketAllergies(tx, [ticket[0]!.id]);
+    expect(moved.get(ticket[0]!.id)!.currentBlock).toEqual({ ...tableWarning, forTable: false });
     await copyAllergyWorkingTicks(tx, [{ from: first!.id, to: second!.id }], "split");
     expect((await VENUE_SERVICE.readPartyAllergy(tx, { orderId: p.tabId })).ticks).toContainEqual(
       expect.objectContaining({ workingLineId: second!.id }),

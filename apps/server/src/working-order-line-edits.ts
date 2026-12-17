@@ -28,7 +28,11 @@ import { eq, inArray, or, sql, and } from "drizzle-orm";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { isCustomLine, recordCustomLinesAdded } from "./custom-item.js";
 import { applyCounterAllergyPatch } from "./party-allergy.js";
-import { copyAllergyWorkingTicks, refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
+import {
+  copyAllergyWorkingTicks,
+  refreshKitchenAllergyClashes,
+  refreshSharedWarnings,
+} from "./kitchen-allergy.js";
 import { initiatedAt, requestedItem } from "./kitchen-phase.js";
 import { hasUngroupedHoldPaper } from "./kitchen-ticket-paper.js";
 import { type CorrectionItem, enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
@@ -663,6 +667,7 @@ export async function applyLineEdits(
       ],
       plan.allergy.openingRetry,
     );
+    if (plan.allergy.patch.party) await refreshSharedWarnings(tx, cfg, { orderId });
   }
   await copyAllergyWorkingTicks(tx, copiedDishes, "addition");
   await moveHeldDiscounts(tx, rewrittenExtras);

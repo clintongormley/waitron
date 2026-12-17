@@ -114,9 +114,12 @@ export type KitchenTicket = {
 /** `combined` prints identical entries as one `N ×`, `separate` prints one entry per unit. */
 export type KitchenTicketGrouping = TicketGrouping;
 
-function allergyLabels(block: KitchenAllergyBlock, language: KitchenLanguage) {
+function allergyLabels(
+  block: Extract<KitchenAllergyBlock, { who: string }>,
+  language: KitchenLanguage,
+) {
   if (language === "en" || language === "es") return block.labels[language];
-  const words = (recorded: KitchenAllergyBlock["allergens"]) =>
+  const words = (recorded: typeof block.allergens) =>
     Object.entries(recorded).map(([code, entry]) => kitchenAllergenLabel(code, entry, language));
   return { avoids: words(block.allergens), clashes: words(block.clashes) };
 }
@@ -139,16 +142,18 @@ function entryKey(item: KitchenTicketItem, language: KitchenLanguage): string {
     item.afterPeriodUnasked ?? false,
     item.allergy == null
       ? null
-      : [
-          item.allergy.sentAnyway,
-          cleanOrderNote(item.allergy.who),
-          item.allergy.note === null ? "" : cleanOrderNote(item.allergy.note),
-          [item.allergy.labels.en.avoids, item.allergy.labels.en.clashes],
-          [item.allergy.labels.es.avoids, item.allergy.labels.es.clashes],
-          ...(language === "en" || language === "es"
-            ? []
-            : [allergyLabels(item.allergy, language)]),
-        ],
+      : "forTable" in item.allergy
+        ? item.allergy
+        : [
+            item.allergy.sentAnyway,
+            cleanOrderNote(item.allergy.who),
+            item.allergy.note === null ? "" : cleanOrderNote(item.allergy.note),
+            [item.allergy.labels.en.avoids, item.allergy.labels.en.clashes],
+            [item.allergy.labels.es.avoids, item.allergy.labels.es.clashes],
+            ...(language === "en" || language === "es"
+              ? []
+              : [allergyLabels(item.allergy, language)]),
+          ],
   ]);
 }
 
@@ -240,11 +245,26 @@ function emitAllergy(
   if (block == null) return;
   const language = ticketLanguage(locale);
   const packet = KITCHEN_ALLERGY_WORDS[language];
-  const labels = allergyLabels(block, language);
+
   const text = (value: string): void => {
     for (const line of wrapText(prepareText(`  ${cleanOrderNote(value)}`), columns, 2))
       b.line(line);
   };
+  if ("forTable" in block) {
+    if (block.forTable) emitMarkedHeading(b, packet.tableHeading, 2);
+    text(packet.allergies);
+    for (const guest of block.guests) {
+      const labels =
+        language === "en" || language === "es"
+          ? guest.labels[language]
+          : Object.entries(guest.clashes).map(([code, entry]) =>
+              kitchenAllergenLabel(code, entry, language),
+            );
+      text(guest.who + ": " + labels.join(", ").toLocaleUpperCase(language));
+    }
+    return;
+  }
+  const labels = allergyLabels(block, language);
   emitMarkedHeading(b, cleanOrderNote(packet.guestHeading.replace("{who}", () => block.who)), 2);
   text(`${packet.allergies} ${labels.avoids.join(", ").toLocaleUpperCase(language)}`);
   if (block.note !== null && cleanOrderNote(block.note) !== "") text(block.note);

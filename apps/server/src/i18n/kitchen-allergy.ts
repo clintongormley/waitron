@@ -3,6 +3,7 @@ import type { KitchenLanguage } from "./kitchen-ticket.js";
 
 const CATALAN_ALLERGY_WORDS = {
   ticketHeading: "!!! AL·LÈRGIA A LA COMANDA !!!",
+  tableHeading: "*** PER A LA TAULA ***",
   guestHeading: "*** PER A {who} ***",
   allergies: "AL·LÈRGIES:",
   clash: "!! ENVIAT IGUALMENT",
@@ -15,6 +16,7 @@ const CATALAN_ALLERGY_WORDS = {
 export const KITCHEN_ALLERGY_WORDS = {
   en: {
     ticketHeading: "!!! ALLERGY ON THIS TICKET !!!",
+    tableHeading: "*** FOR THE TABLE ***",
     guestHeading: "*** FOR {who} ***",
     allergies: "ALLERGIES:",
     clash: "!! SENT ANYWAY",
@@ -25,6 +27,7 @@ export const KITCHEN_ALLERGY_WORDS = {
   },
   es: {
     ticketHeading: "!!! ALERGIA EN ESTE TICKET !!!",
+    tableHeading: "*** PARA LA MESA ***",
     guestHeading: "*** PARA {who} ***",
     allergies: "ALERGIAS:",
     clash: "!! ENVIADO DE TODOS MODOS",
@@ -37,6 +40,7 @@ export const KITCHEN_ALLERGY_WORDS = {
   "ca-ES-valencia": CATALAN_ALLERGY_WORDS,
   gl: {
     ticketHeading: "!!! ALERXIA NESTE PEDIDO !!!",
+    tableHeading: "*** PARA A MESA ***",
     guestHeading: "*** PARA {who} ***",
     allergies: "ALERXIAS:",
     clash: "!! ENVIADO IGUALMENTE",
@@ -47,6 +51,7 @@ export const KITCHEN_ALLERGY_WORDS = {
   },
   eu: {
     ticketHeading: "!!! ALERGIA DAGO ESKAERAN !!!",
+    tableHeading: "*** MAHAIRAKO ***",
     guestHeading: "*** NORENTZAT: {who} ***",
     allergies: "ALERGIAK:",
     clash: "!! HALA ERE BIDALITA",

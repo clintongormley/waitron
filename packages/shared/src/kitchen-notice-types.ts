@@ -1,6 +1,17 @@
 import type { AllergenMap } from "./allergen-map.js";
 
-export interface KitchenAllergyBlock {
+export type KitchenAllergyBlock =
+  | GuestWarning
+  | {
+      forTable: boolean;
+      guests: {
+        who: string;
+        clashes: AllergenMap;
+        labels: Record<"en" | "es", string[]>;
+      }[];
+    };
+
+interface GuestWarning {
   sentAnyway?: true;
   who: string;
   allergens: AllergenMap;

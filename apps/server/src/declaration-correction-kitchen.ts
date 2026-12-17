@@ -1,4 +1,4 @@
-import { and, eq, isNull, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import {
   menuVersions,
   partyTables,
@@ -37,7 +37,6 @@ export async function refreshCorrectedKitchenLines(
           sql`${workingOrders.partyId} in ${openParties}`,
           and(isNull(workingOrders.partyId), onUncollectedBill()),
         ),
-        or(isNotNull(ticketItems.allergyCurrent), eq(ticketItems.allergyFrozen, false)),
       ),
     );
   if (recorded.length === 0) return;
