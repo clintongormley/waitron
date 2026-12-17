@@ -2,6 +2,11 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope } from "@waitron/ui";
 import { cropRect, DEFAULT_FRAMING, rasterCrop, type ImageFraming } from "../framing.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { imageReadFailure } from "./image-read-feedback.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-slider.js";
@@ -109,6 +114,7 @@ export class PhotoPreview extends LitElement {
 export class PhotoFramingDialog extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -129,7 +135,12 @@ export class PhotoFramingDialog extends LitElement {
           );
         align-items: start;
       }
+      .frame wt-placeholder {
+        position: absolute;
+        inset: 0;
+      }
       .frame {
+        position: relative;
         width: min(100%, calc(var(--wt-tap-min) * 9.5));
         justify-self: center;
         touch-action: none;
@@ -166,7 +177,15 @@ export class PhotoFramingDialog extends LitElement {
         grid-row: span 2;
         margin: 0;
       }
-      figure media-photo-preview {
+      figure wt-placeholder {
+        inline-size: 100%;
+        aspect-ratio: 1;
+      }
+      figure:nth-child(2) wt-placeholder {
+        aspect-ratio: 4 / 3;
+      }
+      figure :is(media-photo-preview, wt-placeholder) {
+        grid-area: 1 / 1;
         align-self: end;
       }
       [data-test="reset"]:not([disabled]) {
@@ -196,9 +215,6 @@ export class PhotoFramingDialog extends LitElement {
       .instruction {
         margin: 0;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
     `,
   ];
   @property() source = "";
@@ -208,6 +224,18 @@ export class PhotoFramingDialog extends LitElement {
   @state() private draft: ImageFraming = { ...DEFAULT_FRAMING };
   @state() private dimensions?: { width: number; height: number };
   @state() private failed = false;
+  readonly #photoRead = new FirstListRead(this, () => !this.failed && !this.dimensions, {
+    locale: currentLocale,
+  });
+  #finishRetry?: () => void;
+  #retryPhoto() {
+    this.failed = false;
+    return new Promise<void>((resolve) => {
+      this.#finishRetry = resolve;
+      for (const preview of this.shadowRoot!.querySelectorAll("media-photo-preview"))
+        preview.requestUpdate("source");
+    });
+  }
   #pointer?: { id: number; x: number; y: number };
   @state() private dragging = false;
   #scope?: DraftScope<ImageFraming>;
@@ -231,6 +259,7 @@ export class PhotoFramingDialog extends LitElement {
     this.#scope.commit(this.#baseline);
   }
   override disconnectedCallback(): void {
+    this.#finishRetry?.();
     this.#phone.removeEventListener("change", this.#resize);
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -245,6 +274,7 @@ export class PhotoFramingDialog extends LitElement {
       this.#scope?.commit(this.draft);
     }
     if (changed.has("source")) {
+      this.#finishRetry?.();
       this.dimensions = undefined;
       this.failed = false;
       this.#end();
@@ -360,6 +390,7 @@ export class PhotoFramingDialog extends LitElement {
           data-test="frame"
           role="group"
           tabindex="0"
+          ?hidden=${this.failed}
           aria-label=${t("image.photo_position")}
           aria-describedby="framing-instruction"
           ?data-dragging=${this.dragging}
@@ -382,36 +413,30 @@ export class PhotoFramingDialog extends LitElement {
             @photo-load=${(event: CustomEvent<{ width: number; height: number }>) => {
               event.stopPropagation();
               this.dimensions = event.detail;
+              this.#finishRetry?.();
               this.failed = false;
             }}
             @photo-error=${(event: Event) => {
               event.stopPropagation();
               this.dimensions = undefined;
               this.failed = true;
+              this.#finishRetry?.();
             }}
           ></media-photo-preview>
+          ${this.#photoRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+          ${
+            this.#photoRead.view === "waiting" && !this.source.startsWith("blob:")
+              ? firstReadNotice("waiting", readStateCopy(currentLocale()))
+              : nothing
+          }
         </div>
+        ${
+          this.failed
+            ? imageReadFailure(undefined, t("image.photo_load_error"), () => this.#retryPhoto())
+            : nothing
+        }
         <div class="controls">
           <p class="instruction" id="framing-instruction">${t("image.framing_instruction")}</p>
-          ${
-            this.failed
-              ? html`<p class="error" role="alert">
-                  ${t("image.photo_load_error")}
-                  <wt-button
-                    variant="secondary"
-                    @click=${() => {
-                      this.failed = false;
-                      this.shadowRoot!.querySelector<PhotoPreview>(
-                        "[data-test=frame-image]",
-                      )!.requestUpdate("source");
-                    }}
-                    >${t("image.retry")}</wt-button
-                  >
-                </p>`
-              : !this.dimensions
-                ? html`<p role="status">${t("image.photo_loading")}</p>`
-                : nothing
-          }
           <wt-slider
             name="photo-zoom"
             label=${t("image.zoom")}
@@ -436,6 +461,7 @@ export class PhotoFramingDialog extends LitElement {
                   .framing=${this.draft}
                   .label=${t("image.menu_list")}
                 ></media-photo-preview>
+                ${this.failed || this.#photoRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
                 <figcaption>${t("image.menu_list")}</figcaption>
               </figure>
               <figure>
@@ -446,6 +472,7 @@ export class PhotoFramingDialog extends LitElement {
                   .ratio=${4 / 3}
                   .label=${t("image.dish_page")}
                 ></media-photo-preview>
+                ${this.failed || this.#photoRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
                 <figcaption>${t("image.dish_page")}</figcaption>
               </figure>
             </div>

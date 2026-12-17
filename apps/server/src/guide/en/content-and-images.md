@@ -190,8 +190,11 @@ that entry or choose another file.
 Open the photograph's **⋮** menu and choose **Edit** to change a name, including a regional
 version, frame the picture or replace it. You can also change regional names in **Translations**
 by opening that version’s row. You can open **Edit** from the full-size photo too. The editor
-shows its original dimensions, file name if recorded and links to each place that uses it. Check
-**Uploaded** to see how recently the photo was added.
+shows its original dimensions and file name if recorded. Check **Uploaded** to see how recently
+the photo was added.
+
+Before replacing a photo, check the list of places that use it in the editor. Follow a link
+to see where the photo appears.
 
 ## Frame or replace a photo {#framing}
 

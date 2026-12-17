@@ -2009,7 +2009,9 @@ it("says plainly when the image is not used anywhere", async () => {
   thumbnail().click();
   const modal = await openedViewer();
   await vi.waitFor(() =>
-    expect(modal.querySelector("[data-test=no-uses]")?.textContent).toBe("Not used anywhere yet."),
+    expect(modal.querySelector(".uses wt-card .empty-read-message")?.textContent).toBe(
+      "Nothing uses this photo yet.",
+    ),
   );
   expect(modal.querySelector(".uses li")).toBeNull();
 });
@@ -2021,31 +2023,32 @@ it("shows that the uses are being looked up until the answer arrives", async () 
   await mount(client);
   thumbnail().click();
   const modal = await openedViewer();
-  expect(modal.querySelector(".uses [role=status]")!.textContent).toBe(
-    "Looking up where it is used…",
-  );
-  expect(modal.querySelector("[data-test=no-uses]")).toBeNull();
+  await vi.waitFor(() => expect(modal.querySelector(".uses .read-list-shapes")).not.toBeNull());
+  expect(modal.querySelector(".uses wt-card .empty-read-message")).toBeNull();
   lookup.resolve({ image, uses: everyKindOfUse.slice(0, 1) });
   await vi.waitFor(() => expect(usesShown()).toEqual([["Toast", "/products/product/toast"]]));
-  expect(modal.querySelector(".uses [role=status]")).toBeNull();
+  expect(modal.querySelector(".uses .read-list-shapes")).toBeNull();
 });
 
 it("reports a failed lookup in the preview and shows the uses after Try again", async () => {
   const client = api();
   client.getImage
-    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockRejectedValueOnce({ code: "server.internal", status: 500 })
     .mockResolvedValueOnce({ image, uses: everyKindOfUse.slice(0, 1) });
   await mount(client);
   thumbnail().click();
   const modal = await openedViewer();
   await vi.waitFor(() =>
     expect(modal.querySelector(".uses [role=alert]")?.textContent).toContain(
-      "Could not look up where this image is used.",
+      "The places that use this photo could not be loaded.",
     ),
   );
   expect(usesShown()).toEqual([]);
-  modal.querySelector<HTMLElement>("[data-test=retry-uses]")!.click();
+  modal.querySelector<HTMLElement>(".uses [data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(modal.shadowRoot!.querySelector("h2")));
   await vi.waitFor(() => expect(usesShown()).toEqual([["Toast", "/products/product/toast"]]));
+  expect(client.listImages).toHaveBeenCalledOnce();
   expect(client.getImage).toHaveBeenCalledTimes(2);
   expect(client.getImage).toHaveBeenLastCalledWith("one");
   expect(modal.querySelector(".uses [role=alert]")).toBeNull();
@@ -2184,7 +2187,9 @@ it("keeps the preview open on a click inside the dialog, its own edge included",
   await mountWithTokens();
   thumbnail().click();
   const modal = await openedViewer();
-  await vi.waitFor(() => expect(modal.querySelector("[data-test=no-uses]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(modal.querySelector(".uses wt-card .empty-read-message")).not.toBeNull(),
+  );
   await userEvent.click(modal.querySelector("img")!);
   await userEvent.click(modal.querySelector("h3")!);
   const dialog = modal.shadowRoot!.querySelector("dialog")!;
@@ -2521,3 +2526,61 @@ async function closeReportsDelivered(): Promise<void> {
   await reported;
   probe.remove();
 }
+
+it("retries only the editor's uses, keeping the draft and returning focus to the heading", async () => {
+  const client = await mount();
+  client.getImage.mockRejectedValueOnce({ code: "connection.failed" });
+  click("[data-test=edit-one]");
+  const root = el.shadowRoot!;
+  await vi.waitFor(() =>
+    expect(root.querySelector("wt-modal [role=alert]")?.textContent).toContain(
+      "Can't reach the box.",
+    ),
+  );
+  field("name-es", "New name");
+  await el.updateComplete;
+  const modal = root.querySelector("wt-modal")!;
+  modal.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(modal.querySelector("wt-card .empty-read-message")?.textContent).toBe(
+      "Nothing uses this photo yet.",
+    ),
+  );
+  expect(deepActiveElement()).toBe(modal.shadowRoot!.querySelector("h2"));
+  expect(modal.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-es]")!.value).toBe(
+    "New name",
+  );
+  expect(client.getImage).toHaveBeenCalledTimes(2);
+  expect(client.listImages).toHaveBeenCalledOnce();
+  expect(client.updateImage).not.toHaveBeenCalled();
+});
+
+it.each(["viewer", "editor"])(
+  "offers one retry in the %s when the library and Uses both lose the connection",
+  async (windowName) => {
+    const liveData = new LiveData();
+    const background = api();
+    const client = Object.assign(api(), { background, liveData });
+    await mount(client);
+    const offline = { code: "connection.failed" };
+    background.listImages.mockRejectedValueOnce(offline);
+    liveData.invalidate([{ type: "media_images" }]);
+    const retries = () => el.shadowRoot!.querySelectorAll("[data-first-read-retry]");
+    await vi.waitFor(() => expect(retries()).toHaveLength(1));
+    client.getImage.mockRejectedValueOnce(offline);
+    if (windowName === "viewer") thumbnail().click();
+    else click("[data-test=edit-one]");
+    await el.updateComplete;
+    const modal = el.shadowRoot!.querySelector("wt-modal")!;
+    await vi.waitFor(() => expect(modal.querySelector("[data-first-read-retry]")).not.toBeNull());
+    expect(retries()).toHaveLength(1);
+    click("wt-modal [data-first-read-retry]");
+    await vi.waitFor(() =>
+      expect(modal.querySelector("wt-card .empty-read-message")).not.toBeNull(),
+    );
+    expect(client.listImages).toHaveBeenCalledTimes(2);
+    expect(client.getImage).toHaveBeenCalledTimes(2);
+    expect(retries()).toHaveLength(0);
+  },
+);

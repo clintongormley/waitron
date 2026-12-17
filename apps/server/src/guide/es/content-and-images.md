@@ -201,8 +201,11 @@ Abre el menú **⋮** de la fotografía y elige **Editar** para cambiar un nombr
 variante regional, encuadrar la imagen o reemplazarla. También puedes cambiar nombres regionales
 abriendo la fila de esa variante en **Traducciones**. Puedes abrir **Editar** desde la foto
 a tamaño completo.
-El editor muestra sus dimensiones originales, el nombre de archivo si está registrado y enlaces
-a cada sitio donde se usa. Fíjate en **Subida** para ver cuándo se añadió la foto.
+El editor muestra sus dimensiones originales y el nombre de archivo si está registrado.
+Fíjate en **Subida** para ver cuándo se añadió la foto.
+
+Antes de reemplazar una foto, consulta en el editor la lista de sitios que la usan.
+Sigue un enlace para ver dónde aparece la foto.
 
 ## Encuadra o reemplaza una foto {#framing}
 

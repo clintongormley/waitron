@@ -1,11 +1,12 @@
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   imageReadFeedback,
+  imageReadFailure,
   imageReadFeedbackStyles,
   type ImageShow,
 } from "./image-read-feedback.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
@@ -36,7 +37,7 @@ import type {
 import {
   QueryController,
   currentLocale,
-  readFailure,
+  isUnreachableReadError,
   codeMessage,
   codeOf,
   subscribeLocale,
@@ -159,7 +160,6 @@ export class ImageLibrary extends LitElement {
     baseStyles,
     pageTitleStyles,
     imageLibraryStyles,
-    firstReadNoticeStyles,
     imageReadFeedbackStyles,
   ];
   @property({ attribute: false }) api!: ImageApi;
@@ -373,7 +373,15 @@ export class ImageLibrary extends LitElement {
   #baseline?: ImageDraft;
   readonly #feedback = new FormFeedback(this);
   @state() private editorUses: ImageUsage[] | null = null;
-  @state() private editorUsesFailed = false;
+  @state() private editorUsesError: { error: unknown } | null = null;
+  readonly #usesRead = new FirstListRead(
+    this,
+    () =>
+      this.viewing
+        ? !this.viewing.failure && !this.viewing.uses
+        : !!this.editor && !this.editorUses && !this.editorUsesError,
+    { locale: currentLocale },
+  );
   /** The last save's refusal, until Save is pressed again or, for a field's, that field changes. */
   @state() private refusal: { field: string; code: string } | null = null;
   /** Why the last reload failed. Apart from `refusal`, whose conflict a failed read must not replace. */
@@ -384,7 +392,7 @@ export class ImageLibrary extends LitElement {
   @state() private viewing: {
     image: LibraryImage;
     uses: ImageUsage[] | null;
-    failed: boolean;
+    failure: { error: unknown } | null;
   } | null = null;
   @state() private busy = false;
   #reportWriteState(): void {
@@ -601,13 +609,14 @@ export class ImageLibrary extends LitElement {
       if (this.#stopFirstRead === stop) this.firstRead = "quiet";
     }
   }
-  #loadNotice(error: unknown) {
-    const failure = readFailure(error, t("image.load_error"));
-    return firstReadNotice(
-      failure.unreachable ? "unreachable" : { failed: failure.message },
-      readStateCopy(currentLocale()),
-      () => this.#load(),
-      true,
+  #bothOffline() {
+    const failure = this.viewing ? this.viewing.failure : this.editor && this.editorUsesError;
+    return isUnreachableReadError(failure?.error) && isUnreachableReadError(this.loadError?.error);
+  }
+  #usesFeedback(failure: { error: unknown } | null, retry: () => Promise<void>) {
+    if (!failure) return this.#usesRead.render();
+    return imageReadFailure(failure.error, t("image.uses_error"), () =>
+      this.#bothOffline() ? Promise.all([this.#load(), retry()]) : retry(),
     );
   }
   #filter(): void {
@@ -642,17 +651,18 @@ export class ImageLibrary extends LitElement {
     this.refusal = null;
     this.reloadFailure = null;
     this.editorUses = uses;
-    this.editorUsesFailed = false;
+    this.editorUsesError = null;
     if (uses === null) void this.#loadEditorUses(image.id, this.#editorGeneration);
     this.#baseline = this.#draft();
     this.#registerScope();
   }
   async #loadEditorUses(id: string, generation: number): Promise<void> {
+    this.editorUsesError = null;
     try {
       const { uses } = await this.api.getImage(id);
       if (generation === this.#editorGeneration) this.editorUses = uses;
-    } catch {
-      if (generation === this.#editorGeneration) this.editorUsesFailed = true;
+    } catch (error) {
+      if (generation === this.#editorGeneration) this.editorUsesError = { error };
     }
   }
   #registerScope(): void {
@@ -847,12 +857,13 @@ export class ImageLibrary extends LitElement {
   }
   async #view(image: LibraryImage): Promise<void> {
     const generation = ++this.#viewGeneration;
-    this.viewing = { image, uses: null, failed: false };
+    this.viewing = { image, uses: null, failure: null };
     try {
       const { uses } = await this.api.getImage(image.id);
-      if (generation === this.#viewGeneration) this.viewing = { image, uses, failed: false };
-    } catch {
-      if (generation === this.#viewGeneration) this.viewing = { image, uses: null, failed: true };
+      if (generation === this.#viewGeneration) this.viewing = { image, uses, failure: null };
+    } catch (error) {
+      if (generation === this.#viewGeneration)
+        this.viewing = { image, uses: null, failure: { error } };
     }
   }
   /** Closing by Close or a backdrop click leaves focus on the page body, so it is put back on the
@@ -917,21 +928,13 @@ export class ImageLibrary extends LitElement {
         <section class="uses">
           <h3 id="uses-heading">${t("image.uses")}</h3>
           ${
-            viewing.failed
-              ? html`<p role="alert" class="error">${t("image.uses_error")}</p>
-                  <wt-button
-                    data-test="retry-uses"
-                    variant="secondary"
-                    @click=${() => void this.#view(viewing.image)}
-                    >${t("image.retry")}</wt-button
-                  >`
-              : viewing.uses === null
-                ? html`<p role="status">${t("image.uses_loading")}</p>`
-                : viewing.uses.length === 0
-                  ? html`<p data-test="no-uses">${t("image.no_uses")}</p>`
-                  : html`<ul aria-labelledby="uses-heading">
-                      ${viewing.uses.map((use) => html`<li>${this.#usage(use)}</li>`)}
-                    </ul>`
+            viewing.uses === null
+              ? this.#usesFeedback(viewing.failure, () => this.#view(viewing.image))
+              : viewing.uses.length === 0
+                ? html`<wt-card>${emptyReadMessage(t("image.nothing_uses"))}</wt-card>`
+                : html`<ul aria-labelledby="uses-heading">
+                    ${viewing.uses.map((use) => html`<li>${this.#usage(use)}</li>`)}
+                  </ul>`
           }
         </section>
       </div>
@@ -1163,7 +1166,7 @@ export class ImageLibrary extends LitElement {
               @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
             ></wt-input>`;
           })}
-          ${this.#editorUseList()}
+          ${this.#editorUseList(editor.image.id)}
         </div>
       </div>
       ${
@@ -1216,15 +1219,16 @@ export class ImageLibrary extends LitElement {
       }
     </wt-modal>`;
   }
-  #editorUseList() {
+  #editorUseList(id: string) {
     const uses = this.editorUses;
-    if (this.editorUsesFailed)
-      return html`<p role="alert" class="error">${t("image.uses_error")}</p>`;
-    if (uses === null) return html`<p role="status">${t("image.uses_loading")}</p>`;
+    if (uses === null)
+      return this.#usesFeedback(this.editorUsesError, () =>
+        this.#loadEditorUses(id, this.#editorGeneration),
+      );
     const heading = uses.length === 0 ? t("image.show_unused") : this.#usageCount(uses.length);
     return html`<section aria-labelledby="edit-photo-uses">
       <h3 id="edit-photo-uses" class="photo-group">${heading}</h3>
-      ${uses.length ? this.#usageList(uses) : html`<p>${t("image.nothing_uses")}</p>`}
+      ${uses.length ? this.#usageList(uses) : html`<wt-card>${emptyReadMessage(t("image.nothing_uses"))}</wt-card>`}
     </section>`;
   }
   #usageCount(count: number): string {
@@ -1389,7 +1393,7 @@ export class ImageLibrary extends LitElement {
             </div>`
       }
       ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}
-      ${this.loadError ? this.#loadNotice(this.loadError.error) : nothing}
+      ${this.loadError && !this.#bothOffline() ? imageReadFailure(this.loadError.error, t("image.load_error"), () => this.#load()) : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
       <div class="photo-status" role="status" data-test="photo-status">
         ${

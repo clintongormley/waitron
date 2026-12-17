@@ -174,18 +174,27 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   const root = await mount();
   el.source = "data:image/png;base64,invalid";
   await el.updateComplete;
-  await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(root.querySelector(".content > [data-first-read-failed] [role=alert]")).not.toBeNull(),
+  );
   expect(root.querySelector<HTMLElementTagNameMap["wt-slider"]>("wt-slider")!.disabled).toBe(true);
+  expect(root.querySelector<HTMLElement>(".frame")!.hidden).toBe(true);
   const frame = root.querySelector("[data-test=frame-image]")!;
   const failedAgain = vi.fn();
   frame.addEventListener("photo-error", failedAgain, { once: true });
-  root.querySelector<HTMLElement>("[role=alert] wt-button")!.click();
+  expect(
+    root.querySelector(".content > [data-first-read-failed] [role=alert]")?.textContent,
+  ).toContain("The photo could not be loaded.");
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  expect(root.querySelector("[role=alert]")).toBeNull();
-  expect(root.querySelector("[role=status]")?.textContent?.trim()).toBe("Loading photo…");
+
   await vi.waitFor(() => expect(failedAgain).toHaveBeenCalledOnce());
   await el.updateComplete;
-  expect(root.querySelector("[role=alert]")).not.toBeNull();
+  expect(root.querySelector(".content > [data-first-read-failed] [role=alert]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(root.activeElement).toBe(root.querySelector("[data-first-read-retry]")),
+  );
   const c = document.createElement("canvas");
   c.width = 1;
   c.height = 1;
@@ -193,7 +202,9 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   c.getContext("2d")!.fillRect(0, 0, 1, 1);
   el.source = c.toDataURL();
   await el.updateComplete;
-  await vi.waitFor(() => expect(root.querySelector("[role=alert]")).toBeNull());
+  await vi.waitFor(() =>
+    expect(root.querySelector(".content > [data-first-read-failed] [role=alert]")).toBeNull(),
+  );
   await vi.waitFor(() =>
     expect(
       pixel(root.querySelector("[data-test=lists]")!.shadowRoot!.querySelector("canvas")!, 0),
@@ -400,4 +411,63 @@ it("fills a short phone and keeps both previews reachable", async () => {
   } finally {
     await page.viewport(viewport.width, viewport.height);
   }
+});
+
+it.each(["blob:missing", "/media/missing.png"])(
+  "keeps the crop and only waits for the box for a remote photo (%s)",
+  async (source) => {
+    const root = await mount({ x: 2000, y: 6000, zoom: 180 });
+    const NativeImage = Image;
+    vi.spyOn(window, "Image").mockImplementation(function () {
+      const photo = new NativeImage();
+      Object.defineProperty(photo, "src", { value: "", writable: true });
+      return photo;
+    });
+    vi.useFakeTimers();
+    try {
+      el.source = source;
+      await el.updateComplete;
+      root.querySelector("[data-test=frame-image]")!.dispatchEvent(new CustomEvent("photo-error"));
+      await el.updateComplete;
+      root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await el.updateComplete;
+      await vi.advanceTimersByTimeAsync(5100);
+      await el.updateComplete;
+      expect(root.textContent?.includes("Still waiting for the box")).toBe(
+        source.startsWith("/media/"),
+      );
+      expect(root.querySelector(".frame wt-placeholder")).not.toBeNull();
+      expect(root.querySelectorAll(".previews wt-placeholder")).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    expect(root.querySelector("media-photo-preview")!.framing).toEqual({
+      x: 2000,
+      y: 6000,
+      zoom: 180,
+    });
+  },
+);
+
+it("retry brings back both customer previews with the main photo and focuses the heading", async () => {
+  const root = await mount();
+  const source = el.source;
+  const broken = vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+    this: HTMLImageElement,
+  ) {
+    this.setAttribute("src", "data:image/png;base64,invalid");
+  });
+  el.source = source + "#replacement";
+  const loaded = () =>
+    [...root.querySelectorAll("media-photo-preview")].map(
+      (preview) => preview.shadowRoot!.querySelector("canvas")!.dataset.loaded,
+    );
+  await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).not.toBeNull());
+  expect(loaded()).toEqual(["false", "false", "false"]);
+  broken.mockRestore();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(loaded()).toEqual(["true", "true", "true"]));
+  expect(root.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName).toBe("h2");
 });

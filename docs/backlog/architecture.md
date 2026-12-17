@@ -20,10 +20,9 @@ Bookings retries only failed reads. Departments and zones offers one retry for f
 Prep stations uses the shared loading shapes and keeps tabs available after a failed refresh.
 Venue settings, department receipt settings, Appearance, Departments and zones, the
 special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
-sentence after the selected day has loaded. The Image library, Adjustment report, Rota, Staffing
-month and painters, Hours approvals and Fiscal filing use the shared loading shapes. The Image
-library picker and filtered results, the Rota without active areas, Hours approvals and filing
-case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
+sentence after the selected day has loaded. Adjustment report, Rota, Staffing month and painters,
+Hours approvals and Fiscal filing use the shared loading shapes. The Rota without active areas,
+Hours approvals and filing case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
 Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
 the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
 invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual, Email and
