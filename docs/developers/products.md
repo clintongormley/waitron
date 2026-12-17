@@ -789,7 +789,8 @@ because it was already ordered. The server refuses a new standalone line for suc
 hides the dishes it rejects. A section it leaves with nothing keeps its place, faded and not
 openable, reading "Nothing matches the filter" (`unfilteredProducts`,
 `apps/till/src/widgets/menu-browser.ts`) — in the full menu, as a shortcut and inside an open
-section; if the filter empties the section that is open, the till says "Not found" and shows home.
+section. If the filter empties the open section, the till returns home and says
+"This menu section is no longer available."
 Inside a set menu, a choice the filter rejects is greyed with the same notice rather than hidden;
 one it allows that cannot be sold, counting only the variants the filter leaves, shows Sold out,
 as its dish tile does. A set menu is faded and not openable when the filter leaves one of its courses with no dish or size

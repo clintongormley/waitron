@@ -107,15 +107,19 @@ test("new refusal lines use the shared form message", () => {
         )
       )
         failures.push(`${path}: use formMessage for a sheet refusal`);
+      // Split's field error and Print's confirmation question are not action refusals.
       if (
         /\/(split-joined-dialog|table-bill-print-panel|till-table-order-bill-documents)\.ts$/.test(
           path,
-        ) &&
-        /<p\b[^>]*role="alert"|class="finish-refusal" role="alert"/.test(
-          source.replace('<p class="choice-error" id="split-parts-error" role="alert">', ""),
         )
-      )
-        failures.push(`${path}: local refusal line`);
+      ) {
+        const refusals = path.endsWith("/split-joined-dialog.ts")
+          ? source.replace('<p class="choice-error" id="split-parts-error" role="alert">', "")
+          : path.endsWith("/table-bill-print-panel.ts")
+            ? source.replace(/<div role="alert">\s*<div class="table-action-body">/, "")
+            : source;
+        if (/role="alert"/.test(refusals)) failures.push(`${path}: local refusal line`);
+      }
       if (
         /widgets\/((?:station-choice|station-today|bill-edit-conflicts|cancel-credit|changed-dish|discounts-check)-dialog|department-transfers|menu-browser|sent-change-step|(?:extra-cancel|cancel|discount|move-station)-sheet|floor-move-(?:booking|delivery|steps))\.ts$/.test(
           path,

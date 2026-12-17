@@ -456,11 +456,11 @@ export const tableOrderScreenStyles = css`
   }
   /* An opened row's box keeps a space clear above the dock. */
   .round-bar till-basket::part(opened-entry) {
-    padding-inline: var(--order-row-inset);
+    scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
   }
 
   till-sent-orders::part(opened-row) {
-    padding-inline: var(--order-row-inset);
+    scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
   }
   /* Less than the box's, so on a sideways phone the box's line sits lower under the top bar. */
   till-sent-orders::part(opened-serve) {

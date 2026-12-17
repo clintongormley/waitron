@@ -1836,8 +1836,8 @@ Counter order's saved set-menu prices, so the A1572 exception for seating no lon
 - **Void works on every bill, split or not (owner, 2026-10-17, withdrawing the 2026-09-26 decision
   that a split check gets no Void).** It follows A758's cancel rules; the server already allows it.
 - **A home-page shortcut whose target a newly read menu version lacks disappears with no notice
-  (owner, 2026-10-17: accepted).** The till says "Not found" (menus spec §9) only when a newly read
-  version drops the section it has open.
+  (owner, 2026-10-17: accepted).** If the new version drops the open section, the till says
+  "This menu section is no longer available." (menus spec §9, wording updated 2026-12-17, A2037-3).
 - **Design §1's "the migration deletes switched-off reasons" was not done (2026-10-20, A758-2)**,
   because no data-migration code is written before go-live (CLAUDE.md §3). A venue holding a
   switched-off reason gets it back as a reason; one whose switched-off reason shares a name with
