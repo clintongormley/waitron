@@ -952,7 +952,17 @@ file alone is in `docs/superpowers/specs/`.
   when the periods' own read failed and there are no rows, at the top of a period's page while one is
   open, where it also speaks for that period's Last orders, and otherwise above the table's toolbar,
   also over the grey shapes and over the empty sentence. While the Delete window shows its own
-  failed load, the page's panel is not drawn. The Calendar shows one panel for its reads, under its
+  failed load, the page's panel is not drawn. Devices and Device profiles show one panel for the reads beside
+  their list, whatever the reason: on Devices the printers, the device profiles, the numbers, the
+  pairing status and the stations; on Device profiles the profile being opened, the printers, the
+  stations, the kitchen screens, the staff roles and the department and zone names. It sits under
+  the page heading, 12 px above the search, and the rows under it stay ungreyed and usable. It names
+  the first of those reads that failed, in that order ("The stations could not be loaded."), and
+  says "Can't reach the box." only when that read could not reach it; its Try again repeats every
+  failed read, and after a profile failed to open it opens that profile. When the list's own read
+  fails, the table's panel speaks instead and the page's panel is not drawn. A profile that no
+  longer exists, or that this person may not open, is the floating red box (Refusal line), not
+  this panel. The Calendar shows one panel for its reads, under its
   heading. While its day window is open, a failed read of the station times shows at the top of the
   window instead of on the page. In the Year, so does a failed read of that day's month; in Month
   and Week that read stays the page's. When the page's read and the window's both cannot reach the
