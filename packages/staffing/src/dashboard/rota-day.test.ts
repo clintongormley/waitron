@@ -110,7 +110,11 @@ describe("rota-day in an area", () => {
     el.businessDay = "2026-12-01";
     await el.updateComplete;
     const edits = heard(el, "edit-shift");
-    root.querySelector<HTMLButtonElement>("[data-slot=filled]")!.click();
+    const card = root.querySelector<HTMLAnchorElement>("a[data-slot=filled]")!;
+    expect(card?.getAttribute("href")).toBe(
+      "/rota/view/week/week/2026-11-30/area/station%3Akitchen/shift/filled",
+    );
+    card.click();
     expect(edits.map((e) => e.detail)).toEqual([{ shiftId: "filled" }]);
   });
   it("draws a day's shifts in no slot under their own heading", async () => {

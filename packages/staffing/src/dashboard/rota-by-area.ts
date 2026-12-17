@@ -41,7 +41,7 @@ export function focusIn(root: ShadowRoot, target: Target, bySlot: boolean): bool
         : undefined;
   const found = selector ? root.querySelector<HTMLElement>(selector) : null;
   if (!found) return false;
-  if (!(found instanceof HTMLButtonElement)) found.tabIndex = -1;
+  if (found.tabIndex < 0) found.tabIndex = -1;
   found.focus();
   found.scrollIntoView({ block: "nearest", inline: "nearest" });
   return true;
@@ -119,6 +119,11 @@ export class RotaByArea extends LitElement {
         background: var(--wt-color-surface);
         color: var(--wt-color-warning);
       }
+      a.card {
+        color: inherit;
+        text-decoration: none;
+      }
+      a.card,
       button.card {
         cursor: pointer;
       }
@@ -145,6 +150,7 @@ export class RotaByArea extends LitElement {
       .add:focus-visible {
         opacity: 1;
       }
+      a.card:focus-visible,
       button:focus-visible,
       [tabindex="-1"]:focus-visible {
         outline: var(

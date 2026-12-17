@@ -274,3 +274,76 @@ it.each(["roles", "holders", "paint"] as const)(
     }
   },
 );
+
+const shiftWeek = "/rota/view/week/week/2026-11-30/area/";
+const editor = (screen: RotaScreen) =>
+  week(screen)?.shadowRoot?.querySelector<import("./shift-edit-dialog.js").ShiftEditDialog>(
+    "rota-shift-dialog",
+  );
+
+it.each([
+  ["everyone", "everyone"],
+  ["department%3Arestaurant", "station%3Akitchen"],
+  ["station%3Aretired", "station%3Aretired"],
+])("opens a saved shift from %s and follows a move within the week", async (area, expected) => {
+  const { screen } = await mount(shiftWeek + area + "/shift/filled");
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  expect(editor(screen)?.shiftId).toBe("filled");
+  expect(location.pathname).toBe(shiftWeek + expected + "/shift/filled");
+  editor(screen)!.dispatchEvent(new CustomEvent("shift-close"));
+  await expect.poll(() => location.pathname).toBe(shiftWeek + expected);
+  await expect.poll(() => editor(screen)?.open).toBe(false);
+});
+
+it.each([
+  [shiftWeek + "everyone/shift/missing", managers, false],
+  [shiftWeek + "everyone/shift/filled", managers, true],
+  ["/rota/view/week/shift/filled", managers, false],
+  [shiftWeek + "everyone/shift/filled", ["venue.view"], false],
+] as const)(
+  "refuses an unavailable shift at %s (%j, published %s) without opening Add",
+  async (url, rights, published) => {
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      replace.mockRestore();
+    });
+    const { screen, request } = await mount(url, [...rights], (date) => {
+      const read = rotaWeek(date);
+      if (published)
+        read.version = { id: "pub", status: "published", changedSincePublished: false };
+      return read;
+    });
+    const notice = () => screen.shadowRoot!.querySelector("wt-banner");
+    await expect.poll(notice).toBeTruthy();
+    expect(editor(screen)?.open).toBeFalsy();
+    expect(location.pathname).toBe(url.split("/shift/")[0]);
+    expect(replace.mock.calls).toHaveLength(2);
+    if (rights.length === 1)
+      expect(request.mock.calls.some(([u]) => u.includes("/staffing/rota?"))).toBe(false);
+    notice()!.dispatchEvent(new CustomEvent("wt-close"));
+    await expect.poll(notice).toBeNull();
+  },
+);
+
+it("a refresh cannot reopen a closing shift while Back is pending", async () => {
+  const { screen, request } = await mount(shiftWeek + "everyone");
+  screen.style.width = "1280px";
+  const card = () =>
+    week(screen)
+      ?.shadowRoot?.querySelector("rota-by-person")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-shift=filled]");
+  await expect.poll(card).toBeTruthy();
+  card()!.click();
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  onTestFinished(() => {
+    back.mockRestore();
+  });
+  editor(screen)!.dispatchEvent(new CustomEvent("shift-saved"));
+  await expect
+    .poll(() => request.mock.calls.filter(([url]) => url.includes("/roster/breaches?")).length)
+    .toBe(2);
+  await week(screen)!.updateComplete;
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(editor(screen)?.open).toBe(false);
+});

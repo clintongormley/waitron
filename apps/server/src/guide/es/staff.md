@@ -321,6 +321,8 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige si quieres ver todos los turnos o solo los de un área. En **Mes** ves cuántas personas necesita cada área. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
+Para abrir en otra pestaña un turno guardado de una semana en borrador, haz clic en el turno mientras mantienes pulsada la tecla Ctrl (Cmd en Mac). Verás la semana con el turno abierto.
+
 Pulsa un turno sin cubrir para ver quién puede cubrirlo. Para cerrar la lista, pulsa fuera o elige **Cancelar** en el móvil.
 
 Si estás preparando los turnos por primera vez, sigue los pasos de **Semana**.

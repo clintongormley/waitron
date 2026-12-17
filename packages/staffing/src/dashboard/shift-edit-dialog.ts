@@ -60,6 +60,9 @@ export class ShiftEditDialog extends LitElement {
   @property() staffRoleId = "";
   @state() private draft: Draft = empty();
   @state() private busy = false;
+  get submitting() {
+    return this.busy;
+  }
   readonly #feedback = new FormFeedback(this);
   @state() private refusal?: { code: string; field?: string };
   @state() private confirmation?: "delete" | "save";

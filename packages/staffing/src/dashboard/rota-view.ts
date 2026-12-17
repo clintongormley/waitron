@@ -3,6 +3,7 @@ import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import "./publish-dialog.js";
 import "./shift-edit-dialog.js";
+import type { ShiftEditDialog } from "./shift-edit-dialog.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
@@ -350,6 +351,58 @@ export class RotaView extends LitElement {
     cancelAnimationFrame(this.#narrowing);
     this.#swipe.stop();
   }
+  @property({ attribute: false }) linkedShift: string | null = null;
+  @property({ attribute: false }) refuseShift!: (code: string) => void;
+  @property({ attribute: false }) moveShiftLink!: (area: string) => void;
+  #closing?: string;
+  @property({ attribute: false }) openShift?: (id: string, week: string, area: string) => void;
+
+  blocksNavigation() {
+    return this.renderRoot.querySelector<ShiftEditDialog>("rota-shift-dialog")?.submitting ?? false;
+  }
+
+  async #restoreFocus(id: string) {
+    await this.updateComplete;
+    const grid = this.renderRoot.querySelector<LitElement>("rota-day,rota-by-area,rota-by-person");
+    await grid?.updateComplete;
+    const card = grid?.shadowRoot?.querySelector<HTMLElement>(`a[data-shift="${CSS.escape(id)}"]`);
+    if (card) card.focus();
+    else this.dispatchEvent(new CustomEvent("focus-rota-heading"));
+  }
+
+  #syncShift() {
+    const id = this.linkedShift;
+    if (!id) {
+      const closed = this.#closing ?? this.editor?.shiftId;
+      if (closed) void this.#restoreFocus(closed);
+      this.#closing = undefined;
+      if (this.editor?.shiftId) this.editor = undefined;
+      return;
+    }
+    const read = this.read;
+    if (!read || read.week !== this.week || id === this.#closing || this.busy) return;
+    if (read.version?.status === "published") return this.refuseShift("roster.not_draft");
+    const shift = read.shifts.find((s) => s.shiftId === id);
+    if (!shift) return this.refuseShift("shift.not_found");
+    if (this.editor?.shiftId === id) return;
+    const loose = read.days.find((day) => day.notInSlot.some((n) => n.shiftId === id));
+    this.day = loose?.businessDay ?? shift.businessDay;
+    const show = this.#showOf(read);
+    if (!loose && show.kind === "area" && show.key === this.params.area) {
+      const area = shift.area ? areaKey(shift.area) : EVERYONE;
+      if (area !== show.key) this.moveShiftLink(area);
+    }
+    this.editor = { shiftId: id };
+  }
+
+  #closeShift() {
+    this.editor = undefined;
+    if (this.linkedShift) {
+      this.#closing = this.linkedShift;
+      this.dispatchEvent(new CustomEvent("shift-link-close"));
+    }
+  }
+
   override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("narrow")) this.#swipe.stop();
     if ((this.params.area ?? "") !== this.#area) {
@@ -380,6 +433,7 @@ export class RotaView extends LitElement {
       this.loadError = "";
       this.#watch();
     }
+    if (changed.has("linkedShift") || this.linkedShift) this.#syncShift();
   }
   #watch() {
     const week = this.week;
@@ -798,7 +852,10 @@ export class RotaView extends LitElement {
     </div>`;
   }
   readonly #editShift = (e: CustomEvent<{ shiftId: string }>) => {
-    this.editor = e.detail;
+    const show = this.#showOf(this.read!);
+    if (this.openShift)
+      this.openShift(e.detail.shiftId, this.week, show.kind === "area" ? show.key : EVERYONE);
+    else this.editor = e.detail;
   };
   readonly #pickSlot = (e: CustomEvent<{ slot: Slot; anchor: HTMLElement }>) => {
     this.picked = e.detail.slot;
@@ -1006,11 +1063,9 @@ export class RotaView extends LitElement {
               .personId=${this.editor?.personId ?? ""}
               .area=${this.editor?.area ? areaKey(this.editor.area) : ""}
               .staffRoleId=${this.editor?.staffRoleId ?? ""}
-              @shift-close=${() => {
-                this.editor = undefined;
-              }}
+              @shift-close=${() => this.#closeShift()}
               @shift-saved=${() => {
-                this.editor = undefined;
+                this.#closeShift();
                 this.#watch();
               }}
             ></rota-shift-dialog>`
