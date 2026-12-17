@@ -1345,23 +1345,18 @@ it("hands the station's printing choices to the editor and saves the station's",
       "wt-switch[name=printHeldWork]",
     )!.checked,
   ).toBe(true);
-  const bump = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-    "wt-segmented-control[name=bumpMode]",
-  )!;
-  expect(bump.value).toBe("ticket");
+  expect(editor.shadowRoot!.querySelector("[name=bumpMode]")).toBeNull();
   const changes = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
     "wt-segmented-control[name=changesAfterSending]",
   )!;
   expect(changes.value).toBe("held");
   moved.dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
-  bump.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "line" } }));
   changes.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "never" } }));
   await editor.updateComplete;
   editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
   await settle(el);
   expect(a.updateStation).toHaveBeenCalledExactlyOnceWith("bar", {
     printMovedSlips: true,
-    bumpMode: "line",
     changesAfterSending: "never",
   });
 });

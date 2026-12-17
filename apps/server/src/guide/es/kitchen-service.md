@@ -183,12 +183,9 @@ estaciones y zonas de servicio que tiene asignadas; un plato de otra estación e
 se muestra atenuado, salvo si el pase oculta los platos de otras estaciones (consulta
 [Trabaja en el pase](kitchen-service.md#pass-screen)).
 
-Tú decides cuándo pedir la preparación desde la caja; no hay un modo de marcha para todo el
-local. Cada estación de preparación fija si su pantalla avanza la preparación un plato cada vez
-o toda la comanda a la vez. Edítala en **Estaciones de preparación**, abre **Pantalla de la
-estación** y, en **Marcado en la pantalla**, elige **Un plato cada vez** o
-**Toda la comanda a la vez**. Una tarjeta de una estación que avanza toda la comanda muestra **Toda la comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
-la tarjeta que están en la misma fase.
+Tú decides cuándo pedir la preparación desde la caja. No hay un modo de marcha para todo el
+local.
+
 Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
 estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
 encima del anterior. Usa − o +, o escribe los minutos. **Listo sin recoger** cuenta desde que el plato está listo. Al alcanzar ese tiempo, se resalta la fila de la mesa en **Para recoger**. Consulta

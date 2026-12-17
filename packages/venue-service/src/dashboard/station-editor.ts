@@ -25,10 +25,8 @@ import "@waitron/ui/src/components/wt-colour-chooser.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
-  BUMP_MODES,
   CHANGES_AFTER_SENDING,
   int4InRange,
-  isBumpMode,
   isChangesAfterSending,
   isStationColour,
   isTicketGrouping,
@@ -84,7 +82,6 @@ export type StationEditorSave = {
   ticketGrouping?: TicketGrouping;
   printHeldWork?: boolean;
   waitsForPass?: boolean;
-  bumpMode?: BumpMode;
   changesAfterSending?: ChangesAfterSending;
   whenClosedSendsTo?: string | null;
 } & Partial<StationTiming>;
@@ -104,7 +101,6 @@ type Draft = {
   ticketGrouping: TicketGrouping;
   printHeldWork: boolean;
   waitsForPass: boolean;
-  bumpMode: BumpMode;
   changesAfterSending: ChangesAfterSending;
   /** "" when not set. */
   whenClosedSendsTo: string;
@@ -142,7 +138,6 @@ const equal = (a: Draft, b: Draft) =>
   a.ticketGrouping === b.ticketGrouping &&
   a.printHeldWork === b.printHeldWork &&
   a.waitsForPass === b.waitsForPass &&
-  a.bumpMode === b.bumpMode &&
   a.changesAfterSending === b.changesAfterSending &&
   a.whenClosedSendsTo === b.whenClosedSendsTo &&
   sameSet(a.printerIds, b.printerIds) &&
@@ -265,10 +260,6 @@ function groupingOptions() {
   return TICKET_GROUPINGS.map((value) => ({ value, label: t(`prep.ticket_grouping.${value}`) }));
 }
 
-function bumpOptions() {
-  return BUMP_MODES.map((value) => ({ value, label: t(`prep.bump_mode.${value}`) }));
-}
-
 function changesOptions() {
   return CHANGES_AFTER_SENDING.map((value) => ({ value, label: t(CHANGES_LABELS[value]) }));
 }
@@ -320,7 +311,6 @@ export class StationEditor extends LitElement {
     ticketGrouping: "combined",
     printHeldWork: false,
     waitsForPass: false,
-    bumpMode: "line",
     changesAfterSending: "held-or-waiting",
     whenClosedSendsTo: "",
     warmAfterMinutes: "",
@@ -379,7 +369,6 @@ export class StationEditor extends LitElement {
         ticketGrouping: station.ticketGrouping,
         printHeldWork: station.printHeldWork,
         waitsForPass: station.waitsForPass,
-        bumpMode: station.bumpMode,
         changesAfterSending: station.changesAfterSending,
         whenClosedSendsTo: station.whenClosedSendsTo ?? "",
         ...timingDraft(station),
@@ -476,7 +465,6 @@ export class StationEditor extends LitElement {
       | "ticketGrouping"
       | "printHeldWork"
       | "waitsForPass"
-      | "bumpMode"
       | "changesAfterSending"
       | "whenClosedSendsTo",
   ) {
@@ -506,7 +494,6 @@ export class StationEditor extends LitElement {
         : {}),
       ...(draft.printHeldWork !== base.printHeldWork ? { printHeldWork: draft.printHeldWork } : {}),
       ...(draft.waitsForPass !== base.waitsForPass ? { waitsForPass: draft.waitsForPass } : {}),
-      ...(draft.bumpMode !== base.bumpMode ? { bumpMode: draft.bumpMode } : {}),
       ...(draft.changesAfterSending !== base.changesAfterSending
         ? { changesAfterSending: draft.changesAfterSending }
         : {}),
@@ -559,6 +546,7 @@ export class StationEditor extends LitElement {
     const { name, printerIds, whenClosedSendsTo, ...draft } = this.draft;
     return {
       ...draft,
+      bumpMode: "line",
       name: name.trim(),
       warmAfterMinutes: Number(draft.warmAfterMinutes),
       overdueAfterMinutes: Number(draft.overdueAfterMinutes),
@@ -644,11 +632,7 @@ export class StationEditor extends LitElement {
     const closedSummary = closedOptions.find(
       ({ value }) => value === draft.whenClosedSendsTo,
     )!.label;
-    const screenSummary = stationTimingSummary(
-      draft,
-      t(`prep.bump_mode.${draft.bumpMode}`).toLowerCase(),
-      draft.showsRestOfOrder,
-    );
+    const screenSummary = stationTimingSummary(draft, draft.showsRestOfOrder);
     return keyed(
       generation,
       html`<wt-modal
@@ -860,18 +844,6 @@ export class StationEditor extends LitElement {
                       this.shadowRoot!.querySelector("[data-test=save-station-edit]"),
                     ),
                 )}
-                <wt-segmented-control
-                  name="bumpMode"
-                  label=${t("prep.bump_mode")}
-                  .value=${this.draft.bumpMode}
-                  .options=${bumpOptions()}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                    event.stopPropagation();
-                    const value = event.detail.value;
-                    if (current() && isBumpMode(value))
-                      this.changed({ ...this.draft, bumpMode: value }, "bumpMode");
-                  }}
-                ></wt-segmented-control>
                 <div class="switch-setting">
                   <wt-switch
                     name="showsRestOfOrder"

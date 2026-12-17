@@ -162,11 +162,8 @@ on the pass until the order is handed over. Each pass handles only the stations 
 assigned to it; another station's dish on one of its cards shows dimmed, unless the pass hides
 other stations' dishes (see [Work the pass](kitchen-service.md#pass-screen)).
 
-You choose when to request cooking from the till; there is no venue-wide firing mode. Each prep
-station sets whether its station screen moves preparation on one item at a time or a whole
-ticket at once. Edit it in **Prep stations**, open **Station screen** and, under **Done on the
-screen**, choose **One item at a time** or **Whole ticket at once**. A card from a whole-ticket
-station shows **Whole ticket** while a tap can still move it on, and a tap on one of its dishes moves the card's dishes at the same stage.
+You choose when to request cooking from the till. There is no venue-wide firing mode.
+
 To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
 **Prep stations** and open **Station screen**. Use − or +, or type the minutes. Set each time higher than the one before it.
 **Ready warning** counts from when a dish is ready. The table’s **To collect** row is highlighted after that time. See
