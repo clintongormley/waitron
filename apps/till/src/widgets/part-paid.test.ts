@@ -133,7 +133,7 @@ it("shows the original payment and change above the bill’s net payments, pendi
     "€65.50",
     "An amount, cash",
     "−\u2060€20.00",
-    "Split equally, card · Pending",
+    "Split equally, card · No answer yet",
     "−\u2060€10.00",
     "Still to pay",
     "€35.50",

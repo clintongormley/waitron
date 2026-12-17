@@ -7309,8 +7309,8 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await tick(el, 3);
 
     expect(getBillBalance.mock.calls.length).toBe(before);
-    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
-    expect(inDialog(el, "[data-pay-reserved]")).not.toBeNull();
+    expect(inDialog(el, "[data-pay-uncertain], [data-pay-reserved]")).toBeNull();
+    expect(inDialog(el, "[data-check-pending]")).not.toBeNull();
   });
 
   it("a card the opening read finds still in progress for this phone's unanswered send warns and reads again", async () => {

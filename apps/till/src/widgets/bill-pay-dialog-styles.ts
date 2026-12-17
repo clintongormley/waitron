@@ -194,6 +194,15 @@ export const billPayDialogStyles = css`
     overflow-wrap: anywhere;
   }
 
+  .payment-head [data-no-answer] {
+    color: var(--wt-color-warning);
+  }
+
+  .part-paid > .payments,
+  .share-paid > .payments {
+    margin: var(--wt-space-3);
+  }
+
   .payment-head {
     font-weight: var(--wt-font-weight-bold);
   }

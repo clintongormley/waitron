@@ -336,7 +336,8 @@ export class TillFindBillDialog extends LitElement {
             ? codeMessage(this.shownReopenRefusal)
             : !this.#payable(bill) && !deferred
               ? codeMessage("device.forbidden_action")
-              : this.#errorText(bill)
+              : this.#errorText(bill) ||
+                (this.cardUnanswered ? t("deferred_close.payment_unconfirmed") : "")
         }
       >
         <wt-button

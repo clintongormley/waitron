@@ -68,12 +68,14 @@ export function paymentResult(
   step: SheetView,
   next: boolean,
 ): SheetView {
-  const taken = paymentTaken(
-    lateCardRefusal(pay) ? null : pay.taken,
-    pay.handheld,
-    pay.showsTaken ? pay.paymentSlip : undefined,
-    way === "items" && pay.balance?.beingPaidOn !== undefined,
-  );
+  const taken =
+    separateRow(pay) ??
+    paymentTaken(
+      lateCardRefusal(pay) ? null : pay.taken,
+      pay.handheld,
+      pay.showsTaken ? pay.paymentSlip : undefined,
+      way === "items" && pay.balance?.beingPaidOn !== undefined,
+    );
   const body = html`${billPayBalance(pay.balance)} ${payCaptureWarning(pay.balance?.captureWarning)}
   ${taken} ${refundNotice(pay.refunded)} ${payments}
   ${next ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
@@ -133,6 +135,16 @@ export function cardInProgress(balance: BillBalance | null): boolean {
   return (balance?.payments ?? []).some(
     (payment) => payment.method === "card" && payment.state === "pending",
   );
+}
+
+export function separateRow(pay: TillBillPayDialog) {
+  const payment = pay.taken?.separatePayment;
+  if (!payment || !pay.taken?.check) return;
+  return html`<section class="payments">
+    <ol>
+      ${paymentRow({ busy: pay.busy, checkPending: pay.taken.check }, payment, 1, "open", false)}
+    </ol>
+  </section>`;
 }
 
 export function pendingRows(host: Pick<PaymentsListHost, "balance" | "checkPending" | "busy">) {
@@ -203,7 +215,10 @@ function paymentRow(
         ${t("bill_pay.payment")
           .replace("{n}", String(n))
           .replace("{method}", () => method)}
-        · ${t(PAYMENT_STATES[payment.state])}
+        ·
+        <span ?data-no-answer=${payment.state === "pending"}
+          >${t(PAYMENT_STATES[payment.state])}</span
+        >
       </span>
       ${
         choosingRefund && canRefund

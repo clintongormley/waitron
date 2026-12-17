@@ -98,7 +98,8 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
   const { run, balance } = paid;
   const last = run.paid.at(-1)!;
   const nextShare = equalShare(decimal(balance.outstanding), run.left);
-  const atReader = paid.result !== nothing;
+  const pendingRow = last.state === "card" && paid.result === nothing;
+  const atReader = pendingRow || paid.result !== nothing;
   return html`<till-paid-screen
     ${ref(focusOnArrival)}
     .backLabel=${paid.back ? t("action.pay") : paid.place}
@@ -108,9 +109,13 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       bill: paid.billName,
       amount: money(balance.outstanding),
     })}
-    .label=${fill(t(atReader ? "split_equally.guest_at_reader" : "split_equally.guest_paid"), {
-      guest: guest(run.paidCount),
-    })}
+    .label=${
+      pendingRow
+        ? guest(run.paidCount)
+        : fill(t(atReader ? "split_equally.guest_at_reader" : "split_equally.guest_paid"), {
+            guest: guest(run.paidCount),
+          })
+    }
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
@@ -136,14 +141,14 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       paid.close();
     }}
   >
-    ${atReader ? html`<div slot="result">${paid.result}</div>` : nothing}
+    ${atReader ? html`<div slot="result">${pendingRow ? paid.payments : paid.result}</div>` : nothing}
     <div class="share-paid">
       <div class="share-paid-notices">${paid.notices}</div>
       ${shareList(run, run.left, nextShare, balance.outstanding, "split_equally.next")}
       <wt-button variant="link" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
       >
-      ${paid.payments}
+      ${pendingRow ? nothing : paid.payments}
     </div>
   </till-paid-screen>`;
 }

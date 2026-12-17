@@ -383,6 +383,13 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     el.balance = balanceOf(balance);
     el.taken = taken;
     await settle(el);
+    if (taken?.pending && el.checkPending) {
+      const paid = root(el).querySelector("till-paid-screen")!;
+      expect(
+        paid.shadowRoot!.querySelector(".large-success-mark")?.checkVisibility() ?? false,
+      ).toBe(false);
+      expect(paid.querySelectorAll("[data-check-pending]")).toHaveLength(1);
+    }
     const asked = quotes.length;
     paidNext(el)!.click();
     await settle(el);
@@ -485,7 +492,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     );
     expect(payTopBar(el).heading).toBe("Guest 3 of 3");
     expect(rows(el)!.slice(1)).toEqual([
-      ["Guest 2", "card in progress", money("24.43"), "pending"],
+      ["Guest 2", "No answer yet", money("24.43"), "pending"],
       ["Guest 3", "paying now", money("24.43"), "current"],
     ]);
     expect(root(el).querySelector("[data-pay-reserved]")).not.toBeNull();
@@ -794,7 +801,9 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     expect(check).not.toBeNull();
     check!.click();
     expect(checked).toEqual(["sub-p1"]);
-    expect(uncertain(el)).toEqual(pendingSaid("24.44"));
+    expect(uncertain(el)).toBeUndefined();
+    expect(rows(el)?.[0]).toEqual(["Guest 1", "No answer yet", money("24.44"), "pending"]);
+    expect(check!.closest("li")!.textContent).toContain("No answer yet");
   });
 
   it("an earlier card declined while the next guest's share is being sent leaves no count once it is answered", async () => {

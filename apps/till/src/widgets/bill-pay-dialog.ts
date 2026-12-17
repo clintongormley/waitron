@@ -121,6 +121,7 @@ import {
   cardInProgress,
   paymentsList,
   pendingRows,
+  separateRow,
   paymentsOnlyView,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
@@ -1429,7 +1430,7 @@ export class TillBillPayDialog extends LitElement {
         sharePay && base !== null && this.balance !== null
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
           : undefined,
-      body: html`${this.#notices(this.#held(), !this.rowOpen)}
+      body: html`${this.#notices(this.checkPending && cardInProgress(this.balance) ? (separateRow(this) ?? nothing) : this.#held(), !this.rowOpen)}
       ${
         this.quietTip
           ? partItems
@@ -1677,7 +1678,10 @@ export class TillBillPayDialog extends LitElement {
       ...paid,
       run: this.#run,
       change: taken?.change ?? null,
-      result: taken?.pending === undefined ? nothing : uncertainPayment(taken.pending, false),
+      result:
+        taken?.pending === undefined || (this.checkPending && cardInProgress(balance))
+          ? nothing
+          : uncertainPayment(taken.pending, false),
       payments: holdsOtherPayments(balance, this.#run) ? this.#payments() : pendingRows(this),
       next: () => this.#takeNext(),
       changeCount: () => this.#takeNext({ split: true }),
@@ -1873,7 +1877,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #held() {
-    return payHeldNotices(this, this.#afterTaken === "editing");
+    return separateRow(this) ?? payHeldNotices(this, this.#afterTaken === "editing");
   }
 
   #notices(between: TemplateResult | typeof nothing = nothing, notice = true): TemplateResult {

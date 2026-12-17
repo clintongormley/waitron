@@ -344,7 +344,7 @@ describe("till-split-equally", () => {
     });
     expect(rows(el)).toEqual([
       ["Guest 1", "card · no tip", "€24.44", "paid"],
-      ["Guest 2", "card in progress", "€24.43", "pending"],
+      ["Guest 2", "No answer yet", "€24.43", "pending"],
       ["Guest 3", "to pay", "€24.43", "due"],
     ]);
   });

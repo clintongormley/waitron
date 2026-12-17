@@ -507,7 +507,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       taken,
     );
 
-    expect(rows(el)[0]).toEqual(["Guest 1", "card in progress", money("24.44"), "pending"]);
+    expect(rows(el)[0]).toEqual(["Guest 1", "No answer yet", money("24.44"), "pending"]);
     expect(root(el).querySelector("till-paid-screen [data-pay-uncertain]")).not.toBeNull();
     expect(root(el).querySelector('till-paid-screen [role="status"]')).toBeNull();
     expect(inPaid(el, ".large-success-mark")!.checkVisibility()).toBe(false);
@@ -782,7 +782,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       (shown) => text(shown) === waiting,
     );
     expect(line?.checkVisibility()).toBe(true);
-    expect(text(inPaid(el, "wt-amount-block"))).toBe(`Guest 1: card at the reader ${waiting}`);
+    expect(text(inPaid(el, "wt-amount-block"))).toBe(`Guest 1: No answer yet ${waiting}`);
     expect(paid(el)!.heading).toBe("Split equally");
     expect(inPaid(el, ".large-success-mark")?.checkVisibility() ?? false).toBe(false);
   });

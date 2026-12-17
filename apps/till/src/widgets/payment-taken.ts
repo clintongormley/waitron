@@ -31,6 +31,7 @@ export interface PayTaken {
   items?: PaidItems;
   pending?: string;
   check?: () => Promise<void>;
+  separatePayment?: import("../api/payments-api.js").BillPaymentView;
   settled?: true;
   reader?: string;
   charged?: string;

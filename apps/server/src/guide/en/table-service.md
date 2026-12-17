@@ -1126,8 +1126,7 @@ bill in a different period.
 
 If a payment is recorded as not taken, you can try it again. If its result is unconfirmed, choose
 **Check again** before taking another payment. For a card reader, this only checks the original
-payment. It never charges the card. For cash, it can record the payment if the first request
-did not reach the box.
+payment. It never charges the card.
 If a payment stays pending, or the card was charged but the payment was not recorded, open
 **Check card payments** under **Sales and tax** in the dashboard. Do not charge an already charged card again.
 Check or record the provider’s confirmed outcome there under **Bill payments**. After recording it, reopen the
@@ -1800,7 +1799,7 @@ insert their card on that reader. If the reader declines the card, choose **Try 
 If the reader or the box does not answer, choose **Check again** on the payment or in
 **Find a bill or receipt**. This checks the original payment without charging the card again.
 If the card covers the whole amount due, **Cash** and **Other card machine** stay grey while
-you wait. If Pay shows €40 in progress on a €120 bill, you can collect the other €80 by card,
+you wait. If a €40 card shows **No answer yet** on a €120 bill, you can collect the other €80 by card,
 in cash or on another card machine.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
@@ -1837,8 +1836,7 @@ amount paid off the bill and any tip before confirming.
 **Wi-Fi dropped or no result arrived.** Do not start a fresh payment just because the phone lost
 its connection. Reconnect and look at the bill's payments. If **Payment not confirmed** remains,
 choose **Check again**. For a card reader, this only checks the original payment. If the box
-cannot find it, the result stays unconfirmed. For cash, the till can still record the payment
-using the original details.
+cannot find it, the result stays unconfirmed.
 
 If the payment is shown as not taken, or the till says the earlier card was not charged,
 you can take that payment again. If it stays pending, or the card was

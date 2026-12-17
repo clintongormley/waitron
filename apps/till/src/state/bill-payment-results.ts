@@ -14,7 +14,7 @@ import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
 import { unansweredBillPayment } from "./unanswered-bill-payment.js";
-import { confirmationOf, isLatestSend, paymentAsk, submissionFor } from "./bill-payment.js";
+import { confirmationOf, isLatestSend, paymentAsk, refusalOf, submissionFor } from "./bill-payment.js";
 import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.js";
 import type { PayNotice } from "../widgets/pay-equipment.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -305,11 +305,7 @@ export class BillPaymentResults {
       sentAt <= (this.#sendEndedAt.get(billId) ?? 0)
     )
       return;
-    if (!result) {
-      if (!open.refusal) this.app.billPaying = { ...open, refusal: { code: "unread" } };
-      return;
-    }
-    if (open.refusal?.code === "unread") this.app.billPaying = { ...open, refusal: null };
+    if (!this.#checked(open, result)) return;
     const { balance, payment } = result;
     this.app.seen(balance.payments);
     const watch = this.#pendingReread;
@@ -322,28 +318,46 @@ export class BillPaymentResults {
     }
   }
 
-  async #checkReader(billId: string, submissionId: string) {
+  #checkRefusal?: PayRefusal;
+
+  #checked(open: BillPaying, result: BillPaymentResult | PayRefusal): result is BillPaymentResult {
+    const checked = "payment" in result;
+    if (!open.refusal || open.refusal === this.#checkRefusal) {
+      this.#checkRefusal = checked ? undefined : result;
+      if (open.refusal || !checked)
+        this.app.billPaying = { ...open, refusal: this.#checkRefusal ?? null };
+    }
+    return checked;
+  }
+
+  async #checkReader(
+    billId: string,
+    submissionId: string,
+  ): Promise<BillPaymentResult | PayRefusal> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    return this.app
-      .api()
-      .checkBillReaderPayment(billId, submissionId, { signal: limit.signal })
-      .catch(() => undefined)
-      .finally(() => limit.done());
+    try {
+      return (
+        (await this.app
+          .api()
+          .checkBillReaderPayment(billId, submissionId, { signal: limit.signal })) ?? {
+          code: "network",
+        }
+      );
+    } catch (error) {
+      const refusal = refusalOf(error);
+      return refusal.code === "network" ? { code: "unread" } : refusal;
+    } finally {
+      limit.done();
+    }
   }
 
   async #checkItems(dialogId: number, taken: PayTaken, billId: string, submissionId: string) {
     const result = await this.#checkReader(billId, submissionId);
     const open = this.app.billPayingNow(dialogId);
     if (!open || open.taken !== taken) return;
-    if (!result) {
-      this.app.billPaying = { ...open, refusal: { code: "unread" } };
-      return;
-    }
+    if (!this.#checked(open, result)) return;
     const { payment, balance } = result;
-    if (payment.state === "pending") {
-      if (open.refusal?.code === "unread") this.app.billPaying = { ...open, refusal: null };
-      return;
-    }
+    if (payment.state === "pending") return;
     const watch = this.#pendingReread;
     if (watch?.pending.get(payment.id) === taken) {
       watch.pending.delete(payment.id);
@@ -568,8 +582,10 @@ export class BillPaymentResults {
       ?.paymentAccepted();
     const taken = paymentTaken(result.payment, result.paidOn, readerName, readerMakesSlip, dishes);
     const paidOn = result.paidOn;
-    if (paidOn !== undefined && result.payment.state === "pending")
+    if (paidOn !== undefined && result.payment.state === "pending") {
+      taken.separatePayment = result.payment;
       taken.check = () => this.#checkItems(open.id, taken, paidOn, result.payment.submissionId);
+    }
     if (result.invoice !== undefined)
       this.app.setCaptureWarning(result.balance.captureWarning ?? null);
     if (

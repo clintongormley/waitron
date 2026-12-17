@@ -1522,7 +1522,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       await acceptAgreedTip(el);
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       await charge(el);
-      await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+      await vi.waitFor(() => expect(inDialog(el, "[data-check-pending]")).not.toBeNull());
       await next(el);
       await guestAsked(el, 2, 3);
       return el;
@@ -2389,10 +2389,10 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     onTestFinished(() => void vi.useRealTimers());
     await charge(el);
-    await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+    await vi.waitFor(() => expect(inDialog(el, "[data-check-pending]")).not.toBeNull());
     refused = true;
     await vi.advanceTimersByTimeAsync(5000);
-    await expect.poll(() => inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    await expect.poll(() => inDialog(el, "[data-check-pending]")).toBeNull();
     expect(read).toHaveBeenCalledWith("wo-9", expect.anything());
     vi.useRealTimers();
 

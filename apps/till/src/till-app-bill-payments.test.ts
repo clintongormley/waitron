@@ -7855,8 +7855,30 @@ describe("till-app: a bill payment on the card reader", () => {
       update(balanceOf({ revision, received: "40.00", outstanding: "80.00", payments: [payment] }));
     const decline = () =>
       update(balanceOf({ revision: 1, payments: [{ ...pending, state: "declined" }] }));
-    return { el, confirm, decline, printPaymentSlip, getBillBalance, payment };
+    return { el, confirm, decline, printPaymentSlip, getBillBalance, payment, held };
   }
+
+  it("distinguishes a refused pending row check from an unknown payment and clears it on a reply", async () => {
+    const { el, held } = await lateContribution();
+    api.checkBillReaderPayment = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        status: 403,
+        permission: "payment.take",
+      })
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(held);
+    const check = () => press(el, '[data-payment="pay-1"] [data-check-pending]');
+    const line = () => inDialog(el, "[data-quiet-pay] wt-form-actions")!.error;
+    await check();
+    expect(line()).toBe(t("take_payment.not_permitted"));
+    await check();
+    expect(line()).toBe(t("bill_pay.unconfirmed"));
+    await check();
+    expect(line()).toBeFalsy();
+    expect(sent()).toHaveLength(1);
+  });
 
   it("checks the pending row without charging again and releases a declined amount", async () => {
     const { el, payment } = await lateContribution();
@@ -7879,8 +7901,9 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     expect(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
-    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
-    expect(text(inDialog(el, "[data-pay-reserved]"))).toContain(money("40.00"));
+    expect(inDialog(el, "[data-pay-uncertain], [data-pay-reserved]")).toBeNull();
+    expect(text(inDialog(el, "[data-payment]"))).toContain(money("40.00"));
+    expect(text(inDialog(el, "[data-payment]"))).toContain("No answer yet");
     const pending = inDialog(el, "[data-check-pending]")!;
     expect(pending.getBoundingClientRect().bottom).toBeLessThan(
       inDialog(el, "[data-quiet-pay-way]")!.getBoundingClientRect().top,
