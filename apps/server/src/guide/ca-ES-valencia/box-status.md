@@ -79,12 +79,15 @@ Quan tot va bé, veuràs estes dades.
 - **Servidor de reserva** substituïx **Còpia contínua** quan el principal envia la còpia a un
   servidor de reserva aparellat. Veuràs el retard en segons i quan ha aplicat l’última actualització.
   Si hi diu **Actualització pendent** o **S’està reconstruint la còpia**, deixa els dos servidors
-  encesos. **No se sap si la còpia està al dia** indica que el principal no pot confirmar el progrés.
+  encesos. **No se sap si la còpia està al dia** indica que el principal no pot confirmar el
+  progrés.
   Comprova la parella a **Servidors**. Abans del traspàs es posa al dia la còpia del servidor de
   reserva. La campana avisa si hi ha més d’un minut de canvis pendents o si fa dos minuts que el
   principal no hi pot contactar.
-- **Impressores** indica **No s’ha detectat cap problema** i els noms de les impressores configurades.
-- **Lectors de targetes** indica **No s’ha detectat cap problema** i els noms dels lectors configurats.
+- **Impressores** indica **No s’ha detectat cap problema** i els noms de les impressores
+  configurades.
+- **Lectors de targetes** indica **No s’ha detectat cap problema** i els noms dels lectors
+  configurats.
   Si el proveïdor indica que un lector no té connexió, ací en veuràs el nom. Amb la campana o
   la pàgina oberta, el servidor consulta el proveïdor com a màxim una vegada cada cinc minuts.
   L’avís pot arribar amb uns minuts de retard. Si els pagaments amb targeta estan desactivats,
@@ -119,7 +122,8 @@ d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 
 les dos hores. Pots acabar després de mitjanit. De moment, a la nit només es comprova si hi ha
 actualitzacions disponibles.
 
-Per a suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació automàtica**
+Per a suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació
+automàtica**
 i tria **Guarda**. Per a ometre la instal·lació de les actualitzacions ofertes, deixa les dos hores
 en blanc i guarda els canvis. **Cancel·la** conserva la configuració anterior.
 
@@ -205,7 +209,8 @@ torna a obrir la pàgina i comprova el resultat.
 ## Com alliberar espai al servidor {#free-space}
 
 A **Espai al disc**, el botó **Allibera** indica quant espai pots recuperar abans de prémer-lo,
-per exemple **Allibera 120 MB**. Quan gairebé no queda res per a eliminar, hi diu **No hi ha res per a alliberar** i no el pots prémer.
+per exemple **Allibera 120 MB**. Quan gairebé no queda res per a eliminar, hi diu **No hi ha res
+per a alliberar** i no el pots prémer.
 
 **Allibera** només elimina fitxers que el servidor ja no necessita.
 
@@ -235,7 +240,7 @@ La data de cada còpia depèn del rellotge del servidor. Quan el servidor
 [ajusta el seu rellotge](box-status.md#clock-own-device), durant tants dies com es conserven
 les còpies, protegix també les més recents d’abans del canvi. En conserva tantes com de les
 altres, a més de les habituals. Quan cal fer espai, elimina les anteriors al canvi en últim lloc.
-Això només s’aplica als canvis que fa el servidor mateix, no als que fa el servei d’hora.
+Això només s’aplica als canvis que fa el servidor mateix, no als que fa el servici d’hora.
 
 Des d’esta pàgina no pots eliminar altres fitxers ni traslladar les dades a un disc més gran.
 
@@ -283,11 +288,12 @@ el rellotge des del teu dispositiu o autoritzar l’ajust en una caixa. Mentres 
 la confirmació de l’hora, el personal també la pot confirmar des d’una caixa.
 
 Si el rellotge marca una data anterior al 28 d’octubre de 2024, les caixes mostren
-**No es poden registrar vendes perquè l’hora del servidor és incorrecta**. La campana també ho indica
+**No es poden registrar vendes perquè l’hora del servidor és incorrecta**. La campana també ho
+indica
 amb la data que marca el servidor. En este cas cal corregir l’hora abans de poder confirmar-la.
 
-Si funciona el [servei d’hora](box-status.md#clock-service), ajusta el rellotge quan contacta
-amb un servidor d’hora per internet. Fins aleshores, o si el servei no funciona, tria
+Si funciona el [servici d’hora](box-status.md#clock-service), ajusta el rellotge quan contacta
+amb un servidor d’hora per internet. Fins aleshores, o si el servici no funciona, tria
 **Comprova-ho amb l’hora d’este dispositiu** a **Rellotge** o ajusta l’hora des d’una caixa
 durant [l’arrencada](box-status.md#clock-at-start).
 
@@ -297,10 +303,13 @@ la del dispositiu.
 
 - Si la diferència supera un minut i el servidor pot ajustar el rellotge, et pregunta si vols
   utilitzar l’hora del dispositiu. Prem **Usa esta hora**. El servidor adopta l’hora
-  del dispositiu i es reprenen els cobraments. Veuràs **S’ha posat en hora el rellotge del servidor.**
+  del dispositiu i es reprenen els cobraments. Veuràs **S’ha posat en hora el rellotge del
+  servidor.**
   El servidor només pot fer este ajust quan no està sincronitzat per internet.
-- Si veus **El servidor no ha pogut comprovar que la diferència amb el rellotge d’este
-  dispositiu siga d’un minut com a màxim.** només pots triar **Tanca**. El temps que triga a arribar la resposta pot fer que això
+- En cas contrari, la finestra diu **El servidor no ha pogut comprovar que la diferència amb el
+  rellotge d’este
+  dispositiu siga d’un minut com a màxim.** i només oferix **Tanca**. El temps que triga a
+  arribar la resposta pot fer que això
   passe fins i tot si falta poc per al minut. Si els cobraments
   [esperen la confirmació de l’hora](box-status.md#clock-waiting) i el component que consulta
   l’hora d’internet no respon, la finestra indica que no es pot corregir l’hora fins que responga.
@@ -312,17 +321,18 @@ una sessió sense activitat. Si s’endarrerix mitja hora o menys, les sessions 
 Els dispositius del punt de venda mantenen la sessió.
 
 Si el servidor rebutja l’ajust, veuràs el motiu sobre els botons.
-Per exemple, si el servei no respon, veuràs este missatge.
+Per exemple, si el servici que ajusta el rellotge no respon, veuràs este missatge.
 
 **Este servidor no pot ajustar el seu rellotge perquè el servici que ho fa no respon. Si té
 connexió a internet, pot ser que el servici d’hora encara corregisca el rellotge tot sol.**
 
-Si l’hora ha
-canviat durant la comprovació o encara no s’ha acabat de guardar l’últim canvi, tanca la finestra
+Si l’hora ha canviat durant la comprovació o encara no s’ha acabat de guardar l’últim canvi, tanca
+la finestra
 i torna a comprovar-la.
 
 Comprova abans l’hora del mòbil o l’ordinador. El servidor es fia del teu dispositiu.
-A la pantalla del servidor, en canvi, veuràs **Esta pantalla és del mateix servidor i mostra l’hora del seu propi rellotge.**
+Per això el servidor rebutja l’ajust des de la seua pantalla i hi veuràs **Esta pantalla és del
+mateix servidor i mostra l’hora del seu propi rellotge.**
 
 Cada vegada que el servidor ajusta el rellotge, la campana indica l’hora anterior, la nova i
 la diferència, per exemple un avanç de dos dies i tres hores. El servidor envia un
@@ -364,8 +374,10 @@ el rellotge ha fet un salt o Hisenda ha rebutjat una venda amb data futura.
 ## Quan els cobraments esperen la confirmació de l’hora {#clock-waiting}
 
 Després d’arrencar, el servidor no accepta cobraments fins que es confirma l’hora. Les comandes
-continuen arribant a l’estació. A **Rellotge** veuràs **El servidor espera que es connecten dispositius
-i que coincidisquen amb la seua hora**, amb la data i l’hora del servidor. La campana també t’avisa.
+continuen arribant a l’estació. A **Rellotge** veuràs **El servidor espera que es connecten
+dispositius
+i que coincidisquen amb la seua hora**, amb la data i l’hora del servidor. La campana també
+t’avisa.
 
 Si el rellotge s’avança o s’endarrerix més d’un minut de colp sense sincronització per internet,
 el servidor també espera. La fila comença amb **L’hora del servidor ha canviat de colp**.
@@ -379,7 +391,7 @@ encara que els dispositius coincidisquen, cal confirmar o corregir l’hora ací
 Tampoc n’hi ha prou que coincidisquen els dispositius quan veus **El nou productor del programari
 necessita una instal·lació fiscal nova**. Confirma o corregeix l’hora de la mateixa manera.
 
-El servidor confirma l’hora a soles quan el [servei d’hora](box-status.md#clock-service) contacta
+El servidor confirma l’hora a soles quan el [servici d’hora](box-status.md#clock-service) contacta
 amb un servidor d’hora per internet. Excepte en cas de venda rebutjada o instal·lació fiscal
 nova, també la confirma quan dos dispositius del punt de venda connectats coincidixen amb
 el servidor, fins i tot a la pantalla d’inici de sessió.
@@ -394,22 +406,22 @@ Amb **Gestiona els servidors** pots confirmar l’hora abans des d’ací.
 Si el component que consulta l’hora d’internet no respon, **Rellotge** ho indica. El servidor
 espera a cada arrencada. Pots confirmar l’hora, però no la pots corregir fins que responga.
 
-## El servei d’hora del servidor {#clock-service}
+## El servici d’hora del servidor {#clock-service}
 
-El servei d’hora manté el rellotge en hora per internet. Si el servidor pot consultar el servei,
+El servici d’hora manté el rellotge en hora per internet. Si el servidor pot consultar el servici,
 a **Rellotge** veuràs **Sincronitzat per internet** quan funciona i ha contactat amb un servidor
 d’hora. Altrament hi diu **Sense sincronització per internet**. Si no el pot consultar, per exemple
 en un portàtil, no veuràs cap dels dos missatges.
 
-Quan el servei no manté el rellotge en hora, qui pot gestionar el sistema rep un avís només
+Quan el servici no manté el rellotge en hora, qui pot gestionar el sistema rep un avís només
 a la campana, sense correu. L’avís explica el motiu.
 
-- El servei està desactivat i res no manté el rellotge en hora.
-- El servei està activat però no funciona i res no manté el rellotge en hora.
-- El servei no ha contactat amb cap servidor d’hora i el rellotge es pot desviar. Comprova
+- El servici està desactivat i res no manté el rellotge en hora.
+- El servici està activat però no funciona i res no manté el rellotge en hora.
+- El servici no ha contactat amb cap servidor d’hora i el rellotge es pot desviar. Comprova
   la connexió a internet del servidor.
-- El component que permet consultar o controlar el servei no respon. Amb connexió a internet,
-  el servei encara pot mantenir el rellotge en hora a soles. Només veuràs este avís al servidor
+- El component que permet consultar o controlar el servici no respon. Amb connexió a internet,
+  el servici encara pot mantenir el rellotge en hora a soles. Només veuràs este avís al servidor
   d’un local en producció. En un portàtil o un servidor de proves no apareix.
 
 Mentres el component que ajusta el rellotge no respon, només pots confirmar una hora ja correcta.
@@ -422,7 +434,8 @@ pantalla d’inici de sessió. Un dispositiu que funciona al mateix servidor no 
 compartixen una adreça de xarxa compten com un de sol. Les pantalles d’estació no envien l’hora.
 
 Quan està sincronitzat per internet, el servidor es fia del seu rellotge. Si un dispositiu
-amb la sessió oberta se n’allunya més d’un minut, mostra **L’hora d’este dispositiu és incorrecta**.
+amb la sessió oberta se n’allunya més d’un minut, mostra **L’hora d’este dispositiu és
+incorrecta**.
 La campana no avisa dels rellotges dels dispositius.
 
 Sense sincronització, si dos dispositius o més coincidixen entre ells i diferixen més d’un
@@ -487,7 +500,8 @@ còpies activades i almenys una destinació guardada. Si tens una clau de còpia
 configuració de còpies guardada, pots descarregar la còpia.
 
 Obri **Estat del servidor** i tria **Apaga este servidor**. Introduïx la contrasenya
-d’administrador quan te la demane. Si no en tens, definix-ne una abans a **Configuració del compte**.
+d’administrador quan te la demane. Si no en tens, definix-ne una abans a **Configuració del
+compte**.
 Demana a les persones de la llista que registren la sortida abans de continuar.
 
 El paquet de recuperació conté la clau mestra que necessitaràs per a restaurar les dades.
@@ -495,7 +509,7 @@ Si tens el permís **Gestiona el sistema**, pots imprimir-ne una altra còpia. T
 el paquet de recuperació** i introduïx la clau mestra.
 
 Si el principal té un servidor de reserva incorporat, tria **Traspassa al servidor de reserva**
-per a obrir **Servidors** i traspassar-li el servei. Si tries **Comprova i apaga**, les vendes
+per a obrir **Servidors** i traspassar-li el servici. Si tries **Comprova i apaga**, les vendes
 queden en pausa fins que tornes a engegar el principal i un administrador el torne a obrir.
 
 Deixa els dos servidors encesos mentres Waitron comprova la còpia final i envia l’última
@@ -520,7 +534,8 @@ Si més endavant restaures les dades, pot ser que necessites una còpia anterior
 
 Si **Estat del servidor** indica una destinació, comprova la carpeta o l’emmagatzematge fora
 del servidor. Si fallen diversos enviaments, veuràs la primera destinació que ha fallat segons
-l’ordre de **Còpies de seguretat**. Obri **Còpies de seguretat** per a veure el resultat de cadascun.
+l’ordre de **Còpies de seguretat**. Obri **Còpies de seguretat** per a veure el resultat de
+cadascun.
 
 Si tens una còpia contínua a la ubicació de la còpia de seguretat, deixa el servidor encés fins
 que Waitron confirme que l’última actualització hi ha arribat. Si la comprovació queda en pausa,
@@ -535,4 +550,4 @@ per seguir amb la mateixa còpia. Si l’opció caduca, torna a fer la comprovac
 una còpia nova. Deixa el servidor encés durant la comprovació.
 
 Quan torne a arrencar, inicia la sessió per HTTPS i tria **Continua venent en este servidor**
-per a tornar-lo a obrir. Si un altre servidor ha assumit el servei, tria **Mantín-lo parat**.
+per a tornar-lo a obrir. Si un altre servidor ha assumit el servici, tria **Mantín-lo parat**.
