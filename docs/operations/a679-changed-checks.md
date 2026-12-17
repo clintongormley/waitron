@@ -1,5 +1,7 @@
 # A679 changed test checks
 
+> **A1612, 17 December 2026.** The restore review and its key checks now live in `apps/setup/src/screens/restore-check.test.ts`.
+
 _2026-12-03, A1323 PR 4e-3: the restore pages have no environment field, so the
 environment-change cases in `restore-bucket-preview-venue.test.ts` and the other restore page
 tests are removed. The sections below that describe them record the earlier tree._
