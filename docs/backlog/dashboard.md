@@ -38,7 +38,7 @@ the chosen business dates. Saved Prep stations and Print agents open from their 
 Receipt and A4 printer editors open from Edit in the row menu or printer details. Calibrate
 printer links to step one. Extras and Options link to their editors from the row menu and Used by.
 Ctrl-click or Cmd-click the count to open Used by over the library in a new tab.
-With Products access, you can open a product from Used by in Extras and Options.
+You can open a product from a unit’s Products window and, with Products access, from Used by in Extras and Options.
 In Purchases, the phone row and both Edit links open the received invoice over its list.
 In Bookings, the phone row and both Edit links open the reservation over its selected day.
 Payment numbers open the document over Invoices on its issue date for staff with Invoices access.
