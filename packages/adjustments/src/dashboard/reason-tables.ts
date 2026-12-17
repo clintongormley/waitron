@@ -1,3 +1,4 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -272,15 +273,15 @@ export function reasonTable({
               </tbody>
             </table>
           </div>`
-        : html`<p role="status" data-test=${searching ? "no-matches" : "empty"}>
-            ${t(searching ? "adjustments.no_matches" : "adjustments.empty")}
-          </p>`
+        : html`<div class="table-wrap">
+            ${emptyReadMessage(t(searching ? "adjustments.no_matches" : "adjustments.empty"))}
+          </div>`
     }
     ${
-      rows.length || searching
+      rows.length && !searching
         ? html`<p class="hint">
-            ${t(searching ? "adjustments.order_note_searching" : "adjustments.order_note")}
-            ${searching ? nothing : t(discount ? "adjustments.discount_rule" : "adjustments.void_rule")}
+            ${t("adjustments.order_note")}
+            ${t(discount ? "adjustments.discount_rule" : "adjustments.void_rule")}
           </p>`
         : nothing
     }

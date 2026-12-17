@@ -182,7 +182,7 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
     input.value = "zzz";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await settle(el);
-    expect(el.shadowRoot!.querySelector('[data-test="no-matches"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".empty-read-message")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -206,7 +206,7 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
 
   test("the empty list", async () => {
     const el = await screen(theme, { listReasons: vi.fn().mockResolvedValue([]) });
-    expect(el.shadowRoot!.querySelector('[data-test="empty"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".empty-read-message")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -351,7 +351,7 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
 
   test("the bill comp limit that could not be loaded", async () => {
     const el = await screen(theme, { getSettings: vi.fn().mockRejectedValue({ code: "x" }) });
-    expect(el.shadowRoot!.querySelector('[data-test="limit-alert"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 });

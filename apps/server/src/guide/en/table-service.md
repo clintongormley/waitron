@@ -44,6 +44,9 @@ choose **Ask for approval** and ask someone with **Approve discounts** to enter 
 In **Cancellations and discounts**, open a saved reason in a new tab to keep your place in the
 list. Right-click its name or **Edit** link and choose **Open link in new tab**.
 
+If the reasons or the bill’s discount limit fail to load, choose **Try again**.
+You keep any unsaved change to the limit.
+
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
 so anyone who cannot approve discounts needs an approver’s PIN each time they use that reason.
 New discount reasons start on **Always**.

@@ -243,7 +243,12 @@ function besideField(el: AdjustmentReasonsScreen, key: string): string {
   return el.shadowRoot!.querySelector(`[data-field-error="${key}"]`)?.textContent?.trim() ?? "";
 }
 
-/** The screen's own alert, outside any form. */
+function readAlert(el: AdjustmentReasonsScreen) {
+  return (
+    el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim() ?? ""
+  );
+}
+
 function alert(el: AdjustmentReasonsScreen): string {
   return el.shadowRoot!.querySelector('[data-test="page-alert"]')?.textContent?.trim() ?? "";
 }
@@ -474,7 +479,7 @@ describe("the reasons list", () => {
     const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue([entryError]) }));
     expect(table(el, "comp")).toBeNull();
     const section = el.shadowRoot!.querySelector('[data-kind="comp"]')!;
-    expect(text(section.querySelector('[data-test="empty"]')!)).toBe("No reasons yet.");
+    expect(text(section.querySelector(".table-wrap .empty-read-message")!)).toBe("No reasons yet.");
     expect(el.shadowRoot!.querySelector(".toolbar wt-button")).toBeNull();
     await press(el, "add-void");
     expect(modal(el)!.getAttribute("heading")).toBe("Add cancel reason");
@@ -542,7 +547,7 @@ describe("the reasons list", () => {
       .mockRejectedValueOnce(new Error("Offline"))
       .mockResolvedValue(reasons);
     const el = await mount(fakeApi({ listReasons, liveData }));
-    await expect.poll(() => alert(el)).toBe(t("adjustments.load_error"));
+    await expect.poll(() => readAlert(el)).toBe(t("adjustments.load_error"));
     expect(location.pathname).toBe("/adjustment-reasons/reason/missing");
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
@@ -583,7 +588,7 @@ describe("the reasons list", () => {
       .mockRejectedValue(new Error("Offline"));
     const el = await mount(fakeApi({ listReasons, liveData }));
     liveData.invalidate([{ type: "adjustment_reasons" }]);
-    await expect.poll(() => alert(el)).toBe(t("adjustments.load_error"));
+    await expect.poll(() => readAlert(el)).toBe(t("adjustments.load_error"));
     await press(el, "edit-c");
     await expect.poll(() => modal(el)?.getAttribute("heading")).toBe("Edit discount reason");
     expect(field(el, "name").value).toBe("Complaint");
@@ -761,7 +766,7 @@ describe("the reasons list", () => {
 
     await type(el, "search", "compl");
     expect(rowKeys(el)).toEqual(["k", "c"]);
-    expect(hint()).toBe("Clear the search to change the order.");
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
 
     await type(el, "search", "griev");
     expect(rowKeys(el)).toEqual(["c"]);
@@ -771,29 +776,29 @@ describe("the reasons list", () => {
 
     await type(el, "search", "zzz");
     expect(rowKeys(el)).toEqual([]);
-    expect(text(el.shadowRoot!.querySelector('[data-test="no-matches"]')!)).toBe(
+    expect(text(el.shadowRoot!.querySelector(".table-wrap .empty-read-message")!)).toBe(
       "Nothing matches your search.",
     );
-    expect(hint()).toBe("Clear the search to change the order.");
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
 
     await type(el, "search", "");
     expect(rowKeys(el)).toEqual(["k", "e", "c", "b"]);
-    expect(el.shadowRoot!.querySelector('[data-test="no-matches"]')).toBeNull();
+    expect(Array.from(el.shadowRoot!.querySelectorAll(".empty-read-message"), text)).toEqual([
+      "No reasons yet.",
+    ]);
     expect(hint()).toBe(
       "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
   });
 
-  it("says the searching note in Spanish", async () => {
+  it("says when no reasons match in Spanish", async () => {
     setLocale("es");
     const el = await mount(fakeApi());
     expect(field(el, "search").getAttribute("label")).toBe(ES["adjustments.search"]);
     await type(el, "search", "compl");
-    expect(text(el.shadowRoot!.querySelector("p.hint")!)).toBe(
-      ES["adjustments.order_note_searching"],
-    );
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
     await type(el, "search", "zzz");
-    expect(text(el.shadowRoot!.querySelector('[data-test="no-matches"]')!)).toBe(
+    expect(text(el.shadowRoot!.querySelector(".table-wrap .empty-read-message")!)).toBe(
       ES["adjustments.no_matches"],
     );
   });
@@ -849,12 +854,83 @@ describe("the reasons list", () => {
     );
   });
 
+  it("shows shapes for both pending reads without claiming either group is empty", async () => {
+    const pending = () => new Promise<never>(() => {});
+    const el = await mount(fakeApi({ listReasons: pending, getSettings: pending }));
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.querySelectorAll(".read-list-shapes").length).toBe(2);
+    expect(root.querySelector(".empty-read-message")).toBeNull();
+  });
+
+  it.each(["listReasons", "getSettings"])(
+    "keeps only the failure notice when %s fails while the other read waits",
+    async (failed) => {
+      const pending = () => new Promise<never>(() => {});
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const mounting = mount(
+          fakeApi({
+            listReasons: pending,
+            getSettings: pending,
+            [failed]: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+          }),
+        );
+        await vi.advanceTimersByTimeAsync(6000);
+        const root = (await mounting).shadowRoot!;
+        expect(root.querySelectorAll(".read-list-shapes")).toHaveLength(1);
+        expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+        expect(root.querySelector('[data-stage="waiting"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("retries both failures together then only the remaining failure from the keyboard", async () => {
+    const api = fakeApi({ background: fakeApi() });
+    api.listReasons.mockRejectedValueOnce({ status: 500 }).mockResolvedValue([]);
+    api.getSettings
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockRejectedValueOnce({ status: 500 });
+    const el = await mount(api);
+    const root = el.shadowRoot!;
+    const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    expect(root.querySelectorAll("[data-first-read-failed].inline")).toHaveLength(1);
+    expect(root.textContent).toContain("Can't reach the box.");
+    expect(root.querySelector(".toolbar, .limit")).toBeNull();
+    retry().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => root.textContent).toContain(t("adjustments.limit.load_error"));
+    await expect.poll(() => root.activeElement).toBe(retry());
+    expect(root.querySelectorAll(".reason-list header wt-button")).toHaveLength(2);
+    expect(root.querySelectorAll(".empty-read-message")).toHaveLength(2);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    expect(retry()).toBeNull();
+    expect(api.listReasons).toHaveBeenCalledTimes(2);
+    expect(api.getSettings).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the typed limit and listed reasons through a live limit failure and retry", async () => {
+    const liveData = new LiveData();
+    const api = fakeApi({ liveData });
+    const el = await mount(api);
+    await type(el, "maxBillComp", "42");
+    api.getSettings.mockRejectedValueOnce({ status: 500 });
+    liveData.invalidate([{ type: "settings.adjustments" }]);
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
+    expect(root.querySelectorAll("tr[data-reason]")).toHaveLength(reasons.length);
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => root.querySelector("[data-first-read-retry]")).toBeNull();
+    expect(root.querySelector("wt-price-input")!.value).toBe("42");
+    expect(api.listReasons).toHaveBeenCalledTimes(1);
+    expect(api.getSettings).toHaveBeenCalledTimes(3);
+  });
+
   it("says the list could not be loaded", async () => {
     const el = await mount(fakeApi({ listReasons: vi.fn().mockRejectedValue({ code: "x" }) }));
-    expect(alert(el)).toBe("The cancellations and discounts could not be loaded.");
-    expect(el.shadowRoot!.querySelector('[data-test="page-alert"]')!.getAttribute("role")).toBe(
-      "alert",
-    );
+    expect(readAlert(el)).toBe("The cancellations and discounts could not be loaded.");
   });
 });
 
@@ -1137,7 +1213,7 @@ describe("setting the order", () => {
     expect(alert(el)).toBe("");
   });
 
-  it("disables the grips while searching, and says how to reorder", async () => {
+  it("disables the grips and hides reorder instructions while searching", async () => {
     const el = await mount(orderedApi());
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
@@ -1147,7 +1223,7 @@ describe("setting the order", () => {
     await type(el, "search", "o");
     expect(grips(el).length).toBeGreaterThan(0);
     expect(grips(el).every((button) => button.disabled)).toBe(true);
-    expect(hint(el)).toBe("Clear the search to change the order.");
+    expect(el.shadowRoot!.querySelector(".reason-list .hint")).toBeNull();
 
     await type(el, "search", "   ");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
@@ -1912,7 +1988,7 @@ describe("the editor", () => {
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledTimes(1);
     expect(modal(el)).toBeNull();
-    expect(alert(el)).toBe("The cancellations and discounts could not be loaded.");
+    expect(readAlert(el)).toBe("The cancellations and discounts could not be loaded.");
   });
 
   it("closes on Cancel without saving", async () => {
@@ -2596,8 +2672,7 @@ describe("the bill comp limit", () => {
       .querySelector("wt-form-actions")!
       .shadowRoot!.querySelector("[data-error]")
       ?.textContent?.trim() ?? "";
-  const limitAlert = (el: AdjustmentReasonsScreen) =>
-    el.shadowRoot!.querySelector('[data-test="limit-alert"]')?.textContent?.trim() ?? "";
+
   const saved = (el: AdjustmentReasonsScreen) =>
     el.shadowRoot!.querySelector('[data-test="limit-saved"]')?.textContent?.trim() ?? "";
   const withLimit = (maxBillComp: string | null, over: Record<string, unknown> = {}) =>
@@ -2749,6 +2824,21 @@ describe("the bill comp limit", () => {
     expect(limit(el).value).toBe("");
   });
 
+  it("shows euros for a Spanish amount but not for the no-limit placeholder", async () => {
+    setLocale("es");
+    const el = await mount(withLimit(null));
+    const root = limit(el).shadowRoot!;
+    const sign = () => root.querySelector("[part=currency]")!;
+    expect(sign().checkVisibility({ visibilityProperty: true })).toBe(false);
+    const input = root.querySelector("input")!;
+    await userEvent.click(input);
+    await userEvent.keyboard("12,5");
+    expect(input.value).toBe("12,5");
+    expect(sign().checkVisibility({ visibilityProperty: true })).toBe(true);
+    await userEvent.clear(input);
+    expect(sign().checkVisibility({ visibilityProperty: true })).toBe(false);
+  });
+
   it("saves a €40.00 bill limit", async () => {
     const api = withLimit(null);
     const el = await mount(api);
@@ -2890,7 +2980,7 @@ describe("the bill comp limit", () => {
     await press(el, "save-limit");
     expect(api.saveSettings).toHaveBeenCalledTimes(1);
     expect(limitBottom(el)).toBe("");
-    expect(limitAlert(el)).toBe("The bill’s discount limit could not be loaded.");
+    expect(readAlert(el)).toBe("The bill’s discount limit could not be loaded.");
     expect(alert(el)).toBe("");
     expect(limit(el).value).toBe("20.00");
   });
@@ -2899,10 +2989,7 @@ describe("the bill comp limit", () => {
     const el = await mount(
       withLimit(null, { getSettings: vi.fn().mockRejectedValue({ code: "x" }) }),
     );
-    expect(limitAlert(el)).toBe("The bill’s discount limit could not be loaded.");
-    expect(el.shadowRoot!.querySelector('[data-test="limit-alert"]')!.getAttribute("role")).toBe(
-      "alert",
-    );
+    expect(readAlert(el)).toBe("The bill’s discount limit could not be loaded.");
     expect(alert(el)).toBe("");
     expect(el.shadowRoot!.querySelector('[name="maxBillComp"]')).toBeNull();
     expect(el.shadowRoot!.querySelector('[name="billApproverRoles"]')).toBeNull();
@@ -2962,11 +3049,11 @@ describe("the bill comp limit", () => {
     const el = await mount(api);
     await type(el, "maxBillComp", "20");
     await press(el, "save-limit");
-    expect(limitAlert(el)).toBe("The bill’s discount limit could not be loaded.");
+    expect(readAlert(el)).toBe("The bill’s discount limit could not be loaded.");
     await type(el, "maxBillComp", "25");
     await press(el, "save-limit");
-    expect(limitAlert(el)).toBe("");
-    expect(el.shadowRoot!.querySelector('[data-test="limit-alert"]')).toBeNull();
+    expect(readAlert(el)).toBe("");
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).toBeNull();
   });
 
   it("drops the saved note once the amount changes again", async () => {

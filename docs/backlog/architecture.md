@@ -31,7 +31,9 @@ use the shared shapes and panel. Calendar, its day window and Periods keep keybo
 Alerts retries both failed lists together. Sales gives the report, category sales and printers
 one retry when they lose the connection together. Drawer close history still shows its own retry
 during the same outage. Include it in the Sales retry in the last part and update both Sales guides.
-Convert the remaining first reads and empty lists by area.
+Cancellations and discounts uses the shared shapes and empty sentence. One retry covers the reasons
+and the bill’s discount limit without replacing an unsaved limit.
+Convert the remaining first reads and empty lists by area, including the adjustment report.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while
 its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one

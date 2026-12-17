@@ -1,6 +1,7 @@
 import {
   currentLocale,
   isUnreachableReadError,
+  panelReadFailure,
   readFailure,
   t as tableText,
 } from "@waitron/dashboard-kit";
@@ -428,7 +429,7 @@ export class PeriodsList extends LitElement {
         subject: t("period.last_orders_read_failed"),
       },
     ].flatMap(({ read, subject }) => (read ? [readFailure(read.error, subject, "")] : []));
-    return failures.find(({ unreachable }) => unreachable) ?? failures[0];
+    return panelReadFailure(...failures);
   }
   readonly #reread = () => {
     this.api.rereadWatches();
