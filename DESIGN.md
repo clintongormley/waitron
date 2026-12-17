@@ -1632,8 +1632,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   €7.00 for payments received or reserved." (watcher, 15 Dec 2026 04:52 and 05:32, A1984, #6111; no
   frame). Opened from a new dish, it lists that dish alone, with its extras, then its options, and no
   "Sent". A row of several opens with all of them chosen and "n on the bill"; one dish, or a weighed
-  one, has its count fixed at one and its price instead. It offers the table's other open bills and
-  New bill, and leaves out Another table. If the dish changes or goes while it is open, it says "No
+  one, has its count fixed at one and its price instead. It offers the table's other open bills,
+  New bill and **Another table…** («Otra mesa…»). Another table opens the shared table list; a
+  table chosen there, free or occupied, takes the chip's place under its name, and the button reads
+  "Move 2 dishes to a new bill at 7". The dishes go to a new bill at that table, still under New
+  order, and the screen stays on the original bill. An existing bill at the other table cannot be
+  chosen. A closed area at the other table asks the same question as a move of sent dishes ("Terrace
+  closed at 22:00 / Do it anyway?"), and a refusal shows the same line above the order's bottom bar
+  ("7 needs moving.") with the dishes left where they were (watcher, 16 Dec 2026 12:44, A1984, #6280;
+  frame `till/h` 3; the question and refusal have no frame). If the dish changes or goes while it is open, it says "No
   dishes to move". The dishes stay under New order on the bill they move to (watcher, 16 Dec 2026
   04:50, A1984, #6189). A table's
   long-press sheet on the floor: `till/v` (sheets only). Spec:
