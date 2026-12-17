@@ -2,11 +2,10 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { visuallyHiddenStyles } from "@waitron/ui";
 import { fill, t } from "../i18n/t.js";
-import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine } from "../state/working-order.js";
-import { quantityText } from "./dish-format.js";
+import { draftDishText } from "./dish-format.js";
 import { lineProductName } from "./product-name.js";
-import { draftOnlyStyles, draftDishChoices, isCounted } from "./draft-row.js";
+import { draftOnlyStyles, draftDishChoices } from "./draft-row.js";
 import { GRIP_WIDTH } from "./row-text.js";
 
 /**
@@ -14,10 +13,9 @@ import { GRIP_WIDTH } from "./row-text.js";
  * the row's own button.
  */
 export function draftSelectLabel(line: OrderLine, guest: string | undefined): string {
-  const quantity = isCounted(line) ? `×${quantityText(line.quantity)}` : quantityLabel(line);
   return [
     t("table.select_line"),
-    `${lineProductName(line.product)} ${quantity}`,
+    draftDishText(lineProductName(line.product), line),
     ...(guest === undefined ? [] : [guest]),
     ...draftDishChoices(line),
     ...(line.note === undefined ? [] : [line.note]),

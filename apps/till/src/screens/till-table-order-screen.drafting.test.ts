@@ -139,10 +139,12 @@ describe("till-table-order-screen: the last-added bar", () => {
     await el.updateComplete;
 
     expect(rows(el)).toEqual(["Jamón ×0.250"]);
-    expect(barText(el)).toContain("0.25 kg Jamón");
+    expect(barText(el)).toContain("Jamón 0.25 kg");
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Jamón");
-    expect(weighed.querySelector(".row-qty")!.textContent).toBe("0.25 kg");
+    expect(weighed.querySelector(".row-name")!.textContent!.trim().replaceAll("\u00a0", " ")).toBe(
+      "Jamón 0.25 kg",
+    );
     expect(lastAddedStepper(bar(el)!)).toBeNull();
   });
 
@@ -186,9 +188,11 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(store(el).lines.map((line) => line.quantity)).toEqual(["250"]);
     const measured = draftRow(el, 0)!;
     expect(measured.querySelector(".row-name .product-name")!.textContent).toBe("Juice");
-    expect(measured.querySelector(".row-qty")!.textContent).toBe("250 ml");
+    expect(measured.querySelector(".row-name")!.textContent!.trim().replaceAll("\u00a0", " ")).toBe(
+      "Juice 250 ml",
+    );
     expect(el.shadowRoot!.querySelector("[data-split-draft-line]")).toBeNull();
-    expect(barText(el)).toContain("250 ml Juice");
+    expect(barText(el)).toContain("Juice 250 ml");
     expect(lastAddedStepper(bar(el)!)).toBeNull();
 
     await userEvent.click(bar(el)!.querySelector<HTMLElement>("[data-last-added-detail]")!);
@@ -199,7 +203,9 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe("Juice");
+    expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe(
+      "Juice\u00a0250\u00a0ml",
+    );
     const amount = picker.shadowRoot!.querySelector("wt-price-input")!;
     expect(amount.label).toBe(t("line.amount"));
     await amount.updateComplete;
@@ -305,7 +311,7 @@ describe("till-table-order-screen: Split quantity on a draft line", () => {
     expect(getComputedStyle(family).fontFamily).toBe(getComputedStyle(el).fontFamily);
     expect(getComputedStyle(family.querySelector(".row-qty")!).fontSize).toBe("16px");
     expect(getComputedStyle(family.querySelector(".row-name")!).fontSize).toBe("16px");
-    expect(getComputedStyle(family.querySelector(".row-qty")!).fontWeight).toBe("600");
+    expect(getComputedStyle(family.querySelector(".row-qty")!).fontWeight).toBe("500");
     expect(getComputedStyle(family.querySelector(".row-name")!).fontWeight).toBe("500");
     expect(getComputedStyle(fold).cursor).toBe("pointer");
     expect(fold.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -376,7 +382,7 @@ describe("till-table-order-screen: a note being written while other lines move",
   it("keeps its dish and note when another section loses a line", async () => {
     const el = await writingColasNote();
     el.shadowRoot!.querySelector<HTMLElement>(
-      '[data-draft-select][aria-label="Select · Flan ×1"]',
+      '[data-draft-select][aria-label="Select · Flan"]',
     )!.click();
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();

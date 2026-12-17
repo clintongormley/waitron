@@ -520,7 +520,7 @@ describe("New order: compact rows", () => {
     await tap(el, "Beer");
     expect(rows(el)).toEqual(["Beer ×2"]);
     const row = await rowOf(el, 0);
-    expect(row.querySelector(".row-qty")!.textContent!.trim()).toBe("2");
+    expect(row.querySelector(".row-name")!.textContent!.trim()).toBe("Beer\u00a0×\u00a02");
     expect(
       [...root(el).querySelectorAll<TillBasket>("till-basket")].flatMap((basket) => [
         ...basket.shadowRoot!.querySelectorAll("[data-draft-row]"),
@@ -567,7 +567,7 @@ describe("New order: compact rows", () => {
     expect(select.slot).toBe("grip-0");
     await focusTick(select);
     expect(select.classList.contains("draft-row-select")).toBe(true);
-    expect(select.getAttribute("aria-label")).toBe("Select · Beer ×1");
+    expect(select.getAttribute("aria-label")).toBe("Select · Beer");
     expect(select.textContent!.trim()).toBe("");
     const box = select.querySelector<HTMLElement>(".draft-select-box")!;
     const look = getComputedStyle(box);
@@ -621,9 +621,9 @@ describe("New order: compact rows", () => {
       box.getAttribute("aria-label"),
     );
     expect(names).toEqual([
-      "Select · Beer ×1",
-      "Select · Beer ×2",
-      "Select · Beer ×2 · 2 × Cheese · No ice",
+      "Select · Beer",
+      "Select · Beer\u00a0×\u00a02",
+      "Select · Beer\u00a0×\u00a02 · Cheese\u00a0×\u00a02 · No ice",
     ]);
   });
 

@@ -117,11 +117,13 @@ async function mount(theme: "light" | "dark", lines: OrderLine[], props: Partial
 afterEach(cleanupWidgets);
 
 describe.each(["light", "dark"] as const)("compact draft rows a11y (%s theme)", (theme) => {
-  it("a plain row has no violations and one button named by quantity, name and price", async () => {
+  it("a plain row has no violations and one button named by name, quantity and price", async () => {
     const { el, host } = await mount(theme, [{ product: croquettes, quantity: "2" }]);
     expect(el.shadowRoot!.querySelectorAll("button")).toHaveLength(1);
     const price = formatMoney("15.60", currentLocale()).replace(/[.]/g, "\\.");
-    const named = page.getByRole("button", { name: new RegExp(`^2 Croquettes .*${price}$`) });
+    const named = page.getByRole("button", {
+      name: new RegExp(`^Croquettes\\s+×\\s+2 .*${price}$`),
+    });
     expect(named.elements()).toHaveLength(1);
     await expectNoA11yViolations(host);
   });

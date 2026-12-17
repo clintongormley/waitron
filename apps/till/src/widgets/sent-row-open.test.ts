@@ -161,7 +161,7 @@ it("keeps the served dish apart from the two left on one line or three identical
   );
   await tap(line, toggle("bravas"));
   expect(opened(line)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
-  expect(text(find(line, "[data-served-line=bravas] .row-qty")!)).toBe("1");
+  expect(text(find(line, "[data-served-line=bravas] .row-name")!)).toBe("bravas");
   cleanupWidgets();
   const portions = await mount(
     sentCurrent([
@@ -173,7 +173,7 @@ it("keeps the served dish apart from the two left on one line or three identical
   );
   await tap(portions, toggle("burger-2"));
   expect(opened(portions)).toEqual([["burger-2", null, ["Serve 1", "Serve 2"]]]);
-  expect(text(find(portions, "[data-served-line=burger-1] .row-qty")!)).toBe("1");
+  expect(text(find(portions, "[data-served-line=burger-1] .row-name")!)).toBe("Burger");
   const serves = collect(portions, "serve-lines");
   await tap(portions, "[data-sent-serve=one]");
   expect(serves).toEqual([{ items: [{ lineId: "burger-2", quantity: "1" }] }]);
@@ -231,7 +231,7 @@ it("a weighed dish, or one not counted in whole portions, offers one Serve for t
   ]);
 });
 
-it("draws a measured dish's unit after its quantity, and starts every dish's name at one place, a gap after the longest quantity", async () => {
+it("draws a measured dish's unit after its quantity, and starts every dish's name at one place, before its amount", async () => {
   const el = await mount(
     sentCurrent([
       sentDish("juice", {
@@ -252,32 +252,26 @@ it("draws a measured dish's unit after its quantity, and starts every dish's nam
   );
   const li = (line: string) => find(el, toggle(line))!.closest("li")!;
   const qty = (line: string) => text(li(line).querySelector(".row-qty")!);
-  expect([qty("juice"), qty("ham"), qty("croquettes")]).toEqual(["250 ml", "0.35 kg", "2"]);
+  expect([qty("juice"), qty("ham"), qty("croquettes")]).toEqual(["250 ml", "0.35 kg", "× 2"]);
   const nameStarts = () =>
     ["juice", "ham", "croquettes", "bravas"].map(
       (line) => li(line).querySelector(".product-name")!.getBoundingClientRect().left,
     );
   const names = nameStarts();
   expect(names).toEqual(names.map(() => names[0]));
-  // The column leaves room for an open dish's bold quantity, so the gap is measured in bold: how
-  // much wider bold is depends on the machine's font.
-  const ends = ["juice", "ham"].map((line) => {
-    const cell = li(line).querySelector<HTMLElement>(".row-qty")!;
-    cell.style.fontWeight = "var(--wt-font-weight-bold)";
-    const range = document.createRange();
-    range.selectNodeContents(cell);
-    range.setEndBefore(cell.querySelector(".row-sizer")!);
-    return range.getBoundingClientRect().right;
-  });
-  expect(nameStarts()).toEqual(names);
-  expect(names[0]! - Math.max(...ends)).toBeCloseTo(4, 0);
+  for (const line of ["juice", "ham"]) {
+    expect(rectOf(li(line), ".row-qty").left).toBeGreaterThanOrEqual(
+      rectOf(li(line), ".product-name").right,
+    );
+  }
   await tap(el, toggle("juice"));
+  expect(nameStarts()).toEqual(names);
   expect(find(el, "li[data-open] [data-sent-more]")!.getAttribute("sheet-label")).toBe(
-    "250 ml juice",
+    "juice\u00a0250\u00a0ml",
   );
 });
 
-it("starts a name 28 px into the row in an order without a unit, also once its dish with one has gone", async () => {
+it("keeps names at the row edge as a dish with a unit comes and goes", async () => {
   const counted = [
     sentDish("croquettes", { quantity: "2.000" }),
     sentDish("bravas", { quantity: "12.000", lineNo: 2 }),
@@ -295,14 +289,14 @@ it("starts a name 28 px into the row in an order without a unit, also once its d
     el.snapshot = { ...el.snapshot!, current: sentCurrent(dishes) };
     await el.updateComplete;
   };
-  for (const indent of indents()) expect(indent).toBeCloseTo(28, 1);
+  for (const indent of indents()) expect(indent).toBeCloseTo(0, 1);
   await show([
     ...counted,
     sentDish("salad", { countsWholePortions: false, unitName: { en: "rac" }, lineNo: 3 }),
   ]);
-  for (const indent of indents()) expect(indent).toBeGreaterThan(34);
+  for (const indent of indents()) expect(indent).toBeCloseTo(0, 1);
   await show(counted);
-  for (const indent of indents()) expect(indent).toBeCloseTo(28, 1);
+  for (const indent of indents()) expect(indent).toBeCloseTo(0, 1);
 });
 
 it.each([390, 1280])(
@@ -325,7 +319,7 @@ it.each([390, 1280])(
       expect(salad.querySelector(".row-more")).toBeNull();
       await expect
         .element(salad)
-        .toHaveAccessibleName(new RegExp(`^1 ${unit} ?salad.*Served`, "u"));
+        .toHaveAccessibleName(new RegExp(`^salad\u00a01\u00a0${unit}.*Served`, "u"));
       await tap(el, toggle("bravas"));
       expect(openMenu(el)?.querySelector("[data-sent-serve=one]")).toBeVisible();
       el.remove();
@@ -352,7 +346,8 @@ it("at 390 wide a long unit wraps its quantity and leaves the dish's name room",
   const name = li.querySelector(".row-text")!.getBoundingClientRect();
   const textArea = li.querySelector(".row-price")!.getBoundingClientRect().left - open.left;
   expect(name.width).toBeGreaterThanOrEqual(textArea / 2);
-  expect(name.left - range.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
+  expect(range.getClientRects().length).toBeGreaterThan(1);
+  expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(name.right);
 });
 
 it("after Serve 1 the same row stays open and reads the new count", async () => {
@@ -367,7 +362,7 @@ it("after Serve 1 the same row stays open and reads the new count", async () => 
   };
   await el.updateComplete;
   expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
-  expect(text(find(el, "[data-served-line=bravas] .row-qty")!)).toBe("1");
+  expect(text(find(el, "[data-served-line=bravas] .row-name")!)).toBe("bravas");
 });
 
 const focused = (el: Panel) => root(el).activeElement as HTMLElement | null;
@@ -1214,7 +1209,12 @@ it.each([390, 844, 1280])(
   "at %i wide opening the sheet leaves the row quantity and name in place",
   async (width) => {
     await page.viewport(width, 800);
-    const el = await mount(sentCurrent([sentDish("bravas"), sentDish("water", { lineNo: 2 })]));
+    const el = await mount(
+      sentCurrent([
+        sentDish("bravas", { name: "water", quantity: "2.000" }),
+        sentDish("water", { quantity: "2.000", lineNo: 2, note: "cold" }),
+      ]),
+    );
     await tap(el, toggle("water"));
     const closed = find(el, "[data-fired-line=bravas]")!;
     const open = find(el, "li[data-open]")!;
@@ -1244,8 +1244,13 @@ it.each([390, 844, 1280])(
     const el = await mount(
       sentCurrent([
         sentDish("croquettes", { quantity: "3.000", servedQuantity: "1.000", note: "no salt" }),
-        sentDish("water", { lineNo: 2, servedQuantity: "1.000", servedAt: at(50) }),
-        sentDish("sirloin", { lineNo: 3 }),
+        sentDish("water", {
+          lineNo: 2,
+          quantity: "2.000",
+          servedQuantity: "2.000",
+          servedAt: at(50),
+        }),
+        sentDish("sirloin", { lineNo: 3, quantity: "2.000" }),
       ]),
     );
     const onNameLine = (line: string) => {
@@ -1346,13 +1351,13 @@ it("opening a split row keeps its own count and its kitchen note in place", asyn
     const second = rectOf(li, ".row-more");
     return [second.left - name.left, second.top - name.bottom];
   };
-  expect(quantity()).toBe("2");
-  expect(text(find(el, "[data-served-line=bravas] .row-qty")!)).toBe("1");
+  expect(quantity()).toBe("× 2");
+  expect(text(find(el, "[data-served-line=bravas] .row-name")!)).toBe("bravas");
   const closed = under();
   expect(text(li.querySelector(".row-more")!)).toBe("no salt");
   await tap(el, toggle("bravas"));
   expect(li.hasAttribute("data-open")).toBe(true);
-  expect(quantity()).toBe("2");
+  expect(quantity()).toBe("× 2");
   expect(text(li.querySelector(".row-more")!)).toBe("no salt");
   expect(li.querySelector(".row-note")).toBeNull();
   expect(li.querySelector("[data-sent-open-count], .sent-open-count")).toBeNull();
@@ -1403,7 +1408,7 @@ it("tapping the dish opens the sheet and asks for details without serving", asyn
     updateComplete: Promise<unknown>;
   };
   expect(more.bottomSheet).toBe(true);
-  expect(more.getAttribute("sheet-label")).toBe("2 Burger");
+  expect(more.getAttribute("sheet-label")).toBe("Burger\u00a0×\u00a02");
   expect(more.querySelector("[slot=opener]")?.getAttribute("aria-haspopup")).toBe("dialog");
   const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   expect(popup.matches(":popover-open")).toBe(true);
@@ -1468,7 +1473,7 @@ it("names the dish's sheet in Spanish", async () => {
   setLocale("es");
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
   await tap(el, toggle("bravas"));
-  expect(openMenu(el)?.getAttribute("sheet-label")).toBe("2 bravas");
+  expect(openMenu(el)?.getAttribute("sheet-label")).toBe("bravas\u00a0×\u00a02");
 });
 
 it.each([390, 844, 1280])(
@@ -1478,8 +1483,13 @@ it.each([390, 844, 1280])(
     const el = await mount(
       sentCurrent([
         sentDish("croquettes", { quantity: "3.000", servedQuantity: "1.000" }),
-        sentDish("water", { lineNo: 2, servedQuantity: "1.000", servedAt: at(50) }),
-        sentDish("sirloin", { lineNo: 3 }),
+        sentDish("water", {
+          lineNo: 2,
+          quantity: "2.000",
+          servedQuantity: "2.000",
+          servedAt: at(50),
+        }),
+        sentDish("sirloin", { lineNo: 3, quantity: "2.000" }),
       ]),
     );
     const top = (li: Element, cell: string) => rectOf(li, cell).top;

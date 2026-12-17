@@ -111,12 +111,12 @@ async function tableOrderAt(
   return { screen: el, shell };
 }
 
-/** The left edge of each sent row's quantity on the table screen at `width`. */
-async function tableSentQuantities(width: number): Promise<number[]> {
+/** The left edge of each sent row's name on the table screen at `width`. */
+async function tableSentNames(width: number): Promise<number[]> {
   const { screen, shell } = await tableOrderAt(width);
   const panel = screen.shadowRoot!.querySelector("till-sent-orders")!;
   await panel.updateComplete;
-  const starts = [...panel.shadowRoot!.querySelectorAll(".sent-row .row-qty")].map(
+  const starts = [...panel.shadowRoot!.querySelectorAll(".sent-row .row-name")].map(
     (quantity) => quantity.getBoundingClientRect().left,
   );
   leave(shell);
@@ -134,9 +134,9 @@ const sides = (element: Element) => {
 };
 
 it.each([390, 700])(
-  "starts a Counter row's quantity where the table screen's sent row starts its quantity at %i px",
+  "starts a Counter row's name where the table screen's sent row starts its name at %i px",
   async (width) => {
-    const sent = await tableSentQuantities(width);
+    const sent = await tableSentNames(width);
     expect(sent.length, "the table screen's sent rows").toBeGreaterThan(1);
     expect(new Set(sent).size, "one start for every sent row").toBe(1);
     expect(sent[0], "inside the page's padding").toBeGreaterThan(
@@ -144,7 +144,7 @@ it.each([390, 700])(
     );
     const { screen, basket } = await counterAt(width);
     expect(screen.hasAttribute("wide")).toBe(false);
-    const quantities = [...basket.shadowRoot!.querySelectorAll(".row-qty")].map(
+    const quantities = [...basket.shadowRoot!.querySelectorAll(".row-name")].map(
       (quantity) => quantity.getBoundingClientRect().left,
     );
     expect(quantities).toEqual([sent[0], sent[0]]);
@@ -314,13 +314,13 @@ it.each([390, 700, 1024])(
   },
 );
 
-it("starts a wide Counter row's quantity as far into the order column as the wide table screen's sent row", async () => {
+it("starts a wide Counter row's name as far into the order column as the wide table screen's sent row", async () => {
   const width = 1024;
   const table = await tableOrderAt(width);
   const panel = table.screen.shadowRoot!.querySelector("till-sent-orders")!;
   await panel.updateComplete;
   const tableColumn = tableBar(table.screen).left;
-  const sent = [...panel.shadowRoot!.querySelectorAll(".sent-row .row-qty")].map(
+  const sent = [...panel.shadowRoot!.querySelectorAll(".sent-row .row-name")].map(
     (quantity) => quantity.getBoundingClientRect().left - tableColumn,
   );
   leave(table.shell);
@@ -330,7 +330,7 @@ it("starts a wide Counter row's quantity as far into the order column as the wid
   const { screen, basket } = await counterAt(width);
   expect(screen.hasAttribute("wide")).toBe(true);
   const column = screen.shadowRoot!.querySelector(".basket-cell")!.getBoundingClientRect().left;
-  const quantities = [...basket.shadowRoot!.querySelectorAll(".row-qty")].map(
+  const quantities = [...basket.shadowRoot!.querySelectorAll(".row-name")].map(
     (quantity) => quantity.getBoundingClientRect().left - column,
   );
   expect(quantities).toEqual([sent[0], sent[0]]);
@@ -341,8 +341,8 @@ it("starts a wide Counter row's quantity as far into the order column as the wid
   const opened = sheet.closest(".order-lines > .draft-row")!;
   const frameInside =
     opened.getBoundingClientRect().left + parseFloat(getComputedStyle(opened).borderLeftWidth);
-  const quantity = opened.querySelector(".row-qty")!.getBoundingClientRect().left;
-  expect(quantity - column, "an opened row's quantity").toBe(sent[0]);
+  const quantity = opened.querySelector(".row-name")!.getBoundingClientRect().left;
+  expect(quantity - column, "an opened row's name").toBe(sent[0]);
   expect(quantity - frameInside, "clear of its frame").toBeGreaterThan(
     tokenLength(document.body, "--wt-space-6"),
   );

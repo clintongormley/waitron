@@ -240,7 +240,7 @@ async function sentRowsShown(el: TillTableOrderScreen) {
   return [...panel.shadowRoot!.querySelectorAll<HTMLElement>(".sent-row")].map((row) => ({
     fired: row.dataset.firedLine ?? null,
     served: row.dataset.servedLine ?? null,
-    words: [".row-qty", ".row-name", ".row-more", ".row-price"]
+    words: [".row-name", ".row-more", ".row-price"]
       .map((part) => row.querySelector(part)?.textContent!.replace(/\s+/g, " ").trim())
       .filter((part) => part !== undefined)
       .join(" "),
@@ -600,8 +600,8 @@ describe("till-table-order-screen", () => {
     });
     expect(el.shadowRoot!.querySelector(".head-actions .badge, .drawer-handle")).toBeNull();
     expect(await sentRowsShown(el)).toEqual([
-      { fired: "line-1", served: null, words: "1 Café €1.50" },
-      { fired: null, served: "line-2", words: "1 Café €1.50" },
+      { fired: "line-1", served: null, words: "Café €1.50" },
+      { fired: null, served: "line-2", words: "Café €1.50" },
     ]);
 
     const sentRoot = el.shadowRoot!.querySelector("till-sent-orders")!.shadowRoot!;
@@ -616,8 +616,8 @@ describe("till-table-order-screen", () => {
     el.currentOrders = sentRows([servedNow, servedLine]);
     await el.updateComplete;
     expect(await sentRowsShown(el)).toEqual([
-      { fired: null, served: "line-1", words: "1 Café €1.50" },
-      { fired: null, served: "line-2", words: "1 Café €1.50" },
+      { fired: null, served: "line-1", words: "Café €1.50" },
+      { fired: null, served: "line-2", words: "Café €1.50" },
     ]);
   });
 
@@ -1141,10 +1141,10 @@ describe("till-table-order-screen", () => {
       const { el } = await mount({ courses: serviceCourses, products: menu });
       await ring(el, [steak, "1"], [beer, "1"], [bread, "1"], [croquettes, "1"]);
       expect(sectionNames(el)).toEqual([
-        { heading: null, lines: ["Bread ×1"] },
-        { heading: null, lines: ["Beer ×1"] },
-        { heading: null, lines: ["Croquetas ×1"] },
-        { heading: null, lines: ["Steak ×1"] },
+        { heading: null, lines: ["Bread"] },
+        { heading: null, lines: ["Beer"] },
+        { heading: null, lines: ["Croquetas"] },
+        { heading: null, lines: ["Steak"] },
       ]);
     });
 
@@ -1157,13 +1157,13 @@ describe("till-table-order-screen", () => {
         serviceCourses.find(({ id }) => id === "drinks"),
       );
       await el.updateComplete;
-      expect(sectionNames(el)).toEqual([{ heading: null, lines: ["Beer ×1", "Steak ×1"] }]);
+      expect(sectionNames(el)).toEqual([{ heading: null, lines: ["Beer", "Steak"] }]);
     });
 
     it("shows one section with no heading when the venue has no courses, and still lets a line be picked", async () => {
       const { el } = await mount({ courses: [], products: menu });
       await ring(el, [steak, "1"], [beer, "1"]);
-      expect(sectionNames(el)).toEqual([{ heading: null, lines: ["Beer ×1", "Steak ×1"] }]);
+      expect(sectionNames(el)).toEqual([{ heading: null, lines: ["Beer", "Steak"] }]);
       await toggle(el, "Beer");
       expect(actionKinds(el)).toEqual(["fire-selected"]);
     });
@@ -1806,9 +1806,7 @@ describe("till-table-order-screen", () => {
     const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
     /** Like `text`, but keeps the non-breaking spaces a time phrase holds. */
     const words = (node: Element) => node.textContent!.replace(/[ \t\n\r]+/g, " ").trim();
-    /** A sent row's quantity, then its name, as the row draws them in two cells. */
-    const qtyName = (row: Element) =>
-      `${text(row.querySelector(".row-qty")!)} ${text(row.querySelector(".row-name")!)}`;
+    const qtyName = (row: Element) => text(row.querySelector(".row-name")!);
     /** The group a held heading's Fire names, since the heading itself reads "Held". */
     const fireLabel = (row: Element) =>
       row.querySelector("[data-group-fire]")!.getAttribute("aria-label");
@@ -1898,16 +1896,14 @@ describe("till-table-order-screen", () => {
           qtyName(row),
         ]),
       ).toEqual([
-        ["l-steak", "2 Steak"],
-        ["l-fish", "1 Fish"],
+        ["l-steak", "Steak × 2"],
+        ["l-fish", "Fish"],
       ]);
       const companion = mains.querySelector('[data-companion="l-wine-elsewhere"]')!;
-      expect(qtyName(companion)).toBe("1 Wine");
+      expect(qtyName(companion)).toBe("Wine");
       expect(text(companion.querySelector(".row-more")!)).toBe(t("table.sent_other_bill"));
       expect(companion.querySelector(".row-price, button, wt-button, input")).toBeNull();
-      expect(qtyName(panel.shadowRoot!.querySelector('[data-fired-line="l-beer"]')!)).toBe(
-        "1 Beer",
-      );
+      expect(qtyName(panel.shadowRoot!.querySelector('[data-fired-line="l-beer"]')!)).toBe("Beer");
     });
 
     it("moves a held group up or down among the held groups, sending the whole held order", async () => {
@@ -1939,7 +1935,7 @@ describe("till-table-order-screen", () => {
       expect(dialog.open).toBe(false);
       await openFreshMove(el);
       expect(dialog.open).toBe(true);
-      expect(draftRowLabel(draftRow(el, 0)!)).toBe("Steak ×2");
+      expect(draftRowLabel(draftRow(el, 0)!)).toBe("Steak × 2");
       const targets = [...dialog.querySelectorAll<HTMLElement>("[data-draft-move-to]")];
       expect(targets.map((target) => target.dataset.draftMoveTo)).toEqual([
         "fire",
@@ -1972,7 +1968,7 @@ describe("till-table-order-screen", () => {
         groups: groups.map((row) => (row.id === "g5" ? { ...row, summary: odd } : row)),
       });
       await openFreshMove(el);
-      expect(draftRowLabel(draftRow(el, 0)!)).toBe(`${odd} ×2`);
+      expect(draftRowLabel(draftRow(el, 0)!)).toBe(`${odd} × 2`);
       expect(moveChoiceText(control(el, '[data-draft-move-to="join:g5"]')!)).toBe("Joins Group 5");
     });
 
@@ -2002,7 +1998,7 @@ describe("till-table-order-screen", () => {
       });
       expect(
         el.shadowRoot!.querySelector('[data-sent-fallback-line="l-unknown"]')!.textContent,
-      ).toContain("2 × Unknown unit");
+      ).toContain("Unknown unit\u00a0×\u00a02");
       expect(el.shadowRoot!.querySelector('[data-split-group-line="l-unknown"]')).toBeNull();
     });
 

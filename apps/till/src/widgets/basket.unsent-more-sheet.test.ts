@@ -220,7 +220,7 @@ it("shows the extra count per dish in the sheet for two matching parked dishes",
     listed,
     { ...listed, id: "l-3", lineNo: 3 },
   ]);
-  expect(said(facts(more))).toBe("2 × Cheese");
+  expect(said(facts(more))).toBe("Cheese × 2");
 });
 
 it("says a parked dish's allergens are not yet reviewed in its sheet", async () => {

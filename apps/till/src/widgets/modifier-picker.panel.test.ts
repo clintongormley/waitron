@@ -261,11 +261,11 @@ describe("the dish options panel while adding", () => {
   });
 
   it.each([
-    ["en-GB", "0.35 kg · €16.50/kg"],
-    ["es-ES", "0,35 kg · 16,50\u00a0€/kg"],
+    ["en-GB", "Hake\u00a00.35\u00a0kg", "€16.50/kg"],
+    ["es-ES", "Hake\u00a00,35\u00a0kg", "16,50\u00a0€/kg"],
   ])(
-    "subtitles a weighed dish in %s with its weight, then its price a kilo",
-    async (locale, shown) => {
+    "shows the weight beside the dish in %s and the price per kilo underneath",
+    async (locale, heading, price) => {
       setLocale(locale);
       const { el: picker } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product: {
@@ -278,7 +278,8 @@ describe("the dish options panel while adding", () => {
         quantity: "0.350",
       });
       await picker.updateComplete;
-      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(shown);
+      const bar = picker.shadowRoot!.querySelector("wt-top-bar")!;
+      expect([bar.heading, bar.subtitle]).toEqual([heading, price]);
     },
   );
 
@@ -474,6 +475,30 @@ describe("the dish options panel while adding", () => {
     expect(picker.shadowRoot!.querySelector(".selected-total")).toBeNull();
     expect(picker.shadowRoot!.querySelector(".running")).toBeNull();
     expect(picker.shadowRoot!.textContent).not.toContain("*");
+  });
+
+  it("shows a measured size's amount even when the parent is counted", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: {
+        ...sirloin,
+        pricingUnit: "each",
+        variants: [
+          {
+            id: "weighed",
+            name: "By weight",
+            customerName: null,
+            kitchenName: null,
+            unitPrice: "20.00",
+            pricingUnit: "weight",
+            available: true,
+            category: null,
+            allergens: null,
+          },
+        ],
+      },
+      quantity: "0.350",
+    });
+    expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Sirloin\u00a00.35\u00a0kg");
   });
 
   it("heads a sized dish being added with its own name and its sizes' price range", async () => {

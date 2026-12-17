@@ -107,11 +107,10 @@ const second = (el: Panel, selector: string) => {
   const line = find(el, selector).querySelector(".row-more");
   return line === null ? "" : text(line);
 };
-/** A row's quantity, name and price columns. */
+/** A row's name with amount and price. */
 const shownLines = (el: Panel, attribute: string) =>
   every(el, `[${attribute}]`).map((node) => [
     node.getAttribute(attribute),
-    text(node.querySelector(".row-qty")!),
     text(node.querySelector(".row-name")!),
     text(node.querySelector(".row-price")!),
   ]);
@@ -480,11 +479,11 @@ it("serves the active remainder from the opened row, one row per dish, with the 
       }),
     ]),
   );
-  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "2", "Bravas", "€6.00"]]);
+  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "Bravas × 2", "€6.00"]]);
   expect(second(el, "[data-fired-line=Bravas]")).toBe("Ready 3 min ago");
   expect(shownLines(el, "data-served-line")).toEqual([
-    ["Bravas", "1", "Bravas", "€3.00"],
-    ["Bravas", "1", "Bravas", "€3.00"],
+    ["Bravas", "Bravas", "€3.00"],
+    ["Bravas", "Bravas", "€3.00"],
   ]);
   expect(second(el, "[data-charged-cancellation]")).toBe("Cancelled, charged");
   const calls = collect(el, "serve-lines");
@@ -506,10 +505,10 @@ it("keeps the served and charged-cancelled amounts out of the Courses price stil
     ]),
     { coursePrices: new Map([["Bravas", { amount: decimal("8.03"), covered: false }]]) },
   );
-  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "2", "Bravas", "€4.01"]]);
+  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "Bravas × 2", "€4.01"]]);
   expect(shownLines(el, "data-served-line")).toEqual([
-    ["Bravas", "1", "Bravas", "€2.01"],
-    ["Bravas", "1", "Bravas", "€2.01"],
+    ["Bravas", "Bravas", "€2.01"],
+    ["Bravas", "Bravas", "€2.01"],
   ]);
 });
 
@@ -643,7 +642,7 @@ it("labels companions by bill without a price or line action, and fires the whol
   );
   const el = await mount(data);
   const companion = find(el, "[data-held-group=g] [data-companion=guest]");
-  expect(companion.textContent).toContain("2 × Lime");
+  expect(companion.textContent).toContain("Lime\u00a0×\u00a02");
   expect(companion.textContent).toContain("Patio guests");
   expect(companion.textContent).not.toContain("888.88");
   expect(companion.querySelector("wt-button")).toBeNull();
@@ -1198,7 +1197,7 @@ it.each(["busy", "unreleased"] as const)(
       "second",
       "first",
     ]);
-    expect(shownLines(el, "data-fired-line")[1]).toEqual(["first", "2", "first", "€3.00"]);
+    expect(shownLines(el, "data-fired-line")[1]).toEqual(["first", "first × 2", "€3.00"]);
     await serveLeft(el, '[data-fired-line="first"]');
     expect(calls).toEqual([{ items: [{ lineId: "first", quantity: "2" }] }]);
   },
@@ -1308,15 +1307,16 @@ it.each([
         ],
       ),
     );
-    const qty = (selector: string) => text(find(el, `${selector} .row-qty`));
-    expect(qty("[data-fired-line=ready]")).toBe(ready);
-    expect(text(find(el, "[data-fired-line=ready] .row-name"))).toBe("Queso 1.5, × maduro");
-    expect(second(el, "[data-fired-line=with-extra]")).toContain(`${firing} kg Salsa 0.5, × suave`);
-    expect(qty("[data-fired-line=firing]")).toBe(firing);
-    expect(qty("[data-served-line=served]")).toBe(served);
-    expect(qty("[data-served-line=charged]")).toBe(ready);
-    expect(qty("[data-held-line=held]")).toBe(held);
-    expect(qty("[data-companion=companion]")).toBe(companion);
+    const label = (selector: string) => text(find(el, `${selector} .row-name`));
+    expect(text(find(el, "[data-fired-line=ready] .row-name"))).toBe(
+      `Queso 1.5, × maduro × ${ready}`,
+    );
+    expect(second(el, "[data-fired-line=with-extra]")).toContain(`Salsa 0.5, × suave ${firing} kg`);
+    expect(label("[data-fired-line=firing]")).toBe(`firing × ${firing}`);
+    expect(label("[data-served-line=served]")).toBe(`served × ${served}`);
+    expect(label("[data-served-line=charged]")).toBe(`charged × ${ready}`);
+    expect(label("[data-held-line=held]")).toBe(`held × ${held}`);
+    expect(label("[data-companion=companion]")).toBe(`companion × ${companion}`);
     const calls = collect(el, "serve-lines");
     await serveLeft(el, "[data-fired-line=ready]");
     expect(calls).toEqual([{ items: [{ lineId: "ready", quantity: "0.125" }] }]);
@@ -1787,8 +1787,8 @@ it("A803 portion grouping: two identical sent portions show one row of 2, and it
     { lines: burgers },
   );
   expect(shownLines(el, "data-fired-line")).toEqual([
-    ["burger-3", "1", "Burger", "€9.50"],
-    ["burger-1", "2", "Burger", "€19.00"],
+    ["burger-3", "Burger", "€9.50"],
+    ["burger-1", "Burger × 2", "€19.00"],
   ]);
   const calls = collect(el, "serve-lines");
   await serveLeft(el, "[data-fired-line=burger-1]");
@@ -1811,8 +1811,8 @@ it("shows identical portions in separate served and active rows, and serves only
     ]),
     { lines: [{ ...burgers[0]!, servedAt: at(55) }, burgers[1]!, burgers[2]!] },
   );
-  expect(shownLines(el, "data-fired-line")).toEqual([["burger-2", "2", "Burger", "€19.00"]]);
-  expect(shownLines(el, "data-served-line")).toEqual([["burger-1", "1", "Burger", "€9.50"]]);
+  expect(shownLines(el, "data-fired-line")).toEqual([["burger-2", "Burger × 2", "€19.00"]]);
+  expect(shownLines(el, "data-served-line")).toEqual([["burger-1", "Burger", "€9.50"]]);
   const served = find(el, "[data-served-line] [data-sent-row]");
   expect(served.querySelector(".row-more")).toBeNull();
   expect(find(el, '[data-served-line=burger-1] > wt-icon[name="check"]').checkVisibility()).toBe(
@@ -1840,7 +1840,7 @@ it("A803 portion grouping: identical held portions show one row in their group",
     current([], [group("g", [burger("burger-1", 1, held), burger("burger-2", 2, held)])]),
     { lines: burgers.map((line) => ({ ...line, firedAt: null, groupId: "g" })) },
   );
-  expect(shownLines(el, "data-held-line")).toEqual([["burger-1", "2", "Burger", "€19.00"]]);
+  expect(shownLines(el, "data-held-line")).toEqual([["burger-1", "Burger × 2", "€19.00"]]);
   expect(second(el, "[data-held-line=burger-1]")).toBe("");
 });
 
@@ -1862,8 +1862,8 @@ it("A803 portion grouping: a portion ticked for a guest's allergy stands apart f
     } as Partial<Panel>,
   );
   expect(shownLines(el, "data-fired-line")).toEqual([
-    ["burger-1", "2", "Burger", "€19.00"],
-    ["burger-3", "1", "BurgerBlue shirt", "€9.50"],
+    ["burger-1", "Burger × 2", "€19.00"],
+    ["burger-3", "BurgerBlue shirt", "€9.50"],
   ]);
 });
 
@@ -2106,9 +2106,9 @@ it("combines covered soups of the same type but separates a surcharge and anothe
   );
   const el = await mount(data, { lines, setMenus });
   expect(shownLines(el, "data-fired-line")).toEqual([
-    ["soup-one", "3", "Soup menu", "€0.00"],
-    ["soup-special", "1", "Soup menu", "€0.00"],
-    ["soup-surcharge", "1", "Soup +€5.00", "€5.00"],
+    ["soup-one", "Soup × 3 menu", "€0.00"],
+    ["soup-special", "Soup menu", "€0.00"],
+    ["soup-surcharge", "Soup +€5.00", "€5.00"],
   ]);
 });
 
@@ -2121,7 +2121,7 @@ it("offers keyboard selection for a sent dish and a mixed course", async () => {
     },
   );
   const beer = find(el, '[data-sent-select="Beer"]');
-  expect(beer).not.toBeNull();
+  expect(beer.getAttribute("aria-label")).toBe("Select · Beer");
   beer.focus();
   await userEvent.keyboard(" ");
   expect(ticks).toEqual([["Beer"]]);

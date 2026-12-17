@@ -45,12 +45,11 @@ describe("New order quantities keep display separate from submission", () => {
           expect(lead.checkVisibility()).toBe(true);
           expect(quantity.checkVisibility()).toBe(true);
           expect(lead.textContent).toBe("Jamón 1.5, 2 small");
-          expect(quantity.textContent).toBe(locale === "es" ? "0,375 kg" : "0.375 kg");
-          const quantityText = document.createRange();
-          quantityText.selectNodeContents(quantity);
-          expect(
-            lead.getBoundingClientRect().left - quantityText.getBoundingClientRect().right,
-          ).toBeGreaterThanOrEqual(4);
+          expect(lead.parentElement!.textContent!.trim()).toBe(
+            locale === "es"
+              ? "Jamón 1.5, 2 small\u00a00,375\u00a0kg"
+              : "Jamón 1.5, 2 small\u00a00.375\u00a0kg",
+          );
           expect(basket.shadowRoot!.textContent).toContain("Cut 1.5, 2 small");
           expect(draft.lines[0]!.quantity).toBe("0.375");
           expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
@@ -102,7 +101,12 @@ describe("New order quantities keep display separate from submission", () => {
           "[data-draft-sections] till-basket",
         )!;
         await basket.updateComplete;
-        expect(basket.shadowRoot!.querySelector(".row-qty")!.textContent).toBe(
+        expect(
+          basket
+            .shadowRoot!.querySelector(".row-qty")!
+            .textContent!.trim()
+            .replaceAll("\u00a0", " "),
+        ).toBe(
           (locale === "es" ? "0,35" : "0.35") + (abbreviation === "" ? " su" : ` ${abbreviation}`),
         );
         expect(store(el).lines[0]!.quantity).toBe("0.350");
@@ -139,6 +143,7 @@ describe("New order quantities keep display separate from submission", () => {
     const name = basket.shadowRoot!.querySelector(".row-text")!.getBoundingClientRect();
     const price = basket.shadowRoot!.querySelector(".row-price")!.getBoundingClientRect();
     expect(name.width).toBeGreaterThanOrEqual((price.left - open.left) / 2);
-    expect(name.left - quantity.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
+    expect(quantity.getClientRects().length).toBeGreaterThan(1);
+    expect(quantity.getBoundingClientRect().right).toBeLessThanOrEqual(price.left);
   });
 });

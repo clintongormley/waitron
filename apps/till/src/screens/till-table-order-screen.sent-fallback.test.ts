@@ -53,7 +53,7 @@ it.each([false, true])(
       ),
     ).toEqual(["stored-dish", "stored-served"]);
     const dish = fallback!.querySelector('[data-sent-fallback-line="stored-dish"]')!;
-    expect(dish.textContent!.replace(/\s+/g, " ")).toContain("2 × Recorded dish");
+    expect(dish.textContent!.replace(/\s+/g, " ")).toContain("Recorded dish × 2");
     expect(dish.textContent).toContain("No salt $& $'");
     const gluten = dish.querySelector('wt-icon[name="allergen-gluten"]');
     expect(gluten?.getAttribute("role")).toBe("img");
@@ -106,7 +106,9 @@ it("prices a stored extra by the measure its price is for, as the box bills it",
   el.style.width = "1280px";
   await resized(el);
   const extra = el.shadowRoot!.querySelector('[data-sent-fallback-extra="stored-extra"]')!;
-  expect(extra.querySelector(".sent-fallback-name")!.textContent!.trim()).toBe("0.15 kg Ham");
+  expect(extra.querySelector(".sent-fallback-name")!.textContent!.trim()).toBe(
+    "Ham\u00a00.15\u00a0kg",
+  );
   expect(extra.querySelector("[data-sent-fallback-price]")!.textContent!.replace(/\s/g, "")).toBe(
     "Was€6.00€4.50",
   );
@@ -221,10 +223,10 @@ it("A803 portion grouping: two identical sent portions show one counted row and 
     ],
     currentOrders: null,
   });
-  expect(fallbackRows(el)).toEqual([["burger-1", "2 × Burger €19.00 Cheese €2.00"]]);
+  expect(fallbackRows(el)).toEqual([["burger-1", "Burger × 2 €19.00 Cheese €2.00"]]);
 });
 
-it("A803 portion grouping: two portions of two limes each show 2 × Lime, priced for all four", async () => {
+it("A803 portion grouping: two portions of two limes each show Lime × 2, priced for all four", async () => {
   const lime = (id: string, parentLineNo: number) => ({
     ...portionCheese(id, parentLineNo),
     name: "Lime",
@@ -250,8 +252,8 @@ it("A803 portion grouping: two portions of two limes each show 2 × Lime, priced
     currentOrders: null,
   });
   expect(fallbackRows(el)).toEqual([
-    ["burger-1", "2 × Burger €19.00 2 × Lime €2.00"],
-    ["juice", "250 ml Juice €9.50"],
+    ["burger-1", "Burger × 2 €19.00 Lime × 2 €2.00"],
+    ["juice", "Juice 250 ml €9.50"],
   ]);
 });
 
@@ -265,7 +267,7 @@ it("A803 portion grouping: a served portion and an unserved one show two rows", 
     currentOrders: null,
   });
   expect(fallbackRows(el)).toEqual([
-    ["burger-1", "2 × Burger €19.00"],
+    ["burger-1", "Burger × 2 €19.00"],
     ["burger-2", "Burger €9.50"],
   ]);
 });
@@ -293,9 +295,9 @@ it("A803 portion grouping: the sent rows show identical portions as one row", as
   expect(
     [...panel.shadowRoot!.querySelectorAll<HTMLElement>("[data-fired-line]")].map((node) => [
       node.dataset.firedLine,
-      `${words(node, ".row-qty")} ${words(node, ".row-name")}`,
+      words(node, ".row-name"),
     ]),
-  ).toEqual([["burger-1", "2 Burger"]]);
+  ).toEqual([["burger-1", "Burger × 2"]]);
 });
 
 it("prices dishes as Courses does on a bill whose set menus are known, and leaves the menus' charges to Bill", async () => {
@@ -346,7 +348,7 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
   expect(fallbackRows(el)).toEqual([
     ["soup", "Soup in menu"],
     ["squid", "Squid +€1.00 Cheese"],
-    ["sirloin-1", "2 × Sirloin +€10.00"],
+    ["sirloin-1", "Sirloin × 2 +€10.00"],
     ["burger-1", "Burger €10.50 Cheese"],
   ]);
   expect(el.shadowRoot!.querySelector("[data-sent-fallback] h2")!.textContent).toBe(
@@ -357,10 +359,10 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     el.bills = [{ ...el.bills[0]!, setMenus: none }];
     await el.updateComplete;
     expect(fallbackRows(el)).toEqual([
-      ["daily-1", "3 × Menu €42.00"],
+      ["daily-1", "Menu × 3 €42.00"],
       ["soup", "Soup €0.00"],
       ["squid", "Squid €0.00 Cheese €1.00"],
-      ["sirloin-1", "2 × Sirloin €10.00"],
+      ["sirloin-1", "Sirloin × 2 €10.00"],
       ["burger-1", "Burger €9.50 Cheese €1.00"],
     ]);
   }

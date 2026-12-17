@@ -13,31 +13,27 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { EndedPeriod } from "../state/late-send.js";
 import type { BlockReason } from "../state/menu-refresh.js";
-import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
-import { kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { dishQuantityText, draftDishText } from "./dish-format.js";
 import { dotPartStyles } from "./dot-parts.js";
 import { optionNames, staffDishDetails } from "./option-snapshot.js";
-import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
+import { lineProductName } from "./product-name.js";
 import {
   GRIP_WIDTH,
   OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
-  discountQuantity,
   kitchenNoteText,
   openPortionRowStyles,
   openRowBox,
   portionRowStyles,
   rowLineBleed,
+  rowAmount,
   rowMore,
   rowNote,
-  rowQuantity,
   rowTextStyles,
-  quantityCell,
-  quantitySizerStyles,
 } from "./row-text.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { draftDishSheet, type DraftDishSheetPlacement } from "./draft-dish-sheet.js";
@@ -47,7 +43,7 @@ import { coursePriceText } from "./set-menu-presentation.js";
 registerIcons(DROPDOWN_ICONS);
 
 export function orderExtraLabel(extra: Pick<SelectedExtra, "name" | "quantity">) {
-  return kitchenExtraLabel({ name: extra.name, perDish: extra.quantity });
+  return dishQuantityText(extra.name, String(extra.quantity));
 }
 
 export function offeredExtraNutrition(line: OrderLine, extra: SelectedExtra) {
@@ -187,9 +183,6 @@ export function draftDishChoices(line: OrderLine): string[] {
   );
 }
 
-export const isCounted = (line: OrderLine) =>
-  line.notOffered === true || soldByTheUnit(line.product);
-
 /**
  * A new dish as one row. The screen fills `grip-<n>` (the drag grip), `lead-<n>` (the selection
  * box), `mark-<n>` (beside the
@@ -200,7 +193,8 @@ export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
   const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
-  const quantity = isCounted(line) ? quantityText(line.quantity) : quantityLabel(line);
+  const label =
+    line.notOffered === true ? dishQuantityText(name, line.quantity) : draftDishText(name, line);
   const price =
     view.coursePrice === undefined
       ? formatMoney(view.price, currentLocale())
@@ -245,13 +239,15 @@ export function draftRow(view: DraftRowView): TemplateResult {
     }}
     @contextmenu=${preventTouchContextMenu}
   >
-    ${rowQuantity(quantity, !isCounted(line) && unitName(line.product) !== "")}
     <span class="row-text"
       ><span class="row-name"
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}>${name}</span
-        >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line, {
-          withEnded: false,
-        })}</span
+        >${rowAmount(name, label)}${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(
+          line,
+          {
+            withEnded: false,
+          },
+        )}</span
       >${more}${splittable ? nothing : rowNote(line.note)}</span
     >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
     ${
@@ -458,10 +454,6 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-plain][data-draft-portion]:not([data-open]) {
     padding-inline-start: calc(var(--till-row-start, var(--wt-space-3)) + var(--wt-space-5));
   }
-  :host .draft-row[data-draft-portion][data-single]:not([data-selecting]) .row-qty {
-    color: var(--wt-color-text-muted);
-    font-weight: var(--wt-font-weight-normal);
-  }
   /* The slot a dragged row leaves: its place kept, its content hidden. */
   :host .order-lines > .entry.draft-row[data-draft-dragging] {
     box-sizing: border-box;
@@ -545,21 +537,20 @@ export const draftRowStyles = css`
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
   }
-  /* The quantity starts --till-row-start in (basket-styles.ts); opened, it keeps that place inside
+  /* The name starts --till-row-start in (basket-styles.ts); opened, it keeps that place inside
      the box's margin and border. */
   :host .order-lines > .entry.draft-row[data-plain] {
     grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
     padding-inline-start: var(--till-row-start);
-    --till-discount-inset: calc(var(--wt-space-4) * 4 - var(--till-row-start));
-    --draft-row-beside: var(--wt-tap-min);
   }
-  :host .draft-row[data-plain] > till-bill-discount-row::before {
-    ${discountQuantity(css`0px`, css`var(--draft-row-beside)`)}
+  /* Leave room for a marked discount's border outside the name's edge. */
+  .draft-row[data-plain] > till-bill-discount-row {
+    margin-inline-start: calc(-1 * var(--wt-space-2));
+    --till-discount-inset: var(--wt-space-2);
   }
   :host .order-lines > .entry.draft-row[data-plain][data-open] {
     grid-template-columns: minmax(0, 1fr) auto;
     padding-inline-start: calc(var(--till-row-start) - ${OPEN_INSET});
-    --draft-row-beside: calc(var(--wt-tap-min) - ${OPEN_INSET});
   }
   :host .draft-row[data-plain] > .draft-row-grip,
   :host .draft-row[data-plain] > .draft-row-lead {
@@ -574,23 +565,12 @@ export const draftRowStyles = css`
   }
   :host([counter-round]) .order-lines > .draft-row[data-plain][data-single]:not([data-open]) {
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
-    --draft-row-beside: var(--wt-space-4);
   }
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);
   }
   :host([counter-round]) .draft-row .draft-row-open {
-    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
     column-gap: var(--wt-space-4);
-  }
-  :host([counter-round]) .draft-row .draft-row-open > .row-qty {
-    min-width: var(--wt-space-6);
-    padding-inline-end: 0;
-  }
-  :host([counter-round]) .draft-row[data-plain] > till-bill-discount-row::before {
-    margin-inline-start: calc(var(--wt-space-4) - var(--till-discount-start));
-    min-width: var(--wt-space-6);
-    padding-inline-end: 0;
   }
   :host([counter-round]) .draft-row .row-price {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
@@ -649,7 +629,6 @@ export function draftSplitChevron(): TemplateResult {
 export const draftOnlyStyles = css`
   ${draftPortionNoteStyles}
   ${dotPartStyles}
-  ${quantitySizerStyles}
   ${allergenChipStyles}
   ${dietBadgeStyles}
   .draft-grip {
@@ -728,9 +707,7 @@ export const draftOnlyStyles = css`
   .draft-family-row {
     display: grid;
     grid-column: 1 / -1;
-    grid-template-columns:
-      ${GRIP_WIDTH} fit-content(calc(0.4 * (100% - ${GRIP_WIDTH} - var(--wt-tap-min))))
-      minmax(0, 1fr) auto var(--wt-tap-min);
+    grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) auto var(--wt-tap-min);
     align-items: center;
     box-sizing: border-box;
     width: 100%;
@@ -790,9 +767,7 @@ export const draftOnlyStyles = css`
     grid-column: 2;
     min-height: calc(var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width));
     box-shadow: none;
-    grid-template-columns:
-      fit-content(calc(0.4 * (100% - var(--wt-tap-min))))
-      minmax(0, 1fr) auto var(--wt-tap-min);
+    grid-template-columns: minmax(0, 1fr) auto var(--wt-tap-min);
   }
   .draft-family-controls > :is(.draft-grip, .draft-row-select) {
     grid-row: 1;
@@ -838,20 +813,8 @@ export const draftOnlyStyles = css`
   .draft-family-row .draft-select-box:not([data-ticked]) {
     border-color: var(--wt-color-border);
   }
-  .draft-family-row .row-sizer::after,
-  .draft-family-row .row-qty,
   .draft-family-row .row-name {
     font-size: var(--wt-font-size-till-action);
-  }
-  .draft-family-row .row-qty {
-    ${quantityCell}
-    font-weight: var(--wt-font-weight-bold);
-  }
-  till-basket[counter-round] .draft-family-controls[data-plain] .row-qty {
-    min-width: calc(var(--wt-space-6) + var(--wt-space-4));
-    padding-inline-end: var(--wt-space-4);
-  }
-  .draft-family-row .row-name {
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: var(--wt-font-weight-medium);

@@ -9,7 +9,7 @@ import { draftPortionKey } from "../state/draft-lines.js";
 import { takesExtras } from "../state/order-line.js";
 import { portionGroups } from "../state/portion-groups.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import {
   draftPortionMore,
   draftSplitChevron,
@@ -17,7 +17,7 @@ import {
   orderExtraLabel,
 } from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
-import { rowQuantity } from "./row-text.js";
+import { rowAmount } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
 
 /** A group's indexes are display-only. The first member gives the group its place in the section. */
@@ -103,7 +103,10 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
   const { family, indexes, expanded, selecting, sheet } = view;
   const index = indexes[0]!;
   const name = lineProductName(family[0]!.product);
-  const count = quantityText(sumDecimals(family.map(({ quantity }) => decimal(quantity))));
+  const label = dishQuantityText(
+    name,
+    sumDecimals(family.map(({ quantity }) => decimal(quantity))),
+  );
   const control = html`<button
     type="button"
     class=${selecting === undefined ? "draft-family-row draft-family-toggle" : "draft-family-row"}
@@ -123,9 +126,8 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
     @contextmenu=${preventTouchContextMenu}
   >
     ${selecting === undefined ? nothing : html`<span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>`}
-    ${rowQuantity(count, false)}
     <span class="row-text"
-      ><span class="row-name">${name}</span>
+      ><span class="row-name">${name}${rowAmount(name, label)}</span>
       ${
         selecting !== undefined && expanded
           ? html`<span class="draft-family-unfolded" data-draft-family-unfolded

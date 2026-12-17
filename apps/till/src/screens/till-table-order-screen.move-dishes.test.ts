@@ -337,7 +337,7 @@ describe("moving new dishes", () => {
       product: { ...beer, name: "Cheese", pricingUnit: "weight" },
     });
     expect.soft(subtitle).toContain("€3.00 / kg");
-    expect.soft(picker(el).shadowRoot!.textContent).toContain("0.25 kg Cheese");
+    expect.soft(picker(el).shadowRoot!.textContent).toContain("Cheese\u00a00.25\u00a0kg");
     await userEvent.click(destination(el, "new"));
     expect(confirm(el).disabled).toBe(false);
     draftStore.removeLine(0);

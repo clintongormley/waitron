@@ -60,7 +60,7 @@ it.each([
   [1024, 720, false, 653],
 ])(
   "at %i × %i the lines between sent rows run the order area's width, the words unmoved",
-  async (width, height, handheld, quantityLeft) => {
+  async (width, height, handheld, nameLeft) => {
     const { el, host } = await inWideShell(width, height, { handheld, currentOrders: snoozed() });
     expect(window.frameElement!.getBoundingClientRect().height, "an unscaled frame").toBe(height);
     await showView(el, "order", { ifShown: true });
@@ -76,8 +76,8 @@ it.each([
     const area = orderArea(el, width === 1024);
     const shot = shots(host);
     for (const row of lined) {
-      const quantity = row.querySelector(".row-qty");
-      if (quantity !== null) expect(quantity.getBoundingClientRect().left).toBe(quantityLeft);
+      const quantity = row.querySelector(".row-name");
+      if (quantity !== null) expect(quantity.getBoundingClientRect().left).toBe(nameLeft);
       const box = row.getBoundingClientRect();
       const line = rgb(getComputedStyle(row).borderBottomColor);
       const y = Math.ceil(box.bottom) - 1;
@@ -184,7 +184,7 @@ it.each([
   [1024, 720, false, 653],
 ])(
   "at %i × %i the draft rows' backgrounds and lines run the order area's width, the words unmoved",
-  async (width, height, handheld, quantityLeft) => {
+  async (width, height, handheld, nameLeft) => {
     const { el, host } = await inWideShell(width, height, { handheld, currentOrders: snoozed() });
     el.draftStore!.addProduct(beer, "2");
     el.draftStore!.addProduct(flan, "1");
@@ -197,18 +197,18 @@ it.each([
     const shot = shots(host);
     for (const row of drafts) {
       await reachesSides(el, shot, row, area);
-      expect(row.querySelector(".row-qty")!.getBoundingClientRect().left).toBe(quantityLeft);
+      expect(row.querySelector(".row-name")!.getBoundingClientRect().left).toBe(nameLeft);
     }
   },
 );
 
 it.each([
-  // width, handheld, where the menu-ended row's quantity starts.
+  // width, handheld, where the menu-ended row's name starts.
   [390, true, 68],
   [1024, false, 653],
 ])(
   "at %i px a ticked row, a menu-ended row and an unfolded dish run the order area's width",
-  async (width, handheld, quantityLeft) => {
+  async (width, handheld, nameLeft) => {
     const { el, host } = await inWideShell(width, 720, { handheld, currentOrders: snoozed() });
     el.draftStore!.addProduct(beer, "2");
     el.draftStore!.addProduct(flan, "1");
@@ -226,7 +226,7 @@ it.each([
     const amberWidth = parseFloat(getComputedStyle(ended).getPropertyValue("--wt-space-1"));
     const shot = shots(host);
     await reachesSides(el, shot, ended, area, amberWidth);
-    expect(ended.querySelector(".row-qty")!.getBoundingClientRect().left).toBe(quantityLeft);
+    expect(ended.querySelector(".row-name")!.getBoundingClientRect().left).toBe(nameLeft);
     const probe = ended.appendChild(document.createElement("span"));
     probe.style.color = "var(--wt-color-warning)";
     const amber = rgb(getComputedStyle(probe).color);

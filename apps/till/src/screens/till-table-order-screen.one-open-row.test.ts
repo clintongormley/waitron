@@ -114,7 +114,7 @@ it("a new dish's changed count and note survive a sent dish opening", async () =
   expect(draft.lines[1]).toBe(line);
   expect([line.quantity, line.note]).toEqual(["2", "no cream"]);
   const row = draftRow(el, 1)!;
-  expect(row.querySelector(".row-qty")!.textContent!.trim()).toBe("2");
+  expect(row.querySelector(".row-name")!.textContent!.trim()).toBe("Flan\u00a0×\u00a02");
   expect(row.querySelector(".row-note")!.textContent).toContain("no cream");
   await dismiss(el);
   const again = await openRowControls(el, 1);

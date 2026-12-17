@@ -177,7 +177,7 @@ function optionLines(more: HTMLElement): { start: number; foot: number }[] {
 }
 
 describe("a new dish's compact row", () => {
-  it("reads quantity, name, a quiet second line and price for each kind of dish", async () => {
+  it("reads name, quantity, a quiet second line and price for each kind of dish", async () => {
     const { el, store } = await rows([
       { product: steak, quantity: "1" },
       {
@@ -203,10 +203,10 @@ describe("a new dish's compact row", () => {
     await el.updateComplete;
     const money = (amount: string) => formatMoney(amount, currentLocale());
     expect(rowsOf(el)).toEqual([
-      `1 Steak ${money("10.00")}`,
-      `2 Steak 2 × Cheese · Medium Note for the kitchen: No salt ${money("24.00")}`,
-      `250 ml House wine ${money("5.00")}`,
-      `1 Hake +${money("5.00")}`,
+      `Steak ${money("10.00")}`,
+      `Steak × 2 Cheese × 2 · Medium Note for the kitchen: No salt ${money("24.00")}`,
+      `House wine 250 ml ${money("5.00")}`,
+      `Hake +${money("5.00")}`,
     ]);
     const second = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row] .row-more");
     expect(second).toHaveLength(1);
@@ -225,10 +225,10 @@ describe("a new dish's compact row", () => {
       const style = getComputedStyle(el.shadowRoot!.querySelector(selector)!);
       return [style.fontSize, style.fontWeight];
     };
-    expect(getComputedStyle(el.shadowRoot!.querySelector(".row-sizer")!, "::after").fontSize).toBe(
+    expect(drawn(".row-name .row-qty")).toEqual([
       "16px",
-    );
-    expect(drawn(".row-qty")).toEqual(["16px", font("--wt-font-weight-bold", "fontWeight")]);
+      font("--wt-font-weight-medium", "fontWeight"),
+    ]);
     expect(drawn(".row-name")).toEqual(["16px", font("--wt-font-weight-medium", "fontWeight")]);
     expect(drawn(".row-more")[0]).toBe(font("--wt-font-size-sm", "fontSize"));
     expect(drawn(".row-price")[0]).toBe("14px");
@@ -256,8 +256,8 @@ describe("a new dish's compact row", () => {
       draftSelectLabel(cooked("Medium"), "Ana"),
       draftSelectLabel(cooked("Rare"), "Ana"),
     ]).toEqual([
-      `${t("table.select_line")} · Steak ×1 · Ana · Cooking: Medium`,
-      `${t("table.select_line")} · Steak ×1 · Ana · Cooking: Rare`,
+      `${t("table.select_line")} · Steak · Ana · Cooking: Medium`,
+      `${t("table.select_line")} · Steak · Ana · Cooking: Rare`,
     ]);
   });
 
@@ -318,7 +318,7 @@ describe("a new dish's compact row", () => {
   );
 
   it.each([320, 400])(
-    "in a Counter round's basket at %i px keeps each number of a quantity on one line, and starts every name at one place, a gap after the quantities",
+    "in a Counter round's basket at %i px keeps each number of a quantity on one line, and starts every name at one place, before the quantities",
     async (width) => {
       const juice = product("juice", "Juice", {
         unit: {
@@ -348,13 +348,17 @@ describe("a new dish's compact row", () => {
       await new Promise((resolve) => requestAnimationFrame(resolve));
       const entries = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
       const quantity = (entry: HTMLElement) => entry.querySelector(".row-qty")!;
-      expect(entries.map((entry) => quantity(entry).textContent!.trim())).toEqual([
-        "250 ml",
-        "100",
-        "0.375 kg",
-        "2",
-        "12",
-        "99",
+      expect(
+        entries.map((entry) =>
+          entry.querySelector(".row-name")!.textContent!.trim().replaceAll("\u00a0", " "),
+        ),
+      ).toEqual([
+        "Juice 250 ml",
+        "Steak × 100",
+        "Ham 0.375 kg",
+        "Steak × 2",
+        "Steak × 12",
+        "Steak × 99",
       ]);
       const nameLeft = (entry: HTMLElement) =>
         entry.querySelector(".product-name")!.getBoundingClientRect().left;
@@ -375,21 +379,19 @@ describe("a new dish's compact row", () => {
         }
         const whole = document.createRange();
         whole.selectNodeContents(cell);
-        expect(nameLeft(entry) - whole.getBoundingClientRect().right).toBeGreaterThanOrEqual(4);
+        expect(whole.getBoundingClientRect().left).toBeGreaterThan(nameLeft(entry));
       }
       expect(entries.map(nameLeft)).toEqual(entries.map(() => nameLeft(entries[0]!)));
       const indent = (entry: HTMLElement) =>
         nameLeft(entry) - entry.querySelector(".draft-row-open")!.getBoundingClientRect().left;
-      const counted =
-        tokenLength(el.shadowRoot!, "--wt-space-6") + tokenLength(el.shadowRoot!, "--wt-space-4");
-      expect(indent(entries[0]!)).toBeGreaterThan(counted);
+      expect(indent(entries[0]!)).toBe(0);
       el.store.loadFrom(
         "counted",
         ["2", "12", "99"].map((quantity) => ({ product: steak, quantity })),
       );
       await el.updateComplete;
       const alone = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
-      expect(alone.map(indent)).toEqual([counted, counted, counted]);
+      expect(alone.map(indent)).toEqual([0, 0, 0]);
     },
   );
 
@@ -397,7 +399,7 @@ describe("a new dish's compact row", () => {
     ["the Counter's basket", false],
     ["a Counter round's basket", true],
   ])(
-    "starts a set menu's and a custom item's name where a compact row's quantity starts, a menu ended or not, opened or not, in %s",
+    "starts a set menu's and a custom item's name where a compact row's name starts, a menu ended or not, opened or not, in %s",
     async (_case, round) => {
       const ended = { menuId: "lunch", periodName: "Lunch" };
       const { el, store } = await rows(
@@ -429,10 +431,10 @@ describe("a new dish's compact row", () => {
         [false, false],
       ]);
       const starts = [
-        entries[0]!.querySelector(".row-qty")!,
+        entries[0]!.querySelector(".product-name")!,
         entries[1]!.querySelector(".product-name")!,
         entries[2]!.querySelector(".product-name")!,
-        entries[3]!.querySelector(".row-qty")!,
+        entries[3]!.querySelector(".product-name")!,
         entries[4]!.querySelector(".product-name")!,
       ].map((word) => word.getBoundingClientRect().left - el.getBoundingClientRect().left);
       const expected = tokenLength(el.shadowRoot!, round ? "--wt-space-4" : "--wt-space-3");
@@ -441,7 +443,8 @@ describe("a new dish's compact row", () => {
         el.openedLine = store.lines[opened]!;
         await el.updateComplete;
         expect(entries[opened]!.hasAttribute("data-open")).toBe(true);
-        const quantity = entries[opened]!.querySelector(".row-qty")!.getBoundingClientRect().left;
+        const quantity =
+          entries[opened]!.querySelector(".product-name")!.getBoundingClientRect().left;
         expect(quantity - el.getBoundingClientRect().left, `row ${opened} opened`).toBe(expected);
       }
     },
@@ -451,7 +454,7 @@ describe("a new dish's compact row", () => {
     ["the Counter's basket", false],
     ["a Counter round's basket", true],
   ])(
-    "starts every row's quantity or name at the start a phone's Counter gives it, closed, opened, menu ended and boxed, in %s",
+    "starts every row's name at the start a phone's Counter gives it, closed, opened, menu ended and boxed, in %s",
     async (_case, round) => {
       const ended = { menuId: "lunch", periodName: "Lunch" };
       const { el, store } = await rows(
@@ -483,7 +486,7 @@ describe("a new dish's compact row", () => {
       const entry = (selector: string) =>
         el.shadowRoot!.querySelector<HTMLElement>(`.order-lines > .entry${selector}`)!;
       const left = (row: HTMLElement) =>
-        row.querySelector(".row-qty, .product-name")!.getBoundingClientRect().left -
+        row.querySelector(".product-name")!.getBoundingClientRect().left -
         el.getBoundingClientRect().left;
       const all = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
       expect(all.map((row) => row.classList.contains("period-ended-entry"))).toContain(true);

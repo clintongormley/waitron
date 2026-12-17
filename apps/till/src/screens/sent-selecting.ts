@@ -2,7 +2,7 @@ import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.
 import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
 import { t, fill } from "../i18n/t.js";
 import { sentDishRefusalText } from "../i18n/sent-item-refusal.js";
-import { dishSummaryLabel } from "../widgets/dish-format.js";
+import { dishQuantityText } from "../widgets/dish-format.js";
 import { MOVE_STATION_MAX_LINES } from "../till-app-helpers.js";
 import { html, nothing, type ReactiveController } from "lit";
 import { samePicks, type Picks } from "../state/portion-selection.js";
@@ -21,10 +21,10 @@ function summary(slices: SentSlice[]) {
   for (const slice of slices) {
     const { row, quantity } = slice;
     if (hasWholePortions(row)) counts.set(row.name, (counts.get(row.name) ?? 0) + portions(slice));
-    else measured.push(dishSummaryLabel(row.name, quantity, row.unitName));
+    else measured.push(dishQuantityText(row.name, quantity, row.unitName));
   }
   return [...counts]
-    .map(([name, n]) => dishSummaryLabel(name, String(n)))
+    .map(([name, n]) => dishQuantityText(name, String(n)))
     .concat(measured)
     .join(" · ");
 }

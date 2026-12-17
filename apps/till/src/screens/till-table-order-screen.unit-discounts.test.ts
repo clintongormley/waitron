@@ -101,7 +101,7 @@ it.each([
   async (width, unit) => {
     const { starts, open } = await discounted(width, unit);
     const closed = DISHES.map(starts);
-    expect(closed[0]!.name).toBeGreaterThan(70);
+    expect(closed[0]!.name).toBe(36);
     for (const { name, discount } of closed) {
       expect.soft(name).toBeCloseTo(closed[0]!.name, 1);
       expect.soft(discount).toBeCloseTo(name, 1);
@@ -115,13 +115,13 @@ it.each([
 );
 
 it.each([390, 1280])(
-  "at %i px keeps a sent dish's discount 64 px in, closed or open, in an order without a unit",
+  "at %i px keeps a sent dish's discount under its name, closed or open, in an order without a unit",
   async (width) => {
     const { starts, open } = await discounted(width);
-    for (const dish of DISHES) expect(starts(dish)).toEqual({ name: 64, discount: 64 });
+    for (const dish of DISHES) expect(starts(dish)).toEqual({ name: 36, discount: 36 });
     for (const dish of DISHES) {
       await open(dish);
-      expect(starts(dish).discount, `${dish} open`).toBe(64);
+      expect(starts(dish), `${dish} open`).toEqual({ name: 36, discount: 36 });
     }
   },
 );

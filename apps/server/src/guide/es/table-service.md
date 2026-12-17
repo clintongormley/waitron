@@ -784,9 +784,9 @@ salir el aviso, revisa la impresora antes de pulsar **Reimprimir** otra vez.
 
 ## Cada plato es su propia línea {#portions}
 
-Cuando tomas un pedido de 2 × Hamburguesa con queso, en una mesa o en el mostrador, la cuenta tiene
-dos hamburguesas, cada una con su queso, en lugar de una línea de dos. Así puedes cancelar una hamburguesa, o en una mesa servirla o moverla, y su queso
-va con ella, y la cuenta y la estación saben siempre qué hamburguesa es cuál.
+Cuando ves `Hamburguesa con queso × 2` en una mesa o en el mostrador, cada hamburguesa tiene
+su propia línea en la cuenta. Si cancelas una hamburguesa, su queso va con ella. Lo mismo
+ocurre cuando sirves o mueves una hamburguesa en una mesa.
 
 Los platos enviados que son iguales comparten una fila arriba del pedido. Las cantidades de
 extras de esa fila son las de un solo plato. La fila se separa cuando un plato cambia, por ejemplo

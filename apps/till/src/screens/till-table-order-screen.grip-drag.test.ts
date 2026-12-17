@@ -221,14 +221,14 @@ it("an unfolded dish's portion has its own grip, its fold header none, and moves
     ["1", { kind: "new", slot: 1 }],
     ["1", place],
   ]);
-  expect(q(el, "[data-draft-family] .row-qty").textContent?.trim()).toBe("2");
+  expect(q(el, "[data-draft-family] .row-name").textContent?.trim()).toBe("Beer\u00a0×\u00a02");
   const back = point(q(el, '[data-draft-select="0"]'));
   const leaving = point(grip(el, 1));
   await take(el, 1, { x: leaving.x, y: leaving.y + 10 });
   pointer(window, "pointermove", back);
   await release(el, back);
   expect(draft.lines.map((line) => line.place)).toEqual([place, { kind: "fire" }, place]);
-  expect(q(el, "[data-draft-family] .row-qty").textContent?.trim()).toBe("3");
+  expect(q(el, "[data-draft-family] .row-name").textContent?.trim()).toBe("Beer\u00a0×\u00a03");
   expect(q(el, "[data-fold-draft-family]").getAttribute("aria-expanded")).toBe("true");
 });
 

@@ -8,16 +8,15 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { kitchenExtraLabel, sentQuantityText, sentUnitText } from "./dish-format.js";
+import { sentDishText, sentExtraText } from "./dish-format.js";
 import {
   GRIP_WIDTH,
   OPEN_BORDER,
   OPEN_INSET,
-  discountQuantity,
   rowLineBleed,
+  rowAmount,
   rowMore,
   rowNote,
-  rowQuantity,
   rowTextStyles,
 } from "./row-text.js";
 import "./fired-ago.js";
@@ -99,7 +98,7 @@ export function sentRowStateWords(
 }
 
 function extraWords(dish: CurrentOrderRow) {
-  return dish.extras.map(kitchenExtraLabel);
+  return dish.extras.map(sentExtraText);
 }
 
 /** The quantity and text cells both kinds of sent row draw. */
@@ -110,14 +109,13 @@ function cells(
   more: readonly (TemplateResult | string)[],
   note = dish.note,
 ) {
-  return html`${rowQuantity(sentQuantityText(dish, quantity), sentUnitText(dish) !== "")}<span
-      class="row-text"
-      ><span class="row-name"
-        ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
-          >${dish.name}</span
-        >${marks}</span
-      >${rowMore(more)}${rowNote(note)}</span
-    >`;
+  return html`<span class="row-text"
+    ><span class="row-name"
+      ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
+        >${dish.name}</span
+      >${rowAmount(dish.name, sentDishText(dish, quantity))}${marks}</span
+    >${rowMore(more)}${rowNote(note)}</span
+  >`;
 }
 
 /** A sent dish's unserved, served, or charged-cancelled row. */
@@ -177,7 +175,7 @@ export function sentRow(view: SentRowView): TemplateResult {
             data-sent-select=${dish.lineId}
             ?data-until-focused=${!selecting}
             aria-checked=${checked}
-            aria-label=${[t("table.select_line"), dish.name, sentQuantityText(dish, row.quantity), ...extraWords(dish), ...view.options, dish.note].filter(Boolean).join(" · ")}
+            aria-label=${[t("table.select_line"), sentDishText(dish, row.quantity), ...extraWords(dish), ...view.options, dish.note].filter(Boolean).join(" · ")}
             ?disabled=${view.selection.busy}
             @click=${() => view.selection?.toggleSent?.(ids)}
           >
@@ -283,6 +281,7 @@ export const sentRowStyles = [
       font-weight: var(--wt-font-weight-normal);
     }
     .sent-row {
+      --till-discount-inset: ${GRIP_WIDTH};
       display: grid;
       grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) minmax(var(--wt-tap-min), auto);
       align-items: center;
@@ -323,21 +322,11 @@ export const sentRowStyles = [
         calc(-1 * ${OPEN_BORDER});
       pointer-events: none;
     }
-    .sent-row > till-bill-discount-row::before {
-      ${discountQuantity(
-        GRIP_WIDTH,
-        css`
-          ${GRIP_WIDTH} + var(--wt-tap-min)
-        `,
-      )}
-    }
-    /* The quantity and price sit on the name's first line, so a second line does not move them. */
-    .sent-row-open > .row-qty,
     .sent-row-open > .row-text,
     .sent-row-open > .row-price {
       align-self: baseline;
     }
-    .sent-row[data-portions-shown] .sent-row-open > :is(.row-qty, .row-price) {
+    .sent-row[data-portions-shown] .sent-row-open > .row-price {
       align-self: center;
     }
     button.sent-row-open {

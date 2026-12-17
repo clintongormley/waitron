@@ -103,8 +103,8 @@ describe("till-table-order-screen: other people's drafts", () => {
     expect(el.shadowRoot!.querySelector("[data-draft-pane]")!.contains(panel!)).toBe(true);
     expect(heading(panel!)).toBe("Alex has an unsent order");
     expect(lineTexts(panel!)).toEqual([
-      "Beer ×2",
-      `Burger ×1 Doneness: Rare 2 × Bacon ${t("line.note.kitchen")}: no onion`,
+      "Beer × 2",
+      `Burger Doneness: Rare Bacon × 2 ${t("line.note.kitchen")}: no onion`,
     ]);
     expect(shown(takeOverButton(panel!))).toBe(true);
     expect(takeOverButton(panel!).textContent!.trim()).toBe(t("table.take_over"));
@@ -160,8 +160,8 @@ describe("till-table-order-screen: other people's drafts", () => {
 
     expect(heading(panel!)).toBe(t("table.others_draft_unnamed"));
     expect(lineTexts(panel!)).toEqual([
-      `${t("basket.not_offered")} ×3`,
-      `Burger ×1 ${t("basket.not_offered")}`,
+      `${t("basket.not_offered")} × 3`,
+      `Burger ${t("basket.not_offered")}`,
     ]);
   });
 

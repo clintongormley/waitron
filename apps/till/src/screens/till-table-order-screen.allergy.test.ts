@@ -144,7 +144,7 @@ it("names each draft row's selection box by the guest it is for, so two rows of 
     [...el.shadowRoot!.querySelectorAll("[data-draft-select]")].map((box) =>
       box.getAttribute("aria-label"),
     ),
-  ).toEqual(["Select · Burger ×1 · Blue shirt", "Select · Burger ×1 · Red hat"]);
+  ).toEqual(["Select · Burger · Blue shirt", "Select · Burger · Red hat"]);
 });
 
 it.each([null, "none", "allergies"] as const)(
@@ -307,5 +307,5 @@ it("A803 portion grouping: a portion ticked for a guest's allergy stands apart f
   ]);
   expect(
     el.shadowRoot!.querySelector('[data-sent-fallback-line="burger-1"]')!.textContent,
-  ).toContain("2 × Recorded dish");
+  ).toContain("Recorded dish\u00a0×\u00a02");
 });

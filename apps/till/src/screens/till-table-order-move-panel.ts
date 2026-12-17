@@ -2,7 +2,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { toDraftLineInput } from "../state/draft-lines.js";
 import { draftDishChoices } from "../widgets/draft-row.js";
-import { quantityLabel } from "../state/order-line.js";
+import { draftDishText } from "../widgets/dish-format.js";
 import type { TillPortionPicker } from "../widgets/portion-picker.js";
 import { lineProductName, soldByTheUnit } from "../widgets/product-name.js";
 import { splitDraftLine, splitsIntoPortions } from "../widgets/draft-portions.js";
@@ -390,7 +390,7 @@ export class TableOrderMoveDishes {
           },
           name: soldByTheUnit(first.product)
             ? lineProductName(first.product)
-            : `${quantityLabel(first)} ${lineProductName(first.product)}`,
+            : draftDishText(lineProductName(first.product), first),
           details: draftDishChoices(first),
           price: formatMoney(draftLinePrice(first), currentLocale()),
         };

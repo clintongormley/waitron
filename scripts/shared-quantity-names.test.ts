@@ -10,8 +10,6 @@ const formatter = "packages/shared/src/quantity.ts";
 const otherSurfaces = {
   "apps/customer-menu/src/customer-menu-dish.ts": 1,
   "apps/customer-menu/src/customer-menu-page.ts": 1,
-  "apps/till/src/screens/till-table-order-lines.ts": 1,
-  "apps/till/src/screens/till-table-order-service-dialogs.ts": 1,
   "apps/till/src/widgets/portion-picker.ts": 1,
 };
 

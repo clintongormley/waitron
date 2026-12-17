@@ -178,16 +178,10 @@ it("starts a discount's words where its row's name starts, for the dish and for 
   const words = (row: TillBillDiscountRow) =>
     row.shadowRoot!.querySelector("[data-discount-label]")!;
 
-  const aligned = () => {
-    expect(left(words(byId("d-burger")))).toBe(
-      left(el.shadowRoot!.querySelector(".line .product-name")!),
-    );
-    expect(left(words(byId("d-bacon")))).toBe(left(el.shadowRoot!.querySelector(".option .name")!));
-  };
-  aligned();
-  // As the screen sets it while its order has a dish with a unit.
-  el.style.setProperty("--row-quantities", '"250 ml"');
-  aligned();
+  expect(left(words(byId("d-burger")))).toBe(
+    left(el.shadowRoot!.querySelector(".line .product-name")!),
+  );
+  expect(left(words(byId("d-bacon")))).toBe(left(el.shadowRoot!.querySelector(".option .name")!));
 });
 
 it("draws a set menu's discount once, at the foot, since the basket draws no set-menu row", async () => {
@@ -307,11 +301,9 @@ it.each([
     const entry = rows[0]!.closest(".entry");
     expect(entry?.querySelector(".product-name")?.textContent).toBe("Burger");
     expect(entry?.querySelector("[data-draft-row]")).not.toBeNull();
-    // Its words stay where they started before it moved inside the row: four spaces in.
     const left = (node: Element) => Math.round(node.getBoundingClientRect().left);
-    const space = parseFloat(getComputedStyle(entry!).getPropertyValue("--wt-space-4"));
     expect(left(rows[0]!.shadowRoot!.querySelector("[data-discount-label]")!)).toBe(
-      left(entry!.parentElement!) + 4 * space,
+      left(entry!.querySelector(".product-name")!),
     );
   },
 );

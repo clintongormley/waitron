@@ -99,10 +99,10 @@ const servedOf = (served: string, quantity: string) =>
 /** The sheet's caption: who sent the dish and when, then its station. */
 const caption = (el: TillTableOrderScreen) => facts(el).getAttribute("caption");
 
-/** Another bill's dish as its row reads it: quantity, then name. */
+/** Another bill's dish as its row reads it: name, then amount. */
 function companionWords(el: TillTableOrderScreen, lineId: string) {
   const row = sq(el, `[data-companion="${lineId}"]`)!;
-  return `${text(row.querySelector(".row-qty")!)} ${text(row.querySelector(".row-name")!)}`;
+  return text(row.querySelector(".row-name")!);
 }
 
 function capture(el: TillTableOrderScreen, type: string): CustomEvent[] {
@@ -167,8 +167,8 @@ describe("Current orders and Sent service", () => {
         (line) => line.dataset.servedLine,
       ),
     ).toEqual(["l-croq", "l-salad"]);
-    expect(text(sq(el, '[data-fired-line="l-croq"] .row-qty')!)).toBe("2");
-    expect(text(sq(el, '[data-served-line="l-croq"] .row-qty')!)).toBe("2");
+    expect(text(sq(el, '[data-fired-line="l-croq"] .row-name')!)).toBe("Croquetas × 2");
+    expect(text(sq(el, '[data-served-line="l-croq"] .row-name')!)).toBe("Croquetas × 2");
     expect(text(sq(el, '[data-sent-section="g4"] [data-section-title]')!)).toContain(
       t("table.group_held"),
     );
@@ -230,8 +230,7 @@ describe("Current orders and Sent service", () => {
     });
     const flanPanel = await sentPanelFor(el);
     const flanRow = sq(el, '[data-held-line="l-flan"]')!;
-    expect(text(flanRow.querySelector(".row-qty")!)).toBe("2");
-    expect(text(flanRow.querySelector(".row-name")!)).toBe("Flan");
+    expect(text(flanRow.querySelector(".row-name")!)).toBe("Flan × 2");
     expect(text(flanRow.querySelector(".row-more")!)).toBe("Cream · no sugar");
     expect(await openSentRow(flanPanel, "l-flan", "held")).toBe(flanRow);
     expect(flanRow.querySelector("[data-sent-serve]")).toBeNull();
@@ -268,7 +267,7 @@ describe("Current orders and Sent service", () => {
       ),
     ).toEqual(["l-burger"]);
     expect(sq(el, '[data-fired-line="l-bacon"]')).toBeNull();
-    expect(text(sq(el, '[data-fired-line="l-burger"]')!)).toContain("2 × Bacon");
+    expect(text(sq(el, '[data-fired-line="l-burger"]')!)).toContain("Bacon × 2");
     const serves = capture(el, "serve-lines");
     await serveSentRow(panel, "l-burger", "one");
     expect(serves.map((event) => event.detail)).toEqual([
@@ -402,9 +401,9 @@ describe("Current orders and Sent service", () => {
     expect(moved.getAttribute("heading")).toBe("Beer");
     expect(
       panel.renderRoot
-        .querySelector('[data-sent-section=""] [data-sent-row="l-beer"] .row-qty')
+        .querySelector('[data-sent-section=""] [data-sent-row="l-beer"] .row-name')
         ?.textContent?.trim(),
-    ).toBe("2");
+    ).toBe("Beer\u00a0×\u00a02");
   });
 
   it("keeps another bill's held dish read-only rather than moving or splitting its charge", async () => {
@@ -420,7 +419,7 @@ describe("Current orders and Sent service", () => {
     const moves = capture(el, "move-group-line");
     const splits = capture(el, "split-group-line");
     await sentPanelFor(el);
-    expect(companionWords(el, "l-steak")).toBe("2 Steak");
+    expect(companionWords(el, "l-steak")).toBe("Steak × 2");
     expect(all(el, "[data-split-group-line]").map((b) => b.dataset.splitGroupLine)).toEqual([]);
     expect(q(el, '[data-move-line="l-steak"]')).toBeNull();
     expect(q(el, "[data-move-dialog]")).toBeNull();
@@ -428,9 +427,7 @@ describe("Current orders and Sent service", () => {
     expect(splits).toEqual([]);
     const panel = await sentPanelFor(el);
     const companion = panel.shadowRoot!.querySelector('[data-companion="l-steak"]')!;
-    expect(
-      `${text(companion.querySelector(".row-qty")!)} ${text(companion.querySelector(".row-name")!)}`,
-    ).toBe("2 Steak");
+    expect(text(companion.querySelector(".row-name")!)).toBe("Steak × 2");
     expect(companion.querySelector("button, wt-button, wt-row-actions, input")).toBeNull();
   });
 
@@ -452,7 +449,7 @@ describe("Current orders and Sent service", () => {
     expect(offered("[data-move-line]", "data-move-line")).toEqual([]);
     expect(offered("[data-split-group-line]", "data-split-group-line")).toEqual([]);
     await sentPanelFor(el);
-    expect(companionWords(el, "l-paid")).toBe("2 Steak");
+    expect(companionWords(el, "l-paid")).toBe("Steak × 2");
     const panel = await sentPanelFor(el);
     expect(
       [...panel.shadowRoot!.querySelectorAll<HTMLElement>("[data-companion]")].map(
@@ -548,7 +545,7 @@ describe("Current orders and Sent service", () => {
       lines,
       groups: [{ ...orderGroup("g1", 1, "fired"), lineIds: ["l-beer"] }],
     });
-    expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("0.75 × Beer");
+    expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("Beer × 0.75");
     expect(q(el, "[data-serve-row]")).toBeNull();
     expect(q(el, "[data-serve-group]")).toBeNull();
     expect(q(el, "[data-group-summary]")).toBeNull();
@@ -558,7 +555,7 @@ describe("Current orders and Sent service", () => {
     try {
       el.requestUpdate();
       await el.updateComplete;
-      expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("0,75 × Beer");
+      expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("Beer × 0,75");
     } finally {
       setLocale(previous);
     }

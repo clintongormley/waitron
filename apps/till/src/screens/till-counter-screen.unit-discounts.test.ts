@@ -164,9 +164,10 @@ it.each([
   [1280, false],
   [1280, true],
 ])(
-  "at %i px keeps a Counter dish's discount 64 px in in an order without a unit, sent: %s",
+  "at %i px keeps a Counter dish's discount under its name in an order without a unit, sent: %s",
   async (width, round) => {
     const { starts } = await discounted(width, round);
-    expect(starts().map(({ discount }) => discount)).toEqual([64, 64, 64]);
+    expect(starts()).toHaveLength(3);
+    for (const { name, discount } of starts()) expect(discount).toBeCloseTo(name, 1);
   },
 );

@@ -494,7 +494,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 
 - **A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16).** Keep the amount
-  with the last word on Order, Counter, Pay, Move, receipts and printed bills. Keep invoice and A4 quantity
+  with the last word on Pay, Move, receipts and printed bills. Keep invoice and A4 quantity
   columns and kitchen amounts first. Add the sender to the sent dish’s sheet. Leave the order list unchanged.
   [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16) · [Plan](superpowers/plans/2026-12-16-a2086-dish-amount.md)
 

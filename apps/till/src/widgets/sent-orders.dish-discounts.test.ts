@@ -109,7 +109,7 @@ it("keeps a served dish's discount under its row while the dish sheet is open", 
   const li = await openSentRow(el, "burger", "served");
   const button = li.querySelector<HTMLElement>("[data-sent-row]")!;
   const open = button.closest("wt-row-actions")!;
-  expect(open.getAttribute("sheet-label")).toBe("2 Burger");
+  expect(open.getAttribute("sheet-label")).toBe("Burger\u00a0×\u00a02");
   expect(li.hasAttribute("data-served")).toBe(true);
   const [row] = await rowsIn(li);
   expect(row!.discount.id).toBe("d-burger");

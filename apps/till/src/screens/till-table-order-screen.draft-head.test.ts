@@ -114,7 +114,9 @@ it.each([390, 1280])(
     const drawn = button.querySelector(".draft-select-box")!;
     expect(drawn.getBoundingClientRect().left - row.left).toBeCloseTo(8, 0);
     const basket = button.assignedSlot!.getRootNode() as ShadowRoot;
-    const quantity = basket.querySelector('[data-draft-row="0"] .row-qty')!.getBoundingClientRect();
+    const quantity = basket
+      .querySelector('[data-draft-row="0"] .row-name')!
+      .getBoundingClientRect();
     expect(quantity.left - row.left).toBeCloseTo(36, 0);
     const probe = document.createElement("div");
     probe.style.color = "var(--wt-color-border)";

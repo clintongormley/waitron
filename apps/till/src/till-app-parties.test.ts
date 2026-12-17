@@ -178,7 +178,7 @@ async function heldGroupsList(el: TillApp) {
     ),
   ).toEqual(groups.filter((group) => group.state === "held").map((group) => group.id));
   const dish = (row: Element) =>
-    `${row.querySelector(".product-name")!.textContent!.trim()} ×${row.querySelector(".row-qty")!.textContent!.trim()}`;
+    row.querySelector(".row-name")!.textContent!.replace(/\s+/g, " ").trim();
   return groups.map((group) => {
     const held = panel.shadowRoot!.querySelector(`[data-held-group="${group.id}"]`);
     if (order.currentOrders !== null) expect(held !== null).toBe(group.state === "held");
@@ -7705,9 +7705,9 @@ describe("till-app: the order's groups", () => {
         ],
       ]);
       expect((await heldGroupsList(el)).map((group) => group.lines)).toEqual([
-        ["Beer ×1"],
-        ["Croquetas ×1", "Flan ×1"],
-        ["Steak ×2", "Fish ×1"],
+        ["Beer"],
+        ["Croquetas", "Flan"],
+        ["Steak × 2", "Fish"],
       ]);
     });
 
@@ -7732,11 +7732,11 @@ describe("till-app: the order's groups", () => {
         ],
       ]);
       expect((await heldGroupsList(el)).map((group) => group.lines)).toEqual([
-        ["Beer ×1"],
-        ["Croquetas ×1"],
-        ["Steak ×2"],
-        ["Flan ×1"],
-        ["Fish ×1"],
+        ["Beer"],
+        ["Croquetas"],
+        ["Steak × 2"],
+        ["Flan"],
+        ["Fish"],
       ]);
     });
 
@@ -7765,15 +7765,15 @@ describe("till-app: the order's groups", () => {
         ]);
         expect(server.moveLinesToGroup).not.toHaveBeenCalled();
         expect((await heldGroupsList(el))[2]!.lines).toEqual([
-          ...Array<string>(quantity).fill("Steak ×1"),
-          "Fish ×1",
+          ...Array<string>(quantity).fill("Steak"),
+          "Fish",
         ]);
         expect(tableOrder(el)!.shadowRoot!.querySelector("[data-split-group-line]")).toBeNull();
         expect(banner(el)).toBeNull();
         await reorderFromSent(el, "g3", "earlier");
         expect((await heldGroupsList(el))[1]!.lines).toEqual([
-          ...Array<string>(quantity).fill("Steak ×1"),
-          "Fish ×1",
+          ...Array<string>(quantity).fill("Steak"),
+          "Fish",
         ]);
         emit(tableOrder(el)!, "move-guests", { toTableId: "t9" });
         await flush(el);
@@ -7808,7 +7808,7 @@ describe("till-app: the order's groups", () => {
         ],
       ]);
       expect(server.getTabLines).toHaveBeenCalledTimes(lineReads + 1);
-      expect((await heldGroupsList(el))[2]!.lines).toEqual(["Steak ×4", "Fish ×1"]);
+      expect((await heldGroupsList(el))[2]!.lines).toEqual(["Steak × 4", "Fish"]);
       expect(banner(el)!.textContent).toContain(codeMessage("group.not_held"));
     });
 
@@ -7897,11 +7897,11 @@ describe("till-app: the order's groups", () => {
       expect(server.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
       expect(banner(el)!.textContent).toContain(t("table.error"));
       expect((await heldGroupsList(el))[2]!.lines).toEqual([
-        "Steak ×1",
-        "Steak ×1",
-        "Steak ×1",
-        "Steak ×1",
-        "Fish ×1",
+        "Steak",
+        "Steak",
+        "Steak",
+        "Steak",
+        "Fish",
       ]);
       emit(tableOrder(el)!, "move-guests", { toTableId: "t9" });
       await flush(el);
@@ -7938,7 +7938,7 @@ describe("till-app: the order's groups", () => {
       expect(server.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
       expect(server.getTabLines).toHaveBeenCalledTimes(lineReads + 1);
       expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
-      expect((await heldGroupsList(el))[2]!.lines).toEqual(["Steak ×4", "Fish ×1"]);
+      expect((await heldGroupsList(el))[2]!.lines).toEqual(["Steak × 4", "Fish"]);
     });
 
     it("two presses of Move earlier in one turn move the group once, and show no message", async () => {
@@ -8055,12 +8055,7 @@ describe("till-app: the order's groups", () => {
         ],
       ]);
       expect(banner(el)).toBeNull();
-      expect((await heldGroupsList(el))[2]!.lines).toEqual([
-        "Steak ×1",
-        "Steak ×1",
-        "Steak ×1",
-        "Fish ×1",
-      ]);
+      expect((await heldGroupsList(el))[2]!.lines).toEqual(["Steak", "Steak", "Steak", "Fish"]);
     });
 
     const handheldOrder = (el: TillApp) =>
@@ -10122,8 +10117,10 @@ describe("till-app: Current orders", () => {
           const root = panel.shadowRoot!;
           return ["fired", "served"].map(
             (state) =>
-              root.querySelector(`[data-${state}-line="line-1"] .row-qty`)?.textContent?.trim() ??
-              null,
+              root
+                .querySelector(`[data-${state}-line="line-1"] .row-name`)
+                ?.textContent?.replace(/\s+/g, " ")
+                .trim() ?? null,
           );
         };
         const serveOne = () => box.querySelector<HTMLButtonElement>('[data-sent-serve="one"]')!;
@@ -10134,7 +10131,7 @@ describe("till-app: Current orders", () => {
 
       it("serves two of three by Serve 1 twice, one request a press, and Undo takes back the last", async () => {
         const { el, panel, box, split, serveOne, markServed, unmarkServed } = await openThree("en");
-        expect(split()).toEqual(["3", null]);
+        expect(split()).toEqual(["Vino × 3", null]);
         const serves = [...box.querySelectorAll<HTMLButtonElement>("[data-sent-serve]")];
         expect(serves.map((button) => button.textContent!.trim())).toEqual(["Serve 1", "Serve 3"]);
         for (const button of serves) {
@@ -10150,7 +10147,7 @@ describe("till-app: Current orders", () => {
           [{ lineId: "line-1", quantity: "1" }],
           { submissionId: expect.any(String), expectedPartyRevision: 3 },
         );
-        await expect.poll(split).toEqual(["2", "1"]);
+        await expect.poll(split).toEqual(["Vino × 2", "Vino"]);
 
         await userEvent.click(serveOne());
         await flush(el, 6);
@@ -10159,7 +10156,7 @@ describe("till-app: Current orders", () => {
           submissionId: expect.any(String),
           expectedPartyRevision: 4,
         });
-        await expect.poll(split).toEqual(["1", "2"]);
+        await expect.poll(split).toEqual(["Vino", "Vino × 2"]);
         expect(
           [...box.querySelectorAll("[data-sent-serve]")].map((b) => b.textContent!.trim()),
         ).toEqual(["Serve 1"]);
@@ -10175,18 +10172,18 @@ describe("till-app: Current orders", () => {
           [{ lineId: "line-1", quantity: "1" }],
           { submissionId: expect.any(String), expectedPartyRevision: 5 },
         );
-        await expect.poll(split).toEqual(["2", "1"]);
+        await expect.poll(split).toEqual(["Vino × 2", "Vino"]);
         expect(markServed).toHaveBeenCalledTimes(2);
         expect(toast.open).toBe(false);
       });
 
       it("identifies the separate served portion in Spanish", async () => {
         const { el, panel, split, serveOne } = await openThree("es");
-        expect(split()).toEqual(["3", null]);
+        expect(split()).toEqual(["Vino × 3", null]);
         expect(serveOne().textContent!.trim()).toBe(es["table.row_serve_n"].replace("{n}", "1"));
         await userEvent.click(serveOne());
         await flush(el, 6);
-        await expect.poll(split).toEqual(["2", "1"]);
+        await expect.poll(split).toEqual(["Vino × 2", "Vino"]);
         const served = panel.shadowRoot!.querySelector(
           '[data-served-line="line-1"] [data-sent-row]',
         );
@@ -10225,9 +10222,10 @@ describe("till-app: Current orders", () => {
         await expect.poll(() => portions().length).toBe(2);
         expect(
           root
-            .querySelector('[data-served-line="line-1"]:not([data-sent-portion]) .row-qty')
-            ?.textContent?.trim(),
-        ).toBe("1");
+            .querySelector('[data-served-line="line-1"]:not([data-sent-portion]) .row-name')
+            ?.textContent?.replace(/\s+/g, " ")
+            .trim(),
+        ).toBe("Vino");
         expect(
           root.querySelector('[data-sent-unfold="line-1"]')?.getAttribute("aria-expanded"),
         ).toBe("true");
@@ -10360,10 +10358,10 @@ describe("till-app: Current orders", () => {
         const openRows = () =>
           [...panel.shadowRoot!.querySelectorAll<HTMLElement>("li[data-open]")].map((li) => [
             li.querySelector("[data-sent-row]")!.getAttribute("data-sent-row"),
-            li.querySelector(".row-qty")?.textContent!.trim(),
+            li.querySelector(".row-name")?.textContent!.replace(/\s+/g, " ").trim(),
             [...li.querySelectorAll("[data-sent-serve]")].map((b) => b.textContent!.trim()),
           ]);
-        expect(openRows()).toEqual([["line-2", "2", ["Serve 1", "Serve 2"]]]);
+        expect(openRows()).toEqual([["line-2", "Vino × 2", ["Serve 1", "Serve 2"]]]);
 
         await userEvent.click(box.querySelector<HTMLButtonElement>('[data-sent-serve="one"]')!);
         await expect.poll(() => order.currentOrders?.revision).toBe(4);
@@ -10374,7 +10372,7 @@ describe("till-app: Current orders", () => {
           [{ lineId: "line-2", quantity: "1" }],
           { submissionId: expect.any(String), expectedPartyRevision: 3 },
         );
-        expect(openRows()).toEqual([["line-3", "1", ["Serve 1"]]]);
+        expect(openRows()).toEqual([["line-3", "Vino", ["Serve 1"]]]);
       });
 
       it("paints an unfolded dish's box in every frame between Serve 1 and its current orders", async () => {

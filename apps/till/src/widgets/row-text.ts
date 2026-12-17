@@ -26,8 +26,6 @@ export function rowNote(note: string | null | undefined): TemplateResult | typeo
     : nothing;
 }
 
-/** Holds the width of the order's widest quantity, and no height, where the order has a unit
- * (`RowQuantities`); the declarations for a pseudo-element. */
 export const quantityWidth = css`
   content: var(--row-quantities, "");
   display: block;
@@ -75,38 +73,14 @@ export const quantityCell = css`
   overflow-wrap: anywhere;
 `;
 
-/** Starts a dish's discount where the dish's name does in an order with a unit, and draws nothing
- * in any other: the declarations for a `till-bill-discount-row::before` in a row whose quantity
- * starts `start` in and whose columns beside its button come to `beside`. */
-export const discountQuantity = (start: CSSResult, beside: CSSResult) => css`
-  ${quantityWidth}
-  font-size: var(--wt-font-size-till-action);
-  ${quantityCell}
-  content: var(--row-quantities, none);
-  flex: none;
-  max-width: calc(0.4 * (100% + var(--till-discount-start) + var(--wt-space-3) - (${beside})));
-  margin-inline: calc(${start} - var(--till-discount-start)) calc(-1 * var(--wt-space-3));
-`;
+export function rowAmount(name: string, label: string) {
+  return label === name ? nothing : html`<span class="row-qty">${label.slice(name.length)}</span>`;
+}
 
-/** The text cells an order row draws — quantity, name, second line and price — and the columns they
- * sit in, shared by the new dishes' rows and the sent ones. */
 export const rowTextStyles = css`
   ${dotPartStyles}
-  ${quantitySizerStyles}
-
-  .row-sizer::after,
-  .row-qty {
-    font-size: var(--wt-font-size-till-action);
-    font-weight: var(--wt-font-weight-bold);
-  }
-  /* A unit's abbreviation can be long: the quantity wraps within its share so the name keeps room. */
-  .draft-row-open,
-  .sent-row-open {
-    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
-  }
-  .draft-row-open > .row-qty,
-  .sent-row-open > .row-qty {
-    ${quantityCell}
+  .draft-row-open, .sent-row-open {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .row-text {
     min-width: 0;
@@ -116,7 +90,6 @@ export const rowTextStyles = css`
     font-size: var(--wt-font-size-till-action);
     font-weight: var(--wt-font-weight-medium);
   }
-  .sent-row .row-qty,
   .sent-row .row-name {
     font-weight: var(--wt-font-weight-normal);
   }

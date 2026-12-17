@@ -434,7 +434,7 @@ describe("a sent row's read-only panel", () => {
       "Quantity",
       "Extras",
     ]);
-    expect(groups[1]?.querySelector("dd")?.textContent).toBe("2 × Olive");
+    expect(groups[1]?.querySelector("dd")?.textContent).toBe("Olive\u00a0×\u00a02");
   });
 
   it("heads the quantity, each answered group in the menu's order, the note and Contains, each over its answers as text", async () => {
@@ -443,7 +443,7 @@ describe("a sent row's read-only panel", () => {
     expect(headings(root)).toEqual(["Quantity", "Doneness", "Side", "Cheese", "Note", "Contains"]);
     expect(
       [...root.querySelectorAll(".recorded-value")].map((value) => value.textContent!.trim()),
-    ).toEqual(["1", "Medium", "Chips", "2 × Cheddar", "No salt"]);
+    ).toEqual(["1", "Medium", "Chips", "Cheddar\u00a0×\u00a02", "No salt"]);
     expect(root.querySelector("wt-choice-tile")).toBeNull();
     expect(
       [...root.querySelectorAll("[data-line-nutrition] .allergen-chip")].map((chip) =>

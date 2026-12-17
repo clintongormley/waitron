@@ -104,7 +104,7 @@ describe("till-table-order-screen: a draft line that cannot be sold now", () => 
     ]);
 
     await openDraftLine(el, 0);
-    expect(rowTexts(el)).toEqual([`Beer ×2 | ${t("basket.blocked.server")}`, "Flan ×1"]);
+    expect(rowTexts(el)).toEqual([`Beer × 2 | ${t("basket.blocked.server")}`, "Flan"]);
     expect(removeButton(el, 0)!.textContent!.trim()).toBe(t("action.remove"));
     expect(removeButton(el, 0)!.getAttribute("aria-label")).toBe(`${t("action.remove")} · Beer`);
     expect(keepButton(el, 0)!.getAttribute("aria-label")).toBe(`${t("table.flag_keep")} · Beer`);
@@ -119,7 +119,7 @@ describe("till-table-order-screen: a draft line that cannot be sold now", () => 
     ]);
 
     await openDraftLine(el, 1);
-    expect(rowTexts(el)).toEqual(["Beer ×1", `Flan ×1 | ${t("basket.blocked.unavailable")}`]);
+    expect(rowTexts(el)).toEqual(["Beer", `Flan | ${t("basket.blocked.unavailable")}`]);
     expect(removeButton(el, 1)).not.toBeNull();
     expect(keepButton(el, 1)).not.toBeNull();
   });
@@ -157,7 +157,7 @@ describe("till-table-order-screen: a draft line that cannot be sold now", () => 
     await settled(el);
 
     expect(rows(el)).toEqual(["Beer ×1"]);
-    expect(rowTexts(el)).toEqual([`Beer ×1 | ${t("basket.blocked.server")}`]);
+    expect(rowTexts(el)).toEqual([`Beer | ${t("basket.blocked.server")}`]);
     expect(removeButton(el, 0)).toBeNull();
     expect(keepButton(el, 0)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-flag-kept]")!.textContent!.trim()).toBe(
@@ -208,7 +208,7 @@ describe("till-table-order-screen: a draft line that cannot be sold now", () => 
     store(el).setBlocked([undefined]);
     await settled(el);
 
-    expect(rowTexts(el)).toEqual(["Flan ×1"]);
+    expect(rowTexts(el)).toEqual(["Flan"]);
     expect(removeButton(el, 0)).toBeNull();
   });
 });
@@ -223,7 +223,7 @@ describe("till-table-order-screen: sending a draft with a flagged line", () => {
     await press(el, "send-all");
 
     expect(el.shadowRoot!.querySelector("[data-draft-preview]")).toBeNull();
-    expect(rowWarningText(el)).toContain(`Beer ×2 | ${t("basket.blocked.server")}`);
+    expect(rowWarningText(el)).toContain(`Beer × 2 | ${t("basket.blocked.server")}`);
     const sent = await confirmed(el);
     expect(sent.sent.map((line) => line.product.name)).toEqual(["Flan"]);
     expect(sent.groups).toEqual([{ release: "fire", lineIndexes: [0] }]);
@@ -237,7 +237,7 @@ describe("till-table-order-screen: sending a draft with a flagged line", () => {
 
     await press(el, "fire-all");
 
-    expect(rowWarningText(el)).toContain(`Flan ×1 | ${t("basket.blocked.unavailable")}`);
+    expect(rowWarningText(el)).toContain(`Flan | ${t("basket.blocked.unavailable")}`);
     expect((await confirmed(el)).sent.map((line) => line.product.name)).toEqual(["Beer"]);
   });
 
@@ -252,7 +252,7 @@ describe("till-table-order-screen: sending a draft with a flagged line", () => {
 
     await press(el, "send-selected");
 
-    expect(rowWarningText(el)).toContain(`Beer ×1 | ${t("basket.blocked.server")}`);
+    expect(rowWarningText(el)).toContain(`Beer | ${t("basket.blocked.server")}`);
     expect((await confirmed(el)).sent.map((line) => line.product.name)).toEqual(["Flan"]);
   });
 
@@ -264,7 +264,7 @@ describe("till-table-order-screen: sending a draft with a flagged line", () => {
 
     await press(el, "send-all");
 
-    expect(draftRowLabel(draftRow(el, 0)!)).toBe("Beer ×2");
+    expect(draftRowLabel(draftRow(el, 0)!)).toBe("Beer × 2");
     expect(el.shadowRoot!.querySelector("[data-flag-warning]")).not.toBeNull();
   });
 
@@ -294,8 +294,8 @@ describe("till-table-order-screen: sending a draft with a flagged line", () => {
     await press(el, "send-all");
 
     expect(rowTexts(el)).toEqual([
-      `Beer ×1 | ${t("basket.blocked.server")}`,
-      `Flan ×1 | ${t("basket.blocked.unavailable")}`,
+      `Beer | ${t("basket.blocked.server")}`,
+      `Flan | ${t("basket.blocked.unavailable")}`,
     ]);
     expect(submissions.get(el)).toEqual([]);
     expect(
@@ -323,11 +323,7 @@ describe("till-table-order-screen: a dish no longer offered at all", () => {
     await showView(el, "order");
 
     const shownRows = draftRows(el.shadowRoot!);
-    expect(shownRows.map((row) => row.querySelector(".row-qty")!.textContent!.trim())).toEqual([
-      "2",
-      "1",
-    ]);
-    expect(draftRowLabel(shownRows[0]!).trim()).toBe("×2");
+    expect(shownRows.map(draftRowLabel)).toEqual(["× 2", "Beer"]);
   });
 });
 

@@ -1,4 +1,10 @@
-import { decimal, multiplyDecimal, type BillSetMenuState, type Decimal } from "@waitron/shared";
+import {
+  decimal,
+  formatNameWithQuantity,
+  multiplyDecimal,
+  type BillSetMenuState,
+  type Decimal,
+} from "@waitron/shared";
 import { html, nothing, type TemplateResult } from "lit";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { OrderGroup, TabLine } from "../api/kitchen-api.js";
@@ -16,7 +22,7 @@ import {
   dishAndExtraLineIds,
   type BillDiscountsView,
 } from "../widgets/bill-discount-row.js";
-import { dishSummaryLabel, storedExtraLabel } from "../widgets/dish-format.js";
+import { dishQuantityText, storedExtraLabel } from "../widgets/dish-format.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import { allergyMark } from "../widgets/party-allergy-mark.js";
 import { lineTotal } from "../widgets/price-was.js";
@@ -167,8 +173,8 @@ export class TableOrderSentView {
     const name = this.options.nameForLine(line);
     const isDish = parentQuantity === undefined;
     const label = isDish
-      ? dishSummaryLabel(name, times(decimal(line.quantity)), line.unitName)
-      : storedExtraLabel({ ...line, name }, parentQuantity);
+      ? dishQuantityText(name, times(decimal(line.quantity)), line.unitName)
+      : storedExtraLabel({ ...line, name }, parentQuantity, formatNameWithQuantity);
     return html`<div class="sent-fallback-row">
       <span class="sent-fallback-name"
         >${label}${this.options.nutrition(line)}${isDish ? allergyMark(this.options.allergy, { kind: "working", id: line.id }) : nothing}

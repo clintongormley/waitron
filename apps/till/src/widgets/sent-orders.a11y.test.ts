@@ -74,7 +74,9 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     li.querySelector<HTMLElement>("[data-sent-row]")!.click();
     await el.updateComplete;
     expect(li.hasAttribute("data-open")).toBe(true);
-    expect(li.querySelector("[data-sent-more]")?.getAttribute("sheet-label")).toBe("2 Flan");
+    expect(li.querySelector("[data-sent-more]")?.getAttribute("sheet-label")).toBe(
+      "Flan\u00a0×\u00a02",
+    );
     expect(li.querySelectorAll("[data-sent-serve]")).toHaveLength(0);
     expect(root.querySelectorAll("li[data-sent-portion]")).toHaveLength(0);
     await expectNoA11yViolations(host);
