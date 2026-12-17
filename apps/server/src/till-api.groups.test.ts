@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
+  kitchenStations,
   orderEvents,
   orderGroups,
   devices,
@@ -1823,6 +1824,50 @@ async function remindAts(partyId: string) {
 }
 
 describe("POST /api/parties/:id/groups/:gid/snooze and GET /api/parties/:id/current-orders", () => {
+  it("crosses into Forgotten without another send and drops the warning on closure", async () => {
+    const start = Date.now();
+    vi.setSystemTime(start);
+    try {
+      const course = await inTx(venue, (tx) => createCourse(tx, { name: randomUUID() }));
+      const party = await withGroups(course.id);
+      const url = `/api/parties/${party.partyId}/current-orders`;
+      const [station] = await inTx(venue, (tx) =>
+        tx
+          .select({ limit: kitchenStations.forgottenAfterMinutes })
+          .from(ticketItems)
+          .innerJoin(kitchenStations, eq(ticketItems.stationId, kitchenStations.id))
+          .where(eq(ticketItems.workingOrderLineId, party.fired.lineIds[0]!)),
+      );
+      const wait = {
+        workingOrderId: party.tabId,
+        groupId: party.fired.id,
+        courseId: course.id,
+        waitingSince: new Date(start).toISOString(),
+      };
+      const fresh = await call("GET", url);
+      expect(fresh.status).toBe(200);
+      expect(fresh.json).not.toHaveProperty("courseLateness");
+      const forgotten = start + station!.limit * 60_000;
+      vi.setSystemTime(forgotten - 1);
+      expect((await call("GET", url)).json.courseLateness).toEqual([{ ...wait, band: "overdue" }]);
+      vi.setSystemTime(forgotten);
+      expect((await call("GET", url)).json.courseLateness).toEqual([
+        { ...wait, band: "forgotten" },
+      ]);
+      await inTx(venue, (tx) =>
+        tx
+          .update(parties)
+          .set({ state: "closed", closedAt: new Date().toISOString() })
+          .where(eq(parties.id, party.partyId)),
+      );
+      const closed = await call("GET", url);
+      expect(closed.status).toBe(200);
+      expect(closed.json).not.toHaveProperty("courseLateness");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("includes each sent line's recorded course in the Current orders response", async () => {
     const party = await seated();
     const mains = await inTx(venue, (tx) => createCourse(tx, { name: `Mains-${randomUUID()}` }));

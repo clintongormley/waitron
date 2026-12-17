@@ -58,6 +58,7 @@ import { bumpGroupReady } from "./order-group-readiness.js";
 import { fireGroup, fireHeldLine } from "./order-group-release.js";
 import { type GroupLine } from "./order-group-submission.js";
 import { snoozeReminder, unsnoozeReminder } from "./order-group-reminders.js";
+import { readCourseLateness } from "./table-signals.js";
 import { readCurrentOrders, listOrderGroups, releaseReminder } from "./order-group-reads.js";
 import { type GroupRelease } from "./order-group-records.js";
 import { moveLinesToGroup, submitGroups } from "./testing/group-composition-fixture.js";
@@ -1579,6 +1580,26 @@ describe("readCurrentOrders (spec §4)", () => {
     ]);
   });
 
+  it("keeps repeated courses and mixed groups separate", async () => {
+    const v = await setupVenue();
+    const s = await seated(v);
+    const course = await inTx((tx) => createCourse(tx, { name: "Starters" }));
+    const starter = { ...line(v, "croquetas"), courseId: course.id };
+    const first = await at(T(0), () => group(v, s.partyId, "fire", [starter, line(v, "flan")]));
+    const next = await at(T(2), () => group(v, s.partyId, "fire", [starter]));
+    const orders = await currentOrders(s.partyId);
+    const late = await inTx((tx) => readCourseLateness(tx, orders, Date.parse(T(30, 21))));
+    const common = { workingOrderId: s.tabId, band: "forgotten", courseId: course.id };
+    expect(late).toHaveLength(3);
+    expect(late).toEqual(
+      expect.arrayContaining([
+        { ...common, groupId: first.id, waitingSince: T(0) },
+        { ...common, groupId: first.id, courseId: null, waitingSince: T(0) },
+        { ...common, groupId: next.id, waitingSince: T(2) },
+      ]),
+    );
+  });
+
   it("reads every group in sequence with each dish row's served count and kitchen state, across a paid bill, a split one and a later one", async () => {
     await seedPerson(suite.db, { id: ALEX, displayName: "Round operator" });
     const v = await setupVenue();
@@ -1634,6 +1655,17 @@ describe("readCurrentOrders (spec §4)", () => {
     expect(bill!.status).toBe("settled");
 
     const read = await currentOrders(s.partyId);
+
+    const late = await inTx((tx) => readCourseLateness(tx, read, Date.now() + 90 * 60_000));
+    const common = { courseId: null, band: "forgotten", waitingSince: expect.any(String) };
+    expect(late).toHaveLength(3);
+    expect(late).toEqual(
+      expect.arrayContaining([
+        { ...common, workingOrderId: s.tabId, groupId: starters.id },
+        { ...common, workingOrderId: checkId, groupId: starters.id },
+        { ...common, workingOrderId: laterTab, groupId: null },
+      ]),
+    );
 
     expect(read).toEqual({
       revision: await revisionOf(s.partyId),

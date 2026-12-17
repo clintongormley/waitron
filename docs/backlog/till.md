@@ -709,9 +709,8 @@ think: less is more". Approved drawings and every decision are in the spec
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
 - **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
 - **Alerts on the order screen (PR 5):** lateness on the course heading, another bill's line
-  ("Forgotten · Bill 2", opening that bill) and Check the table's line with Snooze 5 min and Checked;
-  it needs the box to send each course's lateness first, as its own fully reviewed PR (watcher,
-  2026-12-11 19:12). The owner, 13 December 2026, on a phone at C3 · Bill 2 while Bill 1
+  ("Forgotten · Bill 2", opening that bill) and Check the table's line with Snooze 5 min and Checked.
+  The owner, 13 December 2026, on a phone at C3 · Bill 2 while Bill 1
   was the forgotten one: "I think we need to flag which Bill is forgotten, and allow switching to that
   bill by clicking the Forgotten banner". The same table also showed the old white "forgotten order"
   pop-up that fades after a few seconds, which the owner expected gone; PR 5 removes it if nothing

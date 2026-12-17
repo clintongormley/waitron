@@ -138,6 +138,13 @@ export interface CurrentOrderGroup {
 }
 /** What the party has ordered and what is known of it, groups in sequence. */
 export interface CurrentOrders {
+  courseLateness?: {
+    workingOrderId: string;
+    groupId: string | null;
+    courseId: string | null;
+    band: "overdue" | "forgotten";
+    waitingSince: string;
+  }[];
   revision: number;
   hasGroups: boolean;
   nextDisplayNumber: number;
